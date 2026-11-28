@@ -210,8 +210,9 @@ def guidance(rule):
 def external_boundary(game, engine):
     """Apply package reach and test-edge rules to a detached external consumer.
 
-    External path edges may target registered packages in engine/crates only.
-    Includes and module paths still stay within their own game package.
+    Paths between packages of the game are allowed. Paths leaving the game
+    may target registered engine crates. Includes and module paths stay
+    within their own game package.
     """
     registry = tomllib.loads((engine / ".config/architecture.toml").read_text())
     # An external consumer cannot be the engine's registered proving ground,
@@ -227,6 +228,8 @@ def external_boundary(game, engine):
     registered = {(engine / entry["manifest"]).resolve().parent
                   for entry in registry.get("packages", {}).values()}
     errors = []
+    game_root = game.resolve()
+    local_packages = {folder.resolve() for folder, manifest in manifests.items() if "package" in manifest}
     for folder, manifest in manifests.items():
         targets = [manifest.get("lib", {})]
         for kind in ("bin", "test", "bench", "example"):
@@ -246,6 +249,8 @@ def external_boundary(game, engine):
                 dependency, base = workspace[alias], workspace_folder
             if isinstance(dependency, dict) and "path" in dependency:
                 destination = (base / dependency["path"]).resolve()
+                if destination.is_relative_to(game_root) and destination in local_packages:
+                    continue
                 if destination not in registered or not destination.is_relative_to((engine / "crates").resolve()):
                     errors.append(f"{folder.relative_to(game)}/Cargo.toml: package-reach: {alias} must name an engine crates package")
         for alias in test_edge_sites(manifest, workspace, registry):

@@ -313,6 +313,10 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
 }
 
 impl SpaceRows {
+    pub(crate) fn builds(&self) -> u64 {
+        self.current.builds
+    }
+
     pub(crate) fn begin(
         &mut self,
         world: &WorldRead<'_>,

@@ -415,6 +415,13 @@ impl TestGame {
         Ok(())
     }
 
+    #[doc = harness_example!("Count layer index builds during this test.", "assert_eq!(game.space_index_builds(), 0);")]
+    /// # Panics
+    /// Only if an internal space update panicked while holding its lock.
+    pub fn space_index_builds(&self) -> u64 {
+        self.candidate.space.lock().expect("test space").builds()
+    }
+
     #[doc = harness_example!("Digest the committed world and its resources.", "let start = game.digest();", "game.set_resource(Score(2)).unwrap();", "assert_ne!(game.digest(), start);")]
     /// # Panics
     /// Only if an engine registration invariant is broken.

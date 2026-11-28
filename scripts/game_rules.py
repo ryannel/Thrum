@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -134,7 +135,7 @@ class Rules:
             if package.get("features"):
                 raise ValueError(f"{root}: a rules package cannot declare features")
             if package.get("dependencies") and any(
-                dep["name"] != "thrum" or dep["kind"] is not None or dep["features"]
+                dep["name"] != "thrum" or dep["kind"] is not None or dep["features"] or dep["uses_default_features"]
                 for dep in package["dependencies"]
             ):
                 raise ValueError(f"{root}: the rules package depends on thrum alone, with default features off")
@@ -240,12 +241,13 @@ def checked_packages(directory):
 
 def check(directory):
     directory = directory.resolve()
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", directory / "target")).resolve()
     for rules in checked_packages(directory):
         rules.check_sources()
         scratch = ROOT / "tmp" / "game-rules"
         scratch.mkdir(exist_ok=True, parents=True)
         with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
-            rules.check_isolated(Path(path), directory / "target" / "rules-check")
+            rules.check_isolated(Path(path), target_dir / "rules-check")
         if rules.root_probe:
             rules.check_root_name()
 

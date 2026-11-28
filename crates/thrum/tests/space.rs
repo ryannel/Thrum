@@ -97,16 +97,12 @@ fn spatial_results_use_layers_shapes_and_spawn_order() -> Result {
 
 #[test]
 fn previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid() -> Result {
-    #[derive(Resource, Default)]
-    struct Builds([u64; 3]);
-
-    fn before(space: Space2d<'_>, mut builds: ResMut<'_, Builds>) {
-        builds.0[0] = space.index_builds();
+    fn before(space: Space2d<'_>) {
+        assert!(space.nearest(Vec2::ZERO).any());
     }
 
     #[expect(clippy::needless_pass_by_value, reason = "rules receive Res by value")]
-    fn after(space: Space2d<'_>, ids: Res<'_, Bodies>, mut builds: ResMut<'_, Builds>) {
-        builds.0[1] = space.index_builds();
+    fn after(space: Space2d<'_>, ids: Res<'_, Bodies>) {
         if !ids.changed {
             return;
         }
@@ -167,19 +163,13 @@ fn previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid
                 .and_then(|hit| hit.entity)
         );
         assert!(space.motion_of(born).delta().x > 0);
-        builds.0[1] = space.index_builds();
-    }
-
-    fn after_again(space: Space2d<'_>, mut builds: ResMut<'_, Builds>) {
-        builds.0[2] = space.index_builds();
     }
 
     let mut game = Game::new("snapshots")
         .resource(Bodies::default())
-        .resource(Builds::default())
         .scene(|scene: &mut Scene| {
             scene.space2d(Space2d::cells(4));
-            scene.rules((before, change_space, move_newborn, after, after_again));
+            scene.rules((before, change_space, move_newborn, after, before));
         })
         .test()?;
     let moved = game.spawn((Transform2d::at(-8, 0), Collider2d::circle(1).on(HEROES)))?;
@@ -191,10 +181,11 @@ fn previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid
         removed: Some(removed),
         ..Bodies::default()
     })?;
+    game.run(before)?;
+    let before_edits = game.space_index_builds();
     game.step()?;
-    let builds = game.resource::<Builds>()?.0;
-    assert_eq!(builds[1] - builds[0], 2);
-    assert_eq!(builds[2], builds[1]);
+    let builds = game.space_index_builds();
+    assert_eq!(builds - before_edits, 2);
     game.run(move |space: Space2d<'_>| {
         assert_eq!(
             space
@@ -207,7 +198,7 @@ fn previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid
         );
     })?;
     game.step()?;
-    assert_eq!(game.resource::<Builds>()?.0, [builds[2]; 3]);
+    assert_eq!(game.space_index_builds(), builds);
     Ok(())
 }
 

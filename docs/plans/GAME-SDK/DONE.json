@@ -191,7 +191,7 @@
     {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-2D:WP3",
         "GAME-SPLIT:WP1"
@@ -223,8 +223,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/WP2.2-mac.log",
           "verdict": "",
           "review": ""
         },
@@ -242,8 +242,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/WP2.3-mac.log",
           "verdict": "",
           "review": ""
         },
@@ -387,8 +387,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/WP2.12-mac.log",
           "verdict": "",
           "review": ""
         }

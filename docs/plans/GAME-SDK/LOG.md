@@ -842,3 +842,9 @@
   structural edits can update its buffer. The Mac prefab-free probe measures zero directory-sized
   allocations for either parameter or the control at 32, 128 and 256 roots.
   [Proofs and source inspection](../../../.orchestrate/evidence/GAME-SDK/WP11/round4.md)
+
+## WP2 build checkpoint
+
+- Implemented the numbers API and additive rules profile controls, plus Space2d layer queries and straight-path sweeps. The [Mac checks](../../../.orchestrate/evidence/GAME-SDK/WP2/) passed WP2.2, WP2.3 and WP2.12, with the tested commits in their logs. The 102 rotation words also matched in Chrome and on the iPhone simulator.
+- The contact tolerance is 2⁻²⁰. The diagonal unit-circle separation leaves a residual of about 3.4 × 10⁻⁸ after the rule applies the reported depth and normal. Coincident circles use positive y. The calculation and case tests are in the evidence folder.
+- The external source check uses rustdoc's expanded root items to identify a root value named `rules`, including one a macro writes, and Clippy on the isolated rules sources. A source-free test startup still needs a way to know a rules module exists when none of its functions were registered. The [handoff](../../../.orchestrate/evidence/GAME-SDK/WP2-handoff.md) records the compiler probe and open work.
