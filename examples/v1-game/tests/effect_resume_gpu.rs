@@ -83,9 +83,13 @@ fn submitted_frames_exclude_stopped_time_and_discarded_fraction() {
             view: &view,
             extent: [96, 54],
         };
+        let setup = GameSetup {
+            sun_shadow_profile: Some((2, 40.0)),
+            ..GameSetup::default()
+        };
         let mut records = Vec::new();
         for lead_ms in [0, 10, 50] {
-            let mut host = GameSetup::default()
+            let mut host = setup
                 .prepare_on(
                     &device,
                     &queue,
@@ -162,7 +166,7 @@ fn submitted_frames_exclude_stopped_time_and_discarded_fraction() {
             }
         }
         for gap_ms in [0, 20] {
-            let mut host = GameSetup::default()
+            let mut host = setup
                 .prepare_on(
                     &device,
                     &queue,

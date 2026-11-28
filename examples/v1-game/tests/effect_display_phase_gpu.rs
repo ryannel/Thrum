@@ -147,9 +147,13 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
             render_extent: [96, 54],
             surface: Some(profile),
         };
+        let setup = GameSetup {
+            sun_shadow_profile: Some((2, 40.0)),
+            ..GameSetup::default()
+        };
         let mut records = Vec::new();
         for refresh in [120_u64, 60] {
-            let mut host = GameSetup::default()
+            let mut host = setup
                 .prepare_on(&device, &queue, config)
                 .await
                 .expect("V1 game");
@@ -245,7 +249,7 @@ fn submitted_effects_consume_unclamped_clock_phase_inline_and_threaded() {
         }
         // The autonomous world is genuinely on its own lane. Observation is the
         // actual world-origin timestamp, while targets follow the runner's schedule.
-        let mut host = GameSetup::default()
+        let mut host = setup
             .prepare_on(&device, &queue, config)
             .await
             .expect("V1 game");

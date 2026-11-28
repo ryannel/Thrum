@@ -438,6 +438,7 @@ pub struct GameScene {
     #[cfg(feature = "creation-counters")]
     pub(super) forced_storage_scale: Option<f32>,
     reconstruction: GameReconstruction,
+    sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
     #[cfg(feature = "proving")]
@@ -798,6 +799,7 @@ impl GameScene {
             temporal_inputs: temporal.is_some(),
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
+            sun_shadow_profile: setup.sun_shadow_profile,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]
@@ -1130,6 +1132,11 @@ impl SceneSource<PublishedPage> for GameScene {
         #[cfg(all(target_os = "macos", feature = "proving"))]
         let view = if chart_sweep.is_some_and(|(_, scrubbing)| scrubbing) {
             view.with_phase_history_reset()
+        } else {
+            view
+        };
+        let view = if let Some((cascades, reach)) = self.sun_shadow_profile {
+            view.with_sun_shadow_profile(cascades, reach)?
         } else {
             view
         };
@@ -1487,6 +1494,7 @@ mod tests {
             #[cfg(feature = "proving")]
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
+            sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
             #[cfg(feature = "proving")]

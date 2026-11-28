@@ -291,6 +291,7 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
             Ok("on") => thrum_render::synthetic::DisplayOverlay::TracedGeometry,
             _ => return Err("THRUM_TRACED_VIEW must be off or on".to_owned()),
         },
+        sun_shadow_profile: None,
         #[cfg(feature = "proving")]
         sun_shadow_method: match launch_value("THRUM_SUN_SHADOW_METHOD").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("maps") => {

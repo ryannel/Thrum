@@ -106,6 +106,8 @@ async fn host(
     let mut host = GameSetup {
         field_meshes: true,
         camera_culling: mode,
+        // This grid camera sees 20 m. Keep Sun shadows through the whole fixture.
+        sun_shadow_profile: Some((2, 40.0)),
         ..GameSetup::default()
     }
     .prepare_with_rows(

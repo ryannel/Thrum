@@ -1173,3 +1173,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   sliding outline and cube contacts. Both full-screen medians rose, with
   opposing p95 changes. Lead, repeat APPLE-PRESENTATION WP17's closing sitting.
   [Timings and C1 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP13/review-cost/README.md)
+
+- The V1 cooked-row and display-clock fixtures now use two Sun cascades
+  with 40 m reach for their 20 m grid camera. All 27 selected Metal tests
+  passed, including exact edited/fresh frame equality and both display
+  clock and resume checks. The two Direct cooked-row cases completed in
+  2.77 s and 2.55 s in the scoped run.
+  [Metal fixture checks](../../../.orchestrate/evidence/ATMOSPHERE/WP13/resumed-v1-profile-regressions-v2.log)
