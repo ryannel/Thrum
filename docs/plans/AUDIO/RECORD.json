@@ -350,7 +350,7 @@
         {
           "verdict": "fail",
           "commit": "1eb948eb99848902836f2b34a833cce1cd9b84a7",
-          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review-2.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "pass",
@@ -390,6 +390,45 @@
             "turns": 1
           },
           "at": "2026-11-28T17:22:16Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "c8d33520de373fd48e91daaccb9e4e68bc97253d",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "fail",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Audio cook reuses products from the previous resampler",
+              "item": "WP2.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails WP2.5 because the same 44.1 kHz WAV produces different sound and music bytes depending on whether the store already contains a cook from the previous revision. Both Must Fix findings from the latest review are resolved, and the other seven items pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 125040,
+            "cached": 2327168,
+            "output": 9659,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:17:20Z"
         }
       ],
       "authorised": {
