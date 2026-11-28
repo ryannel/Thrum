@@ -145,7 +145,7 @@ fn the_metal_gather_reads_translucent_water_over_the_unchanged_opaque_depth() {
     for (dry, wet) in dry.iter().zip(&wet) {
         let changed = dry[..3].iter().zip(&wet[..3]).any(|(a, b)| (a - b).abs() > 0.003);
         if dry[7] > 0.5 && wet[7] > 0.5 && changed {
-            if dry[4] > 0.0 && (wet[4] - dry[4]).abs() < 0.0000002 {
+            if dry[4] > 0.0 && (wet[4] - dry[4]).abs() < 0.000_000_2 {
                 blended += 1;
             } else if wet[4] > dry[4] + 0.00001 && wet[3] < dry[3] - 0.015 {
                 depth_writing += 1;
