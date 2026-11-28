@@ -88,8 +88,7 @@ fn compare(gpu: &thrum_test_support::Opened, map: &Map, points: &[[f32; 2]]) {
     }
 }
 
-#[test]
-fn metal_map_keeps_bulk_current_through_the_backwater() {
+pub(crate) fn check_backwater_current() {
     let Some(gpu) = thrum_test_support::open(
         "river backwater current",
         Some(wgpu::Backend::Metal),
@@ -264,8 +263,7 @@ pub(super) fn wetting_fixture() -> Map {
     map
 }
 
-#[test]
-fn metal_samples_the_ridge_and_the_dry_reach_at_their_wetting_gauges() {
+pub(crate) fn check_wetting_gauges() {
     let Some(gpu) = thrum_test_support::open(
         "river sample mixing",
         Some(wgpu::Backend::Metal),
@@ -328,8 +326,7 @@ fn metal_samples_the_ridge_and_the_dry_reach_at_their_wetting_gauges() {
     clippy::cast_possible_truncation,
     reason = "the compute stations are authored in GPU metres"
 )]
-#[test]
-fn metal_matches_the_island_depths_at_and_between_samples() {
+pub(crate) fn check_island_depths() {
     let Some(gpu) = thrum_test_support::open(
         "island river samples",
         Some(wgpu::Backend::Metal),

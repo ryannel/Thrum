@@ -612,3 +612,7 @@
   banks, and the rock waterline holds after closure. The paired capture-off
   2560×1440 run records cost tripwires under shared load.
   [Inspection and target checks](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
+- 2026-11-28 WP6.13. The river map tests compile on Linux and Windows and use
+  shared GPU admission to run their three readbacks on Metal.
+  [Cross-target check](../../../.orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-platform.log)
+  [Metal map tests](../../../.orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-metal.log)

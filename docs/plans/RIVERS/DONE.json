@@ -751,7 +751,7 @@
           "check": "bash scripts/check_cross_target.sh",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/cross-target/rebased-check.log",
+          "evidence": ".orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-platform.log",
           "verdict": "",
           "review": ""
         }

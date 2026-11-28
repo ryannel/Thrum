@@ -5,6 +5,24 @@ mod river_proof;
 mod support;
 
 thrum_test_support::macos_gpu_test! {
+fn metal_map_keeps_bulk_current_through_the_backwater() {
+    river_proof::map::check_backwater_current();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn metal_samples_the_ridge_and_the_dry_reach_at_their_wetting_gauges() {
+    river_proof::map::check_wetting_gauges();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn metal_matches_the_island_depths_at_and_between_samples() {
+    river_proof::map::check_island_depths();
+}
+}
+
+thrum_test_support::macos_gpu_test! {
 fn submitted_queries_and_both_floats_follow_the_rivers() {
     let Some(gpu) = thrum_test_support::gpu(
         "submitted_queries_and_both_floats_follow_the_rivers", Some(wgpu::Backend::Metal),
