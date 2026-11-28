@@ -455,7 +455,7 @@
         },
         {
           "id": "WP12.7",
-          "statement": "A swept circle reaching a flat wall reports first contact on the face, zero depth and remaining motion ending at the path's end. Starting in contact reports fraction zero, the starting place, an outward nonzero normal, zero depth and the whole motion. For radius 1 with the centre half a unit inside the face, the same fields report depth 1.5 and applying normal × depth puts the circle exactly touching, clear of the interior. Both initial contacts are also reported on a path leading away. A move that starts inside reports that hit first, removes inward motion, travels the tangential or outward part and applies no automatic push. Guard: the three level contacts under WP2's 2D tolerance.",
+          "statement": "A swept circle reaching a flat wall reports first contact on the face, zero depth and remaining motion ending at the path's end. Starting in contact reports fraction zero, the starting place, an outward nonzero normal, zero depth and the whole motion. For radius 1 with the centre half a unit inside the face, the same fields report depth 1.5 and applying normal \u00d7 depth puts the circle exactly touching, clear of the interior. Both initial contacts are also reported on a path leading away. A move that starts inside reports that hit first, removes inward motion, travels the tangential or outward part and applies no automatic push. Guard: the three level contacts under WP2's 2D tolerance.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_depth::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
@@ -485,7 +485,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
@@ -595,7 +597,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

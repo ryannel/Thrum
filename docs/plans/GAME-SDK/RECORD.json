@@ -8,7 +8,11 @@
       ".orchestrate/evidence/GAME-SDK/design-review-11.md",
       ".orchestrate/evidence/GAME-SDK/design-review.md"
     ],
-    "at": "2026-11-28T04:21:18Z"
+    "at": "2026-11-28T04:21:18Z",
+    "items_owed": [
+      "WP12",
+      "WP3"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -725,6 +729,25 @@
         "checked": "7bef9b578e5be7997dcd396089c66b94ac527ca9",
         "at": "2026-11-28T16:54:45Z"
       }
+    },
+    "WP12": {
+      "definitions": "27c92b536bace93b5aa6dc28887088c5959928deeb330922f405a3321490ed1b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
+        "at": "2026-11-28T17:04:25Z"
+      }
+    },
+    "WP3": {
+      "definitions": "28fdd998684f1fb762173b791a2585cb05b678168f404346f7875ab20f3bf8fe",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
+        "at": "2026-11-28T17:04:25Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -799,11 +822,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T04:21:18Z"
+    },
+    {
+      "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-11-28T17:04:25Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-28T04:21:18Z"
+    "host": "codex",
+    "at": "2026-11-28T17:04:25Z"
   },
   "design_history": [
     {
