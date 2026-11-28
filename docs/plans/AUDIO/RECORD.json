@@ -512,7 +512,7 @@
         {
           "verdict": "fail",
           "commit": "968585a5d7a674e4e1b6f6d12bc3fbd396737324",
-          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review-1.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -557,6 +557,53 @@
             "turns": 1
           },
           "at": "2026-11-28T20:52:55Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "cd1a2bd74bea73e9feb76ee6e77a80a6ba0aa553",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "fail",
+            "WP3.3": "fail",
+            "WP3.4": "fail",
+            "WP3.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "The Mac resumes a loop at a stale master volume",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "Remote I/O resumes a loop at a stale master volume on foreground",
+              "item": "WP3.3",
+              "repeat": false
+            },
+            {
+              "name": "Explicit open reports success after iOS media services are lost",
+              "item": "WP3.4",
+              "different": "The previous finding concerned the Mac device-free guard bypassing the owner. That guard now exercises the owner. This failure is the production iOS open result while media services are known to be unavailable.",
+              "repeat": false
+            }
+          ],
+          "summary": "A loop resumed at a stale master volume on both the Mac default output and the iPhone simulator, even though the game had finished changing the volume while the output still reported stopped. Both units delivered the correct stereo samples and full WP2 digest, and all four Must Fix findings from the previous review are resolved. A separate iOS failure lets an explicit open report success while the output remains unavailable.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 139276,
+            "cached": 4165632,
+            "output": 17654,
+            "turns": 1
+          },
+          "at": "2026-11-28T21:46:15Z"
         }
       ],
       "authorised": {
