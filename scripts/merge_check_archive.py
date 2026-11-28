@@ -438,14 +438,17 @@ def activation(archive):
 
 
 def prune(archive, now, protected_s):
+    if protected_s is not None:
+        # A post-activation push can reuse any retained success. Keep the
+        # preceding provenance as well as the qualifying runs while pinned.
+        return
     records = []
     for directory in archive.iterdir():
         if not directory.is_dir() or not re.fullmatch(r"(?:\.)?[0-9a-f]{32}(?:\.partial)?", directory.name):
             continue
         record = read_json(directory / "record.json", {})
         start = record.get("started_s", directory.stat().st_mtime)
-        # A live run and the entire active acceptance window are exempt.
-        if start > now - 8 * 3600 or protected_s is not None and start >= protected_s - ROUTINE_AGE:
+        if start > now - 8 * 3600:
             continue
         if (directory / "pin").exists():
             continue
@@ -456,9 +459,8 @@ def prune(archive, now, protected_s):
         if start < now - ROUTINE_AGE or used > ROUTINE_BYTES:
             shutil.rmtree(directory)
             used -= size
-    cutoff = min(now - ROUTINE_AGE, protected_s - ROUTINE_AGE) if protected_s else now - ROUTINE_AGE
     for path in (archive / "memos").glob("*.json"):
-        if read_json(path)["observed_through_s"] < cutoff:
+        if read_json(path)["observed_through_s"] < now - ROUTINE_AGE:
             path.unlink()
 
 
@@ -470,11 +472,11 @@ class Collector:
         self.archive = archive
         self.state = common / "orchestrate"
         self.changed = {}
-        self.pending = {}
         self.tails = {name: LedgerTail(self.state / f"{name}.jsonl")
                       for name in ("check-runs", "merges", "locks")}
         self.memo_watch = {}
         self.timed = read_json(archive / "timed.json", [])
+        self.pending = {row["stdout"]: row for row in self.timed if log_time(row) is not None}
         self.next_prune = 0
 
     def changed_since_poll(self, path):
@@ -502,11 +504,16 @@ class Collector:
         first = activation(self.archive)
         protected_s = first["pushed_s"] if first else None
         earliest_s = min(now - ROUTINE_AGE, protected_s) if first else now - ROUTINE_AGE
+        # Freeze the admission lookback at activation, and preserve every row
+        # already retained while the pin is present.
+        timed_cutoff = (protected_s if first else now) - ROUTINE_AGE - 3600
         opened = self.archive / "opened"
         if opened.exists():
-            earliest_s = max(earliest_s, int(opened.stat().st_mtime))
+            opened_s = int(opened.stat().st_mtime)
+            earliest_s = max(earliest_s, opened_s)
+            timed_cutoff = max(timed_cutoff, opened_s - 3600)
         fresh = [row for row in self.tails["check-runs"].read() if row["command"] == COMMAND
-                 and row["started_s"] >= earliest_s - 3600]
+                 and row["started_s"] >= timed_cutoff]
         if fresh:
             known = {row.get("stdout") or (row["started_s"], row["seconds"]) for row in self.timed}
             for row in fresh:
@@ -515,17 +522,22 @@ class Collector:
                     self.timed.append(row)
                     known.add(identity)
                 stamp = log_time(row)
-                if stamp is not None and stamp >= now - 120:
-                    self.pending[row["stdout"]] = row
+                if stamp is None:
+                    continue
+                self.pending[row["stdout"]] = row
+                if stamp >= now - 120:
                     self.memo_watch[log_key(row)] = now + 120
-            self.timed = [row for row in self.timed if row["started_s"] >= earliest_s - 3600]
+            if protected_s is None:
+                self.timed = [row for row in self.timed if row["started_s"] >= timed_cutoff]
             write_json(self.archive / "timed.json", self.timed)
         for name, row in list(self.pending.items()):
-            if log_time(row) < now - 120:
-                del self.pending[name]
-                continue
             try:
                 if bind(self.archive, row):
+                    self.memo_watch.setdefault(log_key(row), now + 120)
+                    del self.pending[name]
+                elif log_time(row) < now - 120:
+                    # Old rows get one attempt at discovery or restart. Only
+                    # recent rows are retried for late files or publication.
                     del self.pending[name]
             except (OSError, ValueError) as error:
                 report(error)

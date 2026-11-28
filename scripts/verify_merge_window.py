@@ -13,6 +13,8 @@ from merge_check_archive import COMMAND, digest, log_key, log_time, read_json, r
 
 LIMIT = 20
 BOUND = 300
+# Orchestrate writes its command starts and lock times rounded to tenths.
+LEDGER_PRECISION = 0.05
 
 
 def summarize(stdout, stderr):
@@ -56,18 +58,30 @@ def invocation_record(archive, invocation, row=None):
     return {**record, "ledger": row, **summarize(**streams)}
 
 
-def verification_interval(push, locks):
-    low = push["pushed_s"]
-    high = push.get("reflog_write_s") or low + 1
+def push_bounds(push):
+    exact = push.get("reflog_write_s")
+    if exact is not None:
+        return exact, exact
+    return push["pushed_s"], push["pushed_s"] + 1
+
+
+def verification_lock(low, high, locks):
     # The merge lock is held from before verification until after publication.
-    # Its times are rounded to tenths. Accept a unique enclosing lock only.
-    enclosing = [lock for lock in locks if lock["got_s"] - 0.1 <= high <= lock["released_s"] + 0.1]
-    lock = enclosing[0] if len(enclosing) == 1 else None
-    return high, lock
+    # A coarse timestamp denotes a whole second. Even accounting for rounding,
+    # the lock must enclose the entire possible push interval.
+    overlapping = [lock for lock in locks if lock["got_s"] - LEDGER_PRECISION <= high
+                   and lock["released_s"] + LEDGER_PRECISION >= low]
+    lock = None
+    if len(overlapping) == 1:
+        candidate = overlapping[0]
+        if candidate["got_s"] + LEDGER_PRECISION <= low and candidate["released_s"] - LEDGER_PRECISION >= high:
+            lock = candidate
+    return lock
 
 
 def resolve(push, timed, bindings, memos, locks, archive, command):
-    high, lock = verification_interval(push, locks)
+    low, high = push_bounds(push)
+    lock = verification_lock(low, high, locks)
     candidates = [row for row in timed if row["command"] == command
                   and log_key(row) == push["checkout_key"][:24] and log_time(row) is not None
                   and log_time(row) < high]
@@ -82,21 +96,22 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
             memo = observed["memo"]
             if (memo["command"] == command and memo["exit"] == 0
                     and log_key(memo) == push["checkout_key"][:24]
-                    and observed["written_s"] < lock["got_s"] - 0.1
+                    and observed["written_s"] < lock["got_s"] - LEDGER_PRECISION
                     and observed["observed_through_s"] >= high):
                 applicable.append(observed)
     matching = [row for observed in applicable for row in passes
                 if all(row[field] == observed["memo"].get(field) for field in ("stdout", "stderr"))
                 and log_time(row) <= observed["written_s"]]
-    # A timed row without paths has unknown tree identity. If it could have
-    # run in this verification interval, sole-pass inference is unavailable.
+    # A check whose logs could not be saved can still leave a reusable memo.
+    # Its key is unknown even if the command ran before this merge requested its lock.
     unkeyed = [row for row in timed if row["command"] == command and row["exit"] == 0
-               and not log_time(row) and row["started_s"] < high
-               and (not lock or row["started_s"] + row["seconds"] >= lock["got_s"] - 0.1)]
+               and log_time(row) is None and log_key(row) in (None, push["checkout_key"][:24])
+               and row["started_s"] + row["seconds"] - 2 * LEDGER_PRECISION < high]
+    if unkeyed:
+        info["unkeyed_successes"] = unkeyed
     if len(applicable) == 1 and len(matching) == 1:
         run, proof = matching[0], "retained memo spanning verification"
-    elif (len(passes) == 1 and not applicable and not unkeyed
-          and (push.get("reflog_write_s") or log_time(passes[0]) < push["pushed_s"])):
+    elif len(passes) == 1 and not applicable and not unkeyed and log_time(passes[0]) < low:
         run, proof = passes[0], "sole successful pre-push invocation"
     else:
         return {**info, "disposition": "gap: pre-push verification cannot be uniquely bound"}
@@ -110,6 +125,20 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
     if record["checkout_key"] != push["checkout_key"]:
         return {**info, "disposition": "gap: archive and pushed tree keys differ"}
     return {**info, "binding": proof, "record": record, "seconds": run["seconds"]}
+
+
+def activation_order(record, activation_push):
+    low, high = push_bounds(activation_push)
+    ledger_start = record["ledger"]["started_s"]
+    # The archive launcher runs after the command starts. It provides an upper
+    # bound, while the rounded ledger time bounds the start on both sides.
+    earliest = min(ledger_start - LEDGER_PRECISION, record["started_s"])
+    latest = min(ledger_start + LEDGER_PRECISION, record["started_s"])
+    if latest <= low:
+        return "invocation started before or at activation"
+    if earliest <= high:
+        return "gap: invocation start falls in the activation timestamp uncertainty"
+    return None
 
 
 def window(window_dir, archive):
@@ -134,9 +163,7 @@ def window(window_dir, archive):
     locks = read_json(archive / "locks.json", [])
     merges = read_json(archive / "merges.json", [])
     seen, walls, audited, gaps = set(), [], [], []
-    prior = pushes[activation_index]
-    activation_lower = start["pushed_s"]
-    activation_upper = prior.get("reflog_write_s") or activation_lower + 1
+    activation_push = prior = pushes[activation_index]
     uncertain_slots = 0
     for push in pushes[activation_index + 1:]:
         row = dict(push)
@@ -160,12 +187,8 @@ def window(window_dir, archive):
             selected = record["selection"] or ""
             if selected.startswith("no Rust test binary"):
                 row["disposition"] = "no Rust test binary"
-            elif record["ledger"]["started_s"] <= activation_lower:
-                row["disposition"] = "invocation started before or at activation"
-            elif record["ledger"]["started_s"] <= activation_upper:
-                row["disposition"] = ("invocation started before or at activation"
-                                      if activation_upper < activation_lower + 1
-                                      else "gap: invocation start falls in the activation timestamp uncertainty")
+            elif order := activation_order(record, activation_push):
+                row["disposition"] = order
             elif record["id"] in seen:
                 row["disposition"] = "same timed invocation already counted"
             elif selected.startswith(("the whole workspace", "the test binaries of ")):

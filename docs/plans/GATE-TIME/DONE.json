@@ -941,8 +941,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retained_invocations",
           "ask": "Does the fixture drive the configured writer and WP5 reader with the design's two same-key, same-command successes? Check each archive's identity, output, selection, cache reason, phases and exit against its timed row. At memo reuse both timed rows exist. After replacement and rotation, does the reader recover the duration from the memo that applied, count it once, and flag that push when the binding is removed? Does interrupting one writer leave the other's complete record readable?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/review-fixes/record.md#wp181-overlap-and-ambiguous-attribution",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md"
         },
@@ -951,8 +951,8 @@
           "statement": "The retained record for a real configured Rust check reconciles with the orchestrate ledger after ordinary output rotation. The window reader passes a complete qualifying fixture, detects a missing early record, counts a reused invocation once, and refuses a window with six above 300 s despite a passing median. Record: Mac archive, ledger reconciliation and replayable window fixtures.",
           "ask": "Can you reproduce the real check's identity, cache decision, selection, build, run, load, exit and ledger wall time with ordinary output hidden? Run the window reader on the four fixtures. Does it distinguish an incomplete window, a measured miss and a passing window, and leave the evidence pinned through WP5 review?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/review-fixes/record.md#wp182-pinned-evidence-and-activation-timing",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md"
         }

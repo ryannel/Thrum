@@ -20,6 +20,10 @@ if sys.platform == "darwin":
     from verify_merge_window import invocation_record, resolve
 
 
+# The fixture tests ordering and exit verdicts under concurrent builder load.
+FIXTURE_TIMEOUT = 60
+
+
 @unittest.skipUnless(sys.platform == "darwin", "the merge verification cache runs on macOS")
 class MergeVerification(unittest.TestCase):
     def setUp(self):
@@ -59,7 +63,11 @@ if test -n "${FIXTURE_READY-}"; then
   : > "$FIXTURE_READY"
   while ! test -f "$FIXTURE_RELEASE"; do sleep 0.03; done
 fi
-echo "selected: the test binaries of 1 packages"
+if test "$(cat input)" = script-only; then
+  echo "selected: no Rust test binary; the change reaches no package"
+else
+  echo "selected: the test binaries of 1 packages"
+fi
 printf './dev check step times (wall):\n  2.0 s  tests\n'
 printf 'fixture stderr\n' >&2
 if test "$(cat input)" = fail; then
@@ -82,7 +90,7 @@ fi
                   " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
         return subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
-                              capture_output=True, env=self.env | env, timeout=10)
+                              capture_output=True, env=self.env | env, timeout=FIXTURE_TIMEOUT)
 
     def assert_check(self, result, status, *lines):
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
@@ -220,7 +228,7 @@ fi
             child.communicate()
 
         self.addCleanup(cleanup)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + FIXTURE_TIMEOUT
         while not (gate / "ready").is_file() and child.poll() is None and time.monotonic() < deadline:
             time.sleep(0.02)
         if not (gate / "ready").is_file():
@@ -241,16 +249,16 @@ fi
         key = archive.checkout_key(self.root, self.base)
         memo_path = checks / f"{key[:24]}-{archive.digest(archive.COMMAND)[:16]}.json"
 
-        def finish(child, release, wall, expected, *, interrupt=False, end_floor=0):
+        def finish(child, release, wall, expected, *, interrupt=False, end_floor=0, checkout_key=key):
             if interrupt:
                 os.killpg(child.pid, signal.SIGTERM)
             else:
                 release.touch()
-            stdout, stderr = child.communicate(timeout=10)
+            stdout, stderr = child.communicate(timeout=FIXTURE_TIMEOUT)
             self.assertEqual(child.returncode, expected, stderr)
             invocation = archive.MARKER_PATTERN.search(stdout)[1]
             ended = max(time.time(), end_floor)
-            log_key = "changed" if expected == 37 else key[:24]
+            log_key = "changed" if expected == 37 else checkout_key[:24]
             stem = f"{log_key}-{archive.digest(archive.COMMAND)[:16]}-{child.pid}-{int(ended * 1e9)}"
             run = {"command": archive.COMMAND, "started_s": round(ended - wall, 1),
                    "seconds": wall, "exit": expected, "lock": None, "role": "build"}
@@ -281,20 +289,36 @@ fi
         b, row_b, end_b = finish(second, release_b, 294.3, 0, end_floor=end_a + 0.25)
         self.assertLess(row_b["started_s"], end_a)
         self.assertLess(archive.read_json(saved / b / "record.json")["started_s"], end_a)
-        got = end_b + 0.35
-        pushed = end_b + 0.8
-        lock = {"asked_s": got - 0.25, "got_s": got, "released_s": pushed + 0.2}
+        (two / "input").write_text("script-only\n")
+        self.git("commit", "--quiet", "-am", "script-only push", root=two)
+        script_tip = self.git("rev-parse", "HEAD", root=two)
+        script_key = archive.checkout_key(two, script_tip)
+        script_only, release_script = self.start_retained(two, "script-only")
+        _, _, end_script = finish(script_only, release_script, 35, 0, checkout_key=script_key)
+        self.git("commit", "--quiet", "--allow-empty", "-m", "restore the verified tree", root=one)
+        reused_tip = self.git("rev-parse", "HEAD", root=one)
+        tick = int(end_script) + 2
+        pushed = tick + 0.2
+        lock = {"asked_s": tick - 1, "got_s": tick - 0.3, "released_s": tick + 0.3}
+        later_lock = {"asked_s": tick, "got_s": tick + 0.8, "released_s": tick + 2}
         # At the reused push both timed rows exist but A's memo is still current.
         reflog = common / "logs" / archive.MAIN
         reflog.parent.mkdir(parents=True, exist_ok=True)
         reflog.write_text(f"{self.base} {self.base} Merge <merge@example.invalid> {int(pushed)} +0000\tupdate by push\n")
         os.utime(reflog, (pushed, pushed))
         watcher.poll(pushed + 0.01)
-        memo(row_b, pushed + 0.5)
-        watcher.poll(pushed + 0.55)
+        memo(row_b, tick + 0.5)
+        watcher.poll(tick + 1.1)
         failure, release_fail = self.start_retained(self.root, "failure")
         failed, failed_row, end_fail = finish(failure, release_fail, 48, 37)
-        watcher.poll(max(end_fail + 0.1, pushed + 0.6))
+        watcher.poll(max(end_fail + 0.1, tick + 1.1))
+
+        # Restart with only the retained timed rows and the original logs. Even
+        # an old, previously missed binding must survive the upcoming rotation.
+        (saved / b / "ledger.json").unlink()
+        (state / "check-runs.jsonl").unlink()
+        archive.Collector(common, saved).poll(max(end_fail, tick) + 121)
+        self.assertEqual(row_b, archive.read_json(saved / b / "ledger.json")["row"])
 
         for field in ("stdout", "stderr"):
             for path in checks.glob(f"*.{field}"):
@@ -302,7 +326,7 @@ fi
         for tree in (one, two):
             self.git("worktree", "remove", "--force", str(tree))
         timed = archive.read_json(saved / "timed.json")
-        self.assertEqual(4, len(timed))
+        self.assertEqual(5, len(timed))
         versions = {p.stem: archive.read_json(p) for p in (saved / "memos").glob("*.json")}
         self.assertEqual({row_a["stdout"], row_b["stdout"]}, {v["memo"]["stdout"] for v in versions.values()})
         bindings = {run["stdout"]: i for i, run in ((a, row_a), (b, row_b), (failed, failed_row))}
@@ -319,6 +343,67 @@ fi
         self.assertTrue(missing["disposition"].startswith("gap:"))
         self.assertNotIn("seconds", missing)
         self.assertEqual([377.7, 294.3], [row["seconds"] for row in missing["pre_push_successes"]])
+
+        # Reproduce the push-to-ledger join through the public reader, including
+        # a distinct intermediate push and a return to the original tree key.
+        window_dir = self.root.parent / "window"
+        window_dir.mkdir()
+        activation_commit = archive.digest("activation")
+        activated = int(row_a["started_s"]) - 1
+        archive.write_json(window_dir / "activation.json",
+                           {"commit": activation_commit, "pushed_s": activated, "command": archive.COMMAND})
+        pushes = [
+            {"previous": archive.digest("previous"), "commit": activation_commit,
+             "pushed_s": activated, "reflog_write_s": activated + 0.2,
+             "checkout_key": script_key, "previous_key": archive.digest("introduction")},
+            {"previous": activation_commit, "commit": self.base,
+             "pushed_s": int(end_a + 0.05), "reflog_write_s": end_a + 0.05,
+             "checkout_key": key, "previous_key": script_key},
+            {"previous": self.base, "commit": script_tip,
+             "pushed_s": int(end_script + 0.05), "reflog_write_s": end_script + 0.05,
+             "checkout_key": script_key, "previous_key": key},
+            {"previous": script_tip, "commit": reused_tip,
+             "pushed_s": tick, "reflog_write_s": pushed,
+             "checkout_key": key, "previous_key": script_key},
+        ]
+        for push in pushes:
+            push["command"] = archive.COMMAND
+        archive.write_json(saved / "pushes.json", pushes)
+        archive.write_json(saved / "locks.json", [lock, later_lock])
+
+        def public_window():
+            reader = Path(__file__).with_name("verify_merge_window.py")
+            check = subprocess.run([sys.executable, str(reader), str(window_dir), "--archive", str(saved)],
+                                   capture_output=True, text=True, timeout=FIXTURE_TIMEOUT)
+            self.assertEqual(1, check.returncode, check.stderr)
+            return json.loads(check.stdout)
+
+        overlap_window = public_window()
+        original, script_push, reuse = overlap_window["pushes"]
+        self.assertEqual(1, overlap_window["count"])
+        self.assertEqual([], overlap_window["gaps"])
+        self.assertEqual("no Rust test binary", script_push["disposition"])
+        self.assertEqual("same timed invocation already counted", reuse["disposition"])
+        self.assertEqual([377.7, 377.7], [original["seconds"], reuse["seconds"]])
+
+        memo_a = saved / "memos" / f"{archive.digest(row_a['stdout'])}.json"
+        memo_a.unlink()
+        # A second lock begins in the same second after the second memo was
+        # written. The coarse push cannot be attributed to that later lock.
+        coarse_pushes = [*pushes[:-1], {**pushes[-1], "reflog_write_s": None}]
+        archive.write_json(saved / "pushes.json", coarse_pushes)
+        coarse_window = public_window()
+        self.assertEqual([reused_tip], [gap["commit"] for gap in coarse_window["gaps"]])
+        self.assertNotIn("seconds", coarse_window["pushes"][-1])
+
+        archive.write_json(saved / "pushes.json", pushes)
+        unknown = {key: value for key, value in row_b.items() if key not in ("stdout", "stderr")}
+        archive.write_json(saved / "timed.json", [unknown if row == row_b else row for row in timed])
+        pathless_window = public_window()
+        self.assertEqual([script_tip, reused_tip], [gap["commit"] for gap in pathless_window["gaps"]])
+        self.assertNotIn("seconds", pathless_window["pushes"][-1])
+        archive.write_json(saved / "timed.json", timed)
+        archive.write_json(memo_a, versions[memo_a.stem])
         for invocation, row, cache in ((a, row_a, "cold"), (b, row_b, "busy"),
                                        (failed, failed_row, "caller changes")):
             retained = invocation_record(saved, invocation, row)
@@ -336,9 +421,11 @@ fi
             destination = Path(destination)
             destination.mkdir(parents=True, exist_ok=True)
             shutil.copytree(saved, destination / "archive", dirs_exist_ok=True)
+            shutil.copyfile(window_dir / "activation.json", destination / "activation.json")
             archive.write_json(destination / "attribution.json",
                                {"original": inferred[0], "memo_reuse": inferred[1],
-                                "unique_seconds": [377.7], "without_binding": missing,
+                                "window": overlap_window, "without_binding": missing,
+                                "coarse_push_without_binding": coarse_window, "pathless_success": pathless_window,
                                 "overlapping_success": b, "failed_fallback": failed, "interrupted": stuck})
 
     def test_recording_failure_preserves_check_exit(self):
@@ -346,7 +433,7 @@ fi
                   " from pathlib import Path; a.archive_path = lambda _: Path('input');"
                   " sys.exit(a.run([sys.executable, '-c', 'import sys; sys.exit(37)']))")
         result = subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
-                                cwd=self.root, text=True, capture_output=True, env=self.env, timeout=10)
+                                cwd=self.root, text=True, capture_output=True, env=self.env, timeout=FIXTURE_TIMEOUT)
         self.assertEqual(37, result.returncode)
         self.assertIn("merge verification archive: recording error:", result.stderr)
 

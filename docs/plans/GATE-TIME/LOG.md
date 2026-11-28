@@ -183,3 +183,8 @@
   busy-cache fallback and reconciled after ordinary log rotation. The four window fixtures passed their expected
   verdicts. WP5 will measure the post-activation population.
   [Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/record.md)
+- 2026-11-28 WP18 review fixes. The reader requires a merge lock that covers the possible push interval, treats
+  pathless successes as possible memo sources, and checks the launcher and rounded ledger bounds at activation.
+  The collector keeps exclusion evidence while the window is pinned and recovers delayed bindings before log
+  rotation. The five reviewer probes, public overlap replay, four window fixtures and real Mac archive all
+  reconciled. [Review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/review-fixes/record.md)

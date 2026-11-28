@@ -9,8 +9,8 @@ import sys
 import tempfile
 import unittest
 
-from merge_check_archive import COMMAND, ROUTINE_AGE, digest, prune, write_json
-from verify_merge_window import LIMIT, summarize
+from merge_check_archive import COMMAND, ROUTINE_AGE, Collector, archive_path, digest, prune, read_json, write_json
+from verify_merge_window import LIMIT, summarize, window
 
 
 def make_complete(directory, *, reused=False, over=0):
@@ -92,6 +92,20 @@ def make_fixtures(parent):
     make_complete(parent / "six-over", over=6)
 
 
+def retime_first_run(archive, invocation_dir, command_start, archive_start):
+    timed = read_json(archive / "timed.json")
+    first = timed[0]
+    first["started_s"] = round(command_start, 1)
+    end = command_start + first["seconds"]
+    for stream in ("stdout", "stderr"):
+        first[stream] = first[stream].rsplit("-", 1)[0] + f"-{round(end * 10**9)}.{stream}"
+    record = read_json(invocation_dir / "record.json")
+    record.update(started_s=archive_start, ended_s=end - 0.001)
+    write_json(invocation_dir / "record.json", record)
+    write_json(invocation_dir / "ledger.json", {"id": record["id"], "row": first})
+    write_json(archive / "timed.json", timed)
+
+
 class MergeWindow(unittest.TestCase):
     def test_cache_summary_uses_launcher_output(self):
         stdout = (
@@ -117,7 +131,7 @@ class MergeWindow(unittest.TestCase):
             ):
                 with self.subTest(label=label):
                     run = subprocess.run([sys.executable, str(Path(__file__).with_name("verify_merge_window.py")),
-                                          str(directory / label)], capture_output=True, text=True, timeout=10)
+                                          str(directory / label)], capture_output=True, text=True, timeout=60)
                     self.assertEqual(int(verdict != "pass"), run.returncode, run.stderr)
                     result = json.loads(run.stdout)
                     self.assertEqual((verdict, count, 20 - count, over),
@@ -145,10 +159,52 @@ class MergeWindow(unittest.TestCase):
                 write_json(directory / "record.json", {"started_s": started})
             now = activation_s + ROUTINE_AGE + 100
             prune(archive, now, activation_s)
-            self.assertFalse(outside.exists())
+            self.assertTrue(outside.exists())
             self.assertTrue(inside.exists())
             prune(archive, now, None)
+            self.assertFalse(outside.exists())
             self.assertFalse(inside.exists())
+
+    def test_pinned_pre_activation_exclusion_survives_collector_expiry(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            common = Path(scratch)
+            archive = archive_path(common)
+            window_dir = archive.parent / "WP5/post-WP21"
+            first = make_complete(window_dir)
+            (window_dir / "archive").rename(archive)
+            activation_s = read_json(window_dir / "activation.json")["pushed_s"]
+            command_start = activation_s - 2 * 3600
+            retime_first_run(archive, archive / first.name, command_start, command_start + 0.01)
+            before = window(window_dir, archive)
+            now = activation_s + ROUTINE_AGE + 3600
+            source = common / "orchestrate/check-runs.jsonl"
+            source.write_text(json.dumps({"command": COMMAND, "exit": 1, "started_s": now - 2, "seconds": 1}) + "\n")
+            Collector(common, archive).poll(now)
+            after = window(window_dir, archive)
+            self.assertEqual(before["pushes"], after["pushes"])
+            self.assertEqual(("pass", 20), (after["verdict"], after["count"]))
+            self.assertEqual("invocation started before or at activation", after["pushes"][1]["disposition"])
+
+    def test_activation_start_uses_rounded_ledger_and_exact_launcher_bounds(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            window_dir = Path(scratch)
+            first = make_complete(window_dir, over=6)
+            archive = window_dir / "archive"
+            pushes = read_json(archive / "pushes.json")
+            start = pushes[0]["pushed_s"]
+            pushes[0]["reflog_write_s"] = start + 0.49
+            write_json(archive / "pushes.json", pushes)
+            for command_start, launcher_start, verdict, count, over in (
+                (0.47, 0.48, "pass", 20, 5),
+                (0.47, 0.53, "incomplete", 19, 5),
+                (0.57, 0.58, "miss", 20, 6),
+            ):
+                with self.subTest(launcher=launcher_start):
+                    retime_first_run(archive, first, start + command_start, start + launcher_start)
+                    result = window(window_dir, archive)
+                    self.assertEqual((verdict, count, over), (result["verdict"], result["count"], result["over_300"]))
+                    if verdict == "incomplete":
+                        self.assertNotIn("seconds", result["pushes"][1])
 
 
 if __name__ == "__main__":
