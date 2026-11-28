@@ -1,27 +1,14 @@
 {
   "module": "GATE-TIME",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "62b2e5e36c811e634bc0a93f943cc549b81c6aef",
-    "hash": "bfe1b00c2994ce17894773ddfc9becca1f47caf20b66fd977e433c4698b3fadb",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 66720,
-      "cached": 539776,
-      "output": 3919,
-      "turns": 1
-    },
-    "at": "2026-11-28T12:28:37Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "3696fbe563320e35487779afe7af7bd3d2d8f1f912f632023424bf8e6feb2345",
+    "after": [
+      ".orchestrate/evidence/GATE-TIME/design-review-16.md",
+      ".orchestrate/evidence/GATE-TIME/design-review.md"
+    ],
+    "at": "2026-11-28T12:31:03Z"
   },
   "work_packages": {
     "WP1": {
@@ -1406,12 +1393,12 @@
       }
     },
     "WP17": {
-      "definitions": "fea22f68c78a63ee70468b259e4297f6e97c920fd226097127b8b83abe65cbc4",
+      "definitions": "25dbd658a89c881ec14c14a563d2e1a67496d4eca14ff368a6611b8a00101e8c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",
-        "at": "2026-11-28T12:25:48Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-11-28T12:31:03Z"
       }
     }
   },
@@ -1487,11 +1474,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-28T12:25:48Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-28T12:31:03Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T12:25:48Z"
+    "at": "2026-11-28T12:31:03Z"
   },
   "design_history": [
     {
@@ -1883,6 +1874,29 @@
         "turns": 1
       },
       "at": "2026-11-28T12:21:22Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
+      "commit": "62b2e5e36c811e634bc0a93f943cc549b81c6aef",
+      "hash": "bfe1b00c2994ce17894773ddfc9becca1f47caf20b66fd977e433c4698b3fadb",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 66720,
+        "cached": 539776,
+        "output": 3919,
+        "turns": 1
+      },
+      "at": "2026-11-28T12:28:37Z"
     }
   ]
 }
