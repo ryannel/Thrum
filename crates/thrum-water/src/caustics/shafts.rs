@@ -193,7 +193,8 @@ impl Shafts {
             layout: &output,
             entries: &bindings,
         });
-        let sampled = Self::declaration().input_layout(device);
+        // The producer index is a graph edge, independent of the bind group layout.
+        let sampled = Self::declaration(0).input_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(PASS),
             bind_group_layouts: &[
@@ -219,7 +220,7 @@ impl Shafts {
         }
     }
 
-    fn declaration() -> AfterOpaquePass {
+    fn declaration(gather: usize) -> AfterOpaquePass {
         AfterOpaquePass {
             name: PASS.into(),
             kind: AfterOpaqueKind::Compute,
@@ -228,7 +229,7 @@ impl Shafts {
             depth: false,
             write_depth: false,
             refraction: false,
-            images: crate::optics::sampled(0),
+            images: crate::optics::sampled(gather),
         }
     }
 
@@ -237,6 +238,7 @@ impl Shafts {
         graph: &mut EffectGraph,
         field: [EffectAccess; 2],
         lens: &[EffectAccess],
+        gather: usize,
     ) -> EffectAccess {
         let resource = graph.resources.len();
         graph.resources.push((
@@ -254,7 +256,7 @@ impl Shafts {
             view: Some(wgpu::TextureViewDimension::D2),
             history: None,
         };
-        let mut pass = Self::declaration();
+        let mut pass = Self::declaration(gather);
         pass.accesses.extend(field);
         pass.accesses.extend_from_slice(lens);
         pass.accesses.push(EffectAccess {

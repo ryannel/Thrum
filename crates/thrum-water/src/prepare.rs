@@ -316,7 +316,7 @@ impl Prepared {
             surface.accesses.push(read);
         }
         if let Some((shafts, field)) = self.shafts.as_ref().zip(caustic_field) {
-            let read = shafts.declare(&mut graph, field, &surface.accesses);
+            let read = shafts.declare(&mut graph, field, &surface.accesses, sheet);
             surface.accesses.push(read);
         }
         graph.after_opaque.push(surface);
