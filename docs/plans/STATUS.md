@@ -419,6 +419,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- The valley holds the display's full 120 Hz at full screen on the built-in display (APPLE-PRESENTATION WP17): In Progress · [plan](APPLE-PRESENTATION/PLAN.md)
 - Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - WATERS WP26 Shallow sunbeams and the water shadow beside the keel read in motion on Metal and in Chrome: Blocked: Needs Context: A revised, approved WP26 design is needed to address the failed motion and keel-shadow criteria. The lead finds the missing fact, or asks you for it
 - CLOUDS WP17 Each fair-weather cloud holds up on its own: a cluster of heaps of different heights, with no shelf, fold or repeated outline: Blocked: Needs Context: The planner needs to approve a distant cloud form and decide whether WP17.6 should retain the staggered-key requirement or test a shared pair of keys. The lead finds the missing fact, or asks you for it
@@ -543,7 +544,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A GPU test reads back, opens its device and waits through the test kit, not through code copied into its file (TEST-SUPPORT WP3), 22 Nov · review `.orchestrate/evidence/TEST-SUPPORT/WP3-review.md` (cleared)
 - A test over ten seconds in a merge's check is stopped, and fails the check unless it passes within ten seconds alone (GATE-TIME WP13), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP13-review.md` (cleared)
 - Every test in a merge's check takes about ten seconds or less, outside the water scene: each slower one was made fast, or runs on main after merges with its risk written down (GATE-TIME WP9), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP9-review.md` (cleared)
-- The game's unread state projection and the content crate with no producer are gone (DEAD-CODE WP5), 21 Nov · review `.orchestrate/evidence/DEAD-CODE/WP5-review.md` (cleared)
 
 ## All modules
 
@@ -555,7 +555,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 25 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12 and SHOWCASE WP7 for its WP17 | WP17 of 22 · Blocked: Needs Access |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12 and SHOWCASE WP7 for its WP17 | WP17 of 22 · In Progress |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP14 of 12 · Not Started |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Done 25 Nov |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
