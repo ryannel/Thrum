@@ -1896,7 +1896,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP16/review-repair/metal-shadow.md",
+          "evidence": ".orchestrate/evidence/WATERS/WP16/shore-review/metal-shadow-final.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP16-review.md"
         },

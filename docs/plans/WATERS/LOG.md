@@ -2122,3 +2122,7 @@
   investigations. Both dry beach batches put the shaft-pass median
   below 1 ms under shared load.
   [Proof and reproduction](../../../.orchestrate/evidence/WATERS/WP16/shore-review/README.md).
+- The workspace gate times the three refracted-shadow stations
+  separately. Their station samples and centre-alignment assertions
+  pass within the existing limit.
+  [Metal station checks](../../../.orchestrate/evidence/WATERS/WP16/shore-review/metal-shadow-final.log).
