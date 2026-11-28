@@ -432,7 +432,91 @@
     },
     "WP2": {
       "definitions": "0980c1d8a2cc7ca76003ca1de02f08918eab6ac745db55bd18cfef5da591236d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "e07115ce1175a9721f7041483587e93d64b232ad",
+          "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "fail",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "fail",
+            "WP2.10": "fail",
+            "WP2.11": "fail",
+            "WP2.12": "pass"
+          },
+          "findings": [
+            {
+              "name": "A refused layer rebuild leaks positions into the next tick",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "A test-only declaration passes the undeclared game entry point",
+              "item": "WP2.10",
+              "repeat": false
+            },
+            {
+              "name": "Activating a control phase skips character\u2013query conflict validation",
+              "item": "WP2.4",
+              "repeat": false
+            },
+            {
+              "name": "A second departure erases the first leaver\u2019s value",
+              "item": "WP2.11",
+              "repeat": false
+            },
+            {
+              "name": "A phase-expiry respawn lands one tick late",
+              "item": "WP2.11",
+              "repeat": false
+            },
+            {
+              "name": "PerPlayer inside a resource array misses roster updates",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Excluding a neighbour makes touching return the querying entity",
+              "item": "WP2.2",
+              "repeat": false
+            },
+            {
+              "name": "Layer-filtered tick-start queries scan every collider",
+              "item": "WP2.9",
+              "repeat": false
+            },
+            {
+              "name": "Direction-to-angle arithmetic lives outside the rules profile",
+              "item": "WP2.9",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails six of twelve items. A refused tick leaves a spatial index pointing at a position the world rolled back, and the rules checker accepts an undeclared game when a separate test game carries the declaration. The four-player crowd reproduces its retained 10,000-body trace on Mac, Chrome and the iPhone simulator.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 188392,
+            "cached": 7891712,
+            "output": 20078,
+            "turns": 1
+          },
+          "at": "2026-11-28T23:42:49Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
