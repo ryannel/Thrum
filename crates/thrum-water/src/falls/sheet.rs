@@ -608,7 +608,10 @@ fn crest_roll(
                 0.48 + 0.14 * (0.83 * along).cos() + 0.13 * (2.23 * along).sin();
             if trickle {
                 let centre = 0.5 + 0.14 * (31.7 * seed).sin();
-                let opening = (1.0 - ((width_fraction - centre) / 0.43).abs()).max(0.0);
+                let taper = ((fraction + 0.32) / 0.58).clamp(0.0, 1.0) as f32;
+                let taper = taper * taper * (3.0 - 2.0 * taper);
+                let width = 0.44 - 0.30 * taper;
+                let opening = (1.0 - ((width_fraction - centre) / width).abs()).max(0.0);
                 let opening = opening * opening * (3.0 - 2.0 * opening);
                 vertex.edge_receiver[2] = -(0.14 + 0.80 * opening);
             }

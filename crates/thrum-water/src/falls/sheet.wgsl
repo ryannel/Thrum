@@ -224,7 +224,7 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
     let root = smoothstep(0.16, 0.87, outlet);
     let rim_light = mix(reflected, vec3(dot(reflected, vec3(0.2126, 0.7152, 0.0722))), 0.74);
-    let trickle_glass = mix(diffuse * 0.25, rim_light, 0.18 + 0.37 * grazing)
+    let trickle_glass = mix(diffuse * 0.25, rim_light, 0.14 + 0.22 * grazing)
         + (0.10 + 1.0 * root) * roll * crest_curve * diffuse;
     var clear = select(glass, trickle_glass, trickle);
     if trickle && near > 0.0 {
@@ -372,9 +372,12 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let upstream_overlap = 1.0 - smoothstep(0.66, 1.55, front_distance);
     let overhead_overlap = smoothstep(0.52, 0.73, look.y);
     let overlap = max(upstream_overlap, overhead_overlap);
+    let horizontal_look = look.xz / max(0.001, length(look.xz));
+    let facing_support = smoothstep(0.30, 0.78, abs(dot(horizontal_look, downstream.xz)));
     let centre_coverage = smoothstep(0.49, 0.99, filament_chord);
     let projected_cover = select(1.0,
-        smoothstep(0.52, 0.89, projected_width) * centre_coverage * (1.0 - 0.63 * overlap),
+        smoothstep(0.52, 0.89, projected_width) * centre_coverage
+            * mix(0.34, 1.0, facing_support) * (1.0 - 0.63 * overlap),
         is_filament);
     let presence = strand_cover * boundary * passing_cover * root_coverage * projected_cover;
     let writes_depth = presence > 0.5;
