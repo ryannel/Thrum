@@ -3,8 +3,8 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "424c9a6bcadf76d6dc4c0e369e222c99ecd03aeb",
-    "hash": "f5f7e4582ecc062b006c8f43a22b7d2a4fc5d2dc01fae18f38b3ff6f055c74e7",
+    "commit": "86d8ec08f700dde9bd684d5596e45bb4a8eb7b87",
+    "hash": "0ab23b4850ccbcbd6713eed817a5f14d9209a53ea531e1cb3d06774eb8f19cc8",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 102206,
-      "cached": 1455872,
-      "output": 7917,
+      "input": 71170,
+      "cached": 755072,
+      "output": 4500,
       "turns": 1
     },
-    "at": "2026-11-28T15:07:58Z"
+    "at": "2026-11-28T15:17:40Z"
   },
   "work_packages": {
     "WP1": {
@@ -503,6 +503,29 @@
         "WP3",
         "WP4"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/AUDIO/design-review-3.md",
+      "commit": "424c9a6bcadf76d6dc4c0e369e222c99ecd03aeb",
+      "hash": "f5f7e4582ecc062b006c8f43a22b7d2a4fc5d2dc01fae18f38b3ff6f055c74e7",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 102206,
+        "cached": 1455872,
+        "output": 7917,
+        "turns": 1
+      },
+      "at": "2026-11-28T15:07:58Z"
     }
   ]
 }
