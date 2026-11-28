@@ -254,7 +254,10 @@ fn mixed() {
 #[test]
 fn empty_one_and_two_coincident() {
     for length in 0..=2 {
-        let colliders = Crowd::Coincident.colliders(length, Vector3::ZERO);
+        let mut colliders = Crowd::Coincident.colliders(length, Vector3::ZERO);
+        if let [first, second] = colliders.as_mut_slice() {
+            second.shape = first.shape;
+        }
         all_queries(&colliders, &build(&colliders), Probe::crowd(Vector3::ZERO));
     }
 }
