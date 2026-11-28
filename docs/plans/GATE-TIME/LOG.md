@@ -167,3 +167,11 @@
   610 inventory entries and included the three native provider cases each time. The V1 game, both
   asset probes and clouds matched their complete inventories. The renderer runs took 24.420 to 38.316 s
   each within Nextest, excluding builds. [WP16 evidence](../../../.orchestrate/evidence/GATE-TIME/WP16/published/record.md)
+- 2026-11-28 WP5.2 verified on the Mac at `43f668200`. The guide still matches the WP15 command.
+  Its hand-run examples and test sources match the earlier Mac run that passed 11 clock cases,
+  one exact clock case and one GPU-required long case.
+  [Guide proof](../../../.orchestrate/evidence/GATE-TIME/WP5/contributor-guide.md).
+  The WP5.1 audit matched the original wall times for 20 candidate Rust landings. The selection
+  reconstruction puts the median at 439.8 s with 16 above 300 s. Original check output is missing
+  for 17 candidates, so the record cannot establish their cache, build or test breakdown.
+  [Timing audit](../../../.orchestrate/evidence/GATE-TIME/WP5/post-rollout-2026-11-28.md).
