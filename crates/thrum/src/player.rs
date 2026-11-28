@@ -885,11 +885,11 @@ impl PlayersMut<'_> {
             .roster
             .iter()
             .any(|seat| seat.character == Some(entity))
-            || !self
+            || self
                 .0
                 .live
                 .as_ref()
-                .is_some_and(|live| live.binary_search_by_key(&entity, |row| row.0).is_ok())
+                .is_none_or(|live| live.binary_search_by_key(&entity, |row| row.0).is_err())
         {
             return false;
         }
