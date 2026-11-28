@@ -549,11 +549,11 @@ fn mesh(
                     let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
                     let centre = f32::from(column == 1);
                     vertex.edge_receiver[2] = centre * opening;
-                    let roll = ((fraction as f32 + 0.09) / (0.31 * opening)).clamp(0.0, 1.0);
+                    let roll = ((fraction as f32 + 0.13) / (0.35 * opening)).clamp(0.0, 1.0);
                     let (out, down) = (roll * std::f32::consts::FRAC_PI_2).sin_cos();
                     let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + (0.018 + 0.09 * centre * down * out) * Vec3::Y
-                        + out * (0.075 + 0.29 * centre) * opening * forward.normalize_or_zero();
+                        + (0.018 + 0.22 * centre * down * out) * Vec3::Y
+                        + out * (0.045 + 0.45 * centre) * opening * forward.normalize_or_zero();
                     // This part of a trickle is still a film on the brink.
                     // Follow the rendered bed where the stored path crosses it.
                     if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
