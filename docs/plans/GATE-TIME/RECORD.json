@@ -1534,12 +1534,12 @@
       }
     },
     "WP18": {
-      "definitions": "195a095079324430da9900df311ff66ae86457f7434200e0caeaa2361289495f",
+      "definitions": "87cd49378ffac70ee3a60e490de7ce98824c07318b02969f65db753963b1c49f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
-        "at": "2026-11-28T17:18:44Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
+        "at": "2026-11-28T17:28:49Z"
       }
     },
     "WP19": {
@@ -1561,12 +1561,12 @@
       }
     },
     "WP21": {
-      "definitions": "950ffad189efb9ffa411129d45a9dd24e0f8e264b9b1b10e764f9d530c231a92",
+      "definitions": "650afcca9876ad1507cd849f9389bca5cee1ee0c4c1173c7f9133da17b80513a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
-        "at": "2026-11-28T17:18:44Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
+        "at": "2026-11-28T17:28:49Z"
       }
     }
   },
@@ -1658,11 +1658,15 @@
     {
       "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch build/gate-time-wp5-resume) found the first 20 Rust landings after WP15's rollout had a 439.8 s median with 16 over 300 s, against the design's 300 s median and at most five over, and 17 of those 20 logs are gone from .git/orchestrate/checks. Since then WP16 (long tests on main) and WP17 (timeout retries under load) have landed, and today merge checks ran 15-46 min under ~10 builders and overlapping merge checks. Revise WP5 so it judges a fresh window of landings after WP17, with logs the check retains, and decide from first principles what to do about the target being missed: plan the work that brings a landing's check toward five minutes on this Mac under the usual builder load (the biggest costs named in the handoff and today's logs), rather than only re-measuring.",
       "at": "2026-11-28T17:18:44Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-28T17:28:49Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T17:18:44Z"
+    "at": "2026-11-28T17:28:49Z"
   },
   "design_history": [
     {
