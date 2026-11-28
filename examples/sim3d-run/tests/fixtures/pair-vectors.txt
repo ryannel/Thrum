@@ -300,20 +300,20 @@ origin/sphere-triangle-tangent-unit-depth/depth-ab depth 3f800000 3e088889 3f3bb
 origin/sphere-triangle-tangent-unit-depth/distance-ba distance 00000000
 origin/sphere-triangle-tangent-unit-depth/overlap-ba overlap 1
 origin/sphere-triangle-tangent-unit-depth/depth-ba depth 3f800000 be088889 bf3bbbbc bf2aaaab
-origin/sphere-capsule-tangent-apart/distance-ab distance 3f800000
+origin/sphere-capsule-tangent-apart/distance-ab distance 3f800008
 origin/sphere-capsule-tangent-apart/overlap-ab overlap 0
-origin/sphere-capsule-tangent-apart/distance-ba distance 3f800000
+origin/sphere-capsule-tangent-apart/distance-ba distance 3f800008
 origin/sphere-capsule-tangent-apart/overlap-ba overlap 0
-origin/sphere-capsule-tangent-touch/distance-ab distance 00000000
-origin/sphere-capsule-tangent-touch/overlap-ab overlap 1
-origin/sphere-capsule-tangent-touch/distance-ba distance 00000000
-origin/sphere-capsule-tangent-touch/overlap-ba overlap 1
+origin/sphere-capsule-tangent-touch/distance-ab distance 35800000
+origin/sphere-capsule-tangent-touch/overlap-ab overlap 0
+origin/sphere-capsule-tangent-touch/distance-ba distance 35800000
+origin/sphere-capsule-tangent-touch/overlap-ba overlap 0
 origin/sphere-capsule-tangent-unit-depth/distance-ab distance 00000000
 origin/sphere-capsule-tangent-unit-depth/overlap-ab overlap 1
-origin/sphere-capsule-tangent-unit-depth/depth-ab depth 3f800000 3eaaaaab 3f2aaaab 3f2aaaab
+origin/sphere-capsule-tangent-unit-depth/depth-ab depth 3f7ffff0 3eaaaab3 3f2aaab3 3f2aaaa1
 origin/sphere-capsule-tangent-unit-depth/distance-ba distance 00000000
 origin/sphere-capsule-tangent-unit-depth/overlap-ba overlap 1
-origin/sphere-capsule-tangent-unit-depth/depth-ba depth 3f800000 beaaaaab bf2aaaab bf2aaaab
+origin/sphere-capsule-tangent-unit-depth/depth-ba depth 3f7ffff0 beaaaab3 bf2aaab3 bf2aaaa1
 origin/sphere-hit/ray ray hit 3f000000 3f800000 00000000 00000000 3f800000 00000000 00000000 00000000
 origin/sphere-inside/ray ray hit 00000000 3f000000 00000000 00000000 3f800000 00000000 00000000 3f000000
 origin/sphere-short/ray ray miss
