@@ -394,6 +394,15 @@ fn point_at(segment: &Segment, fraction: f64) -> (DVec3, DVec3, f64, f64) {
     )
 }
 
+fn trickle_roll(vertex: Vertex, fraction: f32) -> Vec3 {
+    let along = vertex.velocity_along[3];
+    let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
+    let roll = ((fraction + 0.13) / (0.36 * opening)).clamp(0.0, 1.0);
+    let (out, down) = (roll * std::f32::consts::FRAC_PI_2).sin_cos();
+    let flow = Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
+    (0.019 + 0.14 * down * out) * Vec3::Y + out * 0.33 * opening * flow.normalize_or_zero()
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -539,9 +548,6 @@ fn mesh(
         if half.discharge[2] < 0.53 {
             let tongue = |fraction| {
                 let section = strip(fraction);
-                let seed = section[1].velocity_along[3];
-                let centre = 0.50 + 0.095 * (seed * 4.13).sin();
-                let half_width = 0.31 + 0.078 * (seed * 7.33).cos();
                 std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
                     let width_fraction = column as f32 / TONGUE_COLUMNS as f32;
                     let mut vertex = section_vertex(section, width_fraction);
@@ -553,18 +559,11 @@ fn mesh(
                     let edge =
                         taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction);
                     vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
-                    let forward =
-                        Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
                     let along = vertex.velocity_along[3];
-                    let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
-                    let core = (1.0 - ((width_fraction - centre) / half_width).abs()).max(0.0);
-                    let core = core * core * (3.0 - 2.0 * core);
-                    vertex.edge_receiver[2] = core * opening;
-                    let roll = ((fraction as f32 + 0.13) / (0.35 * opening)).clamp(0.0, 1.0);
-                    let (out, down) = (roll * std::f32::consts::FRAC_PI_2).sin_cos();
+                    vertex.edge_receiver[2] =
+                        0.48 + 0.14 * (0.83 * along).cos() + 0.13 * (2.23 * along).sin();
                     let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + (0.018 + 0.19 * core * down * out) * Vec3::Y
-                        + out * (0.065 + 0.38 * core) * opening * forward.normalize_or_zero();
+                        + trickle_roll(vertex, fraction as f32);
                     // This part of a trickle is still a film on the brink.
                     // Follow the rendered bed where the stored path crosses it.
                     if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
@@ -591,12 +590,10 @@ fn mesh(
                 top = bottom;
             }
             filament(vertices, |fraction| at(fraction, 1), stations());
-            fall_packets(
-                packets,
-                [at(0.09, 1), at(0.49, 1), at(0.98, 1)],
-                0.040,
-                0.85,
-            );
+            let mut first = at(0.09, 1);
+            let start = Vec3::from_slice(&first.world_time) + trickle_roll(first, 0.09);
+            first.world_time = start.extend(first.world_time[3]).to_array();
+            fall_packets(packets, [first, at(0.49, 1), at(0.98, 1)], 0.040, 0.85);
         } else {
             let thickness = f64::from(foot[1].discharge[3]) / sheet.tear;
             let spread = ((2.48 - thickness) / 0.73).clamp(0.0, 1.0) as f32;
@@ -835,7 +832,10 @@ fn filament(
         let smoothing = (1.0 - 4.0 * (fraction - 0.5).powi(2)).max(0.0) as f32;
         let leave_lip = ((fraction as f32 + 0.11) / 0.38).clamp(0.0, 1.0);
         let lift = leave_lip * leave_lip * (3.0 - 2.0 * leave_lip);
+        let join = ((0.36 - fraction as f32) / 0.25).clamp(0.0, 1.0);
+        let join = join * join * (3.0 - 2.0 * join);
         let centre = world.lerp((before + after) * 0.5, 0.66 * smoothing)
+            + trickle_roll(vertex, fraction as f32) * join
             + outward * lift * (radius + (0.03 + 0.05 * smoothing) * tip);
         let age = vertex.world_time[3];
         vertex.across_fraction[1] = -2.0 - distance;

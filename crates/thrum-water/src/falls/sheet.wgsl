@@ -289,15 +289,16 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
     let turn = abs(normal.y);
     let crest_curve = mix(0.52,
         smoothstep(0.10, 0.52, turn) * (1.0 - smoothstep(0.68, 0.98, turn)), near);
-    let clear = mix(diffuse * 0.19, reflection, 0.38 + 0.31 * grazing)
+    let reflected = mix(reflection, vec3(dot(reflection, vec3(0.2126, 0.7152, 0.0722))), 0.43);
+    let clear = mix(diffuse * 0.19, reflected, 0.38 + 0.31 * grazing)
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
     let rim = input.edge * input.edge;
     let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
     let wet = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction)
         * (1.0 - smoothstep(-0.05 + 0.13 * outlet, (0.17 + 0.065 * outlet - 0.08 * rim) * opening, fraction));
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
-    let alpha = (0.025 + 0.05 * grazing
-        + 0.50 * roll * (0.25 + 0.75 * crest_curve) * (0.04 + 0.96 * outlet))
+    let alpha = (0.040 + 0.055 * grazing
+        + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * outlet))
         * wet * edge * mix(0.48, 1.0, near);
     if alpha < 0.012 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
