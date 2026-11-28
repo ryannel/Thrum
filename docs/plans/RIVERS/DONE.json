@@ -744,6 +744,16 @@
           "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.12.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+        },
+        {
+          "id": "WP6.13",
+          "statement": "The water-scene river_gpu test target type-checks for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc. Guard: the existing main-branch cross-target check covers both targets.",
+          "check": "bash scripts/check_cross_target.sh",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "findings": [

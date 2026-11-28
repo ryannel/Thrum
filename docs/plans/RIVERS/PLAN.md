@@ -63,7 +63,9 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 WP6.10's figures are parts 9 and 12's: build the ladder in `thrum-water`'s interaction step. The game names a body in the plunge pool for the views that judge rings, because interaction windows follow the named body.
 
-WP6 resumes from `7bafabb80` on `build/rivers` ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)), where WP6.12 is built. Change nothing more in how the flood draws, because its look below the lip [is WP11's](DESIGN.md#the-heavy-fall-at-the-highest-gauge). What is left is the proof of WP6.4 and WP6.5 as they now read, with the cues the handoff says were not taken again; the rings' arrival at the banks is one. The nine items with a check have open results: run them on the resumed tree and record them. What stands behind the sheet is the selection's scenery and may change with it.
+WP6 resumes from `7bafabb80` on `build/rivers` ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)), where WP6.12 is built. Change nothing more in how the flood draws, because its look below the lip [is WP11's](DESIGN.md#the-heavy-fall-at-the-highest-gauge). For WP6.4 and WP6.5, prove the cues the handoff says were not taken again, including the rings' arrival at the banks. Run the item checks on the resumed tree and record them. What stands behind the sheet is the selection's scenery and may change with it.
+
+WP6.13 fixes the cross-target regression from `cf08e98fb`. In `river_gpu`, `river_proof::map` compiles on Linux and Windows and calls `crate::support::map_probe`, but `support` is declared only on macOS. Align the platform conditions and preserve the existing Metal map tests.
 
 ## WP11 With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today
 
