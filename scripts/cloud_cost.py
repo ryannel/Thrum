@@ -32,6 +32,10 @@ SKY_RESOURCES = {
     'cloud shape noise', 'cloud detail noise', 'cloud hemisphere light',
     'cloud layer parameters', 'cloud phase tables',
 }
+PUFF_RESOURCES = {
+    *(f'cloud buffer {index}' for index in range(13, 17)),
+    'cloud weather volume', 'cloud weather volume fill inputs', 'cloud weather volume view',
+}
 FIRST_FRAME_ESTIMATES = (
     'CLOUDS DESIGN: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms, '
     'resolve 0.1–0.2 ms, compose 0.2–0.4 ms, total 47 MiB. Trace is measured.'
@@ -469,7 +473,7 @@ def positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
-def validate_sky_resources(resources):
+def validate_sky_resources(resources, puff_form=False):
     if not isinstance(resources, list):
         raise ValueError('missing Sky resource inventory')
     names = set()
@@ -482,9 +486,10 @@ def validate_sky_resources(resources):
         if name in names:
             raise ValueError(f'duplicate Sky resource measurement: {name}')
         names.add(name)
-    if names != SKY_RESOURCES:
-        missing = ', '.join(sorted(SKY_RESOURCES - names)) or 'none'
-        unexpected = ', '.join(sorted(names - SKY_RESOURCES)) or 'none'
+    expected = SKY_RESOURCES | PUFF_RESOURCES if puff_form else SKY_RESOURCES
+    if names != expected:
+        missing = ', '.join(sorted(expected - names)) or 'none'
+        unexpected = ', '.join(sorted(names - expected)) or 'none'
         raise ValueError(f'incomplete Sky resource inventory (missing: {missing}; unexpected: {unexpected})')
 
 
@@ -507,11 +512,13 @@ def validate_first_frame(record):
                 or not positive(row['whole_frame_gpu_ns'])):
             raise ValueError('expected paired 1440p capture-off measurements on M3 Max Metal')
 
+        puff_form = 'maximum_weather_volume_fill_ns' in row
+        expected_passes = (*SKY_PASSES, 'cloud weather volume') if puff_form else SKY_PASSES
         for passes in [first['pass_gpu_ns'], row['pass_gpu_ns']]:
             cloud_times = {name.rsplit(': ', 1)[-1]: duration for name, duration in passes.items()
                            if name.rsplit(': ', 1)[-1].startswith('cloud ')}
             if row['selection'] == 'sky':
-                if any(not positive(cloud_times.get(name)) for name in SKY_PASSES):
+                if any(not positive(cloud_times.get(name)) for name in expected_passes):
                     raise ValueError('missing named Sky GPU pass')
             elif cloud_times or row['resources'] or row['ray_statistics'] is not None:
                 raise ValueError('cloud work or allocations found in the absent arm')
@@ -520,7 +527,9 @@ def validate_first_frame(record):
             if any(not positive(stats.get(key)) for key in
                    ('rays_traced', 'mean_samples', 'p95_samples')):
                 raise ValueError('missing traced rays, mean or p95 samples')
-            validate_sky_resources(row.get('resources'))
+            validate_sky_resources(row.get('resources'), puff_form)
+            if puff_form and not positive(row['maximum_weather_volume_fill_ns']):
+                raise ValueError('missing largest weather-volume fill')
         if (max(first['whole_frame_gpu_ns'], row['whole_frame_gpu_ns']) > 1e9 / 120
                 and not record['investigation'].strip()):
             raise ValueError('refresh tripwire lacks investigation')
