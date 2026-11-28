@@ -152,6 +152,30 @@ For a module integrating cooked content, use these public entry points.
   that frame. Follow the lease's device identity, serial and submission rules when retaining bindings or history.
   [Sampling cooked products](../COOKED-LEASES.md)
 
+## Ambient occlusion
+
+Set `SyntheticScene::ambient_occlusion` before preparing a 3D scene. The request selects a
+radius in metres and a preferred method.
+
+```rust
+use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+
+scene.ambient_occlusion = AmbientOcclusionRequest::Radius {
+    metres: 1.0,
+    preferred: AmbientOcclusionMethod::ScreenSpace,
+};
+```
+
+Screen-space occlusion is available on the portable recipe, Apple tile and Chrome WebGPU.
+It darkens indirect light where nearby visible opaque surfaces meet. A traced preference uses
+ray queries on Apple tile when admitted. If preparation or ray admission fails, the scene uses
+screen-space occlusion at the requested radius and reports the reason. Read the active method,
+request and fallback reason from `FrameHost::ambient_occlusion_selection()`.
+
+Set `scene.ambient_occlusion = AmbientOcclusionRequest::Off` to prepare a scene without ambient
+occlusion. This is the engine default. The V1 showcase valley and exit scene both request
+screen-space occlusion at 1 metre.
+
 ## Four things to understand
 
 | Concept | What a developer works with |

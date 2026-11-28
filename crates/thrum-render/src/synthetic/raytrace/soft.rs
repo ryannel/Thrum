@@ -109,7 +109,7 @@ struct SoftHistory {
     samples: [wgpu::TextureView; 2],
 }
 
-pub(super) fn sampled(
+pub(in crate::synthetic) fn sampled(
     slot: u32,
     stage: wgpu::ShaderStages,
     ty: wgpu::TextureSampleType,
@@ -117,7 +117,10 @@ pub(super) fn sampled(
     binding::texture(slot, stage, ty, wgpu::TextureViewDimension::D2)
 }
 
-pub(super) fn write(slot: u32, format: wgpu::TextureFormat) -> wgpu::BindGroupLayoutEntry {
+pub(in crate::synthetic) fn write(
+    slot: u32,
+    format: wgpu::TextureFormat,
+) -> wgpu::BindGroupLayoutEntry {
     binding::storage_texture(
         slot,
         COMPUTE,
@@ -127,7 +130,10 @@ pub(super) fn write(slot: u32, format: wgpu::TextureFormat) -> wgpu::BindGroupLa
     )
 }
 
-pub(super) fn view_entry(slot: u32, view: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
+pub(in crate::synthetic) fn view_entry(
+    slot: u32,
+    view: &wgpu::TextureView,
+) -> wgpu::BindGroupEntry<'_> {
     wgpu::BindGroupEntry {
         binding: slot,
         resource: wgpu::BindingResource::TextureView(view),
@@ -512,7 +518,7 @@ impl SoftTarget {
     }
 }
 
-pub(super) fn descriptor(
+pub(in crate::synthetic) fn descriptor(
     [width, height]: [u32; 2],
     format: wgpu::TextureFormat,
 ) -> ResourceDescriptor {
@@ -528,7 +534,7 @@ pub(super) fn descriptor(
     }
 }
 
-pub(super) fn history_views(
+pub(in crate::synthetic) fn history_views(
     device: &wgpu::Device,
     label: &str,
     [width, height]: [u32; 2],

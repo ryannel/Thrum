@@ -252,14 +252,21 @@ pub async fn create_browser_game(
         return Err(js_error("diagnostic scenes require the proving build"));
     }
     let clouds = cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?;
+    let content = if exit {
+        crate::GameContent::Exit
+    } else {
+        crate::GameContent::Grid
+    };
     create_game(
         canvas,
         crate::GameSetup {
-            content: if exit {
-                crate::GameContent::Exit
-            } else {
-                crate::GameContent::Grid
-            },
+            content,
+            ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
+                content,
+                cooked_valley.unwrap_or(false),
+                None,
+            )
+            .map_err(js_error)?,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
             } else {
@@ -773,14 +780,23 @@ pub async fn create_route_game(
     };
     #[cfg(not(feature = "proving"))]
     let shapes = None;
+    let content = if exit {
+        crate::GameContent::Exit
+    } else {
+        crate::GameContent::Grid
+    };
     create_game_with_shapes(
         canvas,
         crate::GameSetup {
-            content: if exit {
-                crate::GameContent::Exit
-            } else {
-                crate::GameContent::Grid
-            },
+            content,
+            ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
+                content,
+                !exit,
+                crate::CameraRoute::occlusion_override(&route)
+                    .map_err(js_error)?
+                    .as_deref(),
+            )
+            .map_err(js_error)?,
             valley_stars,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
@@ -1102,7 +1118,18 @@ impl BrowserGame {
             reason = "the page passes a committed tick it read from this game"
         )]
         let from = from_tick.max(0.0) as u64;
-        game::route_report(&self.page.shell, from).to_string()
+        let mut report = game::route_report(&self.page.shell, from);
+        report["ambient_occlusion"] = crate::ambient_occlusion::ambient_selection(
+            self.page.shell.host().ambient_occlusion_selection(),
+        );
+        report["scene"] = serde_json::json!(if self.content == crate::GameContent::Exit {
+            "exit"
+        } else if self.cooked.is_some() {
+            "valley"
+        } else {
+            "grid"
+        });
+        report.to_string()
     }
 
     /// Latest submitted Shapes report as JSON for the browser proof.

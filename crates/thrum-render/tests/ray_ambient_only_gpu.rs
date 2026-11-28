@@ -28,7 +28,7 @@ fn ambient_occlusion_never_changes_direct_light() {
     reference.update_frame(&queue, &mut target, &scene, direct, 1.0).unwrap();
     let expected = support::submit_bytes(&device, &queue, &reference, &target);
 
-    scene.ambient_occlusion_radius = Some(1.5);
+    scene.ambient_occlusion = AmbientOcclusionRequest::Radius { metres: 1.5, preferred: AmbientOcclusionMethod::Traced };
     let (mut traced, mut target) = fixture::prepare(&device, &caps, &queue, &scene, direct);
     assert_eq!(traced.ambient_occlusion_selection().radius, Some(1.5));
     let render = |traced: &mut thrum_render::synthetic::PreparedSynthetic,

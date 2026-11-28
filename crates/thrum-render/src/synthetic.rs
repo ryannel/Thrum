@@ -69,6 +69,10 @@ mod scale_witness;
 mod scene_apply;
 mod scene_graph;
 pub(crate) mod scene_source;
+mod screen_occlusion;
+pub(crate) use screen_occlusion::Stage as ScreenOcclusionStage;
+/// Number of frames used to settle screen-space ambient occlusion.
+pub const SCREEN_OCCLUSION_SETTLE_FRAMES: u32 = screen_occlusion::SETTLE;
 pub(crate) mod secondary;
 mod shadow;
 pub(crate) mod stars;
@@ -165,8 +169,8 @@ pub struct SyntheticScene {
     pub sun_penumbra: bool,
     /// Ask for hard shadows from the main view's local lights.
     pub lamp_shadows: bool,
-    /// Maximum traced ambient occlusion distance in metres.
-    pub ambient_occlusion_radius: Option<f32>,
+    /// Ambient occlusion requested for this scene.
+    pub ambient_occlusion: crate::capabilities::AmbientOcclusionRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
     pub camera_culling: CullMode,
     /// Optional immutable unit equatorial directions with incident lux in w.
@@ -241,7 +245,13 @@ impl SyntheticScene {
                 || self.view.traced_geometry()
                 || self.sun_shadow_method == SunShadowMethod::Traced
                 || self.lamp_shadows
-                || self.ambient_occlusion_radius.is_some(),
+                || matches!(
+                    self.ambient_occlusion,
+                    crate::capabilities::AmbientOcclusionRequest::Radius {
+                        preferred: crate::capabilities::AmbientOcclusionMethod::Traced,
+                        ..
+                    }
+                ),
         )
     }
 
@@ -252,7 +262,7 @@ impl SyntheticScene {
             sun_shadow_method: SunShadowMethod::Maps,
             sun_penumbra: false,
             lamp_shadows: false,
-            ambient_occlusion_radius: None,
+            ambient_occlusion: Default::default(),
             sun_optical_depth: None,
             wetness: None,
             sun_path: None,
@@ -329,7 +339,7 @@ impl SyntheticScene {
             sun_shadow_method: SunShadowMethod::Maps,
             sun_penumbra: false,
             lamp_shadows: false,
-            ambient_occlusion_radius: None,
+            ambient_occlusion: Default::default(),
             camera_culling: CullMode::Direct,
             star_catalogue: None,
             meshes: None,
@@ -584,6 +594,7 @@ pub struct PreparedSynthetic {
     soft_sun: Option<raytrace::soft::SoftSun>,
     ambient: Option<raytrace::ambient::Ambient>,
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
+    screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     row_updates: Option<mesh_rows::LiveRows>,
     /// Scenes that select meshes draw per bucket; others keep the legacy
     /// single-pipeline route.
@@ -1558,6 +1569,19 @@ impl PreparedSynthetic {
                 self.history.candidate_identity(view.history_reset())[1] != 0,
             );
         }
+        if let Some((screen, target)) = self
+            .screen_occlusion
+            .as_mut()
+            .zip(target.screen_occlusion.as_ref())
+        {
+            screen.update(
+                queue,
+                target,
+                (&view, &self.view_sample),
+                drawn,
+                self.history.candidate_identity(view.history_reset())[1] != 0,
+            );
+        }
         let next_revision = self.frame_revision.wrapping_add(1);
         let view_offset = self.view_stride * u32::from(next_revision & 1 != 0);
         let mut record = view.view_record(&self.view_sample, f32::from_bits(self.exposure_bits));
@@ -1686,6 +1710,9 @@ impl PreparedSynthetic {
             }
             if let Some(ambient) = &mut self.ambient {
                 ambient.submitted();
+            }
+            if let Some(screen) = &mut self.screen_occlusion {
+                screen.submitted();
             }
         }
     }
@@ -2041,6 +2068,7 @@ struct TargetResources {
     motion: ResourceId,
     reactive: ResourceId,
     ambient_receiver: Option<ResourceId>,
+    screen_occlusion: Option<screen_occlusion::Resources>,
     output: ResourceId,
     shadow: Option<ResourceId>,
     air_shadow: Option<ResourceId>,
@@ -2061,6 +2089,7 @@ pub struct OffscreenTarget {
     effects: after_opaque::TargetEffects,
     soft_sun: Option<raytrace::soft::SoftTarget>,
     ambient: Option<raytrace::ambient::Target>,
+    screen_occlusion: Option<screen_occlusion::Target>,
     capture_source: CaptureSource,
     device: wgpu::Device,
     prepared_owner: Arc<()>,
@@ -2262,6 +2291,13 @@ impl OffscreenTarget {
             ambient_receiver_view.as_ref(),
             [width, height],
         );
+        let screen_occlusion = prepared.prepare_screen_occlusion(
+            device,
+            &textures,
+            ids.screen_occlusion.as_ref(),
+            [&depth, &motion_view],
+            [width, height],
+        )?;
         let temporal = prepared.temporal.target(
             device,
             &textures,
@@ -2388,6 +2424,7 @@ impl OffscreenTarget {
             effects,
             soft_sun,
             ambient,
+            screen_occlusion,
             device: device.clone(),
             prepared_owner: Arc::clone(&prepared.owner),
             day_graphs,
@@ -2554,6 +2591,8 @@ mod tests {
 
     mod cloud;
     mod motion;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod screen_occlusion_gpu;
 
     mod compute_material;
     pub(super) mod support;

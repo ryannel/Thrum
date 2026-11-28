@@ -9,9 +9,15 @@ struct AmbientFrame {
     phase: u32,
     settle: u32,
     radius: f32,
-    padding0: u32,
-    padding1: u32,
-    padding2: u32,
+    quality: u32,
+    padding: vec2<u32>,
+    written_extent: vec2<u32>,
+    current_jitter: vec2<f32>,
+}
+
+fn ambient_previous_pixel(pixel: vec2<f32>, motion: vec2<f32>, frame: AmbientFrame) -> vec2<f32> {
+    return (pixel + motion - frame.current_jitter)
+        * (vec2<f32>(frame.written_extent) / vec2<f32>(frame.extent)) + frame.jitter_delta;
 }
 
 fn ambient_extent(frame: AmbientFrame) -> vec2<u32> {

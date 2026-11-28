@@ -27,7 +27,7 @@ fn ambient_extent_is_live_and_off_restores_the_prior_frame() {
 
     let (mut prior, mut prior_target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
     let prior_scene = scene.clone();
-    scene.ambient_occlusion_radius = Some(0.7);
+    scene.ambient_occlusion = AmbientOcclusionRequest::Radius { metres: 0.7, preferred: AmbientOcclusionMethod::Traced };
     let (mut renderer, mut target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
     assert_eq!(renderer.ambient_occlusion_selection().radius, Some(0.7));
 
@@ -93,10 +93,12 @@ fn ambient_extent_is_live_and_off_restores_the_prior_frame() {
     let (device, queue, caps) = support::device(&gpu, "", 2);
     let (fallback, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
     let selection = fallback.ambient_occlusion_selection();
-    assert_eq!(selection.requested_radius, Some(0.7));
-    assert_eq!(selection.radius, None);
+    assert_eq!(selection.requested, scene.ambient_occlusion);
+    assert_eq!(selection.radius, Some(0.7));
+    assert_eq!(selection.method, Some(AmbientOcclusionMethod::ScreenSpace));
     assert_eq!(selection.fallback, Some(RayStructureSelection::MissingRayQuery));
-    assert_eq!(fallback.ambient_occlusion_quality(), []);
+    assert_eq!(fallback.ambient_occlusion_quality().len(), 1);
+    assert_eq!(fallback.ambient_occlusion_quality()[0].governor_steps, Some([2, 1, 0]));
     assert_eq!(support::submit_bytes(&device, &queue, &fallback, &target).len(),
         fixture::EXTENT.pow(2) as usize * 4);
     println!("No ray-query device: {selection:?}, ready Maps frame");
@@ -106,11 +108,14 @@ fn ambient_extent_is_live_and_off_restores_the_prior_frame() {
     let (control, _) = fixture::prepare(&device, &portable, &queue, &prior_scene, lighting);
     let (declined, target) = fixture::prepare(&device, &portable, &queue, &scene, lighting);
     assert_eq!(declined.ambient_occlusion_selection().fallback, Some(RayStructureSelection::UnsupportedRecipe));
-    assert_eq!(control.forward_source_for_probe(), declined.forward_source_for_probe());
-    assert!(!declined.forward_source_for_probe().contains("ambient_contact"));
+    let selection = declined.ambient_occlusion_selection();
+    assert_eq!(selection.radius, Some(0.7));
+    assert_eq!(selection.method, Some(AmbientOcclusionMethod::ScreenSpace));
+    assert!(!control.forward_source_for_probe().contains("ambient_contact"));
+    assert!(declined.forward_source_for_probe().contains("ambient_contact"));
     assert_eq!(support::submit_bytes(&device, &queue, &declined, &target).len(),
         fixture::EXTENT.pow(2) as usize * 4);
-    println!("Portable requested and ordinary Maps forward sources match byte for byte");
+    println!("Portable prefers traced and prepares the shared forward occlusion read");
 }
 }
 
@@ -136,7 +141,7 @@ fn ambient_rays_stop_at_the_declared_radius() {
     let clip = glam::Mat4::from_cols_array_2d(&scene.view.view_proj_columns()) * receiver.extend(1.0);
     assert!(clip.x.abs() + clip.y.abs() < 1e-6);
     let mut render = |radius| {
-        scene.ambient_occlusion_radius = Some(radius);
+        scene.ambient_occlusion = AmbientOcclusionRequest::Radius { metres: radius, preferred: AmbientOcclusionMethod::Traced };
         let (mut renderer, mut target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
         assert_eq!(renderer.ambient_occlusion_selection().radius, Some(radius));
         for _ in 0..16 {
@@ -202,7 +207,7 @@ fn common_origin_sees_a_thin_sheet_at_one_hundred_metres() {
     let votes = |radius, casters: &[thrum_render::abi::InstanceRecord]| {
         let mut scene = fixture::scene(Vec3::ZERO, casters);
         scene.view = view;
-        scene.ambient_occlusion_radius = Some(radius);
+        scene.ambient_occlusion = AmbientOcclusionRequest::Radius { metres: radius, preferred: AmbientOcclusionMethod::Traced };
         let (mut renderer, mut target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
         for _ in 0..16 {
             renderer.update_frame(&queue, &mut target, &scene, lighting, 1.0).unwrap();
@@ -262,7 +267,7 @@ fn distant_thin_receiver_keeps_its_front_face_and_rejects_rear_sheets() {
         let mut scene = fixture::scene(Vec3::ZERO, rear);
         scene.instances[0] = plate(0, 0.0, thickness);
         scene.view = view;
-        scene.ambient_occlusion_radius = radius;
+        scene.ambient_occlusion = radius.map_or(AmbientOcclusionRequest::Off, |metres| AmbientOcclusionRequest::Radius { metres, preferred: AmbientOcclusionMethod::Traced });
         let (mut renderer, mut target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
         let mut colour = [0; 3];
         for _ in 0..18 {
@@ -407,7 +412,7 @@ fn ambient_keeps_the_existing_forward_contributor_targets() {
     let Some(gpu) = metal::gate("three-target forward contribution with ambient") else { return };
     let (device, queue, caps) = metal::device(&gpu, "ray-query", 1);
     let mut scene = SyntheticScene::grid(1).expect("grid");
-    scene.ambient_occlusion_radius = Some(0.7);
+    scene.ambient_occlusion = AmbientOcclusionRequest::Radius { metres: 0.7, preferred: AmbientOcclusionMethod::Traced };
     let mut host = pollster::block_on(FrameHost::new(
         &caps, &queue, FrameConfig { render_extent: [64, 64], surface: None },
         support::World, support::Source {

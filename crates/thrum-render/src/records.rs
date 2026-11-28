@@ -178,9 +178,10 @@ records! {
         phase: u32,
         settle: u32,
         radius: f32,
-        padding0: u32,
-        padding1: u32,
-        padding2: u32,
+        quality: u32,
+        padding: [u32; 2],
+        written_extent: [u32; 2],
+        current_jitter: [f32; 2],
     }
     MeshRecord {
         first_index: u32,

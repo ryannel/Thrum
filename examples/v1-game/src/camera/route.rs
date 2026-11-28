@@ -57,6 +57,8 @@ struct StartFile {
     solar_hours: f32,
     #[serde(default)]
     hold_solar: bool,
+    #[serde(default)]
+    ambient_occlusion: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -267,6 +269,12 @@ impl CameraRoute {
             return Err(format!("route file must be {ROUTE_FORMAT}"));
         }
         Ok((file.render_extent, overlay(&file.overlay)?))
+    }
+
+    pub(crate) fn occlusion_override(text: &str) -> Result<Option<String>, String> {
+        let file: RouteFile =
+            serde_json::from_str(text).map_err(|error| format!("route file: {error}"))?;
+        Ok(file.start.ambient_occlusion)
     }
 
     /// Check that key 0 equals the authored camera's current pose.

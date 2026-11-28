@@ -1734,6 +1734,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Ambient occlusion selected by the live scene generation.
+    #[must_use]
+    pub fn ambient_occlusion_selection(&self) -> crate::capabilities::AmbientOcclusionSelection {
+        self.prepared.three_d().map_or_else(
+            crate::capabilities::AmbientOcclusionSelection::default,
+            PreparedSynthetic::ambient_occlusion_selection,
+        )
+    }
+
     /// Bytes of Sun visibility history shared by this host's active frame slots.
     #[must_use]
     pub fn sun_penumbra_history_bytes(&self) -> u64 {

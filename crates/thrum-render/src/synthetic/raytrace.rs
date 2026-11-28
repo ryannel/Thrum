@@ -395,28 +395,41 @@ impl PreparedSynthetic {
         ambient: Option<(&ambient::Target, usize)>,
     ) -> Option<[wgpu::BindGroup; 2]> {
         (self.uses_shadow_rays() || ambient.is_some()).then(|| {
-            super::forward::LightBindings {
-                directional: &self.directional_buffer,
-                environment_light: &self.environment_light,
-                local: &self.local_light_buffer,
-                heads: &self.cluster_head_buffer,
-                indices: &self.cluster_index_buffer,
-                atmosphere: self.atmosphere.as_ref(),
-                cloud: self.cloud.as_ref(),
-                wetness: self.wetness.as_ref(),
-                sun_path: self.sun_path.as_ref(),
-                aerial: None,
-            }
-            .bind(
-                self.capabilities.device(),
-                &self.surface.light_layout,
-                &self.exposure.samples,
+            self.create_ambient_light_groups(
                 self.uses_shadow_rays().then_some(tlas),
-                self.lamp_shadows.as_ref(),
                 soft,
-                ambient,
+                ambient.map(|(target, side)| target.light_inputs(side)),
             )
         })
+    }
+
+    pub(super) fn create_ambient_light_groups(
+        &self,
+        structure: Option<&wgpu::Tlas>,
+        soft: Option<(&soft::SoftTarget, usize)>,
+        ambient: Option<(&wgpu::Buffer, &wgpu::TextureView)>,
+    ) -> [wgpu::BindGroup; 2] {
+        super::forward::LightBindings {
+            directional: &self.directional_buffer,
+            environment_light: &self.environment_light,
+            local: &self.local_light_buffer,
+            heads: &self.cluster_head_buffer,
+            indices: &self.cluster_index_buffer,
+            atmosphere: self.atmosphere.as_ref(),
+            cloud: self.cloud.as_ref(),
+            wetness: self.wetness.as_ref(),
+            sun_path: self.sun_path.as_ref(),
+            aerial: None,
+        }
+        .bind(
+            self.capabilities.device(),
+            &self.surface.light_layout,
+            &self.exposure.samples,
+            structure,
+            self.lamp_shadows.as_ref(),
+            soft,
+            ambient,
+        )
     }
 
     pub(super) fn ambient_structure_group(&self) -> Result<wgpu::BindGroup, RenderError> {
@@ -459,6 +472,11 @@ impl PreparedSynthetic {
         side: usize,
         target: &super::OffscreenTarget,
     ) -> Result<wgpu::BindGroup, RenderError> {
+        if let Some(screen) = &target.screen_occlusion
+            && !self.uses_shadow_rays()
+        {
+            return screen.light_group(self, None, None, side);
+        }
         let mut state = self
             .ray_structure
             .as_ref()
@@ -469,6 +487,9 @@ impl PreparedSynthetic {
         let SceneInstances {
             light_groups, tlas, ..
         } = &mut *state;
+        if let Some(screen) = &target.screen_occlusion {
+            return screen.light_group(self, Some(tlas), target.soft_sun.as_ref(), side);
+        }
         if let Some(ambient) = &target.ambient {
             return ambient.light_group(
                 tlas,

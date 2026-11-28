@@ -769,7 +769,12 @@ impl RuntimeSetup for WindowGame {
             });
         }
         let render_extent = gpu.surface.extent;
+        #[cfg(not(feature = "proving"))]
         let setup = crate::selected_setup()?;
+        #[cfg(feature = "proving")]
+        let setup = crate::content::selected_setup_with_route(
+            self.capture_route.as_ref().map(|route| route.text.as_str()),
+        )?;
         #[cfg(feature = "proving")]
         let setup = crate::GameSetup {
             route_scale_props: self

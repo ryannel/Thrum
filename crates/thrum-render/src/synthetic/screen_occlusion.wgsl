@@ -1,0 +1,218 @@
+@group(0) @binding(0) var<uniform> frame: AmbientFrame;
+@group(0) @binding(1) var device_depth: texture_depth_2d;
+@group(0) @binding(2) var linear_depth: texture_2d<f32>;
+@group(0) @binding(3) var depth_out: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(4) var geometry: texture_2d<f32>;
+@group(0) @binding(5) var gathered: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(6) var motion: texture_2d<f32>;
+@group(0) @binding(7) var previous_history: texture_2d<f32>;
+@group(0) @binding(8) var history_out: texture_storage_2d<rg32float, write>;
+
+const HALF_PI = 1.5707963268;
+const PI = 3.1415926536;
+
+fn point_at(pixel: vec2<f32>, depth: f32) -> vec3<f32> {
+    let clip_xy = pixel / vec2<f32>(frame.extent) * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+    let point = frame.inverse * vec4(clip_xy, depth, 1.0);
+    return point.xyz / point.w;
+}
+
+@compute @workgroup_size(8, 8)
+fn reduce_depth(@builtin(global_invocation_id) id: vec3<u32>) {
+    if any(id.xy >= ambient_extent(frame)) { return; }
+    let texel = vec2<i32>(id.xy);
+    let pixel = ambient_sample_pixel(texel, frame);
+    let z = textureLoad(device_depth, pixel, 0);
+    if z <= 0.0 {
+        textureStore(depth_out, texel, vec4(0.0));
+        return;
+    }
+    let position = vec2<f32>(pixel) + 0.5;
+    textureStore(depth_out, texel, vec4(length(point_at(position, z)), z, position));
+}
+
+@compute @workgroup_size(8, 8)
+fn depth_mip(@builtin(global_invocation_id) id: vec3<u32>) {
+    if any(id.xy >= textureDimensions(depth_out)) { return; }
+    let source = vec2<i32>(id.xy * 2u);
+    let bounds = vec2<i32>(textureDimensions(linear_depth)) - 1;
+    var nearest = vec4(0.0);
+    for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 2; x++) {
+            let tap = textureLoad(linear_depth, min(source + vec2(x, y), bounds), 0);
+            if tap.x > 0.0 && (nearest.x == 0.0 || tap.x < nearest.x) { nearest = tap; }
+        }
+    }
+    textureStore(depth_out, vec2<i32>(id.xy), nearest);
+}
+
+fn derivative(texel: vec2<i32>, axis: vec2<i32>, depth: vec2<f32>, point: vec3<f32>) -> vec3<f32> {
+    let extent = vec2<i32>(ambient_extent(frame));
+    let a = clamp(texel - axis, vec2(0), extent - 1);
+    let b = clamp(texel + axis, vec2(0), extent - 1);
+    let da = textureLoad(linear_depth, a, 0).xy;
+    let db = textureLoad(linear_depth, b, 0).xy;
+    let before = da.x > 0.0 && any(a != texel);
+    let after = db.x > 0.0 && any(b != texel);
+    if before && (!after || abs(da.x - depth.x) < abs(db.x - depth.x)) {
+        return point - point_at(vec2<f32>(ambient_sample_pixel(a, frame)) + 0.5, da.y);
+    }
+    if after {
+        return point_at(vec2<f32>(ambient_sample_pixel(b, frame)) + 0.5, db.y) - point;
+    }
+    let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
+    return point_at(pixel + vec2<f32>(axis), depth.y) - point;
+}
+
+fn oct_encode(n: vec3<f32>) -> vec2<f32> {
+    let p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
+    return select((1.0 - abs(p.yx)) * select(vec2(-1.0), vec2(1.0), p >= vec2(0.0)), p, n.z >= 0.0);
+}
+
+fn oct_decode(p: vec2<f32>) -> vec3<f32> {
+    let z = 1.0 - abs(p.x) - abs(p.y);
+    let v = select((1.0 - abs(p.yx)) * select(vec2(-1.0), vec2(1.0), p >= vec2(0.0)), p, z >= 0.0);
+    return normalize(vec3(v, z));
+}
+
+fn sectors(first: f32, last: f32) -> u32 {
+    let lower = u32(clamp(floor(first), 0.0, 15.0));
+    let upper = u32(clamp(ceil(last), 0.0, 16.0));
+    return ((1u << upper) - 1u) & ~((1u << lower) - 1u);
+}
+
+@compute @workgroup_size(8, 8)
+fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
+    let extent = ambient_extent(frame);
+    if any(id.xy >= extent) { return; }
+    let texel = vec2<i32>(id.xy);
+    let depth = textureLoad(linear_depth, texel, 0).xy;
+    if depth.x == 0.0 {
+        textureStore(gathered, texel, vec4(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
+    let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
+    let point = point_at(pixel, depth.y);
+    let dx = derivative(texel, vec2(1, 0), depth, point);
+    let dy = derivative(texel, vec2(0, 1), depth, point);
+    let right = point_at(pixel + vec2(1.0, 0.0), depth.y) - point;
+    let down = point_at(pixel + vec2(0.0, 1.0), depth.y) - point;
+    let normal = normalize(cross(dy, dx));
+    let toward_eye = normalize(cross(down, right));
+    let slices = array(2u, 3u, 4u)[frame.quality];
+    let steps = array(4u, 5u, 6u)[frame.quality];
+    let seed = fract(f32(id.x) * 0.75487766 + f32(id.y) * 0.56984029 + f32(frame.phase % 32u) * 0.61803399);
+    var obscurance = 0.0;
+    for (var slice = 0u; slice < slices; slice++) {
+        let theta = PI * (f32(slice) + seed) / f32(slices);
+        let direction = vec2(cos(theta), sin(theta));
+        let tangent_step = direction.x * right + direction.y * down;
+        let max_step = min(96.0, frame.radius / max(1e-5, length(tangent_step)));
+        let tangent = normalize(tangent_step);
+        for (var side = -1; side <= 1; side += 2) {
+            let along = tangent * f32(side);
+            let plane_normal = clamp(dot(normal, along), -1.0, 1.0);
+            let facing = clamp(dot(normal, toward_eye), -1.0, 1.0);
+            var covered = 0u;
+            var slice_occlusion = 0.0;
+            for (var step = 0u; step < steps; step++) {
+                let offset = (f32(step) + 0.65 + 0.3 * seed) / f32(steps);
+                let distance = max(2.0, max_step * offset * offset);
+                let sample_pixel = pixel + direction * (distance * f32(side));
+                if any(sample_pixel < vec2(0.0)) || any(sample_pixel >= vec2<f32>(frame.extent)) { continue; }
+                let level = min(i32(textureNumLevels(linear_depth)) - 1, i32(clamp(floor(log2(distance)) - 3.0, 0.0, 2.0)));
+                let sample_texel = clamp(vec2<i32>(sample_pixel) >> vec2<u32>(u32(level + 1)),
+                    vec2(0), vec2<i32>(min(textureDimensions(linear_depth, level), max(vec2(1u), extent >> vec2<u32>(u32(level))))) - 1);
+                if level == 0 && all(sample_texel == texel) { continue; }
+                let sample = textureLoad(linear_depth, sample_texel, level);
+                if sample.x == 0.0 { continue; }
+                // Reconstruct the texel that supplied the depth. A min-depth
+                // mip interpreted at the requested tap would bend flat slopes.
+                let delta = point_at(sample.zw, sample.y) - point;
+                let falloff = 1.0 - smoothstep(0.2 * frame.radius, frame.radius, length(delta));
+                if falloff == 0.0 || dot(normal, delta) <= 0.015 * length(delta) { continue; }
+                let opposite = max(1e-5, dot(delta, along));
+                let elevation = dot(delta, toward_eye);
+                let back = elevation - min(0.2, frame.radius * 0.2);
+                let front_angle = atan2(elevation, opposite);
+                let back_angle = atan2(back, opposite);
+                let mask = sectors((back_angle + HALF_PI) * (16.0 / PI), (front_angle + HALF_PI) * (16.0 / PI));
+                let cosine = max(0.0, plane_normal * cos(front_angle) + facing * sin(front_angle));
+                slice_occlusion += falloff * cosine * f32(countOneBits(mask & ~covered));
+                covered |= mask;
+            }
+            obscurance += slice_occlusion;
+        }
+    }
+    let edge_distance = min(min(pixel.x, pixel.y), min(f32(frame.extent.x) - pixel.x, f32(frame.extent.y) - pixel.y));
+    let visibility = 1.0 - min(0.72, 0.14 * obscurance / f32(slices)) * smoothstep(0.0, 16.0, edge_distance);
+    textureStore(gathered, texel, vec4(visibility, depth.y, oct_encode(normal)));
+}
+
+@compute @workgroup_size(8, 8)
+fn resolve(@builtin(global_invocation_id) id: vec3<u32>) {
+    let extent = ambient_extent(frame);
+    if any(id.xy >= extent) { return; }
+    let texel = vec2<i32>(id.xy);
+    let centre = textureLoad(geometry, texel, 0);
+    if centre.y == 0.0 {
+        textureStore(history_out, texel, vec4(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
+    let raster_pixel = ambient_sample_pixel(texel, frame);
+    let pixel = vec2<f32>(raster_pixel) + 0.5;
+    let point = point_at(pixel, centre.y);
+    let normal = oct_decode(centre.zw);
+    var minimum = centre.x;
+    var maximum = centre.x;
+    var sum = centre.x;
+    var total = 1.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            if x == 0 && y == 0 { continue; }
+            let at = texel + vec2(x, y);
+            if !ambient_in_bounds(at, extent) { continue; }
+            let tap = textureLoad(geometry, at, 0);
+            if tap.y <= 0.0 { continue; }
+            let d = point_at(vec2<f32>(ambient_sample_pixel(at, frame)) + 0.5, tap.y) - point;
+            let across = abs(dot(normal, d));
+            let alignment = smoothstep(0.7, 0.95, dot(normal, oct_decode(tap.zw)));
+            let weight = alignment * (1.0 - smoothstep(0.035, 0.2, across / max(1e-5, length(d))));
+            if weight < 0.01 { continue; }
+            minimum = min(minimum, tap.x);
+            maximum = max(maximum, tap.x);
+            sum += tap.x * weight;
+            total += weight;
+        }
+    }
+    var result = sum / total;
+    if frame.valid != 0u {
+        let previous = frame.previous * vec4(point + frame.camera.xyz, 1.0);
+        let motion_at = textureLoad(motion, raster_pixel, 0).xy;
+        let previous_pixel = ambient_previous_pixel(pixel, motion_at, frame);
+        let previous_extent = (frame.written_extent + 1u) / 2u;
+        let index = (previous_pixel - 1.5) / 2.0;
+        let first = vec2<i32>(floor(index));
+        let fraction = fract(index);
+        var history = 0.0;
+        var weights = 0.0;
+        if previous.w > 0.0 {
+            for (var y = 0; y <= 1; y++) {
+                for (var x = 0; x <= 1; x++) {
+                    let at = first + vec2(x, y);
+                    if !ambient_in_bounds(at, previous_extent) { continue; }
+                    let tap = textureLoad(previous_history, at, 0).xy;
+                    let spatial = mix(1.0 - fraction, fraction, vec2<f32>(f32(x), f32(y)));
+                    let weight = spatial.x * spatial.y * ambient_depth_weight(tap.y, previous.z / previous.w);
+                    history += tap.x * weight;
+                    weights += weight;
+                }
+            }
+        }
+        if weights > 0.001 {
+            let old = clamp(history / weights, minimum, maximum);
+            result = mix(old, result, 2.0 / f32(frame.settle + 1u));
+        }
+    }
+    textureStore(history_out, texel, vec4(result, centre.y, 0.0, 0.0));
+}

@@ -182,7 +182,11 @@ impl PreparedSynthetic {
         let offsets = [view_offset, 0];
         let bound = if self.bucket_route.is_some() { 2 } else { 1 };
         pass.set_bind_group(0, view_group, &offsets[..bound]);
-        if draw != CameraDraw::Depth && (self.uses_shadow_rays() || self.ambient.is_some()) {
+        if draw != CameraDraw::Depth
+            && (self.uses_shadow_rays()
+                || self.ambient.is_some()
+                || self.screen_occlusion.is_some())
+        {
             pass.set_bind_group(1, &self.ray_light_group(exposure_side, target)?, &[]);
         } else {
             pass.set_bind_group(1, &self.light[exposure_side], &[]);

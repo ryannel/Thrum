@@ -3,7 +3,7 @@
 
 use super::air_shadow;
 use crate::atmosphere::overlay::{self, Lighting};
-use crate::capabilities::{ShadowSelection, SunShadowMethod};
+use crate::capabilities::{AmbientOcclusionMethod, ShadowSelection, SunShadowMethod};
 use crate::shaders::wgsl;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,7 +31,7 @@ pub(super) fn prepare(
     sun_path: Option<&'static str>,
     shadowed: SunShadows,
     selection: ShadowSelection,
-    (soft_sun, ambient): (bool, bool),
+    (soft_sun, occlusion): (bool, Option<AmbientOcclusionMethod>),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
 ) -> (
@@ -39,21 +39,25 @@ pub(super) fn prepare(
     crate::runtime::PipelineInput<wgpu::ShaderModule>,
     &'static str,
 ) {
-    let shader = crate::shaders::Shader::Scene(crate::shaders::SceneVariant {
-        lighting: lighting.map_or(
-            Lighting::Clear,
-            crate::atmosphere::AtmospherePrepared::overlay_lighting,
-        ),
-        atmosphere,
-        cloud: crate::shaders::CloudVariant::from_provider(cloud),
-        wetness,
-        sun_path,
-        shadows: shadowed,
-        sun: selection.sun,
-        traced_lamps: selection.lamps,
-        soft_sun,
-        ambient,
-    });
+    let shader = crate::shaders::Shader::Scene(with_occlusion(
+        crate::shaders::SceneVariant {
+            lighting: lighting.map_or(
+                Lighting::Clear,
+                crate::atmosphere::AtmospherePrepared::overlay_lighting,
+            ),
+            atmosphere,
+            cloud: crate::shaders::CloudVariant::from_provider(cloud),
+            wetness,
+            sun_path,
+            shadows: shadowed,
+            sun: selection.sun,
+            traced_lamps: selection.lamps,
+            soft_sun,
+            ambient: false,
+            ambient_receiver: false,
+        },
+        occlusion,
+    ));
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
     let entry = match shadowed {
@@ -61,6 +65,15 @@ pub(super) fn prepare(
         SunShadows::Disabled => "fragment",
     };
     (source, module, entry)
+}
+
+fn with_occlusion(
+    mut variant: crate::shaders::SceneVariant,
+    method: Option<AmbientOcclusionMethod>,
+) -> crate::shaders::SceneVariant {
+    variant.ambient = method.is_some();
+    variant.ambient_receiver = method == Some(AmbientOcclusionMethod::Traced);
+    variant
 }
 
 fn traced(
@@ -352,7 +365,11 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             "{source}\n{closure}{}{}{}",
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
-            wgsl!("synthetic/raytrace/ambient_receiver.wgsl"),
+            if variant.ambient_receiver {
+                wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
+            } else {
+                ""
+            },
         )
     } else {
         source
@@ -552,5 +569,62 @@ mod tests {
             HookPointError::Duplicate(2).to_string(),
             "the scene shader has 2 `scene material read` hook points where exactly one is required"
         );
+    }
+}
+
+#[cfg(test)]
+mod ambient_occlusion_selection {
+    use super::*;
+    use crate::capabilities::{
+        AmbientOcclusionRequest, AmbientOcclusionSelection, RayStructureSelection,
+    };
+    use crate::shaders::{AtmosphereVariant, CloudVariant, SceneVariant};
+
+    #[test]
+    fn forward_source_shares_indirect_occlusion_and_off_preserves_bytes() {
+        for atmosphere in [AtmosphereVariant::Absent, AtmosphereVariant::Clear] {
+            let variant = SceneVariant {
+                lighting: Lighting::Clear,
+                atmosphere,
+                cloud: CloudVariant::Absent,
+                wetness: None,
+                sun_path: None,
+                shadows: SunShadows::Disabled,
+                sun: SunShadowMethod::Maps,
+                traced_lamps: false,
+                soft_sun: false,
+                ambient: false,
+                ambient_receiver: false,
+            };
+            let source = |request| {
+                let selection =
+                    AmbientOcclusionSelection::resolve(request, RayStructureSelection::Enabled)
+                        .unwrap();
+                main_source(with_occlusion(variant, selection.method))
+            };
+            assert_eq!(source(AmbientOcclusionRequest::Off), main_source(variant));
+            let radius = |preferred| {
+                source(AmbientOcclusionRequest::Radius {
+                    metres: 1.0,
+                    preferred,
+                })
+            };
+            let screen = radius(AmbientOcclusionMethod::ScreenSpace);
+            let traced = radius(AmbientOcclusionMethod::Traced);
+            for source in [&screen, &traced] {
+                for name in [
+                    "ambient_contact",
+                    "ambient_indirect",
+                    "ambient_previous_pixel",
+                ] {
+                    assert_eq!(source.matches(&format!("fn {name}(")).count(), 1);
+                    assert_eq!(source.matches(&format!("{name}(")).count(), 2);
+                }
+            }
+            assert_eq!(
+                traced,
+                screen + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
+            );
+        }
     }
 }

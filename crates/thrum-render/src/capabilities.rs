@@ -56,25 +56,77 @@ pub enum SunShadowMethod {
     Traced,
 }
 
-/// Requested and admitted traced ambient occlusion for one scene preparation.
+/// Preferred or resolved source of a scene's ambient occlusion.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AmbientOcclusionMethod {
+    /// Gather visibility from the main view's depth.
+    ScreenSpace,
+    /// Trace visibility against the scene's ray structure.
+    Traced,
+}
+
+/// Ambient occlusion requested at scene preparation.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum AmbientOcclusionRequest {
+    /// Prepare no ambient occlusion.
+    #[default]
+    Off,
+    /// Occlude within a positive finite radius.
+    Radius {
+        /// Maximum distance in metres.
+        metres: f32,
+        /// The method to use when admitted.
+        preferred: AmbientOcclusionMethod,
+    },
+}
+
+/// The ambient occlusion selection of the prepared scene.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct AmbientOcclusionSelection {
-    /// Maximum distance requested, in metres.
-    pub requested_radius: Option<f32>,
-    /// Admitted maximum distance, in metres. The runtime extent knob can disable tracing.
+    /// The scene's original request.
+    pub requested: AmbientOcclusionRequest,
+    /// Admitted radius in metres.
     pub radius: Option<f32>,
-    /// Reason a requested effect could not prepare.
+    /// The method prepared by the renderer.
+    pub method: Option<AmbientOcclusionMethod>,
+    /// Admission reason when a traced preference resolves to screen-space.
     pub fallback: Option<RayStructureSelection>,
 }
 
 impl AmbientOcclusionSelection {
-    pub(crate) fn resolve(requested_radius: Option<f32>, admission: RayStructureSelection) -> Self {
-        let admitted = admission == RayStructureSelection::Enabled;
-        Self {
-            requested_radius,
-            radius: requested_radius.filter(|_| admitted),
-            fallback: (!admitted && requested_radius.is_some()).then_some(admission),
+    pub(crate) fn resolve(
+        requested: AmbientOcclusionRequest,
+        admission: RayStructureSelection,
+    ) -> Result<Self, crate::error::RenderError> {
+        use AmbientOcclusionMethod::{ScreenSpace, Traced};
+        let AmbientOcclusionRequest::Radius { metres, preferred } = requested else {
+            return Ok(Self::default());
+        };
+        if !metres.is_finite() || metres <= 0.0 {
+            return Err(crate::error::RenderError::InvalidLighting);
         }
+        let fallback = (preferred == Traced && admission != RayStructureSelection::Enabled)
+            .then_some(admission);
+        Ok(Self {
+            requested,
+            radius: Some(metres),
+            method: Some(if fallback.is_some() {
+                ScreenSpace
+            } else {
+                preferred
+            }),
+            fallback,
+        })
+    }
+
+    pub(crate) fn traced_radius(self) -> Option<f32> {
+        self.radius
+            .filter(|_| self.method == Some(AmbientOcclusionMethod::Traced))
+    }
+
+    pub(crate) fn screen_radius(self) -> Option<f32> {
+        self.radius
+            .filter(|_| self.method == Some(AmbientOcclusionMethod::ScreenSpace))
     }
 }
 
@@ -463,5 +515,56 @@ impl DeviceCapabilities {
 
     pub(crate) fn device(&self) -> &DeviceSite {
         &self.site
+    }
+}
+
+#[cfg(test)]
+mod ambient_occlusion_selection {
+    use super::{
+        AmbientOcclusionMethod::{ScreenSpace, Traced},
+        AmbientOcclusionRequest::{Off, Radius},
+        AmbientOcclusionSelection, RayStructureSelection,
+    };
+
+    #[test]
+    fn resolves_one_method_at_the_requested_radius() {
+        use RayStructureSelection::{
+            Enabled, MissingRayQuery, NotRequested, PreparationFailed, UnsupportedContribution,
+            UnsupportedRecipe,
+        };
+        for admission in [
+            Enabled,
+            MissingRayQuery,
+            NotRequested,
+            PreparationFailed,
+            UnsupportedContribution,
+            UnsupportedRecipe,
+        ] {
+            assert_eq!(
+                AmbientOcclusionSelection::resolve(Off, admission).unwrap(),
+                AmbientOcclusionSelection::default(),
+            );
+            for preferred in [ScreenSpace, Traced] {
+                let request = Radius {
+                    metres: 1.3,
+                    preferred,
+                };
+                let result = AmbientOcclusionSelection::resolve(request, admission).unwrap();
+                let fallback = preferred == Traced && admission != Enabled;
+                assert_eq!(result.requested, request);
+                assert_eq!(result.radius, Some(1.3));
+                assert_eq!(
+                    result.method,
+                    Some(if fallback { ScreenSpace } else { preferred })
+                );
+                assert_eq!(result.fallback, fallback.then_some(admission));
+                for metres in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+                    assert!(
+                        AmbientOcclusionSelection::resolve(Radius { metres, preferred }, admission)
+                            .is_err()
+                    );
+                }
+            }
+        }
     }
 }

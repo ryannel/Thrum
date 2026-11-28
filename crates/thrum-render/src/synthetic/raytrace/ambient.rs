@@ -332,9 +332,10 @@ impl Ambient {
             phase: self.phase,
             settle: self.settings.knobs()[1].value,
             radius: self.radius,
-            padding0: 0,
-            padding1: 0,
-            padding2: 0,
+            quality: 0,
+            padding: [0; 2],
+            written_extent: drawn,
+            current_jitter: [0.0; 2],
         };
         queue.write_buffer(&target.uniform, 0, bytemuck::bytes_of(&frame));
         self.pending = stride.map(|_| Sample {
@@ -354,19 +355,27 @@ impl Target {
         &self.groups[Stage::Trace as usize][read]
     }
 
-    pub(in crate::synthetic) fn light_bindings(
+    pub(in crate::synthetic) fn light_inputs(
         &self,
         side: usize,
-    ) -> [wgpu::BindGroupEntry<'_>; 2] {
-        [
-            wgpu::BindGroupEntry {
-                binding: 24,
-                resource: self.uniform.as_entire_binding(),
-            },
-            view_entry(25, &self.history.filtered[side]),
-        ]
+    ) -> (&wgpu::Buffer, &wgpu::TextureView) {
+        (&self.uniform, &self.history.filtered[side])
     }
+}
 
+pub(in crate::synthetic) fn light_bindings<'a>(
+    (uniform, visibility): (&'a wgpu::Buffer, &'a wgpu::TextureView),
+) -> [wgpu::BindGroupEntry<'a>; 2] {
+    [
+        wgpu::BindGroupEntry {
+            binding: 24,
+            resource: uniform.as_entire_binding(),
+        },
+        view_entry(25, visibility),
+    ]
+}
+
+impl Target {
     pub(in crate::synthetic) fn light_group(
         &self,
         tlas: &wgpu::Tlas,
@@ -548,13 +557,16 @@ impl PreparedSynthetic {
         Some(target.ambient.as_ref()?.history.samples[1 - self.history.write_side()].texture())
     }
 
-    /// Requested radius, admitted radius and any fallback reason.
+    /// Requested and prepared ambient occlusion, including any fallback reason.
     pub fn ambient_occlusion_selection(&self) -> crate::capabilities::AmbientOcclusionSelection {
         self.ambient_selection
     }
 
     /// Runtime controls for the prepared ambient visibility effect.
     pub fn ambient_occlusion_quality(&self) -> &[QualityKnob] {
+        if let Some(screen) = &self.screen_occlusion {
+            return screen.settings.knobs();
+        }
         self.ambient
             .as_ref()
             .map_or(&[], |ambient| ambient.settings.knobs())
@@ -565,16 +577,22 @@ impl PreparedSynthetic {
         name: &str,
         value: u32,
     ) -> Option<Result<(), QualityError>> {
-        let ambient = self.ambient.as_mut()?;
-        ambient
-            .settings
+        let settings = if let Some(screen) = &mut self.screen_occlusion {
+            &mut screen.settings
+        } else {
+            &mut self.ambient.as_mut()?.settings
+        };
+        settings
             .knobs()
             .iter()
             .any(|knob| knob.name == name)
-            .then(|| ambient.settings.set(name, value))
+            .then(|| settings.set(name, value))
     }
 
     pub(crate) fn commit_ambient_quality(&mut self) {
+        if let Some(screen) = &mut self.screen_occlusion {
+            screen.settings.commit();
+        }
         if let Some(ambient) = &mut self.ambient
             && ambient.settings.commit() != QualityInvalidation::None
         {

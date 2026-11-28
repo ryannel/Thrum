@@ -169,6 +169,10 @@ impl std::error::Error for CloudQualityError {
 /// Select the native game's authored scene and optional capabilities.
 /// # Errors
 /// Refuses unsupported launch settings.
+pub fn selected_setup() -> Result<crate::GameSetup, String> {
+    selected_setup_with_route(None)
+}
+
 #[cfg_attr(
     feature = "proving",
     expect(
@@ -176,7 +180,7 @@ impl std::error::Error for CloudQualityError {
         reason = "the shipping build takes defaults for proving-only selections"
     )
 )]
-pub fn selected_setup() -> Result<crate::GameSetup, String> {
+pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::GameSetup, String> {
     let scene = launch_value("THRUM_SCENE");
     #[cfg(feature = "proving")]
     let interface = scene.as_deref() == Ok("interface");
@@ -222,6 +226,19 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
         Ok("frustum") => thrum_render::synthetic::CullMode::Frustum,
         Ok("occlusion") => thrum_render::synthetic::CullMode::Occlusion,
         _ => return Err("THRUM_CULLING must be direct, frustum or occlusion".to_owned()),
+    };
+    let route_value = route
+        .map(crate::CameraRoute::occlusion_override)
+        .transpose()?
+        .flatten();
+    let ambient_value = if route_value.is_some() {
+        route_value
+    } else {
+        match launch_value("THRUM_AMBIENT_OCCLUSION") {
+            Ok(value) => Some(value),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(error) => return Err(error.to_string()),
+        }
     };
     let clouds = selected_clouds()?;
     #[cfg(feature = "proving")]
@@ -322,13 +339,11 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
             Ok("on") => true,
             _ => return Err("THRUM_LAMP_SHADOWS must be off or on".to_owned()),
         },
-        #[cfg(feature = "proving")]
-        ambient_occlusion_radius: match launch_value("THRUM_AMBIENT_OCCLUSION").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("off") => None,
-            Ok(value) => Some(value.parse::<f32>().ok().filter(|radius| radius.is_finite() && *radius > 0.0)
-                .ok_or("THRUM_AMBIENT_OCCLUSION must be off or a positive radius in metres")?),
-            Err(error) => return Err(error.to_string()),
-        },
+        ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
+            content,
+            scene.as_deref() == Ok("valley"),
+            ambient_value.as_deref(),
+        )?,
         #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),
         #[cfg(feature = "proving")]

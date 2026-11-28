@@ -93,19 +93,14 @@ impl PreparedSynthetic {
             scene.lamp_shadows,
             ray_structure_selection,
         );
-        if scene
-            .ambient_occlusion_radius
-            .is_some_and(|radius| !radius.is_finite() || radius <= 0.0)
-        {
-            return Err(RenderError::InvalidLighting);
-        }
         let ambient_selection = crate::capabilities::AmbientOcclusionSelection::resolve(
-            scene.ambient_occlusion_radius,
+            scene.ambient_occlusion,
             ray_structure_selection,
-        );
+        )?;
         let trace_sun = shadow_enabled && shadow_selection.sun == SunShadowMethod::Traced;
         let trace_lights = trace_sun || shadow_selection.lamps;
-        let traced_forward = trace_lights || ambient_selection.radius.is_some();
+        let traced_forward = trace_lights || ambient_selection.traced_radius().is_some();
+        let ambient_enabled = ambient_selection.method.is_some();
         let soft_sun_enabled = trace_sun && scene.sun_penumbra;
         let gpu_clusters = (1..=cluster::GPU_MAX_SOURCES).contains(&scene.local_lights.len());
         let clusters = if gpu_clusters {
@@ -124,26 +119,29 @@ impl PreparedSynthetic {
             .sun_optical_depth
             .as_ref()
             .is_some_and(SunOpticalDepth::has_ground_band);
-        let highest_binding = if has_ground_band {
-            ground_band::MAPPING_BINDING
-        } else {
-            ENVIRONMENT_BINDING
-        };
-        if limits.max_bindings_per_bind_group <= highest_binding
-            || matches!(lighting, FrameLighting::Atmosphere(_))
-                && (limits.max_sampled_textures_per_shader_stage
-                    < 9 + 2 * u32::from(shadow_enabled)
-                        + u32::from(scene.sun_optical_depth.is_some())
-                        + u32::from(has_ground_band)
-                        + u32::from(scene.wetness.is_some())
-                        + 2 * u32::from(scene.sun_path.is_some())
-                        + 2 * u32::from(soft_sun_enabled)
-                        + u32::from(ambient_selection.radius.is_some())
-                    || limits.max_samplers_per_shader_stage
-                        < 3 + u32::from(shadow_enabled) + u32::from(scene.sun_path.is_some()))
+        let atmosphere_lit = matches!(lighting, FrameLighting::Atmosphere(_));
+        if limits.max_bindings_per_bind_group
+            <= if ambient_enabled {
+                25
+            } else if has_ground_band {
+                ground_band::MAPPING_BINDING
+            } else {
+                ENVIRONMENT_BINDING
+            }
+            || atmosphere_lit
+                && limits.max_samplers_per_shader_stage
+                    < 3 + u32::from(shadow_enabled) + u32::from(scene.sun_path.is_some())
         {
             return Err(AbiError::DeviceLimits.into());
         }
+        let forward_textures = if atmosphere_lit { 9 } else { 4 }
+            + 2 * u32::from(shadow_enabled)
+            + u32::from(scene.sun_optical_depth.is_some())
+            + u32::from(has_ground_band)
+            + u32::from(scene.wetness.is_some())
+            + 2 * u32::from(scene.sun_path.is_some())
+            + 2 * u32::from(soft_sun_enabled);
+        admit_forward_textures(limits, forward_textures, ambient_selection)?;
         let sun_path = scene
             .sun_path
             .map(|provider| crate::sun_path::SunPathTarget::new(device, provider))
@@ -404,19 +402,22 @@ impl PreparedSynthetic {
             .lamps
             .then(|| raytrace::LampShadows::new(device, queue));
         let ambient = ambient_selection
-            .radius
+            .traced_radius()
             .map(|radius| raytrace::ambient::Ambient::new(device, radius));
         let soft_sun = soft_sun_enabled.then(|| {
             raytrace::soft::SoftSun::new(device, ambient.as_ref().map(|ambient| &ambient.pipelines))
         });
-        let light_layout = if traced_forward {
+        let screen_occlusion = ambient_selection
+            .screen_radius()
+            .map(|radius| super::screen_occlusion::ScreenOcclusion::new(device, radius));
+        let light_layout = if traced_forward || ambient_enabled {
             if trace_lights {
                 light_entries.push(binding::acceleration_structure(
                     15,
                     wgpu::ShaderStages::FRAGMENT,
                 ));
             }
-            if ambient.is_some() {
+            if ambient_enabled {
                 light_entries.extend(raytrace::ambient::Ambient::light_entries());
             }
             if soft_sun.is_some() {
@@ -426,7 +427,7 @@ impl PreparedSynthetic {
                 light_entries.extend(raytrace::LampShadows::layout_entries());
             }
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("synthetic traced lights"),
+                label: Some("synthetic forward light effects"),
                 entries: &light_entries,
             })
         } else {
@@ -718,18 +719,20 @@ impl PreparedSynthetic {
             bind_group_layouts: &bind_group_layouts,
             immediate_size: 0,
         });
-        let depth_layout = (traced_forward && camera_mode == CullMode::Occlusion).then(|| {
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("synthetic depth prepass"),
-                bind_group_layouts: &[
-                    Some(&view_layout),
-                    Some(&map_light_layout),
-                    Some(&material_layout),
-                    Some(&instance_layout),
-                ],
-                immediate_size: 0,
-            })
-        });
+        let depth_layout = ((traced_forward || ambient_enabled)
+            && camera_mode == CullMode::Occlusion)
+            .then(|| {
+                device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("synthetic depth prepass"),
+                    bind_group_layouts: &[
+                        Some(&view_layout),
+                        Some(&map_light_layout),
+                        Some(&material_layout),
+                        Some(&instance_layout),
+                    ],
+                    immediate_size: 0,
+                })
+            });
         #[cfg(feature = "creation-counters")]
         let fail_traced_pipeline = traced_forward && capabilities.fail_traced_pipeline;
         #[cfg(not(feature = "creation-counters"))]
@@ -752,7 +755,7 @@ impl PreparedSynthetic {
                     .map(crate::sun_path::SunPathTarget::source),
                 scene_source::SunShadows::from(shadow.is_some()),
                 shadow_selection,
-                (soft_sun.is_some(), ambient.is_some()),
+                (soft_sun.is_some(), ambient_selection.method),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
             )
@@ -1105,6 +1108,7 @@ impl PreparedSynthetic {
             soft_sun,
             ambient,
             ambient_selection,
+            screen_occlusion,
             bucket_route,
             caster_boxes,
             shadow_members,
@@ -1218,4 +1222,50 @@ fn run_pipeline_worker<T>(
         error = pollster::block_on(scope.pop()).or(error);
     }
     error.map_or(Ok(result), |error| Err(RenderError::Gpu(error)))
+}
+
+fn admit_forward_textures(
+    limits: &wgpu::Limits,
+    base: u32,
+    ambient: crate::capabilities::AmbientOcclusionSelection,
+) -> Result<(), RenderError> {
+    if limits.max_sampled_textures_per_shader_stage < base + u32::from(ambient.method.is_some()) {
+        return Err(AbiError::DeviceLimits.into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod ambient_occlusion_selection {
+    use super::*;
+    use crate::capabilities::{
+        AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
+    };
+
+    #[test]
+    fn both_methods_use_one_fragment_texture() {
+        let limits = wgpu::Limits {
+            max_sampled_textures_per_shader_stage: 9,
+            ..Default::default()
+        };
+        assert!(admit_forward_textures(&limits, 9, AmbientOcclusionSelection::default()).is_ok());
+        for preferred in [
+            AmbientOcclusionMethod::ScreenSpace,
+            AmbientOcclusionMethod::Traced,
+        ] {
+            let selection = AmbientOcclusionSelection::resolve(
+                AmbientOcclusionRequest::Radius {
+                    metres: 1.0,
+                    preferred,
+                },
+                RayStructureSelection::Enabled,
+            )
+            .unwrap();
+            assert!(matches!(
+                admit_forward_textures(&limits, 9, selection),
+                Err(RenderError::Abi(AbiError::DeviceLimits))
+            ));
+            assert!(admit_forward_textures(&limits, 8, selection).is_ok());
+        }
+    }
 }

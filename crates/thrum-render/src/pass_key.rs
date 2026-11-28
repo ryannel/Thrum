@@ -194,6 +194,7 @@ pub(crate) enum PipelineRole {
     /// One stage of traced Sun visibility.
     SoftSun(u32),
     Ambient(u32),
+    ScreenOcclusion(u32),
     /// Raster positions used by the ambient trace.
     AmbientReceiver,
     /// The surface present blit.
@@ -250,6 +251,7 @@ impl PipelineRole {
             Self::Taau => 0x5450,
             Self::SoftSun(stage) => 0x5355 + stage,
             Self::Ambient(stage) => 0x414f + stage,
+            Self::ScreenOcclusion(stage) => 0x4143 + stage,
             Self::AmbientReceiver => 0x4152,
             Self::Surface => 0x5052,
             Self::CasterCull => 0x5343,
@@ -356,6 +358,7 @@ pub(crate) enum PassKey {
     CombinedVisibility,
     AmbientReceiver,
     Ambient(crate::synthetic::AmbientStage),
+    ScreenOcclusion(crate::synthetic::ScreenOcclusionStage),
     /// The scene contribution's upload stage.
     ContributionUpload,
     /// The scene contribution's compute pass.
@@ -496,6 +499,7 @@ impl PassKey {
             Self::SoftSun(stage) => stage.name(),
             Self::CombinedVisibility => crate::synthetic::COMBINED_TRACE,
             Self::Ambient(stage) => stage.name(),
+            Self::ScreenOcclusion(stage) => stage.name(),
             Self::AmbientReceiver => "ambient receiver raster",
             Self::ContributionUpload => "contribution upload",
             Self::ContributionCompute => "contribution compute",
@@ -549,6 +553,7 @@ impl PassKey {
             | Self::AfterOpaque(_)
             | Self::SoftSun(_)
             | Self::Ambient(_)
+            | Self::ScreenOcclusion(_)
             | Self::AmbientReceiver
             | Self::CombinedVisibility => TimingCategory::Effects,
             Self::Secondary { .. } => TimingCategory::SecondaryViews,
@@ -593,6 +598,7 @@ impl PassKey {
             Self::SoftSun(stage) => PipelineRole::SoftSun(stage as u32),
             Self::CombinedVisibility => PipelineRole::SoftSun(0),
             Self::Ambient(stage) => PipelineRole::Ambient(stage as u32),
+            Self::ScreenOcclusion(stage) => PipelineRole::ScreenOcclusion(stage.slot()),
             Self::AmbientReceiver => PipelineRole::AmbientReceiver,
             Self::ContributionCompute => PipelineRole::ContributionCompute,
             Self::Effect(index) => PipelineRole::Effect(index),

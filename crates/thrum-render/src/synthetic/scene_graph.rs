@@ -597,6 +597,18 @@ impl super::SyntheticTargetInputs {
                 .as_mut()
                 .map(|ambient| std::mem::take(&mut ambient.combined_accesses)),
         )?;
+        let screen_occlusion = self
+            .screen_occlusion
+            .as_ref()
+            .map(|_| {
+                super::screen_occlusion::Resources::declare(
+                    &mut graph,
+                    self.key,
+                    [width, height],
+                    &mut accesses,
+                )
+            })
+            .transpose()?;
         let forward = graph.declare(
             PassKey::Opaque,
             PassBody {
@@ -606,6 +618,17 @@ impl super::SyntheticTargetInputs {
                 external_side_effect: true,
             },
         );
+        let screen_occlusion = if let Some((resources, params, history)) = screen_occlusion {
+            let resolve = resources.append(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                (forward, &depth, &motion, params, history),
+            )?;
+            Some((resources, resolve))
+        } else {
+            None
+        };
         if let Some((_, receiver)) = &ambient_receiver {
             graph.dependency(forward, *receiver)?;
         }
@@ -650,6 +673,11 @@ impl super::SyntheticTargetInputs {
             if let Some(first) = late.first {
                 graph.dependency(passes[3], first)?;
             }
+        }
+        if let Some((_, resolve)) = &screen_occlusion
+            && let Some(first) = late.first
+        {
+            graph.dependency(*resolve, first)?;
         }
         if let Some(ambient) = &ambient {
             if let Some(trace) = ambient.trace {
@@ -759,6 +787,9 @@ impl super::SyntheticTargetInputs {
         if let Some(ambient) = ambient {
             graph.dependency(ambient.filter, display_pass)?;
         }
+        if let Some((_, resolve)) = &screen_occlusion {
+            graph.dependency(*resolve, display_pass)?;
+        }
         let generation = self.key.device_generation;
         let interface_reads = self
             .interface_inputs
@@ -866,6 +897,7 @@ impl super::SyntheticTargetInputs {
                 motion,
                 reactive,
                 ambient_receiver: ambient_receiver.map(|(id, _)| id),
+                screen_occlusion: screen_occlusion.map(|(resources, _)| resources),
                 output,
                 shadow,
                 air_shadow,
@@ -959,6 +991,7 @@ impl super::SyntheticTargetInputs {
                     || self.temporal_inputs
                     || self.soft_sun.is_some()
                     || self.ambient.is_some()
+                    || self.screen_occlusion.is_some()
                     || self.effect_graph.after_opaque.iter().any(|pass| pass.depth),
             )?,
             attachment(SCENE_FORMAT, AttachmentUse::Scene, false)?,
@@ -1694,6 +1727,9 @@ impl super::SyntheticTargetInputs {
             PassKey::RayStructureBuild => super::raytrace::binding(id),
             PassKey::AmbientReceiver => B::new(id, PassKind::Render, |frame, pass| {
                 frame.ambient_receiver(pass)
+            }),
+            PassKey::ScreenOcclusion(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
+                frame.screen_occlusion(stage, pass)
             }),
             PassKey::Ambient(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.ambient_visibility(stage, pass)

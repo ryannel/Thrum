@@ -11,13 +11,7 @@ use super::{RuntimeCaptureOutput, WindowGame};
 use crate::host::haze_capture::HazeTake;
 use crate::{GameHost, hosted::HostedGame};
 
-fn ambient_selection(selection: thrum_render::capabilities::AmbientOcclusionSelection) -> Value {
-    json!({
-        "requested_radius": selection.requested_radius,
-        "radius": selection.radius,
-        "fallback": selection.fallback.map(|reason| format!("{reason:?}")),
-    })
-}
+use crate::ambient_occlusion::ambient_selection;
 
 fn shadow_selection(selection: thrum_render::synthetic::ShadowSelection) -> Value {
     json!({
@@ -1496,6 +1490,8 @@ fn write_runtime_report(
     admission: &admission::Admission,
     parity_checkpoint: bool,
 ) -> Result<(), String> {
+    result["resolved_ambient_occlusion"] =
+        ambient_selection(driver.host().ambient_occlusion_selection());
     result["admission_policy"] = json!(admission.policy);
     result["admission_waits"] = json!(admission.waits);
     result["admission_skipped_opportunities"] = json!(admission.skipped);

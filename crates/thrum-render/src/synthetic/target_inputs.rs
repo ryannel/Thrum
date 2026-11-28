@@ -29,6 +29,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) ray_structure: bool,
     pub(super) traced_view: bool,
     pub(super) uses_shadow_rays: bool,
+    pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) ambient: Option<super::raytrace::ambient::Pipelines>,
     pub(super) soft_sun: Option<super::raytrace::soft::SoftPipelines>,
     pub(super) bucket_route: Option<mesh_route::TargetMembers>,
@@ -82,6 +83,10 @@ impl PreparedSynthetic {
             ray_structure: self.ray_structure.is_some(),
             traced_view: self.traced_view.is_some(),
             uses_shadow_rays: self.uses_shadow_rays(),
+            screen_occlusion: self
+                .screen_occlusion
+                .as_ref()
+                .map(|screen| screen.pipelines.clone()),
             ambient: self
                 .ambient
                 .as_ref()

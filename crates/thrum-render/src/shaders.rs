@@ -467,6 +467,7 @@ pub(crate) struct SceneVariant {
     pub(crate) traced_lamps: bool,
     pub(crate) soft_sun: bool,
     pub(crate) ambient: bool,
+    pub(crate) ambient_receiver: bool,
 }
 
 macro_rules! shader_catalog {
@@ -837,6 +838,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     traced_lamps: false,
                     soft_sun: false,
                     ambient: false,
+                    ambient_receiver: false,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {

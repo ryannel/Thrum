@@ -884,6 +884,7 @@ fn bind(plan: CompiledGraph) -> Result<ExecutableGraph<SpriteGraph>, RenderError
                 | PassKey::CombinedVisibility
                 | PassKey::AmbientReceiver
                 | PassKey::Ambient(_)
+                | PassKey::ScreenOcclusion(_)
                 | PassKey::NativeProvider(_) => return Err(RenderError::GraphPassMismatch),
             };
             Ok(RecordBinding::new(id, kind, record))

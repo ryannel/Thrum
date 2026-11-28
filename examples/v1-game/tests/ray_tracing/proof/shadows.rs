@@ -20,7 +20,13 @@ fn valley(
     let setup = GameSetup {
         sun_shadow_method: method,
         sun_penumbra: penumbra,
-        ambient_occlusion_radius,
+        ambient_occlusion: ambient_occlusion_radius.map_or(
+            thrum_render::capabilities::AmbientOcclusionRequest::Off,
+            |metres| thrum_render::capabilities::AmbientOcclusionRequest::Radius {
+                metres,
+                preferred: thrum_render::capabilities::AmbientOcclusionMethod::Traced,
+            },
+        ),
         lamp_shadows: lamps,
         valley_stars: true,
         route_overlay,
