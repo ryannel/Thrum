@@ -57,7 +57,8 @@ fn check_refracted_shadow(offset: f32) {
         half_size: [1.25, 0.1, 12.0],
         radiant: false,
     };
-    let render = |caster_on, shafts| {
+    let render = |caster_on, divisor: Option<u32>| {
+        let shafts = divisor.is_some();
         let mut water = water_configured(
             None,
             Profile {
@@ -90,11 +91,20 @@ fn check_refracted_shadow(offset: f32) {
         rig.host
             .set_quality_knob("water.caustic_rungs", 5)
             .expect("caustic rungs knob");
+        if let Some(divisor) = divisor {
+            rig.host
+                .set_quality_knob("water.shaft_resolution_divisor", divisor)
+                .expect("shaft resolution divisor knob");
+        }
         STATIONS.map(|x| {
             rig.host.source_mut().view = view_at(x);
-            if let Some(image) = witness.texture() {
-                rig.frame();
-                let center = (27 * u64::from(image.width()) + 48) * 8;
+            if let Some(divisor) = divisor {
+                let sample = rig.frame();
+                let image = witness.texture().expect("submitted shaft texture");
+                let [width, height] = sample.render_extent;
+                let x = width.div_ceil(divisor).min(image.width()) / 2;
+                let y = height.div_ceil(divisor).min(image.height()) / 2;
+                let center = (u64::from(y) * u64::from(image.width()) + u64::from(x)) * 8;
                 let bytes = texture(
                     &rig.device,
                     &rig.queue,
@@ -105,23 +115,27 @@ fn check_refracted_shadow(offset: f32) {
                 support::half_value(u16::from_le_bytes([bytes[2], bytes[3]]))
             } else {
                 let (_, color) = rig.scene_colour();
-                color[54 * 192 + 96][1]
+                let [width, height] = EXTENT;
+                color[(height / 2 * width + width / 2) as usize][1]
             }
         })
     };
-    let (bed_x, bed_samples) = shadow_centre(render(false, false), render(true, false));
-    let (water_x, water_samples) = shadow_centre(render(false, true), render(true, true));
+    let (bed_x, bed_samples) = shadow_centre(render(false, None), render(true, None));
     let tolerance = 0.45;
-    eprintln!(
-        "camera Z={offset} m, bed shadow x={bed_x:.3} m, signed water shadow x={water_x:.3} m, tolerance={tolerance} m"
-    );
     eprintln!("distances along bed: {STATIONS:?}");
     eprintln!("loss of direct light on bed: {bed_samples:?}");
-    eprintln!("loss of scattered light over bed: {water_samples:?}");
-    assert!(
-        (bed_x - water_x).abs() < tolerance,
-        "bed and water shadows diverged"
-    );
+    for divisor in [2, 4] {
+        let (water_x, water_samples) =
+            shadow_centre(render(false, Some(divisor)), render(true, Some(divisor)));
+        eprintln!(
+            "camera Z={offset} m, shaft divisor={divisor}, bed shadow x={bed_x:.3} m, signed water shadow x={water_x:.3} m, tolerance={tolerance} m"
+        );
+        eprintln!("loss of scattered light over bed: {water_samples:?}");
+        assert!(
+            (bed_x - water_x).abs() < tolerance,
+            "bed and water shadows diverged at divisor {divisor}"
+        );
+    }
 }
 
 #[cfg(target_os = "macos")]

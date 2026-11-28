@@ -188,21 +188,31 @@ function waterChroma(bytes, start, end){
 
 const underLightObserver = `
   const mappingBuffers=new WeakSet();
+  const gatherBuffers=new WeakSet();
+  let submittedShaftExtent;
   const createBuffer=GPUDevice.prototype.createBuffer;
   GPUDevice.prototype.createBuffer=function(desc){
     const buffer=createBuffer.call(this,desc);
     if(desc.label==='Sun-path window mapping') mappingBuffers.add(buffer);
+    if(desc.label==='water gather regions') gatherBuffers.add(buffer);
     return buffer;
   };
   const writeBuffer=GPUQueue.prototype.writeBuffer;
   GPUQueue.prototype.writeBuffer=function(buffer,offset,data,...rest){
     // Move only the light window, keeping both the receiver and the caster fixed.
     const shift=Number(new URLSearchParams(location.search).get('shadow-window-shift'));
-    if(shift&&offset===0&&mappingBuffers.has(buffer)){
+    if(offset===0&&(gatherBuffers.has(buffer)||(shift&&mappingBuffers.has(buffer)))){
       const bytes=new Uint8Array(data.buffer??data,data.byteOffset??0,data.byteLength);
       const elementBytes=data.BYTES_PER_ELEMENT??1;
       const start=(rest[0]??0)*elementBytes;
       const end=rest[1]===undefined?bytes.length:start+rest[1]*elementBytes;
+      if(gatherBuffers.has(buffer)){
+        // OpticsInputs.shaft_extent follows five 16-byte vectors in the uniform.
+        const extentOffset=5*16;
+        const inputs=new DataView(bytes.buffer,bytes.byteOffset+start,end-start);
+        submittedShaftExtent=[inputs.getUint32(extentOffset,true),inputs.getUint32(extentOffset+4,true)];
+        return writeBuffer.call(this,buffer,offset,data,...rest);
+      }
       const copy=bytes.slice(start,end);
       if(copy.length<16)throw Error('incomplete Sun-path window upload');
       const window=new DataView(copy.buffer);
@@ -227,6 +237,15 @@ const underLightObserver = `
   globalThis.__readUnderLight=async(label,width,height,layers)=>{
     const texture=lightTextures.get(label);
     if(!texture)throw Error('missing submitted '+label);
+    const isShafts=label==='underwater Sun shafts';
+    let divisor;
+    if(isShafts){
+      const capacity=[texture.width,texture.height];
+      divisor=[2,3,4].find(value=>[width,height].every((view,axis)=>
+        Math.min(Math.ceil(view/value),capacity[axis])===submittedShaftExtent?.[axis]));
+      if(divisor===undefined)throw Error('invalid submitted shaft extent '+submittedShaftExtent);
+      [width,height]=submittedShaftExtent;
+    }
     const device=__devices.at(-1), encoder=device.createCommandEncoder();
     const stride=Math.ceil(width*8/256)*256;
     const buffer=device.createBuffer({size:stride*height*layers,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
@@ -235,7 +254,7 @@ const underLightObserver = `
     await buffer.mapAsync(GPUMapMode.READ);
     const words=new Uint16Array(buffer.getMappedRange());
     let dry=0, wet=0, dryWithRadiance=0;
-    if(label==='underwater Sun shafts'){
+    if(isShafts){
       for(let y=0;y<height;y++)for(let x=0;x<width;x++){
         const offset=y*stride/2+x*4;
         if(half(words[offset+3])===-1){
@@ -254,10 +273,12 @@ const underLightObserver = `
       return field;
     });
     buffer.unmap();buffer.destroy();
-    if(label==='underwater Sun shafts'){
+    if(isShafts){
       const field=values[0];
+      const centrePixel=[Math.floor(width/2),Math.floor(height/2)];
       return {negative:field.filter(x=>x<0).length,positive:field.filter(x=>x>0).length,
-        peak:field.reduce((a,b)=>Math.max(a,Math.abs(b)),0), center:field[Math.floor(height/2)*width+Math.floor(width/2)],
+        peak:field.reduce((a,b)=>Math.max(a,Math.abs(b)),0), center:field[centrePixel[1]*width+centrePixel[0]],
+        extent:[width,height],divisor,centrePixel,
         dry,wet,dryWithRadiance};
     }
     const difference=(a,b)=>a.reduce((n,x,i)=>n+Math.abs(x-b[i]),0)/a.length;
@@ -1131,7 +1152,8 @@ try {
     };
     let locationRoute=route;
     const field=()=>evaluate("__readUnderLight('Sun-path irradiance field',512,512,13)");
-    const shafts=()=>evaluate("__readUnderLight('underwater Sun shafts',160,90,1)");
+    const shafts=()=>evaluate(`__readUnderLight('underwater Sun shafts',${width},${height},1)`);
+    const activePixels=take=>take.extent[0]*take.extent[1];
     const lookingDown={'camera.depth':3,'camera.pitch':-45,'sun.elevation':60};
     // The authored dive craft casts a shadow even in calm water. Use the
     // bare witness for the unblocked zero-remainder check.
@@ -1156,11 +1178,11 @@ try {
       `caustics must conserve light on each trade rung: ${JSON.stringify(moved.rungs)}`);
     assert(initial.depthDifference>0.01&&moved.temporal.some(d=>d>0.01),'trade ladder must change over depth and time');
     assert(tradeMarch.positive>0&&tradeMarch.negative>0,'a rippled view must retain both signs of scattered light');
-    assert(tradeMarch.wet===160*90,'the submerged trade control must march over the full lens');
+    assert(tradeMarch.wet===activePixels(tradeMarch),'the submerged trade control must march over the full lens');
     const beach='?dive=trade&location=swash';
     await sample('beach-dry-shafts',beach,{'camera.depth':-2,'camera.pitch':-73,'camera.bearing':90,'camera.fov':105,'sun.elevation':60});
     const dryBeach=await shafts();
-    assert(dryBeach.dry===160*90&&dryBeach.dryWithRadiance===0,'the admitted dry beach must write zero march results');
+    assert(dryBeach.dry===activePixels(dryBeach)&&dryBeach.dryWithRadiance===0,'the admitted dry beach must write zero march results');
     await sample('beach-split-shafts',beach,{'camera.depth':0,'camera.pitch':0,'camera.bearing':90,'camera.fov':105,'sun.elevation':60});
     const splitBeach=await shafts();
     assert(splitBeach.dry>0&&splitBeach.wet>0&&splitBeach.dryWithRadiance===0&&splitBeach.peak>0,
