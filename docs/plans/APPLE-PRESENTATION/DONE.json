@@ -1340,7 +1340,7 @@
     {
       "id": "WP17",
       "name": "The valley holds the display's full 120 Hz at full screen on the built-in display",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "ATMOSPHERE:WP12",
         "SHOWCASE:WP7"
@@ -1399,7 +1399,16 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "Which work package should own the renderer optimization needed to retry at 67%?",
+        "work": {
+          "commit": "428f3d9adf235f78bea53180f727c25f1e269046",
+          "branch": "main"
+        },
+        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md"
+      }
     },
     {
       "id": "U1",
