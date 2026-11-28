@@ -1,10 +1,10 @@
 {
   "module": "V1-FRAME-COST",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/V1-FRAME-COST/design-review.md",
-    "commit": "0733173525737c046be8aa5d68ecb93c9d7c8e48",
-    "hash": "7e8699c483ee60e8a5481f0e0f4405cbbc92a7730165fae42771d04e4ae5556c",
+    "commit": "b946994ff3d820b8e1fea9146dca066f1077f88d",
+    "hash": "9540707ab22cfd54c28a86271ca119fc696a77216425d46076a15803b5544405",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 97926,
-      "cached": 1884160,
-      "output": 8453,
+      "input": 65147,
+      "cached": 686080,
+      "output": 4378,
       "turns": 1
     },
-    "at": "2026-11-28T23:32:42Z"
+    "at": "2026-11-28T23:38:09Z"
   },
   "work_packages": {
     "WP1": {
@@ -75,5 +75,30 @@
   "planner": {
     "host": "codex",
     "at": "2026-11-28T23:35:30Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/V1-FRAME-COST/design-review-1.md",
+      "commit": "0733173525737c046be8aa5d68ecb93c9d7c8e48",
+      "hash": "7e8699c483ee60e8a5481f0e0f4405cbbc92a7730165fae42771d04e4ae5556c",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 97926,
+        "cached": 1884160,
+        "output": 8453,
+        "turns": 1
+      },
+      "at": "2026-11-28T23:32:42Z"
+    }
+  ]
 }
