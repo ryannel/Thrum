@@ -1,12 +1,13 @@
-# The test runner's configuration for `./dev check`, which runs every test in a process of its
-# own, side by side across every test binary (ORCHESTRATE.md, Test tiers; GATE-TIME mechanism 8).
+# The test runner's configuration for `./dev check` and the feature tests of `./dev long-tests`.
+# Each runs every case in its own process, side by side across the selected test binaries
+# (ORCHESTRATE.md, Test tiers; GATE-TIME mechanisms 8 and 16).
 # A package's test files are modules of one test target, `it` (GATE-TIME mechanism 10), so a filter
 # selects a file's tests in it by their module, as `binary(=it) & test(/^<file>::/)`.
 # A test relies on no other test of its binary having run and on no static it shares with one. A
 # test that needs a device to itself joins a group below, and one that starts a thread pool is
 # counted as heavy, in the landing that adds it.
 
-# `./dev check` names the same version and stops before any step when an older one is installed.
+# Both commands use this minimum version and check it before starting any test binary.
 nextest-version = { required = "0.9.150" }
 experimental = ["wrapper-scripts"]
 
@@ -52,11 +53,16 @@ target-runner = "within-wrapper"
 filter = "all()"
 run-wrapper = "merge-retry"
 
+[profile.main-tier]
+# Feature tests have a hang guard. Run every case and report every failure without retries.
+slow-timeout = { period = "120s", terminate-after = 1 }
+fail-fast = false
+retries = 0
+
 [test-groups]
 # Each holds the tests of one file that keeps a device mutex for `cargo test`; they take turns
-# with each other, beside every other test. The fifth such file, `thrum-render`'s
-# `generation_transition/metal.rs`, is behind `creation-counters` and runs only in
-# `./dev long-tests`, one binary at a time, where its mutex still holds.
+# with each other, beside every other test. The feature tests of `./dev long-tests`
+# inherit these groups and the default profile's per-test overrides.
 cooked-assets = { max-threads = 1 }
 frame-alloc = { max-threads = 1 }
 foam-scene = { max-threads = 1 }

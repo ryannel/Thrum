@@ -384,26 +384,57 @@ fn lint_feature_tests() -> TaskResult {
     cargo(&args.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
-fn main_tier_cargo(args: &[&str]) -> Result<std::process::ExitStatus, std::io::Error> {
-    Command::new(env!("CARGO"))
-        .args(args)
+fn main_tier_cargo() -> Command {
+    let mut command = Command::new(env!("CARGO"));
+    command
         .env("THRUM_REQUIRE_GPU", "1")
         .env("CARGO_INCREMENTAL", "0")
         // Release keeps overflow checks; debug assertions stay off, as the flythroughs
         // choose their length by them.
-        .env("CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS", "true")
-        .status()
+        .env("CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS", "true");
+    command
+}
+
+fn feature_test_command(entry: &FeatureTests) -> Command {
+    let mut command = main_tier_cargo();
+    command
+        .args([
+            "nextest",
+            "run",
+            "--locked",
+            "--offline",
+            "--profile",
+            "main-tier",
+            "--ignore-default-filter",
+            "--no-tests=fail",
+            "-p",
+            &entry.package,
+            "--features",
+        ])
+        .arg(entry.features.join(","));
+    if entry.binaries.is_empty() {
+        // Every test binary, the library's own tests included.
+        command.arg("--tests");
+    }
+    for binary in &entry.binaries {
+        if binary == "lib" {
+            command.arg("--lib");
+        } else {
+            command.args(["--test", binary]);
+        }
+    }
+    command
 }
 
 /// Runs the main tier: the ignored tests of every long-test binary on the list, each binary once,
-/// then the tests that are not ignored behind each feature line, in the debug build with its
-/// features on. Fails if any fails. A GPU is required, so a test that finds no adapter fails
-/// rather than skips.
+/// then the non-ignored tests behind each feature line, in separate processes in a debug build.
+/// A GPU is required, and any failed line fails the command after the other lines have run.
 #[expect(
     clippy::print_stderr,
     reason = "the main-branch check's log names each binary listed as not run"
 )]
 fn long_tests() -> TaskResult {
+    require_nextest()?;
     let list = read_main_tier_list()?;
     let mut failed = Vec::new();
     for entry in &list.long {
@@ -419,36 +450,21 @@ fn long_tests() -> TaskResult {
             "--",
             "--ignored",
         ]);
-        if !main_tier_cargo(&args)?.success() {
+        if !main_tier_cargo().args(args).status()?.success() {
             failed.push(format!("{} {}", entry.package, entry.binary));
         }
     }
     for entry in &list.features {
-        let features = entry.features.join(",");
-        let mut args = vec![
-            "test",
-            "--locked",
-            "--offline",
-            "-p",
-            &entry.package,
-            "--features",
-            &features,
-        ];
-        if entry.binaries.is_empty() {
-            // Every test binary, the library's own tests included.
-            args.push("--tests");
-        }
-        for binary in &entry.binaries {
-            // `lib` names the library's own tests.
-            if binary == "lib" {
-                args.push("--lib");
-            } else {
-                args.extend(["--test", binary]);
-            }
-        }
-        if !main_tier_cargo(&args)?.success() {
-            failed.push(format!("{} with {features}", entry.package));
-        }
+        let error = match feature_test_command(entry).status() {
+            Ok(status) if status.success() => continue,
+            Ok(status) => status.to_string(),
+            Err(error) => error.to_string(),
+        };
+        failed.push(format!(
+            "{} with {} ({error})",
+            entry.package,
+            entry.features.join(",")
+        ));
     }
     for binary in &list.not_run {
         eprintln!(
@@ -461,14 +477,14 @@ fn long_tests() -> TaskResult {
     Ok(())
 }
 
-/// The oldest cargo-nextest `./dev check` accepts; `.config/nextest.toml` names the same.
+/// The oldest cargo-nextest the test tiers accept; `.config/nextest.toml` names the same.
 const NEXTEST_MIN: (u64, u64, u64) = (0, 9, 150);
 
 /// Fails before any step when cargo-nextest is missing or older than [`NEXTEST_MIN`].
 fn require_nextest() -> TaskResult {
     let (major, minor, patch) = NEXTEST_MIN;
     let install = format!(
-        "./dev check runs its tests through cargo-nextest {major}.{minor}.{patch} or newer; \
+        "./dev check and ./dev long-tests require cargo-nextest {major}.{minor}.{patch} or newer; \
          install it with `cargo install --locked cargo-nextest`"
     );
     let found = Command::new(env!("CARGO"))
@@ -1023,8 +1039,8 @@ fn main() -> TaskResult {
 #[cfg(test)]
 mod tests {
     use super::{
-        NEXTEST_STORE, RerunLimit, TestTime, junit_times, main_tier_list, nextest_version,
-        passes_after_reruns, rerun_filter, rerun_lines, reruns, summed_times,
+        NEXTEST_STORE, RerunLimit, TestTime, feature_test_command, junit_times, main_tier_list,
+        nextest_version, passes_after_reruns, rerun_filter, rerun_lines, reruns, summed_times,
     };
     use crate::nextest::strip_filters;
 
@@ -1292,5 +1308,44 @@ mod tests {
         );
         assert_eq!(list.not_run, ["game three"]);
         assert!(main_tier_list("water floating_gpu fast\n").is_err());
+    }
+
+    #[test]
+    fn feature_tests_run_through_nextest() {
+        let list = main_tier_list(
+            "render features=counters\ngame features=probe,asset/fault lib one two\n",
+        )
+        .unwrap();
+        let prefix = [
+            "nextest",
+            "run",
+            "--locked",
+            "--offline",
+            "--profile",
+            "main-tier",
+            "--ignore-default-filter",
+            "--no-tests=fail",
+        ];
+        for (entry, targets) in list.features.iter().zip([
+            &["-p", "render", "--features", "counters", "--tests"][..],
+            &[
+                "-p",
+                "game",
+                "--features",
+                "probe,asset/fault",
+                "--lib",
+                "--test",
+                "one",
+                "--test",
+                "two",
+            ],
+        ]) {
+            let command = feature_test_command(entry);
+            let args: Vec<_> = command.get_args().collect();
+            assert_eq!(args, [prefix.as_slice(), targets].concat());
+            assert!(command.get_envs().any(|(key, value)| {
+                key == "THRUM_REQUIRE_GPU" && value.is_some_and(|value| value == "1")
+            }));
+        }
     }
 }
