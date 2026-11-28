@@ -1282,6 +1282,10 @@ fn fall_optical_paths() -> String {
             "let weight = reflected.edge * slope_weight * reach_weight(along, reach);",
             "let slope = select(slope_weight, max(slope_weight, smoothstep(0.70, 0.98, n.y)), fall_coverage(reflected) > 0.018);\n        let weight = reflected.edge * slope * reach_weight(along, reach);",
         )
+        .replace(
+            "var edge_depth = depth;",
+            "outgoing = resolve_level_fall(outgoing, world, v, n, reach, mask, fresnel, reflected);\n    var edge_depth = depth;",
+        )
         + include_str!("falls/reflect.wgsl")
 }
 

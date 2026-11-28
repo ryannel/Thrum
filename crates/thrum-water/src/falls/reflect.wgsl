@@ -13,14 +13,18 @@ fn source_matches(hit: GatherHit, body: OpticsBody) -> bool {
 // with that cone. The box supplies a search interval, never a colour hit.
 fn nearby_fall(origin: vec3<f32>, ray: vec3<f32>, interval: vec2<f32>, body: OpticsBody) -> GatherHit {
     if interval.x >= interval.y || ray.y <= 0.0 { return empty_hit(); }
-    let footprint = 2.1 * view_aux.viewport_inv_viewport.zw;
-    let offsets = array(vec2(0.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0));
+    let viewport = view_aux.viewport_inv_viewport.xy;
+    let segment = (optics_project(origin + ray * interval.y).xy
+        - optics_project(origin + ray * interval.x).xy) * viewport;
+    let across = normalize(vec2(segment.y, -segment.x) + vec2(1e-5, 0.0));
+    let footprint = 2.1 * across * view_aux.viewport_inv_viewport.zw;
+    let offsets = array(0.0, -1.0, 1.0);
     var best = empty_hit();
-    for (var i = 0u; i <= 12u; i++) {
-        let along = mix(interval.x, interval.y, f32(i) / 12.0);
+    for (var i = 0u; i <= 10u; i++) {
+        let along = mix(interval.x, interval.y, f32(i) / 10.0);
         let sample_uv = optics_project(origin + ray * along);
         if sample_uv.z < 0.0 { continue; }
-        for (var offset = 0u; offset < 5u; offset++) {
+        for (var offset = 0u; offset < 3u; offset++) {
             var candidate = gather_at(sample_uv.xy + footprint * offsets[offset]);
             if candidate.distance <= 0.0 || !trace_source(candidate, origin, body, true, 0.0) { continue; }
             let relative = candidate.point - origin;
@@ -37,4 +41,26 @@ fn nearby_fall(origin: vec3<f32>, ray: vec3<f32>, interval: vec2<f32>, body: Opt
     }
     best.edge *= 0.76;
     return best;
+}
+
+// The wind-filtered surface normal represents the resolved wave. The
+// level-water ray gives a second sample of the nearby fall as smaller
+// facets turn through its reflection. As with the resolved ray, a hit
+// has to come from the visible fall in the scene gather.
+fn resolve_level_fall(
+    background: vec3<f32>, origin: vec3<f32>, view_ray: vec3<f32>, normal: vec3<f32>,
+    reach: f32, mask: u32, fresnel: f32, resolved: GatherHit,
+) -> vec3<f32> {
+    let falls = mask & optics.shaft_extent.z;
+    if falls == 0u || normal.y < 0.82 { return background; }
+    if resolved.distance > 0.0 && fall_coverage(resolved) > 0.018 && resolved.edge > 0.4 {
+        return background;
+    }
+    let ray = reflect(-view_ray, vec3(0.0, 1.0, 0.0));
+    let hit = trace_bodies(origin, ray, reach, falls, 0.0);
+    if hit.distance <= 0.0 { return background; }
+    let along = dot(hit.point - origin, ray);
+    let weight = 0.68 * hit.edge * reach_weight(along, reach)
+        * smoothstep(0.82, 0.98, normal.y);
+    return reflect_layer(ReflectionLayer(hit, along, weight), background, fresnel);
 }
