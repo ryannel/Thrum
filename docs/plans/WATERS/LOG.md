@@ -2167,3 +2167,14 @@
   shallow beams and water shadow using WP16's shaft sample budget. Look 3's shaft pass cost about
   twice WP16's at the two shared-load stations. Its machine checks belong to that build.
   [Decision and sources](DESIGN.md#light-under-water-that-wp16-left-wp26).
+
+- 2026-11-28 Design review, finding 1. WP26 clips the shaft march against the existing mean
+  level plane and opaque gather before the surface draw. WP26.2 and its Chrome counterpart
+  judge beam motion under passing crests and troughs at the 1 m sea station. Took the control
+  suggestion so the ordinary game and cost run both use 64 steps and extent divisor 4.
+- 2026-11-28 Design review, finding 2. WP26.5 rejects the candidate and restores WP16 when the
+  matched 67% timings attribute a sustained increase incompatible with 120 Hz to the remedy.
+  The 1440p tripwires still require investigation. A slow baseline alone cannot decide attribution.
+- 2026-11-28 Design review, finding 3. A WP27 promotion recommendation requires the reviewer
+  to trace both prototype consumers through the fine rungs and their transition to the ordinary
+  field. A parked spike closes on the evidence for stopping.

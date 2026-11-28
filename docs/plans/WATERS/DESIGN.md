@@ -3025,9 +3025,12 @@ field budget before implementing it. A stable negative, mixed or unresolved diag
 account that requires expanding the whole field, closes the spike with that finding. Otherwise try
 **one** portable prototype. Compare it at the original stations, including the shallow controls and the
 deeper beds. Report separately what recovered on each face and bed and what still falls outside the
-aperture. Recommend promotion only on ordinary Metal and Chrome motion, the six bounds below and a
-credible paired cost. A negative result completes the spike. Its prototype never becomes a release
-dependency by passing a diagnostic.
+aperture. For promotion, trace a receiver sample and a shaft sample in the prototype from their
+refracted Sun exits and depths through the fine region and its edge. Both must read the same refined
+rungs with the same energy normalisation and blend back to the ordinary rungs. Promotion also
+requires ordinary Metal and Chrome motion, the six bounds below and a credible paired cost.
+A negative result completes the spike. Its prototype never becomes a release dependency by
+passing a diagnostic.
 
 ### Beams in shallow water (WP26)
 
@@ -3041,12 +3044,21 @@ around 0:18 show bands with water between them. Their depths and strengths vary.
 **One production attempt after the diagnostic.** Spend the shaft pass's existing field and visibility
 reads on more depths per ray and fewer neighbouring rays. At the default 1440p station, a 640×360 shaft
 image with 64 intervals costs the same 14.75 million sample positions as WP16's 1280×720 with 16.
-Use the existing depth-aware upsample. Integrate the signed direct-Sun correction over the wet segment
-up to the actual surface or opaque hit, giving each sample its interval length and attenuation. For
-long paths concentrate intervals near the lens where shadow and transmission change fastest. Filter
-the shared field to the projected interval and ray pixel footprint. The coarser image risks losing
-narrow bands and leaking light across the hull. Those are visible failures at the ordinary camera.
-Honour the shaft quality settings, including zero steps.
+Set the existing `water.shaft_steps` default to 64 and its range to 0–64, with one interval per
+step and zero disabling the march. Set `water.shaft_resolution_divisor` to 4 by default within
+its existing 2–4 range. The ordinary game and candidate cost runs use these same defaults.
+
+Before the surface draw, use WP16's interval for each wet lens sample. Clip the view ray to the
+submerged side of the camera column's mean level plane, the gathered first opaque hit if present,
+and the existing sight limit. Store that end distance for the depth-aware upsample. The lens cut
+classifies the sample. The level plane approximates the surface crossing and costs one ray-plane
+intersection using inputs already available to the march. At the 1 m sea station it can extend
+the march past a trough or end it below a crest. Judge the effect on the moving bands in WP26.2
+and WP26.4. Integrate the signed direct-Sun correction over this interval, giving each sample its
+interval length and attenuation. For long paths concentrate intervals near the lens where shadow
+and transmission change fastest. Filter the shared field to the projected interval and ray pixel
+footprint. The coarser image risks losing narrow bands and leaking light across the hull. Those
+are visible failures at the ordinary camera.
 
 For the bands the sea's ceiling masks, use one composition weight for the signed, wave-modulated
 part of direct single scattering across both waters and all views. Apply it to the visibility deficit,
@@ -3109,8 +3121,10 @@ Alongside the 1440p regression record, compare capture-off baseline and candidat
 for 67% full-screen output on the M3 Max. Identify the output and internal extents, recipe and machine
 load. Compare the changed passes and assembled frame against the whole 8.33 ms refresh. Repeat a pair
 with overlapping timing spreads before attributing a regression. The field's world-space work persists
-as output scale falls. WP26.5's existing tripwires trigger investigation. The attended
-cadence decision belongs to APPLE-PRESENTATION WP17.
+as output scale falls. WP26.5's existing tripwires trigger investigation. A slow WP16 frame under
+load does not by itself implicate the remedy. If the matched 67% runs at either station attribute
+a sustained whole-frame increase incompatible with 8.33 ms to the remedy, WP26.5 fails even with
+the investigation recorded. The attended cadence decision belongs to APPLE-PRESENTATION WP17.
 [Look 3 paired record](../../../.orchestrate/evidence/WATERS/WP26/candidate-3/shallow-beams-cost-direct.json).
 
 Screen the single volume candidate first at the two shallow stations and beside the keel, with the
