@@ -46,10 +46,6 @@ fn data() -> (Profile, Vec<Type>) {
     )
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "bounded floor coordinates in the fixture"
-)]
 pub(super) fn conformance(test: &str, portable: bool) {
     let Some(thrum_test_support::Opened {
         gpu, device, queue, ..

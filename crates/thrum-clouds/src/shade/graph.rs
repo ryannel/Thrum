@@ -473,18 +473,27 @@ pub(super) fn insert_weather_volume(
             history: None,
         },
     ];
+    let read_optical_atlas = |accesses: &mut Vec<EffectAccess>| {
+        for access in accesses
+            .iter_mut()
+            .filter(|access| access.resource == 1 && access.kind == A::SampledRead)
+        {
+            access.range = 0..12;
+        }
+        accesses.extend(readers.iter().cloned());
+    };
     for pass in &mut graph.passes {
         if crate::sun_path::PATH_PASSES.contains(&pass.name.as_str())
             || pass.name == "cloud sky overlay"
             || (pass.name == crate::ground::medium::PASS
                 && pass.accesses.iter().any(|access| access.resource == 0))
         {
-            pass.accesses.extend(readers.iter().cloned());
+            read_optical_atlas(&mut pass.accesses);
         }
     }
     for pass in &mut graph.after_opaque {
         if pass.name == crate::layer::TRACE {
-            pass.accesses.extend(readers.iter().cloned());
+            read_optical_atlas(&mut pass.accesses);
         }
     }
     graph.passes.insert(

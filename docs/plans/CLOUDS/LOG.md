@@ -1446,3 +1446,15 @@ builder's inspection and a fresh visual read. [Tests, captures and inspection](.
   The Mac query checks pass, including the original gap, the 121-cell bounds and the public extent
   witness. The builder and a fresh reader passed the final matched CPU stills and six-age strip
   under noon Sun and overhead sky fill. [Proof](../../../.orchestrate/evidence/CLOUDS/WP23/fit/README.md)
+
+## WP24 Puff weather in the engine
+
+The weather map retains the deck and heaped parts separately. The two weather-volume keys keep each part's
+strength-weighted profiles and apron at their recorded ticks. The trace, its light samples, the Sun path, the
+sky overlay and the medium coefficients read the same reconstruction. Both example games use puffs.
+
+The Metal probes cover weather-map texel centres, the volume's lifecycle, the seven heaped-column cases and
+the far column filter. The browser cases cover its submitted first frame and the lifecycle through a hitch
+and graphics recovery. The paired Shade record measures 1×, 8× and 60× at 2560 × 1440 with capture off.
+WP17 assesses the sky's appearance and WP25 assesses presented cadence.
+[Build evidence](../../../.orchestrate/evidence/CLOUDS/WP24/README.md)

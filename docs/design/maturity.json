@@ -3185,6 +3185,13 @@
         "device": "Apple M3 Max, CPU-only proof. The GPU path and its frame cost are assessed in later work packages.",
         "record": "../../.orchestrate/evidence/CLOUDS/WP23/fit/README.md"
       },
+      "gpu_puff_evidence": {
+        "implementation": "CLOUDS WP24 uses the puff model for the weather map and both example games. A two-key weather volume feeds the shared density reader used by view and Sun transport.",
+        "correctness": "Metal readback covers each level's map centres, the key ticks and aprons, and the shared density reconstruction. The Chrome game cases exercise submitted weather and retained keys through a hitch and device replacement.",
+        "visuals": "Appearance is assigned to CLOUDS WP17.",
+        "device": "Apple M3 Max Metal and Chrome WebGPU. The 2560 × 1440 paired Metal record holds the weather-volume fills for 1×, 8× and 60× under shared load. Presented cadence is assigned to WP25.",
+        "record": "../../.orchestrate/evidence/CLOUDS/WP24/README.md"
+      },
       "weather_shade_evidence": {
         "implementation": "CLOUDS M1/M13 CPU model and M2 Weather/Shade contribution",
         "correctness": "Mac Metal weather, integer cell, Sun-path, continuity and game integration probes; display-phase prediction through ramps matches real ticks, and submitted GPU mapping follows consumed targets without repeated-tick product writes; measured approximation limits are recorded separately",

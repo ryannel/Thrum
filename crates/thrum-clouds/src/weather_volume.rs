@@ -124,11 +124,7 @@ impl WeatherVolume {
     ) -> Result<Self, Error> {
         let field = Field::new(seed, model, types.clone()).map_err(Error::Model)?;
         let limits = device.limits();
-        let atlas = Atlas::new(profile.size, profile.parts)?;
-        if atlas
-            .extent
-            .into_iter()
-            .any(|width| width > limits.max_texture_dimension_2d)
+        if profile.size > limits.max_texture_dimension_2d
             || profile.voxels.is_empty()
             || profile.voxels.len() > MAX_LEVELS
             || profile
@@ -138,11 +134,16 @@ impl WeatherVolume {
         {
             return Err(Error::DeviceLimit("weather volume level dimensions"));
         }
-        let part_count = u32::try_from(atlas.parts.len())
-            .map_err(|_| Error::DeviceLimit("weather volume key interval"))?;
+        let part_count = profile.parts[0]
+            .checked_mul(profile.parts[1])
+            .ok_or(Error::DeviceLimit("weather volume part count"))?;
+        if part_count > limits.max_compute_workgroups_per_dimension / 2 {
+            return Err(Error::DeviceLimit("weather volume part dispatch"));
+        }
         if profile.key_interval < part_count {
             return Err(Error::Unsupported("weather volume needs a tick per part"));
         }
+        let atlas = Atlas::new(profile.size, profile.parts)?;
         let key_interval = profile.key_interval;
         let bottom = types
             .iter()
