@@ -420,7 +420,7 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // the geometric edge. The clear film at the root has partial coverage
     // so the receiving surface can show through it from behind.
     let boundary = select(select(0.0, 1.0, foot > 0.35), contact_cover, is_filament);
-    let root_coverage = select(1.0, mix(0.38, 1.0, smoothstep(0.07, 0.33, fraction)), is_filament);
+    let root_coverage = select(1.0, mix(0.38, 1.0, smoothstep(0.12, 0.39, fraction)), is_filament);
     // A strand viewed along its axis occupies less of the projected film.
     // Its remaining optical coverage is drawn over the water behind it.
     let projected_width = length(cross(look, tangent));
@@ -428,7 +428,7 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // Keep this classification fixed along the strand. A local tangent
     // crosses the eye as the water curves and would cut the depth between rows.
     let front_distance = dot(view.camera_xyz_time.xyz, downstream) - input.front_plane;
-    let upstream_overlap = 1.0 - smoothstep(0.08, 1.04, front_distance);
+    let upstream_overlap = 1.0 - smoothstep(0.66, 1.55, front_distance);
     let overhead_overlap = smoothstep(0.52, 0.73, look.y);
     let overlap = max(upstream_overlap, overhead_overlap);
     let centre_coverage = smoothstep(0.49, 0.99, filament_chord);
