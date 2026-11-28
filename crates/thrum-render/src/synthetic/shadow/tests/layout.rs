@@ -109,7 +109,7 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
         )
         .unwrap()
     };
-    let review_eye = Vec3::new(0.0, 0.0, -0.0019454096);
+    let review_eye = Vec3::new(0.0, 0.0, -0.001_945_409_6);
     check(&input(review_eye, Vec3::Y).fit(None).unwrap(), review_eye);
 
     for degrees in [1.0_f32, 5.0, 35.0, 90.0] {
