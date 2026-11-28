@@ -540,7 +540,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The water scene reads its settings in one place, so a proof captures the scene a person opens (DEAD-CODE WP4), 21 Nov · review `.orchestrate/evidence/DEAD-CODE/WP4-review.md` (cleared)
 - Passes, stages and pipelines in the renderer are named by typed keys, so a rename or a new pass cannot silently drop a timing bucket or a barrier (REVIEW-RENDER WP3), 21 Nov · review `.orchestrate/evidence/REVIEW-RENDER/WP3-review.md` (cleared)
 - A merge's check refuses a new test-limit exemption, main-tier test or test binary that no plan asked for, and reports the tests' summed time and the GPU tests' share (GATE-TIME WP12), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP12-review.md` (cleared)
-- A record shows where a builder's session goes: the model's own time, each kind of command and each wait (GATE-TIME WP10), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP10-review.md` (cleared)
 
 ## All modules
 
