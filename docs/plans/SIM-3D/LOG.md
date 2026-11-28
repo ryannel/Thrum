@@ -71,3 +71,8 @@
   Mac development and release, Chrome Wasm and iPhone simulator function reproduce all
   15,070 retained answers. The 27 revised answers are clamped sphere normals and optional
   grazes in nine frames. [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/shallow-entry/README.md).
+- 2026-11-28 WP1 conditions all terms of the finite sphere cutoff together. The
+  reviewer’s 30 axial cases pass in Mac development and release, and the preceding review
+  probe still passes. The 414 new axial and oblique regression cases preserve every
+  prior answer. Mac development and release, Chrome Wasm, and iPhone simulator function
+  match all 15,484 vectors. [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/sub-unit-allowance/README.md).
