@@ -177,7 +177,7 @@
         {
           "verdict": "fail",
           "commit": "bde93233e754529acb459e410f4f658eab2dfb5b",
-          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review-3.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "fail",
@@ -233,6 +233,47 @@
             "turns": 1
           },
           "at": "2026-11-28T09:54:29Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "ac5963fee87dbe4fba5c87377defc162785a5658",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass",
+            "WP1.8": "pass",
+            "WP1.9": "pass",
+            "WP1.10": "pass",
+            "WP1.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "An edge-on ray hits a tilted triangle",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails because the new endpoint allowance can report a hit for a ray that stays in a triangle\u2019s plane. All eleven items pass their named proofs, including the revised boundary cases and all 14,593 retained vectors on the Mac, in Chrome and in the iPhone simulator.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 131557,
+            "cached": 2331264,
+            "output": 11475,
+            "turns": 1
+          },
+          "at": "2026-11-28T14:57:13Z"
         }
       ],
       "authorised": {
