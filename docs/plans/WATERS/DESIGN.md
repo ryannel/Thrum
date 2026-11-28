@@ -444,8 +444,8 @@ Neither stops the work packages after it.
 | W10 | For the net on the lake's and the sea's beds, where WP16's field gave moving patches and streaks that did not join, while the pond's and the beach's shallows carry a net (its second stop of 27 November, after three looks) | [WP27 receiver spike](#the-net-on-the-deeper-beds) |
 | W11 | Streaks blurred outward from the Sun's place on screen | Fails with the Sun out of frame, and knows nothing of a hull |
 | W11 | For beams from 1 m under a high Sun, where the march gives a glow (WP16's stop of 27 November): streaks drawn over the march, a field sharpened for the shafts alone, or a finer grid for the ripples under 7 cm | None taken. The water has no beams there to draw (part S3), so the first two paint a light the net on the bed does not have, and the second makes two fields of one light. A finer grid adds draws to a field [risk 25](#risks) already watches, for streaks seen through a metre of water that hides a quarter of the surface behind it |
-| W11 | For beams from 3 m under the lake at noon and from 1 m under the sea with the Sun 15° up, where WP16's march gave rays merged into a glow in the example's water (its stop of 27 November, after six looks) | [WP26 depth sampling and composition](#beams-in-shallow-water-wp26) |
-| W11 | For the dark water beside the keel, where WP16's signed march takes the hull's shadow out of the water and the eye finds no darker water next to lit water (its second stop of 27 November) | [WP26 signed volume](#dark-water-beside-the-keel) |
+| W11 | For beams from 3 m under the lake at noon and from 1 m under the sea with the Sun 15° up, where WP16's march gave rays merged into a glow in the example's water (its stop of 27 November, after six looks) | [WP26 study and WP27 shaft diagnosis](#beams-in-shallow-water-wp26) |
+| W11 | For the dark water beside the keel, where WP16's signed march takes the hull's shadow out of the water and the eye finds no darker water next to lit water (its second stop of 27 November) | [WP26 study and WP27 keel diagnosis](#dark-water-beside-the-keel) |
 | W11 | The water as a medium in `ATMOSPHERE`'s view volume | Not selected. C08 gives water a declared boundary and this design composes the water's segments in its own pass; the volume's Sun path is straight where the water's bends at the surface; and a lens half under would put two media in one volume |
 | W11 | **The beam's once-scattered light, marched through the caustic field and the scene's Sun visibility in the water's own composition** | **Selected** |
 | W12 | A meter on the rendered picture | Not selected: V4's meter is a physical incident meter, and a picture meter pumps |
@@ -1943,8 +1943,7 @@ With the Sun 15° up the light crosses the surface at a slant, the waves focus i
 sooner, and the same share from 1 m is 5% to 8% in the sea and 12% to 20% in the lake (part S3). Those
 figures are for part S3's water, which is more opaque than the water the example's dive draws, and in the
 example's water two of the stations they promised did not read as separate beams:
-[beams in shallow water](#beams-in-shallow-water-wp26) has the figures again and gives both stations to
-WP26. So from
+[beams in shallow water](#beams-in-shallow-water-wp26) records the WP26 study and the handoff to WP27. So from
 1 m under a high Sun the water round the Sun's direction is a glow, which is the direction's closed form
 with a little of the march in it, and it changes as the waves pass. That is what a swimmer just under the
 surface at noon sees too: the Sun broken up on the surface overhead with a glow round it, and the beams
@@ -2945,39 +2944,27 @@ are the figures before.
 
 ## Light under water that WP16 left (WP26)
 
-Three Metal looks at the same hull and sunk float exhausted the receiver experiments. WP26 starts its
-resumption with the diagnostic below. Its production work is the shallow beams and the keel shadow.
-WP27 owns the question of joined lines on the hull, float and deeper beds. It follows the planned WP11
-close so neither the spike nor its outcome holds up the other water work. The existing shallow net and
-the light WP16 delivered on the other receivers remain part of the finished look.
+WP26 closes on the restored WP16 renderer in `build/waters` at `4a94a3cdd370`. Three receiver
+looks and the single authorised volume attempt exhausted the budget for underwater-light looks.
+The branch retains the caustics-only capability test, fixed checkpoint route, tracked WP16 timings
+and comparison tool. WP27 takes the receiver caustic net, shallow beam separation and the water
+shadow beside the keel together, after the planned WP11 close.
 [Builder handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md).
 
 ### The net on the hull and a sunk float
 
-**First, run one controlled comparison (WP26.6).** Use the sealed study at `8087d18018d6`. Replay
-the trade-wind lake at 15° and the trade-wind sea at noon, using the saved hull-side and float-close
-poses, each at its submitted time of 10 s. At the same visible pixels, use the receiver's world point,
-its own depth and refracted Sun exit to show the lower and upper stored rungs separately at mip zero.
-Start with the study's native crops and generate two genuinely finer fields over the same world extent,
-at twice and four times the linear sampling density of the baseline, in both the refracting grid and
-the landing raster. A smaller texel on the screen cannot refine the light that landed there.
-[Baseline instruments and routes](../../../.orchestrate/evidence/WATERS/WP26/baseline/study.py).
+**Controlled comparison (WP26.6).** The sealed study at `8087d18018d6` and its Metal supplement
+show the sunlit hull side and sunk float in the trade-wind lake at 15° and sea at noon, at 10 s.
+The comparison samples each visible receiver point at its own refracted Sun exit, before the production
+read, in both bracketing rungs at mip zero. The baseline, 2× and 4× linear refinements cover the
+same world extent in the generator and landing raster. The receipts and patch hold the pose,
+wave footprint, rung depths, physical filter and displayed gain fixed.
+[Registered crops, receipts and patch](../../../.orchestrate/evidence/WATERS/WP26/receiver-resolution/README.md).
 
-Generate the implicated rungs one at a time. If using a cropped raster, reproduce the archived baseline
-crop first, including support for incoming rays, blur and normalisation. Hold the camera, geometry, drawn
-wave state **and its sampling footprint**, Sun, grid origin, rung depths, blur in metres, gain and exposure
-fixed. In particular, `caustics/draw.wgsl` currently passes grid spacing to `field_at` and converts
-displacement to texels at 512 across. Preserve the original wave footprint and express displacement in
-each landing raster's actual texels. Use the study's raw read before mip selection, rung mixing, fades,
-material, shadow and view-water transport. Save native crops side by side, sampling dimensions, pose/time
-receipts and the reproduction patch as a dated supplement. The original study is the pre-change record.
-
-Read the ridge junctions and enclosed dark cells at corresponding places on **each** face. If the two
-fine fields agree on joined cells missing at baseline, resolution explains that loss there. If they agree
-on separated streaks or isolated loops, that is the topology of this field on that face at that pose.
-Disagreement between the two refinements, conflicting rungs or inadequate coverage leaves the case open.
-Keep mixed outcomes per receiver. The nearby bed cannot answer for either face. These classifications
-select the WP27 experiment below. None requires a further WP26 receiver look.
+Judge ridge junctions at corresponding places within each face. Recovery requires both refinements
+and both rungs to show joined cells missing at baseline. Persistent separated streaks identify the
+topology of the sampled field on that face. Disagreement or insufficient coverage leaves the case
+unresolved. Both hull views retained streaks. The float remained unresolved at both stations.
 
 ### The net on the deeper beds
 
@@ -3017,21 +3004,6 @@ consistent source at points in open water. Resolving a hit more accurately canno
 cells where an upright face cuts the focused light sheets lengthwise.
 [Cascaded Image-Space Photon Tracing, VMV 2022, §§3–5](https://diglib.eg.org/bitstream/handle/10.2312/vmv20221212/127-134.pdf).
 
-**WP27 decision.** With recovery on both receivers at both selected stations, cost one nested fine
-region of the existing ladder around the near-view Sun exits, limited to the implicated depths. Both
-consumers use the same world-anchored lookup, energy normalisation and transition back to the ordinary
-rungs. Account for its worst-case cells, raster/blur/mip traffic and update rate within the existing
-field budget before implementing it. A stable negative, mixed or unresolved diagnostic, or a cost
-account that requires expanding the whole field, closes the spike with that finding. Otherwise try
-**one** portable prototype. Compare it at the original stations, including the shallow controls and the
-deeper beds. Report separately what recovered on each face and bed and what still falls outside the
-aperture. For promotion, trace a receiver sample and a shaft sample in the prototype from their
-refracted Sun exits and depths through the fine region and its edge. Both must read the same refined
-rungs with the same energy normalisation and blend back to the ordinary rungs. Promotion also
-requires ordinary Metal and Chrome motion, the six bounds below and a credible paired cost.
-A negative result completes the spike. Its prototype never becomes a release dependency by
-passing a diagnostic.
-
 ### Beams in shallow water (WP26)
 
 The four baseline views distinguish two losses. From 3 m in the lake at noon in a breeze and a trade,
@@ -3041,44 +3013,20 @@ scattered light already has bands. They disappear against the bright underside. 
 water restored neither station. Subnautica's upward shot around 5:10 and Rare's Sunken Kingdom descent
 around 0:18 show bands with water between them. Their depths and strengths vary. [Pre-change study](../../../.orchestrate/evidence/WATERS/WP26/study.md).
 
-**One production attempt after the diagnostic.** Spend the shaft pass's existing field and visibility
-reads on more depths per ray and fewer neighbouring rays. At the default 1440p station, a 640×360 shaft
-image with 64 intervals costs the same 14.75 million sample positions as WP16's 1280×720 with 16.
-Set the existing `water.shaft_steps` default to 64 and its range to 0–64, with one interval per
-step and zero disabling the march. Set `water.shaft_resolution_divisor` to 4 by default within
-its existing 2–4 range. The ordinary game and candidate cost runs use these same defaults.
-
-Before the surface draw, use WP16's interval for each wet lens sample. Clip the view ray to the
-submerged side of the camera column's mean level plane, the gathered first opaque hit if present,
-and the existing sight limit. Store that end distance for the depth-aware upsample. The lens cut
-classifies the sample. The level plane approximates the surface crossing and costs one ray-plane
-intersection using inputs already available to the march. At the 1 m sea station it can extend
-the march past a trough or end it below a crest. Judge the effect on the moving bands in WP26.2
-and WP26.4. Integrate the signed direct-Sun correction over this interval, giving each sample its
-interval length and attenuation. For long paths concentrate intervals near the lens where shadow
-and transmission change fastest. Filter the shared field to the projected interval and ray pixel
-footprint. The coarser image risks losing narrow bands and leaking light across the hull. Those
-are visible failures at the ordinary camera.
-
-For the bands the sea's ceiling masks, use one composition weight for the signed, wave-modulated
-part of direct single scattering across both waters and all views. Apply it to the visibility deficit,
-limited by the direct sunlight available to remove. Keep diffuse light, object transmission, the
-closed-form even term and the example's water coefficients. This gives a calm unobstructed ray its
-existing light. Monzon et al. separate spatially varying single scattering from smooth multiple
-scattering and integrate the former at reduced spatial resolution. Here the integrals fit in the
-existing shaft image, with one portable compute dispatch, no persistent volume, history or CPU readback.
-The allocation above is a design estimate. Their device timings cannot establish Thrum's cost.
-[Monzon et al., *Real-Time Underwater Spectral Rendering*, §§4–5 (2024)](https://onlinelibrary.wiley.com/doi/full/10.1111/cgf.15009).
+The final candidate, `5064e400b0e7`, spent the WP16 sample budget on 64 intervals at divisor 4.
+Fixed frames showed separated bands. At the 1 m sea station, breeze frames 0027–0029 and trade
+frames 0028–0031 lost separation as the surface changed. The receipts establish advancing time
+and leave the crest or trough phase unlabelled. WP26 restored WP16’s 16 intervals at divisor 2.
+[Motion sequences, receipts and candidate patch](../../../.orchestrate/evidence/WATERS/WP26/volume-candidate/README.md).
 
 ### Dark water beside the keel
 
-The caster/no-caster pair and signed sums show lost light on and near the silhouette. They leave the
-cause of the weak contrast in adjacent open water unresolved. Use the baseline shadow-length view to
-frame the ordinary camera at keel depth (1.37 m), across the refracted hull shadow with open water on
-both sides of its boundary. The same signed integral above accounts for missing direct light there.
-A soft transition is enough when a swimmer can pick out the darker water beside lit water at 1×.
-A dark hull face, bed shadow or difference image alone cannot demonstrate it.
-[Matched keel arms](../../../.orchestrate/evidence/WATERS/WP26/baseline/metal-keel-0.jpg).
+At keel depth (1.37 m) the matched caster/no-caster pair and signed sums place the strongest
+loss on or near the silhouette. The final candidate showed a faint dark volume offshore at noon.
+In the lake at noon and at 15° the inspections could not separate a darker open-water volume from
+the hull edge, bed shadow and changing surface light. Those lake views remain the discriminating
+test. [Matched keel arms](../../../.orchestrate/evidence/WATERS/WP26/baseline/metal-keel-0.jpg) ·
+[Motion decision](../../../.orchestrate/evidence/WATERS/WP26/volume-candidate/README.md#metal-visual-decision-for-wp262).
 
 ### The bounds every remedy keeps
 
@@ -3112,24 +3060,68 @@ A dark hull face, bed shadow or difference image alone cannot demonstrate it.
 
 ### Proof for WP26
 
-The sealed study and original looks explain the choice. WP26.6 adds the diagnostic. WP26.2, .3, .4
-and .7 judge the build proposed for merge. WP26.5 compares it to **WP16** at the same lake and sea
-stations. Look 3's two lake shaft timings were 11.37–13.45 ms against 5.29–5.81 ms, and the sea's were
-10.73–10.77 ms against 4.73–6.34 ms, at 2560×1440 under shared load. That is too little reason to
-pay for a blanket denser march. Compare all shaft work including composition and the whole frame.
-Alongside the 1440p regression record, compare capture-off baseline and candidate at the render workload
-for 67% full-screen output on the M3 Max. Identify the output and internal extents, recipe and machine
-load. Compare the changed passes and assembled frame against the whole 8.33 ms refresh. Repeat a pair
-with overlapping timing spreads before attributing a regression. The field's world-space work persists
-as output scale falls. WP26.5's existing tripwires trigger investigation. A slow WP16 frame under
-load does not by itself implicate the remedy. If the matched 67% runs at either station attribute
-a sustained whole-frame increase incompatible with 8.33 ms to the remedy, WP26.5 fails even with
-the investigation recorded. The attended cadence decision belongs to APPLE-PRESENTATION WP17.
-[Look 3 paired record](../../../.orchestrate/evidence/WATERS/WP26/candidate-3/shallow-beams-cost-direct.json).
+WP26.1, .6, .8 and .9 use the accepted Metal evidence. Reuse the sealed study and receiver
+supplement for those questions. The four failed looks supply stopping evidence.
+[Baseline acceptance](../../../.orchestrate/evidence/WATERS/WP26/resumed-baseline.md) ·
+[Receiver classifications](../../../.orchestrate/evidence/WATERS/WP26/receiver-resolution/README.md).
 
-Screen the single volume candidate first at the two shallow stations and beside the keel, with the
-paired timings. Broaden to the item matrix only if the retained cues read and the work fits the
-cost account. If it loses a retained cue or the paired evidence attributes a sustained cost increase
-incompatible with the refresh target to the remedy, restore the WP16 renderer and return the failed
-item and receipts to the lead. This stop also applies on Chrome or in motion. There is no second volume
-candidate in WP26. Only a build that passes the retained items can close it.
+For WP26.2, .7 and the visual part of .4, first verify from the package diff that the runtime,
+ordinary defaults, water settings and station geometry match WP16. Use WP16’s reviewed fixed
+and realtime submissions at the retained stations wherever those inputs match. Replay one accepted
+shaft checkpoint through the retained route and check its receipt. A missing or mismatched view
+calls for a capture at that station. The reference for shafts is WP16.7, for receivers WP16.6,
+and for portable agreement the applicable noon lake and sea views of WP16.11.
+[Reviewed stations and captures](../../../.orchestrate/evidence/WATERS/WP16-review.md).
+
+Keep the configured Metal and Chrome machine checks on the restored build. The three Metal
+shadow-alignment probes need the centre of the **active** shaft rectangle. Chrome’s shaft readback
+needs its width and height for the read, centre sample and wet/dry pixel counts. Derive these
+from the submitted view, selected divisor and capacity cap, respecting the texture stride.
+Check the probe coordinates and counts at divisors 2 and 4 using the existing fixture extents.
+Preserve the alignment tolerance and the dry, wet and split-lens assertions. These are test
+repairs. WP26 has no further production renderer attempt.
+
+WP26.5 exercises the tracked 2560×1440 baseline and the comparison tool on the restored build
+at the 3 m trade-wind lake and sea stations. Keep the named pass times, shaft total, pass-sum
+tripwire and investigations. The earlier 67% M3 Max pairs compare the rejected candidate to WP16.
+Both exceeded 8.33 ms under shared load and the repeats attributed no sustained whole-frame
+increase to the candidate. That record belongs to the stopped experiment. Attended cadence
+remains with APPLE-PRESENTATION WP17.
+[Paired cost receipts](../../../.orchestrate/evidence/WATERS/WP26/volume-candidate/cost-67/README.md).
+
+### Underwater light spike (WP27)
+
+**Diagnose first.** Start with the sealed arms, registered receiver crops and clear and weak frames
+of the rejected volume attempt. Where needed, replay the recorded pose, wind, Sun and submitted time
+with diagnostic readouts. Keep the ordinary frame alongside each readout. Complete one diagnosis
+covering all three cues before choosing whether to try a prototype.
+
+| Cue | Comparison that can decide the next step |
+| --- | --- |
+| Receiver caustic net | Use WP26.6’s four face/station classifications and WP26.8’s lake and offshore bed comparisons. Trace the stored rungs through the receiver read and the recorded window coverage. Classify field topology, sampling loss or uncovered exits per receiver. The mixed 2× and 4× results already rule out local refinement as a justified remedy on the present evidence. |
+| Shallow shafts | At 1 m under the 15° sea, compare a clear frame and the failing interval in **each** wind. Register local surface and lens depth, the interval admitted by the mean-plane clip, scattered light alone and the ordinary composition. Identify where gaps disappear or record which causes remain indistinguishable. Use the 3 m noon lake as the integration/filtering comparison. |
+| Keel shadow | At 1.37 m in a breeze, register caster-on/off with the visible hull held fixed in the lake at noon and 15° and the sea at noon. Across the predicted refracted shadow boundary in open water, compare the shadowed path length, signed loss, finer sum and ordinary composition. Determine whether placement, integration or available direct light explains the weak boundary, or record the ambiguity. |
+
+**Decision.** Record one finding per cue, its supporting frames and the limit of the inference.
+Stop if the diagnosis is negative or inconclusive, or if it supplies no single portable mechanism
+with a testable prediction for the three cues within the field and shaft budgets. A nested fine
+region would require evidence of recovered junctions on both receivers at both selected stations
+and an account of worst-case cells, raster, blur, mips and update rate. The existing diagnostic
+does not meet that condition. A negative or inconclusive decision completes WP27 on these receipts.
+
+Only a positive diagnosis and cost account permit **one** prototype in the spike. Use the six
+bounds above. Judge ordinary fixed and realtime frames at 1× on Metal first. Check joined moving
+lines on both receivers at the diagnosed poses, and on the actual lake and offshore beds from
+0.5 m and 3 m at noon and 15°, with uncovered areas identified. Check for continuous separated
+bands at the low-Sun sea station through the weak intervals in both winds, and record the 3 m
+noon lake comparison. At each keel station the volume must stay visibly darker beside lit open
+water as the waves pass. Keep the WP16 shallow net, shaft, shadow and calm controls.
+
+For a promotion recommendation, trace the common field and visibility read in both consumers,
+including the transition to the ordinary rungs if refined. Compare field, shaft work including
+composition, and timed frame sum with WP16 at the same lake and sea stations at 1440p and capture-off
+67% on M3 Max. Record extents, defaults, recipe and load, repeating a pair when timing spreads overlap.
+A sustained whole-frame increase incompatible with 8.33 ms, or cost that remains inconclusive,
+parks the prototype. A positive Metal result also needs matching hardware Chrome stills and motion
+against portable Metal. Stop at the first failed or inconclusive screen with the evidence for it.
+Promotion is a recommendation for later work. WP27 can close with the restored renderer in use.

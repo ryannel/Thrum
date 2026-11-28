@@ -5,28 +5,12 @@
 
 ## Open for the human
 
-- Assumption: a fast test aims for about 2 s, run alone on a quiet Mac.
-- Assumption: "thinking about water as a whole ... built cohesively" (14 November) is met by one design for all water, built by `SEA`, this module, `RIVERS` and `PUDDLES`.
-- Assumption: a river's flow is solved once and stored, with no floods, dam breaks or travelling levels, setting aside the water decision's rule that all water simulation runs on the GPU.
-- Assumption: "breaking waves" (14 November) is met by the sea's own swell shaped into a breaker and a swash profile ([surf](DESIGN.md#surf-the-shore-transform-and-the-breaker)): neither baked nor a live solver, with no spray, splash, ride inside a barrel or current from surf.
-- Assumption: the island's exposed beach gets a swell set for the look: several lines at once, and a period inside the surf cue's 6 s to 14 s.
-- Assumption: from 1 km the surf is judged for fronts starting at different distances and running in; a set's taller crest breaking farther out is held on the model (WP12.4), not by eye.
-- Assumption: WP20's close crest finish and WP26's beams and keel shadow are not foundational; WP20 precedes WP10's motion review, and WP26's light may outshine the model's.
-- Assumption: wet long-wave loss keeps WP7.5's distributed foam wherever no breaking face is available, swash included; an eligible crest concentrates part on its face and under a resolved lip; distant beaches take steady cover from the same loss.
-- Assumption: as part of surf an island shelters its lee: a lee beach laps with short waves only.
-- Assumption: the surf query's age is proved for the example's eight floats in a gale on the Mac (nine answers in ten within two ticks), not for 2,048 points in breakers or in Chrome; the coarse-cell rule is measured, not proved.
-- Assumption: delivery, not a view's time, decides two-tick answers; no second path past the view is built; with no new answer a float rides its last one, to the maximum age.
-- Assumption: surf on a lake is proved against the model, not by eye: the example's lake raises no long waves.
-- Assumption: "scenery reflections" is met by drawing the scene mirrored for the two water levels with most water in view; a third reflects only what is on screen, and otherwise the sky or the ground beside it.
-- Assumption: under water there are no lens drops, particles or bubbles, the sky window shows a far shore as sky, and the picture darkens with depth by a quarter of the light lost.
-- Assumption: the owner's "it should start from first principles", said of clouds, governs water too, and "bring that across when it makes sense" (13 November) lets work packages start once their dependencies are Done, even before G7.
-- Assumption: "you can copy that code out and reuse as is if it's useful" licenses what Broadsides' authors wrote; third-party material keeps its own licence, and nothing GPL or share-alike is copied.
-- Assumption: every part beyond open water (surf, the mirror, the underwater view) is a capability a scene can leave out at no cost.
-- Assumption: the three sea cues the 10 November spikes left open stay parked.
-- Assumption: "persists after the hull stops or turns" is met inside windows that follow the craft: short waves to about 30 m behind, longer to about 250 m.
-- Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; no timing figure decides an item.
-- Assumption: under the owner's bar of 17 November, tests cover what a game reads, the frame contract and what one pass hands another; wakes, foam and underwater light are judged by eye, and a defect found only by enlarging, reading pixels or instrumenting fails no inspection.
-- Assumption: "move Waters WP26 forward now" (27 November) means next after WP16, so `RIVERS` WP7 and `PUDDLES` WP7 wait on it.
+- Assumption: a fast test aims for about 2 s alone on a quiet Mac.
+- Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
+- Assumption: hull spray at chase distance, the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
+- Assumption: WP20’s close crest finish precedes WP10’s motion review.
+- Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
+- Assumption: record cost on Mac at 2560×1440 until the showcase extent exists. WP27’s promotion decision also uses the paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP27](DESIGN.md#underwater-light-spike-wp27)
 
 ## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
 
@@ -104,12 +88,12 @@
 
 ## WP16 Under water the Sun casts a moving net of light on the bed and plays on the hull, shafts of light stand in the water, and the picture stays readable as the camera goes down
 
-WP16.6 and WP16.7 changed ([log](LOG.md#wp16-bed-net-and-keel-parked)). Resume at `da0e65a1d`.
+[Review](../../../.orchestrate/evidence/WATERS/WP16-review.md)
 
-## WP26 Shallow sunbeams and the water shadow beside the keel read in motion on Metal and in Chrome
+## WP26 The restored WP16 underwater light is verified on Metal and in Chrome
 
-Resume on WP16 with the support work in the [handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md).
-Begin with the [receiver diagnostic](DESIGN.md#the-net-on-the-hull-and-a-sunk-float).
+Resume `build/waters` at `4a94a3cdd370`. Use the four accepted studies and WP16’s reviewed views.
+Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Proof for WP26](DESIGN.md#proof-for-wp26).
 
 ## WP20 A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome
 
@@ -128,6 +112,7 @@ Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-cons
 
 Run WP11.1's check first; if it fails, end `BLOCKED needs_dependency`. WP11.6 needs the owner's attended sitting; do the others first.
 
-## WP27 A spike settles whether local refinement can recover a joined net on submerged receivers at game speed
+## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
 
-[Spike decision](DESIGN.md#the-net-on-the-deeper-beds).
+After WP11, diagnose the three cues together. The diagnosis can close the spike. At most one
+prototype follows if the evidence and cost justify it. [Decision and stopping conditions](DESIGN.md#underwater-light-spike-wp27).

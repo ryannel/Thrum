@@ -2178,3 +2178,10 @@
 - 2026-11-28 Design review, finding 3. A WP27 promotion recommendation requires the reviewer
   to trace both prototype consumers through the fine rungs and their transition to the ordinary
   field. A parked spike closes on the evidence for stopping.
+
+- 2026-11-29 The lead closed visual iteration in WP26 after the fourth underwater-light look.
+  The 64-interval candidate lost beam separation in the low-Sun sea and the keel shadow remained
+  unresolved in the lake. WP26 resumes on the restored renderer at `4a94a3cdd370` with the four
+  accepted studies, WP16 controls and support tooling. WP27 takes the three cues as one bounded
+  diagnosis after WP11 and can close on negative or inconclusive evidence.
+  [Builder handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Spike decision](DESIGN.md#underwater-light-spike-wp27).
