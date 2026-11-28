@@ -59,27 +59,75 @@ fn sun_cascade_layout_is_radial_snapped_and_has_upstream_depth() {
             }
             let half_width = matrix.row(0).truncate().length().recip();
             assert!(
-                (half_width - radius - (CASCADE_GUARD_TEXELS + CASCADE_SNAP_TEXELS) * texel).abs()
+                (half_width
+                    - radius
+                    - (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) * texel)
+                    .abs()
                     < 5e-4
             );
-            let drawing_offset = if radius <= SUN_OUTLINE_RADIUS {
-                let [x, y] = SUN_OUTLINE_OFFSETS[0];
-                Vec3::new(-x, y, 0.0)
-            } else {
-                Vec3::ZERO
-            };
-            let centre_in_texels =
-                (matrix.project_point3(eye) * (SIZE as f32 * 0.5) - drawing_offset).abs();
+            let centre_in_texels = (matrix.project_point3(eye) * (SIZE as f32 * 0.5)).abs();
             let movement =
                 (translated.matrices[index].w_axis - matrix.w_axis) * (SIZE as f32 * 0.5);
             for axis in 0..2 {
-                assert!(centre_in_texels[axis] <= CASCADE_SNAP_TEXELS + 0.001);
+                assert!(centre_in_texels[axis] <= CASCADE_CENTRE_ALLOWANCE_TEXELS);
                 assert!((movement[axis] - movement[axis].round()).abs() < 0.001);
-                // Extremal projections of the whole world-space receiver ball.
-                let bound = centre_in_texels[axis] + radius / texel;
-                assert!(bound <= SIZE as f32 * 0.5 - CASCADE_GUARD_TEXELS + 0.001);
             }
             assert!((0.0..=1.0).contains(&matrix.project_point3(upstream).z));
+        }
+    }
+}
+
+#[test]
+fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
+    let check = |fit: &FittedShadow, eye: Vec3| {
+        let layers = drawing_layers(fit.count, outline_count(fit.count, fit.samples.profile[1]));
+        for layer in layers.filter(|&layer| layer as usize != HEIGHT_LAYER) {
+            let (cascade, sample) = layer_sample(layer as usize, MAPS);
+            let radius = f64::from(fit.samples.cascade_metrics[cascade][0]);
+            let matrix =
+                Mat4::from_cols_array_2d(&fit.caster_view(layer as usize, MAPS).light_view_proj);
+            for axis in 0..2 {
+                // An orthographic row reaches its two extrema over the receiver
+                // ball along that row's normal. Use the actual drawing with no
+                // phase correction, including the first sample shaders read.
+                let row = matrix.row(axis).as_dvec4();
+                let centre = row.dot(eye.as_dvec3().extend(1.0)).abs();
+                let edge = centre + radius * row.truncate().length();
+                let margin = (1.0 - edge) * (f64::from(SIZE) * 0.5);
+                assert!(
+                    margin >= f64::from(CASCADE_GUARD_TEXELS),
+                    "cascade {cascade}, drawing {sample}, axis {axis}, eye {eye:?}: {margin} texels"
+                );
+            }
+        }
+    };
+    let input = |eye, sun| {
+        FitInputs::new(
+            &view(eye, eye + Vec3::NEG_Z, 0.7, 0.1, 5000.0),
+            (&[], None),
+            sun,
+        )
+        .unwrap()
+    };
+    let review_eye = Vec3::new(0.0, 0.0, -0.0019454096);
+    check(&input(review_eye, Vec3::Y).fit(None).unwrap(), review_eye);
+
+    for degrees in [1.0_f32, 5.0, 35.0, 90.0] {
+        let (y, z) = degrees.to_radians().sin_cos();
+        let sun = Vec3::new(0.0, y, z);
+        let origin = input(Vec3::ZERO, sun);
+        let fit = origin.fit(None).unwrap();
+        for [_, texel, _, _] in fit.samples.cascade_metrics {
+            for x in [-0.501, -0.499, 0.499, 0.501] {
+                for y in [-0.501, -0.499, 0.499, 0.501] {
+                    let eye = origin.rotation.transpose().transform_vector3(Vec3::new(
+                        (63.0 + x) * texel,
+                        (-127.0 + y) * texel,
+                        10.0,
+                    ));
+                    check(&input(eye, sun).fit(None).unwrap(), eye);
+                }
+            }
         }
     }
 }

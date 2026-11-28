@@ -36,7 +36,9 @@ pub(super) use crate::shader_constants::SHADOW_MAP_LAYERS as LAYERS;
 const HORIZON_RADIUS: f32 = 16384.0;
 const RECEIVER_REACH: f32 = 2048.0;
 const CASCADE_GUARD_TEXELS: f32 = 16.0;
-const CASCADE_SNAP_TEXELS: f32 = 0.5;
+// Reserve half a texel for snapping and up to 3/8 for the rotated grid.
+// Round the allowance up for floating-point error, using it at every scale.
+const CASCADE_CENTRE_ALLOWANCE_TEXELS: f32 = 1.0;
 const MINIMUM_DEPTH_BIAS: f32 = 4e-7;
 pub(super) mod cast_width;
 mod secondary;
@@ -689,8 +691,8 @@ fn cascade_matrix(
     rotation: Mat4,
     caster_depth: Option<(f32, f32)>,
 ) -> Result<CascadeFit, RenderError> {
-    let half_width =
-        radius / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_SNAP_TEXELS) / SIZE as f32);
+    let half_width = radius
+        / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) / SIZE as f32);
     let center = rotation.transform_point3(eye);
     let texel = 2.0 * half_width / SIZE as f32;
     let x = (center.x / texel).round() * texel;
