@@ -444,12 +444,12 @@
       }
     },
     "WP2": {
-      "definitions": "c5cbecb5553ad99aa6823ee87206c0d4be723a20a15671b3ebd5b903b914c3c8",
+      "definitions": "4dc7aeeb553a26babc703a47e1437ea33f3e447f1be7a2086c8c3350f128cacf",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-11-28T18:01:53Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-11-28T20:21:14Z"
       }
     },
     "WP11": {
@@ -846,11 +846,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T18:01:53Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-11-28T20:21:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T18:01:53Z"
+    "at": "2026-11-28T20:21:14Z"
   },
   "design_history": [
     {
