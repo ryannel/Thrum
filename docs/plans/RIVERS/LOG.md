@@ -607,3 +607,14 @@
   and the current ladder independently, retaining the exact pre-WP6 comparison where neither applies.
   WP6.1 adds WP6.12’s one-cell receiving reach at both stages to the inventory comparison, so the GPU map
   must keep the waterline against the rock with interaction off and the sheet and plunge must cost zero.
+- 2026-11-28 WP6. Preparation now checks a moving foot between gauge samples. The reviewer’s case
+  and an off-midpoint high cell both refuse the drowned fall and accept their clearing twins. Metal
+  reads both solid and translucent waterfall colour at the gather. The fall-free inventories isolate
+  the carriage and brink changes.
+  [Receiver proof](../../../.orchestrate/evidence/RIVERS/WP6/clear-crest/receiver.md)
+  · [Metal inventory](../../../.orchestrate/evidence/RIVERS/WP6/fall-free-inventory/README.md)
+- 2026-11-28 WP6. The low crest bends into the strands, the middle side keeps continuous shading,
+  and foam thins across the high-gauge pool’s former seam. All ten automated item checks passed.
+  The two released five-second carriage tests passed on Metal. The paired cost records a large
+  wet-frame gap and overlapping late timestamps.
+  [Target evidence](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
