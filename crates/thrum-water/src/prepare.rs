@@ -1213,17 +1213,11 @@ fn shader_source(
         ),
         if let Some(foam) = foam {
             let lace = if flow {
-                let river_lace = include_str!("foam/river_lace.wgsl");
-                falls.map_or_else(|| river_lace.to_owned(), |falls| {
-                    // Carry one foam pattern across the join from the
-                    // river into the body receiving the plunge.
-                    river_lace.replacen("if map.flow_layers[row.body].x != 0u {", &format!(
-                        "if (({}u >> row.body) & 1u) != 0u {{
-        lace = river_foam_cover(stocks, point.xz, row.current, vec4(0.0), footprint);
-    }} else if map.flow_layers[row.body].x != 0u {{",
-                        falls.receiver_mask
-                    ), 1)
-                })
+                let receiver = falls.map_or_else(String::new, |falls| {
+                    format!("    let fall_receiver_mask = {}u;\n", falls.receiver_mask)
+                        + include_str!("falls/receiver_lace.wgsl")
+                });
+                format!("    var lace: f32;\n{receiver}{}", include_str!("foam/river_lace.wgsl"))
             } else {
                 include_str!("foam/lace.wgsl").into()
             };
