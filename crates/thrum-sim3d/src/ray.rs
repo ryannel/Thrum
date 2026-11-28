@@ -7,7 +7,7 @@ use crate::{
     pair::pair,
     predicates::{
         conditioned, conditioned_parts, cross, cylinder_gap, cylinder_gap_between, determinant_sum,
-        dot_sum, squared_gap,
+        dot_sum, squared_gap, sum,
     },
     shape::validate_point,
 };
@@ -303,15 +303,19 @@ fn sphere_overrun(
     let tolerance = SweepGap::Tolerance.units();
     let line = conditioned(motion);
     let length = line.length();
-    let along = dot_sum(line, [center]);
-    if along < Number::ZERO {
+    let projected = dot_sum(line, [center]) / length;
+    if projected < Number::ZERO {
         return None;
     }
     // If closest approach is past the allowance, the ray is still
-    // approaching at the cutoff. Test the signed sphere equation there
-    // before a rounded chord or distance can change the classification.
-    if along > tolerance * length
-        && squared_gap(direction * tolerance, center, radius) > Number::ZERO
+    // approaching at the cutoff. Expand the squared distance there using
+    // the projection so rounding a unit displacement cannot move the cutoff.
+    if projected > tolerance
+        && sum([
+            squared_gap(Vector3::ZERO, center, radius),
+            tolerance * tolerance,
+            -(tolerance + tolerance) * projected,
+        ]) > Number::ZERO
     {
         return None;
     }

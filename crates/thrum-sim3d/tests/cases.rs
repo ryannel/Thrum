@@ -396,6 +396,7 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
     rounded_triangle_rays(frame, &mut cases);
     line_target_endpoints(&mut cases);
     tilted_segment_rays(&mut cases);
+    oblique_sphere_allowance(&mut cases);
     for sign in [-1, 1] {
         let start = x(n(2 * sign));
         cases.push(RayCase {
@@ -634,6 +635,32 @@ fn shallow_sphere_endpoints(cases: &mut Vec<RayCase>) {
                 motion: v(32, 0, 0),
                 struck,
                 expected: fraction.map(|fraction| (fraction, x(d.min(n(0))), normal, n(0))),
+            });
+        }
+    }
+}
+
+fn oblique_sphere_allowance(cases: &mut Vec<RayCase>) {
+    // The motion has length 35 and the centre is 35/2 from the endpoint.
+    let motion = v(1, 18, 30);
+    let center = motion / n(2);
+    let tolerance = SweepGap::Tolerance.units();
+    for (label, adjustment, meets) in [
+        ("inside", ratio(1, 8192), true),
+        ("at", n(0), true),
+        ("outside", ratio(-1, 8192), false),
+    ] {
+        let radius = ratio(35, 2) - tolerance + adjustment;
+        for (kind, struck) in [
+            ("sphere", sphere(center, radius)),
+            ("capsule", capsule([center; 2], radius)),
+        ] {
+            cases.push(RayCase {
+                id: format!("{kind}-oblique-allowance-{label}"),
+                start: -motion,
+                motion,
+                struck,
+                expected: meets.then_some((n(1), STOP, -motion / n(35), n(0))),
             });
         }
     }
