@@ -5,7 +5,7 @@ use crate::cases::{frames, n, ratio, ray_cases};
 #[test]
 fn hand_worked_rays() {
     for frame in frames() {
-        for case in ray_cases() {
+        for case in ray_cases(frame) {
             let hit = ray(
                 frame.point(case.start),
                 frame.vector(case.motion),

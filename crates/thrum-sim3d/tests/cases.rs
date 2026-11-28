@@ -309,7 +309,7 @@ pub(crate) struct RayCase {
     pub(crate) expected: Option<(Number, Vector3, Vector3, Number)>,
 }
 
-pub(crate) fn ray_cases() -> Vec<RayCase> {
+pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
     let [ball, capsule_shape, cuboid, face] = canonical_shapes();
     let mut cases = Vec::new();
     let turned_axis = v(2, 2, 1);
@@ -365,7 +365,35 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
                 n(0),
             )),
         });
+        for (label, steps, meets) in [
+            ("flush", 0, true),
+            ("short-one", 1, true),
+            ("short-two", 2, true),
+            ("short-four", 4, false),
+        ] {
+            // The entry is the origin. An underrun of k/1024 leaves
+            // k*sqrt(51)/1024 units of forward travel to that point.
+            let start = -through_point;
+            let motion = through_point * (n(1) - ratio(steps, 1024));
+            cases.push(RayCase {
+                id: format!("{id}-{label}"),
+                start,
+                motion,
+                struck: shape,
+                expected: meets.then_some((
+                    n(1),
+                    start + motion,
+                    -through_point / through_point.length(),
+                    n(0),
+                )),
+            });
+        }
     }
+    if frame.offset == STOP {
+        wide_point_rays(&mut cases);
+    }
+    rounded_triangle_rays(frame, &mut cases);
+    line_target_endpoints(&mut cases);
     for sign in [-1, 1] {
         let start = x(n(2 * sign));
         cases.push(RayCase {
@@ -480,6 +508,101 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
     }
     axial_ray_endpoints(&mut cases);
     cases
+}
+
+fn rounded_triangle_rays(frame: Frame, cases: &mut Vec<RayCase>) {
+    // Both stored coordinates of the review's middle corner satisfy y = 3x.
+    // The corner frames require dyadic coordinates to keep that exact plane.
+    let (middle_x, middle_y) = if frame.offset == STOP {
+        (ratio(8, 25), ratio(24, 25))
+    } else {
+        (ratio(5, 16), ratio(15, 16))
+    };
+    let normal = v(3, -1, 0) / v(3, -1, 0).length();
+    for height in [0, 1] {
+        let corners = [
+            v(1, 3, 0),
+            Vector3::new(middle_x, middle_y, n(height)),
+            v(2, 6, 0),
+        ];
+        for (order, corners) in [
+            (0, corners),
+            (1, [corners[1], corners[2], corners[0]]),
+            (2, [corners[2], corners[0], corners[1]]),
+        ] {
+            for (label, start, motion, expected) in [
+                ("edge-on", v(0, 0, 1), v(0, 0, -2), None),
+                (
+                    "transverse-at-vertex",
+                    v(4, 2, 0),
+                    v(-6, 2, 0),
+                    (height != 0).then_some((ratio(1, 2), v(1, 3, 0), normal, n(0))),
+                ),
+            ] {
+                cases.push(RayCase {
+                    id: format!("triangle-rounded-{label}-{height}-{order}"),
+                    start,
+                    motion,
+                    struck: triangle(corners),
+                    expected,
+                });
+            }
+        }
+    }
+}
+
+fn wide_point_rays(cases: &mut Vec<RayCase>) {
+    // The exact offset is (8192 + 1/512) times (1,1,7). Its z component
+    // rounds at a coarser grid than x and y if the subtraction loses its tail.
+    let start = v(-8192, -8192, -32768);
+    let axis = v(1, 1, 7);
+    let motion = axis * n(8193);
+    let center = v(0, 0, 24576) + axis / n(512);
+    let normal = -axis / axis.length();
+    for (label, struck) in [
+        ("sphere", sphere(center, n(0))),
+        ("capsule", capsule([center; 2], n(0))),
+        ("cuboid", cube(center, n(0))),
+    ] {
+        cases.push(RayCase {
+            id: format!("wide-point-{label}-entry"),
+            start,
+            motion,
+            struck,
+            expected: Some(((n(8192) + ratio(1, 512)) / n(8193), center, normal, n(0))),
+        });
+    }
+}
+
+fn line_target_endpoints(cases: &mut Vec<RayCase>) {
+    let axis = v(3, 7, 1);
+    let start = -axis;
+    let half_edge = v(0, 0, 4);
+    let transverse = v(3, 7, 0);
+    for (kind, struck, normal) in [
+        (
+            "capsule",
+            capsule([-half_edge, half_edge], n(0)),
+            -transverse / transverse.length(),
+        ),
+        (
+            "cuboid",
+            box_at(STOP, [STOP, STOP, half_edge]),
+            -Vector3::AXES[1],
+        ),
+    ] {
+        for (label, steps, meets) in [("within", 2, true), ("beyond", 4, false)] {
+            // First entry is the origin, with overrun k*sqrt(59)/1024.
+            let motion = axis * (n(1) - ratio(steps, 1024));
+            cases.push(RayCase {
+                id: format!("{kind}-oblique-line-endpoint-{label}"),
+                start,
+                motion,
+                struck,
+                expected: meets.then_some((n(1), start + motion, normal, n(0))),
+            });
+        }
+    }
 }
 
 fn oblique_ray_endpoints(cases: &mut Vec<RayCase>, turned_axis: Vector3) {

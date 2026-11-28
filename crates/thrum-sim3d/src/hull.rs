@@ -280,7 +280,7 @@ impl Vertex {
         }
     }
 
-    fn relative(point: Vector3, origin: Vector3) -> Self {
+    pub(crate) fn relative(point: Vector3, origin: Vector3) -> Self {
         let (x, x_tail) = two_sum(point.x, -origin.x);
         let (y, y_tail) = two_sum(point.y, -origin.y);
         let (z, z_tail) = two_sum(point.z, -origin.z);
@@ -288,6 +288,10 @@ impl Vertex {
             point: Vector3::new(x, y, z),
             residual: Vector3::new(x_tail, y_tail, z_tail),
         }
+    }
+
+    pub(crate) fn parts(self) -> [Vector3; 2] {
+        [self.point, self.residual]
     }
 
     fn difference(self, other: Self) -> Vector3 {

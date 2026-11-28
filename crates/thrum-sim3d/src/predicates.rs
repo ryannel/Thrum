@@ -162,17 +162,58 @@ pub(crate) fn cross(a: Vector3, b: Vector3) -> Vector3 {
 
 // Rescale a small direction by powers of two before multiplying. Direction
 // and zero tests are invariant under this scaling, including parallel inputs.
-pub(crate) fn conditioned(mut vector: Vector3) -> Vector3 {
-    let mut magnitude = vector.max_component();
+pub(crate) fn conditioned(vector: Vector3) -> Vector3 {
+    conditioned_parts([vector, Vector3::ZERO])[0]
+}
+
+pub(crate) fn conditioned_parts([mut head, mut tail]: [Vector3; 2]) -> [Vector3; 2] {
+    let mut magnitude = head.max_component();
     let factor = n(1 << 16);
     while magnitude > Number::ZERO && magnitude < Number::ONE {
-        vector = vector * factor;
+        head = head * factor;
+        tail = tail * factor;
         magnitude = magnitude * factor;
     }
-    vector
+    [head, tail]
 }
 
 pub(crate) fn determinant(a: Vector3, b: Vector3, c: Vector3) -> Number {
+    sum(determinant_terms(a, b, c))
+}
+
+/// Determinant of local vectors whose subtractions have retained their tails.
+/// Accumulate all product terms together so cancellation between the tails
+/// and the leading terms can resolve a zero or the sign of a small result.
+pub(crate) fn determinant_sum<const N: usize>(
+    [a, a_tail]: [Vector3; 2],
+    [b, b_tail]: [Vector3; 2],
+    weights: [Vector3; N],
+) -> Number {
+    if N == 1 && a_tail == Vector3::ZERO && b_tail == Vector3::ZERO {
+        return determinant(a, b, weights[0]);
+    }
+    let mut terms = [[[[Number::ZERO; 24]; N]; 2]; 2];
+    let mut partials = terms;
+    let mut used = 0;
+    let terms = terms.as_flattened_mut().as_flattened_mut();
+    for left in [a, a_tail].into_iter().filter(|v| *v != Vector3::ZERO) {
+        for right in [b, b_tail].into_iter().filter(|v| *v != Vector3::ZERO) {
+            for weight in weights.into_iter().filter(|v| *v != Vector3::ZERO) {
+                terms[used] = determinant_terms(left, right, weight);
+                used += 1;
+            }
+        }
+    }
+    sum_terms(
+        terms[..used].as_flattened(),
+        partials
+            .as_flattened_mut()
+            .as_flattened_mut()
+            .as_flattened_mut(),
+    )
+}
+
+fn determinant_terms(a: Vector3, b: Vector3, c: Vector3) -> [Number; 24] {
     let mut terms = [Number::ZERO; 24];
     for (index, (left, right, weight)) in [
         (a.y, b.z, c.x),
@@ -190,5 +231,5 @@ pub(crate) fn determinant(a: Vector3, b: Vector3, c: Vector3) -> Number {
         let (small, remainder) = product(low, weight);
         terms[index * 4..index * 4 + 4].copy_from_slice(&[head, tail, small, remainder]);
     }
-    sum(terms)
+    terms
 }

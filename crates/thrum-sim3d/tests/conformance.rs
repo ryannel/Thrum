@@ -40,7 +40,7 @@ fn hand_worked_inputs() {
                 }
             }
         }
-        for case in ray_cases() {
+        for case in ray_cases(frame) {
             emit(&mut rows, frame, &case.id, "ray", "ray", |row| {
                 vector(row, frame.point(case.start));
                 vector(row, frame.vector(case.motion));
