@@ -404,6 +404,13 @@ Each invariant here is a mechanism a builder builds as written
   default, is the only way the network crates enter a game's closure.
 - **`pub fn game() -> Game` is the one value `main` runs and a test steps.** The templates keep it in
   `src/lib.rs`, so tests under `tests/` reach it as well as tests beside the code.
+- **A checked game declares its rules module at the game entry point**, where it constructs the `Game`.
+  The declaration resolves at compile time to the module whose sources the rules check builds. The game
+  carries that identity into startup, including when the module lives in a separate rules package.
+  With the declaration, `test()` checks each world-changing function against that module before the first
+  tick, even if every registered function comes from elsewhere. Without it, the game is a sketch.
+  Function paths establish where a registered function belongs. Only the declaration chooses the module,
+  so startup works with the game sources removed.
 - **A game's rules are its `rules` module**: `src/rules.rs`, or `src/rules/` and everything under it, or, in
   a game that is one file, a `mod rules { .. }` block in that file. It holds the game's components, scene
   types, action maps, prefab names and rules. [The check](#8-numbers) builds it on its own, a block lifted
@@ -419,12 +426,12 @@ Each invariant here is a mechanism a builder builds as written
   and the functions a lobby is given in `.starts_with(..)` and `.continues_with(..)`. A registration a
   later feature adds joins this list when it is added
   ([extension point 5](#the-extension-map)).
-- **A game with a `rules` module registers each function as itself, because the check reads the function's
+- **A checked game registers each function as itself, because the check reads the function's
   own type.** A named function's type is its path, and a closure's is the path of the function it is
   written in, so each says its module, the name `rules` being the module's alone (below). A function
   pointer's type says only what the function takes:
   `fn(ResMut<Score>)` is the type of a pointer to `rules::score` and of one to `screens::score` alike. So
-  a pointer cannot be checked, and a game with a `rules` module refuses one at startup on every route of
+  a pointer cannot be checked, and a checked game refuses one at startup on every route of
   the list above, wherever the function it points to is defined, with the route, the pointer's type and
   the step: list the function by its name. A rule chosen while the game runs is each candidate listed
   under its own `when`. **A pointer is a rule in two places, which check no module:**
@@ -486,10 +493,11 @@ Each invariant here is a mechanism a builder builds as written
   describe. Every function they can register is in the checked module, and what they describe is in the
   rule-set identity as the program built it, so two peers built with different choices do not start a
   match. A test of the rules is written outside the module, beside `game()` or under `tests/`.
-- **A game with no `rules` module is a sketch for a test.** `test()` steps it, which keeps a doc example and
-  a unit test's own game a few lines long, and nothing else runs it: `run()` and every `cargo play` command
-  refuse it at startup, and `Game::multiplayer` and `play_recording` refuse it in a test. Each names the
-  functions that change the world and the one step: put them in `mod rules { .. }`.
+- **A sketch needs only its existing `Game::new(..)` and scene.** Its rules can stay at the top of the
+  file and `test()` steps it. `run()` and every `cargo play` command refuse a sketch at startup, and
+  `Game::multiplayer` and `play_recording` refuse it in a test. The error names the functions that change
+  the world, shows where to put them (`mod rules { .. }`) and shows how to declare that module at the game
+  entry point.
 - A game that outgrows one package may move the module to a package of its own, whose manifest says
   `[package.metadata.thrum] rules = true`: the same check on the same code, with the same refusals, and
   that package declares no feature.
@@ -1788,11 +1796,11 @@ panel, the Chrome page and parameter files work as they do today, and the profil
 | Startup | A rule reads a resource nothing provides | The rule, the resource, and `scene.resource(..)` or `Game::resource(..)` |
 | Startup, and from `game.run` | A closure or a function pointer takes `Random` | The callable; that draws are keyed by a function's name, which a closure and a pointer do not have; and to write a named function |
 | Startup, and from `game.run` | Two functions that take `Random` have one name and are not one function | The path they share; where each is listed, or that a test ran the first; that a draw is keyed by its function's name; and to give one of them another name |
-| Startup | A function that makes or changes the world is defined outside the `rules` module, in a game that has one | The function and the module |
-| Startup | A function pointer is registered in a game that has a `rules` module | The route and the pointer's type; that a pointer's type does not say where its function is defined; and to list the function by its name |
+| Startup | A checked game registers a world-changing function defined outside its declared module | The function, the declared module and the instruction to define the function there |
+| Startup | A checked game registers a function pointer | The route and the pointer's type; that a pointer's type does not say where its function is defined; and to list the function by its name |
 | Startup | The action maps do not fit an input frame; a command type is too large | The counts or the size, and the limit |
 | Startup | A declared prefab name has no definition; a definition names an asset that does not exist; an `ids!` block names a record that does not exist; a content file fails its type, names a record that does not exist or fails the game's validator | The prefab, the constant or the file, the field, and the nearest name |
-| Startup, in `run()`, with multiplayer on or given a recording | The game has no `rules` module | The functions that change the world, and `mod rules { .. }` to put them in |
+| Startup, in `run()`, with multiplayer on or given a recording | The game is a sketch | [How to turn the sketch into a checked game](#1-a-game-one-crate-one-package-one-value) |
 | Startup, in `run()` | The check has recorded no pass for the rule sources the program was built from: they changed since it last passed, or were never checked | That the rules are not the ones the check passed, and `cargo play` or `cargo play --check` |
 | Startup | With multiplayer on: a control function reads what cannot be run ahead | The parameter and `.unpredicted()` |
 | Check, with multiplayer on | A component a control function writes is also written by a rule, such as a `Diver` that holds both a kick and a cargo | A note, not a refusal: the control line, the component and the rules that write it; that each such write reaches the player as a correction; and to split the component |
