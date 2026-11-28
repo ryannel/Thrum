@@ -1045,7 +1045,7 @@
       }
     },
     "WP6": {
-      "definitions": "e6869cfb95457c51542558332bd69b740993db4b77ea219a0688b8c202ff2409",
+      "definitions": "f3c2c6ffec6d30143c5463beb73612c08219db7e8ed0c6d96c6db96c13466f82",
       "reviews": [
         {
           "verdict": "fail",
@@ -1117,8 +1117,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-27T13:34:05Z"
+        "task": "The main-branch check cross-target (bash scripts/check_cross_target.sh: Linux and Windows type-check of the tests) has f",
+        "at": "2026-11-28T13:29:22Z"
       },
       "human_feedback": [
         {
@@ -1127,37 +1127,7 @@
           "items": [],
           "at": "2026-11-27T20:49:45Z"
         }
-      ],
-      "ready_for_review": {
-        "commit": "d9a0418062b3d331061910543b3b90a3d9c6393f",
-        "checked": "4f4f6fa9877ef423e2e3a348a9b91d4d0d2726b8",
-        "at": "2026-11-28T06:02:01Z",
-        "reused": [
-          "WP6.2",
-          "WP6.6"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 2403234,
-          "cached": 290455424,
-          "output": 536746,
-          "turns": 6
-        },
-        "session_usage": {
-          "input": 2403234,
-          "cached": 290455424,
-          "output": 536746,
-          "turns": 6
-        }
-      }
+      ]
     },
     "WP7": {
       "definitions": "1e13bf39a02c9e2d2a7853662d53f4b40494c61f2e06c32cc6868b5dd8dbf627",
@@ -1512,11 +1482,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T01:50:07Z"
+    },
+    {
+      "task": "The main-branch check cross-target (bash scripts/check_cross_target.sh: Linux and Windows type-check of the tests) has failed since RIVERS WP6 commit cf08e98fb (Use registered fixtures and explicit map shader variants). examples/water/tests/river_proof/map.rs:60 calls crate::support::map_probe, but examples/water/tests/river_gpu.rs declares mod support only under cfg(target_os = \"macos\"), so water-scene's test river_gpu doesn't compile on x86_64-unknown-linux-gnu or x86_64-pc-windows-msvc. Add the fix to RIVERS WP6 (the work package in progress) as an item whose check runs scripts/check_cross_target.sh, so the builder lands it with WP6.",
+      "at": "2026-11-28T13:29:22Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-28T01:50:07Z"
+    "host": "codex",
+    "at": "2026-11-28T13:29:22Z"
   },
   "design_history": [
     {
