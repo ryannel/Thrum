@@ -3132,7 +3132,7 @@
         {
           "verdict": "fail",
           "commit": "0d0dd9fa9d036dd53378216cff586d4a2122a034",
-          "review": ".orchestrate/evidence/CLOUDS/WP24-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP24-review-1.md",
           "items": {
             "WP24.1": "fail",
             "WP24.2": "pass",
@@ -3190,6 +3190,37 @@
             "turns": 1
           },
           "at": "2026-11-28T16:00:02Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "85ff770993c410e9bf367648abec77ecccbf385e",
+          "review": ".orchestrate/evidence/CLOUDS/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "pass",
+            "WP24.3": "pass",
+            "WP24.4": "pass",
+            "WP24.5": "pass",
+            "WP24.6": "pass",
+            "WP24.7": "pass"
+          },
+          "summary": "WP24 passes all seven items. The submitted weather map matched the game\u2019s query in dense and broken weather and after a day of travel, the shipped volume kept filling through sustained diagonal wind, and Chrome serviced three crossed turns on one device before recovering on a replacement. All six previous Must Fix findings are resolved. The map\u2019s measured GPU cost remains the principal follow-up for WP25.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 192069,
+            "cached": 10144384,
+            "output": 19399,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:01:31Z"
         }
       ],
       "authorised": {
@@ -3222,6 +3253,13 @@
           "output": 314675,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "85ff770993c410e9bf367648abec77ecccbf385e",
+        "review": ".orchestrate/evidence/CLOUDS/WP24-review.md",
+        "checked": "6d1c966b3c44f1cd70a815ebe8197bfca7cdfcc9",
+        "at": "2026-11-28T18:01:31Z"
       }
     },
     "WP25": {
