@@ -389,6 +389,22 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
         struck: tilted,
         expected: Some((ratio(1, 2), STOP, unit_normal, n(0))),
     });
+    let toward_centroid = line * n(3) - tilted_normal;
+    for (label, short_by, hits) in [
+        ("flush", n(0), true),
+        ("within-allowance", ratio(1, 8192), true),
+        ("beyond-allowance", ratio(1, 1024), false),
+    ] {
+        let start = -toward_centroid;
+        let motion = toward_centroid * (n(1) - short_by);
+        cases.push(RayCase {
+            id: format!("triangle-tilted-endpoint-{label}"),
+            start,
+            motion,
+            struck: tilted,
+            expected: hits.then_some((n(1), start + motion, unit_normal, n(0))),
+        });
+    }
     for (id, start, motion, struck) in [
         ("triangle-edge-on", v(0, -8, 0), v(0, 16, 0), face),
         (
@@ -401,6 +417,18 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
         ("triangle-away", v(-4, 0, 0), v(-3, 0, 0), face),
         ("triangle-beside", v(-4, 6, 0), v(8, 0, 0), face),
         ("triangle-tilted-edge-on", -line * n(3), line * n(6), tilted),
+        (
+            "triangle-tilted-edge-on-at-centroid",
+            -line * n(3),
+            line * n(3),
+            tilted,
+        ),
+        (
+            "triangle-tilted-parallel-short",
+            -line * n(3) + FORWARD,
+            line * n(3),
+            tilted,
+        ),
         (
             "triangle-tilted-parallel",
             -line * n(3) + FORWARD,

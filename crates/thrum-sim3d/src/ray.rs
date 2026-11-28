@@ -55,6 +55,9 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
     let end = Hull::at_ray_end(shape, start, motion);
     let contact =
         finite_hit(shape, Hull::new(shape, start), end, motion, direction).or_else(|| {
+            if matches!(shape, Shape::Triangle { .. }) {
+                return None;
+            }
             // Cast the allowance in the endpoint frame, without extending the
             // input motion or rounding the endpoint into a new world position.
             let allowance = direction * SweepGap::Tolerance.units();
@@ -264,26 +267,31 @@ fn triangle(
     if speed == Number::ZERO {
         return None;
     }
+    let forward = speed > Number::ZERO;
     let toward_plane = determinant(first, second, a);
-    let remaining = determinant(first, second, end_a);
-    let reaches_plane = if speed > Number::ZERO {
-        toward_plane >= Number::ZERO && remaining <= Number::ZERO
-    } else {
-        toward_plane <= Number::ZERO && remaining >= Number::ZERO
-    };
-    if !reaches_plane {
+    if toward_plane != Number::ZERO && (toward_plane > Number::ZERO) != forward {
         return None;
+    }
+    let remaining = determinant(first, second, end_a);
+    let beyond_end = remaining != Number::ZERO && (remaining > Number::ZERO) == forward;
+    if beyond_end {
+        // The determinant grows linearly along the supplied ray. Scaling by
+        // powers of two retains its direction even for a very short motion.
+        let line = conditioned(motion);
+        let rate = determinant(first, second, line).abs() / line.length();
+        if remaining.abs() > rate * SweepGap::Tolerance.units() {
+            return None;
+        }
     }
     // The determinant of each edge and the ray gives the sign of the
     // opposite barycentric coordinate without rounding a point onto the plane.
-    let forward = speed > Number::ZERO;
     for (from, to) in [(a, b), (b, c), (c, a)] {
         let side = determinant(conditioned(from), conditioned(to), conditioned(motion));
         if side != Number::ZERO && (side > Number::ZERO) != forward {
             return None;
         }
     }
-    let fraction = if remaining == Number::ZERO {
+    let fraction = if remaining == Number::ZERO || beyond_end {
         Number::ONE
     } else {
         (toward_plane / speed).min(Number::ONE)
