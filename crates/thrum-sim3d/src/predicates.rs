@@ -56,7 +56,17 @@ pub(crate) fn dot_sum<const N: usize>(axis: Vector3, vectors: [Vector3; N]) -> N
 
 /// Sign of squared distance minus the squared radius, keeping differences
 /// too small to affect either rounded length. Inputs share a local frame.
-pub(crate) fn squared_gap(first: Vector3, second: Vector3, mut radius: Number) -> Number {
+pub(crate) fn squared_gap(first: Vector3, second: Vector3, radius: Number) -> Number {
+    squared_gap_with_terms(first, second, radius, [Number::ZERO; 2])
+}
+
+/// Sign of the squared gap plus terms expressed in the same squared units.
+pub(crate) fn squared_gap_with_terms(
+    first: Vector3,
+    second: Vector3,
+    mut radius: Number,
+    mut extra: [Number; 2],
+) -> Number {
     let mut offsets = [
         (first.x, second.x),
         (first.y, second.y),
@@ -64,26 +74,24 @@ pub(crate) fn squared_gap(first: Vector3, second: Vector3, mut radius: Number) -
     ]
     .map(|(a, b)| two_sum(a, -b));
     let mut maximum = (first - second).max_component().max(radius);
-    if maximum == Number::ZERO {
-        return Number::ZERO;
-    }
     // Scale before squaring tiny coordinates. Scale the terms directly so
     // an accumulated multiplier cannot overflow.
     let factor = n(1 << 16);
-    while maximum < Number::ONE {
+    while maximum > Number::ZERO && maximum < Number::ONE {
         for (head, tail) in &mut offsets {
             *head = *head * factor;
             *tail = *tail * factor;
         }
         radius = radius * factor;
+        extra = extra.map(|term| term * factor * factor);
         maximum = maximum * factor;
     }
-    let mut terms = [Number::ZERO; 20];
+    let mut terms = [Number::ZERO; 22];
     for (index, (head, tail)) in offsets.into_iter().enumerate() {
         terms[index * 6..index * 6 + 6].copy_from_slice(&square_terms(head, tail));
     }
     let (squared, remainder) = product(radius, radius);
-    terms[18..].copy_from_slice(&[-squared, -remainder]);
+    terms[18..].copy_from_slice(&[-squared, -remainder, extra[0], extra[1]]);
     sum(terms)
 }
 

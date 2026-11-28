@@ -396,7 +396,9 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
     rounded_triangle_rays(frame, &mut cases);
     line_target_endpoints(&mut cases);
     tilted_segment_rays(&mut cases);
-    oblique_sphere_allowance(&mut cases);
+    oblique_sphere_allowance(&mut cases, n(2), "");
+    oblique_sphere_allowance(&mut cases, n(128), "-sub-unit");
+    sub_unit_sphere_allowance(&mut cases);
     for sign in [-1, 1] {
         let start = x(n(2 * sign));
         cases.push(RayCase {
@@ -640,28 +642,59 @@ fn shallow_sphere_endpoints(cases: &mut Vec<RayCase>) {
     }
 }
 
-fn oblique_sphere_allowance(cases: &mut Vec<RayCase>) {
-    // The motion has length 35 and the centre is 35/2 from the endpoint.
+fn oblique_sphere_allowance(cases: &mut Vec<RayCase>, divisor: Number, scale: &str) {
+    // The motion has length 35, so the centre's distance is 35/divisor.
     let motion = v(1, 18, 30);
-    let center = motion / n(2);
+    let center = motion / divisor;
     let tolerance = SweepGap::Tolerance.units();
     for (label, adjustment, meets) in [
         ("inside", ratio(1, 8192), true),
         ("at", n(0), true),
         ("outside", ratio(-1, 8192), false),
     ] {
-        let radius = ratio(35, 2) - tolerance + adjustment;
+        let radius = n(35) / divisor - tolerance + adjustment;
         for (kind, struck) in [
             ("sphere", sphere(center, radius)),
             ("capsule", capsule([center; 2], radius)),
         ] {
             cases.push(RayCase {
-                id: format!("{kind}-oblique-allowance-{label}"),
+                id: format!("{kind}-oblique-allowance{scale}-{label}"),
                 start: -motion,
                 motion,
                 struck,
                 expected: meets.then_some((n(1), STOP, -motion / n(35), n(0))),
             });
+        }
+    }
+}
+
+fn sub_unit_sphere_allowance(cases: &mut Vec<RayCase>) {
+    for (size, radius) in [
+        ("small", ratio(1, 512)),
+        ("quarter", ratio(1, 4)),
+        ("half", ratio(1, 2)),
+        ("near-unit", ratio(127, 128)),
+    ] {
+        for (label, d, fraction) in [
+            ("before", ratio(-1, 32), Some(ratio(1023, 1024))),
+            ("flush", n(0), Some(n(1))),
+            ("inside", ratio(1, 128), Some(n(1))),
+            ("at", ratio(1, 64), Some(n(1))),
+            ("outside", ratio(1, 32), None),
+        ] {
+            let center = x(radius + d);
+            for (kind, struck) in [
+                ("sphere", sphere(center, radius)),
+                ("capsule", capsule([center; 2], radius)),
+            ] {
+                cases.push(RayCase {
+                    id: format!("{kind}-{size}-axial-allowance-{label}"),
+                    start: x(n(-32)),
+                    motion: x(n(32)),
+                    struck,
+                    expected: fraction.map(|fraction| (fraction, x(d.min(n(0))), -FORWARD, n(0))),
+                });
+            }
         }
     }
 }

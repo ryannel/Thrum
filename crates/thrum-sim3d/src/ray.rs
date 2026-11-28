@@ -7,7 +7,7 @@ use crate::{
     pair::pair,
     predicates::{
         conditioned, conditioned_parts, cross, cylinder_gap, cylinder_gap_between, determinant_sum,
-        dot_sum, squared_gap, sum,
+        dot_sum, squared_gap, squared_gap_with_terms,
     },
     shape::validate_point,
 };
@@ -311,11 +311,12 @@ fn sphere_overrun(
     // approaching at the cutoff. Expand the squared distance there using
     // the projection so rounding a unit displacement cannot move the cutoff.
     if projected > tolerance
-        && sum([
-            squared_gap(Vector3::ZERO, center, radius),
-            tolerance * tolerance,
-            -(tolerance + tolerance) * projected,
-        ]) > Number::ZERO
+        && squared_gap_with_terms(
+            Vector3::ZERO,
+            center,
+            radius,
+            [tolerance * tolerance, -(tolerance + tolerance) * projected],
+        ) > Number::ZERO
     {
         return None;
     }
