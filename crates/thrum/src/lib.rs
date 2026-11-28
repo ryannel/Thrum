@@ -131,10 +131,22 @@ pub use thrum_derive::Scene;
 
 /// Declare a map of actions shared with rules.
 #[doc(inline)]
+///
+/// ```
+/// use thrum::{Actions, Axis};
+/// #[derive(Actions)] struct Driving { #[bind(Keys::A_D)] turn: Axis }
+/// assert_eq!(Driving::default().turn, thrum::Num::ZERO);
+/// ```
 pub use thrum_derive::Actions;
 
 /// Declare a map of actions available to the local screen.
 #[doc(inline)]
+///
+/// ```
+/// use thrum::{Button, LocalActions};
+/// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] close: Button }
+/// assert!(!Menu::default().close.held);
+/// ```
 pub use thrum_derive::LocalActions;
 
 /// Game data derives and their marker traits.
@@ -168,7 +180,7 @@ pub mod prelude {
 pub mod __derive {
     pub use crate::data::{DataReader, DataWriter, InvalidData, WritableComponent, schema_id};
     pub use crate::entity::{Changes, family::FamilyRows};
-    pub use crate::game::{FirstScene, GamePart};
+    pub use crate::game::{FirstScene, GamePart, Steering};
     pub use crate::input::ActionField;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::prefab::{Declaration, MultipleInputs, SpawnInput};

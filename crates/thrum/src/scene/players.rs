@@ -12,6 +12,12 @@ use crate::{
 use super::{Definition, Landing, phase_index};
 
 /// Describe the characters and control functions of a scene.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let mut scene = Scene::<()>::default();
+/// scene.players().spawn(|| (Transform2d::at(0, 0),));
+/// ```
 pub struct PlayerLine<'a> {
     pub(super) scene: &'a mut Definition,
     pub(super) control: Option<usize>,
@@ -23,6 +29,12 @@ impl PlayerLine<'_> {
         clippy::return_self_not_must_use,
         reason = "the declaration takes effect even when it ends a chain"
     )]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// scene.players().spawn(|| (Transform2d::at(0, 0),));
+    /// ```
     pub fn spawn<M>(self, spawn: impl PlayerSpawn<M>) -> Self {
         if self.scene.player_spawn.is_some() {
             self.scene.invalid = Some(Error::refused(
@@ -42,6 +54,13 @@ impl PlayerLine<'_> {
         clippy::return_self_not_must_use,
         reason = "the declaration takes effect even when it ends a chain"
     )]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// fn advance(at: &mut Transform2d) { at.position.x += Num::ONE; }
+    /// scene.players().control(advance);
+    /// ```
     pub fn control<M, O: RuleOutput>(mut self, function: impl ScheduledFunction<M, O>) -> Self {
         let mut rule = Rule::new(function);
         rule.control = true;
@@ -55,6 +74,14 @@ impl PlayerLine<'_> {
         clippy::return_self_not_must_use,
         reason = "the declaration takes effect even when it ends a chain"
     )]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// #[derive(Phase)] enum Stage { Playing }
+    /// scene.phases(Stage::Playing);
+    /// scene.players().control(|| {}).during(Stage::Playing);
+    /// ```
     pub fn during(self, phase: impl PhaseType) -> Self {
         if let Some(control) = self.control {
             let phase = phase_index(self.scene, phase);
@@ -68,6 +95,12 @@ impl PlayerLine<'_> {
         clippy::return_self_not_must_use,
         reason = "the declaration takes effect even when it ends a chain"
     )]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// scene.players().spawn(|| ()).when_away(Away::Remove);
+    /// ```
     pub fn when_away(self, away: Away) -> Self {
         self.scene.away = away;
         self
@@ -80,9 +113,19 @@ impl PlayerLine<'_> {
     message = "T0240: `{Self}` cannot supply a character spawn",
     note = "A spawn function cannot take a parameter that is not a read-only rule parameter. Move writes to an ordinary rule and return an owned Spawn."
 )]
+///
+/// ```
+/// use thrum::__derive::{PlayerSpawn, SpawnCallback};
+/// let _spawn: SpawnCallback = (|| ()).prepare();
+/// ```
 pub trait PlayerSpawn<M> {
     /// Prepare this character description for the scene.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::__derive::{PlayerSpawn, SpawnCallback};
+    /// let _spawn: SpawnCallback = (|| ()).prepare();
+    /// ```
     fn prepare(self) -> SpawnCallback;
 }
 
@@ -104,6 +147,11 @@ impl PlayerSpawn<()> for Prefab {
 
 /// Prepared character spawn, used by the scene schedule.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::__derive::{PlayerSpawn, SpawnCallback};
+/// let _spawn: SpawnCallback = (|| ()).prepare();
+/// ```
 pub struct SpawnCallback {
     pub(super) name: &'static str,
     pub(super) signature: Signature,

@@ -63,6 +63,18 @@ impl Sampler {
 
 impl TestGame {
     /// Supply input for one current or joining player.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.press(Controls::JUMP);
+    /// ```
     pub fn player(&mut self, player: Player) -> TestPlayer<'_> {
         TestPlayer {
             sampler: &mut self.sampler,
@@ -71,32 +83,99 @@ impl TestGame {
     }
 
     /// Hold the first player's button until released.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.hold(Controls::JUMP);
+    /// ```
     pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
         self.player(Player::FIRST).hold(action);
     }
 
     /// Release the first player's button.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.release(Controls::JUMP);
+    /// ```
     pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
         self.player(Player::FIRST).release(action);
     }
 
     /// Press the first player's button for the next tick.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.press(Controls::JUMP);
+    /// ```
     pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
         self.player(Player::FIRST).press(action);
     }
 
     /// Supply the first player's direction, axis or heading.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.steer(Controls::MOVE_X, 1);
+    /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
         self.player(Player::FIRST).steer(action, value);
     }
 
     /// Lose a number of consecutive frames from the first player.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.stall_input(2);
+    /// ```
     pub fn stall_input(&mut self, ticks: u64) {
         self.player(Player::FIRST).stall_input(ticks);
     }
 }
 
 /// Input controls for one player in the headless harness.
+///
+/// ```
+/// # use thrum::prelude::*;
+/// # #[derive(Actions)] struct Controls {
+/// #     #[bind(Key::Space)] jump: Button,
+/// #     #[bind(Keys::A_D)] move_x: Axis,
+/// # }
+/// # fn read(_: Inputs<'_, Controls>) {}
+/// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+/// let mut peer = game.player(Player::FIRST);
+/// peer.hold(Controls::JUMP);
+/// ```
 pub struct TestPlayer<'a> {
     sampler: &'a mut Sampler,
     player: Player,
@@ -111,6 +190,18 @@ impl TestPlayer<'_> {
     }
 
     /// Hold this button until released.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.hold(Controls::JUMP);
+    /// ```
     pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
         if let Some(button) = self.field(action) {
             if !button.held {
@@ -122,6 +213,18 @@ impl TestPlayer<'_> {
     }
 
     /// Release this button.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.release(Controls::JUMP);
+    /// ```
     pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
         if let Some(button) = self.field(action) {
             button.held = false;
@@ -130,6 +233,18 @@ impl TestPlayer<'_> {
     }
 
     /// Press this button until the next sample, retaining the edge through lost frames.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.press(Controls::JUMP);
+    /// ```
     pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
         if let Some(button) = self.field(action) {
             button.presses = button.presses.wrapping_add(1) & 3;
@@ -139,6 +254,18 @@ impl TestPlayer<'_> {
     }
 
     /// Supply a direction, axis or heading.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.steer(Controls::MOVE_X, 1);
+    /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
         if let Some(field) = self.field(action) {
             *field = T::steering(value);
@@ -146,6 +273,18 @@ impl TestPlayer<'_> {
     }
 
     /// Lose consecutive frames. The first repeats and later missing frames go idle.
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Controls {
+    /// #     #[bind(Key::Space)] jump: Button,
+    /// #     #[bind(Keys::A_D)] move_x: Axis,
+    /// # }
+    /// # fn read(_: Inputs<'_, Controls>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// let mut peer = game.player(Player::FIRST);
+    /// peer.stall_input(2);
+    /// ```
     pub fn stall_input(&mut self, ticks: u64) {
         self.sampler.losses[self.player.seat()] = Loss {
             player: Some(self.player),
@@ -157,8 +296,18 @@ impl TestPlayer<'_> {
 
 /// Converts a plain harness value to a steerable action.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::{Axis, Num, __derive::Steering};
+/// assert_eq!(Axis::steering(-2), -Num::ONE);
+/// ```
 pub trait Steering<V> {
     /// Interpret a fixture value in the action's range.
+    ///
+    /// ```
+    /// use thrum::{Axis, Num, __derive::Steering};
+    /// assert_eq!(Axis::steering(2), Num::ONE);
+    /// ```
     fn steering(value: V) -> Self;
 }
 

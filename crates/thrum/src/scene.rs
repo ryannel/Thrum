@@ -153,6 +153,12 @@ impl<S: SceneType> Default for Scene<S> {
 
 impl<S: SceneType> Scene<S> {
     /// Describe how this scene provides and controls player characters.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// scene.players().spawn(|| (Transform2d::at(0, 0),));
+    /// ```
     pub fn players(&mut self) -> PlayerLine<'_> {
         PlayerLine {
             scene: &mut self.definition,

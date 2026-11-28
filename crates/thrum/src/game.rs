@@ -29,7 +29,7 @@ const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive hi
 
 mod input;
 mod rules_module;
-pub use input::TestPlayer;
+pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 
 macro_rules! example {
@@ -83,8 +83,18 @@ pub struct NewGame(Description);
 
 /// A rules-module declaration or function supplying part of a game description.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::{Game, Scene};
+/// let _ = Game::new("Arena").scene(|_: &mut Scene| {}).add(|game: Game| game.tick_rate(30));
+/// ```
 pub trait GamePart<G> {
     /// Apply this part to the description.
+    ///
+    /// ```
+    /// use thrum::__derive::GamePart;
+    /// assert_eq!((|value: u32| value + 1).apply(2), 3);
+    /// ```
     fn apply(self, game: G) -> G;
 }
 
@@ -96,6 +106,10 @@ impl<G, F: FnOnce(G) -> G> GamePart<G> for F {
 
 impl Game {
     /// Capacity of a game that does not set `max_entities`.
+    ///
+    /// ```
+    /// let _default_slots = thrum::Game::DEFAULT_MAX_ENTITIES;
+    /// ```
     pub const DEFAULT_MAX_ENTITIES: u32 = 256;
 
     /// Describe a new game.
@@ -371,6 +385,13 @@ pub struct TestSetup {
 
 impl TestSetup {
     /// Retain this many ticks for rewinding and replay in the test.
+    ///
+    /// ```
+    /// use std::num::NonZeroUsize;
+    /// use thrum::{Game, Scene};
+    /// let setup = Game::new("Arena").scene(|_: &mut Scene| {}).test_setup();
+    /// let _game = setup.history_ticks(NonZeroUsize::new(8).unwrap()).start().unwrap();
+    /// ```
     pub fn history_ticks(mut self, count: NonZeroUsize) -> Self {
         self.history_ticks = count;
         self
@@ -428,6 +449,12 @@ impl TestGame {
     }
 
     /// Read the current players.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.players().host(), Player::FIRST);
+    /// ```
     pub fn players(&self) -> crate::Players<'_> {
         crate::Players(&self.authority.state.roster)
     }
@@ -436,6 +463,14 @@ impl TestGame {
     ///
     /// # Errors
     /// All seats are occupied by people.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// let player = game.join().unwrap();
+    /// game.step().unwrap();
+    /// assert_eq!(game.players().status(player), PlayerStatus::Here);
+    /// ```
     pub fn join(&mut self) -> Result<crate::Player> {
         self.reserve_player(false)
     }
@@ -444,6 +479,14 @@ impl TestGame {
     ///
     /// # Errors
     /// All seats are occupied.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// let bot = game.add_bot().unwrap();
+    /// game.step().unwrap();
+    /// assert_eq!(game.players().status(bot), PlayerStatus::Bot);
+    /// ```
     pub fn add_bot(&mut self) -> Result<crate::Player> {
         self.reserve_player(true)
     }
@@ -471,16 +514,42 @@ impl TestGame {
     }
 
     /// Have this player leave in the next tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.leave(Player::FIRST);
+    /// game.step().unwrap();
+    /// assert_eq!(game.players().status(Player::FIRST), PlayerStatus::Gone);
+    /// ```
     pub fn leave(&mut self, player: crate::Player) {
         self.inputs.roster.push(RosterChange::Leave(player));
     }
 
     /// Have this player go away in the next tick, retaining their seat.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.away(Player::FIRST);
+    /// game.step().unwrap();
+    /// assert!(matches!(game.players().status(Player::FIRST), PlayerStatus::Away { .. }));
+    /// ```
     pub fn away(&mut self, player: crate::Player) {
         self.inputs.roster.push(RosterChange::Away(player));
     }
 
     /// Have this player return to their seat in the next tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.away(Player::FIRST);
+    /// game.step().unwrap();
+    /// game.back(Player::FIRST);
+    /// game.step().unwrap();
+    /// assert_eq!(game.players().status(Player::FIRST), PlayerStatus::Here);
+    /// ```
     pub fn back(&mut self, player: crate::Player) {
         self.inputs.roster.push(RosterChange::Back(player));
     }
@@ -489,6 +558,12 @@ impl TestGame {
     ///
     /// # Errors
     /// The player is still joining, has no character, or has left.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert!(game.character(Player::FIRST).is_err());
+    /// ```
     pub fn character(&self, player: crate::Player) -> Result<Entity> {
         self.players().character(player).ok_or_else(|| {
             let cause = if self.players().status(player) != crate::PlayerStatus::Gone {
@@ -514,6 +589,16 @@ impl TestGame {
     ///
     /// # Errors
     /// A retained input or rule refused the replayed tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.step().unwrap();
+    /// let before = game.digest();
+    /// game.rewind(1).unwrap();
+    /// assert!(game.replay_next().unwrap());
+    /// assert_eq!(game.digest(), before);
+    /// ```
     pub fn replay_next(&mut self) -> Result<bool> {
         let stepped = self
             .history
@@ -592,6 +677,12 @@ impl TestGame {
     ///
     /// # Panics
     /// Only if an internal space update panicked while holding its lock.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Arena").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.space_layer_builds(Layer::new("walls")), 0);
+    /// ```
     pub fn space_layer_builds(&self, layer: crate::Layer) -> u64 {
         self.candidate
             .space

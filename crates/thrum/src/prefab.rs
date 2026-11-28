@@ -98,6 +98,10 @@ impl Prefab {
     ///
     /// # Panics
     /// Only if an internal declaration registration panicked.
+    ///
+    /// ```
+    /// let _already_linked = thrum::Prefab::registered_names();
+    /// ```
     pub fn registered_names() -> usize {
         DECLARATIONS.lock().expect("prefab declarations").len()
     }

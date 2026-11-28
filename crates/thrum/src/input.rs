@@ -17,17 +17,37 @@ pub(crate) mod frame;
 #[derive(Data, Copy, Default, Eq)]
 pub struct Button {
     /// Whether the button is down.
+    ///
+    /// ```
+    /// assert!(thrum::Button::held(true).held);
+    /// ```
     pub held: bool,
     /// Whether one or more new presses were admitted this tick.
+    ///
+    /// ```
+    /// assert!(!thrum::Button::default().pressed);
+    /// ```
     pub pressed: bool,
     /// Whether an admitted frame put a previously held button up.
+    ///
+    /// ```
+    /// assert!(!thrum::Button::default().released);
+    /// ```
     pub released: bool,
     /// The number of new presses admitted this tick.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Button::default().presses, 0);
+    /// ```
     pub presses: u8,
 }
 
 impl Button {
     /// Set the held state in a bot's map. The SDK supplies the edges.
+    ///
+    /// ```
+    /// assert!(thrum::Button::held(true).held);
+    /// ```
     pub const fn held(held: bool) -> Self {
         Self {
             held,
@@ -49,6 +69,10 @@ pub struct Axis(Num);
 
 impl Axis {
     /// Clamp a value to the axis's range.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Axis::of(2), thrum::Num::ONE);
+    /// ```
     pub fn of(value: impl Into<Num>) -> Self {
         Self(value.into().max(-Num::ONE).min(Num::ONE))
     }
@@ -111,23 +135,47 @@ pub struct Stick(Vec2);
 
 impl Stick {
     /// An idle stick.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::ZERO, thrum::vec2(0, 0));
+    /// ```
     pub const ZERO: Self = Self(Vec2::ZERO);
     /// A stick pushed right.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::RIGHT, thrum::vec2(1, 0));
+    /// ```
     pub const RIGHT: Self = Self(Vec2 {
         x: Num::ONE,
         y: Num::ZERO,
     });
     /// A stick pushed left.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::LEFT, thrum::vec2(-1, 0));
+    /// ```
     pub const LEFT: Self = Self(Vec2::lit(-1.0, 0.0));
     /// A stick pushed up.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::UP, thrum::vec2(0, 1));
+    /// ```
     pub const UP: Self = Self(Vec2 {
         x: Num::ZERO,
         y: Num::ONE,
     });
     /// A stick pushed down.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::DOWN, thrum::vec2(0, -1));
+    /// ```
     pub const DOWN: Self = Self(Vec2::lit(0.0, -1.0));
 
     /// Hold the given direction, limiting its magnitude to one.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Stick::toward(thrum::vec2(3, 0)), thrum::Stick::RIGHT);
+    /// ```
     pub fn toward(direction: Vec2) -> Self {
         Self(if direction.length_squared() > Num::ONE {
             direction.normalized_or_zero()
@@ -194,21 +242,41 @@ impl Default for Heading {
 
 impl Heading {
     /// Use the given angle.
+    ///
+    /// ```
+    /// let heading = thrum::Heading::of(thrum::Angle::ZERO);
+    /// assert_eq!(heading.angle(), thrum::Angle::ZERO);
+    /// ```
     pub const fn of(angle: Angle) -> Self {
         Self(angle)
     }
 
     /// Read the angle.
+    ///
+    /// ```
+    /// let heading = thrum::Heading::of(thrum::Angle::ZERO);
+    /// assert_eq!(heading.angle(), thrum::Angle::ZERO);
+    /// ```
     pub const fn angle(self) -> Angle {
         self.0
     }
 
     /// Read the direction in the xy plane.
+    ///
+    /// ```
+    /// let heading = thrum::Heading::of(thrum::Angle::ZERO);
+    /// assert_eq!(heading.direction(), thrum::vec2(1, 0));
+    /// ```
     pub fn direction(self) -> Vec2 {
         self.0.direction()
     }
 
     /// Read the direction in the xz plane.
+    ///
+    /// ```
+    /// let heading = thrum::Heading::of(thrum::Angle::ZERO);
+    /// assert_eq!(heading.direction_xz(), thrum::vec3(0, 0, -1));
+    /// ```
     pub fn direction_xz(self) -> Vec3 {
         self.0.direction_xz()
     }
@@ -223,6 +291,13 @@ impl Heading {
 /// ```
 pub struct Action<A, T> {
     #[doc(hidden)]
+    ///
+    /// ```
+    /// let action = thrum::Action::<u32, u32>::new(|value| value);
+    /// let mut value = 1;
+    /// *(action.get_mut)(&mut value) = 2;
+    /// assert_eq!(value, 2);
+    /// ```
     pub get_mut: fn(&mut A) -> &mut T,
     marker: PhantomData<fn() -> (A, T)>,
 }
@@ -237,6 +312,10 @@ impl<A, T> Copy for Action<A, T> {}
 
 impl<A, T> Action<A, T> {
     #[doc(hidden)]
+    ///
+    /// ```
+    /// let _: thrum::Action<u32, u32> = thrum::Action::new(|value| value);
+    /// ```
     pub const fn new(get_mut: fn(&mut A) -> &mut T) -> Self {
         Self {
             get_mut,
@@ -258,23 +337,57 @@ impl<A, T> Action<A, T> {
 )]
 pub trait Actions: Data + Default {
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn bits<A: ::thrum::Actions>() -> usize { A::AXIS_BITS }
+    /// ```
     const AXIS_BITS: usize;
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
+    /// ```
     const ACTION_BYTES: usize;
     /// Write the sampled fields in declaration order.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn write<A: ::thrum::Actions>(value: &A, cursor: &mut thrum::__derive::InputCursor<'_>) {
+    ///     value.pack(cursor);
+    /// }
+    /// ```
     fn pack(&self, output: &mut Cursor<'_>);
     /// Read the sampled fields in declaration order.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn read<A: ::thrum::Actions>(value: &mut A, cursor: &mut thrum::__derive::InputCursor<'_>) {
+    ///     value.unpack(cursor);
+    /// }
+    /// ```
     fn unpack(&mut self, input: &mut Cursor<'_>);
     /// Derive this tick's fields from a complete, repeated or idle sample.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn apply<A: ::thrum::Actions>(value: &mut A, sample: &A, last: &mut A) {
+    ///     value.admit(sample, last, thrum::__derive::InputAdmission::Sample);
+    /// }
+    /// ```
     fn admit(&mut self, sample: &Self, last: &mut Self, admission: Admission);
     /// Let go of the harness's one-tick presses.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn release<A: ::thrum::Actions>(value: &mut A) { value.finish_sample(); }
+    /// ```
     fn finish_sample(&mut self);
     /// Continue sampling from a restored input baseline.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// fn restore<A: ::thrum::Actions>(value: &mut A, admitted: &A, last: &A) { value.resume_sample(admitted, last); }
+    /// ```
     fn resume_sample(&mut self, admitted: &Self, last: &Self);
 }
 
@@ -288,13 +401,52 @@ pub trait Actions: Data + Default {
 pub trait LocalActions: Default {}
 
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::{Axis, __derive::ActionField};
+/// assert_eq!(<Axis as ActionField>::AXIS_BITS, 16);
+/// ```
 pub trait ActionField: Clone + Default {
+    ///
+    /// ```
+    /// fn bits<A: ::thrum::__derive::ActionField>() -> usize { A::AXIS_BITS }
+    /// ```
     const AXIS_BITS: usize;
+    ///
+    /// ```
+    /// fn bytes<A: ::thrum::__derive::ActionField>() -> usize { A::ACTION_BYTES }
+    /// ```
     const ACTION_BYTES: usize;
+    ///
+    /// ```
+    /// fn write<A: ::thrum::__derive::ActionField>(value: &A, cursor: &mut thrum::__derive::InputCursor<'_>) {
+    ///     value.pack(cursor);
+    /// }
+    /// ```
     fn pack(&self, cursor: &mut Cursor<'_>);
+    ///
+    /// ```
+    /// fn read<A: ::thrum::__derive::ActionField>(value: &mut A, cursor: &mut thrum::__derive::InputCursor<'_>) {
+    ///     value.unpack(cursor);
+    /// }
+    /// ```
     fn unpack(&mut self, cursor: &mut Cursor<'_>);
+    ///
+    /// ```
+    /// fn apply<A: ::thrum::__derive::ActionField>(value: &mut A, sample: &A, last: &mut A) {
+    ///     value.admit(sample, last, thrum::__derive::InputAdmission::Sample);
+    /// }
+    /// ```
     fn admit(&mut self, sample: &Self, last: &mut Self, admission: Admission);
+    ///
+    /// ```
+    /// fn release<A: ::thrum::__derive::ActionField>(value: &mut A) { value.finish_sample(); }
+    /// ```
     fn finish_sample(&mut self) {}
+    ///
+    /// ```
+    /// fn restore<A: ::thrum::__derive::ActionField>(value: &mut A, admitted: &A, last: &A) { value.resume_sample(admitted, last); }
+    /// ```
     fn resume_sample(&mut self, admitted: &Self, _: &Self) {
         self.clone_from(admitted);
     }
@@ -424,6 +576,12 @@ use crate::{
 };
 
 /// The action map each player supplied for the current tick.
+///
+/// ```
+/// use thrum::{Actions, Button, Inputs, Player};
+/// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+/// fn rule(input: Inputs<'_, Controls>) -> bool { input.of(Player::FIRST).jump.held }
+/// ```
 pub struct Inputs<'a, A: Actions> {
     roster: &'a Roster,
     values: &'a [A; SEAT_COUNT],
@@ -432,6 +590,12 @@ pub struct Inputs<'a, A: Actions> {
 
 impl<A: Actions> Inputs<'_, A> {
     /// Read this player's action fields. A player who has left reads as idle.
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn held(input: Inputs<'_, Controls>) -> bool { input.of(Player::FIRST).jump.held }
+    /// ```
     pub fn of(&self, player: Player) -> &A {
         if self.roster.get(player).is_some() {
             &self.values[player.seat()]
@@ -441,6 +605,12 @@ impl<A: Actions> Inputs<'_, A> {
     }
 
     /// Read the action maps in seat order.
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn occupied(input: Inputs<'_, Controls>) -> usize { input.iter().count() }
+    /// ```
     pub fn iter(&self) -> impl Iterator<Item = (Player, &A)> {
         Players(self.roster)
             .iter()
@@ -448,6 +618,12 @@ impl<A: Actions> Inputs<'_, A> {
     }
 
     /// Check whether any current player satisfies this input predicate.
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn jump(input: Inputs<'_, Controls>) -> bool { input.any(|map| map.jump.pressed) }
+    /// ```
     pub fn any(&self, mut matches: impl FnMut(&A) -> bool) -> bool {
         self.iter().any(|(_, actions)| matches(actions))
     }
@@ -455,6 +631,13 @@ impl<A: Actions> Inputs<'_, A> {
 
 /// Scratch for the SDK's read-only input adapter.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::{Actions, Button, Inputs, Player};
+/// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+/// use thrum::__derive::Param;
+/// let _: <Inputs<'static, Controls> as Param>::State = Default::default();
+/// ```
 pub struct InputRead<A> {
     values: [A; SEAT_COUNT],
     idle: A,
@@ -507,15 +690,35 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
 impl<A: Actions> ReadOnly for Inputs<'_, A> {}
 
 /// Set the action map of a player controlled by a rule.
+///
+/// ```
+/// use thrum::{Actions, Button, Inputs, Player};
+/// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+/// fn rule(input: thrum::BotInputs<'_, Controls>, p: Player) -> bool { input.is_bot(p) }
+/// ```
 pub struct BotInputs<'a, A: Actions>(&'a mut BotInputWrites<A>);
 
 impl<A: Actions> BotInputs<'_, A> {
     /// Whether a rule is responsible for supplying this player's input.
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn driven(input: thrum::BotInputs<'_, Controls>, p: Player) -> bool { input.is_bot(p) }
+    /// ```
     pub fn is_bot(&self, player: Player) -> bool {
         self.0.away.is_bot(Players(&self.0.roster).status(player))
     }
 
     /// Supply a bot's action map for this tick.
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn jump(mut input: thrum::BotInputs<'_, Controls>, p: Player) {
+    ///     input.set(p, Controls { jump: Button::held(true) });
+    /// }
+    /// ```
     pub fn set(&mut self, player: Player, input: A) {
         if self.is_bot(player) {
             self.0.values[player.seat()] = Some((player, input));
@@ -525,6 +728,13 @@ impl<A: Actions> BotInputs<'_, A> {
 
 /// Scratch for the SDK's bot input adapter.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::{Actions, Button, Inputs, Player};
+/// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+/// use thrum::__derive::Param;
+/// let _: <thrum::BotInputs<'static, Controls> as Param>::State = Default::default();
+/// ```
 pub struct BotInputWrites<A> {
     roster: Roster,
     away: crate::Away,

@@ -17,11 +17,32 @@ const ACTION_BYTES: usize = 256;
 /// How a player's values were admitted to a tick.
 #[doc(hidden)]
 #[derive(Clone, Copy, Default)]
+///
+/// ```
+/// use thrum::__derive::InputAdmission;
+/// let _admission = InputAdmission::Sample;
+/// ```
 pub enum Admission {
     #[default]
+    ///
+    /// ```
+    /// let _admission = thrum::__derive::InputAdmission::Sample;
+    /// ```
     Sample,
+    ///
+    /// ```
+    /// let _admission = thrum::__derive::InputAdmission::Repeat;
+    /// ```
     Repeat,
+    ///
+    /// ```
+    /// let _admission = thrum::__derive::InputAdmission::Neutral;
+    /// ```
     Neutral,
+    ///
+    /// ```
+    /// let _admission = thrum::__derive::InputAdmission::Bot;
+    /// ```
     Bot,
 }
 
@@ -42,6 +63,11 @@ impl Default for Frame {
 
 /// The cursor used by the generated action-map codecs.
 #[doc(hidden)]
+///
+/// ```
+/// use thrum::__derive::InputCursor;
+/// fn put(cursor: &mut InputCursor<'_>) { cursor.put_sent(&42_u32); }
+/// ```
 pub struct Cursor<'a> {
     frame: &'a mut Frame,
     axis: usize,
@@ -85,6 +111,11 @@ impl<'a> Cursor<'a> {
     ///
     /// # Panics
     /// A custom data codec exceeded the size it declared.
+    ///
+    /// ```
+    /// use thrum::__derive::InputCursor;
+    /// fn put(cursor: &mut InputCursor<'_>) { cursor.put_sent(&42_u32); }
+    /// ```
     pub fn put_sent<T: Data>(&mut self, value: &T) {
         let size = T::MAX_ENCODED_BYTES;
         let mut output = StateBytes::new(size);
@@ -98,6 +129,11 @@ impl<'a> Cursor<'a> {
     ///
     /// # Panics
     /// The compiler-generated layout exceeds the fixed input frame.
+    ///
+    /// ```
+    /// use thrum::__derive::InputCursor;
+    /// fn take(cursor: &mut InputCursor<'_>) -> u32 { cursor.take_sent() }
+    /// ```
     pub fn take_sent<T: Data + Default>(&mut self) -> T {
         let size = T::MAX_ENCODED_BYTES;
         let bytes = &self.frame.action[self.action..][..size];

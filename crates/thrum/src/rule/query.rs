@@ -131,6 +131,11 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     }
 
     /// Find this player's assigned character among the query's matching rows.
+    ///
+    /// ```
+    /// use thrum::{Entity, Player, Query};
+    /// fn hero(query: Query<'_, Entity>, player: Player) -> Option<Entity> { query.of_player(player) }
+    /// ```
     pub fn of_player(&self, player: crate::Player) -> Option<D::Read<'_>> {
         let (owner, entity) = self.characters.get(player.seat()).copied().flatten()?;
         if owner == player {

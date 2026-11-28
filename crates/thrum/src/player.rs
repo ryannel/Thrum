@@ -6,6 +6,10 @@ pub(crate) const SEAT_COUNT: usize = 4;
 
 /// One player's stay in a seat. A later occupant receives a new identity.
 #[derive(Data, Copy, Eq, Hash)]
+///
+/// ```
+/// assert_eq!(thrum::Player::FIRST.index(), 0);
+/// ```
 pub struct Player {
     seat: u8,
     stay: u32,
@@ -13,9 +17,17 @@ pub struct Player {
 
 impl Player {
     /// The first player of a new game.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Player::FIRST.index(), 0);
+    /// ```
     pub const FIRST: Self = Self { seat: 0, stay: 1 };
 
     /// The zero-based seat index.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Player::FIRST.index(), 0);
+    /// ```
     pub const fn index(self) -> u32 {
         self.seat as u32
     }
@@ -29,6 +41,11 @@ impl Component for Player {}
 
 /// A bounded UTF-8 value.
 #[derive(Data, Copy, Eq)]
+///
+/// ```
+/// let text = thrum::Text::<8>::from("Mina");
+/// assert_eq!(text.as_str(), "Mina");
+/// ```
 pub struct Text<const N: usize> {
     bytes: [u8; N],
     length: u32,
@@ -58,6 +75,10 @@ impl<const N: usize> From<&str> for Text<N> {
 
 impl<const N: usize> Text<N> {
     /// Read the text, trimmed to its capacity on a character boundary.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Text::<2>::from("Ada").as_str(), "Ad");
+    /// ```
     pub fn as_str(&self) -> &str {
         self.bytes
             .get(..self.length as usize)
@@ -66,11 +87,19 @@ impl<const N: usize> Text<N> {
     }
 
     /// The number of UTF-8 bytes in this text.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Text::<8>::from("Ada").len(), 3);
+    /// ```
     pub fn len(&self) -> usize {
         self.as_str().len()
     }
 
     /// Whether the text has any bytes.
+    ///
+    /// ```
+    /// assert!(thrum::Text::<8>::default().is_empty());
+    /// ```
     pub fn is_empty(&self) -> bool {
         self.as_str().is_empty()
     }
@@ -78,75 +107,196 @@ impl<const N: usize> Text<N> {
 
 /// The current connection or occupation of a player's seat.
 #[derive(Data, Copy, Eq)]
+///
+/// ```
+/// use thrum::PlayerStatus;
+/// assert_ne!(PlayerStatus::Here, PlayerStatus::Gone);
+/// ```
 pub enum PlayerStatus {
     /// A person is here.
+    ///
+    /// ```
+    /// assert!(matches!(thrum::PlayerStatus::Here, thrum::PlayerStatus::Here));
+    /// ```
     Here,
     /// A person's seat is being held for them.
+    ///
+    /// ```
+    /// let now = thrum::Tick::test(8).number();
+    /// let status = thrum::PlayerStatus::Away { since: now };
+    /// assert!(matches!(status, thrum::PlayerStatus::Away { since } if since == now));
+    /// ```
     Away {
         /// The tick when the player went away.
+        ///
+        /// ```
+        /// let now = thrum::Tick::test(8).number();
+        /// let status = thrum::PlayerStatus::Away { since: now };
+        /// assert!(matches!(status, thrum::PlayerStatus::Away { since } if since == now));
+        /// ```
         since: TickNumber,
     },
     /// A rule supplies the player's input.
+    ///
+    /// ```
+    /// assert_eq!(thrum::PlayerStatus::Bot, thrum::PlayerStatus::Bot);
+    /// ```
     Bot,
     /// This stay in the seat has ended.
+    ///
+    /// ```
+    /// assert_eq!(thrum::PlayerStatus::Gone, thrum::PlayerStatus::Gone);
+    /// ```
     Gone,
 }
 
 /// A player entered the game.
 #[derive(Event, Copy)]
+///
+/// ```
+/// let event = thrum::PlayerJoined { player: thrum::Player::FIRST };
+/// assert_eq!(event.player, thrum::Player::FIRST);
+/// ```
 pub struct PlayerJoined {
     /// The player who entered.
+    ///
+    /// ```
+    /// let event = thrum::PlayerJoined { player: thrum::Player::FIRST };
+    /// assert_eq!(event.player, thrum::Player::FIRST);
+    /// ```
     pub player: Player,
 }
 
 /// A player left the game.
 #[derive(Event, Copy)]
+///
+/// ```
+/// let event = thrum::PlayerLeft { player: thrum::Player::FIRST, name: thrum::Text::from("Mina") };
+/// assert_eq!(event.player, thrum::Player::FIRST);
+/// assert_eq!(event.name.as_str(), "Mina");
+/// ```
 pub struct PlayerLeft {
     /// The player who left.
+    ///
+    /// ```
+    /// let event = thrum::PlayerLeft { player: thrum::Player::FIRST, name: thrum::Text::from("Mina") };
+    /// assert_eq!(event.player, thrum::Player::FIRST);
+    /// assert_eq!(event.name.as_str(), "Mina");
+    /// ```
     pub player: Player,
     /// The name they used as they left.
+    ///
+    /// ```
+    /// let event = thrum::PlayerLeft { player: thrum::Player::FIRST, name: thrum::Text::from("Mina") };
+    /// assert_eq!(event.player, thrum::Player::FIRST);
+    /// assert_eq!(event.name.as_str(), "Mina");
+    /// ```
     pub name: Text<24>,
 }
 
 /// A player went away while keeping their seat.
 #[derive(Event, Copy)]
+///
+/// ```
+/// let event = thrum::PlayerAway { player: thrum::Player::FIRST };
+/// assert_eq!(event.player, thrum::Player::FIRST);
+/// ```
 pub struct PlayerAway {
     /// The player who went away.
+    ///
+    /// ```
+    /// let event = thrum::PlayerAway { player: thrum::Player::FIRST };
+    /// assert_eq!(event.player, thrum::Player::FIRST);
+    /// ```
     pub player: Player,
 }
 
 /// A player returned to their held seat.
 #[derive(Event, Copy)]
+///
+/// ```
+/// let event = thrum::PlayerBack { player: thrum::Player::FIRST };
+/// assert_eq!(event.player, thrum::Player::FIRST);
+/// ```
 pub struct PlayerBack {
     /// The player who returned.
+    ///
+    /// ```
+    /// let event = thrum::PlayerBack { player: thrum::Player::FIRST };
+    /// assert_eq!(event.player, thrum::Player::FIRST);
+    /// ```
     pub player: Player,
 }
 
 /// A scene's spawn supplied a player's character.
 #[derive(Event, Copy)]
+///
+/// ```
+/// use thrum::{CharacterSpawned, Entity, Player};
+/// fn character(event: CharacterSpawned) -> (Player, Entity) { (event.player, event.character) }
+/// ```
 pub struct CharacterSpawned {
     /// The character's player.
+    ///
+    /// ```
+    /// use thrum::{CharacterSpawned, Entity, Player};
+    /// fn character(event: CharacterSpawned) -> (Player, Entity) { (event.player, event.character) }
+    /// ```
     pub player: Player,
     /// The newly spawned character.
+    ///
+    /// ```
+    /// use thrum::{CharacterSpawned, Entity, Player};
+    /// fn character(event: CharacterSpawned) -> (Player, Entity) { (event.player, event.character) }
+    /// ```
     pub character: Entity,
 }
 
 /// The player a spawn function is preparing a character for.
 #[derive(Clone, Copy)]
+///
+/// ```
+/// let joined = thrum::Joined { player: thrum::Player::FIRST };
+/// assert_eq!(joined.player.index(), 0);
+/// ```
 pub struct Joined {
     /// The joining player.
+    ///
+    /// ```
+    /// let joined = thrum::Joined { player: thrum::Player::FIRST };
+    /// assert_eq!(joined.player.index(), 0);
+    /// ```
     pub player: Player,
 }
 
 /// What a scene does with a character while its player is away.
 #[derive(Data, Copy, Default, Eq)]
+///
+/// ```
+/// assert!(thrum::Away::default() == thrum::Away::Idle);
+/// ```
 pub enum Away {
     /// Keep the character under idle input.
     #[default]
+    ///
+    /// ```
+    /// let policy = thrum::Away::Idle;
+    /// assert!(matches!(policy, thrum::Away::Idle));
+    /// ```
     Idle,
     /// Remove its character until the player is back.
+    ///
+    /// ```
+    /// let policy = thrum::Away::Remove;
+    /// assert!(matches!(policy, thrum::Away::Remove));
+    /// ```
     Remove,
     /// Let a rule drive the character through `BotInputs`.
+    ///
+    /// ```
+    /// let policy = thrum::Away::Bot;
+    /// assert!(matches!(policy, thrum::Away::Bot));
+    /// ```
     Bot,
 }
 
@@ -168,6 +318,11 @@ pub(crate) struct Occupant {
 
 #[doc(hidden)]
 #[derive(Data)]
+///
+/// ```
+/// use thrum::{Players, __derive::Param};
+/// let _: <Players<'static> as Param>::State = Default::default();
+/// ```
 pub struct Roster {
     stays: [u32; SEAT_COUNT],
     seats: [Option<Occupant>; SEAT_COUNT],
@@ -253,10 +408,20 @@ impl Roster {
 
 /// Read the current roster in seat order.
 #[derive(Clone, Copy)]
+///
+/// ```
+/// use thrum::Players;
+/// fn occupied(players: Players<'_>) -> usize { players.count() }
+/// ```
 pub struct Players<'t>(pub(crate) &'t Roster);
 
 impl Players<'_> {
     /// The current players in seat order.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> Vec<Player> { players.iter().collect() }
+    /// ```
     pub fn iter(self) -> impl Iterator<Item = Player> + use<> {
         self.0
             .seats
@@ -266,11 +431,21 @@ impl Players<'_> {
     }
 
     /// The number of occupied seats.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> usize { players.count() }
+    /// ```
     pub fn count(self) -> usize {
         self.iter().count()
     }
 
     /// The host's player identity.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> Player { players.host() }
+    /// ```
     pub fn host(self) -> Player {
         self.0
             .iter()
@@ -279,6 +454,11 @@ impl Players<'_> {
     }
 
     /// The name used by a current player.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> Text<24> { players.name(Player::FIRST) }
+    /// ```
     pub fn name(self, player: Player) -> Text<24> {
         self.0
             .get(player)
@@ -286,11 +466,21 @@ impl Players<'_> {
     }
 
     /// The current character assigned to this player.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> Option<Entity> { players.character(Player::FIRST) }
+    /// ```
     pub fn character(self, player: Player) -> Option<Entity> {
         self.0.get(player)?.character
     }
 
     /// The current status of this exact stay in the seat.
+    ///
+    /// ```
+    /// use thrum::{Players, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: Players<'_>) -> PlayerStatus { players.status(Player::FIRST) }
+    /// ```
     pub fn status(self, player: Player) -> PlayerStatus {
         self.0
             .get(player)
@@ -308,6 +498,11 @@ struct SeatValues<T> {
 
 /// One saved value for each occupied seat, with departed values retained for the tick.
 #[derive(Clone, Debug, PartialEq)]
+///
+/// ```
+/// let values = thrum::PerPlayer::<u32>::default();
+/// assert!(values.iter().next().is_none());
+/// ```
 pub struct PerPlayer<T: Data>(SeatValues<T>);
 
 impl<T: Data + Default> Default for PerPlayer<T> {
@@ -360,23 +555,46 @@ impl<T: Data + Default> Data for PerPlayer<T> {
 
 impl<T: Data> PerPlayer<T> {
     /// The current player's value.
+    ///
+    /// ```
+    /// fn points(tally: &thrum::PerPlayer<u32>, p: thrum::Player) -> u32 {
+    ///     tally.get(p).copied().unwrap_or_default()
+    /// }
+    /// ```
     pub fn get(&self, player: Player) -> Option<&T> {
         (self.0.players.get(player.seat())? == &Some(player)).then(|| &self.0.values[player.seat()])
     }
 
     /// The current player's value, for a rule to change.
+    ///
+    /// ```
+    /// fn award(tally: &mut thrum::PerPlayer<u32>, p: thrum::Player) {
+    ///     if let Some(points) = tally.get_mut(p) { *points += 1; }
+    /// }
+    /// ```
     pub fn get_mut(&mut self, player: Player) -> Option<&mut T> {
         (self.0.players.get(player.seat())? == &Some(player))
             .then(|| &mut self.0.values[player.seat()])
     }
 
     /// The value this player held before leaving in the current tick.
+    ///
+    /// ```
+    /// fn previous(tally: &thrum::PerPlayer<u32>, p: thrum::Player) -> Option<u32> {
+    ///     tally.departed(p).copied()
+    /// }
+    /// ```
     pub fn departed(&self, player: Player) -> Option<&T> {
         let (leaver, value) = self.0.departed.get(player.seat())?.as_ref()?;
         (*leaver == player).then_some(value)
     }
 
     /// The values of current players in seat order.
+    ///
+    /// ```
+    /// let tally = thrum::PerPlayer::<u32>::default();
+    /// assert_eq!(tally.iter().count(), 0);
+    /// ```
     pub fn iter(&self) -> impl Iterator<Item = (Player, &T)> {
         self.0
             .players
@@ -386,6 +604,12 @@ impl<T: Data> PerPlayer<T> {
     }
 
     /// Writable values of current players in seat order.
+    ///
+    /// ```
+    /// fn reset(tally: &mut thrum::PerPlayer<u32>) {
+    ///     for (_, points) in tally.iter_mut() { *points = 0; }
+    /// }
+    /// ```
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (Player, &mut T)> {
         self.0
             .players
@@ -538,40 +762,81 @@ unsafe impl Param for Players<'_> {
 impl ReadOnly for Players<'_> {}
 
 /// Change the roster or the character a player controls.
+///
+/// ```
+/// use thrum::PlayersMut;
+/// fn occupied(players: PlayersMut<'_>) -> usize { players.count() }
+/// ```
 pub struct PlayersMut<'t>(&'t mut RosterWrites);
 
 impl PlayersMut<'_> {
     /// The current players by seat. The iterator owns its small snapshot.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> Vec<Player> { players.iter().collect() }
+    /// ```
     pub fn iter(&self) -> impl Iterator<Item = Player> + use<> {
         Players(&self.0.roster).iter()
     }
 
     /// The number of occupied seats.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> usize { players.count() }
+    /// ```
     pub fn count(&self) -> usize {
         Players(&self.0.roster).count()
     }
 
     /// The host's player identity.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> Player { players.host() }
+    /// ```
     pub fn host(&self) -> Player {
         Players(&self.0.roster).host()
     }
 
     /// The name used by a current player.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> Text<24> { players.name(Player::FIRST) }
+    /// ```
     pub fn name(&self, player: Player) -> Text<24> {
         Players(&self.0.roster).name(player)
     }
 
     /// The current character assigned to this player.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> Option<Entity> { players.character(Player::FIRST) }
+    /// ```
     pub fn character(&self, player: Player) -> Option<Entity> {
         Players(&self.0.roster).character(player)
     }
 
     /// The current status of this exact stay in the seat.
+    ///
+    /// ```
+    /// use thrum::{PlayersMut, Entity, Player, PlayerStatus, Text};
+    /// fn read(players: PlayersMut<'_>) -> PlayerStatus { players.status(Player::FIRST) }
+    /// ```
     pub fn status(&self, player: Player) -> PlayerStatus {
         Players(&self.0.roster).status(player)
     }
 
     /// Add a bot in the highest free seat, or return `None` when full.
+    ///
+    /// ```
+    /// fn fill(mut players: thrum::PlayersMut<'_>) {
+    ///     while players.add_bot().is_some() {}
+    /// }
+    /// ```
     pub fn add_bot(&mut self) -> Option<Player> {
         let seat = self.0.roster.bot_seat()?;
         let command = RosterChange::Join { seat, bot: true };
@@ -581,6 +846,12 @@ impl PlayersMut<'_> {
     }
 
     /// Remove a bot and its character.
+    ///
+    /// ```
+    /// fn retire(mut players: thrum::PlayersMut<'_>, player: thrum::Player) {
+    ///     players.remove_bot(player);
+    /// }
+    /// ```
     pub fn remove_bot(&mut self, player: Player) {
         if self.status(player) == PlayerStatus::Bot {
             let command = RosterChange::Leave(player);
@@ -590,6 +861,10 @@ impl PlayersMut<'_> {
     }
 
     /// Request a fresh character from the scene's spawn.
+    ///
+    /// ```
+    /// fn restart(mut players: thrum::PlayersMut<'_>) { players.respawn(thrum::Player::FIRST); }
+    /// ```
     pub fn respawn(&mut self, player: Player) {
         if let Some(entry) = self.0.roster.get_mut(player) {
             entry.spawn_pending = true;
@@ -598,6 +873,12 @@ impl PlayersMut<'_> {
     }
 
     /// Give an unclaimed live entity to the player.
+    ///
+    /// ```
+    /// fn board(mut players: thrum::PlayersMut<'_>, vehicle: thrum::Entity) -> bool {
+    ///     players.possess(thrum::Player::FIRST, vehicle)
+    /// }
+    /// ```
     pub fn possess(&mut self, player: Player, entity: Entity) -> bool {
         if self
             .0
@@ -625,6 +906,11 @@ impl PlayersMut<'_> {
 /// Scratch used by one invocation of a roster writer.
 #[doc(hidden)]
 #[derive(Default)]
+///
+/// ```
+/// use thrum::{PlayersMut, __derive::Param};
+/// let _: <PlayersMut<'static> as Param>::State = Default::default();
+/// ```
 pub struct RosterWrites {
     roster: Roster,
     live: Option<crate::runtime::LiveDirectory>,

@@ -30,6 +30,12 @@ impl ParameterList {
 
     /// Declare that a control parameter reads this player's action map.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// thrum::__derive::ParameterList::default().control_input::<Controls>("controls");
+    /// ```
     pub fn control_input<A: crate::Actions>(&mut self, name: &str) {
         self.0.0.push(Parameter::Input(
             name.to_owned(),
@@ -100,6 +106,12 @@ impl ReadContext<'_> {
     /// # Errors
     /// This parameter was used outside a control function.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Actions, Button, Inputs, Player};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// fn read(context: &thrum::__derive::ReadContext<'_>) -> thrum::Result<Controls> { context.control_input() }
+    /// ```
     pub fn control_input<A: crate::Actions>(&self) -> Result<A> {
         let (player, _) = self.player.ok_or_else(|| character_only(self.name))?;
         Ok(self

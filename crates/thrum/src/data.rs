@@ -32,6 +32,10 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[]);
 
     /// Maximum bytes in the portable representation, if bounded.
+    /// ```
+    /// use thrum::Data;
+    /// assert_eq!(u32::MAX_ENCODED_BYTES, 4);
+    /// ```
     #[doc(hidden)]
     const MAX_ENCODED_BYTES: usize = usize::MAX;
 
@@ -69,10 +73,20 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
 
     /// Synchronize seat-indexed resource fields with the current roster.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, PerPlayer, Players};
+    /// fn update(tally: &mut PerPlayer<u32>, players: Players<'_>) { tally.update_players(players, true); }
+    /// ```
     fn update_players(&mut self, _players: crate::Players<'_>, _new_tick: bool) {}
 
     /// Describe a shared reference in a control function.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Transform2d, __derive::ParameterList};
+    /// Transform2d::describe_control("position", &mut ParameterList::default());
+    /// ```
     fn describe_control(name: &str, list: &mut crate::__derive::ParameterList) {
         list.character::<Self>(name, false);
     }
@@ -82,6 +96,11 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// # Errors
     /// A component or input map required by the control function is absent.
     #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Result, Transform2d, __derive::ReadContext};
+    /// fn position(context: &ReadContext<'_>) -> Result<Transform2d> { Transform2d::read_control(context) }
+    /// ```
     fn read_control(context: &crate::__derive::ReadContext<'_>) -> crate::Result<Self> {
         context.character_component::<Self>()
     }
@@ -138,6 +157,12 @@ pub trait Component: Data + Copy {}
     message = "T0232: `{Self}` cannot be written as a game component",
     note = "The SDK assigns Player. To keep a player's identity, store it in a component of the game's own."
 )]
+///
+/// ```
+/// use thrum::{Transform2d, __derive::WritableComponent};
+/// fn check<T: WritableComponent>() {}
+/// check::<Transform2d>();
+/// ```
 pub trait WritableComponent: Component {}
 
 marker!(
