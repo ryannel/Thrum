@@ -11,7 +11,7 @@
 - Assumption: "breaking waves" (14 November) is met by the sea's own swell shaped into a breaker and a swash profile ([surf](DESIGN.md#surf-the-shore-transform-and-the-breaker)): neither baked nor a live solver, with no spray, splash, ride inside a barrel or current from surf.
 - Assumption: the island's exposed beach gets a swell set for the look: several lines at once, and a period inside the surf cue's 6 s to 14 s.
 - Assumption: from 1 km the surf is judged for fronts starting at different distances and running in; a set's taller crest breaking farther out is held on the model (WP12.4), not by eye.
-- Assumption: WP20's close crest finish and WP26's beams, nets and keel shadow are not foundational; WP20 precedes WP10's motion review, and WP26's light may outshine the model's.
+- Assumption: WP20's close crest finish and WP26's beams and keel shadow are not foundational; WP20 precedes WP10's motion review, and WP26's light may outshine the model's.
 - Assumption: wet long-wave loss keeps WP7.5's distributed foam wherever no breaking face is available, swash included; an eligible crest concentrates part on its face and under a resolved lip; distant beaches take steady cover from the same loss.
 - Assumption: as part of surf an island shelters its lee: a lee beach laps with short waves only.
 - Assumption: the surf query's age is proved for the example's eight floats in a gale on the Mac (nine answers in ten within two ticks), not for 2,048 points in breakers or in Chrome; the coarse-cell rule is measured, not proved.
@@ -106,9 +106,10 @@
 
 WP16.6 and WP16.7 changed ([log](LOG.md#wp16-bed-net-and-keel-parked)). Resume at `da0e65a1d`.
 
-## WP26 The Sun's net joins on the lake and sea beds, the hull and the float, sunbeams stand in shallow water and the water beside the keel is dark, on the Mac and in Chrome
+## WP26 Shallow sunbeams and the water shadow beside the keel read in motion on Metal and in Chrome
 
-WP20, WP10 and WP14 wait on this too, despite the design ([log](LOG.md#wp26-moved-forward)).
+Resume on WP16 with the support work in the [handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md).
+Begin with the [receiver diagnostic](DESIGN.md#the-net-on-the-hull-and-a-sunk-float).
 
 ## WP20 A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome
 
@@ -126,3 +127,7 @@ Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-cons
 ## WP11 On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed
 
 Run WP11.1's check first; if it fails, end `BLOCKED needs_dependency`. WP11.6 needs the owner's attended sitting; do the others first.
+
+## WP27 A spike settles whether local refinement can recover a joined net on submerged receivers at game speed
+
+[Spike decision](DESIGN.md#the-net-on-the-deeper-beds).

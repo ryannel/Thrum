@@ -1911,25 +1911,21 @@
   lowered the adaptation share to 0.55, and slowed both waterline approaches.
   The third used clearer offshore water coefficients. At 20 m the foreground
   bed and rocks are visible. At the earlier depths the small shapes of the
-  rocks are visible but the bed loses its detail. The dip in contrast needs a
-  design decision before more tuning.
+  rocks are visible but the bed loses its detail. The dip in contrast needs a design decision before more tuning.
   [Twilight comparison](../../../.orchestrate/evidence/WATERS/WP16/visual-checkpoint/depth-clearer-pair.png).
 - The example craft now casts a shadow and samples direct Sun through the
   water. The filtered refracted exit removes the broad diagonal self-shadow
   stripes on the hull and retains the low-Sun net. Sea-bed frames confirm
   the caustic window fade. The lake's close noon shadow still has a coarse
-  silhouette, and the night and calm controls and motion must be judged
-  alongside the final receiver views. WP16.6, .7, .8 and .11 remain open.
+  silhouette, and the night and calm controls and motion must be judged alongside the final receiver views. WP16.6, .7, .8 and .11 remain open.
   [Sea hull](../../../.orchestrate/evidence/WATERS/WP16/visual-checkpoint/sea-hull-filtered-pair.png) ·
   [Lake hull](../../../.orchestrate/evidence/WATERS/WP16/visual-checkpoint/lake-hull-filtered-pair.png) ·
   [Handoff](../../../.orchestrate/evidence/WATERS/WP16-handoff.md).
 
-- The lake's regular clusters persisted with a sparse disk kernel. Integrating
-  the same focal spread over contiguous texels removed them from the matched
+- The lake's regular clusters persisted with a sparse disk kernel. Integrating the same focal spread over contiguous texels removed them from the matched
   lake view. The native and portable tests still hold the flat rung at exactly
   one. The new paired 1440p record includes the extra horizontal pass and its
-  texture. The lake descent now turns toward the bed and stays above the
-  surveyed terrain at maximum depth.
+  texture. The lake descent now turns toward the bed and stays above the surveyed terrain at maximum depth.
   [Matched captures](../../../.orchestrate/evidence/WATERS/WP16/inspection-round-3/)
   · [Metal tests](../../../.orchestrate/evidence/WATERS/WP16/continuous-caustic-rerun.log)
   · [Hardware Chrome](../../../.orchestrate/evidence/WATERS/WP16/shadow-comparison/run.json)
@@ -1966,16 +1962,12 @@
   [Inspection records](../../../.orchestrate/evidence/WATERS/WP16/inspection-round-4/README.md)
   · [Chrome shade](../../../.orchestrate/evidence/WATERS/WP16/shadow-comparison/lake-shade.json).
 
-- Three 2560×1440 Metal looks at the noon sea from 1 m in a breeze
-  still leave WP16.7 open. The focal blur (`75f2e98a4`) shows a soft
+- Three 2560×1440 Metal looks at the noon sea from 1 m in a breeze still leave WP16.7 open. The focal blur (`75f2e98a4`) shows a soft
   glow. The contiguous blur at the 0.90 phase (`70a563bdd`) still shows
-  a glow in the tighter view. Widening the phase to 0.83 (`c94575d7a`)
-  reveals transient streaks, while standing beams remain indistinct.
+  a glow in the tighter view. Widening the phase to 0.83 (`c94575d7a`) reveals transient streaks, while standing beams remain indistinct.
   The design's three-look rule stops tuning here. The planner needs to
-  decide how to deliver the shallow breeze cue before the next build.
-  WP16.6 still lacks a readable net on the float and low-Sun hull,
-  WP16.8 still shows a discontinuity across the hull during the split-lens
-  crossing, and WP16.11 depends on the open visual lists.
+  decide how to deliver the shallow breeze cue before the next build. WP16.6 still lacks a readable net on the float and low-Sun hull,
+  WP16.8 still shows a discontinuity across the hull during the split-lens crossing, and WP16.11 depends on the open visual lists.
   [Metal frames and receipts](../../../.orchestrate/evidence/WATERS/WP16/noon-breeze-checkpoint/)
   · [Handoff](../../../.orchestrate/evidence/WATERS/WP16-handoff.md).
 
@@ -1986,8 +1978,7 @@
   item commands passed at `bfc67b802`, including hardware Chrome and
   the 1440p paired cost record. The full repository check timed out
   during the serial test reruns. Linux and Windows cross-checks
-  also report an upstream PUDDLES Metal-only test helper compiled
-  without its target guard.
+  also report an upstream PUDDLES Metal-only test helper compiled without its target guard.
   [Configured replay](../../../.orchestrate/evidence/WATERS/WP16/rebased-target-checks/check.json)
   · [Cost](../../../.orchestrate/evidence/WATERS/WP16/under-light-cost-bfc67b802e18.json).
 - The three Metal shaft looks since the replan retain the soft changing
@@ -2008,11 +1999,9 @@
 - 2026-11-27 Rechecked the eight executable target receipts and the Metal
   frames at the two weak shaft stations. Reusing part S3's synthetic
   wave section with the dive showcase's optics gives a 6.2–7.9% green
-  visibility proxy for the 3 m noon lake, down from 12.7–18.8% with
-  S3's optics. The 1 m low-Sun sea reaches 2.4–3.8% in green and
+  visibility proxy for the 3 m noon lake, down from 12.7–18.8% with S3's optics. The 1 m low-Sun sea reaches 2.4–3.8% in green and
   1.3–2.0% in blue. This comparison measures sensitivity to the optical
-  coefficients. The three-look limit leaves the design decision with
-  the planner. WP16.6, WP16.7, WP16.8 and WP16.11 remain open.
+  coefficients. The three-look limit leaves the design decision with the planner. WP16.6, WP16.7, WP16.8 and WP16.11 remain open.
   [Optics comparison](../../../.orchestrate/evidence/WATERS/WP16/replanned-visuals/README.md#s3-visibility-sensitivity)
   · [Handoff](../../../.orchestrate/evidence/WATERS/WP16-handoff.md).
 
@@ -2147,14 +2136,34 @@
 - 2026-11-28 The group built when a cooked foam pattern becomes
   resident now binds the same shaft image as the fallback group.
   The Metal regression submits with the fallback and the offered
-  texture and checks both validation scopes. The reviewed code
-  rejected the resident group with 14 entries for 15 bindings.
+  texture and checks both validation scopes. The reviewed code rejected the resident group with 14 entries for 15 bindings.
   The repair passes both scopes and records one residency invalidation.
   The existing lease-edit and device-replacement test also passes.
-  The replay remains with the target evidence because its Metal
-  startup can exceed the fast tier’s ten-second limit.
+  The replay remains with the target evidence because its Metal startup can exceed the fast tier’s ten-second limit.
   [Metal regression and target receipts](../../../.orchestrate/evidence/WATERS/WP16/foam-residency/metal-checks.md).
 - The eight configured target checks pass. New 1440p Metal and Chrome
   frames retain the shallow net, the wider lake highlights, the hull's
   shadow and the near-lens glow.
   [Target results and inspection](../../../.orchestrate/evidence/WATERS/WP16/foam-residency/index.md).
+
+## WP26 underwater light study
+
+- 2026-11-28 The Metal study at the WP16 baseline isolated the sea's surface composition
+  and the lake's shaft march at the two shallow stations. The receiver readouts show
+  broken highlights in the stored field and restricted offshore coverage at low Sun.
+  [Pre-change study](../../../.orchestrate/evidence/WATERS/WP26/study.md).
+- The first Metal look widened offshore coverage with a Sun-aligned aperture. The second
+  improved the lake's shallow beams with a denser march. Both left streaks on the hull and
+  patches on the float. The third drew separated contours on the hull and isolated loops on
+  the float. The water beside the keel still graded into the lit water.
+- The automated Metal and Chrome checks passed on the third experiment. Its paired cost
+  record measured a larger shaft pass under shared load. The three Metal looks reached the
+  design's stop for WP26.7, which sends the receiver-net remedy back to the planner.
+  [Handoff and captured comparisons](../../../.orchestrate/evidence/WATERS/WP26-handoff.md).
+
+- 2026-11-28 The lead stopped receiver looks. The follow-up compares the same hull and float points
+  at two finer field resolutions. WP27 takes joined lines on those objects and the deeper beds after
+  the planned close. WP26 keeps the shallow net and moving receiver light, and has one attempt at
+  shallow beams and water shadow using WP16's shaft sample budget. Look 3's shaft pass cost about
+  twice WP16's at the two shared-load stations. Its machine checks belong to that build.
+  [Decision and sources](DESIGN.md#light-under-water-that-wp16-left-wp26).

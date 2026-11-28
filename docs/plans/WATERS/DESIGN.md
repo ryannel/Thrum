@@ -440,12 +440,12 @@ Neither stops the work packages after it.
 | W10 | A backward lookup: from the receiver, one sheet's brightness from the surface's curvature above it | Fails past the first focus, where sheets cross and the net's bright lines are. It does not conserve light (a mean of 1.30 at 1 m) and correlates 0.29 there (part R5) |
 | W10 | Rays traced from the Sun through the surface (NVIDIA) | Right. Not portable |
 | W10 | **The surface's light carried down its refracted rays onto a ladder of depths, each cell spread over where it lands** | **Selected.** It conserves light by construction, crossing sheets add, it is made from the waves the surface is drawn from, and it is what Wallace's and HDRP's methods do at one depth |
-| W10 | For the net on the hull and a sunk float, where WP16's field gave moving light that did not join into a net (its stop of 27 November, after three looks) | Open. [WP26](#light-under-water-that-wp16-left-wp26) chooses after its study of shipped games, inside that section's bounds |
-| W10 | For the net on the lake's and the sea's beds, where WP16's field gave moving patches and streaks that did not join, while the pond's and the beach's shallows carry a net (its second stop of 27 November, after three looks) | Open. [WP26](#the-net-on-the-deeper-beds) chooses after its study, inside the same bounds |
+| W10 | For the net on the hull and a sunk float, where WP16's field gave moving light that did not join into a net (its stop of 27 November, after three looks) | [WP26 diagnostic and WP27 spike](#the-net-on-the-hull-and-a-sunk-float) |
+| W10 | For the net on the lake's and the sea's beds, where WP16's field gave moving patches and streaks that did not join, while the pond's and the beach's shallows carry a net (its second stop of 27 November, after three looks) | [WP27 receiver spike](#the-net-on-the-deeper-beds) |
 | W11 | Streaks blurred outward from the Sun's place on screen | Fails with the Sun out of frame, and knows nothing of a hull |
 | W11 | For beams from 1 m under a high Sun, where the march gives a glow (WP16's stop of 27 November): streaks drawn over the march, a field sharpened for the shafts alone, or a finer grid for the ripples under 7 cm | None taken. The water has no beams there to draw (part S3), so the first two paint a light the net on the bed does not have, and the second makes two fields of one light. A finer grid adds draws to a field [risk 25](#risks) already watches, for streaks seen through a metre of water that hides a quarter of the surface behind it |
-| W11 | For beams from 3 m under the lake at noon and from 1 m under the sea with the Sun 15° up, where WP16's march gave rays merged into a glow in the example's water (its stop of 27 November, after six looks) | Open. [WP26](#beams-in-shallow-water-wp26) chooses after its study of shipped games, inside that section's bounds |
-| W11 | For the dark water beside the keel, where WP16's signed march takes the hull's shadow out of the water and the eye finds no darker water next to lit water (its second stop of 27 November) | Open. [WP26](#dark-water-beside-the-keel) chooses after its study, inside the same bounds |
+| W11 | For beams from 3 m under the lake at noon and from 1 m under the sea with the Sun 15° up, where WP16's march gave rays merged into a glow in the example's water (its stop of 27 November, after six looks) | [WP26 depth sampling and composition](#beams-in-shallow-water-wp26) |
+| W11 | For the dark water beside the keel, where WP16's signed march takes the hull's shadow out of the water and the eye finds no darker water next to lit water (its second stop of 27 November) | [WP26 signed volume](#dark-water-beside-the-keel) |
 | W11 | The water as a medium in `ATMOSPHERE`'s view volume | Not selected. C08 gives water a declared boundary and this design composes the water's segments in its own pass; the volume's Sun path is straight where the water's bends at the surface; and a lens half under would put two media in one volume |
 | W11 | **The beam's once-scattered light, marched through the caustic field and the scene's Sun visibility in the water's own composition** | **Selected** |
 | W12 | A meter on the rendered picture | Not selected: V4's meter is a physical incident meter, and a picture meter pumps |
@@ -1964,7 +1964,7 @@ below that only soften it. Beyond the window the bed is evenly lit. A blocker sh
 light enters, so the part of a hull below the waterline shadows nothing its waterline shape does not. A
 receiver under water is shaded with the Sun's direction above the water; only where its shadow falls
 follows the bend. The Moon makes no net. Seen from above the water, the water's own light stays even: the
-net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a glow and not separate beams. Until WP26, from 3 m under the lake at noon and from 1 m under the sea with a low Sun, the rays merge into a glow in the example's water; on the lake's and the sea's beds, the hull and a sunk float the Sun's light moves and does not join into a net; and beside the keel the water in the hull's shadow does not read darker than the water next to it. The meter's depth takes the wave field and not the interaction waves.
+net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a glow and not separate beams. At WP16 close, from 3 m under the lake at noon and from 1 m under the sea with a low Sun, the rays merge into a glow in the example's water; on the lake's and the sea's beds, the hull and a sunk float the Sun's light moves and does not join into a net; and beside the keel the water in the hull's shadow does not read darker than the water next to it. The meter's depth takes the wave field and not the interaction waves.
 
 ### Capabilities, recipes, limits and knobs
 
@@ -2381,8 +2381,8 @@ decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
     crawling under reconstruction. Early sign: WP16's first captures. The blur by depth and the beam's share
     are the mechanism; the look is tuned against the inspected items, and three failed looks on one cue go
     to the log. On the hull and a sunk float three looks did not join the light into a net
-    (27 November), and [WP26](#the-net-on-the-hull-and-a-sunk-float) takes it. On the lake's and the sea's
-    beds three more gave moving patches and no joined lines, and [WP26](#the-net-on-the-deeper-beds) takes
+    (27 November), and [WP27](#the-net-on-the-hull-and-a-sunk-float) takes the joined net. On the lake's and the sea's
+    beds three more gave moving patches and no joined lines, and [WP27](#the-net-on-the-deeper-beds) takes
     that too.
 27. **Shafts boil or band**, because the march is a few jittered steps. Early sign: WP16's stills and WP10's
     sequences. The designed remedies are more steps, each step's read of the field's mean, and a march
@@ -2466,8 +2466,9 @@ decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
   the last record for the same view. A tripped wire is investigated and written up there. It never ends a
   session `BLOCKED`.
 - **Looks.** Where a work package's inspected items judge a look that is tuned, the foam of WP7, the breaker
-  section of WP13, the net and shafts of WP16 and the nets, the shallow beams and the keel's dark water of WP26 above all, tune it against those items with a fresh opinion before review. After three looks
-  that fail the same cue, record them in the log and end `BLOCKED`.
+  section of WP13 and the net and shafts of WP16 among them, get a fresh opinion before review. After three looks
+  that fail the same cue, record them in the log and end `BLOCKED`. WP26 reached that stop. Its resumption and WP27
+  follow the [bounded decisions below](#light-under-water-that-wp16-left-wp26).
 - **GPU.** Every GPU check holds the `gpu` lock. Scratch goes in `tmp/waters-<work-package>/`, selected evidence in
   `.orchestrate/evidence/WATERS/`.
 - **Exact baselines.** Water adds crates and an example beside the existing scenes and moves no retained image.
@@ -2944,463 +2945,128 @@ are the figures before.
 
 ## Light under water that WP16 left (WP26)
 
-WP16 draws the Sun's light under water from one caustic field. Four of its cues did not read after the
-looks its builder gave them, and the lead's three rulings of 27 November park them here, so that WP16
-closes on what reads: separate beams at two shallow stations
-([the log](LOG.md#wp16-shallow-stations-parked)), a joined net on the hull and a sunk float
-([the log](LOG.md#wp16-hull-and-float-net-parked)), and a joined net on the lake's and the sea's beds with
-darker water beside the keel ([the log](LOG.md#wp16-bed-net-and-keel-parked)). All four are the one
-field's light: on a receiver, in the water, and where a hull stands in its way. So WP26 studies them in
-one record, of what shipped games show, of how current engines make it and of where each cue is lost in
-the frame, chooses one remedy from it, and then builds. This section governs WP26. `SHOWCASE` does not
-wait for WP26. Since the owner's "move Waters WP26 forward now" it is built next after WP16, and WP20,
-WP10, WP14 and WP11 follow it ([the log](LOG.md#wp26-moved-forward)).
+Three Metal looks at the same hull and sunk float exhausted the receiver experiments. WP26 starts its
+resumption with the diagnostic below. Its production work is the shallow beams and the keel shadow.
+WP27 owns the question of joined lines on the hull, float and deeper beds. It follows the planned WP11
+close so neither the spike nor its outcome holds up the other water work. The existing shallow net and
+the light WP16 delivered on the other receivers remain part of the finished look.
+[Builder handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md).
 
 ### The net on the hull and a sunk float
 
-**What is known.** At `d072eb924` on `build/waters` the bed carries the Sun's light: fine joining ridges
-in the beach's shallows, broader and softer marks on the deeper bed, which
-[do not join there](#the-net-on-the-deeper-beds), none in a calm, at night, under a cloud's
-shade or in the hull's shadow, and a pattern that keeps its place as the window travels. The hull and the
-float carry light that moves and does not join. In the lake in a trade wind with the Sun 15° up, the
-float's crown has isolated highlights and the hull separated diagonal dashes. In the sea at noon the crown
-has square-edged patches and the hull faint streaks
-([the looks](../../../.orchestrate/evidence/WATERS/WP16/finish/README.md#wp166-receivers)). Three looks did
-not join them: the float raised into the shallow rungs, a broader crown, and a grid kept fine to 2 m, which
-looked the same and was reverted. They are not repeated. WP16.6 now asks moving light of the hull and the
-float and leaves its shape to WP26.
+**First, run one controlled comparison (WP26.6).** Use the sealed study at `8087d18018d6`. Replay
+the trade-wind lake at 15° and the trade-wind sea at noon, using the saved hull-side and float-close
+poses, each at its submitted time of 10 s. At the same visible pixels, use the receiver's world point,
+its own depth and refracted Sun exit to show the lower and upper stored rungs separately at mip zero.
+Start with the study's native crops and generate two genuinely finer fields over the same world extent,
+at twice and four times the linear sampling density of the baseline, in both the refracting grid and
+the landing raster. A smaller texel on the screen cannot refine the light that landed there.
+[Baseline instruments and routes](../../../.orchestrate/evidence/WATERS/WP26/baseline/study.py).
 
-Five leads, none of them a cause until WP26.6's pictures show it:
+Generate the implicated rungs one at a time. If using a cropped raster, reproduce the archived baseline
+crop first, including support for incoming rays, blur and normalisation. Hold the camera, geometry, drawn
+wave state **and its sampling footprint**, Sun, grid origin, rung depths, blur in metres, gain and exposure
+fixed. In particular, `caustics/draw.wgsl` currently passes grid spacing to `field_at` and converts
+displacement to texels at 512 across. Preserve the original wave footprint and express displacement in
+each landing raster's actual texels. Use the study's raw read before mip selection, rung mixing, fades,
+material, shadow and view-water transport. Save native crops side by side, sampling dimensions, pose/time
+receipts and the reproduction patch as a dated supplement. The original study is the pre-change record.
 
-- *Depth and the grid.* The hull's wetted side and the float's crown lie within about a metre of the
-  surface, and the camera is a metre or two from them where it sees the bed from several. The first focus
-  of a ripple of amplitude `a` and wavenumber `k` is near `4 / (a k²)` below it: about 0.2 m for a ripple
-  7 cm long with a slope of 0.2, and 0.8 m for one 25 cm long. So the net at those depths is made by the
-  shortest waves the field resolves. Its cells are two to seven of the field's 3.5 cm cells across, its
-  bright lines are narrower than one, and from a metre away one cell of the field covers tens of pixels.
-  [Light under water](#light-under-water-caustics-shafts-and-the-meter) already has the field at half to
-  nine tenths of the reference's contrast shallower than 1 m.
-- *The light's own shape on a face that is not level.* A net's bright lines on a level plane are where
-  that plane cuts sheets of light that hang under the surface along the refracted Sun. An upright face
-  cuts the same sheets more nearly along them, and crosses depths where they have not yet met or have
-  spread. So a field sampled perfectly can hold closed cells on a level slice and streaks on a hull's side
-  that passes through it. A level plane at one depth says nothing of this, and does not tell it from the
-  lead above, a grid that holds the lines at one depth and not at the others. The hull crosses depths and the
-  float curves through them: in the handoff's read, depths of 0.25 m, 0.5 m and 1 m take rungs 0, 2 and 4
-  (`caustic_field_at` in `crates/thrum-water/src/caustics/sampling.wgsl` at `d072eb924`).
-- *The read on a receiver that is not level.* A level bed reads one depth, so one mix of two rungs serves
-  the whole of it. A hull's side crosses rungs within a few pixels, and a line keeps its place from rung to
-  rung only as far as its rays follow the mean refracted ray. The read also takes its level of the field's
-  mips from the larger of the two screen derivatives of its lookup (`sun_path` in
-  `crates/thrum-water/src/caustics/receiver.wgsl` at `d072eb924`), which on a receiver seen at a slant is
-  coarser than its sharper axis needs.
-- *The receiver's own lighting.* The factor is on the direct Sun alone. An upright side under a high Sun
-  takes a little over half the direct Sun a level bed does, and the sky's and the water's light on it
-  carry no net, so the same field shows fainter there.
-- *The water between the receiver and the lens.* The frame does not show the receiver as the forward pass
-  shaded it. The water's own pass takes the shaded receiver, dims it by the water's downwelling and
-  extinction, and adds the water's scattered light and the shafts in front of it (`water_to_gather` in
-  `crates/thrum-water/src/underwater.wgsl` at `d072eb924`). A net that joins on the shaded hull can be
-  lost there, with the forward pass working as [ruling 5](../ARCHITECTURE.md#seam-rulings-for-waters) has
-  it, and the remedy is then the water's own.
-
-**The study (WP26.6), in the same record as the beams'.** Before anything is changed, the builder records:
-
-- *The cause in the frame.* Four pictures of each receiver, in each body and at each Sun, in a trade
-  wind, from one camera at one engine time. They follow the light from the frame back to the field:
-
-  1. the frame as shipped;
-  2. the receiver as the forward pass shaded it, with none of the water between it and the lens: not
-     dimmed by the water, and with no scattered light or shafts added in front;
-  3. the Sun-path factor alone on the receiver, as the forward pass takes it from the production read,
-     without the receiver's colour or the angle of its face to the Sun;
-  4. what the caustic field supplies at the receiver's visible points, each at its own depth and where
-     its own Sun ray leaves the water. It does not pass through the production read, so that read's mix
-     of rungs, level of mip, footprint and fades cannot hide a net the field holds. The builder chooses
-     the diagnostic: the field's own generator run for those points at their depths is one, and a read of
-     the rungs at their finest level is another. It is a diagnostic as
-     [the bar](#proof-and-builder-handoff) has it, and nothing holds the shader to it.
-
-  Each loss lies between two neighbours. A joined net on the shaded receiver and none in the frame makes
-  the water in front of the receiver a cause. A joined net in the factor and none on the shaded receiver
-  makes the receiver's lighting a cause. A joined net in what the field supplies at the receiver's points
-  and none in the factor makes the read a cause. Where what the field supplies there holds no joined net,
-  the loss is in the field's light at the receiver. The record names that and leaves it open between two
-  things the four pictures cannot tell apart: a field too coarse to hold the lines at the depths the
-  face crosses, and the shape the light itself has on that face. The field on a level plane at one of
-  the receiver's depths may stand beside the fourth picture as support, and it settles neither. The
-  design review of 27 November sampled ridges 21 cm apart, one family shifting sideways with depth, on a
-  3.5 cm grid: the level plane at the face's middle depth held 16 closed cells and a sloping face none,
-  and with the grid alone made finer the face held eight. So a net on the level and none on the face is
-  as much a field that resolves one depth and not the others as it is the light's shape.
-
-  The record says which of the two it is, or rules a candidate remedy out because of either, only with
-  evidence at the receiver's own points that tells them apart: pictures from the same camera at the same
-  engine time in which the receiver, the Sun and the view are the same and only the fineness of the
-  field differs. The fourth picture's diagnostic run on a finer field is one way, and the builder
-  chooses. The field's resolution is a cause where the net joins at the finer field. The light's shape
-  on the face is a cause where the net stays apart at two finer fields whose pictures agree with each
-  other, which shows that a finer one still would not change it. Without that evidence the cause stays
-  open, a remedy may answer either or both, and no candidate is ruled out on it. The record names a
-  cause, of these four, only with the pictures that show it, and may name more than one.
-- *What shipped games show.* Frames of a hull's side or another sunlit object that is not the bed, seen
-  from under water within a few metres of the surface, in Subnautica and Sea of Thieves and in at least
-  two high-end 3D games released from 2022 on: whether the light on it joins into a net, whether it shows
-  on upright faces, how wide its cells are beside the object, and whether it moves with the surface above.
-- *Technical accounts*, under [the beams' rule](#beams-in-shallow-water-wp26): from 2020 on, in use in a
-  current engine or game, never because code is at hand, and read by the builder before the remedy rests
-  on them. At least one account read covers the net on a receiver that is not the bed. Four searches on
-  27 November found no published account of how one of the named games draws the net on a hull, so what
-  the record says of those games' methods is inference from their frames and is marked so. Three leads,
-  which a planner opened on 27 November for what they cover and the builder reads for the study:
-  - NVIDIA's ray-guided water caustics for Unreal Engine 4, shown in *JX3 Online*
-    ([its blog](https://developer.nvidia.com/blog/generating-ray-traced-caustic-effects-in-unreal-engine-4-part-2/),
-    December 2020). Rays leave the water's surface along the refracted Sun, and the pattern is formed
-    where they hit the scene's own geometry, drawn against scene depth, and not on level slices looked up
-    by depth. It needs hardware ray tracing, so it is not the portable path as it stands. It is a
-    receiver technique to weigh all the same: what forming the pattern at the receiver's own surface
-    gives that a read of level rungs does not.
-  - Ray Tracing Gems II, chapter 30, the same authors' longer account
-    ([preprint](https://developer.download.nvidia.com/ray-tracing-gems/rtg2-chapter30-preprint.pdf)).
-  - Unity's HDRP water system
-    ([caustics](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.2/manual/water-caustics-in-the-water-system.html)):
-    one caustics texture made from a band of the simulation at a set virtual plane distance and applied
-    to opaque objects under water. It needs no ray tracing.
-
-**What a remedy for the net may change.** How a receiver reads the field: the depth it reads at, how it
-mixes rungs, its filter and footprint, and the contrast of what it reads. The field: its grid, window,
-rungs, blur and cadence, or a finer window near the lens. What the water draws between a receiver and a
-lens under water: how it dims the receiver's light, and the scattered light and shafts it adds in front,
-which by bound 6 is the bed's view too. The example's hull and float: their material
-and shape, which are the example's own, and not a move out of the views WP26.7 names. Under
-[the owner's bar](#proof-and-builder-handoff), plausible before accurate, the net on a receiver may stand
-out more than the model's light gives it. How the forward pass applies the factor is not the water's to
-change. It is [ruling 5](../ARCHITECTURE.md#seam-rulings-for-waters)'s seam: a factor on the direct Sun,
-read at the receiver's own position. That seam is in question only where the study names the receiver's
-lighting, by its own pictures: a net that joins in the factor and not on the receiver as the forward pass
-shaded it. There, where the example's own material and shape cannot answer it, the builder writes a
-proposal for that seam in the log and ends `BLOCKED`. A net that joins on the shaded receiver and is lost
-in the frame is the water's to remedy, and no seam changes for it.
+Read the ridge junctions and enclosed dark cells at corresponding places on **each** face. If the two
+fine fields agree on joined cells missing at baseline, resolution explains that loss there. If they agree
+on separated streaks or isolated loops, that is the topology of this field on that face at that pose.
+Disagreement between the two refinements, conflicting rungs or inadequate coverage leaves the case open.
+Keep mixed outcomes per receiver. The nearby bed cannot answer for either face. These classifications
+select the WP27 experiment below. None requires a further WP26 receiver look.
 
 ### The net on the deeper beds
 
-**What is known.** At `da0e65a1d` on `build/waters`, whose renderer is `acb591e1d`'s, the pond and the
-beach's shallows carry a fine net seen from above: joined lines on the beach, and cell outlines with some
-gaps in the pond. Under water the lake's and the sea's beds carry light that moves and does not join.
-Under the lake it is soft patches, with some joins in the middle distance at noon. Under the sea it is
-soft patches at noon and faint level marks with the Sun 15° up
-([the crops](../../../.orchestrate/evidence/WATERS/WP16/resume/receivers/README.md),
-[the looks](../../../.orchestrate/evidence/WATERS/WP16/continuation/README.md#wp166-joined-bed-light)).
-Chrome's sea bed at noon is the same soft patches. At the lake's station the lens goes to 3.4 m, above the
-bed. At the sea's the bed is 13.44 m down. Three looks did not join the lines and
-are not repeated: the field as shipped, the finest grid at every rung, and the window moved toward where
-the bed's refracted rays leave the water. A try at showing the forward pass's factor through the gather
-came out black, so nothing yet says whether the field holds the lines. WP16.6 now asks a net of the pond
-and the beach's shallows and moving light of the two deeper beds, and leaves their joining to WP26.
+The baseline and three looks establish two different problems. Light already breaks into patches in the
+stored lake rungs. Offshore, particularly at 15°, many exits fall outside the window. Look 1 shifted the
+aperture toward the refracted Sun and covered more bed. Look 3 still showed broken contours inside it.
+Preserve the actual lake and offshore stations, bed heights and the views from 0.5 m and 3 m. WP26
+shows the low-Sun offshore result and records the coverage limit. Its receiver quality bar remains the
+fine shallow net, broader moving bed light and moving light on the objects where WP16.6 judges them.
+[Bed comparison](../../../.orchestrate/evidence/WATERS/WP26/baseline/metal-beds-0.jpg).
 
-Six leads, none of them a cause until WP26.8's pictures show it:
+**Why the joined net moves to a spike.** In Subnautica at 4:55, lines meet on sand close to the diver.
+The upright structure at 4:48 in Horizon Forbidden West carries diffuse light. In Sea of Thieves at
+2:16 the hull reads by its silhouette. The footage gives useful comparisons for orientation and water
+clarity. It supplies no demonstration of closed cells on both a near-vertical hull and a curved float,
+or through the water above Thrum's 13.44 m offshore bed. [Frames and time-coded footage](../../../.orchestrate/evidence/WATERS/WP26/study.md#released-game-footage).
 
-- *The window's reach.* With the Sun 15° up its rays refract to 46° from the vertical, so the light on a
-  bed 13.44 m down entered the water about 14 m away. That is at or past the edge of a window 18 m across,
-  where the read is 1. Moving the window toward those places did not bring lines, so this is not the
-  whole of it, and at noon the rays enter 5 m away.
-- *The blur.* Each rung is blurred by its depth times the slope of the waves its cells do not resolve, and
-  by the Sun's disc. [Light under water](#light-under-water-caustics-shafts-and-the-meter) set that blur
-  so the field's contrast agrees with a finer reference, and nothing set it so that a line stays a line
-  at 4 m or 13 m.
-- *The grid at depth.* The finest grid at every rung looked the same in the frame. That was a look at the
-  frame, and it does not say what the field held.
-- *The light the drawn waves give at that depth.* A net at a depth is drawn by the waves that focus near
-  it, about `4 / (a k²)` below them: at a slope of 0.2, waves 1.3 m long for a bed 4 m down and 4 m long
-  for one 13 m down. Where a breeze raises little of those lengths the true light there is soft patches,
-  the field is right, and the cue is then a matter of what the bed reads from it.
-- *The beam's share.* The net on a receiver is `D(z) · (C − 1)`, whose contrast falls from 0.28 at 0.5 m
-  to 0.09 at 8 m, and the sky's and the water's light on the bed carry no net.
-- *The water in front.* The bed is seen through the water between it and the lens, 10 m of it from 3 m
-  under the sea, which dims it and adds scattered light and shafts in front (`water_to_gather`, as for
-  the hull).
+- Longchamps describes projecting a distorted static caustic image onto world positions reconstructed
+  from depth in Hitman. That is cheap across many materials, but the pattern moves independently of
+  the drawn waves. [From Shore to Horizon, GDC 2017, Underwater Pass](https://media.gdcvault.com/gdc2017/Presentations/Longchamps_Nicolas_ShoreToHorizon_NOTES.pdf).
+- NVIDIA's ray-guided water caustics refract rays from the drawn surface, trace actual scene hits and
+  reconstruct each footprint from adjacent rays, or connect hits into triangles and cull discontinuities.
+  That accounts for sloping receivers. The reported 0.5–2 ms is for RTX scenes, and the receiver buffer
+  alone supplies no light along a shaft. Wang's 2025 hybrid fills misses in the image-space intersection
+  with hardware rays and adds reconstruction. Neither supplies a portable, costed replacement for both
+  consumers here. [NVIDIA implementation and timings](https://developer.nvidia.com/blog/generating-ray-traced-caustic-effects-in-unreal-engine-4-part-2).
+  [Wang, *Hybrid Rendering for Real-time Water Caustics*, §§3–5](https://kth.diva-portal.org/smash/get/diva2%3A1948920/FULLTEXT01.pdf).
+- Refining the entire ladder at the diagnostic spacings multiplies texels and raster work by about
+  four or sixteen per affected rung. It also increases filtering and mip traffic independently of
+  display scale. Three looks already tested virtual focus, footprint and contour shaping. A bounded
+  local refinement is worth costing only if WP26.6 actually finds the missing joins.
 
-**The study (WP26.8), in the same record.** The builder's handoff asked for one bed view at one clock
-that reads the caustic field, the bed's Sun-path factor and the composited picture apart, and that is
-the study. Before anything is changed, the builder records:
+There is also a raster alternative for arbitrary diffuse receivers. Meenrattanakorn and Lambers trace
+photons using depths from the light and the camera, then denoise the hit image. This avoids a hardware
+ray requirement, but it reconstructs surface hits from visible geometry. Thrum would also need a
+consistent source at points in open water. Resolving a hit more accurately cannot guarantee closed
+cells where an upright face cuts the focused light sheets lengthwise.
+[Cascaded Image-Space Photon Tracing, VMV 2022, §§3–5](https://diglib.eg.org/bitstream/handle/10.2312/vmv20221212/127-134.pdf).
 
-- *The stage that loses the lines.* The four pictures of
-  [the hull's study](#the-net-on-the-hull-and-a-sunk-float), taken of the bed from 3 m under the lake and
-  the sea looking down, at noon and with the Sun 15° up, in a breeze, from one camera at one engine time:
-  the frame as shipped, which is the composited picture; the bed as the forward pass shaded it, with none
-  of the water in front; the Sun-path factor alone, as the forward pass takes it from the production
-  read; and what the field supplies at the bed's visible points, each at its own depth and where its own
-  Sun ray leaves the water, by a diagnostic that does not pass through the production read. The second
-  picture is here because metres of water lie between the bed and the lens. The factor is shown where the
-  forward pass has it, since the gather returned black. Each loss lies between two neighbours, as on the
-  hull: the water in front of the bed, the bed's lighting, the read, or the field's light at the bed.
-- *The window.* Beside the fourth picture, for each view, whether the places where the bed's Sun rays
-  leave the water lie inside the window and clear of its border.
-- *Inside the field.* Where what the field supplies at the bed's points holds no joined net, the cause
-  stays open among five: the field's fineness at that depth, its blur, its window's reach, the depths its
-  rungs are stored at, and the light the drawn waves give there. The first four are the field's own. The
-  handoff stores a rung at each depth of `0.25 · 2^(r/2)` m (`caustic_rung_depth` in
-  `crates/thrum-water/src/caustics/rungs.wgsl` at `da0e65a1d`) and its read mixes the two nearest, which
-  for the sea's bed at 13.44 m are at 11.31 m and 16 m. A net that comes to a focus between two rungs is
-  on neither. So a fourth picture read from the rungs shows what the rungs hold at the bed, and not what
-  the waves give there, and its line in the record says which way it was made.
-
-  The record says which of the five it is, or rules a candidate remedy out on one, only with further
-  pictures at the bed's own points, from the same camera at the same engine time, each with a line saying
-  what differs in it. One of the field's four is a cause where the net joins with that one thing changed
-  and nothing else: the field made finer, the blur left out, the window placed to hold the places the rays
-  leave the water, or the light made at the bed's own depth and not read from the rungs on either side.
-  A trial in which the marks stay apart shows that the trial did not bring the net back, and no more. A
-  finer field, no blur and a moved window, all read from the same rungs, leave the gap between the rungs
-  as it was, so together they still do not say what the waves give at the bed. The light the waves give
-  at that depth is a cause only where the field's generator is run for the bed's points at their own
-  depths, [the fourth picture's](#the-net-on-the-hull-and-a-sunk-float) first diagnostic, and not read
-  from stored rungs, with the places the rays leave the water inside what it covers and the blur left
-  out, and the net stays apart at two finenesses whose pictures agree with each other. Without those
-  pictures the cause stays open, a remedy may answer any of the five, and no candidate is ruled out on
-  it.
-- *What shipped games show.* Frames of a bed under 3 m of water or more, seen from under water, in
-  Subnautica and Sea of Thieves and in at least two high-end 3D games released from 2022 on: whether the
-  light joins into a net, how wide its cells are beside something of known size, how it changes where the
-  bed is deeper, and whether it moves with the surface above. One frame at a low Sun, or a list of where
-  the builder searched for one.
-- *Technical accounts*, under [the beams' rule](#beams-in-shallow-water-wp26), and at least one account
-  read covers the net on a bed. Three searches on 27 November found no talk from 2022 on about how a
-  shipped game draws the net on a sea bed. Leads, which the builder reads for the study:
-  - Unity's HDRP water system, the page [the hull's study](#the-net-on-the-hull-and-a-sunk-float) links,
-    which a planner opened again for the bed. It makes one caustics texture from one band of the
-    simulation, the ripples by default and a swell band for larger waves, at a set resolution and virtual
-    plane distance, and the page says nothing of the bed's depth. That is the map made at one depth and
-    read at every depth which [the selection](#research-and-selection) set aside, for how far it lies
-    from the true net at other depths. Its lines join on a deep bed because they were made where the
-    waves focus. Under [the owner's bar](#proof-and-builder-handoff) the study may weigh what the deep
-    beds would read from the rungs where the field's lines do join, which is a read of the one field and
-    keeps bound 3.
-  - NVIDIA's ray-guided water caustics and Ray Tracing Gems II, chapter 30, which the hull's study links:
-    the pattern is formed on the scene's own geometry, the bed included. Not portable as it stands.
-  - Crest's documentation of its caustics for Unity: found in a search and not opened. By the search's
-    summary it is a caustics texture with a focal depth and a depth of field, distorted by the waves.
-    A played texture is not a remedy ([bound 1](#the-bounds-every-remedy-keeps)), and the account may
-    still show where a shipped game's joined lines at depth come from.
-  - Martin Renou, "Real-time rendering of water caustics"
-    ([2020](https://medium.com/@martinRenou/real-time-rendering-of-water-caustics-59cda1d74aa)): found and
-    not opened, since the page refused the planner's fetch. By its summary a mesh of the light's front is
-    refracted and its brightness taken from how its area changes, which is this design's field at one
-    depth.
-
-**What a remedy for the bed's net may change.** What a remedy for
-[the hull's net](#the-net-on-the-hull-and-a-sunk-float) may: how a receiver reads the field, the field
-itself, and what the water draws between a receiver and a lens under water. The example's bed and its
-colour are the example's own. Under the owner's bar the net on a deep bed may
-stand out more than the model's light gives it, and it stays wider and softer than the shallows' net, as
-[the cue](#cues) has it. Where the study names the bed's lighting, the hull's rule for
-[ruling 5](../ARCHITECTURE.md#seam-rulings-for-waters)'s seam holds.
-
-**Where the bed's net is judged.** The cue that moved here is the one WP16.6 asked before the transfer:
-joined lines on the lake's and the sea's beds as the game shows them from WP16.6's own views under water,
-from 0.5 m and from 3 m under the surface, looking down and looking level. WP26.7 judges it from both
-depths, at each Sun and in each wind, and WP26.4 at noon in Chrome. A net that reads from one depth does
-not answer for the other. The stations are those WP16.6's views have when the work package starts. Under
-the sea that is offshore, where the handoff found the bed 13.44 m down, more than ten metres of water
-from either lens, and the net is asked of that bed through that water. So a remedy keeps those stations
-and leaves the bed under them no nearer the surface: a shelf raised toward the lens, or a station moved
-to shallower water, would show a net close to the lens and leave the cue unanswered. WP26.7's reviewer
-reads that from the work package's diff. No item measures the bed's height, and the handoff's figures
-are what was found, not pass marks. Looking level, the bed's light reads as the net seen at a slant
-wherever the bed is in sight. If the study finds that the named games show no joined net on a bed
-through that much water, [the stop below](#the-bounds-every-remedy-keeps) holds and a planner decides.
+**WP27 decision.** With recovery on both receivers at both selected stations, cost one nested fine
+region of the existing ladder around the near-view Sun exits, limited to the implicated depths. Both
+consumers use the same world-anchored lookup, energy normalisation and transition back to the ordinary
+rungs. Account for its worst-case cells, raster/blur/mip traffic and update rate within the existing
+field budget before implementing it. A stable negative, mixed or unresolved diagnostic, or a cost
+account that requires expanding the whole field, closes the spike with that finding. Otherwise try
+**one** portable prototype. Compare it at the original stations, including the shallow controls and the
+deeper beds. Report separately what recovered on each face and bed and what still falls outside the
+aperture. Recommend promotion only on ordinary Metal and Chrome motion, the six bounds below and a
+credible paired cost. A negative result completes the spike. Its prototype never becomes a release
+dependency by passing a diagnostic.
 
 ### Beams in shallow water (WP26)
 
-WP16's march draws beams where the water's own light makes them. At two stations that WP16.7 named it did
-not, after six looks in two rounds: from 3 m under the lake at noon, rays stand outside a bright core and
-merge into it, and from 1 m under the sea with the Sun 15° up the view is the surface's light and a glow
-([the looks](../../../.orchestrate/evidence/WATERS/WP16/replanned-visuals/README.md#wp167-shafts)).
+The four baseline views distinguish two losses. From 3 m in the lake at noon in a breeze and a trade,
+the 128- and 256-step whole-ray sums show coherent bands. The shipped march loses them. Those sums also
+removed the footprint filter, so step count alone is unproven. From 1 m under the sea at 15°, the shipped
+scattered light already has bands. They disappear against the bright underside. Substituting part S3's
+water restored neither station. Subnautica's upward shot around 5:10 and Rare's Sunken Kingdom descent
+around 0:18 show bands with water between them. Their depths and strengths vary. [Pre-change study](../../../.orchestrate/evidence/WATERS/WP26/study.md).
 
-**What is known.** Part S3 promised beams at both stations, in water more opaque than the example draws.
-Its lake has an extinction of 1.2 and a downwelling rate of 0.5 a metre and its sea 0.25 and 0.08. The
-example's dive draws a lake of 0.18 and 0.12 in green, and a sea of 0.105 and 0.075 in green and 0.054 and
-0.042 in blue (`examples/water/src/island/dive.rs` on `build/waters`). Part S3's share of the picture,
-across winds of 1, 4 and 8 m/s, in each water
-([output](../../../.orchestrate/evidence/WATERS/design-proof/shaft-stations-by-water.txt), after
-[the builder's run](../../../.orchestrate/evidence/WATERS/WP16/replanned-visuals/README.md#s3-visibility-sensitivity)):
+**One production attempt after the diagnostic.** Spend the shaft pass's existing field and visibility
+reads on more depths per ray and fewer neighbouring rays. At the default 1440p station, a 640×360 shaft
+image with 64 intervals costs the same 14.75 million sample positions as WP16's 1280×720 with 16.
+Use the existing depth-aware upsample. Integrate the signed direct-Sun correction over the wet segment
+up to the actual surface or opaque hit, giving each sample its interval length and attenuation. For
+long paths concentrate intervals near the lens where shadow and transmission change fastest. Filter
+the shared field to the projected interval and ray pixel footprint. The coarser image risks losing
+narrow bands and leaking light across the hull. Those are visible failures at the ordinary camera.
+Honour the shaft quality settings, including zero steps.
 
-| Looking up toward the Sun from | Part S3's water | The example's, green | Stays in WP16.7 |
-|---|---|---|---|
-| 3 m under the lake, Sun 60° up | 12.7% to 18.8% | 6.2% to 7.9% | No: WP26 |
-| 1 m under the sea, Sun 15° up | 5.1% to 8.0% | 2.4% to 3.8% | No: WP26 |
-| 3 m under the sea, Sun 60° up | 7.8% to 10.0% | 4.1% to 5.2% | Yes |
-| 10 m under the sea, Sun 60° up | 18.7% to 25.6% | 13.6% to 18.1% | Yes |
-| 3 m under the sea, Sun 15° up | 3.0% to 8.2% | 1.7% to 4.9% | Yes |
-| 10 m under the sea, Sun 15° up | 3.9% to 8.1% | 4.4% to 8.1% | Yes |
-| 1 m under the lake, Sun 15° up | 11.9% to 20.0% | 3.9% to 6.1% | Yes |
-
-How much the scattered beam varies from ray to ray hardly moves between the two waters. What moves is how
-much of the bright surface the water hides behind the beams: 98% in part S3's lake from 3 m and 44% in
-the example's. So in clear water the beams are there and the surface outshines them. The share is a lead
-and not a cause. It is a 1D synthetic section that measures no picture, and it does not tell the two
-parked stations from those that stay: by it the sea from 3 m at noon is weaker than the parked lake, and
-its frames show rays. If a review fails a station that stays on this cue, a planner moves it here.
-
-**The study comes first (WP26.1).** Before anything is changed, the builder records:
-
-- *The cause in the frame.* Three pictures of each station in each wind, at one camera and engine time:
-  the frame as shipped; the frame in part S3's water; and the water's scattered light alone as shipped,
-  shafts included, without the surface seen through it. The first two settle one thing, whether part S3's
-  water brings separate beams back, and where it does the example's water is a cause. They cannot tell
-  the other causes apart, because the frame adds the shafts' light to the light of the surface seen
-  through the water, and a bright surface hides beams the march resolved as surely as it shows none where
-  the march resolved none. The third does that much: separate beams in the scattered light alone and not
-  in the frame make the composition a cause.
-- *The field or the march.* Where the scattered light alone holds no separate beams, the fault is the
-  field's or the march's, and a picture of the field at one depth does not say which. The march sums
-  [the shafts' source](#light-under-water-caustics-shafts-and-the-meter) along each ray from the lens to
-  the surface, across every rung between. The design review of 27 November counted five of the handoff
-  march's sixteen steps reading the rung nearest the lens at these views. Lines that are sharp at the
-  lens's depth can be weak, or lie elsewhere, along the rest of the ray, and a march that sums them truly
-  then shows little. So for each such view the record sets two things side by side, over the whole of
-  that path: what the field supplies along the view's rays, and what the march returns from it. The field
-  is a cause where what it supplies, summed along the rays as the source has it, differs too little from
-  ray to ray to make separate beams. The march is a cause where that sum holds separate beams and the
-  march's output does not. The builder chooses the diagnostic. A sum of the same source at many more
-  steps and at full resolution, on the GPU or the CPU, is one. It is a diagnostic as
-  [the bar](#proof-and-builder-handoff) has it, and nothing holds the shader to it.
-- *The causes named.* Of four: the example's water, the composition, the march and the field. The record
-  names a cause only with the evidence that shows it, and may name more than one.
-- *What shipped games show.* Frames from shallow water looking up toward the Sun in Subnautica and Sea of
-  Thieves, the games WP16's bar names, and in at least two high-end 3D games released from 2022 on: whether
-  separate beams stand, how far the water lets the eye see, and whether the beams move with the surface
-  above them. A still shows whether beams separate. Whether they move is read from a clip or from frames
-  in time order, and where a source is one still the note says it does not show. Four searches on 27 November found no published account of how a shipped game draws shafts
-  in shallow water, so the frames carry the study.
-- *Technical accounts.* The frames say what a player sees. How the light is made comes from technical
-  accounts: a paper, a talk, or an engine's documentation or source, for engines and games from 2020 on.
-  The lead asked for this research before building, so the remedy rests on accounts the builder has read.
-  At least one account read covers shafts under water, at least one the net on a bed and at least one
-  the net on a receiver that is not the bed, and one account may cover more than one. Beside each account read the record says what it establishes: how
-  the technique makes the pattern, how the pattern reaches a receiver's own surface or the water's volume,
-  what it asks of the hardware, and what the remedy takes from it or why it takes nothing. An account
-  whose technique the remedy rejects, for its hardware or anything else, still counts when the record says
-  what it taught. An account found and not read is listed apart, and no part of the remedy rests on it. A
-  technique is a candidate when a current engine or game uses it, and never because code for it is at
-  hand, in Broadsides or anywhere else. Where the record says how a named game draws a cue and no account
-  read documents it, the record marks that as an inference and says what in the frames it rests on. Leads
-  for shafts, which a planner opened on 27 November for what they cover and the builder reads for the
-  study: Unity's HDRP sample for Unity 6, a cave where volumetric fog samples the water system's caustics
-  buffer, which is this design's own mechanism in a current engine
-  ([Unity, 2025](https://unity.com/blog/lighting-and-environments-hdrp-updates-unity-6); the page gives
-  one sentence, and the sample itself is where to look for the how); and Ray Tracing Gems, chapter 14, on volumetric
-  water caustics traced with DXR
-  ([2019](https://rd.springer.com/content/pdf/10.1007/978-1-4842-4427-2_14.pdf)), which is older than the
-  rule allows a candidate, is not portable and shows the look.
-- *The remedy*, for the beams, the two nets and the keel's dark water together, saying where one change
-  serves more than one cue, the account read
-  that each change draws on or that it draws on none, the candidates not chosen and why, and whether it
-  alters a body's water.
-
-**What a remedy may change.** The example's water, which is the example's own and tuned by eye. How the
-march reads the field: its phase function, the contrast and blur of what the shafts read, its steps and
-its resolution. How the composition sets the beams against the surface seen through the water. The field's
-grid. Each of these can reach past the shafts. A body's water is its whole picture under water. The field
-is the net on every receiver. The march and the composition draw the water in front of a receiver as well
-as the water under the surface, wherever the two views run the same code. So bound 6 has the receivers
-judged again.
-Under [the owner's bar](#proof-and-builder-handoff), plausible before accurate, a beam may stand out
-more than the model's light gives it. The glow from 1 m under a high Sun is the cue there and stays.
-WP16's six looks changed the blur, the phase, the jitter and the aim, and are not repeated.
+For the bands the sea's ceiling masks, use one composition weight for the signed, wave-modulated
+part of direct single scattering across both waters and all views. Apply it to the visibility deficit,
+limited by the direct sunlight available to remove. Keep diffuse light, object transmission, the
+closed-form even term and the example's water coefficients. This gives a calm unobstructed ray its
+existing light. Monzon et al. separate spatially varying single scattering from smooth multiple
+scattering and integrate the former at reduced spatial resolution. Here the integrals fit in the
+existing shaft image, with one portable compute dispatch, no persistent volume, history or CPU readback.
+The allocation above is a design estimate. Their device timings cannot establish Thrum's cost.
+[Monzon et al., *Real-Time Underwater Spectral Rendering*, §§4–5 (2024)](https://onlinelibrary.wiley.com/doi/full/10.1111/cgf.15009).
 
 ### Dark water beside the keel
 
-**What is known.** The march takes the hull's shadow out of the water
-([the marched part is signed](#light-under-water-caustics-shafts-and-the-meter)), and WP16.14 tests that
-the dark water lies over the bed's own shadow. With the craft drawn in both arms and its shadow cast in
-one, the frames differ: the glow near the Sun is weaker with the shadow, and the rest of the picture a
-little ([the pair](../../../.orchestrate/evidence/WATERS/WP16/resume/keel/README.md)). The eye still finds
-no darker water next to lit water. At `da0e65a1d` the moored craft's keel is 1.37 m below the mean water,
-its body's origin 0.52 m down and the keel 0.85 m under that, so the example's pose marked for the keel,
-at 0.82 m, is above it. From 1.37 m in the lake at noon and with the Sun 15° up, and in the sea at noon,
-every edge the eye reads follows the hull or the surface, and the open water darkens by degrees
-([the views](../../../.orchestrate/evidence/WATERS/WP16/continuation/README.md#wp167-adjacent-shadowed-and-lit-water)).
-WP16.7 no longer asks it. A fresh capture of these views in Chrome stalled the host while frames were
-exported and wrote no receipt, so WP26.4's builder checks that route first.
-
-Four leads, none of them a cause until WP26.9's evidence shows it:
-
-- *Where the shadow lies.* A blocker shadows the water where its light enters, by its waterline's shape.
-  At noon the refracted Sun is 22° from the vertical and the shadowed water hangs under the hull. With
-  the Sun 15° up it leans 46° away from the Sun. A view up past the hull toward the Sun looks along the
-  lit side.
-- *The example's water.* The shadowed water is darker by what the beam would have scattered on the path
-  through it, `J_s p(γ) D` over a stretch no longer than the hull is wide. The example's water scatters
-  a fraction of what part S3's does ([the figures](#beams-in-shallow-water-wp26)), as with the beams.
-- *The composition.* The frame adds the water's scattered light to what is seen through it. Toward the
-  Sun that is the bright surface, which hides a small loss in front of it.
-- *The march.* It runs at a reduced resolution with a jittered offset and one tap of the Sun's
-  visibility for each step, so a shadow's edge in the water is soft and may be softer than the eye finds.
-
-**The study (WP26.9), in the same record.** Before anything is changed, the builder records:
-
-- *The cause in the frame.* Five pictures of each of the three views, from one camera at one engine
-  time: the frame as shipped; the same with the craft drawn and casting no shadow; where those two
-  differ and by how much; the water's scattered light alone, shafts included, without what is seen
-  through it; and the frame in part S3's water. The example's water is a cause where darker water stands
-  next to lit water in part S3's water and not as shipped. The composition is a cause where it stands in
-  the scattered light alone and not in the frame. Where the scattered light alone holds no darker water
-  next to lit water that the eye finds, the loss is the shadow's in the scattered light, and the five
-  pictures cannot say why.
-- *What the difference does not show.* The difference of the two frames holds the frame's pixels only,
-  so it cannot place the shadowed water outside the frame. And a pixel of open water that changes with
-  the shadow, with no edge the eye finds, is what a march that sums truly returns from a short stretch
-  of shadow in clear water: the handoff's march weighs each step's loss by the step's length and the
-  water's scattering (`crates/thrum-water/src/caustics/shafts.wgsl` at `da0e65a1d`), and the caster pair
-  shows a change near the Sun without showing shadowed water beside lit. So the difference says which
-  pixels the shadow changes, and no cause is named from it.
-- *Inside the shadow's loss.* It stays open among three: the view, whose open water may give the eye
-  nothing to compare; the march, which may lose a difference the shadow makes; and the shadow's own
-  light, which over a short stretch of clear water may be too little to see however finely it is summed.
-  What there is to compare is how far each line of sight passes through shadowed water, because the
-  march sums the shadow's loss along that distance. Darker water can stand next to lighter wherever
-  neighbouring lines pass through shadowed water for different distances, whether or not either line is
-  clear of it. A lens just inside the shadow's edge has every line start in shadow, and one line leaves
-  it within centimetres where its neighbour stays in it for most of a metre: the design review of
-  28 November worked that case at 0.077 m and 0.725 m, found the handoff's sixteen steps over 32 m miss
-  both, and found a continuous sum tells them apart. So a view is not at fault because all its lines
-  cross some shadow.
-  The record says which of the three it is, or rules a candidate remedy out on one, only with further
-  evidence for that view, from the same camera at the same engine time. There are two kinds, and each
-  claim takes the evidence that shows it and no more:
-  - *The shadow's place:* which of the frame's lines of sight through open water pass through the water
-    the hull shadows, and for how far.
-  - *The finer sum:* what the shadow takes from the scattered light along those lines of sight, summed
-    from the source and the Sun's visibility the march reads, at many more steps and at the frame's full
-    resolution, beside what the march returns.
-
-  The view is a cause where the shadow's place shows that no line of sight through the frame's open
-  water passes through shadowed water for a different distance from the lines next to it, as when the
-  shadowed water lies wholly outside the frame's open water. That diagnosis, and a remedy ruled out on
-  it, rests on the shadow's place alone: there is nothing for a finer sum to sum, and none is asked. The
-  march and the shadow's own light each take both kinds. The march is a cause where the shadow's place
-  shows neighbouring lines that pass through shadowed water for different distances, the finer sum holds
-  darker water next to lighter water there that the eye finds, and the march's output does not. The
-  shadow's own light is a cause where the shadow's place shows such lines and the finer sum holds no
-  darker water next to lighter water there that the eye finds. The builder chooses both diagnostics, as
-  [the bar](#proof-and-builder-handoff) has a diagnostic. Evidence that shows none of the three, and a
-  record without that evidence, leave the cause open: a remedy may answer any of the three, and no
-  candidate is ruled out on it. Whether the remedy works is WP26.2's to judge, in the ordinary view.
-- *What shipped games show.* Frames from under water beside or beneath a hull or another floating object
-  in sunlight, in Subnautica and Sea of Thieves and in at least two high-end 3D games released from 2022
-  on: whether the water in its shadow is darker than the lit water next to it, whether an edge or beams
-  mark the shadow off, and how far the water lets the eye see.
-- *Technical accounts.* The account read on shafts under water serves here, since a shadow in the water
-  is the shafts' own light with a blocker in it. No further account is asked.
-
-**What a remedy for it may change.** What a remedy for [the beams](#beams-in-shallow-water-wp26) may: the
-example's water, how the march reads the Sun's visibility and at what resolution, and how the composition
-sets the water's light against what is seen through it. The views are the builder's to frame at the
-keel's depth, with the shadowed water and the open water next to it both in the frame. Under the owner's
-bar the shadowed water may be darker than the model's light makes it. It stays the Sun's own shadow
-(bound 2): read where the refracted ray leaves the water, signed, and where the bed's shadow says it is.
-Darkness drawn round the hull by its distance or its place on the screen is not a remedy.
+The caster/no-caster pair and signed sums show lost light on and near the silhouette. They leave the
+cause of the weak contrast in adjacent open water unresolved. Use the baseline shadow-length view to
+frame the ordinary camera at keel depth (1.37 m), across the refracted hull shadow with open water on
+both sides of its boundary. The same signed integral above accounts for missing direct light there.
+A soft transition is enough when a swimmer can pick out the darker water beside lit water at 1×.
+A dark hull face, bed shadow or difference image alone cannot demonstrate it.
+[Matched keel arms](../../../.orchestrate/evidence/WATERS/WP26/baseline/metal-keel-0.jpg).
 
 ### The bounds every remedy keeps
 
@@ -3427,61 +3093,29 @@ Darkness drawn round the hull by its distance or its place on the screen is not 
    knob the remedy adds has a declared invalidation. A history the remedy keeps is declared with its
    invalidation and honours the frame's reset flag.
 5. *Both targets.* The remedy is the portable path's, and draws in Chrome what it draws on Metal.
-6. *What WP16 passed stays passed.* Its tests, WP16.7's list at its own views, and WP16.6's list at all its
-   views, on Metal and at noon in Chrome, whatever the remedy changed. A remedy for the net reaches the
-   field, the receivers' read of it or the water drawn in front of a receiver, and each is the bed's too. A remedy for the beams can reach
-   the receivers by the field, or by what the frame draws between a receiver and a lens under water,
-   because the view up to the surface and the view of a receiver share code. At WP16's handoff both pass
-   their light through one function for the water's path and add the shafts from another (`water_path` and
-   the calls to `shaft_scattering` in `crates/thrum-water/src/underwater.wgsl` at `37bd113a3`). A remedy
-   that dims what is seen through the water, so that beams show against the surface, would in that shared
-   function dim the net on a sunlit bed too, with the field and the water untouched. The eye judges the
-   net, because the receivers' test counts brighter and darker pixels: broad moving patches pass it that
-   are not the fine net of lines WP16.6 asks of the bed in the shallows, and so does a net dimmed or veiled
-   until it is hard to see. So WP26.7 asks by name that the shallows' net is still of fine joined lines,
-   and that the deeper beds' net is plain to see from both of WP16.6's depths, and WP26.4 asks both at
-   noon in Chrome, the pond and the beach's shallows seen from above among them. A body whose water the remedy
-   changed is judged again by WP16.8's descent as well, to 20 m in the sea and to the lake's bed, and the
-   work package's diff from the revision it started at says whether it did.
-
-A remedy that cannot keep a bound, or a study that finds the named games draw no separate beams from such
-views, no joined net on a hull or an object near the surface or on a bed at these depths, or no darker
-water in a hull's shadow, ends `BLOCKED` with the record, and a planner decides. After the study, three looks that fail the same cue end `BLOCKED` as
-[the handoff](#proof-and-builder-handoff) says.
+6. *What WP16 passed stays passed.* WP16.6 owns the receiver controls and WP16.7 owns the existing
+   shaft stations and calm/high-Sun controls. Check them on Metal and at noon in Chrome. If a body's
+   water changes, WP16.8's descent applies to it. Keep caustic-only open water independent of the shaft
+   path as in bound 4.
 
 ### Proof for WP26
 
-WP26.1, WP26.6, WP26.8 and WP26.9 hold the study, one record written before anything is changed: WP26.1
-the beams' part, the technical accounts read and the remedy for all four cues; WP26.6 the part of the net
-on the hull and the float and WP26.8 that of the net on the deeper beds, whose pictures place each loss
-between the field and the frame; and WP26.9 the part of the dark water beside the keel. The reviewer
-questions of WP26.6, WP26.8 and WP26.9 ask that their diagnostics are what the record says they are, and
-WP26.1's that the record's note on each account read agrees with the account. WP26.9's applies only
-where the record says the shadow's loss is the view's, the march's or the shadow's own light's, or
-rules a remedy out on one, because its five pictures are the frame with one thing left out. It asks of
-each claim the evidence that claim rests on: of any of the three, how the shadow's place was found; of
-the march or the shadow's own light, also how the finer sum was made. A record that names the view
-alone holds no finer sum and passes on the shadow's place. WP26.2 judges the two stations on Metal, with a calm
-and a sequence under temporal sampling, the water beside the keel at three views, WP16.7's list again,
-and a body whose water the remedy changed by WP16.8's descent. WP26.7 judges the net on the hull's sunlit
-side and the sunk float on Metal, the lake's and the sea's beds from 0.5 m and from 3 m under the
-surface at WP16.6's own stations, and WP16.6's list again at all its views. Its reviewer question reads
-from the diff that the stations stayed and the bed under them came no nearer the surface. WP26.3 runs WP16's tests with the remedy in, and a rippled, sunlit profile with caustics and
-without shafts for bound 4. WP26.4 judges Chrome, at both stations and at WP16.7's noon views, and at
-noon the water beside the keel, the net on the hull, the float and the two beds from both depths, the
-fine net seen from above through the pond and the beach's shallows, and WP16.6's list at all its noon
-views: this is where the lake's separate beams at noon are judged in Chrome, which the
-design review of 27 November asked of WP16.11 and WP16 no longer holds. It adds one view with the Sun 15°
-up, the hull and the float under the lake in a trade wind, because that and the sea at noon are the two
-views on record with no net there.
+The sealed study and original looks explain the choice. WP26.6 adds the diagnostic. WP26.2, .3, .4
+and .7 judge the build proposed for merge. WP26.5 compares it to **WP16** at the same lake and sea
+stations. Look 3's two lake shaft timings were 11.37–13.45 ms against 5.29–5.81 ms, and the sea's were
+10.73–10.77 ms against 4.73–6.34 ms, at 2560×1440 under shared load. That is too little reason to
+pay for a blanket denser march. Compare all shaft work including composition and the whole frame.
+Alongside the 1440p regression record, compare capture-off baseline and candidate at the render workload
+for 67% full-screen output on the M3 Max. Identify the output and internal extents, recipe and machine
+load. Compare the changed passes and assembled frame against the whole 8.33 ms refresh. Repeat a pair
+with overlapping timing spreads before attributing a regression. The field's world-space work persists
+as output scale falls. WP26.5's existing tripwires trigger investigation. The attended
+cadence decision belongs to APPLE-PRESENTATION WP17.
+[Look 3 paired record](../../../.orchestrate/evidence/WATERS/WP26/candidate-3/shallow-beams-cost-direct.json).
 
-WP26.5 takes the paired cost record again, and its comparison is WP16 and not WP15. The scene's own
-check sets the light on beside the light off, and the arm with it off has no shaft pass, so a march that
-doubled would trip nothing there. This record holds each water pass's time from 3 m under the sea and
-the lake at the revision the work package started from, measured before anything is changed, and beside
-it the same pass with the remedy in. A pass, or the shafts' passes taken together, 25% or more over the
-figure at that revision trips a wire, whether or not the whole frame is inside the refresh. A pass the
-remedy adds is marked absent at that revision and counts in the shafts' passes taken together. As
-[everywhere](#cost-account), the wire asks for an investigation and decides nothing. The check carries
-this item alone, as [the project's proof policy](../../../ORCHESTRATE.md) has a tripwire record pass, and
-the module's one reviewer question on cost stays with its close, WP11.
+Screen the single volume candidate first at the two shallow stations and beside the keel, with the
+paired timings. Broaden to the item matrix only if the retained cues read and the work fits the
+cost account. If it loses a retained cue or the paired evidence attributes a sustained cost increase
+incompatible with the refresh target to the remedy, restore the WP16 renderer and return the failed
+item and receipts to the lead. This stop also applies on Chrome or in motion. There is no second volume
+candidate in WP26. Only a build that passes the retained items can close it.
