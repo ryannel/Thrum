@@ -117,8 +117,8 @@ the form's stills and failed its build on two rules no item held, and
 [the design's review](../../../.orchestrate/evidence/CLOUDS/design-review-36.md) asked for four changes. The
 form stands as it passed. [The deck's erosion is the deck's own](#one-density-in-m¹) under either heaped
 form (new WP23.3). [A cluster stands inside its cell](#one-weather-field-in-the-air-frame), its radius and
-its depth (new WP23.4). A change from fair to clear at 60× is inspected across a visible heap spanning two differently timed parts of the volume
-(new WP17.6, [risk 2](#risks)). And [what a game may rely on](#the-weather-volume) says what is drawn at a
+its depth (new WP23.4). A change from fair to clear at 60× is inspected across a visible heap spanning two parts of the volume under the then-staggered schedule
+(original WP17.6, [risk 2](#risks)). And [what a game may rely on](#the-weather-volume) says what is drawn at a
 centre and between centres: a point is drawn clear where the query is clear across the reach of the filters
 that draw it, and the reported map state identifies the map contribution at a texel centre (new WP24.7; WP12.8 written again).
 No interface with another module changed.
@@ -874,8 +874,7 @@ optical depth less the deck's own and is never below zero. The model gives the m
 the same four values; a game's query is unchanged. Every reader draws the deck from the deck's own column at
 every distance and takes the greater of its density and the heaped one at each point, as the model does:
 near the camera the heaped density is made from [the weather volume](#the-weather-volume)'s heaped profile,
-and past it it is the column form's, made from the heaped part between the type's condensation level and
-the heaped cells' own top.
+and past it the [far column form](#far-horizon-trial) distributes the heaped part in height.
 
 **A placed shape is in neither.** The field's column, which a game reads, adds a
 [placed shape's](#placed-volumes) footprint to the weather's, and its base and top may be the shape's. The
@@ -959,33 +958,23 @@ and where cells overlap as in a lone cell's core.
 It holds nothing of the deck, the ground or a placed shape, which keep their own forms. Like the map it lives
 in the air frame, so wind costs nothing.
 
-- **Two keys, and a part a tick.** The first profile's volume is 37.7 million voxels, and the map's bound
-  would have all of them written on every tick of a 60× time-lapse, which no frame holds
-  ([the cost account](#cost-account)). So a voxel holds the profile at two states, its **keys**, and the
-  volume is filled a part a tick. A level is cut into parts fixed in the air frame, each a set of whole
-  columns of the level, so a column has one pair of keys and one weight. Each key of each part
-  has a **key tick**: the committed tick of the weather state it was written from. The effect keeps that
-  tick with the state's weather time and parameters, which are all a heaped profile takes from a state,
-  because travel is the air frame's. A part's **turn** comes once in every **key interval** `K`, a count
-  of ticks that is a profile constant (30 in the first profile, half a second of play), at the part's own
-  place in the interval. Its turn replaces its older key with the model at the committed tick. A fill's
-  work is the same on every tick at every time scale.
-- **One shown tick.** The volume shows the weather of one tick, the **shown tick** `S = max(C − K, R)`: the
-  committed tick `C` less the key interval, and never before `R`, the tick of the last reset. A reader
-  blends the densities it makes from a part's two keys by where `S` lies between their key ticks `a ≤ b`,
-  with a weight of `(S − a) / (b − a)` toward the newer. Where `S` is at or before `a`, or the two ticks are one, it takes
-  the older key whole. The weight is made from the ticks the keys hold, and never from a count of ticks
-  since a write. In steady running a part's keys are `K` apart and its next turn comes as `S` reaches the
-  newer, so nothing steps when a part is written. Every part shows the weather of the same tick: the
-  model's at a key, and between two keys a straight line between the model's densities at two of its own
-  states. That
-  weather is **one key interval of ticks late**: half a second of weather at 1× and 30 seconds at 60×. The
-  weight advances on the tick and never within one, as
-  [evolution](#time-drift-at-the-displays-time-evolution-on-the-tick) does.
+- **One published pair for the whole volume (WP17).** Every part on both levels reads the same two
+  committed weather snapshots, `A` and `B`, with one weight. An interval's writes use a third,
+  unpublished key. Freeze its tick, weather time and parameters when taking the snapshot. Fill it in
+  parts from that snapshot, including the aprons. Publish the new pair `B, next` together on submission
+  only after the whole key is complete and the previous blend has reached `B`. The shared endpoint
+  makes the handover continuous. Filling a neighbour early or abandoning a recording changes nothing
+  a reader sees. The public point query continues to answer at the committed state.
+- **One shown tick.** Keep the existing presentation delay `K` (30 committed ticks in the first profile)
+  and shown tick `S = max(C − K, R)`, where `C` is the committed tick and `R` the last reset.
+  Spread each fill over half the delay. For example, on regular ticks after a reset at 0, freeze tick 15,
+  finish filling it by 30, then show 0 through 15 while filling tick 30. At 45 rotate to 15 and 30.
+  The weight toward `B` is `(S − A)/(B − A)` clamped to [0,1], or zero for identical keys.
+  Writes can still be staggered. Their order has no part in the interpolation.
 - **A reader filters the profile, makes a density from each key, and blends the two densities.** In that
   order. At its sample it takes each key's heaped profile through the volume's filter in space. From each
   it makes that key's density by [the one function](#one-density-in-m¹), with the threshold of the noise
-  at the sample, which is read once. Then it blends the two densities by the part's weight. The filter
+  at the sample, which is read once. Then it blends the two densities by the common weight. The filter
   works on the profile because a profile is close to linear in distance, which a linear filter keeps,
   where the curve's steep rise from a surface is what it would flatten: midway between a voxel's centre on
   a surface and the next, 50 m inside it, the model's uneroded density is 0.225 of the type's, which the
@@ -999,96 +988,34 @@ in the air frame, so wind costs nothing.
   a 0.6 power of the blended profile makes it 0.66: 32% over the blend of the two keys' optical depths, at
   voxel centres, with nothing eroded and no deck ([part XXIV](#check-that-it-can-work)). The order costs
   the function's arithmetic twice a sample and no read more.
-- **A part keeps an apron, and no filter reaches into another part.** Two parts that meet hold different
-  key ticks. A filter that took a voxel from each would mix two states in one key, and would lay its own
-  part's weight on a neighbour's newer key that the shown tick has not reached: the neighbour's write
-  would show a key interval early, for one tick, in a strip a voxel wide along the face. So each part
-  holds an **apron**: every voxel of its neighbours that the filter reaches from a point inside the part,
-  which is one ring of columns round its footprint. An apron voxel holds what any voxel holds, the model's
-  heaped profile at its own centre, in both keys, at the key ticks of the part that keeps it and never at
-  those of the part it lies in. It is written whenever its keeper is: on the keeper's turn, on a reset and
-  as it enters the level's reach. A point belongs to the part whose voxel it lies in. A reader there takes
-  each key through the filter from that part's voxels and apron alone, and blends by that part's weight.
-  So at every point of the volume, a face between two parts included, each key's filtered profile is of
-  one state, the density is a straight line between that part's two keys' densities, and a part's write
-  changes nothing that a point of another part reads.
-
-  With `K` at 30, take two voxels side by side in a full core, one each side of a face, where the model
-  clears both between ticks 31 and 45. The left part's turns fall at ticks 1, 31 and 61, and the right's
-  at 30 and 60. At committed tick 60 `S` is 30. The left part holds ticks 1 and 31, both full, at a
-  weight of 29/30. The right part, written on this tick, holds 30 and 60, full and clear, at a weight
-  of 0. Both centres show the full core. At a point in the left part with 0.51 of the filter on its own
-  voxel, a filter that took the right voxel from the right part's keys reads profiles of 1 and 0.51 and,
-  at the left part's weight, 0.68 of the core's density, or 0.38 under a threshold of 0.4. It read the
-  full core on the tick before and reads it again on the tick after. From the left part's apron the right
-  voxel is full at ticks 1 and 31, and the point reads the full core on all three ticks
-  ([part XXV](#check-that-it-can-work)).
-
-  What the rule gives up is a filter across a face while the weather changes. In still weather every key
-  of every part holds one state, an apron voxel holds what its own part holds for it, and the density is
-  continuous across a face, as if the filter crossed it. Through a change two parts draw two lines, as
-  the voxel centres on either side of their face already do, and the density steps at the face by the
-  difference between them, where a filter would spread that step over one voxel. In the case above the
-  step is 1/30 of the core's density from tick 61. [Risk 2](#risks) gives its largest, WP17.6 judges
-  whether it shows in the game, and the risk says what to do if it does.
-
-  A level has no apron at its own outer edge, because a reader leaves a level before its filter would pass
-  that edge. Two levels are different parts. Where a reader passes from one level to the next it makes
-  each level's density by this rule, and a band between them blends the two densities with a weight that
-  is one number up the column, as the band between the volume and the column form does. How an apron is
-  stored and addressed is the builder's. It costs a sample no read: a reader already finds its part for
-  the weight, and reads that part's two keys. It costs the ring's share of the footprint, to hold and to fill:
-  about 6% round a footprint 64 columns square, and 13% round one 32 columns square or a slab 16 wide.
-- **A reset.** On a cut, a weather seek, a backward tick, a new timeline, a replaced device and the first
-  frame, the states the keys held are gone or no longer lead to the committed one. Both keys of every part
-  are written at the committed tick in that frame, and `R` is that tick. The volume then shows the
-  committed weather with no lag and holds it for one key interval, drifting with the wind, while each part
-  takes its first turn. Through that interval `S` is `R`, at or before both keys of every part, so a part
-  whose turn has come shows no more of its new key than a part whose turn has not. From `R + K` every part
-  moves on from `R`'s weather together. A weight counted from a part's last write would not hold it: with
-  `K` at 30, a reset at tick 0 and parts first due at ticks 5 and 25, at tick 20 the first part would show
-  half the change from tick 0 to tick 5 and the second none ([part XXII](#check-that-it-can-work)).
-- **Ticks that arrive together.** A frame can receive several committed ticks at once, after a slow frame
-  or a hitch, and `EFFECT-GRAPH` gives the effect the count, the ticks it dropped included. The effect
-  holds the state of the last of them alone. So every part whose turn falls in the ticks that frame
-  crossed is written in that frame from the committed state, and its key tick is the committed tick. `S`
-  is then never past a part's newer key. Where a late write leaves `S` before the older key, the older key
-  shows whole until `S` reaches it, a wait of fewer ticks than the frame crossed. After a hitch of a key
-  interval or more every part is due: each takes one new key in that frame, and none is reset.
-- **What stays exact.** Each key holds the model at its key tick's state, at every voxel of its part and
-  of its part's apron. A voxel that enters a level's reach as the camera moves through the air is written
-  in both keys in that tick, each from its own key's state, which the effect kept, in its own part and in
-  each apron that keeps it.
-- **How far a cloud moves between keys.** In 30 seconds of weather an envelope moves by up to 0.13 of its
-  range, the steepest of a 12-minute life. In the valley's fair sky the cell at site (−1, 6) of seed 39
-  has a 755 s life and an authored depth of 3.74 km, and rises 465 m in its steepest 30 seconds: more than
-  the 300 m fade length. So at 60× the two keys' surfaces of a fast cloud can stand further apart than a
-  profile fades, and their blend then has a thin outer zone ahead of a dense one, where two keys less than
-  a fade length apart blend to one surface between them. Nothing here shows that a rising edge at 60×
-  stays single. WP17.4 judges it in the game, and a shorter key interval is the fix, at the cost WP24.5
-  records and WP25 holds.
+- **Filtering at a face.** Keep each part's one-voxel apron for spatial filtering. At a common key an
+  apron and the neighbour it copies evaluate the same air-frame centre at the same snapshot. Both
+  sides therefore reconstruct the same limiting density at their face. In a level handover band,
+  blend the two reconstructed densities with a weight constant up the column.
+- **Reset, travel and missed ticks.** On the first frame, cut, seek, backward tick, new timeline or
+  replaced device, discard pending work and seed the published pair together at the reset tick.
+  As the window wraps, fill entering voxels and aprons at the two published states and at the pending
+  state wherever that key was already filled. A key must cover the current window before publication.
+  When ticks arrive together, use the actual received snapshots and their ticks. Catch up due parts
+  from the retained snapshot. If a hitch carries the shown tick beyond it, complete the bracketing
+  pair using the last retained and newly received states before drawing. This may cost a whole fill
+  on recovery. Never stamp a missed tick onto the current weather. A retry sees only submitted keys.
+- **Regression coverage.** In the existing small volume and Chrome state tests, replace WP24's
+  stagger-specific expectations with a partially filled key kept out of both readers, then a complete
+  rotation at a shared endpoint. Compare both sides of a face with the model at the reported keys
+  and weight through a ramp, an entering strip, batched ticks and device recovery. Retain the
+  spatial filter, density-after-filter, column-bound and shade-only controls.
+- **How far a cloud moves between keys.** At 60× the old 30-tick spacing could separate the two
+  surfaces of a rising cloud by 465 m against a 300 m fade length. The shared pair halves the regular
+  spacing. WP17.8 inspects the rendered edges as the cloud rises and subsides.
 - **Who reads it.** The one density function, and so every consumer: the view march and its local light
   samples, the Sun's path, the sky overlay and the medium coefficients. Inside the volume a heaped cell's
   profile is the volume's, read through its filter at every point of its reach, whatever the map's column
   says there ([stepping across empty air](#the-weather-map)).
-- **The column form keeps the column's optical depth.** Past the volume's outermost level a heaped cell is
-  drawn in its **column form**: [the heaped part](#the-weather-map) of the procedural column's optical
-  depth, spread between the type's condensation level and the heaped cells' own top by the type's vertical
-  profile, and scaled so that its uneroded integral up the column is that heaped part,
-  `σ(h) = τ / (top − base) · v(h) / v̄` with `v̄` the profile's mean. That is how a
-  [placed cell's](#placed-volumes) column form is made from its footprint, and a placed shape's column is
-  no part of this one. Coverage times the vertical
-  profile over the column's height is not this form. Through the centre of a 300 m puff that overhangs
-  clear air 900 m over the base, the column's optical depth is 12 at 0.04 m⁻¹, and coverage times the fair
-  type's profile over the 1,200 m between base and top would draw 30.72
-  ([part XXI](#check-that-it-can-work)).
-- **What the column form gives up** is where in the column the cloud lies. It draws the heap from the shared
-  base to its top at the column's mean density, so a level sightline under an overhang meets cloud where
-  the cluster has clear air, and one through the puff meets less than the puff's. A slanting ray through
-  several columns is right on average and wrong in detail, as a placed cell's is. From 25 km a 300 m gap
-  under a puff is about 20 pixels of a 2560×1440 frame at the valley's field of view: a far heap's
-  underside draws as a face down to the base. WP17.3's crops at 25 and 40 km judge it, and
-  [risk 2](#risks) gives the fixes.
+- **The far column form.** WP24 spreads the heaped optical depth from the condensation level to the
+  highest puff with the type's vertical profile. Its integral is right, but under an elevated puff it
+  fills clear air down to the base. WP17 compares that baseline with the [far horizon trial](#far-horizon-trial).
+  Both reconstructions supply the same quantities to the band and its consumers.
 - **The band between them.** The density a reader makes from the volume's profile and the column form's
   density are two forms of one condensate, blended across a band inside the volume's edge with weights that
   sum to one. The blend is of the two densities, as the two keys' is, and never of the profile with
@@ -1096,10 +1023,9 @@ in the air frame, so wind costs nothing.
   a function of the column alone, the same at every height.
 - **The states the drawn sky holds.** A query answers for the committed state. No GPU product holds
   that state for long. A part of the map holds the state it was last written from, `M`, which
-  [its age](#the-weather-map) bounds. A part of the volume holds its two keys' states, `A` and `B`, with
-  the part's weight `w` between them. Each contributing map texel supplies the deck and far heaped part at its own
-  `M`. A placed shape is drawn by [its own reader](#placed-volumes). Inside the volume the heaped
-  profile comes from the containing part's `A` and `B`, including at a face. The map has no apron: where
+  [its age](#the-weather-map) bounds. The whole volume shows states `A` and `B` with common weight `w`.
+  Each contributing map texel supplies the deck and far heaped part at its own `M`. A placed shape is drawn by [its own reader](#placed-volumes). Inside the volume the heaped
+  profile comes from the published pair, including at a face. The map has no apron: where
   the texels its filter reads lie in two parts of the map, each is drawn at its own part's state, and the
   two states are within the map's age bound of each other. They are joined as the model
   joins them: the deck's density and the heaped one by the greater at each point, whichever form or blend
@@ -1117,14 +1043,14 @@ in the air frame, so wind costs nothing.
     centre and clear air at the next. At 400 m toward the clear centre the query is clear, but the
     column form draws three quarters of the first centre's heaped part (WP24.7).
   - Inside the volume, each key holds the model's heaped profile at its voxel centres, including the
-    apron at the owning part's key tick. At each height the reader filters those profiles in space,
-    makes an uneroded density for each key, then blends the densities by the part's weight. Integrating
+    apron at the same published tick. At each height the reader filters those profiles in space,
+    makes an uneroded density for each key, then blends the densities by the common weight. Integrating
     that density gives the heaped bound there. At 15 km a 150 m radius heap midway between four map
     centres spaced 320 m apart lies 226 m from each centre. All four columns are clear, yet a voxel
     on the 100 m grid samples the heap. The view and the Sun path both draw from that voxel (WP24.6 case 3).
   - Across a transition band the heaped contribution is the band's blend of the two reconstructions.
     At the outer edge these are the volume and the map. Between volume levels each level supplies
-    its own voxels, keys and weight. The band weight is constant up the column.
+    its own voxels at the common keys and weight. The band weight is constant up the column.
 
   For the whole column take the greater of the reconstructed deck and heaped densities at each height,
   integrate, and add the placed contribution. Inside the volume, form that uneroded sum separately for
@@ -1142,8 +1068,8 @@ in the air frame, so wind costs nothing.
   keys of every volume part do so within two key intervals, a second of play on the first profile.
   Under the game's 5 s response at 60×, a change from fair to clear takes coverage through 0.50, 0.30,
   0.10 and 0 on four ticks. On the third the query is clear over a mature puff and so is the map,
-  while both of its part's keys still hold the puff whole, and the view and the Sun's path draw it and its shade. The part's next turn, within `K` ticks,
-  writes a clear key, the puff thins as `S` moves to that key, and it is gone when both keys are clear.
+  while both published keys can still hold the puff. The view and the Sun path draw it and its shade.
+  The heap thins as the shared blend advances to a clear key.
   At a map centre a change from fair to overcast draws the new deck from `M` under the old puff from `A` and `B`.
   The column is bounded by the weighted blend of `τ(M, A)` and `τ(M, B)`,
   which is at most the deck's column and the puff's together
@@ -1176,15 +1102,14 @@ in the air frame, so wind costs nothing.
 - **Its size.** Its reach, its voxels and its key interval are profile constants, and none is a
   [knob](#recipes-limits-and-knobs). The first profile starts
   from 50 m voxels to about 12 km and 100 m voxels to about 25 km, over the heaped type's depth: about
-  72 MiB at one byte a key, and no more than 82 with the parts' aprons. The first profile keeps its
+  72 MiB for two published keys at one byte per voxel per key, before aprons. WP17 adds one staging key. The first profile keeps its
   aprons to 13% of the voxels, which a footprint 32 columns square or a slab 16 wide meets. A byte holds
   the heaped profile in steps of 1/255. The curve is steepest just
   inside an eroded surface, so there half a step is up to 0.07 of the type's extinction under the deepest
   threshold, 0.85, and 0.03 under one of 0.4. A test that compares eroded densities at voxel centres
   states a tolerance that allows for it, or takes its centres clear of an eroded surface.
   At 12 km a 50 m voxel is 7 pixels of a 2560×1440 frame, and a profile changes over a fade length of 300 m,
-  so the filter draws the cluster and the noise draws everything finer. Past 25 km a heap is a few layer
-  texels wide, which the column form holds.
+  so the filter draws the cluster and the noise draws everything finer.
 - **What fills it.** Compute passes in `simulate` evaluate the model's rule at the voxel centres of the
   parts whose turn it is, their aprons included. Whether a pass makes a cell's puffs from the hash or reads a list the model made
   for each live cell, and how it passes over a part no live cell stands in, are the builder's choice. The
@@ -1193,6 +1118,65 @@ in the air frame, so wind costs nothing.
 
 The map still holds every column to the horizon. It is what a game's query is checked against, it steps a ray
 across the air its own texels call empty, and it draws the deck and the column form.
+
+### Far horizon trial
+
+The fixed 40 m away view still showed repeated box faces after local light was removed and after
+the volume handover widened. Removing only the column-form extinction cleared the boxes and left
+rounded heaps inside the volume. That isolates the far contribution. The near shelf, repeated narrow
+towers and pale 10° cores still need their own inspections.
+[Matched native crop and isolation](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
+
+For the distant sky in *Forspoken*, Luminous marched weather maps and noise while using a voxel grid
+near the player. Guerrilla describes reconstructing distant cloudscapes from compressed 2D fields
+in *Horizon Forbidden West*. Both put broad form in the sampled weather field. Thrum can retain
+vertical information in its existing map fill because it already integrates the puff chords at each
+texel. The choice below is Thrum's. [Luminous, Volumetric Cloud](https://media.gdcvault.com/GDC%2B2022/Speaker%2BSlides/New_Graphics_Features_Matsuda_Keiji.pdf) ·
+[Guerrilla, Nubis³, pp. 9–12](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf).
+
+**Carry a small vertical profile of heaped optical depth in each contributing map texel.** Divide
+the height between the condensation level and that texel's heaped top into eight intervals. During
+the existing chord sweep accumulate the heaped excess over the deck by height. Keep its cumulative
+fraction at the seven interior boundaries. The endpoints are zero and one for a cloudy column.
+Use a monotone cubic reconstruction of cumulative depth with continuous slope, zero slope
+at the outer edges and across empty intervals. The slope in metres gives uneroded extinction and
+the value gives optical depth below the sample. Their scale is the existing heaped part of the
+column. Thus a resolved gap stays clear, a chord thinner than an interval retains its optical depth,
+and an entirely clear texel contributes zero. Narrow gaps within one interval can be lost.
+
+At a world height evaluate the local segment of each contributing texel, then use the existing
+horizontal filter and level weights on those densities and partial depths. Their vertical integral
+is the filter's blend of the original heaped parts. The volume handover still blends density with
+one weight for the column. Preserve deck composition, the placed contribution, existing erosion and
+the committed query. The view trace, Sun path (including shade alone), overlay and medium coefficients
+all use the common reconstruction. Check an elevated puff over clear air with room for an empty
+interval, its neighbour with a clear column, and their blend. Compare uneroded vertical integrals
+with the existing model-derived targets and verify that a horizontal ray under that puff stays clear
+in the trace and in the coarse density used for sunlight. Removing far extinction would fail the
+integral and the ray through the puff.
+
+There is one chord sweep per refreshed map texel and only the neighbouring cumulative values for
+the sample's segment are needed per read. Seven 16-bit fractions per texel would add 3.5 MiB before packing
+across four 256² levels. Measure actual storage, map fill, trace and Sun-path costs on the portable
+and Apple paths as applicable. The builder's loaded 1440p Metal record measured 52.2 ms for the map
+and 50.9 ms for the trace in the default arm. Another chord sweep per height interval has no budget
+in that record. [Puff first-frame costs](../../../.orchestrate/evidence/CLOUDS/WP17/puffs/first-frame.md).
+
+**One attempt.** Compare the baseline and this reconstruction with common keys in both arms. Use the
+existing fixed Metal and Chrome views and the shipped-preset range crops. Record a matched capture-off
+comparison on the release Apple recipe, in WP25's ordinary 1920×1080 window on the 120 Hz Mac.
+Use 67% render scale on both axes and hold fair preset, wind, camera, upscaler and quality knobs
+fixed. Record actual extent, load, whole-frame and affected pass times, work and bytes. Use this
+comparison to screen the candidate for the 8.33 ms frame budget. WP25 owns the quiet presented-cadence verdict. WP17.5 is the separate 1440p first-frame record.
+
+Keep the trial only if the shared-field probes hold, distant banks have varied heights and outlines
+without repeated square faces or stacked bands in ordinary views, and the measured cost supports
+running at the target. The references diagnose shape. If the trial misses any of these, or cost at
+that scale cannot support adoption, retain the baseline far column with its optical depth, save the
+comparison and assign the remaining distant-form cue to the later WP26 spike. This is a valid WP17
+disposition on either target. Only that diagnosed far cue is deferred in subsequent inspections.
+Near and middle form, handover continuity, low-Sun relief, preset identity and motion keep their own
+criteria. Report the retained renderer to WP25 under its existing wind-series protocol.
 
 ### The Sun's path: one optical-depth product
 
@@ -1851,7 +1835,7 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
   what a server reads. So the GPU's weather map and ground condensate are tested against the query, at a
   tolerance the test states: cloud and mist agree with the model at the sampled locations and states (WP2, WP4.1,
   WP6.2, WP6.9, WP7.6, WP14.2), and [the weather volume](#the-weather-volume)'s voxels hold the model's
-  heaped profile at their centres, each key at its key tick, a part's apron at that part's key ticks, and
+  heaped profile at their centres, each key at its key tick, a part's apron at the same key ticks, and
   its reader shows one shown tick (WP24.1).
   WP24.6 holds the seven places where a column, one state, one part or the uneroded density alone misleads a reader:
   an overhang in its volume form, its column form and their blend; a puff over a shallow deck; a heap that
@@ -1859,8 +1843,7 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
   model's densities at the two keys and to [the column of two states](#the-weather-volume); a directed
   shape under a clear sky, drawn once on both sides of the volume's edge; the eroded density at voxel
   centres in a part-strength cell, where two cells overlap and in a fade; and a point beside the face
-  between two parts on the tick the neighbour is written through a ramp, where a filter across the face
-  shows the write early. WP24.7 holds what is drawn between two centres of a map level wider than a puff:
+  between two parts through a ramp, where WP17 now guards publication of a complete key. WP24.7 holds what is drawn between two centres of a map level wider than a puff:
   the filter's blend beside a heap, where the query at the point is clear, and nothing where every centre
   the filter reads is clear. On the CPU, WP23.3 holds the deck's erosion under the puff form and WP23.4 a
   cluster inside its cell's radius and depth. Presence is not enough. A GPU that draws twice the query's extinction puts mist at
@@ -2075,13 +2058,13 @@ and sequences it changes back for inspection.
 every tick: the volume's fill, and a read of the volume at each density sample inside its reach. WP24.5's
 and WP17.5's records put that cost beside the old one, and they are tripwires. Neither sees the display, and
 a `realtime` inspection judges where frames put the clouds and not whether each refresh got one. So WP25,
-after WP17 has passed the form, takes the wind series once more with no other agent working: the same eleven
+after WP17 has settled the form, takes the wind series once more with no other agent working: the same eleven
 runs, the same launch settings, the same witness and the same rule, by the `hold` command WP19 built and
 proved. It is `"alone": true` and its check holds `gpu.alone`, as WP20's does. A cloud run that does not hold
 ends the sitting `BLOCKED` with the series, as in WP20, and the repair is planned beside other builders. The
 volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
 and draws the same. A longer key interval is smaller at the price of a longer lag, and brings WP17.4's
-sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
+lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
 stills and sequences back for inspection.
 
 The series is under the fair preset. The broken and overcast skies cost more
@@ -2472,8 +2455,8 @@ is a toy. It shows outline and relief, and nothing of the engine's light, map or
   cloud, in motion; the blend of two keys 30 seconds of weather apart, where a fast cloud's two surfaces
   stand further apart than its fade; a preset change at 60× with the near heaps a second behind, and the
   parts of the volume thinning on different ticks through it; cost, and the refresh under it.
-  WP23's stills from the model, WP24's tests and records, WP17's inspections and WP25's wind series take
-  those up, in that order.
+  Those were open when the WP23 model was selected. The [WP17 controls](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md)
+  have since isolated the far-column and part-face failures.
 
 ## The system as it runs
 
@@ -2577,7 +2560,7 @@ there, not here.
 | Weather step | Tick, CPU | One record and at most 16 directed shapes | Microseconds | |
 | Phases | Frame, once a ray; the tables at preparation | One table read and one closed form; a table for each row of the type table, about 4 KiB each at 1,025 entries, with the Sun term's four numbers | None in the march | |
 | Weather map | Half a second of weather, in parts: 2 Hz at 1× | 4 levels × 256², two textures, or three where the deck's own column needs one. A heaped texel integrates its column between the heights the puffs enter and leave it | Under 0.1 ms a frame at 1× under turrets; WP24.5 records it under puffs | 2 ms an update |
-| Weather volume | A part a tick, the whole in one key interval of 30 ticks, at every time scale | 2 levels of 512² columns, 96 and 48 voxels deep, two keys a voxel, one byte a key: 37.7 M voxels, and up to 13% more in the parts' [aprons](#the-weather-volume). A whole fill on each tick, which the map's bound would ask at 60×, cannot fit: at the 1 to 2 ns a texel the map's pass measured (262 k texels a tick at 60× in 0.23 ms a frame, WP2.9's record) it is 40 to 75 ms. A tick writes 1.26 M voxels and their part's apron, up to 1.42 M in all, and the voxels that enter the reach: 49 k in a 40 m/s wind at 60×. A reset (a cut, a seek, a replaced device and the first frame) writes both keys whole, once, as a Sun-path jump refills its product. A frame that receives several ticks writes a part for each, and after a hitch of a key interval one key of every part. A voxel under a live cell measures its distance to that cell's puffs: 94 to 321 a cell, median 187, in part XXIII, about twice part XX's 46 to 136 and the first build's 28 to 214. Any other costs its cells' footprint tests | Unmeasured. About five times the map's texels a tick: 1 to 3 ms on a tick's frame if a voxel costs what a map texel does, less where a part no live cell stands in is passed over, and more as a voxel measures more puffs: a pass that measures every puff of a cell at every voxel under it is the costly way, and a thermal's bound or a list a column is the builder's to add if WP24.5's record asks for it. WP24.5 records the pass and the largest fill in one frame in each of its runs at 1×, 8× and 60×, and WP25 decides whether the sky still holds the refresh | |
+| Weather volume | Spread each shared key's fill across half the presentation delay | Two levels of 512² columns, 96 and 48 voxels deep, 37.7 M voxels plus aprons. Compared with WP24's two keys and 30-tick fill, staging one further byte per voxel costs about 36 MiB before aprons and the 15-tick fill doubles regular write throughput. Entering strips also need all valid key states. Each live voxel evaluates the same puff field. | Record actual allocations, regular fills and the largest fill on recovery. WP17.5 records first-frame cost and WP25 owns cadence. |
 | Noise | Preparation | 128³ and 32³ | None in a frame | |
 | Sun's path | At 1×, near level over 8 frames, mid 32, far 128 | 3 × 256² columns (80 m, 320 m and 1.6 km wide, the last reaching the horizon), 48, 32 and 16 slices of the coarse density, which reads the map, the weather volume and the shape noise, and a placed cell's slab where its volume form has weight: 6.3 M stored slices to fill, about 0.5 M a frame. A stored slice is one or more density reads: part H's accuracy figures took four | 0.1–0.2 ms | 2.2 ms shadow |
 | Ground field and far value | With the Sun's path; the far value each frame | 1024², and a mean over the outermost level's ground slice | Under 0.05 ms | |
@@ -2590,7 +2573,7 @@ there, not here.
 | Ground band of the Sun's path | With the Sun's path | 3 levels × 256² columns × 8 to 12 heights, with one visibility bit a node | As the cloud band, about a quarter of its samples | |
 | Medium coefficients | Frame | One sample for each view-volume cell inside the handover (about 0.7 M of 0.9 to 1.4 M cells): the map, the shape noise, the Sun's path | Unmeasured; Frostbite's write and lighting of a like grid took 2.5 ms on a PlayStation 4. WP14 records it | |
 | Far condensate in the trace | Frame | The same rays, longer where mist lies between the handover and the land; a stop for each pixel of a texel, kept as the ray passes its depth; one lent aerial read for each part of a ray that holds condensate, one for a ray through a cloud and up to tens through thin mist in thick haze; and the texels traced out of turn where no carried stop passes | Unmeasured; WP15 records it beside WP9's, with the rays traced out of turn | |
-| Memory | | Weather 4 MiB, the weather volume about 72 and up to 9 more for its aprons, noise 2, Sun's path 13, ground 2, layer history and trace 25, footprints about 1, library 27 MiB as R8 or 14 as BC4, growth track the same again; the library is held by every scene that declares Shapes, shadow-only included. With Ground: the surface field and datum about 2 MiB, the ground band about 4, the medium coefficients about 8 at 160×90×72, and four stops a texel in the layer and its history where there was one, about 52 | About 128 MiB plus the library, and about 66 more with Ground | 62 MiB plus history |
+| Memory | | Weather 4 MiB, the WP24 weather volume about 72 and up to 9 more for its aprons (WP17 staging and far trial above are additional), noise 2, Sun's path 13, ground 2, layer history and trace 25, footprints about 1, library 27 MiB as R8 or 14 as BC4, growth track the same again; the library is held by every scene that declares Shapes, shadow-only included. With Ground: the surface field and datum about 2 MiB, the ground band about 4, the medium coefficients about 8 at 160×90×72, and four stops a texel in the layer and its history where there was one, about 52 | About 128 MiB plus the library, and about 66 more with Ground | 62 MiB plus history |
 
 **Records and tripwires, never gates** ([brief](../VISION.md), decision 3). `scripts/cloud_cost.py`, created in
 WP2, takes a paired record of one scene at one view, capture off: the scene with clouds and with them absent,
@@ -2695,8 +2678,7 @@ with no largest fill, is turned away too (WP24.5).
    its record, and a still costs seconds. The builder ends `BLOCKED` with `needs_context` and the stills,
    for a planner, in two cases: a cue that stands with every puff inside the bounds and cannot be traced
    to a constant, or curtains, which would mean the form is wrong again. Then WP17's Metal and Chrome
-   stills, where the constants and the light's are the builder's. Three failed looks on one cue go to the
-   log and end `BLOCKED`.
+   stills, where the constants and the light's are the builder's. Apply the [module's stopping rule](#proof-and-builder-handoff).
 
    **Never:** a height a column in place of the cluster, or one dome a cell; a form only the trace has, since
    the query, the map, the weather volume, the Sun's path and the trace read one density, which WP24 holds;
@@ -2707,46 +2689,18 @@ with no largest fill, is turned away too (WP24.5).
    strength applied after the erosion, since a voxel holds one number: fraying is tuned through the
    strength.
 
-   **The fallback**, a planner's decision from the record and not a builder's: every heaped cell near the
+   **The near-form fallback**, a planner's decision from the record and not a builder's: every heaped cell near the
    camera becomes a [placed cell](#placed-volumes) on a slab from a set of forms the engine generates. The
    placed path passed WP6 and WP10. It needs cells that never overlap and about ten times the volume
    instances, and a set of forms repeats.
 
-   **The far levels.** The map level whose texel is wider than a puff holds
-   [a sample of the heaps](#the-weather-map), so a far cloud's heaps are fewer and broader than a near one's,
-   and past [the weather volume](#the-weather-volume) a cloud is its column form, which keeps each column's
-   optical depth and draws an overhang's underside as a face down to the base. If WP17's crops show where
-   either begins, the fixes in order: a wider band between the two forms, or a fade between two map levels
-   across a band at the finer one's edge; then the volume's reach and the levels' texels and sizes, which are
-   profile constants, and which WP24.5's and WP17.5's records and WP25's series then answer for. Never a
-   column form made from coverage in place of the optical depth.
+   **The far levels.** The default, zero local light and wider handover all retained the distant boxes. The
+   [far horizon trial](#far-horizon-trial) owns the remaining attempt and its disposition.
 
-   **The volume's lag.** Heaped cloud near the camera is drawn one key interval of ticks behind the weather
-   the map and a query hold, between two keys. At 1× that is half a second, inside the seconds a control's
-   ramp takes. At 60× a preset change is over in a few ticks, and for up to a second of play the near
-   heaps are still the old weather's over the new weather's deck and far sky, bounded by
-   [the column of two states](#the-weather-volume) and not by the query at the committed tick. At 60×, too,
-   a fast cloud [rises further between two keys than a profile fades](#the-weather-volume), up to 465 m
-   against 300 m. If WP17.4's 60× sequence shows a cloud's edge soften or double as it rises, the fix is a
-   shorter key interval, at the cost WP24.5 records. A model whose own heaped cloud is keyed, so that the
-   query lags with the picture, is a planner's change and no builder's.
-
-   **Two parts through a fast change.** Each part of the volume follows the line between its own two keys,
-   and two parts' keys fall on different ticks. At 1× a control's ramp spans ten key intervals and the
-   lines agree. At 60× a preset change is over between two turns, so for up to a key interval one part
-   has thinned and its neighbour has not: their voxel centres differ by up to 0.83 of a core's density
-   where their turns fall five ticks apart ([part XXV](#check-that-it-can-work)). At the face between them
-   that difference is a step, because [no filter crosses a face](#the-weather-volume). Nothing here shows
-   whether half a second of it is seen, and WP7.3 judged minute-long changes at 1×, where the lines
-   agree. WP17.6 follows one near procedural heap whose visible billows span a face. Time the fair-to-clear
-   control at 60× so the adjacent parts sample different stages of the ramp on their turns. Locate the
-   face in the frame and identify those keys on each side. The judgement is whether a visitor can see
-   the cut as the heap thins in the running game. If its
-   sequence shows the parts or their faces, the fixes in order: a shorter key interval, which is the
-   builder's, at the cost WP24.5 records and WP25 holds; then one pair of key ticks for the whole volume,
-   each new key filled over an interval before it is shown, which costs a third key's memory or twice the
-   lag and is a planner's change, so the builder ends `BLOCKED` with `needs_context` and the sequence.
-   Never a filter that reads two parts' keys under one weight.
+   **The volume through a fast change.** In the 12-tick trial, frame 208 showed a face cut two
+   committed ticks after frame 207. The two parts held 34/46 (both clear) and 25/44 (fair/clear).
+   WP17 adopts [one published pair](#the-weather-volume). WP17.6 judges the visible transition and
+   WP17.8 judges motion between keys. [Marked face and key receipts](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
 
    **Who judges it.** WP17 judges the clouds that failed. The fair preset places library shapes among its
    procedural clouds, and at a placed share of 1 it holds no procedural heap at all, so a sky judged with
@@ -2755,8 +2709,8 @@ with no largest fill, is turned away too (WP24.5).
    [a sky of weather alone](#placed-volumes), from 2 m and from 40 m. WP17.3 then looks at the presets as
    they ship, shapes included. WP24 lands the form in the engine and is judged by its tests alone; the sky it
    leaves on main is unjudged until WP17. In a work package built before WP17 (WP3 to WP16, and WP11) the
-   four flaws fail no inspected item. From WP17 on nothing excuses them. One that shows on a procedural
-   fair-weather cloud fails the inspected item whose view shows it, in WP17 and in WP12, and in
+   four flaws fail no inspected item. From WP17 onward apply the [far horizon disposition](#far-horizon-trial). Each remaining flaw
+   on a procedural fair-weather cloud fails the item whose view shows it, in WP17, WP12 and
    [the noon-relief follow-up](#the-noon-relief-follow-up) after them.
 3. **The reconstructed layer ghosts or crawls.** Early sign: WP3's pan. Fallback: refresh every texel every
    frame at a lower layer scale, which removes the layer's history from the picture.
@@ -3143,7 +3097,7 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   A builder tunes the look against the inspection list, with a fresh opinion, and records what it changed. A
   reference is there to find a cause, never to pass or fail. Three failed looks on one cue go to the log and
   end `BLOCKED`. The form flaws [risk 2](#risks) names fail no inspected item of a work package built before WP17.
-  From WP17 on they fail any inspected item whose view shows one on a procedural fair-weather cloud. A broad
+  From WP17 on apply that risk and the [far horizon disposition](#far-horizon-trial) to the inspecting item. A broad
   lobe of a library shape that reads flat at noon, where the shape's 10° view tells it apart
   ([risk 14](#risks)), fails no inspected item of this module's work packages, and is judged by
   [the noon-relief follow-up](#the-noon-relief-follow-up) after them. At a 10° Sun nothing excuses it, on
@@ -3166,9 +3120,9 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
 | Does a cluster that rises through its base read as a cloud growing, and does a dying one fray before it subsides? | WP23's life strip from the model, then WP17.4's time-lapse |
 | Do puffs hold up from the ground in the engine's own density and noise, as part XX's toy has them? | WP23's stills, before any GPU work ([risk 2](#risks)) |
 | Does a cluster read from 50 m and 100 m voxels keep its heaps, and does the edge of the weather volume show? | WP17.1's crops and WP17.3's horizon |
-| Do the parts of the weather volume, or the faces between them, show through a preset change at 60×? | WP17.6's sequence; [risk 2](#risks) gives the fixes if it shows them |
+| Do the parts of the weather volume, or the faces between them, show through a preset change at 60×? | WP17.6's sequence with the [published pair](#the-weather-volume) |
 | What does filling the weather volume cost a tick, and does the sky still hold the display's refresh with it? | WP24.5 records the pass and its largest fill in one frame at 1×, 8× and 60×; WP25's wind series decides |
-| Does heaped cloud read between two keys 30 seconds of weather apart keep a clean edge as it rises at 60×, where a fast cloud rises further than its fade length between them? | WP17.4's sequences |
+| Does heaped cloud keep a single edge as it rises and subsides between published keys at 60×? | WP17.8's motion sequences |
 | What brings out the creases of a broad lobe under a high Sun, when a finer Sun march, a broader diffuse column and density probes do not? | [The noon-relief follow-up](#the-noon-relief-follow-up), after WP12, finds the cause by a control before any look |
 | Why does a beam below broken cloud stop reading as a shaft where it meets the mist, when the mist's depth, a local bank, the opening's width, the ground band's spacing and the diffuse solar term do not explain it? | [WP22](#the-broken-cloud-shaft-follow-up-wp22) finds the cause by a control before any look ([risk 15](#risks)) |
 | Does a far cloud read as cumulus on the map level that samples heaps it cannot resolve, and does its crossing into that level show? | WP3.2's crops for turrets; WP17.3's for puffs |

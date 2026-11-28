@@ -26,7 +26,6 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: what the game loses with clouds absent stops nothing here; it is listed for `PLATFORM-RUNTIME-MAC` and the performance phase.
 - Assumption: only the fair preset's sky is held to the refresh. The broken and overcast skies' cost and the finished sky's presented cadence are recorded and investigated (WP12.5, WP12.6), and the rest is the performance phase's.
 - Assumption: WP17 judges whether each procedural cloud holds up on its own with library shapes disabled.
-- Assumption: near heaps are drawn half a second of play behind a query's weather, and past about 25 km a heap loses its overhangs.
 - Assumption: the game queries committed weather. Clear samples throughout the contributing filter footprints at their retained states guarantee a clear drawn column. [Near and far sampling guarantees](DESIGN.md#the-weather-volume).
 - Assumption: the weather volume uses a fixed fill cadence at every governor setting. [Weather volume](DESIGN.md#the-weather-volume).
 - Assumption: WP25 measures the release V1 game in its 1920×1080 window, on the Apple recipe with TAAU under the fair preset, in one more sitting alone.
@@ -115,10 +114,16 @@ the fit, then repeat WP23.2's stills. Inspect near clouds from below and look fo
 
 Judge no look here.
 
-## WP17 Each fair-weather cloud holds up on its own: a cluster of heaps of different heights, with no shelf, fold or repeated outline
+## WP17 Near and middle-distance fair clouds hold their form in play, and the far horizon is evaluated at gameplay cost
 
-Take WP17.1's stills first. For WP17.6, frame a heap across a face whose parts sample different stages
-of the fair-to-clear change. [Tuning and remedies for a visible cut](DESIGN.md#risks).
+Resume from the unmerged `build/clouds` checkpoint `6baf8e2de183`. It carries the WP17.5
+validator and record. Start with the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md)
+and [isolated controls](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
+Use the [shared keys](DESIGN.md#the-weather-volume) for the face transition and the
+[far horizon trial](DESIGN.md#far-horizon-trial) for the away view. The smaller 8× and 60× retakes still had gaps of 26 and 24 committed ticks,
+respectively. Their site strips locate candidate lives, but the left candidate ends against a bank.
+WP17.4 judges complete lives and WP17.8 judges motion across submissions. Keep the first-frame
+validator and negative controls and refresh its measurements for the retained renderer.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 
@@ -134,3 +139,5 @@ the owner's attended sitting; do every other item first.
 
 Follow [the broken-cloud shaft follow-up](DESIGN.md#the-broken-cloud-shaft-follow-up-wp22). Take
 WP22.6's starting cost arms first, and note that commit for WP22.8.
+
+## WP26 If WP17 defers distant form, establish whether the horizon can keep varied cloud profiles at the target cost
