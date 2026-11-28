@@ -608,7 +608,7 @@
         {
           "verdict": "fail",
           "commit": "a8c967759cadf69bbda28499e0084c62768d8377",
-          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review-3.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "fail",
@@ -647,6 +647,35 @@
             "turns": 1
           },
           "at": "2026-11-28T22:31:59Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f9998273ea88077d4ed8975cda0743a2931ce0c4",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass"
+          },
+          "summary": "All five WP3 items pass. The Mac default output and iPhone simulator delivered the exact stereo cue and WP2 reference mix, and both resumed the loop and music at their stopped positions with the current settings. I reproduced both cases from the last review and confirmed that the first resumed play starts and a pending Mac device loss returns a typed error.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 123678,
+            "cached": 4504064,
+            "output": 14098,
+            "turns": 1
+          },
+          "at": "2026-11-28T23:33:32Z"
         }
       ],
       "authorised": {
@@ -679,6 +708,13 @@
           "output": 40805,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f9998273ea88077d4ed8975cda0743a2931ce0c4",
+        "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+        "checked": "d4219d00f7556e8eae13f2fe78a9409a43b99f0d",
+        "at": "2026-11-28T23:33:32Z"
       }
     },
     "WP4": {

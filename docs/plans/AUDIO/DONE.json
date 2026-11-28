@@ -310,7 +310,7 @@
     {
       "id": "WP3",
       "name": "A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The Mac and simulator deliver WP2's reference mix bit for bit at the audio unit's channel buffers. An ordinary game's play reaches those buffers and C11's interruption policy holds across a stop. The simulator proves function.",
       "items": [
         {
@@ -330,7 +330,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795905692590510000/probe.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
@@ -351,7 +351,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/acknowledged-epoch-output-open.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
@@ -366,21 +366,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Empty emitter slots crowd out the first resumed play",
-          "item": "WP3.2",
-          "different": "The earlier failure concerned a stale master gain after restart. The gain is now correct. Retransmitting empty emitter slots consumes queue space and prevents the new play from starting.",
-          "repeat": false
-        },
-        {
-          "name": "Mac open reports success with a pending device loss",
-          "item": "WP3.4",
-          "different": "The earlier failure concerned iOS after media-services loss. That explicit open now returns Unavailable. Mac open skips a pending route notification and can publish or retain Running while the route is unavailable.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP4",
