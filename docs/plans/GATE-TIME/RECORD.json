@@ -1539,7 +1539,7 @@
         {
           "verdict": "fail",
           "commit": "2fc1748117043c7dee5ad10705628f0ccf4a7dc4",
-          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review-1.md",
           "items": {
             "WP18.1": "fail",
             "WP18.2": "fail"
@@ -1586,6 +1586,44 @@
             "turns": 1
           },
           "at": "2026-11-28T18:32:01Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a514c06c2738c5e2299483cf68de60f64674492a",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "items": {
+            "WP18.1": "fail",
+            "WP18.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "An archived success without a timed row is ignored on memo reuse",
+              "item": "WP18.1",
+              "different": "Both earlier cases retain the timed row. Here the ledger append fails, the successful writer archive survives, and the reader counts the competing invocation.",
+              "repeat": false
+            },
+            {
+              "name": "The activation pin disables routine expiry beyond the fixed window",
+              "repeat": false
+            }
+          ],
+          "summary": "WP18 fails because the reader assigned 294.3 s to a push that reused the 377.7 s verification. Both successful archives survived, but the reader overlooked the one whose timed row was missing. The real Mac check and all four window fixtures reconciled, and all five findings from the preceding review are fixed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 85946,
+            "cached": 1866752,
+            "output": 11996,
+            "turns": 1
+          },
+          "at": "2026-11-28T20:32:10Z"
         }
       ],
       "authorised": {
