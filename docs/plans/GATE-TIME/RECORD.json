@@ -1590,7 +1590,7 @@
         {
           "verdict": "fail",
           "commit": "a514c06c2738c5e2299483cf68de60f64674492a",
-          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review-2.md",
           "items": {
             "WP18.1": "fail",
             "WP18.2": "pass"
@@ -1624,6 +1624,42 @@
             "turns": 1
           },
           "at": "2026-11-28T20:32:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d2f29db5b3cbe2914056a2ebb3f0d9e6156b1c75",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "The collector exits during pinned pruning after its launching worktree is removed",
+              "repeat": false
+            },
+            {
+              "name": "The activation pin disables routine expiry beyond the fixed window",
+              "repeat": true
+            }
+          ],
+          "summary": "Both WP18 items pass. The reader correctly attributes the overlapping checks, and the retained Mac output reproduces the real ledger result after rotation. Two defects outside the listed items fail the package: deleting the launching worktree can stop the collector, and an unresolved early push can keep unrelated logs past the retention limit.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 82804,
+            "cached": 1262080,
+            "output": 9757,
+            "turns": 1
+          },
+          "at": "2026-11-28T21:01:53Z"
         }
       ],
       "authorised": {
