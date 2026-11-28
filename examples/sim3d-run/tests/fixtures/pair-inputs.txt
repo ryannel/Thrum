@@ -408,6 +408,52 @@ origin/sphere-oblique-allowance-at/ray ray bf800000 c1900000 c1f00000 3f800000 4
 origin/capsule-oblique-allowance-at/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 capsule 3f000000 41100000 41700000 3f000000 41100000 41700000 418be000
 origin/sphere-oblique-allowance-outside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 sphere 3f000000 41100000 41700000 418bdfc0
 origin/capsule-oblique-allowance-outside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 capsule 3f000000 41100000 41700000 3f000000 41100000 41700000 418bdfc0
+origin/sphere-oblique-allowance-sub-unit-inside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 sphere 3c000000 3e100000 3e700000 3e841000
+origin/capsule-oblique-allowance-sub-unit-inside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 capsule 3c000000 3e100000 3e700000 3c000000 3e100000 3e700000 3e841000
+origin/sphere-oblique-allowance-sub-unit-at/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 sphere 3c000000 3e100000 3e700000 3e840000
+origin/capsule-oblique-allowance-sub-unit-at/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 capsule 3c000000 3e100000 3e700000 3c000000 3e100000 3e700000 3e840000
+origin/sphere-oblique-allowance-sub-unit-outside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 sphere 3c000000 3e100000 3e700000 3e83f000
+origin/capsule-oblique-allowance-sub-unit-outside/ray ray bf800000 c1900000 c1f00000 3f800000 41900000 41f00000 capsule 3c000000 3e100000 3e700000 3c000000 3e100000 3e700000 3e83f000
+origin/sphere-small-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere bcf00000 00000000 00000000 3b000000
+origin/capsule-small-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule bcf00000 00000000 00000000 bcf00000 00000000 00000000 3b000000
+origin/sphere-small-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3b000000 00000000 00000000 3b000000
+origin/capsule-small-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3b000000 00000000 00000000 3b000000 00000000 00000000 3b000000
+origin/sphere-small-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3c200000 00000000 00000000 3b000000
+origin/capsule-small-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3c200000 00000000 00000000 3c200000 00000000 00000000 3b000000
+origin/sphere-small-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3c900000 00000000 00000000 3b000000
+origin/capsule-small-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3c900000 00000000 00000000 3c900000 00000000 00000000 3b000000
+origin/sphere-small-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3d080000 00000000 00000000 3b000000
+origin/capsule-small-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3d080000 00000000 00000000 3d080000 00000000 00000000 3b000000
+origin/sphere-quarter-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3e600000 00000000 00000000 3e800000
+origin/capsule-quarter-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3e600000 00000000 00000000 3e600000 00000000 00000000 3e800000
+origin/sphere-quarter-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3e800000 00000000 00000000 3e800000
+origin/capsule-quarter-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3e800000 00000000 00000000 3e800000 00000000 00000000 3e800000
+origin/sphere-quarter-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3e840000 00000000 00000000 3e800000
+origin/capsule-quarter-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3e840000 00000000 00000000 3e840000 00000000 00000000 3e800000
+origin/sphere-quarter-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3e880000 00000000 00000000 3e800000
+origin/capsule-quarter-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3e880000 00000000 00000000 3e880000 00000000 00000000 3e800000
+origin/sphere-quarter-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3e900000 00000000 00000000 3e800000
+origin/capsule-quarter-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3e900000 00000000 00000000 3e900000 00000000 00000000 3e800000
+origin/sphere-half-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3ef00000 00000000 00000000 3f000000
+origin/capsule-half-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3ef00000 00000000 00000000 3ef00000 00000000 00000000 3f000000
+origin/sphere-half-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f000000 00000000 00000000 3f000000
+origin/capsule-half-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f000000 00000000 00000000 3f000000 00000000 00000000 3f000000
+origin/sphere-half-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f020000 00000000 00000000 3f000000
+origin/capsule-half-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f020000 00000000 00000000 3f020000 00000000 00000000 3f000000
+origin/sphere-half-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f040000 00000000 00000000 3f000000
+origin/capsule-half-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f040000 00000000 00000000 3f040000 00000000 00000000 3f000000
+origin/sphere-half-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f080000 00000000 00000000 3f000000
+origin/capsule-half-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f080000 00000000 00000000 3f080000 00000000 00000000 3f000000
+origin/sphere-near-unit-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f760000 00000000 00000000 3f7e0000
+origin/capsule-near-unit-axial-allowance-before/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f760000 00000000 00000000 3f760000 00000000 00000000 3f7e0000
+origin/sphere-near-unit-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f7e0000 00000000 00000000 3f7e0000
+origin/capsule-near-unit-axial-allowance-flush/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f7e0000 00000000 00000000 3f7e0000 00000000 00000000 3f7e0000
+origin/sphere-near-unit-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f800000 00000000 00000000 3f7e0000
+origin/capsule-near-unit-axial-allowance-inside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f800000 00000000 00000000 3f800000 00000000 00000000 3f7e0000
+origin/sphere-near-unit-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f810000 00000000 00000000 3f7e0000
+origin/capsule-near-unit-axial-allowance-at/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f810000 00000000 00000000 3f810000 00000000 00000000 3f7e0000
+origin/sphere-near-unit-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 sphere 3f830000 00000000 00000000 3f7e0000
+origin/capsule-near-unit-axial-allowance-outside/ray ray c2000000 00000000 00000000 42000000 00000000 00000000 capsule 3f830000 00000000 00000000 3f830000 00000000 00000000 3f7e0000
 origin/triangle-side--1/ray ray c0000000 00000000 00000000 40800000 00000000 00000000 triangle 00000000 c0800000 c0800000 00000000 40800000 c0800000 00000000 00000000 40800000
 origin/triangle-side-1/ray ray 40000000 00000000 00000000 c0800000 00000000 00000000 triangle 00000000 c0800000 c0800000 00000000 40800000 c0800000 00000000 00000000 40800000
 origin/triangle-tilted-transverse/ray ray 41b80000 42000000 c0a00000 c2380000 c2800000 41200000 triangle c0800000 3f800000 c1400000 c0000000 40400000 41200000 40c00000 c0800000 40000000
@@ -1523,6 +1569,52 @@ ppp/sphere-oblique-allowance-at/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 4190
 ppp/capsule-oblique-allowance-at/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 capsule 46ffa100 46ffb200 46ffbe00 46ffa100 46ffb200 46ffbe00 418be000
 ppp/sphere-oblique-allowance-outside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 sphere 46ffa100 46ffb200 46ffbe00 418bdfc0
 ppp/capsule-oblique-allowance-outside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 capsule 46ffa100 46ffb200 46ffbe00 46ffa100 46ffb200 46ffbe00 418bdfc0
+ppp/sphere-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 sphere 46ffa004 46ffa048 46ffa078 3e841000
+ppp/capsule-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 capsule 46ffa004 46ffa048 46ffa078 46ffa004 46ffa048 46ffa078 3e841000
+ppp/sphere-oblique-allowance-sub-unit-at/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 sphere 46ffa004 46ffa048 46ffa078 3e840000
+ppp/capsule-oblique-allowance-sub-unit-at/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 capsule 46ffa004 46ffa048 46ffa078 46ffa004 46ffa048 46ffa078 3e840000
+ppp/sphere-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 sphere 46ffa004 46ffa048 46ffa078 3e83f000
+ppp/capsule-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 46ff7c00 46ff6400 3f800000 41900000 41f00000 capsule 46ffa004 46ffa048 46ffa078 46ffa004 46ffa048 46ffa078 3e83f000
+ppp/sphere-small-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ff9ff1 46ffa000 46ffa000 3b000000
+ppp/capsule-small-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ff9ff1 46ffa000 46ffa000 46ff9ff1 46ffa000 46ffa000 3b000000
+ppp/sphere-small-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa001 46ffa000 46ffa000 3b000000
+ppp/capsule-small-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa001 46ffa000 46ffa000 46ffa001 46ffa000 46ffa000 3b000000
+ppp/sphere-small-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa005 46ffa000 46ffa000 3b000000
+ppp/capsule-small-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa005 46ffa000 46ffa000 46ffa005 46ffa000 46ffa000 3b000000
+ppp/sphere-small-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa009 46ffa000 46ffa000 3b000000
+ppp/capsule-small-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa009 46ffa000 46ffa000 46ffa009 46ffa000 46ffa000 3b000000
+ppp/sphere-small-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa011 46ffa000 46ffa000 3b000000
+ppp/capsule-small-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa011 46ffa000 46ffa000 46ffa011 46ffa000 46ffa000 3b000000
+ppp/sphere-quarter-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa070 46ffa000 46ffa000 3e800000
+ppp/capsule-quarter-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa070 46ffa000 46ffa000 46ffa070 46ffa000 46ffa000 3e800000
+ppp/sphere-quarter-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa080 46ffa000 46ffa000 3e800000
+ppp/capsule-quarter-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa080 46ffa000 46ffa000 46ffa080 46ffa000 46ffa000 3e800000
+ppp/sphere-quarter-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa084 46ffa000 46ffa000 3e800000
+ppp/capsule-quarter-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa084 46ffa000 46ffa000 46ffa084 46ffa000 46ffa000 3e800000
+ppp/sphere-quarter-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa088 46ffa000 46ffa000 3e800000
+ppp/capsule-quarter-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa088 46ffa000 46ffa000 46ffa088 46ffa000 46ffa000 3e800000
+ppp/sphere-quarter-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa090 46ffa000 46ffa000 3e800000
+ppp/capsule-quarter-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa090 46ffa000 46ffa000 46ffa090 46ffa000 46ffa000 3e800000
+ppp/sphere-half-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa0f0 46ffa000 46ffa000 3f000000
+ppp/capsule-half-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa0f0 46ffa000 46ffa000 46ffa0f0 46ffa000 46ffa000 3f000000
+ppp/sphere-half-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa100 46ffa000 46ffa000 3f000000
+ppp/capsule-half-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa100 46ffa000 46ffa000 46ffa100 46ffa000 46ffa000 3f000000
+ppp/sphere-half-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa104 46ffa000 46ffa000 3f000000
+ppp/capsule-half-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa104 46ffa000 46ffa000 46ffa104 46ffa000 46ffa000 3f000000
+ppp/sphere-half-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa108 46ffa000 46ffa000 3f000000
+ppp/capsule-half-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa108 46ffa000 46ffa000 46ffa108 46ffa000 46ffa000 3f000000
+ppp/sphere-half-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa110 46ffa000 46ffa000 3f000000
+ppp/capsule-half-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa110 46ffa000 46ffa000 46ffa110 46ffa000 46ffa000 3f000000
+ppp/sphere-near-unit-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa1ec 46ffa000 46ffa000 3f7e0000
+ppp/capsule-near-unit-axial-allowance-before/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa1ec 46ffa000 46ffa000 46ffa1ec 46ffa000 46ffa000 3f7e0000
+ppp/sphere-near-unit-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa1fc 46ffa000 46ffa000 3f7e0000
+ppp/capsule-near-unit-axial-allowance-flush/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa1fc 46ffa000 46ffa000 46ffa1fc 46ffa000 46ffa000 3f7e0000
+ppp/sphere-near-unit-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa200 46ffa000 46ffa000 3f7e0000
+ppp/capsule-near-unit-axial-allowance-inside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa200 46ffa000 46ffa000 46ffa200 46ffa000 46ffa000 3f7e0000
+ppp/sphere-near-unit-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa204 46ffa000 46ffa000 3f7e0000
+ppp/capsule-near-unit-axial-allowance-at/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa204 46ffa000 46ffa000 46ffa204 46ffa000 46ffa000 3f7e0000
+ppp/sphere-near-unit-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 sphere 46ffa20c 46ffa000 46ffa000 3f7e0000
+ppp/capsule-near-unit-axial-allowance-outside/ray ray 46ff6000 46ffa000 46ffa000 42000000 00000000 00000000 capsule 46ffa20c 46ffa000 46ffa000 46ffa20c 46ffa000 46ffa000 3f7e0000
 ppp/triangle-side--1/ray ray 46ff9c00 46ffa000 46ffa000 40800000 00000000 00000000 triangle 46ffa000 46ff9800 46ff9800 46ffa000 46ffa800 46ff9800 46ffa000 46ffa000 46ffa800
 ppp/triangle-side-1/ray ray 46ffa400 46ffa000 46ffa000 c0800000 00000000 00000000 triangle 46ffa000 46ff9800 46ff9800 46ffa000 46ffa800 46ff9800 46ffa000 46ffa000 46ffa800
 ppp/triangle-tilted-transverse/ray ray 46ffce00 46ffe000 46ff9600 c2380000 c2800000 41200000 triangle 46ff9800 46ffa200 46ff8800 46ff9c00 46ffa600 46ffb400 46ffac00 46ff9800 46ffa400
@@ -2638,6 +2730,52 @@ ppn/sphere-oblique-allowance-at/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 4190
 ppn/capsule-oblique-allowance-at/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 capsule 46ffa100 46ffb200 c6ffbe00 46ffa100 46ffb200 c6ffbe00 418be000
 ppn/sphere-oblique-allowance-outside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 sphere 46ffa100 46ffb200 c6ffbe00 418bdfc0
 ppn/capsule-oblique-allowance-outside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 capsule 46ffa100 46ffb200 c6ffbe00 46ffa100 46ffb200 c6ffbe00 418bdfc0
+ppn/sphere-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 sphere 46ffa004 46ffa048 c6ffa078 3e841000
+ppn/capsule-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 capsule 46ffa004 46ffa048 c6ffa078 46ffa004 46ffa048 c6ffa078 3e841000
+ppn/sphere-oblique-allowance-sub-unit-at/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 sphere 46ffa004 46ffa048 c6ffa078 3e840000
+ppn/capsule-oblique-allowance-sub-unit-at/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 capsule 46ffa004 46ffa048 c6ffa078 46ffa004 46ffa048 c6ffa078 3e840000
+ppn/sphere-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 sphere 46ffa004 46ffa048 c6ffa078 3e83f000
+ppn/capsule-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 46ff7c00 c6ff6400 3f800000 41900000 c1f00000 capsule 46ffa004 46ffa048 c6ffa078 46ffa004 46ffa048 c6ffa078 3e83f000
+ppn/sphere-small-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ff9ff1 46ffa000 c6ffa000 3b000000
+ppn/capsule-small-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ff9ff1 46ffa000 c6ffa000 46ff9ff1 46ffa000 c6ffa000 3b000000
+ppn/sphere-small-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa001 46ffa000 c6ffa000 3b000000
+ppn/capsule-small-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa001 46ffa000 c6ffa000 46ffa001 46ffa000 c6ffa000 3b000000
+ppn/sphere-small-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa005 46ffa000 c6ffa000 3b000000
+ppn/capsule-small-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa005 46ffa000 c6ffa000 46ffa005 46ffa000 c6ffa000 3b000000
+ppn/sphere-small-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa009 46ffa000 c6ffa000 3b000000
+ppn/capsule-small-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa009 46ffa000 c6ffa000 46ffa009 46ffa000 c6ffa000 3b000000
+ppn/sphere-small-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa011 46ffa000 c6ffa000 3b000000
+ppn/capsule-small-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa011 46ffa000 c6ffa000 46ffa011 46ffa000 c6ffa000 3b000000
+ppn/sphere-quarter-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa070 46ffa000 c6ffa000 3e800000
+ppn/capsule-quarter-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa070 46ffa000 c6ffa000 46ffa070 46ffa000 c6ffa000 3e800000
+ppn/sphere-quarter-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa080 46ffa000 c6ffa000 3e800000
+ppn/capsule-quarter-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa080 46ffa000 c6ffa000 46ffa080 46ffa000 c6ffa000 3e800000
+ppn/sphere-quarter-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa084 46ffa000 c6ffa000 3e800000
+ppn/capsule-quarter-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa084 46ffa000 c6ffa000 46ffa084 46ffa000 c6ffa000 3e800000
+ppn/sphere-quarter-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa088 46ffa000 c6ffa000 3e800000
+ppn/capsule-quarter-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa088 46ffa000 c6ffa000 46ffa088 46ffa000 c6ffa000 3e800000
+ppn/sphere-quarter-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa090 46ffa000 c6ffa000 3e800000
+ppn/capsule-quarter-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa090 46ffa000 c6ffa000 46ffa090 46ffa000 c6ffa000 3e800000
+ppn/sphere-half-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa0f0 46ffa000 c6ffa000 3f000000
+ppn/capsule-half-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa0f0 46ffa000 c6ffa000 46ffa0f0 46ffa000 c6ffa000 3f000000
+ppn/sphere-half-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa100 46ffa000 c6ffa000 3f000000
+ppn/capsule-half-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa100 46ffa000 c6ffa000 46ffa100 46ffa000 c6ffa000 3f000000
+ppn/sphere-half-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa104 46ffa000 c6ffa000 3f000000
+ppn/capsule-half-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa104 46ffa000 c6ffa000 46ffa104 46ffa000 c6ffa000 3f000000
+ppn/sphere-half-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa108 46ffa000 c6ffa000 3f000000
+ppn/capsule-half-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa108 46ffa000 c6ffa000 46ffa108 46ffa000 c6ffa000 3f000000
+ppn/sphere-half-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa110 46ffa000 c6ffa000 3f000000
+ppn/capsule-half-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa110 46ffa000 c6ffa000 46ffa110 46ffa000 c6ffa000 3f000000
+ppn/sphere-near-unit-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa1ec 46ffa000 c6ffa000 3f7e0000
+ppn/capsule-near-unit-axial-allowance-before/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa1ec 46ffa000 c6ffa000 46ffa1ec 46ffa000 c6ffa000 3f7e0000
+ppn/sphere-near-unit-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa1fc 46ffa000 c6ffa000 3f7e0000
+ppn/capsule-near-unit-axial-allowance-flush/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa1fc 46ffa000 c6ffa000 46ffa1fc 46ffa000 c6ffa000 3f7e0000
+ppn/sphere-near-unit-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa200 46ffa000 c6ffa000 3f7e0000
+ppn/capsule-near-unit-axial-allowance-inside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa200 46ffa000 c6ffa000 46ffa200 46ffa000 c6ffa000 3f7e0000
+ppn/sphere-near-unit-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa204 46ffa000 c6ffa000 3f7e0000
+ppn/capsule-near-unit-axial-allowance-at/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa204 46ffa000 c6ffa000 46ffa204 46ffa000 c6ffa000 3f7e0000
+ppn/sphere-near-unit-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 sphere 46ffa20c 46ffa000 c6ffa000 3f7e0000
+ppn/capsule-near-unit-axial-allowance-outside/ray ray 46ff6000 46ffa000 c6ffa000 42000000 00000000 80000000 capsule 46ffa20c 46ffa000 c6ffa000 46ffa20c 46ffa000 c6ffa000 3f7e0000
 ppn/triangle-side--1/ray ray 46ff9c00 46ffa000 c6ffa000 40800000 00000000 80000000 triangle 46ffa000 46ff9800 c6ff9800 46ffa000 46ffa800 c6ff9800 46ffa000 46ffa000 c6ffa800
 ppn/triangle-side-1/ray ray 46ffa400 46ffa000 c6ffa000 c0800000 00000000 80000000 triangle 46ffa000 46ff9800 c6ff9800 46ffa000 46ffa800 c6ff9800 46ffa000 46ffa000 c6ffa800
 ppn/triangle-tilted-transverse/ray ray 46ffce00 46ffe000 c6ff9600 c2380000 c2800000 c1200000 triangle 46ff9800 46ffa200 c6ff8800 46ff9c00 46ffa600 c6ffb400 46ffac00 46ff9800 c6ffa400
@@ -3753,6 +3891,52 @@ pnp/sphere-oblique-allowance-at/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c190
 pnp/capsule-oblique-allowance-at/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 capsule 46ffa100 c6ffb200 46ffbe00 46ffa100 c6ffb200 46ffbe00 418be000
 pnp/sphere-oblique-allowance-outside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 sphere 46ffa100 c6ffb200 46ffbe00 418bdfc0
 pnp/capsule-oblique-allowance-outside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 capsule 46ffa100 c6ffb200 46ffbe00 46ffa100 c6ffb200 46ffbe00 418bdfc0
+pnp/sphere-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 sphere 46ffa004 c6ffa048 46ffa078 3e841000
+pnp/capsule-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 capsule 46ffa004 c6ffa048 46ffa078 46ffa004 c6ffa048 46ffa078 3e841000
+pnp/sphere-oblique-allowance-sub-unit-at/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 sphere 46ffa004 c6ffa048 46ffa078 3e840000
+pnp/capsule-oblique-allowance-sub-unit-at/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 capsule 46ffa004 c6ffa048 46ffa078 46ffa004 c6ffa048 46ffa078 3e840000
+pnp/sphere-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 sphere 46ffa004 c6ffa048 46ffa078 3e83f000
+pnp/capsule-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 c6ff7c00 46ff6400 3f800000 c1900000 41f00000 capsule 46ffa004 c6ffa048 46ffa078 46ffa004 c6ffa048 46ffa078 3e83f000
+pnp/sphere-small-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ff9ff1 c6ffa000 46ffa000 3b000000
+pnp/capsule-small-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ff9ff1 c6ffa000 46ffa000 46ff9ff1 c6ffa000 46ffa000 3b000000
+pnp/sphere-small-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa001 c6ffa000 46ffa000 3b000000
+pnp/capsule-small-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa001 c6ffa000 46ffa000 46ffa001 c6ffa000 46ffa000 3b000000
+pnp/sphere-small-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa005 c6ffa000 46ffa000 3b000000
+pnp/capsule-small-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa005 c6ffa000 46ffa000 46ffa005 c6ffa000 46ffa000 3b000000
+pnp/sphere-small-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa009 c6ffa000 46ffa000 3b000000
+pnp/capsule-small-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa009 c6ffa000 46ffa000 46ffa009 c6ffa000 46ffa000 3b000000
+pnp/sphere-small-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa011 c6ffa000 46ffa000 3b000000
+pnp/capsule-small-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa011 c6ffa000 46ffa000 46ffa011 c6ffa000 46ffa000 3b000000
+pnp/sphere-quarter-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa070 c6ffa000 46ffa000 3e800000
+pnp/capsule-quarter-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa070 c6ffa000 46ffa000 46ffa070 c6ffa000 46ffa000 3e800000
+pnp/sphere-quarter-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa080 c6ffa000 46ffa000 3e800000
+pnp/capsule-quarter-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa080 c6ffa000 46ffa000 46ffa080 c6ffa000 46ffa000 3e800000
+pnp/sphere-quarter-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa084 c6ffa000 46ffa000 3e800000
+pnp/capsule-quarter-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa084 c6ffa000 46ffa000 46ffa084 c6ffa000 46ffa000 3e800000
+pnp/sphere-quarter-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa088 c6ffa000 46ffa000 3e800000
+pnp/capsule-quarter-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa088 c6ffa000 46ffa000 46ffa088 c6ffa000 46ffa000 3e800000
+pnp/sphere-quarter-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa090 c6ffa000 46ffa000 3e800000
+pnp/capsule-quarter-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa090 c6ffa000 46ffa000 46ffa090 c6ffa000 46ffa000 3e800000
+pnp/sphere-half-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa0f0 c6ffa000 46ffa000 3f000000
+pnp/capsule-half-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa0f0 c6ffa000 46ffa000 46ffa0f0 c6ffa000 46ffa000 3f000000
+pnp/sphere-half-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa100 c6ffa000 46ffa000 3f000000
+pnp/capsule-half-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa100 c6ffa000 46ffa000 46ffa100 c6ffa000 46ffa000 3f000000
+pnp/sphere-half-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa104 c6ffa000 46ffa000 3f000000
+pnp/capsule-half-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa104 c6ffa000 46ffa000 46ffa104 c6ffa000 46ffa000 3f000000
+pnp/sphere-half-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa108 c6ffa000 46ffa000 3f000000
+pnp/capsule-half-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa108 c6ffa000 46ffa000 46ffa108 c6ffa000 46ffa000 3f000000
+pnp/sphere-half-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa110 c6ffa000 46ffa000 3f000000
+pnp/capsule-half-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa110 c6ffa000 46ffa000 46ffa110 c6ffa000 46ffa000 3f000000
+pnp/sphere-near-unit-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa1ec c6ffa000 46ffa000 3f7e0000
+pnp/capsule-near-unit-axial-allowance-before/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa1ec c6ffa000 46ffa000 46ffa1ec c6ffa000 46ffa000 3f7e0000
+pnp/sphere-near-unit-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa1fc c6ffa000 46ffa000 3f7e0000
+pnp/capsule-near-unit-axial-allowance-flush/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa1fc c6ffa000 46ffa000 46ffa1fc c6ffa000 46ffa000 3f7e0000
+pnp/sphere-near-unit-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa200 c6ffa000 46ffa000 3f7e0000
+pnp/capsule-near-unit-axial-allowance-inside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa200 c6ffa000 46ffa000 46ffa200 c6ffa000 46ffa000 3f7e0000
+pnp/sphere-near-unit-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa204 c6ffa000 46ffa000 3f7e0000
+pnp/capsule-near-unit-axial-allowance-at/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa204 c6ffa000 46ffa000 46ffa204 c6ffa000 46ffa000 3f7e0000
+pnp/sphere-near-unit-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 sphere 46ffa20c c6ffa000 46ffa000 3f7e0000
+pnp/capsule-near-unit-axial-allowance-outside/ray ray 46ff6000 c6ffa000 46ffa000 42000000 80000000 00000000 capsule 46ffa20c c6ffa000 46ffa000 46ffa20c c6ffa000 46ffa000 3f7e0000
 pnp/triangle-side--1/ray ray 46ff9c00 c6ffa000 46ffa000 40800000 80000000 00000000 triangle 46ffa000 c6ff9800 46ff9800 46ffa000 c6ffa800 46ff9800 46ffa000 c6ffa000 46ffa800
 pnp/triangle-side-1/ray ray 46ffa400 c6ffa000 46ffa000 c0800000 80000000 00000000 triangle 46ffa000 c6ff9800 46ff9800 46ffa000 c6ffa800 46ff9800 46ffa000 c6ffa000 46ffa800
 pnp/triangle-tilted-transverse/ray ray 46ffce00 c6ffe000 46ff9600 c2380000 42800000 41200000 triangle 46ff9800 c6ffa200 46ff8800 46ff9c00 c6ffa600 46ffb400 46ffac00 c6ff9800 46ffa400
@@ -4868,6 +5052,52 @@ pnn/sphere-oblique-allowance-at/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c190
 pnn/capsule-oblique-allowance-at/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 capsule 46ffa100 c6ffb200 c6ffbe00 46ffa100 c6ffb200 c6ffbe00 418be000
 pnn/sphere-oblique-allowance-outside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 sphere 46ffa100 c6ffb200 c6ffbe00 418bdfc0
 pnn/capsule-oblique-allowance-outside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 capsule 46ffa100 c6ffb200 c6ffbe00 46ffa100 c6ffb200 c6ffbe00 418bdfc0
+pnn/sphere-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 sphere 46ffa004 c6ffa048 c6ffa078 3e841000
+pnn/capsule-oblique-allowance-sub-unit-inside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 capsule 46ffa004 c6ffa048 c6ffa078 46ffa004 c6ffa048 c6ffa078 3e841000
+pnn/sphere-oblique-allowance-sub-unit-at/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 sphere 46ffa004 c6ffa048 c6ffa078 3e840000
+pnn/capsule-oblique-allowance-sub-unit-at/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 capsule 46ffa004 c6ffa048 c6ffa078 46ffa004 c6ffa048 c6ffa078 3e840000
+pnn/sphere-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 sphere 46ffa004 c6ffa048 c6ffa078 3e83f000
+pnn/capsule-oblique-allowance-sub-unit-outside/ray ray 46ff9e00 c6ff7c00 c6ff6400 3f800000 c1900000 c1f00000 capsule 46ffa004 c6ffa048 c6ffa078 46ffa004 c6ffa048 c6ffa078 3e83f000
+pnn/sphere-small-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ff9ff1 c6ffa000 c6ffa000 3b000000
+pnn/capsule-small-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ff9ff1 c6ffa000 c6ffa000 46ff9ff1 c6ffa000 c6ffa000 3b000000
+pnn/sphere-small-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa001 c6ffa000 c6ffa000 3b000000
+pnn/capsule-small-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa001 c6ffa000 c6ffa000 46ffa001 c6ffa000 c6ffa000 3b000000
+pnn/sphere-small-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa005 c6ffa000 c6ffa000 3b000000
+pnn/capsule-small-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa005 c6ffa000 c6ffa000 46ffa005 c6ffa000 c6ffa000 3b000000
+pnn/sphere-small-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa009 c6ffa000 c6ffa000 3b000000
+pnn/capsule-small-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa009 c6ffa000 c6ffa000 46ffa009 c6ffa000 c6ffa000 3b000000
+pnn/sphere-small-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa011 c6ffa000 c6ffa000 3b000000
+pnn/capsule-small-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa011 c6ffa000 c6ffa000 46ffa011 c6ffa000 c6ffa000 3b000000
+pnn/sphere-quarter-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa070 c6ffa000 c6ffa000 3e800000
+pnn/capsule-quarter-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa070 c6ffa000 c6ffa000 46ffa070 c6ffa000 c6ffa000 3e800000
+pnn/sphere-quarter-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa080 c6ffa000 c6ffa000 3e800000
+pnn/capsule-quarter-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa080 c6ffa000 c6ffa000 46ffa080 c6ffa000 c6ffa000 3e800000
+pnn/sphere-quarter-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa084 c6ffa000 c6ffa000 3e800000
+pnn/capsule-quarter-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa084 c6ffa000 c6ffa000 46ffa084 c6ffa000 c6ffa000 3e800000
+pnn/sphere-quarter-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa088 c6ffa000 c6ffa000 3e800000
+pnn/capsule-quarter-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa088 c6ffa000 c6ffa000 46ffa088 c6ffa000 c6ffa000 3e800000
+pnn/sphere-quarter-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa090 c6ffa000 c6ffa000 3e800000
+pnn/capsule-quarter-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa090 c6ffa000 c6ffa000 46ffa090 c6ffa000 c6ffa000 3e800000
+pnn/sphere-half-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa0f0 c6ffa000 c6ffa000 3f000000
+pnn/capsule-half-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa0f0 c6ffa000 c6ffa000 46ffa0f0 c6ffa000 c6ffa000 3f000000
+pnn/sphere-half-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa100 c6ffa000 c6ffa000 3f000000
+pnn/capsule-half-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa100 c6ffa000 c6ffa000 46ffa100 c6ffa000 c6ffa000 3f000000
+pnn/sphere-half-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa104 c6ffa000 c6ffa000 3f000000
+pnn/capsule-half-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa104 c6ffa000 c6ffa000 46ffa104 c6ffa000 c6ffa000 3f000000
+pnn/sphere-half-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa108 c6ffa000 c6ffa000 3f000000
+pnn/capsule-half-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa108 c6ffa000 c6ffa000 46ffa108 c6ffa000 c6ffa000 3f000000
+pnn/sphere-half-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa110 c6ffa000 c6ffa000 3f000000
+pnn/capsule-half-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa110 c6ffa000 c6ffa000 46ffa110 c6ffa000 c6ffa000 3f000000
+pnn/sphere-near-unit-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa1ec c6ffa000 c6ffa000 3f7e0000
+pnn/capsule-near-unit-axial-allowance-before/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa1ec c6ffa000 c6ffa000 46ffa1ec c6ffa000 c6ffa000 3f7e0000
+pnn/sphere-near-unit-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa1fc c6ffa000 c6ffa000 3f7e0000
+pnn/capsule-near-unit-axial-allowance-flush/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa1fc c6ffa000 c6ffa000 46ffa1fc c6ffa000 c6ffa000 3f7e0000
+pnn/sphere-near-unit-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa200 c6ffa000 c6ffa000 3f7e0000
+pnn/capsule-near-unit-axial-allowance-inside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa200 c6ffa000 c6ffa000 46ffa200 c6ffa000 c6ffa000 3f7e0000
+pnn/sphere-near-unit-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa204 c6ffa000 c6ffa000 3f7e0000
+pnn/capsule-near-unit-axial-allowance-at/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa204 c6ffa000 c6ffa000 46ffa204 c6ffa000 c6ffa000 3f7e0000
+pnn/sphere-near-unit-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 sphere 46ffa20c c6ffa000 c6ffa000 3f7e0000
+pnn/capsule-near-unit-axial-allowance-outside/ray ray 46ff6000 c6ffa000 c6ffa000 42000000 80000000 80000000 capsule 46ffa20c c6ffa000 c6ffa000 46ffa20c c6ffa000 c6ffa000 3f7e0000
 pnn/triangle-side--1/ray ray 46ff9c00 c6ffa000 c6ffa000 40800000 80000000 80000000 triangle 46ffa000 c6ff9800 c6ff9800 46ffa000 c6ffa800 c6ff9800 46ffa000 c6ffa000 c6ffa800
 pnn/triangle-side-1/ray ray 46ffa400 c6ffa000 c6ffa000 c0800000 80000000 80000000 triangle 46ffa000 c6ff9800 c6ff9800 46ffa000 c6ffa800 c6ff9800 46ffa000 c6ffa000 c6ffa800
 pnn/triangle-tilted-transverse/ray ray 46ffce00 c6ffe000 c6ff9600 c2380000 42800000 c1200000 triangle 46ff9800 c6ffa200 c6ff8800 46ff9c00 c6ffa600 c6ffb400 46ffac00 c6ff9800 c6ffa400
@@ -5983,6 +6213,52 @@ npp/sphere-oblique-allowance-at/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 4190
 npp/capsule-oblique-allowance-at/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 capsule c6ffa100 46ffb200 46ffbe00 c6ffa100 46ffb200 46ffbe00 418be000
 npp/sphere-oblique-allowance-outside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 sphere c6ffa100 46ffb200 46ffbe00 418bdfc0
 npp/capsule-oblique-allowance-outside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 capsule c6ffa100 46ffb200 46ffbe00 c6ffa100 46ffb200 46ffbe00 418bdfc0
+npp/sphere-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 sphere c6ffa004 46ffa048 46ffa078 3e841000
+npp/capsule-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 capsule c6ffa004 46ffa048 46ffa078 c6ffa004 46ffa048 46ffa078 3e841000
+npp/sphere-oblique-allowance-sub-unit-at/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 sphere c6ffa004 46ffa048 46ffa078 3e840000
+npp/capsule-oblique-allowance-sub-unit-at/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 capsule c6ffa004 46ffa048 46ffa078 c6ffa004 46ffa048 46ffa078 3e840000
+npp/sphere-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 sphere c6ffa004 46ffa048 46ffa078 3e83f000
+npp/capsule-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 46ff7c00 46ff6400 bf800000 41900000 41f00000 capsule c6ffa004 46ffa048 46ffa078 c6ffa004 46ffa048 46ffa078 3e83f000
+npp/sphere-small-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ff9ff1 46ffa000 46ffa000 3b000000
+npp/capsule-small-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ff9ff1 46ffa000 46ffa000 c6ff9ff1 46ffa000 46ffa000 3b000000
+npp/sphere-small-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa001 46ffa000 46ffa000 3b000000
+npp/capsule-small-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa001 46ffa000 46ffa000 c6ffa001 46ffa000 46ffa000 3b000000
+npp/sphere-small-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa005 46ffa000 46ffa000 3b000000
+npp/capsule-small-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa005 46ffa000 46ffa000 c6ffa005 46ffa000 46ffa000 3b000000
+npp/sphere-small-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa009 46ffa000 46ffa000 3b000000
+npp/capsule-small-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa009 46ffa000 46ffa000 c6ffa009 46ffa000 46ffa000 3b000000
+npp/sphere-small-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa011 46ffa000 46ffa000 3b000000
+npp/capsule-small-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa011 46ffa000 46ffa000 c6ffa011 46ffa000 46ffa000 3b000000
+npp/sphere-quarter-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa070 46ffa000 46ffa000 3e800000
+npp/capsule-quarter-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa070 46ffa000 46ffa000 c6ffa070 46ffa000 46ffa000 3e800000
+npp/sphere-quarter-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa080 46ffa000 46ffa000 3e800000
+npp/capsule-quarter-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa080 46ffa000 46ffa000 c6ffa080 46ffa000 46ffa000 3e800000
+npp/sphere-quarter-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa084 46ffa000 46ffa000 3e800000
+npp/capsule-quarter-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa084 46ffa000 46ffa000 c6ffa084 46ffa000 46ffa000 3e800000
+npp/sphere-quarter-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa088 46ffa000 46ffa000 3e800000
+npp/capsule-quarter-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa088 46ffa000 46ffa000 c6ffa088 46ffa000 46ffa000 3e800000
+npp/sphere-quarter-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa090 46ffa000 46ffa000 3e800000
+npp/capsule-quarter-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa090 46ffa000 46ffa000 c6ffa090 46ffa000 46ffa000 3e800000
+npp/sphere-half-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa0f0 46ffa000 46ffa000 3f000000
+npp/capsule-half-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa0f0 46ffa000 46ffa000 c6ffa0f0 46ffa000 46ffa000 3f000000
+npp/sphere-half-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa100 46ffa000 46ffa000 3f000000
+npp/capsule-half-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa100 46ffa000 46ffa000 c6ffa100 46ffa000 46ffa000 3f000000
+npp/sphere-half-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa104 46ffa000 46ffa000 3f000000
+npp/capsule-half-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa104 46ffa000 46ffa000 c6ffa104 46ffa000 46ffa000 3f000000
+npp/sphere-half-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa108 46ffa000 46ffa000 3f000000
+npp/capsule-half-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa108 46ffa000 46ffa000 c6ffa108 46ffa000 46ffa000 3f000000
+npp/sphere-half-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa110 46ffa000 46ffa000 3f000000
+npp/capsule-half-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa110 46ffa000 46ffa000 c6ffa110 46ffa000 46ffa000 3f000000
+npp/sphere-near-unit-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa1ec 46ffa000 46ffa000 3f7e0000
+npp/capsule-near-unit-axial-allowance-before/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa1ec 46ffa000 46ffa000 c6ffa1ec 46ffa000 46ffa000 3f7e0000
+npp/sphere-near-unit-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa1fc 46ffa000 46ffa000 3f7e0000
+npp/capsule-near-unit-axial-allowance-flush/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa1fc 46ffa000 46ffa000 c6ffa1fc 46ffa000 46ffa000 3f7e0000
+npp/sphere-near-unit-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa200 46ffa000 46ffa000 3f7e0000
+npp/capsule-near-unit-axial-allowance-inside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa200 46ffa000 46ffa000 c6ffa200 46ffa000 46ffa000 3f7e0000
+npp/sphere-near-unit-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa204 46ffa000 46ffa000 3f7e0000
+npp/capsule-near-unit-axial-allowance-at/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa204 46ffa000 46ffa000 c6ffa204 46ffa000 46ffa000 3f7e0000
+npp/sphere-near-unit-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 sphere c6ffa20c 46ffa000 46ffa000 3f7e0000
+npp/capsule-near-unit-axial-allowance-outside/ray ray c6ff6000 46ffa000 46ffa000 c2000000 00000000 00000000 capsule c6ffa20c 46ffa000 46ffa000 c6ffa20c 46ffa000 46ffa000 3f7e0000
 npp/triangle-side--1/ray ray c6ff9c00 46ffa000 46ffa000 c0800000 00000000 00000000 triangle c6ffa000 46ff9800 46ff9800 c6ffa000 46ffa800 46ff9800 c6ffa000 46ffa000 46ffa800
 npp/triangle-side-1/ray ray c6ffa400 46ffa000 46ffa000 40800000 00000000 00000000 triangle c6ffa000 46ff9800 46ff9800 c6ffa000 46ffa800 46ff9800 c6ffa000 46ffa000 46ffa800
 npp/triangle-tilted-transverse/ray ray c6ffce00 46ffe000 46ff9600 42380000 c2800000 41200000 triangle c6ff9800 46ffa200 46ff8800 c6ff9c00 46ffa600 46ffb400 c6ffac00 46ff9800 46ffa400
@@ -7098,6 +7374,52 @@ npn/sphere-oblique-allowance-at/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 4190
 npn/capsule-oblique-allowance-at/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 capsule c6ffa100 46ffb200 c6ffbe00 c6ffa100 46ffb200 c6ffbe00 418be000
 npn/sphere-oblique-allowance-outside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 sphere c6ffa100 46ffb200 c6ffbe00 418bdfc0
 npn/capsule-oblique-allowance-outside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 capsule c6ffa100 46ffb200 c6ffbe00 c6ffa100 46ffb200 c6ffbe00 418bdfc0
+npn/sphere-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 sphere c6ffa004 46ffa048 c6ffa078 3e841000
+npn/capsule-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 capsule c6ffa004 46ffa048 c6ffa078 c6ffa004 46ffa048 c6ffa078 3e841000
+npn/sphere-oblique-allowance-sub-unit-at/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 sphere c6ffa004 46ffa048 c6ffa078 3e840000
+npn/capsule-oblique-allowance-sub-unit-at/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 capsule c6ffa004 46ffa048 c6ffa078 c6ffa004 46ffa048 c6ffa078 3e840000
+npn/sphere-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 sphere c6ffa004 46ffa048 c6ffa078 3e83f000
+npn/capsule-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 46ff7c00 c6ff6400 bf800000 41900000 c1f00000 capsule c6ffa004 46ffa048 c6ffa078 c6ffa004 46ffa048 c6ffa078 3e83f000
+npn/sphere-small-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ff9ff1 46ffa000 c6ffa000 3b000000
+npn/capsule-small-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ff9ff1 46ffa000 c6ffa000 c6ff9ff1 46ffa000 c6ffa000 3b000000
+npn/sphere-small-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa001 46ffa000 c6ffa000 3b000000
+npn/capsule-small-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa001 46ffa000 c6ffa000 c6ffa001 46ffa000 c6ffa000 3b000000
+npn/sphere-small-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa005 46ffa000 c6ffa000 3b000000
+npn/capsule-small-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa005 46ffa000 c6ffa000 c6ffa005 46ffa000 c6ffa000 3b000000
+npn/sphere-small-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa009 46ffa000 c6ffa000 3b000000
+npn/capsule-small-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa009 46ffa000 c6ffa000 c6ffa009 46ffa000 c6ffa000 3b000000
+npn/sphere-small-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa011 46ffa000 c6ffa000 3b000000
+npn/capsule-small-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa011 46ffa000 c6ffa000 c6ffa011 46ffa000 c6ffa000 3b000000
+npn/sphere-quarter-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa070 46ffa000 c6ffa000 3e800000
+npn/capsule-quarter-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa070 46ffa000 c6ffa000 c6ffa070 46ffa000 c6ffa000 3e800000
+npn/sphere-quarter-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa080 46ffa000 c6ffa000 3e800000
+npn/capsule-quarter-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa080 46ffa000 c6ffa000 c6ffa080 46ffa000 c6ffa000 3e800000
+npn/sphere-quarter-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa084 46ffa000 c6ffa000 3e800000
+npn/capsule-quarter-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa084 46ffa000 c6ffa000 c6ffa084 46ffa000 c6ffa000 3e800000
+npn/sphere-quarter-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa088 46ffa000 c6ffa000 3e800000
+npn/capsule-quarter-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa088 46ffa000 c6ffa000 c6ffa088 46ffa000 c6ffa000 3e800000
+npn/sphere-quarter-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa090 46ffa000 c6ffa000 3e800000
+npn/capsule-quarter-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa090 46ffa000 c6ffa000 c6ffa090 46ffa000 c6ffa000 3e800000
+npn/sphere-half-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa0f0 46ffa000 c6ffa000 3f000000
+npn/capsule-half-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa0f0 46ffa000 c6ffa000 c6ffa0f0 46ffa000 c6ffa000 3f000000
+npn/sphere-half-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa100 46ffa000 c6ffa000 3f000000
+npn/capsule-half-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa100 46ffa000 c6ffa000 c6ffa100 46ffa000 c6ffa000 3f000000
+npn/sphere-half-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa104 46ffa000 c6ffa000 3f000000
+npn/capsule-half-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa104 46ffa000 c6ffa000 c6ffa104 46ffa000 c6ffa000 3f000000
+npn/sphere-half-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa108 46ffa000 c6ffa000 3f000000
+npn/capsule-half-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa108 46ffa000 c6ffa000 c6ffa108 46ffa000 c6ffa000 3f000000
+npn/sphere-half-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa110 46ffa000 c6ffa000 3f000000
+npn/capsule-half-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa110 46ffa000 c6ffa000 c6ffa110 46ffa000 c6ffa000 3f000000
+npn/sphere-near-unit-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa1ec 46ffa000 c6ffa000 3f7e0000
+npn/capsule-near-unit-axial-allowance-before/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa1ec 46ffa000 c6ffa000 c6ffa1ec 46ffa000 c6ffa000 3f7e0000
+npn/sphere-near-unit-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa1fc 46ffa000 c6ffa000 3f7e0000
+npn/capsule-near-unit-axial-allowance-flush/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa1fc 46ffa000 c6ffa000 c6ffa1fc 46ffa000 c6ffa000 3f7e0000
+npn/sphere-near-unit-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa200 46ffa000 c6ffa000 3f7e0000
+npn/capsule-near-unit-axial-allowance-inside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa200 46ffa000 c6ffa000 c6ffa200 46ffa000 c6ffa000 3f7e0000
+npn/sphere-near-unit-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa204 46ffa000 c6ffa000 3f7e0000
+npn/capsule-near-unit-axial-allowance-at/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa204 46ffa000 c6ffa000 c6ffa204 46ffa000 c6ffa000 3f7e0000
+npn/sphere-near-unit-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 sphere c6ffa20c 46ffa000 c6ffa000 3f7e0000
+npn/capsule-near-unit-axial-allowance-outside/ray ray c6ff6000 46ffa000 c6ffa000 c2000000 00000000 80000000 capsule c6ffa20c 46ffa000 c6ffa000 c6ffa20c 46ffa000 c6ffa000 3f7e0000
 npn/triangle-side--1/ray ray c6ff9c00 46ffa000 c6ffa000 c0800000 00000000 80000000 triangle c6ffa000 46ff9800 c6ff9800 c6ffa000 46ffa800 c6ff9800 c6ffa000 46ffa000 c6ffa800
 npn/triangle-side-1/ray ray c6ffa400 46ffa000 c6ffa000 40800000 00000000 80000000 triangle c6ffa000 46ff9800 c6ff9800 c6ffa000 46ffa800 c6ff9800 c6ffa000 46ffa000 c6ffa800
 npn/triangle-tilted-transverse/ray ray c6ffce00 46ffe000 c6ff9600 42380000 c2800000 c1200000 triangle c6ff9800 46ffa200 c6ff8800 c6ff9c00 46ffa600 c6ffb400 c6ffac00 46ff9800 c6ffa400
@@ -8213,6 +8535,52 @@ nnp/sphere-oblique-allowance-at/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c190
 nnp/capsule-oblique-allowance-at/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 capsule c6ffa100 c6ffb200 46ffbe00 c6ffa100 c6ffb200 46ffbe00 418be000
 nnp/sphere-oblique-allowance-outside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 sphere c6ffa100 c6ffb200 46ffbe00 418bdfc0
 nnp/capsule-oblique-allowance-outside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 capsule c6ffa100 c6ffb200 46ffbe00 c6ffa100 c6ffb200 46ffbe00 418bdfc0
+nnp/sphere-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 sphere c6ffa004 c6ffa048 46ffa078 3e841000
+nnp/capsule-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 capsule c6ffa004 c6ffa048 46ffa078 c6ffa004 c6ffa048 46ffa078 3e841000
+nnp/sphere-oblique-allowance-sub-unit-at/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 sphere c6ffa004 c6ffa048 46ffa078 3e840000
+nnp/capsule-oblique-allowance-sub-unit-at/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 capsule c6ffa004 c6ffa048 46ffa078 c6ffa004 c6ffa048 46ffa078 3e840000
+nnp/sphere-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 sphere c6ffa004 c6ffa048 46ffa078 3e83f000
+nnp/capsule-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 c6ff7c00 46ff6400 bf800000 c1900000 41f00000 capsule c6ffa004 c6ffa048 46ffa078 c6ffa004 c6ffa048 46ffa078 3e83f000
+nnp/sphere-small-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ff9ff1 c6ffa000 46ffa000 3b000000
+nnp/capsule-small-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ff9ff1 c6ffa000 46ffa000 c6ff9ff1 c6ffa000 46ffa000 3b000000
+nnp/sphere-small-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa001 c6ffa000 46ffa000 3b000000
+nnp/capsule-small-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa001 c6ffa000 46ffa000 c6ffa001 c6ffa000 46ffa000 3b000000
+nnp/sphere-small-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa005 c6ffa000 46ffa000 3b000000
+nnp/capsule-small-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa005 c6ffa000 46ffa000 c6ffa005 c6ffa000 46ffa000 3b000000
+nnp/sphere-small-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa009 c6ffa000 46ffa000 3b000000
+nnp/capsule-small-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa009 c6ffa000 46ffa000 c6ffa009 c6ffa000 46ffa000 3b000000
+nnp/sphere-small-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa011 c6ffa000 46ffa000 3b000000
+nnp/capsule-small-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa011 c6ffa000 46ffa000 c6ffa011 c6ffa000 46ffa000 3b000000
+nnp/sphere-quarter-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa070 c6ffa000 46ffa000 3e800000
+nnp/capsule-quarter-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa070 c6ffa000 46ffa000 c6ffa070 c6ffa000 46ffa000 3e800000
+nnp/sphere-quarter-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa080 c6ffa000 46ffa000 3e800000
+nnp/capsule-quarter-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa080 c6ffa000 46ffa000 c6ffa080 c6ffa000 46ffa000 3e800000
+nnp/sphere-quarter-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa084 c6ffa000 46ffa000 3e800000
+nnp/capsule-quarter-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa084 c6ffa000 46ffa000 c6ffa084 c6ffa000 46ffa000 3e800000
+nnp/sphere-quarter-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa088 c6ffa000 46ffa000 3e800000
+nnp/capsule-quarter-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa088 c6ffa000 46ffa000 c6ffa088 c6ffa000 46ffa000 3e800000
+nnp/sphere-quarter-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa090 c6ffa000 46ffa000 3e800000
+nnp/capsule-quarter-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa090 c6ffa000 46ffa000 c6ffa090 c6ffa000 46ffa000 3e800000
+nnp/sphere-half-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa0f0 c6ffa000 46ffa000 3f000000
+nnp/capsule-half-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa0f0 c6ffa000 46ffa000 c6ffa0f0 c6ffa000 46ffa000 3f000000
+nnp/sphere-half-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa100 c6ffa000 46ffa000 3f000000
+nnp/capsule-half-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa100 c6ffa000 46ffa000 c6ffa100 c6ffa000 46ffa000 3f000000
+nnp/sphere-half-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa104 c6ffa000 46ffa000 3f000000
+nnp/capsule-half-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa104 c6ffa000 46ffa000 c6ffa104 c6ffa000 46ffa000 3f000000
+nnp/sphere-half-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa108 c6ffa000 46ffa000 3f000000
+nnp/capsule-half-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa108 c6ffa000 46ffa000 c6ffa108 c6ffa000 46ffa000 3f000000
+nnp/sphere-half-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa110 c6ffa000 46ffa000 3f000000
+nnp/capsule-half-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa110 c6ffa000 46ffa000 c6ffa110 c6ffa000 46ffa000 3f000000
+nnp/sphere-near-unit-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa1ec c6ffa000 46ffa000 3f7e0000
+nnp/capsule-near-unit-axial-allowance-before/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa1ec c6ffa000 46ffa000 c6ffa1ec c6ffa000 46ffa000 3f7e0000
+nnp/sphere-near-unit-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa1fc c6ffa000 46ffa000 3f7e0000
+nnp/capsule-near-unit-axial-allowance-flush/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa1fc c6ffa000 46ffa000 c6ffa1fc c6ffa000 46ffa000 3f7e0000
+nnp/sphere-near-unit-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa200 c6ffa000 46ffa000 3f7e0000
+nnp/capsule-near-unit-axial-allowance-inside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa200 c6ffa000 46ffa000 c6ffa200 c6ffa000 46ffa000 3f7e0000
+nnp/sphere-near-unit-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa204 c6ffa000 46ffa000 3f7e0000
+nnp/capsule-near-unit-axial-allowance-at/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa204 c6ffa000 46ffa000 c6ffa204 c6ffa000 46ffa000 3f7e0000
+nnp/sphere-near-unit-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 sphere c6ffa20c c6ffa000 46ffa000 3f7e0000
+nnp/capsule-near-unit-axial-allowance-outside/ray ray c6ff6000 c6ffa000 46ffa000 c2000000 80000000 00000000 capsule c6ffa20c c6ffa000 46ffa000 c6ffa20c c6ffa000 46ffa000 3f7e0000
 nnp/triangle-side--1/ray ray c6ff9c00 c6ffa000 46ffa000 c0800000 80000000 00000000 triangle c6ffa000 c6ff9800 46ff9800 c6ffa000 c6ffa800 46ff9800 c6ffa000 c6ffa000 46ffa800
 nnp/triangle-side-1/ray ray c6ffa400 c6ffa000 46ffa000 40800000 80000000 00000000 triangle c6ffa000 c6ff9800 46ff9800 c6ffa000 c6ffa800 46ff9800 c6ffa000 c6ffa000 46ffa800
 nnp/triangle-tilted-transverse/ray ray c6ffce00 c6ffe000 46ff9600 42380000 42800000 41200000 triangle c6ff9800 c6ffa200 46ff8800 c6ff9c00 c6ffa600 46ffb400 c6ffac00 c6ff9800 46ffa400
@@ -9328,6 +9696,52 @@ nnn/sphere-oblique-allowance-at/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c190
 nnn/capsule-oblique-allowance-at/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 capsule c6ffa100 c6ffb200 c6ffbe00 c6ffa100 c6ffb200 c6ffbe00 418be000
 nnn/sphere-oblique-allowance-outside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 sphere c6ffa100 c6ffb200 c6ffbe00 418bdfc0
 nnn/capsule-oblique-allowance-outside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 capsule c6ffa100 c6ffb200 c6ffbe00 c6ffa100 c6ffb200 c6ffbe00 418bdfc0
+nnn/sphere-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 sphere c6ffa004 c6ffa048 c6ffa078 3e841000
+nnn/capsule-oblique-allowance-sub-unit-inside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 capsule c6ffa004 c6ffa048 c6ffa078 c6ffa004 c6ffa048 c6ffa078 3e841000
+nnn/sphere-oblique-allowance-sub-unit-at/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 sphere c6ffa004 c6ffa048 c6ffa078 3e840000
+nnn/capsule-oblique-allowance-sub-unit-at/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 capsule c6ffa004 c6ffa048 c6ffa078 c6ffa004 c6ffa048 c6ffa078 3e840000
+nnn/sphere-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 sphere c6ffa004 c6ffa048 c6ffa078 3e83f000
+nnn/capsule-oblique-allowance-sub-unit-outside/ray ray c6ff9e00 c6ff7c00 c6ff6400 bf800000 c1900000 c1f00000 capsule c6ffa004 c6ffa048 c6ffa078 c6ffa004 c6ffa048 c6ffa078 3e83f000
+nnn/sphere-small-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ff9ff1 c6ffa000 c6ffa000 3b000000
+nnn/capsule-small-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ff9ff1 c6ffa000 c6ffa000 c6ff9ff1 c6ffa000 c6ffa000 3b000000
+nnn/sphere-small-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa001 c6ffa000 c6ffa000 3b000000
+nnn/capsule-small-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa001 c6ffa000 c6ffa000 c6ffa001 c6ffa000 c6ffa000 3b000000
+nnn/sphere-small-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa005 c6ffa000 c6ffa000 3b000000
+nnn/capsule-small-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa005 c6ffa000 c6ffa000 c6ffa005 c6ffa000 c6ffa000 3b000000
+nnn/sphere-small-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa009 c6ffa000 c6ffa000 3b000000
+nnn/capsule-small-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa009 c6ffa000 c6ffa000 c6ffa009 c6ffa000 c6ffa000 3b000000
+nnn/sphere-small-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa011 c6ffa000 c6ffa000 3b000000
+nnn/capsule-small-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa011 c6ffa000 c6ffa000 c6ffa011 c6ffa000 c6ffa000 3b000000
+nnn/sphere-quarter-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa070 c6ffa000 c6ffa000 3e800000
+nnn/capsule-quarter-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa070 c6ffa000 c6ffa000 c6ffa070 c6ffa000 c6ffa000 3e800000
+nnn/sphere-quarter-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa080 c6ffa000 c6ffa000 3e800000
+nnn/capsule-quarter-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa080 c6ffa000 c6ffa000 c6ffa080 c6ffa000 c6ffa000 3e800000
+nnn/sphere-quarter-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa084 c6ffa000 c6ffa000 3e800000
+nnn/capsule-quarter-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa084 c6ffa000 c6ffa000 c6ffa084 c6ffa000 c6ffa000 3e800000
+nnn/sphere-quarter-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa088 c6ffa000 c6ffa000 3e800000
+nnn/capsule-quarter-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa088 c6ffa000 c6ffa000 c6ffa088 c6ffa000 c6ffa000 3e800000
+nnn/sphere-quarter-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa090 c6ffa000 c6ffa000 3e800000
+nnn/capsule-quarter-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa090 c6ffa000 c6ffa000 c6ffa090 c6ffa000 c6ffa000 3e800000
+nnn/sphere-half-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa0f0 c6ffa000 c6ffa000 3f000000
+nnn/capsule-half-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa0f0 c6ffa000 c6ffa000 c6ffa0f0 c6ffa000 c6ffa000 3f000000
+nnn/sphere-half-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa100 c6ffa000 c6ffa000 3f000000
+nnn/capsule-half-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa100 c6ffa000 c6ffa000 c6ffa100 c6ffa000 c6ffa000 3f000000
+nnn/sphere-half-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa104 c6ffa000 c6ffa000 3f000000
+nnn/capsule-half-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa104 c6ffa000 c6ffa000 c6ffa104 c6ffa000 c6ffa000 3f000000
+nnn/sphere-half-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa108 c6ffa000 c6ffa000 3f000000
+nnn/capsule-half-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa108 c6ffa000 c6ffa000 c6ffa108 c6ffa000 c6ffa000 3f000000
+nnn/sphere-half-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa110 c6ffa000 c6ffa000 3f000000
+nnn/capsule-half-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa110 c6ffa000 c6ffa000 c6ffa110 c6ffa000 c6ffa000 3f000000
+nnn/sphere-near-unit-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa1ec c6ffa000 c6ffa000 3f7e0000
+nnn/capsule-near-unit-axial-allowance-before/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa1ec c6ffa000 c6ffa000 c6ffa1ec c6ffa000 c6ffa000 3f7e0000
+nnn/sphere-near-unit-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa1fc c6ffa000 c6ffa000 3f7e0000
+nnn/capsule-near-unit-axial-allowance-flush/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa1fc c6ffa000 c6ffa000 c6ffa1fc c6ffa000 c6ffa000 3f7e0000
+nnn/sphere-near-unit-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa200 c6ffa000 c6ffa000 3f7e0000
+nnn/capsule-near-unit-axial-allowance-inside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa200 c6ffa000 c6ffa000 c6ffa200 c6ffa000 c6ffa000 3f7e0000
+nnn/sphere-near-unit-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa204 c6ffa000 c6ffa000 3f7e0000
+nnn/capsule-near-unit-axial-allowance-at/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa204 c6ffa000 c6ffa000 c6ffa204 c6ffa000 c6ffa000 3f7e0000
+nnn/sphere-near-unit-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 sphere c6ffa20c c6ffa000 c6ffa000 3f7e0000
+nnn/capsule-near-unit-axial-allowance-outside/ray ray c6ff6000 c6ffa000 c6ffa000 c2000000 80000000 80000000 capsule c6ffa20c c6ffa000 c6ffa000 c6ffa20c c6ffa000 c6ffa000 3f7e0000
 nnn/triangle-side--1/ray ray c6ff9c00 c6ffa000 c6ffa000 c0800000 80000000 80000000 triangle c6ffa000 c6ff9800 c6ff9800 c6ffa000 c6ffa800 c6ff9800 c6ffa000 c6ffa000 c6ffa800
 nnn/triangle-side-1/ray ray c6ffa400 c6ffa000 c6ffa000 40800000 80000000 80000000 triangle c6ffa000 c6ff9800 c6ff9800 c6ffa000 c6ffa800 c6ff9800 c6ffa000 c6ffa000 c6ffa800
 nnn/triangle-tilted-transverse/ray ray c6ffce00 c6ffe000 c6ff9600 42380000 42800000 c1200000 triangle c6ff9800 c6ffa200 c6ff8800 c6ff9c00 c6ffa600 c6ffb400 c6ffac00 c6ff9800 c6ffa400

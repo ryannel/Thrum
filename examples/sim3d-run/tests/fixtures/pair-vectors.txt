@@ -408,6 +408,52 @@ origin/sphere-oblique-allowance-at/ray ray hit 3f800000 00000000 00000000 000000
 origin/capsule-oblique-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bcea0ea2 bf03a83a bf5b6db7 00000000
 origin/sphere-oblique-allowance-outside/ray ray miss
 origin/capsule-oblique-allowance-outside/ray ray miss
+origin/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 00000000 00000000 00000000 bcea0ea1 bf03a83a bf5b6db6 00000000
+origin/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 00000000 00000000 00000000 bcea0ea1 bf03a83a bf5b6db6 00000000
+origin/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 00000000 00000000 00000000 bcea0ea1 bf03a83a bf5b6db6 00000000
+origin/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 00000000 00000000 00000000 bcea0ea1 bf03a83a bf5b6db6 00000000
+origin/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+origin/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+origin/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-small-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-small-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-small-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-small-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-small-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-small-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-small-axial-allowance-outside/ray ray miss
+origin/capsule-small-axial-allowance-outside/ray ray miss
+origin/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-quarter-axial-allowance-outside/ray ray miss
+origin/capsule-quarter-axial-allowance-outside/ray ray miss
+origin/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-half-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-half-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-half-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-half-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-half-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-half-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-half-axial-allowance-outside/ray ray miss
+origin/capsule-half-axial-allowance-outside/ray ray miss
+origin/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
+origin/sphere-near-unit-axial-allowance-outside/ray ray miss
+origin/capsule-near-unit-axial-allowance-outside/ray ray miss
 origin/triangle-side--1/ray ray hit 3f000000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
 origin/triangle-side-1/ray ray hit 3f000000 00000000 00000000 00000000 3f800000 00000000 00000000 00000000
 origin/triangle-tilted-transverse/ray ray hit 3f000000 00000000 00000000 00000000 3f1438f9 3f4e3902 be00e3a1 00000000
@@ -1523,6 +1569,52 @@ ppp/sphere-oblique-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 
 ppp/capsule-oblique-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bcea0ea2 bf03a83a bf5b6db7 00000000
 ppp/sphere-oblique-allowance-outside/ray ray miss
 ppp/capsule-oblique-allowance-outside/ray ray miss
+ppp/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bcea0ea1 bf03a83a bf5b6db6 00000000
+ppp/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bcea0ea1 bf03a83a bf5b6db6 00000000
+ppp/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bcea0ea1 bf03a83a bf5b6db6 00000000
+ppp/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bcea0ea1 bf03a83a bf5b6db6 00000000
+ppp/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+ppp/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+ppp/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-small-axial-allowance-outside/ray ray miss
+ppp/capsule-small-axial-allowance-outside/ray ray miss
+ppp/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-quarter-axial-allowance-outside/ray ray miss
+ppp/capsule-quarter-axial-allowance-outside/ray ray miss
+ppp/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-half-axial-allowance-outside/ray ray miss
+ppp/capsule-half-axial-allowance-outside/ray ray miss
+ppp/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
+ppp/sphere-near-unit-axial-allowance-outside/ray ray miss
+ppp/capsule-near-unit-axial-allowance-outside/ray ray miss
 ppp/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 ppp/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 ppp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f1438f9 3f4e3902 be00e3a1 00000000
@@ -2638,6 +2730,52 @@ ppn/sphere-oblique-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 
 ppn/capsule-oblique-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bcea0ea2 bf03a83a 3f5b6db7 00000000
 ppn/sphere-oblique-allowance-outside/ray ray miss
 ppn/capsule-oblique-allowance-outside/ray ray miss
+ppn/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bcea0ea1 bf03a83a 3f5b6db6 00000000
+ppn/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bcea0ea1 bf03a83a 3f5b6db6 00000000
+ppn/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bcea0ea1 bf03a83a 3f5b6db6 00000000
+ppn/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bcea0ea1 bf03a83a 3f5b6db6 00000000
+ppn/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+ppn/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+ppn/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-small-axial-allowance-outside/ray ray miss
+ppn/capsule-small-axial-allowance-outside/ray ray miss
+ppn/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-quarter-axial-allowance-outside/ray ray miss
+ppn/capsule-quarter-axial-allowance-outside/ray ray miss
+ppn/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-half-axial-allowance-outside/ray ray miss
+ppn/capsule-half-axial-allowance-outside/ray ray miss
+ppn/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+ppn/sphere-near-unit-axial-allowance-outside/ray ray miss
+ppn/capsule-near-unit-axial-allowance-outside/ray ray miss
 ppn/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 ppn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f1438f9 3f4e3902 3e00e3a1 00000000
@@ -3753,6 +3891,52 @@ pnp/sphere-oblique-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 
 pnp/capsule-oblique-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bcea0ea2 3f03a83a bf5b6db7 00000000
 pnp/sphere-oblique-allowance-outside/ray ray miss
 pnp/capsule-oblique-allowance-outside/ray ray miss
+pnp/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bcea0ea1 3f03a83a bf5b6db6 00000000
+pnp/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bcea0ea1 3f03a83a bf5b6db6 00000000
+pnp/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bcea0ea1 3f03a83a bf5b6db6 00000000
+pnp/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bcea0ea1 3f03a83a bf5b6db6 00000000
+pnp/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+pnp/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+pnp/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-small-axial-allowance-outside/ray ray miss
+pnp/capsule-small-axial-allowance-outside/ray ray miss
+pnp/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-quarter-axial-allowance-outside/ray ray miss
+pnp/capsule-quarter-axial-allowance-outside/ray ray miss
+pnp/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-half-axial-allowance-outside/ray ray miss
+pnp/capsule-half-axial-allowance-outside/ray ray miss
+pnp/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
+pnp/sphere-near-unit-axial-allowance-outside/ray ray miss
+pnp/capsule-near-unit-axial-allowance-outside/ray ray miss
 pnp/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 pnp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f1438f9 bf4e3902 be00e3a1 00000000
@@ -4868,6 +5052,52 @@ pnn/sphere-oblique-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 
 pnn/capsule-oblique-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bcea0ea2 3f03a83a 3f5b6db7 00000000
 pnn/sphere-oblique-allowance-outside/ray ray miss
 pnn/capsule-oblique-allowance-outside/ray ray miss
+pnn/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bcea0ea1 3f03a83a 3f5b6db6 00000000
+pnn/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bcea0ea1 3f03a83a 3f5b6db6 00000000
+pnn/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bcea0ea1 3f03a83a 3f5b6db6 00000000
+pnn/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bcea0ea1 3f03a83a 3f5b6db6 00000000
+pnn/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+pnn/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+pnn/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-small-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-small-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-small-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-small-axial-allowance-outside/ray ray miss
+pnn/capsule-small-axial-allowance-outside/ray ray miss
+pnn/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-quarter-axial-allowance-outside/ray ray miss
+pnn/capsule-quarter-axial-allowance-outside/ray ray miss
+pnn/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-half-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-half-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-half-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-half-axial-allowance-outside/ray ray miss
+pnn/capsule-half-axial-allowance-outside/ray ray miss
+pnn/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
+pnn/sphere-near-unit-axial-allowance-outside/ray ray miss
+pnn/capsule-near-unit-axial-allowance-outside/ray ray miss
 pnn/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 pnn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f1438f9 bf4e3902 3e00e3a1 00000000
@@ -5983,6 +6213,52 @@ npp/sphere-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 
 npp/capsule-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3cea0ea2 bf03a83a bf5b6db7 00000000
 npp/sphere-oblique-allowance-outside/ray ray miss
 npp/capsule-oblique-allowance-outside/ray ray miss
+npp/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3cea0ea1 bf03a83a bf5b6db6 00000000
+npp/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3cea0ea1 bf03a83a bf5b6db6 00000000
+npp/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3cea0ea1 bf03a83a bf5b6db6 00000000
+npp/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3cea0ea1 bf03a83a bf5b6db6 00000000
+npp/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+npp/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+npp/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-small-axial-allowance-outside/ray ray miss
+npp/capsule-small-axial-allowance-outside/ray ray miss
+npp/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-quarter-axial-allowance-outside/ray ray miss
+npp/capsule-quarter-axial-allowance-outside/ray ray miss
+npp/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-half-axial-allowance-outside/ray ray miss
+npp/capsule-half-axial-allowance-outside/ray ray miss
+npp/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
+npp/sphere-near-unit-axial-allowance-outside/ray ray miss
+npp/capsule-near-unit-axial-allowance-outside/ray ray miss
 npp/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 npp/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 npp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf1438f9 3f4e3902 be00e3a1 00000000
@@ -7098,6 +7374,52 @@ npn/sphere-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 
 npn/capsule-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3cea0ea2 bf03a83a 3f5b6db7 00000000
 npn/sphere-oblique-allowance-outside/ray ray miss
 npn/capsule-oblique-allowance-outside/ray ray miss
+npn/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3cea0ea1 bf03a83a 3f5b6db6 00000000
+npn/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3cea0ea1 bf03a83a 3f5b6db6 00000000
+npn/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3cea0ea1 bf03a83a 3f5b6db6 00000000
+npn/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3cea0ea1 bf03a83a 3f5b6db6 00000000
+npn/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+npn/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+npn/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-small-axial-allowance-outside/ray ray miss
+npn/capsule-small-axial-allowance-outside/ray ray miss
+npn/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-quarter-axial-allowance-outside/ray ray miss
+npn/capsule-quarter-axial-allowance-outside/ray ray miss
+npn/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-half-axial-allowance-outside/ray ray miss
+npn/capsule-half-axial-allowance-outside/ray ray miss
+npn/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+npn/sphere-near-unit-axial-allowance-outside/ray ray miss
+npn/capsule-near-unit-axial-allowance-outside/ray ray miss
 npn/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 npn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf1438f9 3f4e3902 3e00e3a1 00000000
@@ -8213,6 +8535,52 @@ nnp/sphere-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 
 nnp/capsule-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3cea0ea2 3f03a83a bf5b6db7 00000000
 nnp/sphere-oblique-allowance-outside/ray ray miss
 nnp/capsule-oblique-allowance-outside/ray ray miss
+nnp/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3cea0ea1 3f03a83a bf5b6db6 00000000
+nnp/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3cea0ea1 3f03a83a bf5b6db6 00000000
+nnp/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3cea0ea1 3f03a83a bf5b6db6 00000000
+nnp/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3cea0ea1 3f03a83a bf5b6db6 00000000
+nnp/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+nnp/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+nnp/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-small-axial-allowance-outside/ray ray miss
+nnp/capsule-small-axial-allowance-outside/ray ray miss
+nnp/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-quarter-axial-allowance-outside/ray ray miss
+nnp/capsule-quarter-axial-allowance-outside/ray ray miss
+nnp/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-half-axial-allowance-outside/ray ray miss
+nnp/capsule-half-axial-allowance-outside/ray ray miss
+nnp/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
+nnp/sphere-near-unit-axial-allowance-outside/ray ray miss
+nnp/capsule-near-unit-axial-allowance-outside/ray ray miss
 nnp/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 nnp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf1438f9 bf4e3902 be00e3a1 00000000
@@ -9328,6 +9696,52 @@ nnn/sphere-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 
 nnn/capsule-oblique-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3cea0ea2 3f03a83a 3f5b6db7 00000000
 nnn/sphere-oblique-allowance-outside/ray ray miss
 nnn/capsule-oblique-allowance-outside/ray ray miss
+nnn/sphere-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3cea0ea1 3f03a83a 3f5b6db6 00000000
+nnn/capsule-oblique-allowance-sub-unit-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3cea0ea1 3f03a83a 3f5b6db6 00000000
+nnn/sphere-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3cea0ea1 3f03a83a 3f5b6db6 00000000
+nnn/capsule-oblique-allowance-sub-unit-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3cea0ea1 3f03a83a 3f5b6db6 00000000
+nnn/sphere-oblique-allowance-sub-unit-outside/ray ray miss
+nnn/capsule-oblique-allowance-sub-unit-outside/ray ray miss
+nnn/sphere-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-small-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-small-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-small-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-small-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-small-axial-allowance-outside/ray ray miss
+nnn/capsule-small-axial-allowance-outside/ray ray miss
+nnn/sphere-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-quarter-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-quarter-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-quarter-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-quarter-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-quarter-axial-allowance-outside/ray ray miss
+nnn/capsule-quarter-axial-allowance-outside/ray ray miss
+nnn/sphere-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-half-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-half-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-half-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-half-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-half-axial-allowance-outside/ray ray miss
+nnn/capsule-half-axial-allowance-outside/ray ray miss
+nnn/sphere-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-near-unit-axial-allowance-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-near-unit-axial-allowance-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-near-unit-axial-allowance-inside/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/capsule-near-unit-axial-allowance-at/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
+nnn/sphere-near-unit-axial-allowance-outside/ray ray miss
+nnn/capsule-near-unit-axial-allowance-outside/ray ray miss
 nnn/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 nnn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf1438f9 bf4e3902 3e00e3a1 00000000
