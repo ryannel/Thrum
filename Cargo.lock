@@ -3318,6 +3318,7 @@ dependencies = [
  "serde_json",
  "thrum-core",
  "thrum-derive",
+ "thrum-sim2d",
 ]
 
 [[package]]

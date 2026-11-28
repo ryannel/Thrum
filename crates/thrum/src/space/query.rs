@@ -1,0 +1,786 @@
+use std::cmp::Ordering;
+
+use thrum_sim2d::{
+    Circle, CircleContact, CircleMotion, QueryError, Shape, sweep_circle_shape, sweep_circles,
+};
+
+use crate::{Data, Entity, Error, Num, Vec2, vec2};
+
+use super::{Body, Geometry, Layer, Rect, Space2d, from_planar, planar, spatial_error};
+
+/// A set of named collision layers.
+#[derive(Clone, Debug)]
+/// ```
+/// use thrum::prelude::*;
+/// let _solids = Layers::of((Layer::new("walls"), Layer::new("floor")));
+/// ```
+pub struct Layers {
+    inline: [Option<Layer>; 4],
+    more: Vec<Layer>,
+}
+
+impl Layers {
+    /// Select a single layer or a tuple of layers.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _walls = Layers::of(Layer::new("walls"));
+    /// ```
+    pub fn of(layers: impl Into<Self>) -> Self {
+        layers.into()
+    }
+
+    /// Include a layer.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _solids = Layers::of(Layer::new("walls")).with(Layer::new("floor"));
+    /// ```
+    pub fn with(mut self, layer: Layer) -> Self {
+        if !self.contains(layer) {
+            if let Some(empty) = self.inline.iter_mut().find(|entry| entry.is_none()) {
+                *empty = Some(layer);
+            } else {
+                self.more.push(layer);
+            }
+        }
+        self
+    }
+
+    /// Exclude a layer.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _walking = Layers::of((Layer::new("walls"), Layer::new("floor"))).without(Layer::new("floor"));
+    /// ```
+    pub fn without(mut self, layer: Layer) -> Self {
+        for entry in &mut self.inline {
+            if *entry == Some(layer) {
+                *entry = None;
+            }
+        }
+        self.more.retain(|&entry| entry != layer);
+        self
+    }
+
+    fn contains(&self, layer: Layer) -> bool {
+        self.inline.contains(&Some(layer)) || self.more.contains(&layer)
+    }
+}
+
+impl From<Layer> for Layers {
+    fn from(layer: Layer) -> Self {
+        Self {
+            inline: [Some(layer), None, None, None],
+            more: Vec::new(),
+        }
+    }
+}
+
+macro_rules! layers {
+    ($($other:ident),+) => {
+        impl From<(Layer, $(layers!(@type $other)),+)> for Layers {
+            fn from((first, $($other),+): (Layer, $(layers!(@type $other)),+)) -> Self {
+                Self::from(first)$(.with($other))+
+            }
+        }
+    };
+    (@type $other:ident) => { Layer };
+}
+layers!(b);
+layers!(b, c);
+layers!(b, c, d);
+layers!(b, c, d, e);
+layers!(b, c, d, e, f);
+layers!(b, c, d, e, f, g);
+layers!(b, c, d, e, f, g, h);
+
+#[derive(Default)]
+struct Filter {
+    layers: Option<Layers>,
+    except: Option<Entity>,
+}
+
+impl Filter {
+    fn includes(&self, body: Body) -> bool {
+        self.except != Some(body.entity) && self.includes_layer(body.collider.layer)
+    }
+
+    fn includes_layer(&self, layer: Layer) -> bool {
+        self.layers
+            .as_ref()
+            .is_none_or(|layers| layers.contains(layer))
+    }
+}
+
+enum Area {
+    Exact(Shape),
+    Centres,
+}
+
+/// An entity found by a spatial query.
+#[derive(Debug, Clone, Copy, PartialEq)]
+/// ```
+/// use thrum::prelude::*;
+/// fn first_coin(space: Space2d) -> Option<thrum::Near> { space.nearest(Vec2::ZERO).on(Layer::new("coins")).first() }
+/// ```
+pub struct Near {
+    /// The found entity.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn see(near: thrum::Near) -> Entity { near.entity }
+    /// ```
+    pub entity: Entity,
+    /// Its collider centre.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn see(near: thrum::Near) -> Vec2 { near.position }
+    /// ```
+    pub position: Vec2,
+    /// Distance from the query centre to the collider centre.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn see(near: thrum::Near) -> Num { near.distance }
+    /// ```
+    pub distance: Num,
+}
+
+/// A spatial query with filters that can be added before it runs.
+/// ```
+/// use thrum::prelude::*;
+/// fn query(space: Space2d) -> thrum::Found { space.nearest(Vec2::ZERO) }
+/// ```
+pub struct Found<'t> {
+    space: Space2d<'t>,
+    area: Option<Area>,
+    centre: Vec2,
+    radius: Option<Num>,
+    filter: Filter,
+}
+
+impl Found<'_> {
+    /// Search only the selected layers.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn any_coin(space: Space2d) -> bool { space.nearest(Vec2::ZERO).on(Layer::new("coins")).any() }
+    /// ```
+    pub fn on(mut self, layers: impl Into<Layers>) -> Self {
+        self.filter.layers = Some(layers.into());
+        self
+    }
+
+    /// Exclude an entity from the results.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn another(space: Space2d, me: Entity) -> bool { space.nearest(Vec2::ZERO).except(me).any() }
+    /// ```
+    pub const fn except(mut self, entity: Entity) -> Self {
+        self.filter.except = Some(entity);
+        self
+    }
+
+    /// Limit the distance to result centres.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn near_enough(space: Space2d) -> bool { space.nearest(Vec2::ZERO).within(5).any() }
+    /// ```
+    pub fn within(mut self, radius: impl Into<Num>) -> Self {
+        self.radius = Some(radius.into());
+        self
+    }
+
+    /// The closest result, with ties by spawn order.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn closest(space: Space2d) -> Option<thrum::Near> { space.nearest(Vec2::ZERO).first() }
+    /// ```
+    pub fn first(&self) -> Option<Near> {
+        let mut result = None;
+        self.visit(|candidate| {
+            if result.is_none_or(|old| self.order(candidate, old).is_lt()) {
+                result = Some(candidate);
+            }
+        });
+        result.map(|body| self.near(body))
+    }
+
+    /// Whether there is any result.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn occupied(space: Space2d) -> bool { space.within(Vec2::ZERO, 1).any() }
+    /// ```
+    pub fn any(&self) -> bool {
+        self.first().is_some()
+    }
+
+    /// How many entities match the query.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn nearby(space: Space2d) -> usize { space.within(Vec2::ZERO, 3).count() }
+    /// ```
+    pub fn count(&self) -> usize {
+        let mut count = 0;
+        self.visit(|_| count += 1);
+        count
+    }
+
+    /// Visit the results in order of distance, with ties by spawn order.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn collect(space: Space2d) -> Vec<Entity> { space.within(Vec2::ZERO, 2).iter().map(|near| near.entity).collect() }
+    /// ```
+    pub fn iter(&self) -> impl Iterator<Item = Near> + use<> {
+        self.sorted().into_iter()
+    }
+
+    fn order(&self, a: Body, b: Body) -> Ordering {
+        let squared = |body: Body| (body.centre - self.centre).length_squared();
+        squared(a)
+            .partial_cmp(&squared(b))
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| a.entity.cmp(&b.entity))
+    }
+
+    fn near(&self, body: Body) -> Near {
+        Near {
+            entity: body.entity,
+            position: body.centre,
+            distance: self.centre.distance(body.centre),
+        }
+    }
+
+    fn sorted(&self) -> Vec<Near> {
+        let mut rows = Vec::new();
+        self.visit(|row| rows.push(row));
+        rows.sort_unstable_by(|a, b| self.order(*a, *b));
+        rows.into_iter().map(|row| self.near(row)).collect()
+    }
+
+    fn visit(&self, mut visitor: impl FnMut(Body)) {
+        let Some(area) = &self.area else { return };
+        let mut consider = |body: Body| {
+            if !self.filter.includes(body) {
+                return;
+            }
+            if let Area::Exact(shape) = area
+                && !shape.intersects_shape(body.shape())
+            {
+                return;
+            }
+            if let Some(radius) = self.radius
+                && !(Shape::Circle {
+                    centre: planar(self.centre),
+                    radius: radius.0,
+                })
+                .intersects(&Circle {
+                    slot: 0,
+                    centre: planar(body.centre),
+                    radius: thrum_core::profile::Number::ZERO,
+                })
+            {
+                return;
+            }
+            visitor(body);
+        };
+        if self.space.at_start {
+            for &body in self.space.bodies() {
+                consider(body);
+            }
+            return;
+        }
+        let broad = match area {
+            Area::Exact(shape) => Some(*shape),
+            Area::Centres => self.radius.map(|radius| Shape::Circle {
+                centre: planar(self.centre),
+                radius: radius.0,
+            }),
+        };
+        for (&layer, rows) in &self.space.view.current.layers {
+            if !self.filter.includes_layer(layer) {
+                continue;
+            }
+            if let Some(shape) = broad {
+                if let Err(error) = rows.grid.query(shape, |candidate| {
+                    consider(rows.bodies[candidate.slot as usize]);
+                }) {
+                    self.space.refuse(spatial_error(error));
+                }
+            } else {
+                for &body in &rows.bodies {
+                    consider(body);
+                }
+            }
+        }
+    }
+}
+
+impl IntoIterator for Found<'_> {
+    type Item = Near;
+    type IntoIter = std::vec::IntoIter<Near>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.sorted().into_iter()
+    }
+}
+
+impl Body {
+    fn shape(self) -> Shape {
+        match self.collider.geometry {
+            Geometry::Circle(radius) => Shape::Circle {
+                centre: planar(self.centre),
+                radius: radius.0,
+            },
+            Geometry::Rect(half) => Shape::Box {
+                minimum: planar(self.centre - half),
+                maximum: planar(self.centre + half),
+            },
+            Geometry::Capsule(radius, half) => {
+                let height = vec2(0, half);
+                Shape::Capsule {
+                    start: planar(self.centre - height),
+                    end: planar(self.centre + height),
+                    radius: radius.0,
+                }
+            }
+        }
+    }
+}
+
+fn find_body(rows: &[Body], entity: Entity) -> Option<Body> {
+    rows.binary_search_by_key(&entity, |row| row.entity)
+        .ok()
+        .map(|index| rows[index])
+}
+
+impl<'t> Space2d<'t> {
+    fn bodies(&self) -> &[Body] {
+        if self.at_start {
+            &self.view.motion.start
+        } else {
+            &self.view.current.bodies
+        }
+    }
+
+    fn refuse(&self, error: Error) {
+        if let Some(requests) = &self.view.requests {
+            requests
+                .lock()
+                .expect("space error")
+                .error
+                .get_or_insert(error);
+        }
+    }
+
+    fn found(&self, centre: Vec2, area: Option<Area>) -> Found<'t> {
+        Found {
+            centre,
+            space: *self,
+            area,
+            filter: Filter::default(),
+            radius: None,
+        }
+    }
+
+    /// Find colliders touching the given entity's collider.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn touching(space: Space2d, coin: Entity) -> bool { space.touching(coin).any() }
+    /// ```
+    pub fn touching(&self, entity: Entity) -> Found<'t> {
+        if let Some(body) = find_body(self.bodies(), entity) {
+            self.found(body.centre, Some(Area::Exact(body.shape())))
+                .except(entity)
+        } else {
+            self.found(Vec2::ZERO, None)
+        }
+    }
+
+    /// Find colliders touching or lying within the circle.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn near_spawn(space: Space2d) -> bool { space.within(Vec2::ZERO, 2).any() }
+    /// ```
+    pub fn within(&self, point: Vec2, radius: impl Into<Num>) -> Found<'t> {
+        self.found(
+            point,
+            Some(Area::Exact(Shape::Circle {
+                centre: planar(point),
+                radius: radius.into().0,
+            })),
+        )
+    }
+
+    /// Find colliders touching or lying within the rectangle.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn in_arena(space: Space2d, arena: Rect) -> usize { space.in_rect(arena).count() }
+    /// ```
+    pub fn in_rect(&self, rect: Rect) -> Found<'t> {
+        self.found(
+            rect.center(),
+            Some(Area::Exact(Shape::Box {
+                minimum: planar(rect.min),
+                maximum: planar(rect.max),
+            })),
+        )
+    }
+
+    /// Find collider centres by distance from this point.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn closest(space: Space2d) -> Option<thrum::Near> { space.nearest(Vec2::ZERO).first() }
+    /// ```
+    pub fn nearest(&self, point: Vec2) -> Found<'t> {
+        self.found(point, Some(Area::Centres))
+    }
+
+    /// Sweep a point from start to end against current colliders.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn visible(space: Space2d, target: Vec2) -> bool { space.ray(Vec2::ZERO, target).first_hit().is_none() }
+    /// ```
+    pub fn ray(&self, from: Vec2, to: Vec2) -> Swept<'t> {
+        self.sweep_circle(from, to, 0)
+    }
+
+    /// Sweep a circle from start to end against current colliders.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn clear(space: Space2d, to: Vec2) -> bool { space.sweep_circle(Vec2::ZERO, to, 0.25).first_hit().is_none() }
+    /// ```
+    pub fn sweep_circle(&self, from: Vec2, to: Vec2, radius: impl Into<Num>) -> Swept<'t> {
+        Swept {
+            space: *self,
+            path: Some(BodyPath {
+                from,
+                to,
+                geometry: Geometry::Circle(radius.into()),
+            }),
+            mover: None,
+            filter: Filter::default(),
+        }
+    }
+
+    /// Read an entity's path over the current tick.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn displacement(space: Space2d, hero: Entity) -> Vec2 { space.motion_of(hero).delta() }
+    /// ```
+    pub fn motion_of(&self, entity: Entity) -> Motion<'t> {
+        Motion {
+            space: *self,
+            entity,
+        }
+    }
+
+    fn start_of(&self, entity: Entity) -> Option<Body> {
+        find_body(&self.view.motion.start, entity)
+            .or_else(|| find_body(&self.view.motion.births, entity))
+    }
+
+    /// Count layer grid builds since the space's current cell size was installed.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn grid_builds(space: Space2d) -> u64 { space.index_builds() }
+    /// ```
+    pub fn index_builds(&self) -> u64 {
+        self.view.current.builds
+    }
+}
+
+/// An entity's path between its tick start and its location at rule entry.
+/// ```
+/// use thrum::prelude::*;
+/// fn travel(space: Space2d, shot: Entity) -> thrum::Motion { space.motion_of(shot) }
+/// ```
+pub struct Motion<'t> {
+    space: Space2d<'t>,
+    entity: Entity,
+}
+
+impl<'t> Motion<'t> {
+    fn endpoints(&self) -> Option<(Body, Body)> {
+        let end = find_body(self.space.bodies(), self.entity)?;
+        Some((self.space.start_of(self.entity).unwrap_or(end), end))
+    }
+
+    /// The entity's displacement over its path this tick.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn displacement(space: Space2d, hero: Entity) -> Vec2 { space.motion_of(hero).delta() }
+    /// ```
+    pub fn delta(&self) -> Vec2 {
+        self.endpoints()
+            .map_or(Vec2::ZERO, |(from, to)| to.centre - from.centre)
+    }
+
+    /// Sweep the entity's collider against the motion of other colliders.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
+    /// ```
+    pub fn sweep(&self) -> Swept<'t> {
+        let path = self.endpoints().map(|(from, to)| BodyPath {
+            from: from.centre,
+            to: to.centre,
+            geometry: to.collider.geometry,
+        });
+        Swept {
+            space: self.space,
+            path,
+            mover: Some(self.entity),
+            filter: Filter::default(),
+        }
+    }
+}
+
+/// A contact produced by a sweep.
+#[derive(Data, Copy)]
+/// ```
+/// use thrum::prelude::*;
+/// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
+/// ```
+pub struct Hit {
+    /// The collider hit.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn struck(hit: Hit) -> Option<Entity> { hit.entity }
+    /// ```
+    pub entity: Option<Entity>,
+    /// The struck collider's layer.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn struck_layer(hit: Hit) -> Layer { hit.layer }
+    /// ```
+    pub layer: Layer,
+    /// The point touched on the struck collider.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn decal_at(hit: Hit) -> Vec2 { hit.point }
+    /// ```
+    pub point: Vec2,
+    /// The direction out of the struck collider.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn on_floor(hit: Hit) -> bool { hit.normal.y > 0.0 }
+    /// ```
+    pub normal: Vec2,
+    /// Elapsed fraction of the full path at first contact.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn before_halfway(hit: Hit) -> bool { hit.fraction < 0.5 }
+    /// ```
+    pub fraction: Num,
+    /// The mover's centre at first contact.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn centre_at_impact(hit: Hit) -> Vec2 { hit.mover_position }
+    /// ```
+    pub mover_position: Vec2,
+    /// Displacement from first contact to the end of the mover's path.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn intended_end(hit: Hit) -> Vec2 { hit.mover_position + hit.remaining_motion }
+    /// ```
+    pub remaining_motion: Vec2,
+    /// Starting penetration, or zero when the two shapes touch.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn pushed_out(hit: Hit) -> Vec2 { hit.mover_position + hit.normal * hit.depth }
+    /// ```
+    pub depth: Num,
+    /// Relative speed along the normal, positive if closing.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn moving_in(hit: Hit) -> bool { hit.approach_speed > 0.0 }
+    /// ```
+    pub approach_speed: Num,
+}
+
+/// Sweep results with optional layer and entity filters.
+/// ```
+/// use thrum::prelude::*;
+/// fn trajectory(space: Space2d, to: Vec2) -> thrum::Swept { space.sweep_circle(Vec2::ZERO, to, 0.5) }
+/// ```
+pub struct Swept<'t> {
+    space: Space2d<'t>,
+    path: Option<BodyPath>,
+    mover: Option<Entity>,
+    filter: Filter,
+}
+
+impl Swept<'_> {
+    /// Search only the selected layers.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn blocked(space: Space2d, to: Vec2) -> bool { space.ray(Vec2::ZERO, to).on(Layer::new("walls")).first_hit().is_some() }
+    /// ```
+    pub fn on(mut self, layers: impl Into<Layers>) -> Self {
+        self.filter.layers = Some(layers.into());
+        self
+    }
+
+    /// Exclude an entity from the results.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn blocked(space: Space2d, to: Vec2, me: Entity) -> bool { space.ray(Vec2::ZERO, to).except(me).first_hit().is_some() }
+    /// ```
+    pub const fn except(mut self, entity: Entity) -> Self {
+        self.filter.except = Some(entity);
+        self
+    }
+
+    /// The earliest contact, with ties by spawn order.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
+    /// ```
+    pub fn first_hit(&self) -> Option<Hit> {
+        self.contacts().min_by(|a, b| hit_order(*a, *b))
+    }
+
+    /// Contacts ordered by time, with ties by spawn order.
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn impacts(space: Space2d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
+    /// ```
+    pub fn hits(&self) -> impl Iterator<Item = Hit> + use<> {
+        let mut results: Vec<_> = self.contacts().collect();
+        results.sort_unstable_by(|a, b| hit_order(*a, *b));
+        results.into_iter()
+    }
+
+    fn contacts(&self) -> impl Iterator<Item = Hit> {
+        let current = self
+            .space
+            .view
+            .current
+            .layers
+            .iter()
+            .filter(|&(layer, _)| !self.space.at_start && self.filter.includes_layer(*layer))
+            .flat_map(|(_, rows)| &rows.bodies);
+        let start = self
+            .space
+            .view
+            .motion
+            .start
+            .iter()
+            .filter(|_| self.space.at_start);
+        current.chain(start).copied().filter_map(|body| {
+            let path = self.path?;
+            if !self.filter.includes(body) || self.mover == Some(body.entity) {
+                return None;
+            }
+            let other_start = if self.mover.is_some() {
+                self.space.start_of(body.entity).unwrap_or(body)
+            } else {
+                body
+            };
+            let other = BodyPath {
+                from: other_start.centre,
+                to: body.centre,
+                geometry: body.collider.geometry,
+            };
+            let result = path.contact(other);
+            match result {
+                Ok(Some(contact)) => Some(Hit {
+                    entity: Some(body.entity),
+                    layer: body.collider.layer,
+                    point: from_planar(contact.point),
+                    normal: from_planar(contact.normal),
+                    fraction: Num(contact.fraction),
+                    mover_position: from_planar(contact.mover_position),
+                    remaining_motion: from_planar(contact.remaining_motion),
+                    depth: Num(contact.depth),
+                    approach_speed: Num(contact.approach) / self.space.view.tick_dt,
+                }),
+                Ok(None) => None,
+                Err(error) => {
+                    self.space.refuse(spatial_error(error));
+                    None
+                }
+            }
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct BodyPath {
+    from: Vec2,
+    to: Vec2,
+    geometry: Geometry,
+}
+
+impl BodyPath {
+    fn contact(self, other: Self) -> Result<Option<CircleContact>, QueryError> {
+        if let (Geometry::Circle(a), Geometry::Circle(b)) = (self.geometry, other.geometry) {
+            return sweep_circles(self.circle(a), other.circle(b));
+        }
+
+        // All colliders are axis-aligned rectangles with a rounding radius.
+        // Their relative configuration space is the sum of the two cores and
+        // rounding radii, including zero-width cores for circles and capsules.
+        let (a_half, a_round) = self.geometry.core();
+        let (b_half, b_round) = other.geometry.core();
+        let half = a_half + b_half;
+        let core = Shape::Box {
+            minimum: planar(other.from - half),
+            maximum: planar(other.from + half),
+        };
+        let result = sweep_circle_shape(
+            self.circle(a_round + b_round),
+            core,
+            planar(other.to - other.from),
+        )?;
+        Ok(result.map(|mut hit| {
+            let at = other.from.lerp(other.to, Num(hit.fraction));
+            let struck_core = Rect::new(at - b_half, at + b_half);
+            let normal = from_planar(hit.normal);
+            let position = from_planar(hit.mover_position);
+            let nearest = position.clamp_to(struck_core);
+            let point = vec2(
+                if normal.x == 0 {
+                    nearest.x
+                } else {
+                    at.x + normal.x.sign() * b_half.x
+                },
+                if normal.y == 0 {
+                    nearest.y
+                } else {
+                    at.y + normal.y.sign() * b_half.y
+                },
+            );
+            hit.point = planar(point + normal * b_round);
+            hit
+        }))
+    }
+
+    fn circle(self, radius: Num) -> CircleMotion {
+        CircleMotion {
+            from: planar(self.from),
+            to: planar(self.to),
+            radius: radius.0,
+        }
+    }
+}
+
+impl Geometry {
+    fn core(self) -> (Vec2, Num) {
+        match self {
+            Self::Circle(radius) => (Vec2::ZERO, radius),
+            Self::Rect(half) => (half, Num::ZERO),
+            Self::Capsule(radius, half) => (vec2(0, half), radius),
+        }
+    }
+}
+
+fn hit_order(a: Hit, b: Hit) -> Ordering {
+    a.fraction
+        .partial_cmp(&b.fraction)
+        .unwrap_or(Ordering::Equal)
+        .then_with(|| a.entity.cmp(&b.entity))
+}

@@ -52,13 +52,15 @@ def configuration_errors(directory, manifest, allowed):
     return errors
 
 
-def clippy(manifest, target, profile):
+def clippy(manifest, target, profile, build_directory=None):
     rustc = Path(subprocess.check_output(
         ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
     # Match ./dev when a standalone compiler or Clippy is ahead of the rustup shims.
     environment = dict(os.environ, RUSTC=str(rustc), RUSTC_WRAPPER="",
                        PATH=os.pathsep.join([str(rustc.parent), os.environ["PATH"]]),
                        CLIPPY_CONF_DIR=str(manifest.parent))
+    if build_directory is not None:
+        environment["CARGO_TARGET_DIR"] = str(build_directory)
     triple = "host-tuple" if target == "native" else target
     result = subprocess.run(["rustup", "run", "stable", "cargo", "clippy", "--offline",
                              "--manifest-path", str(manifest), "--target", triple, "--profile", profile,

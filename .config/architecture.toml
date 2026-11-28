@@ -24,7 +24,7 @@ allowed_workspace_dependencies = ["thrum-test-support"]
 
 [packages.thrum]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-derive"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-derive", "thrum-sim2d"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"

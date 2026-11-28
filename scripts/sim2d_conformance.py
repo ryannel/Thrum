@@ -165,8 +165,8 @@ class Runner:
     def invoke(self, method, args):
         if self.target == "chrome-webgpu":
             return self.invoke_many([(method, args)])[0]
-        if method == "vectors":
-            arguments = ["vectors"]
+        if method in ["vectors", "rotation_vectors"]:
+            arguments = [method]
         elif method in ["costs", "measure_trace"]:
             arguments = [args[0], "costs"]
             if method == "measure_trace":
@@ -307,6 +307,18 @@ def run(target, parallel=False):
             rows.append(row)
     assert source_key() == measured_source, "simulation sources changed during conformance"
     return {"rows": rows, "source_sha256": measured_source, "artifact_sha256": runner.artifact_hash, "simulator": runner.device, "user_agent": runner.user_agent, "profile_vectors": "pass"}
+
+
+
+def rotations(target):
+    """Compare the SDK's numeric profile additions without running a crowd trace."""
+    runner = Runner(target)
+    actual = runner.invoke("rotation_vectors", [])
+    retained = VECTORS.with_name("rotation_vectors.json")
+    assert actual == json.loads(retained.read_text()), "SDK rotation vectors differ"
+    return {"words": actual, "retained": str(retained.relative_to(ROOT)),
+            "artifact_sha256": runner.artifact_hash, "simulator": runner.device,
+            "user_agent": runner.user_agent}
 
 
 def control(target):
@@ -481,7 +493,7 @@ def costs(target):
 def main():
     global PACKAGE, RUNNER, SIZES
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["retain", "retain-mixed", "record", "run", "control", "measure", "costs"])
+    parser.add_argument("action", choices=["retain", "retain-mixed", "record", "run", "control", "measure", "costs", "rotations"])
     parser.add_argument("--trace", help="registered trace to record")
     parser.add_argument("--parallel", action="store_true")
     parser.add_argument("--package", default="crowd-2d", help="registered deterministic rule package")

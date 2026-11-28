@@ -77,3 +77,15 @@ fn random_has_no_call_order_or_thread_state() {
     reverse.reverse();
     assert_eq!(reverse, expected);
 }
+
+#[test]
+fn sdk_rotations_match_retained_words() {
+    let expected: Vec<u32> = include_str!("rotation_vectors.json")
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|word| word.trim().parse().expect("retained rotation word"))
+        .collect();
+    assert_eq!(rotation_vectors(), expected);
+}

@@ -11,6 +11,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         return Ok(());
     }
+    if args.first().is_some_and(|arg| arg == "rotation_vectors") {
+        writeln!(io::stdout().lock(), "{}", crowd_2d_run::rotation_vectors())?;
+        return Ok(());
+    }
     let count = args.first().ok_or("body count required")?.parse()?;
     if args.get(1).is_some_and(|arg| arg == "costs") {
         writeln!(

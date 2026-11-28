@@ -1,7 +1,11 @@
 //! Reusable derived circle grid. Query order is cell row, column, then slot.
 use thrum_core::profile::{Number, StateEncode, Vector};
 mod shape;
+mod sweep;
 pub use shape::Shape;
+pub use sweep::{
+    CONTACT_TOLERANCE, CircleContact, CircleMotion, sweep_circle_shape, sweep_circles,
+};
 
 /// An indexed circle with a game-selected logical slot.
 #[derive(Clone, Copy, Debug)]

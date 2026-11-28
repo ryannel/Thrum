@@ -1,0 +1,386 @@
+use thrum_core::profile::{Number as N, Vector};
+
+use crate::{QueryError, valid};
+
+/// Relative contact tolerance for sweeps, scaled by the largest coordinate or size, at least one.
+pub const CONTACT_TOLERANCE: N = N::literal(1.0 / 1_048_576.0);
+
+/// A circle's centre over one straight leg.
+#[derive(Clone, Copy, Debug)]
+pub struct CircleMotion {
+    /// Centre at the start.
+    pub from: Vector,
+    /// Centre at the end.
+    pub to: Vector,
+    /// Radius throughout the leg.
+    pub radius: N,
+}
+
+/// First contact between two straight circle paths, in the mover's coordinates.
+#[derive(Clone, Copy, Debug)]
+pub struct CircleContact {
+    /// Fraction of the leg elapsed when contact occurred.
+    pub fraction: N,
+    /// Position of the mover's centre at contact.
+    pub mover_position: Vector,
+    /// Point on the struck circle closest to the mover's centre.
+    pub point: Vector,
+    /// Unit direction out of the struck circle. Coincident centres use positive y.
+    pub normal: Vector,
+    /// Starting penetration along the normal, or zero for contact without penetration.
+    pub depth: N,
+    /// Displacement from the contact position to the end of the mover's leg.
+    pub remaining_motion: Vector,
+    /// Relative displacement along the normal over the full leg, positive for closing.
+    pub approach: N,
+}
+
+/// Find first contact along two simultaneous, straight paths.
+///
+/// A contact present at the start is reported for any direction of travel.
+///
+/// # Errors
+/// A path has a non-finite or out-of-domain endpoint or radius.
+pub fn sweep_circles(
+    mover: CircleMotion,
+    struck: CircleMotion,
+) -> Result<Option<CircleContact>, QueryError> {
+    if !mover.valid() || !struck.valid() {
+        return Err(QueryError::Query);
+    }
+    Ok(contact(mover, struck))
+}
+
+fn contact(mover: CircleMotion, struck: CircleMotion) -> Option<CircleContact> {
+    let start = sub(mover.from, struck.from);
+    let motion = sub(mover.to, mover.from);
+    let struck_motion = sub(struck.to, struck.from);
+    let relative = sub(motion, struck_motion);
+    let radius = mover.radius + struck.radius;
+    let distance = length(start);
+    let separation = distance - radius;
+    let tolerance = CONTACT_TOLERANCE * mover.scale().max(struck.scale());
+    let (fraction, depth) = if separation <= tolerance {
+        let depth = if separation < -tolerance {
+            -separation
+        } else {
+            N::ZERO
+        };
+        (N::ZERO, depth)
+    } else {
+        (first_fraction(start, relative, radius, distance)?, N::ZERO)
+    };
+    let struck_position = if fraction == N::ZERO {
+        struck.from
+    } else {
+        add_scaled(struck.from, struck_motion, fraction)
+    };
+    let normal = unit(add_scaled(start, relative, fraction));
+    let point = add_scaled(struck_position, normal, struck.radius);
+    Some(pack_contact(
+        mover, relative, fraction, normal, point, depth,
+    ))
+}
+
+impl CircleMotion {
+    fn valid(self) -> bool {
+        [self.from.x, self.from.y, self.to.x, self.to.y, self.radius]
+            .into_iter()
+            .all(valid)
+            && self.radius >= N::ZERO
+    }
+
+    fn scale(self) -> N {
+        self.from
+            .x
+            .abs()
+            .max(self.from.y.abs())
+            .max(self.radius)
+            .max(N::ONE)
+    }
+}
+
+fn first_fraction(start: Vector, relative: Vector, radius: N, distance: N) -> Option<N> {
+    let travel = length(relative);
+    if travel == N::ZERO {
+        return None;
+    }
+    let direction = unit(relative);
+    let ahead = -dot(start, direction);
+    if ahead <= N::ZERO {
+        return None;
+    }
+    let side = (start.x * direction.y - start.y * direction.x).abs();
+    if side > radius {
+        return None;
+    }
+
+    // Use the smaller root as c / (b + sqrt(discriminant)) to avoid cancelling
+    // the displacement to an early contact. Distances in this domain cannot
+    // overflow binary32 when squared.
+    let half_chord = ((radius - side) * (radius + side)).sqrt();
+    let along = (distance - radius) * ((distance + radius) / (ahead + half_chord));
+    let fraction = along / travel;
+    (fraction <= N::ONE).then_some(fraction)
+}
+
+fn sub(a: Vector, b: Vector) -> Vector {
+    Vector {
+        x: a.x - b.x,
+        y: a.y - b.y,
+    }
+}
+
+fn dot(a: Vector, b: Vector) -> N {
+    a.x * b.x + a.y * b.y
+}
+
+fn add_scaled(a: Vector, b: Vector, scale: N) -> Vector {
+    Vector {
+        x: a.x + b.x * scale,
+        y: a.y + b.y * scale,
+    }
+}
+
+fn length(vector: Vector) -> N {
+    let scale = vector.x.abs().max(vector.y.abs());
+    if scale == N::ZERO {
+        return N::ZERO;
+    }
+    let unit = Vector {
+        x: vector.x / scale,
+        y: vector.y / scale,
+    };
+    scale * dot(unit, unit).sqrt()
+}
+
+fn unit(vector: Vector) -> Vector {
+    let scale = vector.x.abs().max(vector.y.abs());
+    if scale == N::ZERO {
+        return Vector {
+            x: N::ZERO,
+            y: N::ONE,
+        };
+    }
+    let scaled = Vector {
+        x: vector.x / scale,
+        y: vector.y / scale,
+    };
+    let scaled_length = dot(scaled, scaled).sqrt();
+    Vector {
+        x: scaled.x / scaled_length,
+        y: scaled.y / scaled_length,
+    }
+}
+
+/// Sweep a circle against a closed shape translating by the given displacement.
+///
+/// # Errors
+/// An endpoint, displacement or shape is outside the query domain.
+pub fn sweep_circle_shape(
+    mover: CircleMotion,
+    shape: crate::Shape,
+    displacement: Vector,
+) -> Result<Option<CircleContact>, QueryError> {
+    if !mover.valid() || !shape.valid() || !valid(displacement.x) || !valid(displacement.y) {
+        return Err(QueryError::Query);
+    }
+    if let crate::Shape::Circle { centre, radius } = shape {
+        return sweep_circles(
+            mover,
+            CircleMotion {
+                from: centre,
+                to: add_scaled(centre, displacement, N::ONE),
+                radius,
+            },
+        );
+    }
+    let round = match shape {
+        crate::Shape::Capsule { radius, .. } => radius,
+        _ => N::ZERO,
+    };
+    let relative = sub(sub(mover.to, mover.from), displacement);
+    let (from_min, from_max) = shape.bounds();
+    let scale = mover
+        .scale()
+        .max(from_min.x.abs())
+        .max(from_min.y.abs())
+        .max(from_max.x.abs())
+        .max(from_max.y.abs());
+    let tolerance = CONTACT_TOLERANCE * scale;
+    let (anchor, initial_normal, separation) = surface(mover.from, shape);
+    let gap = separation - mover.radius;
+    if gap <= tolerance {
+        return Ok(Some(pack_contact(
+            mover,
+            relative,
+            N::ZERO,
+            initial_normal,
+            anchor,
+            if gap < -tolerance { -gap } else { N::ZERO },
+        )));
+    }
+
+    let radius = mover.radius + round;
+    let mut first = None;
+    let mut consider = |candidate: Option<N>| {
+        if let Some(candidate) = candidate
+            && first.is_none_or(|prior| prior > candidate)
+        {
+            first = Some(candidate);
+        }
+    };
+    match shape {
+        crate::Shape::Box { minimum, maximum } => {
+            let vertices = crate::shape::corners(minimum, maximum);
+            for (a, b) in crate::shape::edges(vertices) {
+                consider(face_fraction(mover.from, relative, a, b, radius));
+            }
+            for point in vertices {
+                consider(point_fraction(mover.from, relative, point, radius));
+            }
+        }
+        crate::Shape::Capsule { start, end, .. } => {
+            consider(face_fraction(mover.from, relative, start, end, radius));
+            consider(face_fraction(mover.from, relative, end, start, radius));
+            consider(point_fraction(mover.from, relative, start, radius));
+            consider(point_fraction(mover.from, relative, end, radius));
+        }
+        crate::Shape::Circle { .. } => unreachable!("circles use both centre paths"),
+    }
+    Ok(first.map(|fraction| {
+        let relative_position = add_scaled(mover.from, relative, fraction);
+        let (anchor, normal, _) = surface(relative_position, shape);
+        pack_contact(
+            mover,
+            relative,
+            fraction,
+            normal,
+            add_scaled(anchor, displacement, fraction),
+            N::ZERO,
+        )
+    }))
+}
+
+fn pack_contact(
+    mover: CircleMotion,
+    relative: Vector,
+    fraction: N,
+    normal: Vector,
+    point: Vector,
+    depth: N,
+) -> CircleContact {
+    let mover_position = if fraction == N::ZERO {
+        mover.from
+    } else {
+        add_scaled(mover.from, sub(mover.to, mover.from), fraction)
+    };
+    CircleContact {
+        fraction,
+        mover_position,
+        point,
+        normal,
+        depth,
+        remaining_motion: sub(mover.to, mover_position),
+        approach: -dot(relative, normal),
+    }
+}
+
+// The closest surface point, its outward normal and signed distance.
+fn surface(point: Vector, shape: crate::Shape) -> (Vector, Vector, N) {
+    match shape {
+        crate::Shape::Box { minimum, maximum } => {
+            let anchor = Vector {
+                x: point.x.clamp(minimum.x, maximum.x),
+                y: point.y.clamp(minimum.y, maximum.y),
+            };
+            let gap = sub(point, anchor);
+            if gap.x != N::ZERO || gap.y != N::ZERO {
+                (anchor, unit(gap), length(gap))
+            } else {
+                box_interior(point, minimum, maximum)
+            }
+        }
+        crate::Shape::Capsule { start, end, radius } => {
+            let segment = sub(end, start);
+            let segment_length = length(segment);
+            let direction = unit(segment);
+            let amount = dot(sub(point, start), direction).clamp(N::ZERO, segment_length);
+            let axis = add_scaled(start, direction, amount);
+            let gap = sub(point, axis);
+            let magnitude = length(gap);
+            let normal = if magnitude == N::ZERO && segment_length > N::ZERO {
+                perpendicular(direction)
+            } else {
+                unit(gap)
+            };
+            (add_scaled(axis, normal, radius), normal, magnitude - radius)
+        }
+        crate::Shape::Circle { .. } => unreachable!("circles use both centre paths"),
+    }
+}
+
+fn box_interior(point: Vector, minimum: Vector, maximum: Vector) -> (Vector, Vector, N) {
+    let right = Vector {
+        x: N::ONE,
+        y: N::ZERO,
+    };
+    let up = Vector {
+        x: N::ZERO,
+        y: N::ONE,
+    };
+    let left = Vector {
+        x: -N::ONE,
+        y: N::ZERO,
+    };
+    let down = Vector {
+        x: N::ZERO,
+        y: -N::ONE,
+    };
+    let candidates = [
+        (maximum.y - point.y, up),
+        (maximum.x - point.x, right),
+        (point.y - minimum.y, down),
+        (point.x - minimum.x, left),
+    ];
+    let (mut depth, mut normal) = candidates[0];
+    for (distance, direction) in candidates.into_iter().skip(1) {
+        if distance < depth {
+            (depth, normal) = (distance, direction);
+        }
+    }
+    (add_scaled(point, normal, depth), normal, -depth)
+}
+
+fn perpendicular(direction: Vector) -> Vector {
+    Vector {
+        x: direction.y,
+        y: -direction.x,
+    }
+}
+
+fn face_fraction(point: Vector, motion: Vector, a: Vector, b: Vector, radius: N) -> Option<N> {
+    let edge = sub(b, a);
+    let width = length(edge);
+    if width == N::ZERO {
+        return None;
+    }
+    let direction = unit(edge);
+    let normal = perpendicular(direction);
+    let speed = dot(motion, normal);
+    if speed >= N::ZERO {
+        return None;
+    }
+    let offset = sub(point, a);
+    let fraction = (radius - dot(offset, normal)) / speed;
+    if fraction < N::ZERO || fraction > N::ONE {
+        return None;
+    }
+    let projection = dot(add_scaled(offset, motion, fraction), direction);
+    (projection >= N::ZERO && projection <= width).then_some(fraction)
+}
+
+fn point_fraction(point: Vector, motion: Vector, centre: Vector, radius: N) -> Option<N> {
+    let start = sub(point, centre);
+    first_fraction(start, motion, radius, length(start))
+}

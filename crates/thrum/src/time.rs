@@ -29,6 +29,21 @@ impl Seconds {
     /// ```
     pub const ZERO: Self = Self(0);
 
+    /// Make a duration constant at nanosecond resolution.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "duration literals round to a nanosecond and saturate at both bounds"
+    )]
+    /// ```
+    /// use thrum::prelude::*;
+    /// const WAIT: Seconds = Seconds::lit(0.5);
+    /// assert_eq!(WAIT, seconds(0.5));
+    /// ```
+    pub const fn lit(value: f64) -> Self {
+        Self((value * NANOS_PER_SECOND as f64).round() as u64)
+    }
+
     /// Express this duration as a portable number.
     /// ```
     /// use thrum::{Num, seconds};
@@ -60,13 +75,8 @@ impl From<i32> for Seconds {
 }
 
 impl From<f64> for Seconds {
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Duration literals round to a nanosecond and saturate at zero and the maximum"
-    )]
     fn from(value: f64) -> Self {
-        Self((value * NANOS_PER_SECOND as f64).round() as u64)
+        Self::lit(value)
     }
 }
 

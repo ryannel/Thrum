@@ -18,6 +18,7 @@ mod prefab;
 mod rule;
 mod runtime;
 mod scene;
+mod space;
 mod time;
 mod transform;
 
@@ -26,7 +27,7 @@ pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
 pub use game::{Game, NewGame, TestGame, TestSetup};
-pub use number::{Num, Vec2, vec2};
+pub use number::{Num, Vec2, num, vec2};
 pub use prefab::{Bundle, Place, Pose, Prefab, PrefabDef, PrefabSpawn, SpawnEdits};
 pub use rule::params::{Emit, Events, Random, Res, ResMut};
 pub use rule::query::{
@@ -34,6 +35,9 @@ pub use rule::query::{
 };
 pub use rule::{ConfiguredRules, Rules};
 pub use scene::{Phase, PhaseBlock, PhaseMut, Scene, Scenes};
+pub use space::{
+    CellSize, Collider2d, Found, Hit, Layer, Layers, Motion, Near, Rect, Space2d, SpaceLoan, Swept,
+};
 pub use time::{Cooldown, PhaseClock, Seconds, Tick, TickNumber, Timer, seconds};
 pub use transform::{Angle, Rot3, Transform2d, Transform3d, Vec3, vec3};
 
@@ -127,11 +131,12 @@ pub use thrum_derive::Scene;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Angle, Bundle, Component, Cooldown, Data, Disabled, Emit, Entities, Entity, Error, Event,
-        Events, Family, Game, Num, Params, Part, Phase, PhaseClock, PhaseMut, Prefab, PrefabDef,
-        Query, Random, Res, ResMut, Resource, Result, Rot3, Rules, Scene, Scenes, Seconds, Single,
-        Spawn, Tick, TickNumber, Timer, Transform2d, Transform3d, Vec2, Vec3, With, WithDisabled,
-        Without, prefabs, seconds, vec2, vec3,
+        Angle, Bundle, Collider2d, Component, Cooldown, Data, Disabled, Emit, Entities, Entity,
+        Error, Event, Events, Family, Game, Hit, Layer, Layers, Num, Params, Part, Phase,
+        PhaseClock, PhaseMut, Prefab, PrefabDef, Query, Random, Rect, Res, ResMut, Resource,
+        Result, Rot3, Rules, Scene, Scenes, Seconds, Single, Space2d, Spawn, Tick, TickNumber,
+        Timer, Transform2d, Transform3d, Vec2, Vec3, With, WithDisabled, Without, num, prefabs,
+        seconds, vec2, vec3,
     };
 }
 

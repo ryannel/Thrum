@@ -1,6 +1,8 @@
-use thrum_core::profile::StateEncode;
+use std::ops::{Add, Div, Mul, Sub};
 
-use crate::{Component, Data, Num, Vec2, vec2};
+use thrum_core::profile::{StateEncode, Vector, normalize_turn, rotate_horizontal, rotate_vector};
+
+use crate::{Component, Data, Num, Vec2, num, vec2};
 
 /// Three portable coordinates.
 #[derive(Data, Copy, Default)]
@@ -40,6 +42,137 @@ impl Vec3 {
         y: Num::ZERO,
         z: Num::ZERO,
     };
+
+    /// Make a vector of authored constants rounded to binary32.
+    /// ```
+    /// use thrum::prelude::*;
+    /// const SIZE: Vec3 = Vec3::lit(1.0, 2.0, 3.0);
+    /// assert_eq!(SIZE, vec3(1, 2, 3));
+    /// ```
+    pub const fn lit(x: f32, y: f32, z: f32) -> Self {
+        Self {
+            x: num(x),
+            y: num(y),
+            z: num(z),
+        }
+    }
+
+    /// Sum the component-wise products.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(2, 3, 4).dot(vec3(0, 1, 0)), num(3.0));
+    /// ```
+    pub fn dot(self, other: Self) -> Num {
+        self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    /// Squared distance from the origin.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(3, 0, 4).length_squared(), num(25.0));
+    /// ```
+    pub fn length_squared(self) -> Num {
+        self.dot(self)
+    }
+
+    /// Distance from the origin.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(3, 0, 4).length(), num(5.0));
+    /// ```
+    pub fn length(self) -> Num {
+        self.length_squared().sqrt()
+    }
+
+    /// Distance from another point.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec3::ZERO.distance(vec3(3, 0, 4)), num(5.0));
+    /// ```
+    pub fn distance(self, other: Self) -> Num {
+        (self - other).length()
+    }
+
+    /// Rescale to unit length, returning zero for a zero vector.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(0, 0, 2).normalized_or_zero(), vec3(0, 0, 1));
+    /// ```
+    pub fn normalized_or_zero(self) -> Self {
+        let length = self.length();
+        if length == Num::ZERO {
+            Self::ZERO
+        } else {
+            self / length
+        }
+    }
+
+    /// Limit a vector's length while preserving its direction.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(0, 3, 0).clamp_length(1), vec3(0, 1, 0));
+    /// ```
+    pub fn clamp_length(self, limit: impl Into<Num>) -> Self {
+        let limit = limit.into().max(0);
+        let length = self.length();
+        if length > limit {
+            self * (limit / length)
+        } else {
+            self
+        }
+    }
+
+    /// Interpolate by a fraction of the distance to another point.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec3::ZERO.lerp(vec3(2, 4, 6), 0.5), vec3(1, 2, 3));
+    /// ```
+    pub fn lerp(self, other: Self, fraction: impl Into<Num>) -> Self {
+        self + (other - self) * fraction
+    }
+
+    /// The horizontal right of this heading in the xz plane.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(0, 0, -1).right(), vec3(1, 0, 0));
+    /// ```
+    pub fn right(self) -> Self {
+        vec3(-self.z, 0, self.x).normalized_or_zero()
+    }
+}
+
+impl Add for Vec3 {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        vec3(self.x + rhs.x, self.y + rhs.y, self.z + rhs.z)
+    }
+}
+
+impl Sub for Vec3 {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {
+        vec3(self.x - rhs.x, self.y - rhs.y, self.z - rhs.z)
+    }
+}
+
+impl<T: Into<Num>> Mul<T> for Vec3 {
+    type Output = Self;
+    fn mul(self, rhs: T) -> Self {
+        let rhs = rhs.into();
+        vec3(self.x * rhs, self.y * rhs, self.z * rhs)
+    }
+}
+
+impl<T: Into<Num>> Div<T> for Vec3 {
+    type Output = Self;
+    fn div(self, rhs: T) -> Self {
+        let rhs = rhs.into();
+        vec3(self.x / rhs, self.y / rhs, self.z / rhs)
+    }
 }
 
 /// Make a vector from three portable coordinates.
@@ -86,13 +219,7 @@ impl Angle {
     /// assert_eq!(Angle::turns(2), Angle::ZERO);
     /// ```
     pub fn turns(turns: impl Into<Num>) -> Self {
-        let turns = turns.into();
-        let wrapped = turns - Num(turns.0.floor());
-        Self(if wrapped == Num::ONE || wrapped == Num::ZERO {
-            Num::ZERO
-        } else {
-            wrapped
-        })
+        Self(Num(normalize_turn(turns.into().0)))
     }
 
     fn plus(self, other: Self) -> Self {
@@ -103,52 +230,144 @@ impl Angle {
         Self::turns(-self.0)
     }
 
-    fn rotate(self, point: Vec2) -> Vec2 {
-        let quarters = self.0 * Num::from(4);
-        let quadrant = quarters.to_i32();
-        let remainder = quarters - Num::from(quadrant);
-        let point = if remainder == Num::ZERO {
-            point
-        } else {
-            let (sin, cos) = quarter_sin_cos(remainder);
-            vec2(cos * point.x - sin * point.y, sin * point.x + cos * point.y)
-        };
-        let negate = |n: Num| if n == Num::ZERO { Num::ZERO } else { -n };
-        match quadrant {
-            1 => vec2(negate(point.y), point.x),
-            2 => vec2(negate(point.x), negate(point.y)),
-            3 => vec2(point.y, negate(point.x)),
-            _ => point,
+    /// Rotate a vector anticlockwise in the xy plane.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::degrees(90).rotate(vec2(2, 0)), vec2(0, 2));
+    /// ```
+    pub fn rotate(self, point: Vec2) -> Vec2 {
+        let Self(Num(turn)) = self;
+        let rotated = rotate_vector(
+            turn,
+            Vector {
+                x: point.x.0,
+                y: point.y.0,
+            },
+        );
+        vec2(Num(rotated.x), Num(rotated.y))
+    }
+
+    /// The unit vector pointing along this angle in the xy plane.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::ZERO.direction(), vec2(1, 0));
+    /// ```
+    pub fn direction(self) -> Vec2 {
+        self.rotate(vec2(1, 0))
+    }
+
+    /// The unit vector pointing along this heading in the xz plane.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::ZERO.direction_xz(), vec3(0, 0, -1));
+    /// ```
+    pub fn direction_xz(self) -> Vec3 {
+        let direction = self.direction();
+        vec3(-direction.y, 0, -direction.x)
+    }
+
+    /// The sine of this angle.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::degrees(90).sin(), num(1.0));
+    /// ```
+    pub fn sin(self) -> Num {
+        self.direction().y
+    }
+
+    /// The cosine of this angle.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::ZERO.cos(), num(1.0));
+    /// ```
+    pub fn cos(self) -> Num {
+        self.direction().x
+    }
+
+    /// The direction of a vector in the xy plane. A zero vector points along x.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::of(vec2(0, 2)), Angle::degrees(90));
+    /// ```
+    pub fn of(direction: Vec2) -> Self {
+        let x = direction.x.abs();
+        let y = direction.y.abs();
+        if (x == 0) && (y == 0) {
+            return Self::ZERO;
         }
+        let octant = |ratio: Num| {
+            // Range reduction keeps the argument of the arctangent series below 0.42.
+            const OCTANT: Num = num(0.125);
+            const REDUCE_AT: Num = num(0.414_213_57);
+            const INV_TAU: Num = num(0.159_154_94);
+            let (base, argument) = if ratio > REDUCE_AT {
+                (OCTANT, (ratio - 1) / (ratio + 1))
+            } else {
+                (Num::ZERO, ratio)
+            };
+            let square = argument * argument;
+            let mut series = Num::ZERO;
+            for term in [15, 13, 11, 9, 7, 5, 3, 1] {
+                series = Num::ONE / term - square * series;
+            }
+            base + argument * series * INV_TAU
+        };
+        let quadrant = if y <= x {
+            octant(y / x)
+        } else {
+            num(0.25) - octant(x / y)
+        };
+        let half = if direction.x < 0 {
+            num(0.5) - quadrant
+        } else {
+            quadrant
+        };
+        Self::turns(if direction.y < 0 { -half } else { half })
+    }
+
+    /// The anticlockwise turn from one xy direction to another.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::between(vec2(1, 0), vec2(0, 1)), Angle::degrees(90));
+    /// ```
+    pub fn between(from: Vec2, to: Vec2) -> Self {
+        Self::of(to) - Self::of(from)
+    }
+
+    /// Take the shortest turn towards a heading, limited to the given angular step.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Angle::ZERO.toward(Angle::degrees(90), Angle::degrees(45)), Angle::degrees(45));
+    /// ```
+    pub fn toward(self, target: Self, at_most: Self) -> Self {
+        let mut delta = (target - self).0;
+        if delta > 0.5 {
+            delta -= Num::ONE;
+        }
+        Self::turns(self.0 + delta.clamp(-at_most.0, at_most.0))
     }
 }
 
-fn quarter_sin_cos(fraction: Num) -> (Num, Num) {
-    // Taylor's polynomial on [0, pi/2], evaluated in the portable numbers.
-    let radians = fraction * Num::ratio(1_570_796_327, 1_000_000_000);
-    let square = radians * radians;
-    let sine = radians
-        * (Num::ONE
-            - square / Num::from(6)
-                * (Num::ONE
-                    - square / Num::from(20)
-                        * (Num::ONE
-                            - square / Num::from(42)
-                                * (Num::ONE
-                                    - square / Num::from(72)
-                                        * (Num::ONE - square / Num::from(110))))));
-    let cosine = Num::ONE
-        - square / Num::from(2)
-            * (Num::ONE
-                - square / Num::from(12)
-                    * (Num::ONE
-                        - square / Num::from(30)
-                            * (Num::ONE
-                                - square / Num::from(56)
-                                    * (Num::ONE
-                                        - square / Num::from(90)
-                                            * (Num::ONE - square / Num::from(132))))));
-    (sine, cosine)
+impl Add for Angle {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        self.plus(rhs)
+    }
+}
+
+impl Sub for Angle {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {
+        Self::turns(self.0 - rhs.0)
+    }
+}
+
+impl<T: Into<Num>> Mul<T> for Angle {
+    type Output = Self;
+    fn mul(self, rhs: T) -> Self {
+        Self::turns(self.0 * rhs)
+    }
 }
 
 /// A rotation about the upward axis.
@@ -175,6 +394,62 @@ impl Rot3 {
     /// ```
     pub const fn about_y(angle: Angle) -> Self {
         Self(angle)
+    }
+
+    /// Turn to face a horizontal direction.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::facing(vec3(0, 0, -1)), Rot3::IDENTITY);
+    /// ```
+    pub fn facing(direction: Vec3) -> Self {
+        Self::about_y(Angle::of(vec2(-direction.z, -direction.x)))
+    }
+
+    /// The rotation's horizontal heading.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::IDENTITY.heading(), Angle::ZERO);
+    /// ```
+    pub const fn heading(self) -> Angle {
+        self.0
+    }
+
+    /// The direction of the rotated forward vector.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::IDENTITY.forward(), vec3(0, 0, -1));
+    /// ```
+    pub fn forward(self) -> Vec3 {
+        self.0.direction_xz()
+    }
+
+    /// Rotate a three-dimensional vector around y.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rot3::about_y(Angle::degrees(90)).rotate(vec3(0, 0, -2)), vec3(-2, 0, 0));
+    /// ```
+    pub fn rotate(self, point: Vec3) -> Vec3 {
+        let Self(Angle(Num(turn))) = self;
+        let rotated = rotate_horizontal(
+            turn,
+            Vector {
+                x: point.x.0,
+                y: point.z.0,
+            },
+        );
+        vec3(Num(rotated.x), point.y, Num(rotated.y))
+    }
+}
+
+impl Mul for Rot3 {
+    type Output = Self;
+
+    #[expect(
+        clippy::suspicious_arithmetic_impl,
+        reason = "composing turns adds their angles"
+    )]
+    fn mul(self, rhs: Self) -> Self {
+        Self(self.0 + rhs.0)
     }
 }
 

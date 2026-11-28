@@ -1,0 +1,575 @@
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
+
+use thrum_core::{
+    Handle,
+    profile::Vector,
+    sim::{ColumnRead, WorldRead},
+};
+use thrum_sim2d::{Circle, CircleIndex};
+
+use crate::{
+    Component, Data, Entity, Error, Num, Result, Transform2d, Transform3d, Vec2,
+    data::Stored,
+    entity::family::Tree,
+    rule::{
+        access::{Bindings, Parameter},
+        params::{Context, Param, ParameterList, ReadContext, ReadOnly},
+    },
+    runtime::{LiveDirectory, Requests},
+    vec2,
+};
+
+/// A stable name for a collision layer.
+#[derive(Data, Copy, Eq, Ord, PartialOrd)]
+/// ```
+/// use thrum::prelude::*;
+/// const WALLS: Layer = Layer::new("walls");
+/// assert_eq!(WALLS, Layer::new("walls"));
+/// ```
+pub struct Layer(u128);
+
+impl Layer {
+    /// Name a collision layer.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_ne!(Layer::new("walls"), Layer::new("coins"));
+    /// ```
+    pub const fn new(name: &str) -> Self {
+        Self(crate::data::schema_id(name, &[]))
+    }
+}
+
+#[derive(Data, Copy)]
+enum Geometry {
+    Circle(Num),
+    Rect(Vec2),
+    Capsule(Num, Num),
+}
+
+/// A shape that detects contact in the plane.
+#[derive(Component)]
+/// ```
+/// use thrum::prelude::*;
+/// let body = Collider2d::circle(0.5);
+/// assert_eq!(body, Collider2d::circle(0.5));
+/// ```
+pub struct Collider2d {
+    geometry: Geometry,
+    offset: Vec2,
+    layer: Layer,
+}
+
+impl Collider2d {
+    /// A circle with the given radius.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _ball = Collider2d::circle(0.5);
+    /// ```
+    pub fn circle(radius: impl Into<Num>) -> Self {
+        Self::new(Geometry::Circle(radius.into()))
+    }
+
+    /// A rectangle with the given full width and height.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _crate = Collider2d::rect(2.0, 1.5);
+    /// ```
+    pub fn rect(width: impl Into<Num>, height: impl Into<Num>) -> Self {
+        Self::new(Geometry::Rect(vec2(width, height) / 2))
+    }
+
+    /// A vertical capsule with the given radius and full length, including caps.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _walker = Collider2d::capsule(0.5, 2.0);
+    /// ```
+    pub fn capsule(radius: impl Into<Num>, length: impl Into<Num>) -> Self {
+        let radius = radius.into();
+        Self::new(Geometry::Capsule(
+            radius,
+            (length.into() / 2 - radius).max(0),
+        ))
+    }
+
+    fn new(geometry: Geometry) -> Self {
+        Self {
+            geometry,
+            offset: Vec2::ZERO,
+            layer: Layer::new("default"),
+        }
+    }
+
+    /// Place the shape relative to its entity's origin.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _lower = Collider2d::circle(0.25).offset(0, -1);
+    /// ```
+    pub fn offset(mut self, x: impl Into<Num>, y: impl Into<Num>) -> Self {
+        self.offset = vec2(x, y);
+        self
+    }
+
+    /// Put the shape on a named collision layer.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _coin = Collider2d::circle(0.25).on(Layer::new("coins"));
+    /// ```
+    pub const fn on(mut self, layer: Layer) -> Self {
+        self.layer = layer;
+        self
+    }
+}
+
+/// The closed, axis-aligned bounds of a rectangle.
+#[derive(Data, Copy, Default)]
+/// ```
+/// use thrum::prelude::*;
+/// let arena = Rect::new(vec2(-2, -1), vec2(2, 1));
+/// assert!(arena.contains(Vec2::ZERO));
+/// ```
+pub struct Rect {
+    /// Lower corner.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rect::centered(Vec2::ZERO, 4, 2).min, vec2(-2, -1));
+    /// ```
+    pub min: Vec2,
+    /// Upper corner.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rect::centered(Vec2::ZERO, 4, 2).max, vec2(2, 1));
+    /// ```
+    pub max: Vec2,
+}
+
+impl Rect {
+    /// Make a rectangle from its lower and upper corners.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert!(Rect::new(vec2(0, 0), vec2(2, 2)).contains(vec2(0, 2)));
+    /// ```
+    pub const fn new(min: Vec2, max: Vec2) -> Self {
+        Self { min, max }
+    }
+
+    /// Make a rectangle centred at the given point.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rect::centered(vec2(1, 2), 4, 4).center(), vec2(1, 2));
+    /// ```
+    pub fn centered(centre: Vec2, width: impl Into<Num>, height: impl Into<Num>) -> Self {
+        let half = vec2(width, height) / 2;
+        Self::new(centre - half, centre + half)
+    }
+
+    /// The centre of the rectangle.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Rect::new(vec2(0, 2), vec2(4, 4)).center(), vec2(2, 3));
+    /// ```
+    pub fn center(self) -> Vec2 {
+        (self.min + self.max) / 2
+    }
+
+    /// Whether this point lies within the closed bounds.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert!(Rect::new(vec2(0, 0), vec2(2, 2)).contains(vec2(1, 1)));
+    /// ```
+    pub fn contains(self, point: Vec2) -> bool {
+        point.x >= self.min.x
+            && point.x <= self.max.x
+            && point.y >= self.min.y
+            && point.y <= self.max.y
+    }
+}
+
+/// The collision grid's cell size, fixed for a scene.
+#[derive(Data, Copy)]
+/// ```
+/// use thrum::prelude::*;
+/// let size: thrum::CellSize = Space2d::cells(4);
+/// Scene::<()>::default().space2d(size);
+/// ```
+pub struct CellSize(pub(crate) Num);
+
+impl Default for CellSize {
+    fn default() -> Self {
+        Self(crate::num(4.0))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Body {
+    entity: Entity,
+    centre: Vec2,
+    collider: Collider2d,
+}
+
+impl Body {
+    fn circle(self, slot: u32) -> Circle {
+        let radius = match self.collider.geometry {
+            Geometry::Circle(radius) => radius,
+            Geometry::Rect(half) => half.length(),
+            Geometry::Capsule(radius, half) => radius + half,
+        };
+        Circle {
+            slot,
+            centre: planar(self.centre),
+            radius: radius.0,
+        }
+    }
+}
+
+fn planar(point: Vec2) -> Vector {
+    Vector {
+        x: point.x.0,
+        y: point.y.0,
+    }
+}
+
+fn from_planar(point: Vector) -> Vec2 {
+    vec2(Num(point.x), Num(point.y))
+}
+
+#[derive(Default)]
+struct Snapshot {
+    bodies: Vec<Body>,
+    layers: BTreeMap<Layer, LayerRows>,
+    builds: u64,
+}
+
+struct LayerRows {
+    bodies: Vec<Body>,
+    next: Vec<Body>,
+    circles: Vec<Circle>,
+    grid: CircleIndex,
+}
+
+impl Snapshot {
+    fn update(&mut self, bodies: &[Body], cell: CellSize) -> Result {
+        if self.bodies == bodies {
+            return Ok(());
+        }
+        for rows in self.layers.values_mut() {
+            rows.next.clear();
+        }
+        for &body in bodies {
+            let rows = match self.layers.entry(body.collider.layer) {
+                std::collections::btree_map::Entry::Occupied(rows) => rows.into_mut(),
+                std::collections::btree_map::Entry::Vacant(rows) => rows.insert(LayerRows {
+                    bodies: Vec::new(),
+                    next: Vec::new(),
+                    circles: Vec::new(),
+                    grid: CircleIndex::new(cell.0.0).map_err(spatial_error)?,
+                }),
+            };
+            rows.next.push(body);
+        }
+        for rows in self.layers.values_mut() {
+            if rows.bodies == rows.next {
+                continue;
+            }
+            rows.circles.clear();
+            rows.circles.extend(
+                rows.next.iter().enumerate().map(|(slot, body)| {
+                    body.circle(u32::try_from(slot).expect("one row per entity"))
+                }),
+            );
+            rows.grid.build(&rows.circles).map_err(spatial_error)?;
+            std::mem::swap(&mut rows.bodies, &mut rows.next);
+            self.builds += 1;
+        }
+        self.bodies.clear();
+        self.bodies.extend_from_slice(bodies);
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct SpaceRows {
+    cell: Option<CellSize>,
+    motion: Arc<MotionRows>,
+    current: Arc<Snapshot>,
+    rows: Vec<Body>,
+}
+
+#[derive(Clone, Default)]
+struct MotionRows {
+    start: Vec<Body>,
+    births: Vec<Body>,
+}
+
+fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
+    if Arc::get_mut(storage).is_none() {
+        *storage = Arc::default();
+    }
+    Arc::get_mut(storage).expect("space owns its snapshot")
+}
+
+impl SpaceRows {
+    pub(crate) fn begin(
+        &mut self,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+        entities: &LiveDirectory,
+        tree: &Tree,
+    ) {
+        let motion = reuse(&mut self.motion);
+        collect(world, bindings, entities, tree, &mut motion.start);
+        motion.births.clear();
+    }
+
+    pub(crate) fn newborn(
+        &mut self,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+        entity: Entity,
+        handle: Handle,
+        tree: &Tree,
+    ) {
+        if let Some(body) = SpaceColumns::new(world, bindings, tree).body(entity, handle) {
+            let start = &mut Arc::make_mut(&mut self.motion).births;
+            let index = start.partition_point(|row| row.entity < entity);
+            if start.get(index).is_none_or(|row| row.entity != entity) {
+                start.insert(index, body);
+            }
+        }
+    }
+
+    fn update(&mut self, context: &ReadContext<'_>) -> Result {
+        let cell = context.candidate.state.space_cell.unwrap_or_default();
+        if self.cell != Some(cell) {
+            self.current = Arc::default();
+            self.cell = Some(cell);
+        }
+        let world = context.world.expect("space snapshot before rule loans");
+        collect(
+            world,
+            context.bindings,
+            context.entities,
+            &context.candidate.state.tree,
+            &mut self.rows,
+        );
+        if self.current.bodies != self.rows {
+            reuse(&mut self.current).update(&self.rows, cell)?;
+        }
+        Ok(())
+    }
+}
+
+fn collect(
+    world: &WorldRead<'_>,
+    bindings: &Bindings,
+    entities: &[(Entity, Handle)],
+    tree: &Tree,
+    out: &mut Vec<Body>,
+) {
+    let columns = SpaceColumns::new(world, bindings, tree);
+    out.clear();
+    out.extend(
+        entities
+            .iter()
+            .filter_map(|&(entity, handle)| columns.body(entity, handle)),
+    );
+}
+
+struct SpaceColumns<'t> {
+    world: &'t WorldRead<'t>,
+    tree: &'t Tree,
+    colliders: ColumnRead<'t, Stored<Collider2d>>,
+    two: ColumnRead<'t, Stored<Transform2d>>,
+    three: ColumnRead<'t, Stored<Transform3d>>,
+}
+
+impl<'t> SpaceColumns<'t> {
+    fn new(world: &'t WorldRead<'_>, bindings: &Bindings, tree: &'t Tree) -> Self {
+        Self {
+            world,
+            tree,
+            colliders: world
+                .column(bindings.read())
+                .expect("declared collider read"),
+            two: world
+                .column(bindings.read())
+                .expect("declared 2D transform read"),
+            three: world
+                .column(bindings.read())
+                .expect("declared 3D transform read"),
+        }
+    }
+
+    fn body(&self, entity: Entity, handle: Handle) -> Option<Body> {
+        let mut collider = self.colliders.at_slot(handle.slot)?.0;
+        if self.tree.is_disabled(entity) {
+            return None;
+        }
+        let offset = collider.offset;
+        let parented = self.tree.parent(entity).is_some();
+        let (centre, scale) = if let Some(local) = self.two.at_slot(handle.slot) {
+            let at = if parented {
+                self.tree.world(entity, |entity| {
+                    self.two
+                        .at_slot(self.world.handle(entity.stable())?.slot)
+                        .map(|stored| stored.0)
+                })
+            } else {
+                local.0
+            };
+            (at.position + at.turn.rotate(offset * at.scale), at.scale)
+        } else if let Some(local) = self.three.at_slot(handle.slot) {
+            let at = if parented {
+                self.tree.world(entity, |entity| {
+                    self.three
+                        .at_slot(self.world.handle(entity.stable())?.slot)
+                        .map(|stored| stored.0)
+                })
+            } else {
+                local.0
+            };
+            let shift =
+                at.rotation
+                    .rotate(crate::vec3(offset.x * at.scale, 0, offset.y * at.scale));
+            (
+                vec2(at.position.x + shift.x, at.position.z + shift.z),
+                at.scale,
+            )
+        } else {
+            (offset, Num::ONE)
+        };
+        let magnification = scale.abs();
+        collider.geometry = match collider.geometry {
+            Geometry::Circle(radius) => Geometry::Circle(radius * magnification),
+            Geometry::Rect(half) => Geometry::Rect(half * magnification),
+            Geometry::Capsule(radius, half) => {
+                Geometry::Capsule(radius * magnification, half * magnification)
+            }
+        };
+        Some(Body {
+            entity,
+            centre,
+            collider,
+        })
+    }
+}
+
+fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
+    Error::refused(
+        "T0310",
+        "Space2d",
+        format!("invalid collision geometry: {error}"),
+        "Use finite positions and nonnegative sizes within the collision domain.",
+    )
+}
+
+#[doc(hidden)]
+/// ```
+/// use thrum::prelude::*;
+/// use thrum::__derive::Param;
+/// let _scratch = <Space2d as Param>::State::default();
+/// ```
+pub struct SpaceLoan {
+    current: Arc<Snapshot>,
+    motion: Arc<MotionRows>,
+    tick_dt: Num,
+    requests: Option<Arc<Mutex<Requests>>>,
+}
+
+/// Read-only spatial queries at a rule's entry.
+#[derive(Clone, Copy)]
+/// ```
+/// use thrum::prelude::*;
+/// fn nearby(space: Space2d) -> usize { space.within(Vec2::ZERO, 8).count() }
+/// ```
+pub struct Space2d<'t> {
+    view: &'t SpaceLoan,
+    at_start: bool,
+}
+
+impl Space2d<'_> {
+    /// Use this grid cell size for a scene.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().space2d(Space2d::cells(4));
+    /// ```
+    pub fn cells(size: impl Into<Num>) -> CellSize {
+        CellSize(size.into())
+    }
+
+    /// Query colliders as they stood when the tick began.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn near_before_move(space: Space2d) -> bool { space.at_tick_start().within(Vec2::ZERO, 2).any() }
+    /// ```
+    pub const fn at_tick_start(self) -> Self {
+        Self {
+            view: self.view,
+            at_start: true,
+        }
+    }
+}
+
+#[expect(
+    unsafe_code,
+    reason = "space copies rule-entry rows before any parameter is lent"
+)]
+// SAFETY: Space holds only its own immutable copies, declared as rule-entry reads.
+unsafe impl Param for Space2d<'_> {
+    type State = SpaceLoan;
+    type Item<'t> = Space2d<'t>;
+
+    fn describe(_: &str, list: &mut ParameterList) {
+        list.0.0.push(Parameter::Space);
+    }
+
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = SpaceLoan::default();
+        let mut rows = context.candidate.space.lock().expect("rule-entry space");
+        rows.update(context)?;
+        state.current.clone_from(&rows.current);
+        state.motion.clone_from(&rows.motion);
+        state.tick_dt = context.tick.dt();
+        state.requests = Some(Arc::clone(&context.candidate.requests));
+        Ok(())
+    }
+
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        Space2d {
+            view: state,
+            at_start: false,
+        }
+    }
+
+    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+        // Leave the reusable snapshots in the shared store when the rule ends.
+        state.current = Arc::clone(&EMPTY_SNAPSHOT);
+        state.motion = Arc::clone(&EMPTY_MOTION);
+        state.requests = None;
+        Ok(())
+    }
+}
+
+static EMPTY_MOTION: std::sync::LazyLock<Arc<MotionRows>> = std::sync::LazyLock::new(Arc::default);
+static EMPTY_SNAPSHOT: std::sync::LazyLock<Arc<Snapshot>> = std::sync::LazyLock::new(Arc::default);
+
+impl Default for SpaceLoan {
+    fn default() -> Self {
+        Self {
+            current: Arc::clone(&EMPTY_SNAPSHOT),
+            motion: Arc::clone(&EMPTY_MOTION),
+            tick_dt: Num::ZERO,
+            requests: None,
+        }
+    }
+}
+
+impl ReadOnly for Space2d<'_> {}
+
+mod query;
+pub use query::{Found, Hit, Layers, Motion, Near, Swept};

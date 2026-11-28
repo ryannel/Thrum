@@ -41,6 +41,7 @@ pub(crate) struct Program {
 }
 
 struct ScenePlan {
+    space_cell: Option<crate::CellSize>,
     label: &'static str,
     resources: Vec<crate::runtime::ValueRef>,
     first_phase: Option<usize>,
@@ -124,6 +125,36 @@ impl Step {
 }
 
 impl Program {
+    fn register_scene_columns(
+        names: &Names,
+        scenes: &mut [ScenePlan],
+        main: &[Step],
+        columns: &mut Vec<Column>,
+        global: &[TypeId],
+    ) -> Result {
+        for step in main {
+            if let Some(scene) = step.scene() {
+                let mut providers = global.to_vec();
+                providers.extend(scenes[scene].resources.iter().map(|value| value.id()));
+                for (name, signature) in step.signatures() {
+                    signature.validate(name, &providers, Some(names.0[scene].id))?;
+                    if signature.reads_space() {
+                        scenes[scene].space_cell.get_or_insert_default();
+                    }
+                    for (column, _) in signature.columns() {
+                        if !columns.iter().any(|known| known.key == column.key) {
+                            columns.push(column);
+                        }
+                    }
+                    if signature.checks_entity_overlap() {
+                        scenes[scene].signatures.push((name, signature.clone()));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn compile(
         names: Names,
         definitions: Vec<Definition>,
@@ -198,7 +229,13 @@ impl Program {
                     .into_iter()
                     .map(|rule| Step::Exit(scene, None, rule)),
             );
+            let space_cell = definition.space_cell;
+            if let Some(cell) = space_cell {
+                thrum_sim2d::CircleIndex::new(cell.0.0)
+                    .map_err(|error| Error::invalid("Space2d cell size", error.to_string()))?;
+            }
             scenes.push(ScenePlan {
+                space_cell,
                 label: definition.label,
                 resources: definition.resources,
                 first_phase: definition.first_phase,
@@ -214,23 +251,7 @@ impl Program {
         main.extend(phases);
         main.push(Step::Finish);
 
-        for step in &main {
-            if let Some(scene) = step.scene() {
-                let mut providers = global.to_vec();
-                providers.extend(scenes[scene].resources.iter().map(|value| value.id()));
-                for (name, signature) in step.signatures() {
-                    signature.validate(name, &providers, Some(names.0[scene].id))?;
-                    for (column, _) in signature.columns() {
-                        if !columns.iter().any(|known| known.key == column.key) {
-                            columns.push(column);
-                        }
-                    }
-                    if signature.checks_entity_overlap() {
-                        scenes[scene].signatures.push((name, signature.clone()));
-                    }
-                }
-            }
-        }
+        Self::register_scene_columns(&names, &mut scenes, &main, &mut columns, global)?;
         let mut add = |column: Column| {
             if !columns.iter().any(|known| known.key == column.key) {
                 columns.push(column);
@@ -239,6 +260,9 @@ impl Program {
         // The SDK's own structural columns are available to manual rules.
         add(Column::of::<Transform2d>());
         add(Column::of::<Transform3d>());
+        if scenes.iter().any(|scene| scene.space_cell.is_some()) {
+            add(Column::of::<crate::Collider2d>());
+        }
         if !prefabs.is_empty() {
             add(Column::of::<Origin>());
         }
@@ -542,6 +566,7 @@ impl Program {
                 candidate.entities_valid = true;
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
+                candidate.state.space_cell = self.scenes[*index].space_cell;
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
                 candidate.state.scene_entered = call.tick;
                 candidate.state.resources.remove_scene();
@@ -558,6 +583,10 @@ impl Program {
         Ok(())
     }
 
+    pub(crate) fn spatial_bindings(&self) -> &Bindings {
+        &self.slots[0].bindings
+    }
+
     fn execute(
         &self,
         authority: &Authority,
@@ -571,6 +600,25 @@ impl Program {
                 let mut operation = authority.operation.lock().expect("operation");
                 match &mut *operation {
                     Operation::Tick => {
+                        if call.candidate.state.space_cell.is_some() {
+                            let world = call.world.read();
+                            collect_entities(
+                                &world,
+                                Arc::get_mut(&mut call.candidate.entities)
+                                    .expect("directory loans ended"),
+                            );
+                            call.candidate.entities_valid = true;
+                            call.candidate
+                                .space
+                                .get_mut()
+                                .expect("tick start space")
+                                .begin(
+                                    &world,
+                                    &call.slot.bindings,
+                                    &call.candidate.entities,
+                                    &call.candidate.state.tree,
+                                );
+                        }
                         let state = &mut call.candidate.state;
                         for (_, count) in &mut state.random_runs {
                             *count = 0;
