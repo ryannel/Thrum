@@ -37,6 +37,16 @@ pub(super) struct MeshSelection {
     pub(super) aloft: Vec<MeshId>,
 }
 
+pub(super) fn grounded_caster_draws<'a>(
+    draws: &'a [CasterDraw],
+    keys: &'a [BucketKey],
+    aloft: &'a [MeshId],
+) -> impl Iterator<Item = &'a CasterDraw> {
+    draws
+        .iter()
+        .filter(move |draw| !aloft.contains(&keys[draw.bucket as usize].mesh))
+}
+
 /// Build the arena and check every slot's choice: the admitted selection
 /// names only rows the arena holds. CPU-only, before any GPU work.
 pub(super) fn admit_meshes(
@@ -405,12 +415,7 @@ impl BucketRoute {
         if let Some(grounded) = &mut self.height_caster_draws {
             grounded.clear();
             grounded.extend(
-                self.caster_draws
-                    .iter()
-                    .filter(|draw| {
-                        let mesh = self.buckets.keys()[draw.bucket as usize].mesh;
-                        !self.aloft.contains(&mesh)
-                    })
+                grounded_caster_draws(&self.caster_draws, self.buckets.keys(), &self.aloft)
                     .cloned(),
             );
         }

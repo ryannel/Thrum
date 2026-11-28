@@ -26,7 +26,7 @@ fn caster_outside(plane: vec4<f32>, center: vec3<f32>, extent: vec3<f32>) -> boo
 
 fn casts(slot: u32, mesh: MeshRecord) -> bool {
     // The caster stage collapses inactive rows to a point outside the clip.
-    if instances[slot].ids.w == 0u || shadow_cast_width(instances[slot]) < caster_view.minimum_cast_width.x {
+    if instances[slot].ids.w == 0u || shadow_rejects_width(shadow_cast_width(instances[slot]), caster_view.minimum_cast_width.x) {
         return false;
     }
     let bounds = world_bounds(slot, mesh);

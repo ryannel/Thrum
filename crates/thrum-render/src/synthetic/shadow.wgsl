@@ -23,7 +23,7 @@
 fn caster_at(vertex_index: u32, slot: u32) -> vec4<f32> {
     let local = mesh_vertices[vertex_index].a.xyz;
     let instance = instances[slot];
-    if instance.ids.w == 0u || shadow_cast_width(instance) < shadow_view.minimum_cast_width.x { return vec4(2.0, 2.0, 2.0, 1.0); }
+    if instance.ids.w == 0u || shadow_rejects_width(shadow_cast_width(instance), shadow_view.minimum_cast_width.x) { return vec4(2.0, 2.0, 2.0, 1.0); }
     var model = instance.current;
     model[3] = vec4(mix(instance.previous[3].xyz, instance.current[3].xyz, serials.presentation_alpha), instance.current[3].w);
     var clip = shadow_view.light_view_proj * model * vec4(local, 1.0);

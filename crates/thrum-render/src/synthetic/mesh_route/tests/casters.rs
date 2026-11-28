@@ -213,7 +213,7 @@ fn an_off_screen_pyramid_casts_its_own_shape_in_the_cascades() {
 }
 
 #[test]
-fn a_distant_off_screen_pyramid_shades_through_the_height_layer() {
+fn sun_cascades_gpu_a_distant_off_screen_pyramid_shades_through_the_height_layer() {
     let Some(gpu) = gpu(
         "a_distant_off_screen_pyramid_shades_through_the_height_layer",
         None,
@@ -236,7 +236,12 @@ fn a_distant_off_screen_pyramid_shades_through_the_height_layer() {
         1.0,
         3000.0,
     )
-    .expect("view");
+    .expect("view")
+    .with_sun_shadow_profile(1, 512.0)
+    .expect("short cascade profile");
+    let eye = glam::Vec3::from_array(scene.view.camera_position());
+    assert!(eye.distance(glam::Vec3::new(0.0, 150.0, -1000.0)) > 512.0);
+    assert!(eye.distance(glam::Vec3::new(1500.0, 0.0, -1000.0)) > 512.0);
     // A plate 1 km away, turned toward the Sun, at 150 m. The caster stands
     // 1.5 km to its right, outside the view: as a cube its top is 100 m, as
     // the pyramid 300 m.

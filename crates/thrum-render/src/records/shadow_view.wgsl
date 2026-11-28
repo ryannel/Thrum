@@ -6,3 +6,7 @@ struct ShadowView {
 fn shadow_cast_width(instance: InstanceRecord) -> f32 {
     return instance.normal[0].w;
 }
+
+fn shadow_rejects_width(width: f32, minimum: f32) -> bool {
+    return width < minimum;
+}

@@ -382,7 +382,7 @@
       },
       "aloft_casters": {
         "implementation": "The exit balloon row is marked aloft. Its buckets draw in the nested Sun cascades that admit their cast width, using one list for all four drawings of a near cascade. Grounded buckets and terrain contribute to the caster height layer.",
-        "correctness": "Metal depth and visibility tests compare Direct, Frustum and Occlusion culling across every Sun cascade and the caster height layer, verify aloft exclusion from that layer and measure the distance fade.",
+        "correctness": "Metal compares depth and shaded pixels under Direct, Frustum and Occlusion, checks that aloft rows leave the caster height layer untouched, and measures the reach fade at three receivers in both the ordinary and secondary view.",
         "visuals": "Mac Metal and Chrome WebGPU exit-route takes keep the broad balloon penumbra, sharper neighboring ground-caster edges and distant ridge shade in the retained samples.",
         "device": "Apple M3 Max Metal and hardware Chrome WebGPU. Capture-off exit timings are under shared load. Separate device receipts count the draws and triangles actually submitted per Sun map.",
         "evidence": [
@@ -575,7 +575,7 @@
     },
     "M2_sun_cascades": {
       "implementation": "Ten camera-centred 2048-square D32 reverse-Z Sun cascades cover 4 m to 2,048 m, with a separate caster height layer. Cascades up to 16 m draw four quarter-texel positions from one caster list. The surface outline filter samples all four. Caster admission uses mesh cast width at the instance scale. Surfaces, the view volume and the lent Sun lookup share distance-based selection, blending and reach fade.",
-      "functional_validation": "WP13 CPU and Metal checks cover the rotated-grid positions, radial fit, cast-width coverage, reverse-Z depth, adjacent blends, off-camera and aloft casters, secondary views and history independence.",
+      "functional_validation": "WP13 CPU checks cover the rotated-grid positions, radial fit, caster width and threshold. Metal checks compare warmed and cold depth in every layer and cover adjacent blends, a behind-camera caster, a height-only caster, aloft exclusion and five matched main and secondary reach samples.",
       "experienced_quality": "Mac Metal motion captures show the held-camera C1 sphere edge sliding and the sunlit cubes meeting their shadows at contact. Exit captures retain the soft balloon edges and the sharper prop contacts. Chrome WebGPU motion captures match the Metal shadow shapes and contacts at paired exit and valley poses. Fixed Mac and Chrome image differences follow Sun shadows and contact.",
       "platform_performance": {
         "mac": "paired_capture_off_timing_under_shared_load",
@@ -584,7 +584,7 @@
         "ios": "not_run",
         "android": "not_run"
       },
-      "diagnostic_measurement": "Capture-off paired GPU timings on Apple M3 Max Metal and Chrome WebGPU were taken under shared load. Median summed Sun work including cull rose on all three rows. Geometry receipts give issued draws and triangles per pass. The full-screen Mac frame span rose at the median and p95. The prior WP17 closing sitting needs a new run.",
+      "diagnostic_measurement": "Capture-off paired GPU timings on Apple M3 Max Metal and Chrome WebGPU were taken under shared load. Median summed Sun work including cull rose on all three rows. Geometry receipts give issued draws and triangles per pass. Both full-screen Mac median frame spans rose. The p95 fell from 76.111 to 59.766 ms in one pair and rose from 22.927 to 86.089 ms in the other. The prior WP17 closing sitting needs a new run.",
       "evidence": [
         "../../.orchestrate/evidence/render/M2-CASCADES-2026-11-04.md",
         "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"
@@ -5649,7 +5649,7 @@
       "technique": "Cascaded Sun shadows with finite-disk PCSS and receiver-plane PCF",
       "source": "https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps",
       "owner": "thrum-render portable",
-      "status": "Implementation uses camera-centred nested cascades and paired near and broad blocker searches. Four shifted drawings place near outlines at quarter-texel intervals. CPU and Metal tests verify the fit, caster admission, blend and reach, contact bias, off-camera casters and history independence. The C1 sphere edge slides in the retained Metal motion capture. Mac and Chrome have fixed image comparisons. Paired exit timings are recorded under shared load. Contact darkening in shade on the default path, the moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open.",
+      "status": "Implementation uses camera-centred nested cascades and paired near and broad blocker searches. Four shifted drawings place near outlines at quarter-texel intervals. CPU checks cover the fit and width threshold. Metal captures and tests cover the 0.6-texel caster, adjacent blends, radial reach in ordinary and secondary views, the finest-cascade penumbra, behind-camera and height-only casters, and warm and cold depth equality in every layer. The C1 sphere edge slides in the retained Metal motion capture. Mac and Chrome have fixed image comparisons. Paired exit timings are recorded under shared load. Contact darkening in shade on the default path, the moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open.",
       "evidence": "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"
     },
     {

@@ -1032,4 +1032,4 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

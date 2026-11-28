@@ -1289,13 +1289,7 @@ impl super::SyntheticTargetInputs {
             }
             None => None,
         };
-        let draw_layers = || {
-            (0..count)
-                .chain(shadow::LAYERS..layers_end)
-                .chain(std::iter::once(
-                    crate::shader_constants::SHADOW_HEIGHT_LAYER,
-                ))
-        };
+        let draw_layers = || shadow::drawing_layers(count, self.sun_outline_count);
         for index in draw_layers() {
             let (cascade, _) = shadow::layer_sample(index as usize, shadow::MAPS);
             let matrix = matrices[index as usize].clone();

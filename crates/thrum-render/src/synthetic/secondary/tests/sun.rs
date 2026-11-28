@@ -14,6 +14,159 @@ pub(super) fn box_instance(slot: u32, center: [f32; 3], half: [f32; 3]) -> Insta
     instance
 }
 
+#[test]
+fn shifted_secondary_drawings_pass_their_own_clip_to_contributions() {
+    use crate::contribution::{SecondaryShadowCascade, ShadowBounds};
+    use std::cell::Cell;
+
+    struct Probe {
+        ask: Asker,
+        bounds: ShadowBounds,
+        overlap: Cell<[bool; 4]>,
+        count: Cell<usize>,
+        main_draws: Cell<usize>,
+    }
+
+    impl SceneContribution for Probe {
+        fn rebuild(
+            &mut self,
+            surface: &SceneSurface<'_>,
+        ) -> Result<(), crate::runtime::FrameError> {
+            self.ask.rebuild(surface)
+        }
+        fn passes(&self) -> ContributionPasses {
+            self.ask.passes()
+        }
+        fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+            self.ask.encode_upload(encoder, frame);
+        }
+        fn secondary_views_enabled(&self) -> bool {
+            true
+        }
+        fn shadow_bounds(&self) -> Option<ShadowBounds> {
+            Some(self.bounds)
+        }
+        fn draw_shadow(&self, _: &mut wgpu::RenderPass<'_>) {
+            self.main_draws.set(self.main_draws.get() + 1);
+        }
+        fn draw_secondary_shadow(
+            &self,
+            index: usize,
+            cascade: SecondaryShadowCascade,
+            _: &mut wgpu::RenderPass<'_>,
+        ) {
+            assert_eq!(index, 0);
+            let mut overlap = self.overlap.get();
+            overlap[self.count.get()] = cascade.overlaps(self.bounds);
+            self.overlap.set(overlap);
+            self.count.set(self.count.get() + 1);
+        }
+    }
+
+    let Some(crate::test_device::Opened { device, queue, .. }) = crate::test_device::open(
+        "shifted secondary contribution clip",
+        Some(wgpu::Backend::Metal),
+        crate::capabilities::DeviceProfile::Portable,
+        &crate::synthetic::tests::support::NO_FEATURES,
+    ) else {
+        return;
+    };
+    let mut scene = SyntheticScene::grid(1).unwrap();
+    scene.view = SyntheticView::perspective(
+        [0.0, 0.0, 3.0],
+        [0.0; 3],
+        [0.0, 1.0, 0.0],
+        1.0,
+        1.0,
+        0.1,
+        100.0,
+    )
+    .unwrap();
+    scene.sun_shadows = true;
+    let light = SyntheticLight {
+        direction_to_light: [0.0, 1.0, 0.0],
+        irradiance: [1.0; 3],
+    };
+    let mut prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
+        &device, &queue, 1, &scene, light,
+    ))
+    .unwrap();
+    prepared
+        .prepare_secondary_views(
+            &queue,
+            &[SecondaryViewSlot::new(1.0).unwrap()],
+            [32; 2],
+            &[],
+        )
+        .unwrap();
+    prepared.set_contribution_passes(ContributionPasses {
+        upload: true,
+        compute: false,
+    });
+    let sun = prepared.secondary[0].sun.as_ref().unwrap();
+    let first = sun
+        .prepared
+        .write_secondary(
+            prepared.shadow.as_ref().unwrap(),
+            &scene.view,
+            (1, 8.0),
+            None,
+        )
+        .unwrap()[0];
+    let world = first.inverse();
+    let texel = 2.0 / crate::synthetic::shadow::SIZE as f32;
+    let corners = [-0.30, -0.20]
+        .map(|offset| world.transform_point3(glam::Vec3::new(0.0, -1.0 + offset * texel, 0.5)));
+    let bounds = ShadowBounds::new(
+        corners[0].min(corners[1]).to_array(),
+        corners[0].max(corners[1]).to_array(),
+    )
+    .unwrap();
+    assert!(!SecondaryShadowCascade::new(first).overlaps(bounds));
+    let target = OffscreenTarget::new(&device, &prepared, 32, 32).unwrap();
+    let mut proof = Probe {
+        ask: Asker {
+            slot: prepared.secondary_handles[0].clone(),
+            request: Some(
+                SecondaryViewRequest::new(&scene.view, [32; 2], None, ViewAir::Camera)
+                    .unwrap()
+                    .with_shadows(1, 8.0)
+                    .unwrap(),
+            ),
+        },
+        bounds,
+        overlap: Cell::new([false; 4]),
+        count: Cell::new(0),
+        main_draws: Cell::new(0),
+    };
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    prepared
+        .encode_contributed(
+            &mut encoder,
+            1,
+            &target,
+            None,
+            None,
+            Some(&mut proof),
+            None,
+            &mut Vec::new(),
+            None,
+        )
+        .unwrap();
+    queue.submit([encoder.finish()]);
+    assert_eq!(proof.count.get(), 4);
+    assert_eq!(
+        proof.main_draws.get(),
+        20,
+        "contribution gets every Sun drawing"
+    );
+    assert!(
+        !proof.overlap.get()[0] && proof.overlap.get()[3],
+        "{:?}",
+        proof.overlap.get()
+    );
+}
+
 async fn ordinary(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

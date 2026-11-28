@@ -83,6 +83,17 @@ pub(super) fn pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePi
         ),
         observer
     );
+    visibility_pipeline(device, source)
+}
+
+pub(super) fn secondary_pipeline(device: &wgpu::Device, observer: &str) -> wgpu::ComputePipeline {
+    use crate::synthetic::scene_source::{SunShadows, secondary};
+    let mut source = secondary(false, false, false, SunShadows::Enabled);
+    source.push_str(observer);
+    visibility_pipeline(device, source)
+}
+
+fn visibility_pipeline(device: &wgpu::Device, source: String) -> wgpu::ComputePipeline {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("shipping finite Sun shadow observer"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -111,19 +122,55 @@ pub(super) fn read_visibility(
         contents: samples.map(f32::to_le_bytes).as_flattened(),
         usage: wgpu::BufferUsages::UNIFORM,
     });
+    read_drawn_visibility(
+        device,
+        queue,
+        pipeline,
+        VisibilityMaps {
+            uniform: &uniform,
+            cascades: maps,
+            shared_height: None,
+        },
+        direction,
+        count,
+    )
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct VisibilityMaps<'a> {
+    pub uniform: &'a wgpu::Buffer,
+    pub cascades: &'a wgpu::TextureView,
+    pub shared_height: Option<&'a wgpu::TextureView>,
+}
+
+pub(super) fn read_drawn_visibility(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipeline: &wgpu::ComputePipeline,
+    maps: VisibilityMaps<'_>,
+    direction: [f32; 4],
+    count: u32,
+) -> Vec<f32> {
+    let mut entries = vec![
+        wgpu::BindGroupEntry {
+            binding: 2,
+            resource: maps.uniform.as_entire_binding(),
+        },
+        wgpu::BindGroupEntry {
+            binding: 3,
+            resource: wgpu::BindingResource::TextureView(maps.cascades),
+        },
+    ];
+    if let Some(height) = maps.shared_height {
+        entries.push(wgpu::BindGroupEntry {
+            binding: 7,
+            resource: wgpu::BindingResource::TextureView(height),
+        });
+    }
     let shadow = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: uniform.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::TextureView(maps),
-            },
-        ],
+        entries: &entries,
     });
     let light_record = crate::light::DirectionalLight {
         direction_to_light: direction,

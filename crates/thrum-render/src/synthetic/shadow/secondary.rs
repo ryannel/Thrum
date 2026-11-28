@@ -50,7 +50,7 @@ impl ShadowPrepared {
         camera: &SyntheticView,
         profile: (u32, f32),
         bounds: Option<ShadowBounds>,
-    ) -> Result<[super::Mat4; super::MAPS], RenderError> {
+    ) -> Result<[super::Mat4; SECONDARY_LAYERS as usize], RenderError> {
         let bounds = bounds.filter(|bounds| world.inputs.fit(Some(*bounds)).is_ok());
         let inputs = FitInputs {
             camera: super::Vec3::from_array(camera.camera_position()),
@@ -65,20 +65,20 @@ impl ShadowPrepared {
         fitted.samples.profile[3] = SECONDARY_CASCADES as f32;
         let active_drawings =
             SECONDARY_CASCADES + super::outline_count(profile.0, profile.1) * super::OUTLINE_EXTRA;
+        let mut drawing_matrices = [super::Mat4::IDENTITY; SECONDARY_LAYERS as usize];
         for (index, cascade) in self
             .cascades
             .iter()
             .take(active_drawings as usize)
             .enumerate()
         {
-            self.queue.write_buffer(
-                &cascade.buffer,
-                0,
-                bytemuck::bytes_of(&fitted.caster_view(index, SECONDARY_CASCADES as usize)),
-            );
+            let view = fitted.caster_view(index, SECONDARY_CASCADES as usize);
+            drawing_matrices[index] = super::Mat4::from_cols_array_2d(&view.light_view_proj);
+            self.queue
+                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        Ok(fitted.matrices)
+        Ok(drawing_matrices)
     }
 }

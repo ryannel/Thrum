@@ -14,6 +14,40 @@ struct Asker {
     request: Option<SecondaryViewRequest>,
 }
 
+/// Draw the requested secondary cascades and return the buffers that its
+/// fragment stage will sample, including the ordinary target's height layer.
+pub(in crate::synthetic) fn draw_sun_probe<'a>(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    prepared: &'a mut PreparedSynthetic,
+    camera: &SyntheticView,
+) -> (&'a wgpu::Buffer, &'a wgpu::TextureView, wgpu::TextureView) {
+    prepared
+        .prepare_secondary_views(queue, &[SecondaryViewSlot::new(1.0).unwrap()], [64; 2], &[])
+        .unwrap();
+    prepared.set_contribution_passes(ContributionPasses {
+        upload: true,
+        compute: false,
+    });
+    let target = OffscreenTarget::new(device, prepared, 64, 64).unwrap();
+    let mut asker = Asker {
+        slot: prepared.secondary_handles[0].clone(),
+        request: Some(
+            SecondaryViewRequest::new(camera, [64; 2], None, ViewAir::Camera)
+                .unwrap()
+                .with_shadows(1, 128.0)
+                .unwrap(),
+        ),
+    };
+    render(device, queue, prepared, &target, &mut asker);
+    let sun = prepared.secondary[0].sun.as_ref().unwrap();
+    (
+        &sun.prepared.sample_buffer,
+        &sun.target.array_view,
+        target.shadow.as_ref().unwrap().array_view.clone(),
+    )
+}
+
 #[test]
 fn secondary_fragment_variants_validate_with_the_shared_shading_source() {
     for atmosphere in [false, true] {

@@ -354,8 +354,64 @@ fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
     }
 }
 
+/// Execute the production width predicate on the CPU. Its WGSL IR supplies
+/// the operator and argument order, while the fitted views supply the inputs.
+fn width_rejection_operator() -> wgpu::naga::BinaryOperator {
+    use wgpu::naga::{Expression, Statement};
+    let source = concat!(
+        crate::shaders::wgsl!("records/instance.wgsl"),
+        crate::shaders::wgsl!("records/shadow_view.wgsl"),
+    );
+    let module = wgpu::naga::front::wgsl::parse_str(source).unwrap();
+    let (_, test) = module
+        .functions
+        .iter()
+        .find(|(_, function)| function.name.as_deref() == Some("shadow_rejects_width"))
+        .unwrap();
+    let Some(Statement::Return {
+        value: Some(result),
+    }) = test.body.last()
+    else {
+        panic!("the width predicate must return a comparison");
+    };
+    let Expression::Binary { op, left, right } = test.expressions[*result] else {
+        panic!("the width predicate must compare its inputs");
+    };
+    assert!(matches!(
+        test.expressions[left],
+        Expression::FunctionArgument(0)
+    ));
+    assert!(matches!(
+        test.expressions[right],
+        Expression::FunctionArgument(1)
+    ));
+    op
+}
+
+pub(super) fn review_cactus() -> Geometry {
+    let mut geometry = Geometry::default();
+    // A 1,024 m inner span leaves 2,015 texels after the two guards and snap.
+    let texel = 1024.0 / 2015.0;
+    let arm_offset = 0.04 + 0.30 * texel;
+    geometry.box_at(Vec3::new(0.0, 0.4, 0.0), Vec3::new(0.375, 0.8, 0.375));
+    geometry.box_at(
+        Vec3::new(0.0, 0.4 - arm_offset, 0.0),
+        Vec3::new(1.86 * texel, 0.08, 0.10),
+    );
+    geometry.box_at(
+        Vec3::new(0.0, 0.4 + arm_offset, 0.0),
+        Vec3::new(0.10, 0.08, 4.06 * texel),
+    );
+    geometry
+}
+
 #[test]
 fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
+    use crate::synthetic::buckets::{BucketKey, PipelineClass};
+    use crate::synthetic::mesh_arena::ArenaLimits;
+    use crate::synthetic::mesh_route::{admit_meshes, grounded_caster_draws};
+    use crate::synthetic::{SyntheticMeshChoice, SyntheticMeshes, SyntheticScene};
+    use wgpu::naga::BinaryOperator;
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 5000.0);
     let mut instance = InstanceRecord::identity(0, 0);
     instance.current = Mat4::from_scale_rotation_translation(
@@ -364,31 +420,86 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
         Vec3::ZERO,
     )
     .to_cols_array_2d();
-    let width = CasterBox::world_cast_width(0.324, &instance);
-    assert!((width - 0.3).abs() < 0.001);
-    for degrees in [1.0_f32, 5.0, 16.0, 35.0, 90.0] {
-        let (y, z) = degrees.to_radians().sin_cos();
-        let sun = Vec3::new(0.0, y, z);
-        let fit = FitInputs::new(&camera, (&[], None), sun)
-            .unwrap()
-            .fit(None)
-            .unwrap();
-        let layer_at = |metres: f32| {
-            fit.samples
-                .cascade_metrics
-                .iter()
-                .position(|metrics| (metrics[1] - metres).abs() < 0.035)
-                .unwrap()
-        };
-        // Review's cactus bounds (1.86 × 4.06 texels) would admit it at 0.5 m.
-        let rejected = layer_at(0.5);
-        let texel = fit.samples.cascade_metrics[rejected][1];
-        assert!((width / texel - 0.6).abs() < 0.04);
-        for layer in rejected..fit.count as usize {
-            assert!(width < fit.caster_view(layer, MAPS).minimum_cast_width[0]);
-        }
-        let accepted = layer_at(0.125);
-        assert!(width >= fit.caster_view(accepted, MAPS).minimum_cast_width[0]);
+    assert!((CasterBox::world_cast_width(0.324, &instance) - 0.3).abs() < 0.001);
+
+    let mut scene = SyntheticScene::grid(2).unwrap();
+    let meshes = std::sync::Arc::new(SyntheticMeshes {
+        meshes: vec![review_cactus().mesh()],
+        updates: None,
+        slots: vec![SyntheticMeshChoice::Mesh(0), SyntheticMeshChoice::Cube],
+    });
+    scene.meshes = Some(meshes.clone());
+    scene.aloft_mesh_rows = vec![0];
+    let (arena, selection) = admit_meshes(&scene, ArenaLimits::for_binding(1 << 20)).unwrap();
+    let selection = selection.unwrap();
+    let caster = CasterBox::from_mesh(arena.row(selection.slots[0]).unwrap());
+    let width = CasterBox::world_cast_width(caster.cast_width, &InstanceRecord::identity(0, 0));
+    let fit = FitInputs::new(&camera, (&[], None), Vec3::Y)
+        .unwrap()
+        .fit(None)
+        .unwrap();
+    let rejected = 7;
+    let texel = fit.samples.cascade_metrics[rejected][1];
+    let view = Mat4::from_cols_array_2d(&fit.caster_view(rejected, MAPS).light_view_proj);
+    let (low, high) = meshes.meshes[0].vertices.iter().fold(
+        (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+        |(low, high), vertex| {
+            let p = view.transform_point3(Vec3::from_array(vertex.position));
+            (low.min(p), high.max(p))
+        },
+    );
+    let span = (high - low) * (SIZE as f32 * 0.5);
+    assert!(
+        (span.x - 1.86).abs() < 0.002 && (span.y - 4.06).abs() < 0.002,
+        "{span:?}"
+    );
+    assert!((width / texel - 0.6).abs() < 0.002, "cast width {width}");
+    assert!(low.x > -1.0 && high.x < 1.0 && low.y > -1.0 && high.y < 1.0);
+    let reject = match width_rejection_operator() {
+        BinaryOperator::Less => |width: f32, minimum: f32| width < minimum,
+        operator => panic!("unexpected production width predicate {operator:?}"),
+    };
+    let outlines = outline_count(fit.count, RECEIVER_REACH);
+    let drawings: Vec<_> = drawing_layers(fit.count, outlines).collect();
+    let keys: Vec<_> = selection
+        .slots
+        .iter()
+        .map(|&mesh| BucketKey {
+            mesh,
+            class: PipelineClass::Ordinary,
+        })
+        .collect();
+    let draws = [0, 1].map(|bucket| CasterDraw {
+        bucket,
+        member_offset: 0,
+        indices: 0..3,
+        base_vertex: 0,
+        instances: 1,
+    });
+    let grounded: Vec<_> = grounded_caster_draws(&draws, &keys, &selection.aloft)
+        .map(|draw| draw.bucket)
+        .collect();
+    assert_eq!(
+        grounded,
+        [1],
+        "the aloft cactus is absent from height draws"
+    );
+    for layer in (0..fit.count).chain(std::iter::once(SHADOW_HEIGHT_LAYER)) {
+        assert!(
+            drawings.contains(&layer),
+            "missing contribution draw {layer}"
+        );
+    }
+    for drawing in drawings {
+        let layer = drawing as usize;
+        let (cascade, _) = layer_sample(layer, MAPS);
+        let [minimum, ..] = fit.caster_view(layer, MAPS).minimum_cast_width;
+        assert!(!reject(minimum, minimum), "the threshold is inclusive");
+        assert_eq!(
+            reject(width, minimum),
+            cascade >= rejected - 1 && layer != HEIGHT_LAYER,
+            "drawing {drawing}, cascade {cascade}, width {width}, minimum {minimum}",
+        );
     }
 }
 

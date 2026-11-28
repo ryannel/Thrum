@@ -57,6 +57,12 @@ pub(super) fn layer_sample(index: usize, base: usize) -> (usize, usize) {
     }
 }
 
+pub(super) fn drawing_layers(count: u32, outlines: u32) -> impl Iterator<Item = u32> {
+    (0..count)
+        .chain(LAYERS..LAYERS + outlines * OUTLINE_EXTRA)
+        .chain(std::iter::once(SHADOW_HEIGHT_LAYER))
+}
+
 pub(super) fn cascade_radius(count: u32, reach: f32, index: usize) -> f32 {
     reach / (1u32 << (count as usize - index - 1)) as f32
 }
@@ -445,16 +451,12 @@ impl ShadowPrepared {
     pub(super) fn write_recording(&self, bounds: Option<ShadowBounds>, cascades: bool) -> bool {
         let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
         let fitted = cooked.as_ref().unwrap_or(&self.fitted);
-        let count = if cascades { self.count() as usize } else { 0 };
-        let extra = if cascades {
-            self.outline_count() as usize * OUTLINE_EXTRA as usize
+        let (count, outlines) = if cascades {
+            (self.count(), self.outline_count())
         } else {
-            0
+            (0, 0)
         };
-        for index in (0..count)
-            .chain(MAPS..MAPS + extra)
-            .chain(std::iter::once(HEIGHT_LAYER))
-        {
+        for index in drawing_layers(count, outlines).map(|layer| layer as usize) {
             let cascade = &self.cascades[index];
             self.queue.write_buffer(
                 &cascade.buffer,

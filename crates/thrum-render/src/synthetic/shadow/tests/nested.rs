@@ -53,6 +53,24 @@ fn observe(
     sun: Vec3,
     receivers: &[Vec3],
 ) -> Vec<f32> {
+    observe_using(
+        device,
+        queue,
+        scene,
+        sun,
+        &visibility_observer(receivers),
+        u32::try_from(receivers.len()).unwrap(),
+    )
+}
+
+fn observe_using(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    scene: &SyntheticScene,
+    sun: Vec3,
+    source: &str,
+    count: u32,
+) -> Vec<f32> {
     let light = SyntheticLight {
         direction_to_light: sun.to_array(),
         irradiance: [1.0; 3],
@@ -66,6 +84,26 @@ fn observe(
     prepared.encode(&mut encoder, 29, &target, None).unwrap();
     queue.submit([encoder.finish()]);
 
+    let samples = &prepared.shadow.as_ref().unwrap().fitted.samples;
+    observer::read_visibility(
+        device,
+        queue,
+        &observer::pipeline(device, source),
+        bytemuck::cast_ref(samples),
+        &target.shadow.as_ref().unwrap().array_view,
+        [sun.x, sun.y, sun.z, 0.0],
+        count,
+    )
+}
+
+fn visibility_observer(receivers: &[Vec3]) -> String {
+    receiver_observer(
+        receivers,
+        "result[id.x] = mapped_sun_visibility(vec3(0.0), receiver);",
+    )
+}
+
+fn receiver_observer(receivers: &[Vec3], observation: &str) -> String {
     let mut source = format!(
         "@group(2) @binding(6) var<storage,read_write> result: array<f32>;
          const points = array<vec3<f32>, {}>(",
@@ -80,19 +118,11 @@ fn observe(
             if id.x >= arrayLength(&result) { return; }
             let receiver = ShadowReceiver(points[id.x], vec3(1.0, 0.0, 0.0),
                 vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0));
-            result[id.x] = mapped_sun_visibility(vec3(0.0), receiver);
-        }",
+            ",
     );
-    let samples = &prepared.shadow.as_ref().unwrap().fitted.samples;
-    observer::read_visibility(
-        device,
-        queue,
-        &observer::pipeline(device, &source),
-        bytemuck::cast_ref(samples),
-        &target.shadow.as_ref().unwrap().array_view,
-        [sun.x, sun.y, sun.z, 0.0],
-        u32::try_from(receivers.len()).unwrap(),
-    )
+    source.push_str(observation);
+    source.push_str("\n}");
+    source
 }
 
 #[test]
@@ -154,19 +184,22 @@ fn sun_cascades_gpu_far_penumbra_and_near_contact_use_different_maps() {
     let sun = Vec3::new(0.0, y, z);
     scene.instances[0] = box_at(
         0,
-        Vec3::new(19.1, 260.0, 260.0 * z / y),
+        Vec3::new(14.5, 260.0, 260.0 * z / y),
         Vec3::new(16.0, 8.0, 60.0),
     );
     scene.instances[1] = box_at(1, Vec3::new(-1.0, 0.6, 0.0), Vec3::new(0.30, 1.2, 0.30));
     let mut points: Vec<_> = (0..16)
-        .map(|i| Vec3::new(3.6 + i as f32, 0.0, 0.0))
+        .map(|i| Vec3::new(1.0 + i as f32, 0.0, 0.0))
         .collect();
     points.extend([Vec3::new(-1.0, 0.0, 0.0), Vec3::new(-0.40, 0.0, 0.0)]);
-    assert!(points[4].length() < 8.0);
+    // The first blend begins at 0.8 × 4 m. The box starts at x = 6.5 m,
+    // outside the whole finest square including its guard band.
+    assert!(points[2].length() < 0.8 * 4.0);
+    assert_eq!(14.5 - 8.0 - points[2].x, 3.5);
     let visibility = observe(&device, &queue, &scene, sun, &points);
     let edge = &visibility[..16];
     assert!(
-        (0.5..0.95).contains(&edge[4]),
+        (0.5..0.95).contains(&edge[2]),
         "outside geometric edge: {edge:?}"
     );
     assert!(
@@ -196,6 +229,52 @@ fn sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map() {
     let points = along.map(|distance| Vec3::Z * distance);
     scene.view = scene.view.with_sun_shadow_profile(1, 128.0).unwrap();
     let received = observe(&device, &queue, &scene, sun, &points);
+    // The last receiver is outside the radial reach but directly beneath
+    // its aloft box in light space, inside the 128 m Sun square.
+    assert!(points[4].length() > 128.0 && points[4].z * y < 128.0);
+    let depth_control = receiver_observer(
+        &points,
+        "let clip = shadows.light_view_proj[0] * vec4(points[id.x], 1.0);
+         let uv = clip.xy * vec2(0.5, -0.5) + 0.5;
+         let texel = vec2<i32>(uv * vec2<f32>(textureDimensions(shadow_maps)));
+         let depth = textureLoad(shadow_maps, texel, 0, 0);
+         result[id.x] = max(0.0, depth - clip.z);
+         if id.x == 0u { result[0] += mapped_sun_visibility(vec3(0.0), receiver); }",
+    );
+    let blocker_depth = observe_using(&device, &queue, &scene, sun, &depth_control, 5);
+    assert!(
+        blocker_depth[4] > 0.0,
+        "distant blocker must be in the cascade: {blocker_depth:?}"
+    );
+    let light = SyntheticLight {
+        direction_to_light: sun.to_array(),
+        irradiance: [1.0; 3],
+    };
+    let camera = scene.view;
+    let mut prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
+        &device, &queue, 1, &scene, light,
+    ))
+    .unwrap();
+    let (uniform, cascades, height_view) =
+        crate::synthetic::secondary::tests::draw_sun_probe(&device, &queue, &mut prepared, &camera);
+    let secondary = observer::read_drawn_visibility(
+        &device,
+        &queue,
+        &observer::secondary_pipeline(&device, &visibility_observer(&points)),
+        observer::VisibilityMaps {
+            uniform,
+            cascades,
+            shared_height: Some(&height_view),
+        },
+        [sun.x, sun.y, sun.z, 0.0],
+        u32::try_from(points.len()).unwrap(),
+    );
+    for (actual, expected) in secondary.iter().zip(&received) {
+        assert!(
+            (actual - expected).abs() < 1.0e-5,
+            "main {received:?}, secondary {secondary:?}"
+        );
+    }
     scene.view = scene.view.with_sun_shadow_profile(0, 128.0).unwrap();
     let height = observe(&device, &queue, &scene, sun, &points);
     assert!(received[0] < 0.1, "{received:?}");
@@ -205,6 +284,27 @@ fn sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map() {
     );
     assert_eq!(received[4], height[4]);
     assert!(height[4] > 0.999);
+}
+
+#[test]
+fn sun_cascades_gpu_behind_camera_caster_shadows_a_visible_receiver() {
+    let Some((device, queue)) = observer::device("behind-camera Sun caster", None) else {
+        return;
+    };
+    let mut scene = scene(1);
+    mark_box_rows_aloft(&mut scene, 1);
+    let point = Vec3::new(0.0, 0.0, -2.0);
+    let sun = Vec3::new(0.0, 0.25, 1.0).normalize();
+    let centre = point + 3.25 * sun;
+    assert!(centre.z - 0.25 > 0.0 && point.z < -0.1);
+    scene.instances[0] = box_at(0, centre, Vec3::splat(0.5));
+    let shadow = observe(&device, &queue, &scene, sun, &[point]);
+    scene.view = scene.view.with_sun_shadow_profile(0, 128.0).unwrap();
+    let height = observe(&device, &queue, &scene, sun, &[point]);
+    assert!(
+        shadow[0] < 0.2 && height[0] > 0.999,
+        "cascade {shadow:?}, height {height:?}"
+    );
 }
 
 #[test]
@@ -257,14 +357,63 @@ fn sun_cascades_gpu_thin_post_with_wide_arms_is_excluded() {
 }
 
 #[test]
+fn sun_cascades_gpu_review_cactus_uses_width_in_every_drawing() {
+    use crate::synthetic::tests::support::sun_depth_differences;
+    use crate::visibility::CullMode;
+    let Some((device, queue)) = observer::device("review cactus Sun membership", None) else {
+        return;
+    };
+    let mut scene = scene(1);
+    scene.instances[0] = InstanceRecord::identity(0, 0);
+    scene.meshes = Some(std::sync::Arc::new(SyntheticMeshes {
+        meshes: vec![layout::review_cactus().mesh()],
+        updates: None,
+        slots: vec![SyntheticMeshChoice::Mesh(0)],
+    }));
+    scene.aloft_mesh_rows = vec![0];
+    scene.camera_culling = CullMode::Frustum;
+    let draw = |scene: &SyntheticScene| {
+        let light = SyntheticLight {
+            direction_to_light: Vec3::Y.to_array(),
+            irradiance: [1.0; 3],
+        };
+        let prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
+            &device, &queue, 29, scene, light,
+        ))
+        .unwrap();
+        let target = OffscreenTarget::new(&device, &prepared, 16, 16).unwrap();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        prepared.encode(&mut encoder, 29, &target, None).unwrap();
+        queue.submit([encoder.finish()]);
+        target
+    };
+    let present = draw(&scene);
+    scene.instances[0].deactivate();
+    let absent = draw(&scene);
+    for (drawing, changed) in sun_depth_differences(&device, &queue, &present, &absent)
+        .into_iter()
+        .enumerate()
+    {
+        let (cascade, _) = layer_sample(drawing, MAPS);
+        assert_eq!(
+            changed > 0,
+            drawing != HEIGHT_LAYER && cascade < 6,
+            "drawing {drawing}"
+        );
+    }
+}
+
+#[test]
 fn sun_cascades_gpu_live_view_and_sun_match_a_cold_frame() {
+    use crate::synthetic::tests::support::sun_depth_differences;
     use crate::synthetic::{CaptureSource, FrameLighting};
     let Some((device, queue)) = observer::device("Sun cascades have no history", None) else {
         return;
     };
-    let mut scene = scene(2);
+    let mut scene = scene(3);
     scene.instances[0] = box_at(0, Vec3::new(0.0, -0.5, -12.0), Vec3::new(40.0, 1.0, 40.0));
     scene.instances[1] = box_at(1, Vec3::new(1.0, 2.0, -12.0), Vec3::new(2.0, 4.0, 2.0));
+    scene.instances[2] = box_at(2, Vec3::new(100.0, 32.0, -250.0), Vec3::splat(64.0));
     let light_before = SyntheticLight {
         direction_to_light: Vec3::new(-1.0, 2.0, 2.0).normalize().to_array(),
         irradiance: [1.0; 3],
@@ -303,8 +452,9 @@ fn sun_cascades_gpu_live_view_and_sun_match_a_cold_frame() {
     let mut live = prepare(&scene, light_before);
     let mut live_target = target(&live);
     let prior = draw(&live, &live_target);
+    let earlier_view = scene.view;
     scene.view = SyntheticView::perspective(
-        [3.0, 7.0, 0.0],
+        [40.0, 7.0, 0.0],
         [0.0, 0.0, -12.0],
         [0.0, 1.0, 0.0],
         1.0,
@@ -322,7 +472,31 @@ fn sun_cascades_gpu_live_view_and_sun_match_a_cold_frame() {
     )
     .unwrap();
     let current = draw(&live, &live_target);
-    let cold = prepare(&scene, light_after);
+    let mut cold = prepare(&scene, light_after);
+    let mut cold_target = target(&cold);
     assert_ne!(prior, current);
-    assert_eq!(current, draw(&cold, &target(&cold)));
+    assert_eq!(current, draw(&cold, &cold_target));
+    let differences = sun_depth_differences(&device, &queue, &live_target, &cold_target);
+    assert!(
+        differences.iter().all(|&count| count == 0),
+        "{differences:?}"
+    );
+
+    // Verify that the first state leaves distinguishable depth in every
+    // layer. An accidentally retained layer must disagree with cold depth.
+    scene.view = earlier_view;
+    cold.update_frame(
+        &queue,
+        &mut cold_target,
+        &scene,
+        FrameLighting::Diagnostic(light_before),
+        1.0,
+    )
+    .unwrap();
+    assert_eq!(prior, draw(&cold, &cold_target));
+    let differences = sun_depth_differences(&device, &queue, &live_target, &cold_target);
+    assert!(
+        differences.iter().all(|&count| count > 0),
+        "{differences:?}"
+    );
 }
