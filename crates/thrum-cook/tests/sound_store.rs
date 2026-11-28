@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use thrum_asset::{ContentHash, ProductKind, Profile, audio::MusicProduct};
 use thrum_cook::{CookConfig, Cooker, Durability, Quality};
 
-use crate::sound_support::{OGG_MONO, pcm_wav};
+use crate::sound_support::{OGG_MONO, pcm_wav, wav};
 
 fn binding(cooker: &Cooker, name: &str) -> (ProductKind, ContentHash) {
     let store = cooker.store();
@@ -126,4 +126,72 @@ fn source_and_sidecar_edits_publish_their_kinds_and_keep_last_good_on_failure() 
         binding(&fresh, "audio/field"),
         binding(&cooker, "audio/field")
     );
+}
+
+#[test]
+fn prior_audio_actions_are_recooked_to_the_same_products_as_a_fresh_store() {
+    let root = thrum_test_support::Scratch::new("audio-store-upgrade");
+    let source = root.join("source");
+    std::fs::create_dir_all(&source).expect("create source");
+    let mut samples = [0.0; 441];
+    samples[220] = 12_000.0;
+    let impulse = wav(&samples, 1, 44_100, 1, 16);
+    std::fs::write(source.join("effect.wav"), &impulse).unwrap();
+    std::fs::write(source.join("theme.wav"), &impulse).unwrap();
+    std::fs::write(
+        source.join("theme.music.json"),
+        br#"{"loop_seconds":0.0025}"#,
+    )
+    .unwrap();
+    let config = CookConfig {
+        source,
+        store: root.join("warm"),
+        profiles: Profile::ALL.to_vec(),
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    };
+
+    // These keys and products came from cooking the source above with 8e9bec4e18fe.
+    let mut warm = Cooker::open(config.clone()).unwrap();
+    let prior_actions: [(&str, &[u8]); 2] = [
+        (
+            "95124bda1ac8c1675b02cada05b9b7d23bf53fbce4ad907adc020719740661e9",
+            include_bytes!("fixtures/audio/prior-resampler.sound"),
+        ),
+        (
+            "13dcbb4e4d6755e3897dc7c8db1ad29bb1e46b234cb3c86714f47227841a4784",
+            include_bytes!("fixtures/audio/prior-resampler.music"),
+        ),
+    ];
+    for (key, bytes) in prior_actions {
+        let hash = ContentHash::of(bytes);
+        let path = warm.store().product_path(&hash);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+        let mut record = hash.as_bytes().to_vec();
+        record.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+        std::fs::write(config.store.join("actions").join(key), record).unwrap();
+    }
+
+    let upgrade = warm.cook_all().unwrap();
+    assert!(upgrade.failed.is_empty(), "{:?}", upgrade.failed);
+    assert_eq!((upgrade.cooked, upgrade.reused), (2, 0));
+    assert!(upgrade.published.is_some());
+    drop(warm);
+
+    let mut fresh = Cooker::open(CookConfig {
+        store: root.join("fresh"),
+        ..config.clone()
+    })
+    .unwrap();
+    assert_eq!(fresh.cook_all().unwrap().cooked, 2);
+
+    let mut warm = Cooker::open(config).unwrap();
+    let repeat = warm.cook_all().unwrap();
+    assert!(repeat.failed.is_empty(), "{:?}", repeat.failed);
+    assert_eq!((repeat.cooked, repeat.reused), (0, 2));
+    assert!(repeat.published.is_none());
+    for name in ["effect", "theme"] {
+        assert_eq!(binding(&warm, name), binding(&fresh, name));
+    }
 }

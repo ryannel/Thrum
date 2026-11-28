@@ -81,3 +81,7 @@
   integer precision. The shipping guard caught the new cooker dependencies in its Mac negative control.
   [Cooker proof](../../../.orchestrate/evidence/AUDIO/WP2/review-2-final-cooker.log) and
   [closure proof](../../../.orchestrate/evidence/AUDIO/WP2/review-2-shipping.log).
+- 2026-11-28 WP2 third review repair. The cooker versions the Hound and Rubato recipe for both
+  sound and music. On Mac, opening a store from the old resampler published the same product
+  hashes as a fresh cook, and reopening it again reused both products.
+  [Store upgrade proof](../../../.orchestrate/evidence/AUDIO/WP2/review-3-store.log).
