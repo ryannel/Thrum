@@ -64,12 +64,17 @@ class ShallowBeamsComparison(unittest.TestCase):
                 passes[extra] = 2.0 * passes[existing]
                 off_frame['passes_ms'] = {name: time for name, time in off_frame['passes_ms'].items()
                                           if 'caustic' not in name and 'Sun shafts' not in name}
+                on_frame['gpu_ms'] = off_frame['gpu_ms'] = 7.0
             off['under_light'] = False
+        disabled[0]['frames'][3]['gpu_ms'] = 9.0
         result = water_cost.shallow_beams_compare(
             prior, enabled, disabled, 120, {shaft, extra}, {extra: 'added by this test'})
         self.assertIsNone(result['passes'][extra]['wp16_ms'])
         self.assertIn('all shafts passes', result['tripped_wires'])
         self.assertIn('all shafts passes', result['investigations'])
+        frames = result['investigations']['timed frame GPU pass sum']['frames']
+        self.assertEqual([(frame['arm'], frame['take'], frame['frame'], frame['gpu_ms'])
+                          for frame in frames], [('off', 0, 3, 9.0)])
 
 
 class SurfCacheComparison(unittest.TestCase):

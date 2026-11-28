@@ -1299,10 +1299,20 @@ def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, chang
     old_takes = [shallow_beams_metrics(take, {'underwater Sun shafts'}) for take in baseline]
     new_takes = [shallow_beams_metrics(take, shafts) for take in enabled]
     off_takes = [under_light_summary(take, False) for take in disabled]
-    for previous, current in zip(baseline, enabled, strict=True):
+    for previous, current, off in zip(baseline, enabled, disabled, strict=True):
         for field in ('location', 'extent', 'wind', 'depth_m', 'pitch_degrees',
                       'camera_position_m', 'camera_forward'):
-            assert previous[field] == current[field], f'Mismatched shallow beams cost view: {field}'
+            assert previous[field] == current[field] == off[field], f'Mismatched shallow beams cost view: {field}'
+        assert current['commit'] == off['commit'], 'Mismatched shallow beams light-on and light-off revisions'
+    limit = 1000 / refresh_hz
+    over_budget = [
+        dict(arm=arm, take=take_index, frame=frame_index, gpu_ms=frame['gpu_ms'],
+             longest_passes=sorted(frame['passes_ms'].items(), key=lambda pair: -pair[1])[:5])
+        for arm, takes in (('on', enabled), ('off', disabled))
+        for take_index, take in enumerate(takes)
+        for frame_index, frame in enumerate(take['frames'])
+        if frame['gpu_ms'] > limit
+    ]
     rows = {}
     investigations = {}
     for name in sorted(set().union(*old_takes, *new_takes)):
@@ -1312,11 +1322,8 @@ def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, chang
                           change=changed.get(name, 'added' if not old else 'removed' if not new else None))
         frame_sum = name == 'timed frame GPU pass sum'
         if frame_sum:
-            limit = 1000 / refresh_hz
-            if max(new) > limit:
-                longest = sorted((n for n in new_takes[0] if n not in {name, 'all shafts passes'}),
-                                 key=new_takes[0].get, reverse=True)[:5]
-                investigations[name] = dict(limit_ms=limit, longest_passes=longest,
+            if over_budget:
+                investigations[name] = dict(limit_ms=limit, frames=over_budget,
                     shafts_ms=[take['all shafts passes'] for take in new_takes],
                     paired_light_off_ms=[take['gpu_ms'] for take in off_takes],
                     finding='The frame total is the measured pass sum under the recorded host load.')
@@ -1328,7 +1335,7 @@ def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, chang
                          if overlaps else 'The batches differ under shared load. Compare the paired arm to locate the work.'),
                 remedy_change=rows[name]['change'])
     trips = {name for name, row in rows.items() if row['current_ms'] and (
-        max(row['current_ms']) > 1000 / refresh_hz if name == 'timed frame GPU pass sum' else
+        bool(over_budget) if name == 'timed frame GPU pass sum' else
         row['wp16_ms'] and max(row['current_ms']) >= 1.25 * statistics.median(row['wp16_ms']) > 0)}
     assert trips == investigations.keys() and all(row.get('finding') for row in investigations.values())
     return dict(passes=rows, tripped_wires=sorted(trips), investigations=investigations)
