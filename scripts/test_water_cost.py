@@ -1,4 +1,5 @@
 """Validate water timing comparisons without opening a device."""
+import copy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -47,6 +48,28 @@ class DiveComparison(unittest.TestCase):
         self.assertEqual([(row['view'], row['prior_pass_name'], row['prior_ms'],
                            row['current_ms'], row['paired_above_ms']) for row in surface],
                          [('above', old, 20.0, 40.0, 40.0), ('under', old, 20.0, 30.0, 40.0)])
+
+
+class ShallowBeamsComparison(unittest.TestCase):
+    def test_new_shaft_pass_counts_toward_total_and_has_no_wp16_timing(self):
+        prior = json.loads(water_cost.RECORDS['shallow-beams'].read_text())['locations']['lake']
+        enabled = copy.deepcopy(prior)
+        disabled = copy.deepcopy(prior)
+        shaft = 'underwater Sun shafts'
+        extra = 'shaft refinement'
+        for on, off in zip(enabled, disabled, strict=True):
+            for on_frame, off_frame in zip(on['frames'], off['frames'], strict=True):
+                passes = on_frame['passes_ms']
+                existing = next(label for label in passes if water_cost.comparable_pass(label) == shaft)
+                passes[extra] = 2.0 * passes[existing]
+                off_frame['passes_ms'] = {name: time for name, time in off_frame['passes_ms'].items()
+                                          if 'caustic' not in name and 'Sun shafts' not in name}
+            off['under_light'] = False
+        result = water_cost.shallow_beams_compare(
+            prior, enabled, disabled, 120, {shaft, extra}, {extra: 'added by this test'})
+        self.assertIsNone(result['passes'][extra]['wp16_ms'])
+        self.assertIn('all shafts passes', result['tripped_wires'])
+        self.assertIn('all shafts passes', result['investigations'])
 
 
 class SurfCacheComparison(unittest.TestCase):

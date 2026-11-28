@@ -742,6 +742,11 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     10.0,
                 )).collect()
             };
+            let checkpoints =
+                std::env::var_os("THRUM_WATER_FIXED_CHECKPOINTS").map_or(checkpoints, |path| {
+                    let route = std::fs::read(path).expect("read fixed checkpoint route");
+                    serde_json::from_slice(&route).expect("parse fixed checkpoint route")
+                });
             for (session, (name, params, time)) in (2_u64..).zip(checkpoints) {
                 fixture.parameters(&params);
                 if whitewater() && !surf_route() {
@@ -772,7 +777,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 assert_eq!(image.sample.tick, sample.tick);
                 let file = format!("{name}.rgba");
                 std::fs::write(directory.join(&file), &image.rgba).expect("fixed image");
-                let mut record = json!({"name":name,"file":file,"camera":eye,"sample":sample_json(&sample),"exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
+                let mut record = json!({"name":name,"file":file,"camera":eye,
+                    "parameters":serde_json::from_str::<serde_json::Value>(&params).expect("checkpoint parameters"),
+                    "engine_time":time,"sample":sample_json(&sample),
+                    "exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
                 if let Some(map) = &yard_map {
                     let levels = rain_cost::levels(&map.lock().expect("yard map"));
                     if name.starts_with("yard-brim-") {

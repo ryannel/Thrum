@@ -29,6 +29,7 @@ RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
            'rain-footfall': ROOT / '.orchestrate/evidence/PUDDLES/WP8/rain-footfall-cost.json',
            'under': ROOT / 'tests/fixtures/waters/dive-cost-prior.json',
            'under-light': ROOT / 'tests/fixtures/waters/under-light-wp15.json',
+           'shallow-beams': ROOT / 'tests/fixtures/waters/shallow-beams-wp16.json',
            'optics': ROOT / 'tests/fixtures/waters/optics-cost-prior.json'}
 WORKING = ROOT / '.orchestrate/evidence/WATERS'
 # The island record taken before the records moved to fixtures names the first-frame record by its old path,
@@ -1283,6 +1284,92 @@ def measure_under_light():
     print(f'PASS paired 1440p Metal under-light cost record: {path.relative_to(ROOT)}')
 
 
+def shallow_beams_metrics(take, shafts):
+    summary = under_light_summary(take, True)
+    for frame in take['frames']:
+        assert all(math.isfinite(value) and value >= 0 for value in frame['passes_ms'].values())
+    totals = [sum(value for label, value in frame['passes_ms'].items()
+                  if comparable_pass(label) in shafts) for frame in take['frames']]
+    assert min(totals) > 0, 'The signed shafts pass must have timings on every frame'
+    return {**summary['passes_ms'], 'all shafts passes': statistics.median(totals),
+            'timed frame GPU pass sum': summary['gpu_ms']}
+
+
+def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, changed):
+    old_takes = [shallow_beams_metrics(take, {'underwater Sun shafts'}) for take in baseline]
+    new_takes = [shallow_beams_metrics(take, shafts) for take in enabled]
+    off_takes = [under_light_summary(take, False) for take in disabled]
+    for previous, current in zip(baseline, enabled, strict=True):
+        for field in ('location', 'extent', 'wind', 'depth_m', 'pitch_degrees',
+                      'camera_position_m', 'camera_forward'):
+            assert previous[field] == current[field], f'Mismatched shallow beams cost view: {field}'
+    rows = {}
+    investigations = {}
+    for name in sorted(set().union(*old_takes, *new_takes)):
+        old = [take[name] for take in old_takes if name in take]
+        new = [take[name] for take in new_takes if name in take]
+        rows[name] = dict(wp16_ms=old or None, current_ms=new or None,
+                          change=changed.get(name, 'added' if not old else 'removed' if not new else None))
+        frame_sum = name == 'timed frame GPU pass sum'
+        if frame_sum:
+            limit = 1000 / refresh_hz
+            if max(new) > limit:
+                longest = sorted((n for n in new_takes[0] if n not in {name, 'all shafts passes'}),
+                                 key=new_takes[0].get, reverse=True)[:5]
+                investigations[name] = dict(limit_ms=limit, longest_passes=longest,
+                    shafts_ms=[take['all shafts passes'] for take in new_takes],
+                    paired_light_off_ms=[take['gpu_ms'] for take in off_takes],
+                    finding='The frame total is the measured pass sum under the recorded host load.')
+        elif old and new and max(new) >= 1.25 * statistics.median(old) > 0:
+            off = [take['passes_ms'].get(name) for take in off_takes]
+            overlaps = min(new) <= max(old) and min(old) <= max(new)
+            investigations[name] = dict(reference_ms=statistics.median(old), paired_light_off_ms=off,
+                finding=('The two batches overlap across revisions. The measurements cannot isolate a cost change.'
+                         if overlaps else 'The batches differ under shared load. Compare the paired arm to locate the work.'),
+                remedy_change=rows[name]['change'])
+    trips = {name for name, row in rows.items() if row['current_ms'] and (
+        max(row['current_ms']) > 1000 / refresh_hz if name == 'timed frame GPU pass sum' else
+        row['wp16_ms'] and max(row['current_ms']) >= 1.25 * statistics.median(row['wp16_ms']) > 0)}
+    assert trips == investigations.keys() and all(row.get('finding') for row in investigations.values())
+    return dict(passes=rows, tripped_wires=sorted(trips), investigations=investigations)
+
+
+def measure_shallow_beams():
+    prior = json.loads(RECORDS['shallow-beams'].read_text())
+    commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    assert prior['commit'] and set(prior['locations']) == {'lake', 'sea'}
+    sites = {}
+    scratch = ROOT / 'tmp/waters-wp26'
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='shallow-beams-cost-', dir=scratch) as directory:
+        staging = Path(directory)
+        store = staging / 'store'
+        run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
+             'cook', 'examples/water/assets', str(store)])
+        proof = ['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
+                 '--test', 'proof_gpu']
+        env = dict(os.environ, THRUM_WATER_PROOF='under-light-cost', THRUM_WATER_COMMIT=commit,
+                   THRUM_WATER_OUTPUT=staging, THRUM_ASSET_STORE=str(store), THRUM_REQUIRE_GPU='1',
+                   THRUM_WATER_DIVE='trade')
+        for site in ('lake', 'sea'):
+            baseline = prior['locations'][site]
+            assert len(baseline) == 2 and all(take['commit'] == prior['commit'] for take in baseline)
+            arms = {'on': [], 'off': []}
+            for arm in ('off', 'on', 'on', 'off'):
+                run(proof, env=dict(env, THRUM_WATER_LOCATION=site, THRUM_WATER_UNDER_LIGHT_ARM=arm))
+                take = json.loads((staging / f'{site}-{str(arm == "on").lower()}.json').read_text())
+                take['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
+                arms[arm].append(take)
+            sites[site] = dict(arms=arms, **shallow_beams_compare(
+                baseline, arms['on'], arms['off'], prior['refresh_hz'], {'underwater Sun shafts'}, {}))
+    destination = WORKING / 'WP26' / f'shallow-beams-cost-{commit[:12]}.json'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(dict(commit=commit, baseline=prior['commit'],
+        fixture=str(RECORDS['shallow-beams'].relative_to(ROOT)), refresh_hz=prior['refresh_hz'],
+        target='mac-metal', extent=[2560, 1440], host=platform.platform(), locations=sites), indent=2) + '\n')
+    print(f'PASS paired 1440p Metal shallow beams cost record: {destination.relative_to(ROOT)}')
+
+
 def rain_yard_cost(action):
     output = ROOT / 'tmp/puddles-wp3/cost-current'
     store = output / 'store'
@@ -1720,6 +1807,9 @@ def main():
         return
     if args.scene == 'under-light':
         measure_under_light()
+        return
+    if args.scene == 'shallow-beams':
+        measure_shallow_beams()
         return
     if args.scene == 'under':
         measure_dive(args.action)
