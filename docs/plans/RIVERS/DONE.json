@@ -624,9 +624,9 @@
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Ruling 7's sheet is built. Each fall is drawn along its record's paths from the lip to the level of the body below, with the gauge at each end of its range and the pool's stage at each end of its own, and the depth it writes lies along those paths. The sheet never shows through the rock it falls past. A scene whose profile does not name falls compiles to the shader text, passes and storage it had before this work package.",
+          "statement": "At both ends of the gauge range and of the receiving pool's stage range, the sheet follows the recorded paths from lip to receiving level. Its depth lies on those paths and rock occludes it. Both solid and translucent portions draw before the water gather so the pool reads their colour as it reads the land. Omitting falls contributes zero sheet or plunge shader text, passes and storage. With interaction off, or on a still or uniformly moving river, the fall-free profile matches its pre-WP6 shader text, passes and storage exactly. Where interaction is enabled and currents vary within a wet region, as in WP6.10's fall-free pool and riffle, the baseline is the same map and profile before WP6 plus ruling 5's current ladder alone. Its weighted interaction shader, carriage solves and per-cell carriage storage belong in that baseline.",
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "ask": "Is the sheet's pass before the water's gather, so that the pool's surface reads it as it reads the land?",
+          "ask": "Does the gather's input colour include both solid sheet and a visible translucent portion over the rock? With falls omitted, does the check compare prepared shader text, pass lists and storage allocations and sizes against the stated baselines on the still and uniform sampled charts and on WP6.10's pool and riffle? Can it detect a sheet or plunge contribution even inside an existing water shader, pass or allocation?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -714,7 +714,7 @@
           "id": "WP6.10",
           "statement": "Ruling 5 is built: the interaction step has a current ladder, and a ring travels with the water under it. In a window that holds a pool at 0.2 m/s and a riffle at 1.5 m/s in one wet region, a stone is dropped in the pool while a source runs in the riffle. After 5 s each ring set's centre is within 0.5 m, two cells of the window, of where its own water's current carries it, in steps of 1 and of 8 ticks, and the pool's centre moves by under 0.1 m when the riffle's source is five times stronger. A ring raised on water the step carries as a blend, at a current that is no carriage current, survives the blend, on a straight stretch between two carriage currents and on a bend between three: after 5 s in steps of 1 tick it has at least half the energy of the same ring raised there with the scene's currents set to nothing, it never gains energy, and its centre has moved downstream with that water, within 0.5 m of it on the straight stretch.",
           "check": "cargo test --locked --offline -p water-scene --test current_ladder_gpu",
-          "ask": "Are both ring sets raised at once in one region, and does the test show one mean current, plain or weighted, failing both centres there? Is the surviving ring raised where the step's own weights are split between carriage currents, on the straight stretch and on the bend, and would a step that damps blended cells to nothing fail it?",
+          "ask": "Does the Metal run record both five-second tests with falls omitted? Are both ring sets raised at once in one region, and does the test show one mean current, plain or weighted, failing both centres there? Is the surviving ring raised where the step's own weights are split between carriage currents, on the straight stretch and on the bend, and would a step that damps blended cells to nothing fail it?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",

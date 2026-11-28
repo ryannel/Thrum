@@ -857,6 +857,11 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
   | Falls | Sheets, a heavy fall's layers and spray, and plunges where the scene has whitewater or interaction waves | A river with a fall record; a foam pattern |
 
   A solved river needs neither: it is then drawn as `WATERS` WP9 draws a chart.
+  Omitting falls removes all sheet and plunge shader text, passes and storage. With interaction off,
+  or on still or uniformly moving water, the same map and profile retain their pre-WP6 inventory exactly.
+  With interaction on and currents varying within one wet region, the fall-free baseline is that inventory
+  plus the [current ladder](#rings-on-running-water) alone. Its weighted interaction shader, carriage solves
+  and per-cell storage carry rings independently of falls.
 - **The physical profile**, never a quality setting (C04): the flow samples and the gauge's mix, the brink rule,
   the chop's law and bands, the loss, the sheet's laws, a heavy fall's threshold, stand-off, spray reach and
   amount of spray, the wave share and the segments of a plunge.

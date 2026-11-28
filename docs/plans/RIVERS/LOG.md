@@ -528,27 +528,13 @@
   against the current grid-row jump. The flood silhouette still needs a strand-breakup pass.
   [Receiver experiment and Metal takes](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
 
-- 2026-11-27 WP6.12. Basin fill may touch a brink from below. A receiving chart banks against the
-  brink and carries its level and shore margin onto the rock. The bank uses the lower chart's
-  prepared support without assigning its row to the upper chart's brink cells. The fall guard uses
-  the map's joined row to bound the receiving level across stage and gauge ranges, subdividing a
-  range when a mouth can hide a maximum between its endpoints. The four refusal cases and twins
-  passed. In the interior case the sampled levels were 2.771, 2.862 and 2.859 m, with a 2.860 m lip.
-  The old `falls` guard's blanket exclusion of the cliff from every chart now tests that the
-  upper chart ends at the brink and the lower chart can extend its shore margin onto the rock.
-  The `brink_end` case with no receiver still checks ground with no body.
-  [CPU and Metal results](../../../.orchestrate/evidence/RIVERS/WP6/README.md#wp612-receiving-water)
+- 2026-11-27 WP6.12. The receiving basin or reach meets the brink from below. The four drowned falls
+  were refused and their clear twins prepared, including the interior backwater case.
+  [Trial record](../../../.orchestrate/evidence/RIVERS/WP6/receiving-water-and-strand-trials.md#brink-support-and-drowned-falls)
 
-- 2026-11-27 WP6. The receiving water now follows both ends of the brink. At the middle gauge
-  all five paths meet the island's 12 m pool along their prepared trajectories. The former
-  two-metre jump is gone, and the bank keeps its waterline when the lip closes. The island's
-  sheet uses a whitening coefficient of 3.75, a discharge exponent of 0.20 and a tear thickness
-  of 28 mm. These start whitening the short high-discharge sheet earlier and separate thinner
-  water on the middle gauge. The flood is 0.973–0.994 white at its foot in the sheet model.
-  The Metal captures still show nearly fixed scallops from 5 m and a hard edge above the boil.
-  The review follows a crest outward under glint but cannot follow it to a bank. WP6.4 and WP6.5
-  remain open. The revised plan sends the remaining curtain cue to the lead.
-  [Contact audit, automated checks and Metal takes](../../../.orchestrate/evidence/RIVERS/WP6/README.md#revised-sheet-and-pool)
+- 2026-11-27 WP6. All five middle-gauge paths reached the pool and the waterline held on closure.
+  Fixed scallops, hard strand ends and rings indistinct at the bank kept WP6.4 and WP6.5 open.
+  [Trial record](../../../.orchestrate/evidence/RIVERS/WP6/receiving-water-and-strand-trials.md#sheet-contact-and-pool-waterline)
 
 - 2026-11-27 WP6. The island transport test now expects the plunge reach continuously from the
   cliff to the pool. Its previous dry-under-fall assertion was the old brink rule. The corrected
@@ -589,16 +575,10 @@
   passed on that rendering source.
   [Fall inspection](../../../.orchestrate/evidence/RIVERS/WP6/path-strands/README.md)
   [Handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)
-- 2026-11-28 WP6. Rebased onto the WATERS review repairs. The pass-colour capture
-  reproduced the fixed contours inside the depth-writing pass. Using diffuse
-  aeration through the rounded strands removed that row. Discrete highlights
-  use time since departure, and their edges feather across the strand.
-  The proof driver adds a 960 × 540 realtime take for following those
-  highlights between the full-size inspection views. In the middle-gauge trial,
-  one highlight grew from 16 to 30 screen pixels before reaching the foot.
-  Its measured vertical rate rose from 312 to 504 screen pixels per second.
-  [Pass-colour comparison](../../../.orchestrate/evidence/RIVERS/WP6/cover-diagnostic/middle-front/native-frame-0006.png)
-  [Middle-gauge motion record](../../../.orchestrate/evidence/RIVERS/WP6/continuous-packets/middle-streak/motion-note.md)
+- 2026-11-28 WP6. Diffuse aeration removed the fixed row in the depth-writing pass. The Metal
+  take showed a middle-gauge highlight widening and accelerating as it approached the foot.
+  [Trial record](../../../.orchestrate/evidence/RIVERS/WP6/receiving-water-and-strand-trials.md#middle-gauge-strand-motion)
+
 - 2026-11-28 WP6. The clear crest follows the rock through all four shared lip
   boundaries, including at 60 m. Mac Metal sequences show rock through all
   three crests and white streaks lengthening and accelerating at the low and
@@ -612,7 +592,14 @@
   banks, and the rock waterline holds after closure. The paired capture-off
   2560×1440 run records cost tripwires under shared load.
   [Inspection and target checks](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
-- 2026-11-28 WP6.13. The river map tests compile on Linux and Windows and use
-  shared GPU admission to run their three readbacks on Metal.
+- 2026-11-28 WP6.13. At `cf08e98fb`, Linux and Windows compiled `river_proof::map` while its
+  probe was macOS-only. Matching the platform conditions restored both builds and kept the three Metal readbacks.
   [Cross-target check](../../../.orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-platform.log)
   [Metal map tests](../../../.orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-metal.log)
+- 2026-11-28 WP6.1 diagnosis. The earlier review found 6 MiB of carriage weights on uniform water.
+  The exact pre-WP6 comparison caught that fault but also ruled out the ladder required on the pool and riffle.
+  The revised item allows only independent carriage there and checks both solid and translucent colour at the gather.
+  [Earlier review](../../../.orchestrate/evidence/RIVERS/WP6-review-1.md) · [Diagnosis review](../../../.orchestrate/evidence/RIVERS/WP6-review.md)
+- 2026-11-28 WP6.10 diagnosis. The default check skips the five-second trajectory and blend tests.
+  Both ran on Metal. The revised proof requires their fall-free run record with the existing centre and energy bounds.
+  [Metal measurements](../../../.orchestrate/evidence/RIVERS/WP6-review/inspection-27ee05f/rings-metal.log)
