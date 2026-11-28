@@ -99,3 +99,7 @@
   interruption and a session reset followed by an interruption begin. The device-free Mac tests now drive
   the output owner's own open, loss service and reopen. Both Apple tap checks retained the reference
   digest and all four automated WP3 checks passed. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP3/review-repair.md)
+- 2026-11-28 WP3 repaired the restart handoff so a completed stopped write reaches the first resumed pull
+  and later commands keep FIFO order. Explicit Apple open now returns a typed error when the device
+  remains unavailable. The deterministic race guard, both Apple output taps, the Mac recovery guard,
+  and the simulator's media-services loss and reset passed. [Restart and failed-open evidence](../../../.orchestrate/evidence/AUDIO/WP3/resume-review-repair.md)
