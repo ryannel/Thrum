@@ -1398,7 +1398,33 @@
     },
     "WP16": {
       "definitions": "20a559fd184046d51bf5391b25e0387cdc033a21c65de93ffdd127ca1e387640",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "3970a74d3bb845b2b85aebb6745864c7d7b5398f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP16-review.md",
+          "items": {
+            "WP16.1": "pass"
+          },
+          "summary": "WP16 passes. Every non-ignored case in all nine Mac Metal qualification runs reported PASS under its expected binary and full test name, including all three native provider cases in each renderer run. The production runner also rejected an unavailable or outdated Nextest before starting an ignored test and reported both failures in a three-line probe after running the third line.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 67556,
+            "cached": 981504,
+            "output": 6737,
+            "turns": 1
+          },
+          "at": "2026-11-28T17:00:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 2 Must Fi",
@@ -1429,6 +1455,13 @@
           "output": 35161,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3970a74d3bb845b2b85aebb6745864c7d7b5398f",
+        "review": ".orchestrate/evidence/GATE-TIME/WP16-review.md",
+        "checked": "a9f44048891b2671061f8a7018101618eb4ffc36",
+        "at": "2026-11-28T17:00:30Z"
       }
     },
     "WP17": {
