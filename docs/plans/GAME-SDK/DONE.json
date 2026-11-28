@@ -111,7 +111,7 @@
     {
       "id": "WP11",
       "name": "A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Reuse as plain as Unity's prefab variants and Godot's scenes, in Rust with no editor: a variant is a base and a difference, and a child is one line. The reference for how game code reads is the design's worked examples E and G, which the owner approves.",
       "items": [
         {
@@ -124,8 +124,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP11/repair-final-check.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
@@ -139,8 +139,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP11/repair-final-check.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
@@ -154,8 +154,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP11/repair-final-check.json",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
@@ -164,8 +164,8 @@
           "statement": "Prefabs and the tree cost nothing where they are not used, `keep_world` is held to its bound on every call, and both read as the design's examples do.",
           "ask": "1. Is a prefab, with its variants, resolved once when the game starts, so that a spawn copies a prepared set of components with no lookup by name and no allocation? 2. Does an entity with no parent and no child hold or pay for anything of the tree, in a query and in the digest's work? 3. Is the place a `keep_world` recomposes compared with where the child stood on every call, and the attachment refused past the design's bound, with the residual and the bound in the error? 4. Set the tests' games beside example E's `prefabs` function, its spawns of `BAT`, `ELITE_BAT`, `GEM` and `SHOT`, and example G's `take_or_set_down`. Is each difference in the log as a spelling, and is none a change of shape as the design's section \"What a builder may change\" defines one?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP11/review-repair.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
@@ -181,64 +181,56 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP11/repair-final-check.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
-        {
-          "name": "keep_world checks the previous parent transform",
-          "item": "WP11.2",
-          "repeat": false
-        },
-        {
-          "name": "A retired parent can acquire a live child",
-          "item": "WP11.5",
-          "repeat": false
-        },
-        {
-          "name": "Detaching a child can suppress its explicit despawn",
-          "repeat": false
-        },
-        {
-          "name": "Startup overlap validation loses inherited disabling",
-          "item": "WP11.3",
-          "repeat": false
-        },
         {
           "name": "Placement discards later transform overrides",
           "item": "WP11.1",
+          "repeat": true
+        },
+        {
+          "name": "An attachment overwrites a later transform insert",
           "repeat": false
         },
         {
-          "name": "keep_world refusals omit the parent handle",
+          "name": "A required component supplied after placement is rejected",
+          "item": "WP11.1",
+          "different": "The compiler rejects a supplied required component. The earlier failure discarded a transform value at runtime.",
+          "repeat": false
+        },
+        {
+          "name": "Detaching at zero changes the 3D world encoding",
+          "item": "WP11.2",
+          "different": "Detaching to the world changes the sign bit of zero with a stationary parent. The earlier attach used the previous pose of a moving parent.",
+          "repeat": false
+        },
+        {
+          "name": "Disable reports success for a child already retiring",
+          "item": "WP11.2",
+          "different": "The disable return value ignores a staged ancestor retirement. The prior item finding concerned transform preservation.",
+          "repeat": false
+        },
+        {
+          "name": "A tuple part's startup conflict omits its owning prefab",
           "item": "WP11.3",
+          "different": "The overlap is refused at startup but its authored tuple has an empty prefab name. The earlier overlap escaped startup, and the earlier missing identity concerned a runtime parent handle.",
           "repeat": false
         },
         {
-          "name": "A prefab burst allocates inside spawn after warmup",
+          "name": "Flat transform writes build a hierarchy snapshot",
           "item": "WP11.4",
+          "different": "The unconditional transform gather is gone. The replacement stores and locks a second preimage map per touched row when a transform query writes beside Entities.",
           "repeat": false
         },
         {
-          "name": "Prefab-free games reserve a prefab-origin column",
+          "name": "Ordinary queries compare unrelated roots with hierarchy IDs",
           "item": "WP11.4",
-          "repeat": false
-        },
-        {
-          "name": "Structural rules gather transforms for unrelated entities",
-          "item": "WP11.4",
-          "repeat": false
-        },
-        {
-          "name": "One disabled entity adds parent lookups for unrelated roots",
-          "item": "WP11.4",
-          "repeat": false
-        },
-        {
-          "name": "Query::under searches unrelated query rows",
+          "different": "The parent-map probes are gone. Preparing an ordinary query now compares each independent matching root with sparse attached or hidden IDs.",
           "repeat": false
         }
       ]

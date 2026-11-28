@@ -446,7 +446,7 @@
         {
           "verdict": "fail",
           "commit": "7cceb36db7a662d4be1881eaeba83fb100a39303",
-          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review-1.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "fail",
@@ -526,6 +526,82 @@
             "turns": 1
           },
           "at": "2026-11-28T11:11:42Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "706fd16f696da252ffb4fda97f17dfea09ae5a7d",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "items": {
+            "WP11.1": "fail",
+            "WP11.2": "fail",
+            "WP11.3": "fail",
+            "WP11.4": "fail",
+            "WP11.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Placement discards later transform overrides",
+              "item": "WP11.1",
+              "repeat": true
+            },
+            {
+              "name": "An attachment overwrites a later transform insert",
+              "repeat": false
+            },
+            {
+              "name": "A required component supplied after placement is rejected",
+              "item": "WP11.1",
+              "different": "The compiler rejects a supplied required component. The earlier failure discarded a transform value at runtime.",
+              "repeat": false
+            },
+            {
+              "name": "Detaching at zero changes the 3D world encoding",
+              "item": "WP11.2",
+              "different": "Detaching to the world changes the sign bit of zero with a stationary parent. The earlier attach used the previous pose of a moving parent.",
+              "repeat": false
+            },
+            {
+              "name": "Disable reports success for a child already retiring",
+              "item": "WP11.2",
+              "different": "The disable return value ignores a staged ancestor retirement. The prior item finding concerned transform preservation.",
+              "repeat": false
+            },
+            {
+              "name": "A tuple part's startup conflict omits its owning prefab",
+              "item": "WP11.3",
+              "different": "The overlap is refused at startup but its authored tuple has an empty prefab name. The earlier overlap escaped startup, and the earlier missing identity concerned a runtime parent handle.",
+              "repeat": false
+            },
+            {
+              "name": "Flat transform writes build a hierarchy snapshot",
+              "item": "WP11.4",
+              "different": "The unconditional transform gather is gone. The replacement stores and locks a second preimage map per touched row when a transform query writes beside Entities.",
+              "repeat": false
+            },
+            {
+              "name": "Ordinary queries compare unrelated roots with hierarchy IDs",
+              "item": "WP11.4",
+              "different": "The parent-map probes are gone. Preparing an ordinary query now compares each independent matching root with sparse attached or hidden IDs.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP11 fails four of its five items. A prefab can lose an authored position tweak, and a later component insert can disappear when an attachment lands. WP11.5 passes, including ownership queries after retirement and rewind and replay.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 131025,
+            "cached": 3287808,
+            "output": 14079,
+            "turns": 1
+          },
+          "at": "2026-11-28T14:24:10Z"
         }
       ],
       "authorised": {
