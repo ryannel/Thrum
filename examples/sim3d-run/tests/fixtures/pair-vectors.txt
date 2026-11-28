@@ -347,12 +347,17 @@ origin/point-capsule-tilted-ray/ray ray hit 3f000000 00000000 00000000 00000000 
 origin/triangle-side--1/ray ray hit 3f000000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
 origin/triangle-side-1/ray ray hit 3f000000 00000000 00000000 00000000 3f800000 00000000 00000000 00000000
 origin/triangle-tilted-transverse/ray ray hit 3f000000 00000000 00000000 00000000 3f1438f9 3f4e3902 be00e3a1 00000000
+origin/triangle-tilted-endpoint-flush/ray ray hit 3f800000 00000000 00000000 00000000 3f1438f9 3f4e3902 be00e3a1 00000000
+origin/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 3b200000 3b680000 bb980000 3f1438f9 3f4e3902 be00e3a1 00000000
+origin/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 origin/triangle-edge-on/ray ray miss
 origin/triangle-no-area/ray ray miss
 origin/triangle-short/ray ray miss
 origin/triangle-away/ray ray miss
 origin/triangle-beside/ray ray miss
 origin/triangle-tilted-edge-on/ray ray miss
+origin/triangle-tilted-edge-on-at-centroid/ray ray miss
+origin/triangle-tilted-parallel-short/ray ray miss
 origin/triangle-tilted-parallel/ray ray miss
 origin/triangle-tilted-no-area/ray ray miss
 origin/triangle-still/ray ray miss
@@ -1411,12 +1416,17 @@ ppp/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 be0
 ppp/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 ppp/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 ppp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f1438f9 3f4e3902 be00e3a1 00000000
+ppp/triangle-tilted-endpoint-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 3f1438f9 3f4e3902 be00e3a1 00000000
+ppp/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 46ffa001 46ffa002 46ff9ffe 3f1438f9 3f4e3902 be00e3a1 00000000
+ppp/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 ppp/triangle-edge-on/ray ray miss
 ppp/triangle-no-area/ray ray miss
 ppp/triangle-short/ray ray miss
 ppp/triangle-away/ray ray miss
 ppp/triangle-beside/ray ray miss
 ppp/triangle-tilted-edge-on/ray ray miss
+ppp/triangle-tilted-edge-on-at-centroid/ray ray miss
+ppp/triangle-tilted-parallel-short/ray ray miss
 ppp/triangle-tilted-parallel/ray ray miss
 ppp/triangle-tilted-no-area/ray ray miss
 ppp/triangle-still/ray ray miss
@@ -2475,12 +2485,17 @@ ppn/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 be0
 ppn/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 ppn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f1438f9 3f4e3902 3e00e3a1 00000000
+ppn/triangle-tilted-endpoint-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 3f1438f9 3f4e3902 3e00e3a1 00000000
+ppn/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 46ffa001 46ffa002 c6ff9ffe 3f1438f9 3f4e3902 3e00e3a1 00000000
+ppn/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 ppn/triangle-edge-on/ray ray miss
 ppn/triangle-no-area/ray ray miss
 ppn/triangle-short/ray ray miss
 ppn/triangle-away/ray ray miss
 ppn/triangle-beside/ray ray miss
 ppn/triangle-tilted-edge-on/ray ray miss
+ppn/triangle-tilted-edge-on-at-centroid/ray ray miss
+ppn/triangle-tilted-parallel-short/ray ray miss
 ppn/triangle-tilted-parallel/ray ray miss
 ppn/triangle-tilted-no-area/ray ray miss
 ppn/triangle-still/ray ray miss
@@ -3539,12 +3554,17 @@ pnp/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 be0
 pnp/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 pnp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f1438f9 bf4e3902 be00e3a1 00000000
+pnp/triangle-tilted-endpoint-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 3f1438f9 bf4e3902 be00e3a1 00000000
+pnp/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 46ffa001 c6ffa002 46ff9ffe 3f1438f9 bf4e3902 be00e3a1 00000000
+pnp/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 pnp/triangle-edge-on/ray ray miss
 pnp/triangle-no-area/ray ray miss
 pnp/triangle-short/ray ray miss
 pnp/triangle-away/ray ray miss
 pnp/triangle-beside/ray ray miss
 pnp/triangle-tilted-edge-on/ray ray miss
+pnp/triangle-tilted-edge-on-at-centroid/ray ray miss
+pnp/triangle-tilted-parallel-short/ray ray miss
 pnp/triangle-tilted-parallel/ray ray miss
 pnp/triangle-tilted-no-area/ray ray miss
 pnp/triangle-still/ray ray miss
@@ -4603,12 +4623,17 @@ pnn/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 be0
 pnn/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 pnn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f1438f9 bf4e3902 3e00e3a1 00000000
+pnn/triangle-tilted-endpoint-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 3f1438f9 bf4e3902 3e00e3a1 00000000
+pnn/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 46ffa001 c6ffa002 c6ff9ffe 3f1438f9 bf4e3902 3e00e3a1 00000000
+pnn/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 pnn/triangle-edge-on/ray ray miss
 pnn/triangle-no-area/ray ray miss
 pnn/triangle-short/ray ray miss
 pnn/triangle-away/ray ray miss
 pnn/triangle-beside/ray ray miss
 pnn/triangle-tilted-edge-on/ray ray miss
+pnn/triangle-tilted-edge-on-at-centroid/ray ray miss
+pnn/triangle-tilted-parallel-short/ray ray miss
 pnn/triangle-tilted-parallel/ray ray miss
 pnn/triangle-tilted-no-area/ray ray miss
 pnn/triangle-still/ray ray miss
@@ -5667,12 +5692,17 @@ npp/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3e0
 npp/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 npp/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 npp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf1438f9 3f4e3902 be00e3a1 00000000
+npp/triangle-tilted-endpoint-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 bf1438f9 3f4e3902 be00e3a1 00000000
+npp/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 c6ffa001 46ffa002 46ff9ffe bf1438f9 3f4e3902 be00e3a1 00000000
+npp/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 npp/triangle-edge-on/ray ray miss
 npp/triangle-no-area/ray ray miss
 npp/triangle-short/ray ray miss
 npp/triangle-away/ray ray miss
 npp/triangle-beside/ray ray miss
 npp/triangle-tilted-edge-on/ray ray miss
+npp/triangle-tilted-edge-on-at-centroid/ray ray miss
+npp/triangle-tilted-parallel-short/ray ray miss
 npp/triangle-tilted-parallel/ray ray miss
 npp/triangle-tilted-no-area/ray ray miss
 npp/triangle-still/ray ray miss
@@ -6731,12 +6761,17 @@ npn/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3e0
 npn/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 npn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf1438f9 3f4e3902 3e00e3a1 00000000
+npn/triangle-tilted-endpoint-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 bf1438f9 3f4e3902 3e00e3a1 00000000
+npn/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 c6ffa001 46ffa002 c6ff9ffe bf1438f9 3f4e3902 3e00e3a1 00000000
+npn/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 npn/triangle-edge-on/ray ray miss
 npn/triangle-no-area/ray ray miss
 npn/triangle-short/ray ray miss
 npn/triangle-away/ray ray miss
 npn/triangle-beside/ray ray miss
 npn/triangle-tilted-edge-on/ray ray miss
+npn/triangle-tilted-edge-on-at-centroid/ray ray miss
+npn/triangle-tilted-parallel-short/ray ray miss
 npn/triangle-tilted-parallel/ray ray miss
 npn/triangle-tilted-no-area/ray ray miss
 npn/triangle-still/ray ray miss
@@ -7795,12 +7830,17 @@ nnp/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3e0
 nnp/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 nnp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf1438f9 bf4e3902 be00e3a1 00000000
+nnp/triangle-tilted-endpoint-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 bf1438f9 bf4e3902 be00e3a1 00000000
+nnp/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 c6ffa001 c6ffa002 46ff9ffe bf1438f9 bf4e3902 be00e3a1 00000000
+nnp/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 nnp/triangle-edge-on/ray ray miss
 nnp/triangle-no-area/ray ray miss
 nnp/triangle-short/ray ray miss
 nnp/triangle-away/ray ray miss
 nnp/triangle-beside/ray ray miss
 nnp/triangle-tilted-edge-on/ray ray miss
+nnp/triangle-tilted-edge-on-at-centroid/ray ray miss
+nnp/triangle-tilted-parallel-short/ray ray miss
 nnp/triangle-tilted-parallel/ray ray miss
 nnp/triangle-tilted-no-area/ray ray miss
 nnp/triangle-still/ray ray miss
@@ -8859,12 +8899,17 @@ nnn/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3e0
 nnn/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 nnn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf1438f9 bf4e3902 3e00e3a1 00000000
+nnn/triangle-tilted-endpoint-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 bf1438f9 bf4e3902 3e00e3a1 00000000
+nnn/triangle-tilted-endpoint-within-allowance/ray ray hit 3f800000 c6ffa001 c6ffa002 c6ff9ffe bf1438f9 bf4e3902 3e00e3a1 00000000
+nnn/triangle-tilted-endpoint-beyond-allowance/ray ray miss
 nnn/triangle-edge-on/ray ray miss
 nnn/triangle-no-area/ray ray miss
 nnn/triangle-short/ray ray miss
 nnn/triangle-away/ray ray miss
 nnn/triangle-beside/ray ray miss
 nnn/triangle-tilted-edge-on/ray ray miss
+nnn/triangle-tilted-edge-on-at-centroid/ray ray miss
+nnn/triangle-tilted-parallel-short/ray ray miss
 nnn/triangle-tilted-parallel/ray ray miss
 nnn/triangle-tilted-no-area/ray ray miss
 nnn/triangle-still/ray ray miss
