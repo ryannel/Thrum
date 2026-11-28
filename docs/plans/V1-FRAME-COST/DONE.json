@@ -13,7 +13,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost baseline",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.2",
@@ -21,7 +23,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost baseline",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP1.3",
@@ -54,7 +58,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost first",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.2",
@@ -62,7 +68,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost first",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.3",
@@ -110,7 +118,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost second",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.2",
@@ -118,7 +128,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost second",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.3",
@@ -166,7 +178,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
@@ -174,7 +188,9 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.3",
