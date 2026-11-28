@@ -3729,21 +3729,21 @@
       }
     },
     "WP26": {
-      "definitions": "05bd24de8c30429dc91fa40611f3593d3333eb5985efa44614fb81979e81876a",
+      "definitions": "4efabd5e6eb41c0de40ca91d1ab6167d3a7de201335cec213c1c0ff72d6ea909",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-11-28T18:22:14Z"
+        "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; th",
+        "at": "2026-11-28T23:44:27Z"
       }
     },
     "WP27": {
-      "definitions": "c3621651cad69d73c465d4586ffd2b5645bf978e4198dfb12f64b97dded57a78",
+      "definitions": "66c3b393b42072013bb00dd9427ab7e24da9cd8c563b51a9873b24b8cd904b9b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-11-28T18:22:14Z"
+        "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; th",
+        "at": "2026-11-28T23:44:27Z"
       },
       "ends_stretch": true
     }
@@ -4008,11 +4008,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-11-28T18:22:14Z"
+    },
+    {
+      "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; the branch build/waters at 4a94a3cdd370 holds the restored WP16 renderer plus the capability test, fixed capture route, cost baseline and comparison tooling.\n\nThe lead's decision, within the approved scope: the one authorised volume attempt failed the motion and keel-shadow cues, which makes four failed looks on underwater light. Stop iterating on it now. Close WP26 on the restored WP16 renderer and what passed (WP26.1, .6, .8, .9, the tooling and tests that hold on WP16), with the remaining items restated so a reviewer can judge them on that renderer. Move the separated low-Sun shafts and the darker water beside the keel into WP27 with the receiver caustic net, as one bounded spike whose first step is a diagnosis, not a look; a negative or inconclusive spike may close on its stopping evidence. Fix the probes that assume the divisor-2 shaft rectangle only if they stay in WP26. Change nothing outside WATERS's plan and design.",
+      "at": "2026-11-28T23:44:27Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T18:22:14Z"
+    "at": "2026-11-28T23:44:27Z"
   },
   "design_history": [
     {
