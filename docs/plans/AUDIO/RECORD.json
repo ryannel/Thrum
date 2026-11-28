@@ -508,7 +508,57 @@
     },
     "WP3": {
       "definitions": "aaf8a29c97b6aa03f6a5255f15583c80e0f39cd48f6539ed5151e4c94cead488",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "968585a5d7a674e4e1b6f6d12bc3fbd396737324",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "fail",
+            "WP3.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "The first pull applies a later listener before an earlier play",
+              "repeat": false
+            },
+            {
+              "name": "Foregrounding can resume an interrupted audio session",
+              "item": "WP3.5",
+              "repeat": false
+            },
+            {
+              "name": "The device-free guard bypasses the Apple output owner",
+              "item": "WP3.4",
+              "repeat": false
+            },
+            {
+              "name": "The first callback searches the voice pool once per restored emitter",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails. Both Apple outputs delivered the exact stereo samples and WP2 reference digest, and the ordinary suspend/resume checks passed. A later listener change can make an earlier out-of-range play sound on the first pull, and the iOS owner can restart Remote I/O during an outstanding interruption.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 108748,
+            "cached": 4150784,
+            "output": 15140,
+            "turns": 1
+          },
+          "at": "2026-11-28T20:52:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its Must Fix findings",

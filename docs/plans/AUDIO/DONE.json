@@ -310,7 +310,7 @@
     {
       "id": "WP3",
       "name": "A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The Mac and simulator deliver WP2's reference mix bit for bit at the audio unit's channel buffers. An ordinary game's play reaches those buffers and C11's interruption policy holds across a stop. The simulator proves function.",
       "items": [
         {
@@ -320,8 +320,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-output/1795893238465361000/probe.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -330,8 +330,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795893240826711000/probe.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
           "id": "WP3.3",
@@ -341,32 +341,52 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795893242673529000/probe.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
           "id": "WP3.4",
           "statement": "With an unavailable Apple output, opening returns a typed error. The handle remains usable, updates return, and a play gets nothing pulling. Losing a running device closes its epoch once. When a working output opens again, it restores the current emitter and music, and a one-shot pending at device loss expires under its old play number. Guard: device-free tests exercising the adapter's failed-open, device-loss and recovery paths through the audio integration suite.",
           "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_open::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/output-open.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
           "id": "WP3.5",
           "statement": "The Apple adapters share the ordinary mix and keep the device callback independent of frame progress. A silenced opening exercises the same channel writes as an audible opening.",
           "ask": "Trace the two audio-unit render callbacks through the channel write, tap and return. Do they pull the shared mix, copy the device's filled channels into storage reserved at open and only then zero those channels in silenced mode? Can either callback wait, allocate, free or do I/O, or a frame call wait for it? Does the Mac follow the system's default output and leave its nominal rate alone? Where do loss of the device and closing the unit stop pulls and advance the epoch before a replacement can pull? On iOS, does the ambient audio session route interruption and recovery through the output epoch used by suspend and resume?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/source-audit.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The first pull applies a later listener before an earlier play",
+          "repeat": false
+        },
+        {
+          "name": "Foregrounding can resume an interrupted audio session",
+          "item": "WP3.5",
+          "repeat": false
+        },
+        {
+          "name": "The device-free guard bypasses the Apple output owner",
+          "item": "WP3.4",
+          "repeat": false
+        },
+        {
+          "name": "The first callback searches the voice pool once per restored emitter",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",
