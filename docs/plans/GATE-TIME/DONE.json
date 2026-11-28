@@ -933,7 +933,7 @@
     {
       "id": "WP18",
       "name": "Merge check logs survive worktree cleanup and check-log rotation",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP18.1",
