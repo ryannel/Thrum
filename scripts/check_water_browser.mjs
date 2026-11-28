@@ -286,13 +286,14 @@ const fallObserver = `
   };
   const render=GPUCommandEncoder.prototype.beginRenderPass;
   globalThis.__fallDraws=0;
-  let fallSamples, watchFall=false;
-  globalThis.__watchFall=()=>{watchFall=true;};
+  let fallSamples, background, sheetDepth, watchFall=false;
+  globalThis.__watchFall=()=>{fallSamples=undefined;watchFall=true;};
   GPUCommandEncoder.prototype.beginRenderPass=function(desc){
-    if(!desc.label?.endsWith('waterfall sheet'))return render.call(this,desc);
-    __fallDraws++;
+    const solid=desc.label?.endsWith('waterfall sheet');
+    const colour=desc.label?.endsWith('waterfall translucency');
+    if(!solid&&!colour)return render.call(this,desc);
+    if(solid)__fallDraws++;
     if(!watchFall)return render.call(this,desc);
-    watchFall=false;
     const device=__devices.at(-1);
     const copy=(view,bytes,aspect)=>{
       const source=fallViews.get(view);
@@ -302,8 +303,18 @@ const fallObserver = `
         {buffer,bytesPerRow:stride},[source.width,source.height]);
       return {buffer,stride};
     };
-    const depth=desc.depthStencilAttachment.view;
-    const background=copy(depth,4,'depth-only');
+    // Read depth before either fall pass, then read the rendered motion
+    // and coverage after the colour pass that writes those attachments.
+    if(solid){
+      const depth=desc.depthStencilAttachment.view;
+      background=copy(depth,4,'depth-only');
+      const pass=render.call(this,desc);
+      const end=pass.end.bind(pass);
+      pass.end=()=>{end();sheetDepth=copy(depth,4,'depth-only');};
+      return pass;
+    }
+    if(!background||!sheetDepth)throw Error('waterfall colour drawn without the depth pass');
+    watchFall=false;
     const pass=render.call(this,desc);
     const end=pass.end.bind(pass);
     pass.end=()=>{
@@ -311,9 +322,11 @@ const fallObserver = `
       fallSamples=[
         copy(desc.colorAttachments[1].view,4,'all'),
         copy(desc.colorAttachments[2].view,1,'all'),
-        copy(depth,4,'depth-only'),
+        sheetDepth,
         background
       ];
+      background=undefined;
+      sheetDepth=undefined;
     };
     return pass;
   };
