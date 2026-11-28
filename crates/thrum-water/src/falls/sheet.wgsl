@@ -12,7 +12,7 @@ struct SheetVertex {
     @location(7) strand_motion: vec3<f32>,
     @location(8) @interpolate(flat) wet_tongue: u32,
     @location(9) strand_normal: vec3<f32>,
-    @location(10) @interpolate(flat) strand_lip: f32,
+    @location(10) @interpolate(flat) front_plane: f32,
 }
 
 fn sheet_age(age: f32) -> f32 { return age - floor(age / FALL_LOOP) * FALL_LOOP; }
@@ -198,10 +198,9 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
         foam = fall_foam(position.xz);
     }
     let world = vec4(position, world_time.w);
-    let strand_lip = select(velocity_along.w, edge_receiver.w, is_filament);
     return SheetVertex(view.view_proj * vec4(world.xyz, 1.0), world, velocity_along, discharge,
         across_fraction, edge, vec3(receiving_motion, position.y - receiving_level, edge_receiver.z),
-        foam, strand_motion, u32(wet_tongue), strand_normal, strand_lip);
+        foam, strand_motion, u32(wet_tongue), strand_normal, edge_receiver.w);
 }
 
 struct FallOutput {
@@ -275,7 +274,8 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         clear += 0.055 * near * roll * glint * max(0.0, dot(up, sun)) * direct;
     }
     let rim = input.edge * input.edge;
-    let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
+    let lip = input.velocity_along.w;
+    let opening = 0.91 + 0.15 * sin(3.41 * lip) + 0.11 * cos(7.91 * lip);
     let wet_start = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction);
     let end = select((0.17 + 0.065 * opening_weight - 0.08 * rim) * opening,
         mix(0.10, 0.31, outlet) * opening, trickle);
@@ -358,16 +358,15 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let broken = smoothstep(rank - 0.24 - width, rank + 0.09 + width, breakout);
     let parcel = sheet_noise(vec2(lip, birth), FALL_LOOP, vec2(2.1, 5.25), vec2(117.0, 0.0));
     let pulse = smoothstep(0.40, 0.72, 0.86 * parcel + 0.14 * fine);
-    let packet_skew = mix(-0.15, 0.15, noise_hash(vec2(input.strand_lip * 23.3, 79.0)));
-    let packet_birth = birth + (lip - input.strand_lip) * packet_skew + (fine - 0.5) * 0.018;
-    let packet = aeration_packet(input.strand_lip, packet_birth);
+    let packet_birth = birth + (fine - 0.5) * 0.018;
+    let packet = aeration_packet(lip, packet_birth);
     let radial = normalize(input.strand_normal - tangent * dot(input.strand_normal, tangent)
         + vec3(1e-7, 0.0, 0.0));
     let view_across = normalize(look - tangent * dot(look, tangent) + vec3(1e-7, 0.0, 0.0));
     let filament_chord = dot(radial, view_across);
     if is_filament && filament_chord <= 0.0 { discard; }
     let flute = dot(radial, cross(tangent, view_across));
-    let fibre = sheet_noise(vec2(2.3 * flute + 1.7 * input.strand_lip, birth),
+    let fibre = sheet_noise(vec2(2.3 * flute + 1.7 * lip, birth),
         FALL_LOOP, vec2(4.1, 5.4), vec2(14.0, 0.0));
     let filament_cover = mix(0.52, 0.98, smoothstep(0.05, 0.59, packet + 0.13 * pulse))
         * smoothstep(0.04, mix(0.62, 0.96, fibre * below_tongue), filament_chord);
@@ -411,7 +410,7 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let plunge_foot = mix(ribbon_foot, strand_foot, breakup);
     let meets_pool = input.receiving.z > 1.5;
     let foot = select(path_foot, plunge_foot, meets_pool);
-    let reach = 0.79 + 0.10 * noise_hash(vec2(36.0, input.strand_lip * 8.41));
+    let reach = 0.79 + 0.10 * noise_hash(vec2(36.0, lip * 8.41));
     let feathered_foot = 1.0 - smoothstep(reach - 0.07, reach + 0.10, fraction);
     let contact_cover = foot * select(1.0, feathered_foot, is_filament)
         * mix(1.0, smoothstep(0.18, 0.71, tear + 0.54 * fine),
@@ -426,8 +425,10 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // Its remaining optical coverage is drawn over the water behind it.
     let projected_width = length(cross(look, tangent));
     let downstream = normalize(vec3(across.y, 0.0, -across.x));
-    let upstream_overlap = smoothstep(0.015, 0.23, -dot(look, downstream))
-        * smoothstep(0.04, 0.21, look.y);
+    // Keep this classification fixed along the strand. A local tangent
+    // crosses the eye as the water curves and would cut the depth between rows.
+    let front_distance = dot(view.camera_xyz_time.xyz, downstream) - input.front_plane;
+    let upstream_overlap = 1.0 - smoothstep(0.08, 1.04, front_distance);
     let overhead_overlap = smoothstep(0.52, 0.73, look.y);
     let overlap = max(upstream_overlap, overhead_overlap);
     let centre_coverage = smoothstep(0.49, 0.99, filament_chord);
