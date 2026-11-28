@@ -1,6 +1,9 @@
 //! Windowless examples and regression checks for the game SDK.
 
+mod arrivals;
+mod input;
 mod mistakes;
+mod mistakes_input;
 mod numbers;
 mod replay;
 mod rules;

@@ -106,12 +106,12 @@ def runner_graph(tree, packages):
     return selected, {"nodes": sorted(nodes), "edges": sorted(edges)}
 
 
-def source_inputs():
+def source_inputs(edges="normal,build"):
     """Portable, inspectable inputs of the package-scoped runner build."""
     metadata = json.loads(command(["rustup", "run", "stable", "cargo", "metadata", "--locked", "--offline", "--format-version", "1"]))
     packages = {p["id"]: p for p in metadata["packages"]}
     tree = command(["rustup", "run", "stable", "cargo", "tree", "--locked", "--offline", "-p", RUNNER,
-                    "--target", "all", "--edges", "normal,build", "--prefix", "depth", "--no-dedupe", "--format", "|{p}|{f}"])
+                    "--target", "all", "--edges", edges, "--prefix", "depth", "--no-dedupe", "--format", "|{p}|{f}"])
     selected, graph = runner_graph(tree, packages)
     identities = {(packages[p]["name"], packages[p]["version"], packages[p]["source"]) for p in selected}
     settings = build_settings(tomllib.loads((ROOT / "Cargo.toml").read_text()),
@@ -227,8 +227,11 @@ def compare(row, retained):
     assert row["ticks"] == expected["ticks"], "trace length"
     assert row["fold"] == expected["fold"], f"timeline fold differs at {row['bodies']}"
     assert row["checkpoints"] == expected["checkpoints"], "checkpoint digest differs"
-    for field in registration()["witnesses"]:
+    config = registration()
+    for field in config["witnesses"]:
         assert row[field] > 0, f"missing {field} witness"
+    for field, value in config.get("exact_witnesses", {}).items():
+        assert row[field] == value, f"wrong {field} witness"
     if row["wire"]:
         assert row["changed_axes"] > 0, "wire route did not change any axis"
 
@@ -273,13 +276,15 @@ def run(target, parallel=False):
     config = registration()
     measured_source = source_key()
     runner = Runner(target)
-    requests = [("vectors", [])]
+    requests = [("vectors", [])] if "vectors" in config else []
     for trace in config["traces"]:
         mixed = trace["variant"]
         requests.extend(("trace", [count, ticks, False, False, False, mixed, parallel]) for count, ticks in SIZES)
-        requests.append(("trace", [*SIZES[0], False, True, False, mixed, parallel]))
+        if config.get("wire", True):
+            requests.append(("trace", [*SIZES[0], False, True, False, mixed, parallel]))
     results = iter(runner.invoke_many(requests, omit_timeline=True))
-    assert next(results) == json.loads((ROOT / config["vectors"]).read_text()), "profile vectors differ"
+    if "vectors" in config:
+        assert next(results) == json.loads((ROOT / config["vectors"]).read_text()), "profile vectors differ"
     rows = []
     for trace in config["traces"]:
         mixed = trace["variant"]
@@ -293,10 +298,11 @@ def run(target, parallel=False):
                 assert row["parallel_chunks"] > 0, "steering did not dispatch native chunks"
             row.pop("timeline", None)
             rows.append(row)
-        wire = next(results)
-        compare(wire, retained)
-        wire.pop("timeline", None)
-        rows.append(wire)
+        if config.get("wire", True):
+            wire = next(results)
+            compare(wire, retained)
+            wire.pop("timeline", None)
+            rows.append(wire)
     if target == "mac-metal":
         debug = Runner(target, debug=True)
         for trace in config["traces"]:
@@ -306,7 +312,11 @@ def run(target, parallel=False):
             row["build"] = "debug"
             rows.append(row)
     assert source_key() == measured_source, "simulation sources changed during conformance"
-    return {"rows": rows, "source_sha256": measured_source, "artifact_sha256": runner.artifact_hash, "simulator": runner.device, "user_agent": runner.user_agent, "profile_vectors": "pass"}
+    result = {"rows": rows, "source_sha256": measured_source, "artifact_sha256": runner.artifact_hash,
+              "simulator": runner.device, "user_agent": runner.user_agent}
+    if "vectors" in config:
+        result["profile_vectors"] = "pass"
+    return result
 
 
 
@@ -490,6 +500,53 @@ def costs(target):
     return {"record": str(path.relative_to(ROOT)), "source_sha256": record["source_sha256"], "measured_commit": record["commit"], "timings_are_baselines": True}
 
 
+def sdk_costs(target):
+    """Measure matched windows of the two real crowds in alternating release runs."""
+    if target != "mac-metal":
+        raise ValueError("SDK paired costs are measured on the Mac")
+    inputs = source_inputs("normal,build,dev")
+    measured_source = source_key(inputs)
+    command(["rustup", "run", "stable", "cargo", "build", "--locked", "--offline",
+             "--release", "-p", RUNNER, "--example", "crowd-sdk-costs"])
+    binary = ROOT / "target/release/examples/crowd-sdk-costs"
+    artifact = hashlib.sha256(binary.read_bytes()).hexdigest()
+    calibration = [json.loads(command([binary, 64, "capacity", capacity]))
+                   for capacity in [128, 256, 512]]
+    default = calibration[0]["default_capacity"]
+    assert any(row["capacity"] == default for row in calibration), "missing default capacity observation"
+    takes = []
+    for repeat in range(2):
+        take = {"repeat": repeat + 1}
+        order = [("reference", "reference"), ("sdk", "sdk")]
+        for name, mode in order[::1 if repeat == 0 else -1]:
+            load = os.getloadavg()
+            utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            row = json.loads(command([binary, 10000, mode]))
+            row.update(load_before=load, load_after=os.getloadavg(), utc=utc, build="release")
+            assert row["bodies"] == 10000 and row["samples"] > 0 and row["hits"] > 0
+            for key in ["tick_median_ms", "rewind_eight_ms", "replay_eight_ms"]:
+                assert isinstance(row[key], (float, int)) and row[key] > 0, f"missing {name} {key}"
+            allocations = row["allocation_calls_per_tick"]
+            assert len(allocations) == row["samples"] and all(isinstance(n, int) and n >= 0 for n in allocations)
+            if name == "sdk":
+                assert len(row["movement_mm"]) == 4 and min(row["movement_mm"]) > 0
+                assert row["deaths"] > 0 and row["respawns"] > 0
+                assert len(row["layer_builds_per_tick"]) == row["samples"] and len(row["layer_order"]) == 4
+                assert all(len(tick) == 4 and min(tick) >= 0 for tick in row["layer_builds_per_tick"])
+                assert all(sum(layer) > 0 for layer in zip(*row["layer_builds_per_tick"]))
+            else:
+                assert row["neighbours"] > 0
+            take[name] = row
+        ratio = take["sdk"]["tick_median_ms"] / take["reference"]["tick_median_ms"]
+        take.update(tick_ratio=ratio, quarter_slower_tripwire=ratio > 1.25,
+                    warmed_allocation_tripwire=any(take["sdk"]["allocation_calls_per_tick"]))
+        takes.append(take)
+    assert source_key(source_inputs("normal,build,dev")) == measured_source, "simulation sources changed during costs"
+    return {"takes": takes, "source_sha256": measured_source, "artifact_sha256": artifact,
+            "default_capacity": default, "capacity_calibration": calibration,
+            "capacity_reason": "256 slots allow a small arena four times the 64-body calibration load. The 128/256/512 fixed-load takes expose the reservation cost; the 10,000-body crowd overrides capacity."}
+
+
 def main():
     global PACKAGE, RUNNER, SIZES
     parser = argparse.ArgumentParser(description=__doc__)
@@ -504,7 +561,7 @@ def main():
     config = registration()
     RUNNER = config["runner"]
     SIZES = [tuple(size) for size in config["sizes"]]
-    if PACKAGE != "crowd-2d" and args.action not in ["record", "run", "control"]:
+    if PACKAGE != "crowd-2d" and args.action not in ["record", "run", "control", "costs"]:
         parser.error("retention and historical cost commands belong to crowd-2d; use run for other registered packages")
     SCRATCH.mkdir(parents=True, exist_ok=True)
     if args.action == "record":
@@ -521,6 +578,8 @@ def main():
         result = retain_mixed()
     elif args.action == "run":
         result = run(args.target, args.parallel)
+    elif args.action == "costs" and PACKAGE == "crowd-sdk":
+        result = sdk_costs(args.target)
     else:
         result = retain() if args.action == "retain" else globals()[args.action](args.target)
     record.update(result)

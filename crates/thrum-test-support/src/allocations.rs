@@ -6,6 +6,16 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
+
+static PROCESS_SCOPE: Mutex<()> = Mutex::new(());
+static PROCESS_ENABLED: AtomicBool = AtomicBool::new(false);
+static PROCESS_COUNT: AtomicU64 = AtomicU64::new(0);
+static PROCESS_BYTES: AtomicU64 = AtomicU64::new(0);
+static PROCESS_LARGEST: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
     static COUNTING: Cell<bool> = const { Cell::new(false) };
@@ -30,6 +40,11 @@ pub struct Allocations {
 pub struct CountingAllocator;
 
 fn record(size: usize) {
+    if PROCESS_ENABLED.load(Ordering::Relaxed) {
+        PROCESS_COUNT.fetch_add(1, Ordering::Relaxed);
+        PROCESS_BYTES.fetch_add(size as u64, Ordering::Relaxed);
+        PROCESS_LARGEST.fetch_max(size as u64, Ordering::Relaxed);
+    }
     // `try_with` fails only while the thread's locals are torn down, when nothing is being counted.
     COUNTING
         .try_with(|counting| {
@@ -107,4 +122,38 @@ pub fn count<R>(work: impl FnOnce() -> R) -> (R, Allocations) {
         largest: LARGEST.with(Cell::get),
     };
     (result, counted)
+}
+
+/// Count the allocations made by the whole process during a standalone measurement.
+///
+/// Only use this in binaries that control the rest of their threads and join the scoped work
+/// before it returns. To isolate a test that shares a process, use [`count`].
+///
+/// # Panics
+/// Another process-wide measurement is active.
+pub fn count_process<R>(work: impl FnOnce() -> R) -> (R, Allocations) {
+    struct StopProcess;
+    impl Drop for StopProcess {
+        fn drop(&mut self) {
+            PROCESS_ENABLED.store(false, Ordering::Release);
+        }
+    }
+    let _scope = PROCESS_SCOPE
+        .try_lock()
+        .expect("only one process-wide count can run");
+    PROCESS_COUNT.store(0, Ordering::Relaxed);
+    PROCESS_BYTES.store(0, Ordering::Relaxed);
+    PROCESS_LARGEST.store(0, Ordering::Relaxed);
+    PROCESS_ENABLED.store(true, Ordering::Release);
+    let stop = StopProcess;
+    let output = work();
+    drop(stop);
+    (
+        output,
+        Allocations {
+            count: PROCESS_COUNT.load(Ordering::Relaxed),
+            bytes: PROCESS_BYTES.load(Ordering::Relaxed),
+            largest: PROCESS_LARGEST.load(Ordering::Relaxed),
+        },
+    )
 }

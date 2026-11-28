@@ -25,7 +25,7 @@ use crate::{
     time::PhaseTicks,
 };
 
-use super::{Definition, Duration, Expiry, Landing, Names};
+use super::{Definition, Duration, Expiry, Landing, Names, SpawnCallback};
 
 const STRUCTURE: u64 = 1;
 
@@ -38,6 +38,7 @@ pub(crate) struct Program {
     rate: u32,
     pub(crate) prefabs: Arc<Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
+    pub(crate) input: crate::input::frame::Maps,
 }
 
 struct ScenePlan {
@@ -46,6 +47,8 @@ struct ScenePlan {
     resources: Vec<crate::runtime::ValueRef>,
     first_phase: Option<usize>,
     signatures: Vec<(&'static str, Signature)>,
+    controls: Vec<(Option<usize>, &'static str, Signature)>,
+    away: crate::Away,
 }
 
 struct Slot {
@@ -59,6 +62,7 @@ struct Slot {
 enum Step {
     Manual,
     Main(usize, Option<usize>, Rule),
+    Spawn(usize, usize, Landing, Arc<SpawnCallback>),
     Expire(usize, usize, Option<usize>),
     ExpiryRule(usize, usize, Rule),
     Choose,
@@ -80,6 +84,7 @@ impl Step {
             | Self::EnterScene(_, rule)
             | Self::EnterPhase(_, _, rule) => (Some(rule), None),
             Self::Length(_, _, Duration::Read(read)) => (None, Some((read.name, &read.signature))),
+            Self::Spawn(_, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
             _ => (None, None),
         };
         let base = rule.map(|rule| (rule.invoke.name, &rule.invoke.signature));
@@ -91,21 +96,37 @@ impl Step {
         base.into_iter().chain(conditions).chain(duration)
     }
 
-    fn register_names(&self, names: &mut RuleNames, origin: RuleOrigin) -> Result {
-        let rule = match self {
-            Self::Main(_, _, rule)
-            | Self::ExpiryRule(_, _, rule)
-            | Self::Exit(_, _, rule)
-            | Self::EnterScene(_, rule)
-            | Self::EnterPhase(_, _, rule) => rule,
+    fn register_names(
+        &self,
+        names: &mut RuleNames,
+        origin: RuleOrigin,
+        module: Option<crate::RulesModule>,
+    ) -> Result {
+        let (route, rule) = match self {
+            Self::Main(_, _, rule) if rule.control => ("control", rule),
+            Self::Main(_, _, rule) => ("rule", rule),
+            Self::ExpiryRule(_, _, rule) => ("then_run", rule),
+            Self::Exit(_, _, rule) => ("on_exit", rule),
+            Self::EnterScene(_, rule) | Self::EnterPhase(_, _, rule) => ("on_enter", rule),
             Self::Length(_, _, Duration::Read(read)) => {
+                read.signature.validate_route(read.name, "lasts")?;
+                if let Some(module) = module {
+                    read.check_module(module, "lasts")?;
+                }
                 return names.register(read, origin);
             }
+            Self::Spawn(_, _, _, spawn) => return spawn.register(names, origin, module),
             _ => return Ok(()),
         };
+        rule.invoke
+            .signature
+            .validate_route(rule.invoke.name, route)?;
+        if let Some(module) = module {
+            rule.invoke.check_module(module, route)?;
+        }
         names.register(&rule.invoke, origin)?;
         for condition in &rule.conditions {
-            condition.register(names, origin)?;
+            condition.register(names, origin, module)?;
         }
         Ok(())
     }
@@ -113,6 +134,7 @@ impl Step {
     fn scene(&self) -> Option<usize> {
         match self {
             Self::Main(scene, ..)
+            | Self::Spawn(scene, ..)
             | Self::Expire(scene, ..)
             | Self::ExpiryRule(scene, ..)
             | Self::Exit(scene, ..)
@@ -155,6 +177,50 @@ impl Program {
         Ok(())
     }
 
+    fn schedule_players(
+        scene: usize,
+        label: &str,
+        spawn: Option<&Arc<SpawnCallback>>,
+        rules: Vec<(Option<usize>, Rule)>,
+        main: &mut Vec<Step>,
+        enters: &mut Vec<Step>,
+    ) -> Result<Vec<(Option<usize>, &'static str, Signature)>> {
+        let spawn_steps = |stage| {
+            spawn.into_iter().flat_map(move |spawn| {
+                (0..crate::player::SEAT_COUNT)
+                    .map(move |seat| Step::Spawn(scene, seat, stage, Arc::clone(spawn)))
+            })
+        };
+        main.extend(spawn_steps(Landing::Rules));
+        let mut controls: Vec<(Option<usize>, &'static str, Signature)> = Vec::new();
+        for (phase, rule) in rules {
+            if rule.control {
+                if let Some((_, earlier, _)) = controls
+                    .iter()
+                    .find(|(other, _, _)| other.is_none() || phase.is_none() || *other == phase)
+                {
+                    return Err(Error::refused(
+                        "T0239",
+                        label,
+                        format!(
+                            "control lines {earlier} and {} can run in the same phase",
+                            rule.invoke.name
+                        ),
+                        "Set the control lines to different phases with during(..).",
+                    ));
+                }
+                controls.push((phase, rule.invoke.name, rule.invoke.signature.clone()));
+            }
+            let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
+            main.push(Step::Main(scene, phase, rule));
+            if changes_players {
+                main.extend(spawn_steps(Landing::Rules));
+            }
+        }
+        enters.extend(spawn_steps(Landing::EnteringScene));
+        Ok(controls)
+    }
+
     pub(crate) fn compile(
         names: Names,
         definitions: Vec<Definition>,
@@ -163,6 +229,7 @@ impl Program {
         rate: u32,
         prefabs: Catalog,
         capacity: usize,
+        rules_module: Option<crate::RulesModule>,
     ) -> Result<(Self, ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
         let mut scenes = Vec::new();
         let mut main = vec![Step::Manual];
@@ -179,18 +246,20 @@ impl Program {
                 crate::runtime::check_value(value.as_ref())?;
             }
             let mut phase_exits = Vec::new();
-            main.extend(
-                definition
-                    .main
-                    .into_iter()
-                    .map(|(phase, rule)| Step::Main(scene, phase, rule)),
-            );
             enters.extend(
                 definition
                     .enter
                     .into_iter()
                     .map(|rule| Step::EnterScene(scene, rule)),
             );
+            let controls = Self::schedule_players(
+                scene,
+                definition.label,
+                definition.player_spawn.as_ref(),
+                definition.main,
+                &mut main,
+                &mut enters,
+            )?;
             for (phase, definition) in definition.phases.into_iter().enumerate() {
                 let next = match &definition.expiry {
                     Some(Expiry::Phase(next)) => Some(*next),
@@ -240,6 +309,8 @@ impl Program {
                 resources: definition.resources,
                 first_phase: definition.first_phase,
                 signatures: Vec::new(),
+                controls,
+                away: definition.away,
             });
         }
         main.extend(expiries);
@@ -252,6 +323,11 @@ impl Program {
         main.push(Step::Finish);
 
         Self::register_scene_columns(&names, &mut scenes, &main, &mut columns, global)?;
+        let input = crate::input::frame::Maps::layout(
+            main.iter()
+                .flat_map(Step::signatures)
+                .flat_map(|(_, signature)| signature.action_maps()),
+        )?;
         let mut add = |column: Column| {
             if !columns.iter().any(|known| known.key == column.key) {
                 columns.push(column);
@@ -260,6 +336,14 @@ impl Program {
         // The SDK's own structural columns are available to manual rules.
         add(Column::of::<Transform2d>());
         add(Column::of::<Transform3d>());
+        if main.iter().any(|step| {
+            matches!(step, Step::Spawn(..))
+                || step
+                    .signatures()
+                    .any(|(_, signature)| crate::player::mutates_roster(signature))
+        }) {
+            add(Column::of::<crate::Player>());
+        }
         if scenes.iter().any(|scene| scene.space_cell.is_some()) {
             add(Column::of::<crate::Collider2d>());
         }
@@ -284,18 +368,47 @@ impl Program {
             column.register(&mut registry)?;
         }
 
+        let (slots, systems, rule_names) =
+            Self::bind_schedule(main, &columns, &scenes, rules_module)?;
+        Ok((
+            Self {
+                names: Arc::new(names),
+                slots,
+                scenes,
+                columns,
+                rule_names,
+                rate,
+                prefabs: Arc::new(prefabs),
+                staging: Arc::new(Mutex::new(staging)),
+                input,
+            },
+            registry,
+            systems,
+        ))
+    }
+
+    fn bind_schedule(
+        main: Vec<Step>,
+        columns: &[Column],
+        scenes: &[ScenePlan],
+        rules_module: Option<crate::RulesModule>,
+    ) -> Result<(Vec<Slot>, Vec<RegisteredSystem<Authority>>, RuleNames)> {
         let mut slots = Vec::new();
         let mut systems = Vec::new();
         let mut rule_names = RuleNames::default();
         for (index, step) in main.into_iter().enumerate() {
             let id = u32::try_from(index).map_err(|_| Error::invalid("scene", "too many rules"))?;
             if let Some(scene) = step.scene() {
-                step.register_names(&mut rule_names, RuleOrigin::Scene(scenes[scene].label, id))?;
+                step.register_names(
+                    &mut rule_names,
+                    RuleOrigin::Scene(scenes[scene].label, id),
+                    rules_module,
+                )?;
             }
             let writes_structure = matches!(step, Step::Manual | Step::Install)
-                || step
-                    .signatures()
-                    .any(|(_, signature)| contains_entities(signature));
+                || step.signatures().any(|(_, signature)| {
+                    contains_entities(signature) || crate::player::mutates_roster(signature)
+                });
             let mut accesses = Vec::new();
             if writes_structure {
                 accesses.extend(
@@ -344,20 +457,7 @@ impl Program {
                 scratch: Mutex::new(Changes::default()),
             });
         }
-        Ok((
-            Self {
-                names: Arc::new(names),
-                slots,
-                scenes,
-                columns,
-                rule_names,
-                rate,
-                prefabs: Arc::new(prefabs),
-                staging: Arc::new(Mutex::new(staging)),
-            },
-            registry,
-            systems,
-        ))
+        Ok((slots, systems, rule_names))
     }
 
     pub(crate) fn bind(&mut self, runtime: &GameRuntime<Authority>) {
@@ -371,6 +471,7 @@ impl Program {
     pub(crate) fn prepare_manual<O>(&self, invocation: &Invocation<O>, state: &State) -> Result {
         let signature = &invocation.signature;
         let rule = invocation.name;
+        signature.validate_route(rule, "game.run")?;
         signature.validate(
             rule,
             &state.resources.types(),
@@ -463,6 +564,7 @@ impl Program {
             run,
             stage,
             names: &self.names,
+            player: call.player,
         };
         let mut context = Context {
             world: call.world,
@@ -476,6 +578,12 @@ impl Program {
         scratch.release_directory();
         let result = (|| match result {
             Ok(Ok(output)) => {
+                if !call.candidate.player_edits.is_empty() {
+                    let edited =
+                        self.apply_player_edits(call, &entities, &mut scratch, invocation.name);
+                    scratch.release_directory();
+                    edited?;
+                }
                 if let Some(error) = call
                     .candidate
                     .requests
@@ -514,6 +622,77 @@ impl Program {
         })();
         scratch.return_prefab_buffers();
         result
+    }
+
+    fn apply_player_edits(
+        &self,
+        call: &mut Call<'_, '_, '_>,
+        entities: &crate::runtime::LiveDirectory,
+        changes: &mut Changes,
+        name: &str,
+    ) -> Result {
+        use crate::player::PlayerEdit;
+
+        let world = call.world.read();
+        changes.prepare_player_edits(call.candidate, entities, world.capacity());
+        let candidate = &mut *call.candidate;
+        let state = &mut candidate.state;
+        for edit in candidate.player_edits.drain(..) {
+            match edit {
+                PlayerEdit::Roster(command) => {
+                    if let Some(entity) = command.apply(
+                        &mut state.roster,
+                        &mut candidate.events,
+                        TickNumber(call.tick),
+                        state.away,
+                    ) {
+                        changes.retire(entity);
+                    }
+                    state.resources.update_players(&state.roster, false);
+                    state.input.synchronize(&state.roster);
+                }
+                PlayerEdit::Respawn(player) => {
+                    if let Some(occupant) = state.roster.get_mut(player) {
+                        occupant.spawn_pending = true;
+                    }
+                }
+                PlayerEdit::Possess(player, entity) => {
+                    let Some(handle) = world.handle(entity.stable()) else {
+                        continue;
+                    };
+                    let Some(occupant) = state.roster.get_mut(player) else {
+                        continue;
+                    };
+                    for (phase, function, signature) in &self.scenes[state.scene].controls {
+                        if phase.is_none() || *phase == state.phase {
+                            signature
+                                .validate_character(
+                                    function,
+                                    player,
+                                    entity,
+                                    state.tree.is_disabled(entity),
+                                    |key| world.has_component(handle, key),
+                                )
+                                .map_err(|error| rule_failure(function, call.tick, &error))?;
+                        }
+                    }
+                    if let Some(old) = occupant.character.replace(entity) {
+                        changes.set_player(old, None);
+                    }
+                    occupant.spawn_pending = false;
+                    changes.set_player(entity, Some(player));
+                }
+            }
+        }
+        let mut context = Context {
+            world: call.world,
+            bindings: &call.slot.bindings,
+            candidate: call.candidate,
+            columns: &self.columns,
+            changes,
+            name,
+        };
+        Changes::finish_player_edits(&mut context)
     }
 
     fn rule(
@@ -567,12 +746,21 @@ impl Program {
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
                 candidate.state.space_cell = self.scenes[*index].space_cell;
+                candidate.state.away = self.scenes[*index].away;
+                candidate.state.entry_characters.fill(None);
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
                 candidate.state.scene_entered = call.tick;
                 candidate.state.resources.remove_scene();
                 for resource in &self.scenes[*index].resources {
                     candidate.state.resources.install(resource.as_ref(), true);
                 }
+                let state = &mut candidate.state;
+                for player in crate::Players(&state.roster).iter() {
+                    let entry = state.roster.get_mut(player).expect("current player");
+                    entry.character = None;
+                    entry.spawn_pending = true;
+                }
+                state.resources.update_players(&state.roster, false);
                 set_phase(candidate, None);
             }
             Some(Transition::Phase(phase)) => {
@@ -585,6 +773,87 @@ impl Program {
 
     pub(crate) fn spatial_bindings(&self) -> &Bindings {
         &self.slots[0].bindings
+    }
+
+    fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
+        let has_roster_edits = !authority.inputs.roster.is_empty();
+        if has_roster_edits || call.candidate.state.space_cell.is_some() {
+            let world = call.world.read();
+            collect_entities(
+                &world,
+                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
+            );
+            call.candidate.entities_valid = true;
+            if call.candidate.state.space_cell.is_some() {
+                call.candidate
+                    .space
+                    .get_mut()
+                    .expect("tick start space")
+                    .begin(
+                        &world,
+                        &call.slot.bindings,
+                        &call.candidate.entities,
+                        &call.candidate.state.tree,
+                    );
+            }
+        }
+        let state = &mut call.candidate.state;
+        state.resources.update_players(&state.roster, true);
+        call.candidate
+            .events
+            .extend(state.entry_characters.iter_mut().filter_map(Option::take));
+        if std::mem::take(&mut state.roster.announce_first) {
+            call.candidate
+                .events
+                .extend(std::iter::once(crate::PlayerJoined {
+                    player: crate::Player::FIRST,
+                }));
+        }
+        if has_roster_edits {
+            call.candidate.player_edits.extend(
+                authority
+                    .inputs
+                    .roster
+                    .iter()
+                    .copied()
+                    .map(crate::player::PlayerEdit::Roster),
+            );
+            let entities = Arc::clone(&call.candidate.entities);
+            let mut scratch = call.slot.scratch.lock().expect("roster scratch");
+            scratch.reset();
+            let result = self.apply_player_edits(call, &entities, &mut scratch, "admit the roster");
+            scratch.release_directory();
+            if result.is_ok() {
+                scratch.submit(
+                    &call.world.read(),
+                    &call.slot.bindings,
+                    call.slot.permit.as_ref().expect("roster structure"),
+                    call.candidate,
+                    call.edits,
+                );
+            }
+            scratch.return_prefab_buffers();
+            result?;
+        }
+        let state = &mut call.candidate.state;
+        state.input.synchronize(&state.roster);
+        for player in crate::Players(&state.roster).iter() {
+            let status = crate::Players(&state.roster).status(player);
+            let is_bot = state.away.is_bot(status);
+            let frame = if status == crate::PlayerStatus::Here {
+                &authority.inputs.frames[player.seat()]
+            } else {
+                &crate::input::frame::OfferedFrame::Neutral
+            };
+            state.input.admit(player, frame, is_bot);
+        }
+        for (_, count) in &mut state.random_runs {
+            *count = 0;
+        }
+        if state.phase.is_some() {
+            state.phase_clock.advance();
+        }
+        Ok(())
     }
 
     fn execute(
@@ -600,32 +869,7 @@ impl Program {
                 let mut operation = authority.operation.lock().expect("operation");
                 match &mut *operation {
                     Operation::Tick => {
-                        if call.candidate.state.space_cell.is_some() {
-                            let world = call.world.read();
-                            collect_entities(
-                                &world,
-                                Arc::get_mut(&mut call.candidate.entities)
-                                    .expect("directory loans ended"),
-                            );
-                            call.candidate.entities_valid = true;
-                            call.candidate
-                                .space
-                                .get_mut()
-                                .expect("tick start space")
-                                .begin(
-                                    &world,
-                                    &call.slot.bindings,
-                                    &call.candidate.entities,
-                                    &call.candidate.state.tree,
-                                );
-                        }
-                        let state = &mut call.candidate.state;
-                        for (_, count) in &mut state.random_runs {
-                            *count = 0;
-                        }
-                        if phase.is_some() {
-                            state.phase_clock.advance();
-                        }
+                        self.start_tick(authority, call)?;
                     }
                     Operation::Manual(invocation) => {
                         self.invoke(invocation, Landing::Rules, call)?;
@@ -647,7 +891,43 @@ impl Program {
                     } else {
                         call.tick.saturating_sub(call.candidate.state.scene_entered)
                     };
-                    self.rule(rule, Landing::Rules, elapsed, call)?;
+                    if rule.control {
+                        for player in crate::Players(&call.candidate.state.roster).iter() {
+                            if let Some(character) =
+                                crate::Players(&call.candidate.state.roster).character(player)
+                            {
+                                call.player = Some((player, Some(character)));
+                                self.rule(rule, Landing::Rules, elapsed, call)?;
+                            }
+                        }
+                        call.player = None;
+                    } else {
+                        self.rule(rule, Landing::Rules, elapsed, call)?;
+                    }
+                }
+            }
+            Step::Spawn(when_scene, seat, stage, spawn) if *when_scene == scene => {
+                let active = if *stage == Landing::EnteringScene {
+                    matches!(call.candidate.transition, Some(Transition::Scene(..)))
+                } else {
+                    matches!(
+                        *authority.operation.lock().expect("operation"),
+                        Operation::Tick
+                    )
+                };
+                if active
+                    && let Some(occupant) = call.candidate.state.roster.occupant(*seat)
+                    && occupant.spawn_pending
+                    && !(call.candidate.state.away == crate::Away::Remove
+                        && matches!(occupant.status, crate::PlayerStatus::Away { .. }))
+                {
+                    call.player = Some((occupant.player, occupant.character));
+                    self.invoke(
+                        &mut spawn.invoke.lock().expect("character spawn"),
+                        *stage,
+                        call,
+                    )?;
+                    call.player = None;
                 }
             }
             Step::Expire(when_scene, when_phase, next)
@@ -783,15 +1063,13 @@ impl Program {
     pub(crate) fn validate_queries(
         &self,
         world: &WorldRead<'_>,
-        scene: usize,
+        state: &State,
         changed: &[crate::Entity],
         tree: &crate::entity::family::Tree,
         tick: u64,
     ) -> Result {
-        let signatures = &self.scenes[scene].signatures;
-        if signatures.is_empty() {
-            return Ok(());
-        }
+        let scene = &self.scenes[state.scene];
+        let signatures = &scene.signatures;
         for &entity in changed {
             if let Some(handle) = world.handle(entity.stable()) {
                 for &(name, ref signature) in signatures {
@@ -800,6 +1078,25 @@ impl Program {
                             world.has_component(handle, key)
                         })
                         .map_err(|error| rule_failure(name, tick, &error))?;
+                }
+                if let Some(occupant) = state
+                    .roster
+                    .iter()
+                    .find(|seat| seat.character == Some(entity))
+                {
+                    for (phase, name, signature) in &scene.controls {
+                        if phase.is_none() || *phase == state.phase.or(scene.first_phase) {
+                            signature
+                                .validate_character(
+                                    name,
+                                    occupant.player,
+                                    entity,
+                                    tree.is_disabled(entity),
+                                    |key| world.has_component(handle, key),
+                                )
+                                .map_err(|error| rule_failure(name, tick, &error))?;
+                        }
+                    }
                 }
             }
         }
@@ -814,6 +1111,7 @@ struct Call<'a, 'w, 'e> {
     tick: u64,
     candidate: &'a mut Candidate,
     edits: &'a mut EditWriter<'e, Candidate>,
+    player: Option<(crate::Player, Option<crate::Entity>)>,
 }
 
 fn dispatch(
@@ -836,6 +1134,7 @@ fn dispatch(
             tick,
             candidate,
             edits,
+            player: None,
         },
     )
 }

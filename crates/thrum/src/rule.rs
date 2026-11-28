@@ -103,9 +103,14 @@ pub(crate) struct ReadContextParts<'a> {
     pub(crate) run: u64,
     pub(crate) stage: crate::scene::Landing,
     pub(crate) names: &'a Arc<crate::scene::Names>,
+    pub(crate) player: Option<(crate::Player, Option<crate::Entity>)>,
 }
 
 impl<O> Invocation<O> {
+    pub(crate) fn check_module(&self, module: crate::RulesModule, route: &str) -> Result {
+        module.check(self.name, self.identity.0.is_some(), route)
+    }
+
     pub(crate) fn random_identity(&self) -> Result<Option<TypeId>> {
         let Some(parameter) = self.signature.random_parameter() else {
             return Ok(None);
@@ -243,6 +248,7 @@ macro_rules! functions {
                             run: parts.run,
                             stage: parts.stage,
                             names: parts.names,
+                            player: parts.player,
                         };
                         {
                             let world = context.world.read();
@@ -334,6 +340,7 @@ pub struct Rule {
     pub(crate) invoke: Invocation<()>,
     pub(crate) cadence: Option<Seconds>,
     pub(crate) conditions: Vec<Arc<Condition>>,
+    pub(crate) control: bool,
 }
 
 pub(crate) struct Condition {
@@ -359,8 +366,20 @@ impl Condition {
         }
     }
 
-    pub(crate) fn register(&self, names: &mut RuleNames, origin: RuleOrigin) -> Result {
+    pub(crate) fn register(
+        &self,
+        names: &mut RuleNames,
+        origin: RuleOrigin,
+        module: Option<crate::RulesModule>,
+    ) -> Result {
         let state = self.state.lock().expect("condition scratch");
+        state
+            .invocation
+            .signature
+            .validate_route(state.invocation.name, "condition")?;
+        if let Some(module) = module {
+            state.invocation.check_module(module, "condition")?;
+        }
         names.register(&state.invocation, origin)
     }
 
@@ -400,6 +419,7 @@ impl Rule {
             },
             cadence: None,
             conditions: Vec::new(),
+            control: false,
         }
     }
 }

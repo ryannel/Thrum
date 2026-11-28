@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 
+use smallvec::SmallVec;
 use thrum_sim2d::{
     Circle, CircleContact, CircleMotion, QueryError, Shape, sweep_circle_shape, sweep_circles,
 };
@@ -232,7 +233,13 @@ impl Found<'_> {
     /// fn collect(space: Space2d) -> Vec<Entity> { space.within(Vec2::ZERO, 2).iter().map(|near| near.entity).collect() }
     /// ```
     pub fn iter(&self) -> impl Iterator<Item = Near> + use<> {
-        self.sorted().into_iter()
+        self.sorted()
+            .into_iter()
+            .map(|(distance, entity, position)| Near {
+                entity,
+                position,
+                distance: distance.sqrt(),
+            })
     }
 
     fn order(&self, a: Body, b: Body) -> Ordering {
@@ -251,11 +258,22 @@ impl Found<'_> {
         }
     }
 
-    fn sorted(&self) -> Vec<Near> {
-        let mut rows = Vec::new();
-        self.visit(|row| rows.push(row));
-        rows.sort_unstable_by(|a, b| self.order(*a, *b));
-        rows.into_iter().map(|row| self.near(row)).collect()
+    fn sorted(&self) -> SmallVec<[(Num, Entity, Vec2); 8]> {
+        let mut rows = SmallVec::<[(Num, Entity, Vec2); 8]>::new();
+        self.visit(|row| {
+            rows.push((
+                (row.centre - self.centre).length_squared(),
+                row.entity,
+                row.centre,
+            ));
+        });
+        rows.sort_unstable_by(|(a_distance, a, _), (b_distance, b, _)| {
+            a_distance
+                .partial_cmp(b_distance)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| a.cmp(b))
+        });
+        rows
     }
 
     fn visit(&self, mut visitor: impl FnMut(Body)) {
@@ -321,7 +339,7 @@ impl IntoIterator for Found<'_> {
     type IntoIter = std::vec::IntoIter<Near>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.sorted().into_iter()
+        self.iter().collect::<Vec<_>>().into_iter()
     }
 }
 

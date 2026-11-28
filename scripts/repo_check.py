@@ -821,8 +821,10 @@ def main():
     rule_packages = {name for name, entry in policy["packages"].items() if entry.get("rule_package")}
     for name in rule_packages:
         manifest = ROOT / policy["packages"][name]["manifest"]
+        module = policy["packages"][name].get("rules_module", False)
+        allowed = {"thrum"} if module else {"thrum-core", "thrum-sim2d", *rule_packages}
         errors += [f"{name}: {error}" for error in sim2d_profile.configuration_errors(
-            manifest.parent, tomllib.loads(manifest.read_text()), {"thrum-core", "thrum-sim2d", *rule_packages})]
+            manifest.parent, tomllib.loads(manifest.read_text()), allowed, module)]
     # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
     channel = tomllib.loads((ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
     output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=ROOT, encoding="utf-8")

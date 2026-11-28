@@ -20,13 +20,21 @@ def packages(root=ROOT):
     return tomllib.loads((root / ".config/architecture.toml").read_text())["packages"]
 
 
-def configuration_errors(directory, manifest, allowed):
+SDK_RULE_PARAMETER_LINT = re.compile(
+    r'#\s*\[\s*expect\s*\(\s*clippy\s*::\s*needless_pass_by_value\s*,'
+    r'\s*reason\s*=\s*"(?:[^"\\]|\\.)*"\s*\)\s*\]'
+)
+
+
+def configuration_errors(directory, manifest, allowed, sdk_module=False):
     errors = []
     config = directory / "clippy.toml"
     if not config.exists() or config.read_bytes() != PROFILE.read_bytes():
         errors.append("missing profile configuration: clippy.toml must match .config/sim2d-profile/clippy.toml")
     for path in directory.rglob("*.rs"):
         source = path.read_text()
+        if sdk_module:
+            source = SDK_RULE_PARAMETER_LINT.sub("", source)
         # Refuse suppression even through cfg_attr, and compiler/environment macros.
         if re.search(r"#\s*!?\s*\[[^\]]*\b(?:allow|expect)\s*\(", source):
             errors.append(f"suppressed lint: {path.name}")
@@ -79,9 +87,14 @@ def check():
     results = []
     for name, entry in rules.items():
         manifest = ROOT / entry["manifest"]
-        errors = configuration_errors(manifest.parent, tomllib.loads(manifest.read_text()), allowed)
+        module = entry.get("rules_module", False)
+        scoped = {"thrum"} if module else allowed
+        errors = configuration_errors(manifest.parent, tomllib.loads(manifest.read_text()), scoped, module)
         if errors:
             raise RuntimeError(f"{name}: " + "; ".join(errors))
+        if entry.get("rules_module"):
+            from game_rules import check as check_game_rules
+            check_game_rules(manifest.parent)
         for target, profile in product(TARGETS, PROFILES):
             code, output = clippy(manifest, target, profile)
             if code:

@@ -21,6 +21,7 @@ pub(crate) trait Value: Send + Sync {
     fn copy_to(&self, target: &mut dyn Value);
     fn encode_value(&self, digest: &mut Digest<'_>);
     fn equals(&self, other: &dyn Value) -> bool;
+    fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool);
 }
 
 impl<T: Data> Value for T {
@@ -51,6 +52,9 @@ impl<T: Data> Value for T {
             .any()
             .downcast_ref::<T>()
             .is_some_and(|other| self.same_encoding(other))
+    }
+    fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
+        Data::update_players(self, players, new_tick);
     }
     fn encode_value(&self, digest: &mut Digest<'_>) {
         self.write(&mut DataWriter(digest));
@@ -135,6 +139,14 @@ impl Clone for Resources {
 }
 
 impl Resources {
+    pub(crate) fn update_players(&mut self, roster: &crate::player::Roster, new_tick: bool) {
+        for slot in &mut self.0 {
+            if slot.active {
+                slot.value.update_players(crate::Players(roster), new_tick);
+            }
+        }
+    }
+
     fn active(&self) -> impl Iterator<Item = &ResourceSlot> {
         self.0.iter().filter(|slot| slot.active)
     }
@@ -347,6 +359,10 @@ pub(crate) struct State {
     pub(crate) tree: Arc<crate::entity::family::Tree>,
     pub(crate) seed: u64,
     pub(crate) random_runs: Vec<(&'static str, u64)>,
+    pub(crate) roster: crate::player::Roster,
+    pub(crate) input: crate::input::frame::Maps,
+    pub(crate) away: crate::Away,
+    pub(crate) entry_characters: [Option<crate::CharacterSpawned>; crate::player::SEAT_COUNT],
 }
 
 impl Clone for State {
@@ -369,6 +385,10 @@ impl Clone for State {
         self.tree.clone_from(&source.tree);
         self.seed = source.seed;
         self.random_runs.clone_from(&source.random_runs);
+        self.roster.clone_from(&source.roster);
+        self.input.clone_from(&source.input);
+        self.away = source.away;
+        self.entry_characters = source.entry_characters;
     }
 }
 
@@ -433,6 +453,9 @@ impl StateEncode for State {
         if let Some(cell) = self.space_cell {
             cell.write(&mut DataWriter(digest));
         }
+        self.roster.write(&mut DataWriter(digest));
+        self.input.encode(digest);
+        self.entry_characters.write(&mut DataWriter(digest));
     }
 }
 
@@ -469,6 +492,7 @@ pub(crate) struct Candidate {
     pub(crate) changes: Vec<Box<dyn crate::entity::QueuedComponent>>,
     pub(crate) values: Arc<Mutex<ValuePool>>,
     pub(crate) edit_pool: Arc<Mutex<crate::entity::EditPool>>,
+    pub(crate) player_edits: Vec<crate::player::PlayerEdit>,
 }
 
 impl Candidate {
@@ -495,6 +519,7 @@ pub(crate) struct Authority {
     pub(crate) events: EventBuffers,
     pub(crate) operation: Mutex<Operation>,
     pub(crate) program: crate::scene::Program,
+    pub(crate) inputs: crate::player::TickInputs,
 }
 
 impl TickGame for Authority {
@@ -532,6 +557,7 @@ impl TickGame for Authority {
         candidate.changed_entities.clear();
         candidate.spawned_entities.clear();
         candidate.retired_entities.clear();
+        candidate.player_edits.clear();
     }
 
     fn profile_resource_encoding<'a>(
@@ -547,6 +573,20 @@ impl TickGame for Authority {
         candidate: &mut Candidate,
         tick: u64,
     ) -> Result {
+        for &entity in &candidate.retired_entities {
+            for seat in 0..crate::player::SEAT_COUNT {
+                if let Some(occupant) = candidate.state.roster.occupant(seat)
+                    && occupant.character == Some(entity)
+                {
+                    candidate
+                        .state
+                        .roster
+                        .get_mut(occupant.player)
+                        .expect("current player")
+                        .character = None;
+                }
+            }
+        }
         if candidate.entities_valid
             && (!candidate.retired_entities.is_empty() || !candidate.spawned_entities.is_empty())
         {
@@ -593,7 +633,7 @@ impl TickGame for Authority {
         }
         let result = self.program.validate_queries(
             world,
-            candidate.state.scene,
+            &candidate.state,
             &candidate.changed_entities,
             &candidate.state.tree,
             tick,

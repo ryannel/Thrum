@@ -285,9 +285,17 @@ impl Default for FamilyRows {
 
 impl FamilyRows {
     pub(super) fn bind(&mut self, context: &ReadContext<'_>) {
-        self.tree = Arc::clone(&context.candidate.state.tree);
-        self.requests = Arc::clone(&context.candidate.requests);
-        self.live = Some(Arc::clone(context.entities));
+        self.bind_candidate(context.candidate, context.entities);
+    }
+
+    pub(super) fn bind_candidate(
+        &mut self,
+        candidate: &crate::runtime::Candidate,
+        entities: &LiveDirectory,
+    ) {
+        self.tree.clone_from(&candidate.state.tree);
+        self.requests.clone_from(&candidate.requests);
+        self.live = Some(Arc::clone(entities));
     }
 
     pub(super) fn release_tree(&mut self) {

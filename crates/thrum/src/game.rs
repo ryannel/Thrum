@@ -12,6 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
+    player::{Roster, RosterChange, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, access::Column,
@@ -23,6 +24,13 @@ use crate::{
     },
     scene::{Definition, Names, Program, SceneDescription, SceneNames},
 };
+
+const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
+
+mod input;
+mod rules_module;
+pub use input::TestPlayer;
+pub use rules_module::RulesModule;
 
 macro_rules! example {
     ($description:literal, $($code:expr),+ $(,)?) => {
@@ -59,6 +67,7 @@ struct Description {
     prefabs: Vec<Authored>,
     capacity: u32,
     rate: u32,
+    rules_module: Option<RulesModule>,
 }
 
 #[doc = example!("A game described in Rust, ready to start in a test.", "let game: Game = Game::new(\"Example\").scene(|_: &mut Scene| {});")]
@@ -72,7 +81,23 @@ pub struct Game {
 #[must_use]
 pub struct NewGame(Description);
 
+/// A rules-module declaration or function supplying part of a game description.
+#[doc(hidden)]
+pub trait GamePart<G> {
+    /// Apply this part to the description.
+    fn apply(self, game: G) -> G;
+}
+
+impl<G, F: FnOnce(G) -> G> GamePart<G> for F {
+    fn apply(self, game: G) -> G {
+        self(game)
+    }
+}
+
 impl Game {
+    /// Capacity of a game that does not set `max_entities`.
+    pub const DEFAULT_MAX_ENTITIES: u32 = 256;
+
     /// Describe a new game.
     /// ```
     /// use thrum::{Game, Scene};
@@ -89,8 +114,9 @@ impl Game {
             columns: Vec::new(),
             resources: Vec::new(),
             prefabs: Vec::new(),
-            capacity: 256,
+            capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
+            rules_module: None,
         })
     }
 
@@ -106,7 +132,7 @@ impl Game {
     pub fn test(self) -> Result<TestGame> {
         {
             let first = (self.first)();
-            self.start(first, 0)
+            self.start(first, 0, DEFAULT_HISTORY)
         }
     }
 
@@ -114,7 +140,7 @@ impl Game {
     /// # Errors
     /// The requested scene or the game description is invalid.
     pub fn test_in(self, scene: impl SceneType) -> Result<TestGame> {
-        self.start(Arc::new(scene), 0)
+        self.start(Arc::new(scene), 0, DEFAULT_HISTORY)
     }
 
     #[doc = example!("Set the fixtures of a windowless test before starting it.", "let setup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.seed(17).start().unwrap();")]
@@ -122,10 +148,11 @@ impl Game {
         TestSetup {
             game: self,
             seed: 0,
+            history_ticks: DEFAULT_HISTORY,
         }
     }
 
-    fn start(self, value: ValueRef, seed: u64) -> Result<TestGame> {
+    fn start(self, value: ValueRef, seed: u64, history_ticks: NonZeroUsize) -> Result<TestGame> {
         let Description {
             name,
             scenes,
@@ -134,6 +161,7 @@ impl Game {
             capacity,
             rate,
             prefabs,
+            rules_module,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -168,6 +196,7 @@ impl Game {
             rate,
             Catalog::compile(prefabs)?,
             capacity as usize,
+            rules_module,
         )?;
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
             WorldEpoch(0),
@@ -188,6 +217,7 @@ impl Game {
         let mut state = State {
             seed,
             random_runs: program.rule_names.run_counters(),
+            input: program.input.clone(),
             ..State::default()
         };
         for resource in resources {
@@ -199,6 +229,7 @@ impl Game {
             events: EventBuffers::default(),
             operation: Mutex::new(Operation::Start(index, value)),
             program,
+            inputs: TickInputs::default(),
         };
         let mut candidate = Candidate::default();
         runtime.publish_initial(&mut authority, &mut candidate);
@@ -207,13 +238,17 @@ impl Game {
             .map_err(operation_result)?;
         authority.events.collect(&mut candidate.events);
         *authority.operation.get_mut().expect("operation") = Operation::Tick;
-        let history = new_history(&runtime, &authority);
+        let history = RuntimeHistory::new(&runtime, &authority, history_ticks);
+        let sampler = input::Sampler::new(authority.program.input.clone());
         Ok(TestGame {
             runtime,
             authority,
             candidate,
             history,
             manual_names: RuleNames::default(),
+            inputs: TickInputs::default(),
+            sampler,
+            history_ticks,
         })
     }
 }
@@ -264,6 +299,12 @@ impl Description {
 macro_rules! settings {
     ($game:ident, $description:tt, $builder:literal) => {
         impl $game {
+            #[doc = example!("Declare the checked game's rules module.", "# mod rules {}", "# fn main() {", concat!("# let builder = ", $builder, ";"), "let _builder = builder.add(rules_module!(crate::rules));", "# }")]
+            #[expect(clippy::should_implement_trait, reason = "add composes the SDK game description")]
+            pub fn add(self, part: impl GamePart<Self>) -> Self {
+                part.apply(self)
+            }
+
             #[doc = example!("Provide a game resource that persists across scenes.", "# #[derive(Resource)] struct Score(u32);", concat!("# let builder = ", $builder, ";"), "let _builder = builder.resource(Score(0));")]
             pub fn resource(mut self, value: impl Resource) -> Self {
                 self.$description.resources.push(Arc::new(value));
@@ -303,6 +344,13 @@ macro_rules! settings {
                 self
             }
         }
+
+        impl GamePart<$game> for RulesModule {
+            fn apply(self, mut game: $game) -> $game {
+                game.$description.rules_module = Some(self);
+                game
+            }
+        }
     };
 }
 
@@ -318,9 +366,16 @@ settings!(
 pub struct TestSetup {
     game: Game,
     seed: u64,
+    history_ticks: NonZeroUsize,
 }
 
 impl TestSetup {
+    /// Retain this many ticks for rewinding and replay in the test.
+    pub fn history_ticks(mut self, count: NonZeroUsize) -> Self {
+        self.history_ticks = count;
+        self
+    }
+
     #[doc = example!("Choose the seed used by Random in this test.", "let _game = Game::new(\"Example\").scene(|_: &mut Scene| {})", "    .test_setup().seed(17).start().unwrap();")]
     pub fn seed(mut self, seed: u64) -> Self {
         self.seed = seed;
@@ -332,7 +387,7 @@ impl TestSetup {
     /// The description or its initial scene is invalid.
     pub fn start(self) -> Result<TestGame> {
         let first = (self.game.first)();
-        self.game.start(first, self.seed)
+        self.game.start(first, self.seed, self.history_ticks)
     }
 }
 
@@ -341,8 +396,11 @@ pub struct TestGame {
     runtime: GameRuntime<Authority>,
     authority: Authority,
     candidate: Candidate,
-    history: RuntimeHistory<State, ()>,
+    history: RuntimeHistory<State, TickInputs>,
     manual_names: RuleNames,
+    inputs: TickInputs,
+    sampler: input::Sampler,
+    history_ticks: NonZeroUsize,
 }
 
 impl TestGame {
@@ -350,16 +408,122 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
+        let mut roster = self.authority.state.roster.clone();
+        for change in &self.inputs.roster {
+            change.preview(&mut roster);
+        }
+        *self.inputs.frames = self.sampler.frames(&roster);
         self.history
             .step(
                 &mut self.runtime,
                 &mut self.authority,
                 &mut self.candidate,
-                &(),
+                &self.inputs,
             )
             .map_err(history_error)?;
         self.authority.events.collect(&mut self.candidate.events);
+        self.inputs.roster.clear();
+        self.sampler.finish();
         Ok(())
+    }
+
+    /// Read the current players.
+    pub fn players(&self) -> crate::Players<'_> {
+        crate::Players(&self.authority.state.roster)
+    }
+
+    /// Admit a person in the next tick and return the reserved identity.
+    ///
+    /// # Errors
+    /// All seats are occupied by people.
+    pub fn join(&mut self) -> Result<crate::Player> {
+        self.reserve_player(false)
+    }
+
+    /// Admit a bot in the next tick and return the reserved identity.
+    ///
+    /// # Errors
+    /// All seats are occupied.
+    pub fn add_bot(&mut self) -> Result<crate::Player> {
+        self.reserve_player(true)
+    }
+
+    fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
+        let mut roster: Roster = self.authority.state.roster.clone();
+        for change in &self.inputs.roster {
+            change.preview(&mut roster);
+        }
+        let seat = if bot {
+            roster.bot_seat()
+        } else {
+            roster.person_seat()
+        }
+        .ok_or_else(|| {
+            Error::refused(
+                "T0506",
+                "player roster",
+                "the game is full",
+                "Wait for a seat to become free.",
+            )
+        })?;
+        self.inputs.roster.push(RosterChange::Join { seat, bot });
+        Ok(roster.enter(seat, bot))
+    }
+
+    /// Have this player leave in the next tick.
+    pub fn leave(&mut self, player: crate::Player) {
+        self.inputs.roster.push(RosterChange::Leave(player));
+    }
+
+    /// Have this player go away in the next tick, retaining their seat.
+    pub fn away(&mut self, player: crate::Player) {
+        self.inputs.roster.push(RosterChange::Away(player));
+    }
+
+    /// Have this player return to their seat in the next tick.
+    pub fn back(&mut self, player: crate::Player) {
+        self.inputs.roster.push(RosterChange::Back(player));
+    }
+
+    /// Read this player's current character.
+    ///
+    /// # Errors
+    /// The player is still joining, has no character, or has left.
+    pub fn character(&self, player: crate::Player) -> Result<Entity> {
+        self.players().character(player).ok_or_else(|| {
+            let cause = if self.players().status(player) != crate::PlayerStatus::Gone {
+                "the player has no character"
+            } else if self.inputs.roster.iter().any(|change| {
+                matches!(change,
+                RosterChange::Join { seat, .. } if *seat == player.seat())
+            }) {
+                "the player is still joining"
+            } else {
+                "no such player is here"
+            };
+            Error::refused(
+                "T0507",
+                format!("{player:?}"),
+                cause,
+                "Use a current player with a spawned character.",
+            )
+        })
+    }
+
+    /// Re-admit one retained tick after rewinding.
+    ///
+    /// # Errors
+    /// A retained input or rule refused the replayed tick.
+    pub fn replay_next(&mut self) -> Result<bool> {
+        let stepped = self
+            .history
+            .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate)
+            .map_err(history_error)?;
+        if stepped {
+            self.authority.events.collect(&mut self.candidate.events);
+            self.sampler.resume(&self.authority.state.input);
+        }
+        Ok(stepped)
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]
@@ -412,6 +576,8 @@ impl TestGame {
             .rewind(&mut self.runtime, &mut self.authority, ticks)
             .map_err(history_error)?;
         self.authority.events.clear();
+        self.inputs.roster.clear();
+        self.sampler.resume(&self.authority.state.input);
         Ok(())
     }
 
@@ -420,6 +586,18 @@ impl TestGame {
     /// Only if an internal space update panicked while holding its lock.
     pub fn space_index_builds(&self) -> u64 {
         self.candidate.space.lock().expect("test space").builds()
+    }
+
+    /// Count builds of one layer's spatial grid during this test.
+    ///
+    /// # Panics
+    /// Only if an internal space update panicked while holding its lock.
+    pub fn space_layer_builds(&self, layer: crate::Layer) -> u64 {
+        self.candidate
+            .space
+            .lock()
+            .expect("test space")
+            .layer_builds(layer)
     }
 
     #[doc = harness_example!("Digest the committed world and its resources.", "let start = game.digest();", "game.set_resource(Score(2)).unwrap();", "assert_ne!(game.digest(), start);")]
@@ -455,7 +633,7 @@ impl TestGame {
     /// The entity is gone or the component value was refused.
     /// # Panics
     /// Only if an internal harness rule is invoked more than once.
-    pub fn set<T: Component>(&mut self, entity: Entity, value: T) -> Result {
+    pub fn set<T: crate::data::WritableComponent>(&mut self, entity: Entity, value: T) -> Result {
         self.get::<T>(entity)?;
         let mut value = Some(value);
         self.run(move |mut entities: Entities<'_>| {
@@ -717,21 +895,10 @@ impl TestGame {
         let changed = result.map_err(operation_result)?;
         self.authority.events.collect(&mut self.candidate.events);
         if changed {
-            self.history = new_history(&self.runtime, &self.authority);
+            self.history = RuntimeHistory::new(&self.runtime, &self.authority, self.history_ticks);
         }
         Ok(())
     }
-}
-
-fn new_history(
-    runtime: &GameRuntime<Authority>,
-    authority: &Authority,
-) -> RuntimeHistory<State, ()> {
-    RuntimeHistory::new(
-        runtime,
-        authority,
-        NonZeroUsize::new(512).expect("positive window"),
-    )
 }
 
 fn history_error(error: HistoryError<Error>) -> Error {
@@ -748,8 +915,8 @@ fn history_error(error: HistoryError<Error>) -> Error {
 
 impl HistoryGame for Authority {
     type HistoryState = State;
-    type HistoryRecord = ();
-    type TickRequest = ();
+    type HistoryRecord = TickInputs;
+    type TickRequest = TickInputs;
     fn history_revision(&self) -> u64 {
         0
     }
@@ -759,9 +926,19 @@ impl HistoryGame for Authority {
     fn restore_history_state(&mut self, state: &State) {
         self.state.clone_from(state);
     }
-    fn new_history_record(&self) {}
-    fn record_history_tick(&self, (): &(), (): &mut ()) {}
-    fn prepare_history_tick(&mut self, _: &GameRuntime<Self>, _: u64, (): &()) -> Result {
+    fn new_history_record(&self) -> TickInputs {
+        TickInputs::default()
+    }
+    fn record_history_tick(&self, request: &TickInputs, record: &mut TickInputs) {
+        record.clone_from(request);
+    }
+    fn prepare_history_tick(
+        &mut self,
+        _: &GameRuntime<Self>,
+        _: u64,
+        record: &TickInputs,
+    ) -> Result {
+        self.inputs.clone_from(record);
         Ok(())
     }
 }

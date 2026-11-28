@@ -30,7 +30,7 @@ use thrum_core::{
 
 use crate::{
     Component, Error, Part, Result, Transform2d, Transform3d,
-    data::Stored,
+    data::{Stored, WritableComponent},
     prefab::{
         Catalog, Pose, Prepared, SpawnPatches,
         staging::{SpawnPatch, Staging},
@@ -84,8 +84,8 @@ impl SpawnValue for () {
 
 macro_rules! bundle {
     ($(($($ty:ident $index:tt),+)),+ $(,)?) => {$(
-        impl<$($ty: Component),+> Spawn for ($($ty,)+) {}
-        impl<$($ty: Component),+> SpawnValue for ($($ty,)+) {
+        impl<$($ty: WritableComponent),+> Spawn for ($($ty,)+) {}
+        impl<$($ty: WritableComponent),+> SpawnValue for ($($ty,)+) {
             fn as_any_mut(&mut self) -> &mut dyn Any { self }
             fn fill(&self, writer: &mut EntityWriter<'_>) -> core::result::Result<(), RegisteredWorldError> {
                 $(writer.add(Stored(self.$index.clone()))?;)+
@@ -121,21 +121,7 @@ impl Entities<'_> {
     /// # Panics
     /// Only if the structural edit pool is poisoned or the entity ID space is exhausted.
     pub fn spawn(&mut self, tuple: impl Spawn) -> Entity {
-        let entity = self.0.reserve();
-        if tuple.prefab().is_some() {
-            if let Err(error) = self.0.spawn_prefab(entity, &tuple, None) {
-                self.0.error.get_or_insert(error);
-            }
-        } else {
-            let value = self
-                .0
-                .pool
-                .lock()
-                .expect("structural edit pool")
-                .spawn(tuple);
-            self.0.spawns.push((entity, Birth::tuple(value)));
-        }
-        entity
+        self.0.spawn(tuple)
     }
 
     /// Stage the retirement of a life, once.
@@ -146,15 +132,7 @@ impl Entities<'_> {
     /// # Panics
     /// Only if the structural edit pool is poisoned.
     pub fn despawn(&mut self, entity: Entity) -> bool {
-        if !self.0.knows(entity) || self.0.retiring(entity) {
-            return false;
-        }
-        self.0.reserve_for_retired_births(entity);
-        self.0.despawns.push(entity);
-        if !self.0.family.tree.empty() || !self.0.family_edits.is_empty() {
-            self.0.queue_family(FamilyEdit::Retire(entity));
-        }
-        true
+        self.0.retire(entity)
     }
 
     /// Insert or replace a component.
@@ -163,7 +141,7 @@ impl Entities<'_> {
     /// #[derive(Component)] struct Health(u32);
     /// fn heal(mut entities: Entities, entity: Entity) { entities.insert(entity, Health(10)); }
     /// ```
-    pub fn insert<T: Component>(&mut self, entity: Entity, value: T) {
+    pub fn insert<T: WritableComponent>(&mut self, entity: Entity, value: T) {
         self.0
             .set_explicit(entity, ComponentChange::<T>(Some(Stored(value))));
     }
@@ -174,7 +152,7 @@ impl Entities<'_> {
     /// #[derive(Component)] struct Wounded;
     /// fn cure(mut entities: Entities, entity: Entity) { entities.remove::<Wounded>(entity); }
     /// ```
-    pub fn remove<T: Component>(&mut self, entity: Entity) {
+    pub fn remove<T: WritableComponent>(&mut self, entity: Entity) {
         self.0.set_explicit(entity, ComponentChange::<T>(None));
     }
 
@@ -185,6 +163,65 @@ impl Entities<'_> {
     /// ```
     pub fn alive(&self, entity: Entity) -> bool {
         self.0.contains(entity)
+    }
+}
+
+impl Changes {
+    fn spawn(&mut self, tuple: impl Spawn) -> Entity {
+        let entity = self.reserve();
+        if tuple.prefab().is_some() {
+            if let Err(error) = self.spawn_prefab(entity, &tuple, None) {
+                self.error.get_or_insert(error);
+            }
+        } else {
+            let value = self.pool.lock().expect("structural edit pool").spawn(tuple);
+            self.spawns.push((entity, Birth::tuple(value)));
+        }
+        entity
+    }
+
+    pub(crate) fn retire(&mut self, entity: Entity) -> bool {
+        if !self.knows(entity) || self.retiring(entity) {
+            return false;
+        }
+        self.reserve_for_retired_births(entity);
+        self.despawns.push(entity);
+        if !self.family.tree.empty() || !self.family_edits.is_empty() {
+            self.queue_family(FamilyEdit::Retire(entity));
+        }
+        true
+    }
+
+    pub(crate) fn character(&mut self, player: crate::Player, spawn: impl Spawn) -> Entity {
+        let entity = self.spawn(spawn);
+        if let Some(index) = self.birth_index(entity) {
+            self.spawns[index].1.player = Some(player);
+        }
+        entity
+    }
+
+    pub(crate) fn set_player(&mut self, entity: Entity, player: Option<crate::Player>) {
+        self.set(entity, ComponentChange(player.map(Stored)));
+    }
+
+    pub(crate) fn prepare_player_edits(
+        &mut self,
+        candidate: &Candidate,
+        entities: &crate::runtime::LiveDirectory,
+        capacity: usize,
+    ) {
+        self.prefabs.clone_from(&candidate.prefabs);
+        self.staging.clone_from(&candidate.staging);
+        self.next_entity = candidate.state.next_entity;
+        self.pool.clone_from(&candidate.edit_pool);
+        self.world_capacity = capacity;
+        self.family.bind_candidate(candidate, entities);
+        self.prepare_prefab_buffers();
+    }
+
+    pub(crate) fn finish_player_edits(context: &mut Context<'_, '_>) -> Result {
+        context.changes.family.release_tree();
+        Entities::write(&mut Self::default(), context)
     }
 }
 
@@ -215,7 +252,7 @@ pub struct Changes {
 
 impl Changes {
     fn prepare_prefab_buffers(&mut self) {
-        if self.prefabs.is_empty() {
+        if self.prefabs.is_empty() || self.prefab_capacity.is_some() {
             return;
         }
         let capacity = self.world_capacity;
@@ -364,6 +401,7 @@ impl Changes {
                 defined_child: placement.defined_child,
                 overridden: placement.overridden,
                 entity: Some(entity),
+                player: None,
             },
         ));
         if let Some(parent) = placement.parent {
@@ -723,6 +761,7 @@ unsafe impl Param for Entities<'_> {
         }
         let world = context.world.read();
         state.apply_family(context.candidate, &world, context.bindings)?;
+        state.family_edits.clear();
         state.check(&world, context.columns, context.name)?;
         context.candidate.state.next_entity = state.next_entity;
         Ok(())
@@ -809,6 +848,7 @@ pub(crate) struct Birth {
     defined_child: bool,
     overridden: bool,
     entity: Option<Entity>,
+    player: Option<crate::Player>,
 }
 
 impl Birth {
@@ -821,6 +861,7 @@ impl Birth {
             defined_child: false,
             overridden: false,
             entity: None,
+            player: None,
         }
     }
 
@@ -908,6 +949,9 @@ impl Birth {
         }
         for pose in poses.into_iter().flatten() {
             pose.fill(writer)?;
+        }
+        if let Some(player) = self.player {
+            writer.add(Stored(player))?;
         }
         Ok(())
     }

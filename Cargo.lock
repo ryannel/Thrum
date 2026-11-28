@@ -637,6 +637,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "crowd-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum",
+]
+
+[[package]]
+name = "crowd-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "crowd-2d",
+ "crowd-sdk",
+ "serde_json",
+ "thrum-test-support",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3316,6 +3334,7 @@ name = "thrum"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "smallvec",
  "thrum-core",
  "thrum-derive",
  "thrum-sim2d",

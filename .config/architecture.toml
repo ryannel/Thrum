@@ -63,6 +63,27 @@ name = "platform-sine"
 bodies = 2000
 ticks = 240
 
+[packages.crowd-sdk]
+manifest = "examples/crowd-sdk/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum"]
+
+[packages.crowd-sdk.conformance]
+runner = "crowd-sdk-run"
+sizes = [[64, 40], [10000, 120]]
+wire = false
+witnesses = ["up_mm", "down_mm", "left_mm", "right_mm", "hits", "deaths", "same_tick_gems", "respawns", "rotation_degrees", "refusals", "rewinds"]
+exact_witnesses = { prefabs = 5 }
+traces = [
+    { name = "crowd", retained = "examples/crowd-sdk/retained/crowd.txt", variant = false, witnesses = [] },
+]
+
+[packages.crowd-sdk-run]
+manifest = "examples/crowd-sdk-run/Cargo.toml"
+allowed_workspace_dependencies = ["crowd-sdk", "crowd-2d", "thrum-test-support"]
+implicit_dependencies = { wasm-bindgen = "the crowd runner's wasm_bindgen export" }
+
 [packages.crowd-2d-view]
 manifest = "examples/crowd-2d-view/Cargo.toml"
 allowed_workspace_dependencies = ["crowd-2d", "thrum-app", "thrum-controls", "thrum-core", "thrum-render"]

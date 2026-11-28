@@ -16,12 +16,14 @@ MANIFEST = ('[package]\nname = "external-game"\nversion = "0.1.0"\nedition = "20
             '[features]\nswitch = []\n')
 THRUM = ("thrum = { path = " + json.dumps(str(ROOT / "crates/thrum")) + ", default-features = false }\n")
 SCORE = "pub fn score() {}\n"
+DECLARATION = ".add(thrum::rules_module!(crate::rules))"
 BODY = """
+use thrum::Rules;
 pub fn game() -> thrum::Game {
     thrum::Game::new("Checked").scene(|scene: &mut thrum::Scene| scene.rules(rules::score))
 }
 #[test] fn starts() { assert!(game().test().and_then(|mut game| game.step()).is_ok()); }
-"""
+""".replace('.scene(', DECLARATION + '.scene(')
 
 
 class ExternalRules(unittest.TestCase):
@@ -63,9 +65,52 @@ class ExternalRules(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("1 passed", result.stdout)
 
+    def check_startup_routes(self, declaration, inside):
+        routes = {
+            "rule": ("scene.rules(outside);", "outside"),
+            "control": ("scene.players().control(outside);", "outside"),
+            "scene.players().spawn": ("scene.players().spawn(spawn);", "spawn"),
+            "on_enter": ("scene.on_enter(outside);", "outside"),
+            "condition": (f"scene.rules({inside}.when(condition));", "condition"),
+            "lasts": ("scene.phases(Stage::Play); scene.phase(Stage::Play).lasts(length);", "length"),
+            "pointer": (f"let functions: [fn(); 1] = [{inside}]; scene.rules(functions[0]);", "fn()"),
+        }
+        for route, (registration, name) in routes.items():
+            with self.subTest(route=route, declaration=declaration):
+                code = "T0207" if route == "pointer" else "T0208"
+                next_step = "Register the function by name" if route == "pointer" else "Define the function in"
+                self.root.write_text((("mod rules;\n" if inside == "rules::score" else "") + """
+use thrum::prelude::*;
+#[derive(Phase)] enum Stage { Play }
+fn outside() {}
+fn spawn() -> impl Spawn { () }
+fn condition() -> bool { true }
+fn length() -> Seconds { seconds(1) }
+#[test] fn starts() {
+    let error = match Game::new("Checked")DECLARATION.scene(|scene: &mut Scene| {
+        REGISTRATION
+    }).test() {
+        Err(error) => error.to_string(),
+        Ok(_) => panic!("checked startup should refuse"),
+    };
+    for part in EXPECTED { assert!(error.contains(part), "{error}"); }
+}
+""").replace("DECLARATION", declaration).replace("REGISTRATION", registration).replace(
+    "EXPECTED", json.dumps([code, "rule" if route == "pointer" else route, name, next_step])))
+                self.step()
+
     def test_external_rules_and_refusals(self):
         self.check_source()
         self.step()
+        self.check_startup_routes(DECLARATION, "rules::score")
+        self.root.write_text("mod rules;\n" + BODY.replace("crate::rules", "crate::missing_rules"))
+        result = subprocess.run(
+            ["rustup", "run", "stable", "cargo", "check", "--offline", "--quiet"],
+            cwd=self.game, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment,
+        )
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("missing_rules", result.stdout)
+        self.root.write_text("mod rules;\n" + BODY)
         self.root.write_text(self.root.read_text() + "fn outside() {}\n")
         cases = [
             ("pub fn score() { let _ = 0.5_f32 * 0.5; }\n", "floating-point arithmetic"),
@@ -85,7 +130,7 @@ class ExternalRules(unittest.TestCase):
                 self.root.write_text(
                     "mod rules;\nfn rules() -> thrum::Game {\n"
                     "    fn score() {}\n"
-                    '    thrum::Game::new("Checked").scene(|scene: &mut thrum::Scene| {\n'
+                    f'    thrum::Game::new("Checked"){DECLARATION}.scene(|scene: &mut thrum::Scene| {{\n'
                     f"        scene.rules({listed});\n"
                     "    })\n}\npub fn game() -> thrum::Game { rules() }\n"
                 )
@@ -100,11 +145,49 @@ class ExternalRules(unittest.TestCase):
         self.root.write_text("mod rules { " + SCORE + "}\n" + BODY)
         self.check_source()
         self.step()
+        self.source_free_inline(True)
+        self.source_free_inline(False)
         self.root.write_text("mod rules { pub fn score() { let _ = 2.0_f32 * 1.5; } }\n" + BODY)
         self.check_source("src/lib.rs:1", "floating-point arithmetic")
-        self.root.write_text(SCORE + BODY.replace("rules::score", "score"))
-        self.check_source("score", "mod rules { .. }")
+        sketch = BODY.replace(DECLARATION, "")
+        self.root.write_text(SCORE + sketch.replace("rules::score", "score"))
+        self.check_source("score", "mod rules { .. }", ".add(rules_module!(crate::rules))")
         self.step()
+        self.root.write_text("mod rules { " + SCORE + "}\n" + sketch)
+        self.check_source("rules::score", ".add(rules_module!(crate::rules))")
+        self.root.write_text("mod rules { " + SCORE + "}\nfn outside() {}\n"
+                             + sketch.replace("rules::score", "(rules::score, outside)"))
+        self.step()
+
+    def source_free_inline(self, checked):
+        declared = DECLARATION if checked else ""
+        self.root.write_text(
+            "mod rules { " + SCORE + "}\nfn outside() {}\n"
+            'pub fn game() -> thrum::Game { thrum::Game::new("inline")'
+            + declared + '.scene(|scene: &mut thrum::Scene| scene.rules(outside)) }\n'
+        )
+        (self.source / "main.rs").write_text(
+            'fn main() { match external_game::game().test() {'
+            ' Ok(mut game) => { game.step().unwrap(); println!("sketch stepped"); }'
+            ' Err(error) => println!("{error}"), } }'
+        )
+        command = ["rustup", "run", "stable", "cargo", "build", "--offline", "--release", "--quiet"]
+        result = subprocess.run(command, cwd=self.game, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, env=self.environment)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        moved = self.source.with_name("detached-src")
+        self.source.rename(moved)
+        try:
+            binary = Path(self.environment["CARGO_TARGET_DIR"]) / "release" / "external-game"
+            output = subprocess.check_output([binary], cwd=self.game, text=True)
+        finally:
+            moved.rename(self.source)
+            (self.source / "main.rs").unlink()
+        if checked:
+            for word in ("T0208", "outside", "crate::rules", "Define the function"):
+                self.assertIn(word, output)
+        else:
+            self.assertEqual(output, "sketch stepped\n")
 
     def test_external_boundary_refuses_examples_and_paths_outside_game(self):
         baseline = self.manifest.read_text()
@@ -133,10 +216,17 @@ class ExternalRules(unittest.TestCase):
         )
         rules = package / "src/lib.rs"
         rules.write_text(SCORE)
-        self.root.write_text(BODY.replace("rules::score", "arena_rules::score"))
+        separate = BODY.replace("crate::rules", "arena_rules").replace("rules::score", "arena_rules::score")
+        self.root.write_text(separate.replace(".add(thrum::rules_module!(arena_rules))", ""))
+        self.check_source("arena_rules::score", ".add(rules_module!(arena_rules))")
+        self.root.write_text(separate)
         self.assertEqual(shape_rules.external_boundary(self.game, ROOT), [])
         self.check_source()
         self.step()
+        self.check_startup_routes(".add(thrum::rules_module!(arena_rules))", "arena_rules::score")
+        self.root.write_text("mod rules { pub fn score() { let _ = 0.5_f32 * 0.5; } }\n" + BODY)
+        self.check_source("crate::rules", "disagrees", "arena_rules")
+        self.root.write_text(separate)
         rules.write_text('pub fn score() { let _ = std::fs::read("data"); }\n')
         self.check_source("arena-rules/src/lib.rs:1", "file access is outside the tick")
 

@@ -89,6 +89,8 @@ def root_module(source):
 
 
 def source_errors(path, source):
+    source = sim2d_profile.SDK_RULE_PARAMETER_LINT.sub(
+        lambda match: "\n" * match[0].count("\n"), source)
     tokens = list(rust_tokens(source))
     for index, token in enumerate(tokens):
         before = [item.name for item in tokens[max(0, index - 3):index]]
@@ -118,6 +120,24 @@ def target(package):
             if kind in candidate["kind"]:
                 return kind, candidate["name"], Path(candidate["src_path"])
     raise ValueError("a game needs a library or binary Cargo target")
+
+
+def declarations(source):
+    names = [token.name for token in rust_tokens(source)]
+    paths = []
+    for index, name in enumerate(names):
+        if name != "rules_module" or names[index + 1:index + 3] != ["!", "("]:
+            continue
+        start = index
+        while start >= 2 and names[start-2:start] == [":", ":"]:
+            start -= 3
+        if names[max(0, start-3):start] != [".", "add", "("]:
+            continue
+        for end in range(index + 3, len(names)):
+            if names[end] == ")":
+                paths.append("".join(names[index + 3:end]))
+                break
+    return paths
 
 
 @dataclass
@@ -215,7 +235,7 @@ class Rules:
             raise ValueError(f"{location}: root item rules conflicts with the rules module. Give it another name.")
 
 
-def checked_packages(directory):
+def checked_rules(directory):
     info = metadata(directory)
     root = info["resolve"]["root"]
     packages = {package["id"]: package for package in info["packages"]}
@@ -227,29 +247,46 @@ def checked_packages(directory):
     package = packages[root]
     marked = lambda candidate: (candidate.get("metadata") or {}).get("thrum", {}).get("rules") is True
     if marked(package):
-        yield Rules.find(package, whole=True)
-        return
-    deps = next(node["dependencies"] for node in info["resolve"]["nodes"] if node["id"] == root)
-    rules_packages = [packages[dependency] for dependency in deps if marked(packages[dependency])]
+        return Rules.find(package, whole=True)
+    deps = next(node["deps"] for node in info["resolve"]["nodes"] if node["id"] == root)
+    rules_packages = [dep for dep in deps if marked(packages[dep["pkg"]])]
     if len(rules_packages) > 1:
         raise ValueError("mark one direct dependency as the game's rules package")
-    if rules_packages:
-        yield Rules.find(rules_packages[0], whole=True)
-    else:
-        yield Rules.find(package)
+    _, _, source_path = target(package)
+    source = source_path.read_text()
+    dependency = rules_packages[0] if rules_packages else None
+    expected = dependency["name"] if dependency else "crate::rules"
+    repair = f".add(rules_module!({expected}))"
+    paths = declarations(source)
+    if not paths:
+        if dependency:
+            functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))
+        else:
+            functions = sorted(set(re.findall(r"\brules::\w+|\b(?<=fn )\w+", source)) - {"game", "main"})
+        detail = ", ".join(functions) or package["name"]
+        extra = ""
+        if not dependency and root_module(source) is None:
+            extra = " Place the functions in mod rules { .. }."
+        raise ValueError(f"{source_path}: checked rules {detail} need a rules module declaration.{extra} Add {repair}.")
+    if paths != [expected]:
+        raise ValueError(f"{source_path}: declared rules module {', '.join(paths)} disagrees with the checked selection {expected}. Add {repair}.")
+    if dependency:
+        return Rules.find(packages[dependency["pkg"]], whole=True)
+    return Rules.find(package)
 
 
 def check(directory):
     directory = directory.resolve()
-    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", directory / "target")).resolve()
-    for rules in checked_packages(directory):
-        rules.check_sources()
-        scratch = ROOT / "tmp" / "game-rules"
-        scratch.mkdir(exist_ok=True, parents=True)
-        with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
-            rules.check_isolated(Path(path), target_dir / "rules-check")
-        if rules.root_probe:
-            rules.check_root_name()
+    default_target = ROOT / "target" if directory.is_relative_to(ROOT) else directory / "target"
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", default_target)).resolve()
+    rules = checked_rules(directory)
+    rules.check_sources()
+    scratch = ROOT / "tmp" / "game-rules"
+    scratch.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
+        rules.check_isolated(Path(path), target_dir / "rules-check")
+    if rules.root_probe:
+        rules.check_root_name()
 
 
 def main():

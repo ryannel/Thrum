@@ -197,6 +197,14 @@ pub fn vec3(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Vec3 {
 pub struct Angle(Num);
 
 impl Angle {
+    pub(crate) fn input_bits(self) -> u32 {
+        self.0.0.to_bits()
+    }
+
+    pub(crate) fn from_input_bits(bits: u32) -> Self {
+        Self::turns(num(f32::from_bits(bits)))
+    }
+
     /// The angle of zero turns.
     /// ```
     /// use thrum::prelude::*;

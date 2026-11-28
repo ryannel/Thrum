@@ -31,6 +31,10 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[doc(hidden)]
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[]);
 
+    /// Maximum bytes in the portable representation, if bounded.
+    #[doc(hidden)]
+    const MAX_ENCODED_BYTES: usize = usize::MAX;
+
     /// Compare the field values as represented in the world encoding.
     /// ```
     /// use thrum::{Data, Num};
@@ -62,6 +66,25 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// ```
     #[doc(hidden)]
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData>;
+
+    /// Synchronize seat-indexed resource fields with the current roster.
+    #[doc(hidden)]
+    fn update_players(&mut self, _players: crate::Players<'_>, _new_tick: bool) {}
+
+    /// Describe a shared reference in a control function.
+    #[doc(hidden)]
+    fn describe_control(name: &str, list: &mut crate::__derive::ParameterList) {
+        list.character::<Self>(name, false);
+    }
+
+    /// Copy a shared control argument into that invocation's scratch.
+    ///
+    /// # Errors
+    /// A component or input map required by the control function is absent.
+    #[doc(hidden)]
+    fn read_control(context: &crate::__derive::ReadContext<'_>) -> crate::Result<Self> {
+        context.character_component::<Self>()
+    }
 }
 
 const SCHEMA_SEED: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
@@ -108,6 +131,14 @@ macro_rules! marker {
 /// assert_eq!(health, copy);
 /// ```
 pub trait Component: Data + Copy {}
+
+/// An ordinary component a game can write.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "T0232: `{Self}` cannot be written as a game component",
+    note = "The SDK assigns Player. To keep a player's identity, store it in a component of the game's own."
+)]
+pub trait WritableComponent: Component {}
 
 marker!(
     Resource,
@@ -173,6 +204,7 @@ macro_rules! profile_data {
     ($($ty:ty),+ $(,)?) => {
         $(impl Data for $ty {
             const SCHEMA: &'static str = stringify!($ty);
+            const MAX_ENCODED_BYTES: usize = size_of::<Self>();
 
             fn same_encoding(&self, other: &Self) -> bool {
                 self == other
@@ -193,6 +225,7 @@ profile_data!(u8, u16, u32, u64, u128, i8, i16, i32, i64, i128, bool);
 
 impl Data for () {
     const SCHEMA: &'static str = "()";
+    const MAX_ENCODED_BYTES: usize = 0;
     fn same_encoding(&self, (): &Self) -> bool {
         true
     }
@@ -207,6 +240,7 @@ impl SceneType for () {}
 impl<T: Data> Data for Option<T> {
     const SCHEMA: &'static str = "Option";
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[T::SCHEMA_ID]);
+    const MAX_ENCODED_BYTES: usize = 1_usize.saturating_add(T::MAX_ENCODED_BYTES);
 
     fn same_encoding(&self, other: &Self) -> bool {
         match (self, other) {
@@ -231,6 +265,7 @@ impl<T: Data> Data for Option<T> {
 impl<T: Data, const N: usize> Data for [T; N] {
     const SCHEMA: &'static str = "array";
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[N as u128, T::SCHEMA_ID]);
+    const MAX_ENCODED_BYTES: usize = N.saturating_mul(T::MAX_ENCODED_BYTES);
 
     fn same_encoding(&self, other: &Self) -> bool {
         self.iter()

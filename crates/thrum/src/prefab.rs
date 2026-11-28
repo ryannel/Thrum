@@ -16,7 +16,7 @@ use thrum_core::{
 use crate::{
     Angle, Component, Data, Entity, Error, Num, Result, Spawn, Transform2d, Transform3d, Vec2,
     Vec3,
-    data::{DataReader, DataWriter, InvalidData, Stored, schema_id},
+    data::{DataReader, DataWriter, InvalidData, Stored, WritableComponent, schema_id},
     entity::SpawnValue,
     rule::access::{Column, Signature},
 };
@@ -92,6 +92,16 @@ pub struct Declaration {
 }
 
 static DECLARATIONS: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
+
+impl Prefab {
+    /// Count the names already linked into the game, independent of its definitions.
+    ///
+    /// # Panics
+    /// Only if an internal declaration registration panicked.
+    pub fn registered_names() -> usize {
+        DECLARATIONS.lock().expect("prefab declarations").len()
+    }
+}
 
 impl Declaration {
     /// Describe one declaration for startup validation.
@@ -366,7 +376,7 @@ impl Fields for () {
     fn fields(&self, _: &mut dyn FnMut(&dyn Field)) {}
     fn field_columns(_: &mut dyn FnMut(Column)) {}
 }
-impl<T: Component> Fields for T {
+impl<T: WritableComponent> Fields for T {
     const TYPES: &'static [InputType] = &[InputType::of::<T>()];
     fn fields(&self, add: &mut dyn FnMut(&dyn Field)) {
         add(&Stored(*self));
@@ -377,9 +387,9 @@ impl<T: Component> Fields for T {
 }
 macro_rules! fields {
     ($(($($ty:ident $index:tt),+)),+ $(,)?) => {$(
-        impl<$($ty: Component),+> NonEmptyFields for ($($ty,)+) {}
-        impl<N: NonEmptyFields, $($ty: Component),+> Supplies<N, ($($ty,)+)> for Required<N, ($($ty,)+)> {}
-        impl<$($ty: Component),+> Fields for ($($ty,)+) {
+        impl<$($ty: WritableComponent),+> NonEmptyFields for ($($ty,)+) {}
+        impl<N: NonEmptyFields, $($ty: WritableComponent),+> Supplies<N, ($($ty,)+)> for Required<N, ($($ty,)+)> {}
+        impl<$($ty: WritableComponent),+> Fields for ($($ty,)+) {
             const TYPES: &'static [InputType] = &[$(InputType::of::<$ty>()),+];
             fn fields(&self, add: &mut dyn FnMut(&dyn Field)) {
                 $(self.$index.fields(add);)+
@@ -417,7 +427,7 @@ pub(crate) trait Supplies<N, I> {}
 impl<I> Supplies<(), I> for Required<(), I> {}
 impl<T: Component> Supplies<T, T> for Required<T, T> {}
 impl<N: NonEmptyFields> Supplies<N, MultipleInputs> for Required<N, MultipleInputs> {}
-impl<T: Component> NonEmptyFields for T {}
+impl<T: WritableComponent> NonEmptyFields for T {}
 
 pub(crate) trait NonEmptyFields: Fields {}
 
@@ -756,7 +766,7 @@ impl<N, I, A: SpawnEdits, P> PrefabSpawn<N, I, A, P> {
     /// #[derive(Component)] struct Health(u32);
     /// fn heal(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.tweak(|health: &mut Health| health.0 += 1) }
     /// ```
-    pub fn tweak<T: Component>(
+    pub fn tweak<T: WritableComponent>(
         self,
         apply: impl Fn(&mut T) + Send + Sync + 'static,
     ) -> PrefabSpawn<N, I, impl SpawnEdits, P> {
@@ -1041,7 +1051,10 @@ impl PrefabDef {
     /// #[derive(Component)] struct Health(u32);
     /// let _ = PrefabDef::new((Health(3),)).tweak(|health: &mut Health| health.0 += 1);
     /// ```
-    pub fn tweak<T: Component>(mut self, apply: impl Fn(&mut T) + Send + Sync + 'static) -> Self {
+    pub fn tweak<T: WritableComponent>(
+        mut self,
+        apply: impl Fn(&mut T) + Send + Sync + 'static,
+    ) -> Self {
         self.changes.push(Change::tweak(apply));
         self
     }

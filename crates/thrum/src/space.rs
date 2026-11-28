@@ -249,6 +249,7 @@ struct LayerRows {
     next: Vec<Body>,
     circles: Vec<Circle>,
     grid: CircleIndex,
+    builds: u64,
 }
 
 impl Snapshot {
@@ -267,6 +268,7 @@ impl Snapshot {
                     next: Vec::new(),
                     circles: Vec::new(),
                     grid: CircleIndex::new(cell.0.0).map_err(spatial_error)?,
+                    builds: 0,
                 }),
             };
             rows.next.push(body);
@@ -284,6 +286,7 @@ impl Snapshot {
             rows.grid.build(&rows.circles).map_err(spatial_error)?;
             std::mem::swap(&mut rows.bodies, &mut rows.next);
             self.builds += 1;
+            rows.builds += 1;
         }
         self.bodies.clear();
         self.bodies.extend_from_slice(bodies);
@@ -315,6 +318,13 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
 impl SpaceRows {
     pub(crate) fn builds(&self) -> u64 {
         self.current.builds
+    }
+
+    pub(crate) fn layer_builds(&self, layer: Layer) -> u64 {
+        self.current
+            .layers
+            .get(&layer)
+            .map_or(0, |rows| rows.builds)
     }
 
     pub(crate) fn begin(

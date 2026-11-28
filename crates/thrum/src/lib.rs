@@ -13,7 +13,9 @@ mod data;
 mod entity;
 mod error;
 mod game;
+mod input;
 mod number;
+mod player;
 mod prefab;
 mod rule;
 mod runtime;
@@ -26,15 +28,20 @@ pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
 pub use entity::family::{Family, Part};
 pub use entity::{Attach, Detach, Entities, Entity, Reparenting, Spawn};
 pub use error::{Diagnostic, Error, Result};
-pub use game::{Game, NewGame, TestGame, TestSetup};
+pub use game::{Game, NewGame, RulesModule, TestGame, TestPlayer, TestSetup};
+pub use input::{Action, Actions, Axis, BotInputs, Button, Heading, Inputs, LocalActions, Stick};
 pub use number::{Num, Vec2, num, vec2};
+pub use player::{
+    Away, CharacterSpawned, Joined, PerPlayer, Player, PlayerAway, PlayerBack, PlayerJoined,
+    PlayerLeft, PlayerStatus, Players, PlayersMut, Text,
+};
 pub use prefab::{Bundle, Place, Pose, Prefab, PrefabDef, PrefabSpawn, SpawnEdits};
 pub use rule::params::{Emit, Events, Random, Res, ResMut};
 pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
 pub use rule::{ConfiguredRules, Rules};
-pub use scene::{Phase, PhaseBlock, PhaseMut, Scene, Scenes};
+pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, Scenes};
 pub use space::{
     CellSize, Collider2d, Found, Hit, Layer, Layers, Motion, Near, Rect, Space2d, SpaceLoan, Swept,
 };
@@ -122,6 +129,14 @@ pub use thrum_derive::Resource;
 #[doc(inline)]
 pub use thrum_derive::Scene;
 
+/// Declare a map of actions shared with rules.
+#[doc(inline)]
+pub use thrum_derive::Actions;
+
+/// Declare a map of actions available to the local screen.
+#[doc(inline)]
+pub use thrum_derive::LocalActions;
+
 /// Game data derives and their marker traits.
 /// ```
 /// use thrum::prelude::*;
@@ -131,12 +146,14 @@ pub use thrum_derive::Scene;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Angle, Bundle, Collider2d, Component, Cooldown, Data, Disabled, Emit, Entities, Entity,
-        Error, Event, Events, Family, Game, Hit, Layer, Layers, Num, Params, Part, Phase,
-        PhaseClock, PhaseMut, Prefab, PrefabDef, Query, Random, Rect, Res, ResMut, Resource,
-        Result, Rot3, Rules, Scene, Scenes, Seconds, Single, Space2d, Spawn, Tick, TickNumber,
-        Timer, Transform2d, Transform3d, Vec2, Vec3, With, WithDisabled, Without, num, prefabs,
-        seconds, vec2, vec3,
+        Actions, Angle, Away, Axis, BotInputs, Bundle, Button, CharacterSpawned, Collider2d,
+        Component, Cooldown, Data, Disabled, Emit, Entities, Entity, Error, Event, Events, Family,
+        Game, Heading, Hit, Inputs, Joined, Layer, Layers, LocalActions, Num, Params, Part,
+        PerPlayer, Phase, PhaseClock, PhaseMut, Player, PlayerAway, PlayerBack, PlayerJoined,
+        PlayerLeft, PlayerStatus, Players, PlayersMut, Prefab, PrefabDef, Query, Random, Rect, Res,
+        ResMut, Resource, Result, Rot3, Rules, Scene, Scenes, Seconds, Single, Space2d, Spawn,
+        Stick, Text, Tick, TickNumber, Timer, Transform2d, Transform3d, Vec2, Vec3, With,
+        WithDisabled, Without, num, prefabs, rules_module, seconds, vec2, vec3,
     };
 }
 
@@ -149,9 +166,11 @@ pub mod prelude {
 /// ```
 #[doc(hidden)]
 pub mod __derive {
-    pub use crate::data::{DataReader, DataWriter, InvalidData, schema_id};
+    pub use crate::data::{DataReader, DataWriter, InvalidData, WritableComponent, schema_id};
     pub use crate::entity::{Changes, family::FamilyRows};
-    pub use crate::game::FirstScene;
+    pub use crate::game::{FirstScene, GamePart};
+    pub use crate::input::ActionField;
+    pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::prefab::{Declaration, MultipleInputs, SpawnInput};
     pub use crate::rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly};
     pub use crate::rule::query::Rows;
@@ -159,6 +178,6 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::{Duration, PhaseDuration, SceneDescription};
+    pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
 }

@@ -1,0 +1,437 @@
+use std::{
+    any::{Any, TypeId, type_name},
+    fmt,
+};
+
+use thrum_core::profile::{Digest, StateBytes, StateReader};
+
+use super::Actions;
+use crate::{
+    Data, Error, Player, Players, Result,
+    player::{Roster, SEAT_COUNT},
+};
+
+const AXIS_BITS: usize = 3 * 16;
+const ACTION_BYTES: usize = 256;
+
+/// How a player's values were admitted to a tick.
+#[doc(hidden)]
+#[derive(Clone, Copy, Default)]
+pub enum Admission {
+    #[default]
+    Sample,
+    Repeat,
+    Neutral,
+    Bot,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Frame {
+    axes: u64,
+    action: [u8; ACTION_BYTES],
+}
+
+impl Default for Frame {
+    fn default() -> Self {
+        Self {
+            axes: 0,
+            action: [0; ACTION_BYTES],
+        }
+    }
+}
+
+/// The cursor used by the generated action-map codecs.
+#[doc(hidden)]
+pub struct Cursor<'a> {
+    frame: &'a mut Frame,
+    axis: usize,
+    action: usize,
+}
+
+impl<'a> Cursor<'a> {
+    fn at(frame: &'a mut Frame, axis: usize, action: usize) -> Self {
+        Self {
+            frame,
+            axis,
+            action,
+        }
+    }
+
+    pub(crate) fn put_bits(&mut self, count: usize, value: u64) {
+        self.frame.axes |= value << self.axis;
+        self.axis += count;
+    }
+
+    pub(crate) fn take_bits(&mut self, count: usize) -> u64 {
+        let value = (self.frame.axes >> self.axis) & ((1 << count) - 1);
+        self.axis += count;
+        value
+    }
+
+    pub(crate) fn put_action<const N: usize>(&mut self, value: [u8; N]) {
+        self.frame.action[self.action..][..N].copy_from_slice(&value);
+        self.action += N;
+    }
+
+    pub(crate) fn take_action<const N: usize>(&mut self) -> [u8; N] {
+        let value = self.frame.action[self.action..][..N]
+            .try_into()
+            .expect("checked action layout");
+        self.action += N;
+        value
+    }
+
+    /// Write an authored sent field into its bounded position in the shared action.
+    ///
+    /// # Panics
+    /// A custom data codec exceeded the size it declared.
+    pub fn put_sent<T: Data>(&mut self, value: &T) {
+        let size = T::MAX_ENCODED_BYTES;
+        let mut output = StateBytes::new(size);
+        output.record(|digest| value.write(&mut crate::__derive::DataWriter(digest)));
+        let bytes = output.into_bytes().expect("declared bounded data encoding");
+        self.frame.action[self.action..][..bytes.len()].copy_from_slice(&bytes);
+        self.action += size;
+    }
+
+    /// Read an authored sent field from its bounded position.
+    ///
+    /// # Panics
+    /// The compiler-generated layout exceeds the fixed input frame.
+    pub fn take_sent<T: Data + Default>(&mut self) -> T {
+        let size = T::MAX_ENCODED_BYTES;
+        let bytes = &self.frame.action[self.action..][..size];
+        self.action += size;
+        let mut reader = StateReader::new(bytes, ACTION_BYTES).expect("checked action layout");
+        T::read(&mut crate::__derive::DataReader(&mut reader)).unwrap_or_default()
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a frame stays inline in retained input so no tick needs a boxed payload"
+)]
+pub(crate) enum OfferedFrame {
+    Sample(Frame),
+    Repeat,
+    #[default]
+    Neutral,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Map {
+    id: TypeId,
+    name: &'static str,
+    bits: usize,
+    bytes: usize,
+    allocate: fn() -> Box<dyn MapValues>,
+}
+
+impl Map {
+    pub(crate) fn of<A: Actions>() -> Self {
+        Self {
+            id: TypeId::of::<A>(),
+            name: type_name::<A>(),
+            bits: A::AXIS_BITS,
+            bytes: A::ACTION_BYTES,
+            allocate: || Box::new(Values::<A>::default()),
+        }
+    }
+}
+
+/// The same type-erased maps hold sampled and admitted input. Values stay in typed arrays.
+#[derive(Default)]
+pub(crate) struct Maps {
+    maps: Vec<(Map, Box<dyn MapValues>)>,
+    players: [Option<Player>; SEAT_COUNT],
+}
+
+impl Clone for Maps {
+    fn clone(&self) -> Self {
+        let mut result = Self::default();
+        result.clone_from(self);
+        result
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        if self.maps.len() != source.maps.len() {
+            self.maps = source
+                .maps
+                .iter()
+                .map(|(map, _)| (*map, (map.allocate)()))
+                .collect();
+        }
+        for ((_, target), (_, origin)) in self.maps.iter_mut().zip(&source.maps) {
+            target.copy_from(origin.as_ref());
+        }
+        self.players = source.players;
+    }
+}
+
+impl PartialEq for Maps {
+    fn eq(&self, other: &Self) -> bool {
+        self.players == other.players
+            && self.maps.len() == other.maps.len()
+            && self
+                .maps
+                .iter()
+                .zip(&other.maps)
+                .all(|((_, this), (_, other))| this.equals(other.as_ref()))
+    }
+}
+
+impl Maps {
+    pub(crate) fn layout(maps: impl Iterator<Item = Map>) -> Result<Self> {
+        let mut unique = Vec::<Map>::new();
+        for map in maps {
+            if !unique.iter().any(|known| known.id == map.id) {
+                unique.push(map);
+            }
+        }
+        unique.sort_unstable_by_key(|map| map.name);
+        let bits = unique
+            .iter()
+            .map(|map| map.bits)
+            .fold(1_usize, usize::saturating_add);
+        let action = unique
+            .iter()
+            .map(|map| map.bytes)
+            .fold(0_usize, usize::saturating_add);
+        if bits > AXIS_BITS || action > ACTION_BYTES {
+            let names = unique
+                .iter()
+                .map(|map| map.name)
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(Error::refused(
+                "T0233",
+                format!("action maps {names}"),
+                format!(
+                    "the sampled input needs {bits} axis bits and {action} action bytes; the input frame holds {AXIS_BITS} axis bits and {ACTION_BYTES} action bytes"
+                ),
+                "Reduce the shared action set or move screen-only fields to LocalActions.",
+            ));
+        }
+        Ok(Self {
+            maps: unique
+                .into_iter()
+                .map(|map| (map, (map.allocate)()))
+                .collect(),
+            players: [None; SEAT_COUNT],
+        })
+    }
+
+    pub(crate) fn synchronize(&mut self, roster: &Roster) {
+        if self.maps.is_empty() {
+            return;
+        }
+        let mut players = [None; SEAT_COUNT];
+        for player in Players(roster).iter() {
+            players[player.seat()] = Some(player);
+        }
+        for (seat, value) in players.into_iter().enumerate() {
+            if value != self.players[seat] {
+                self.reset_seat(seat, value);
+            }
+        }
+    }
+
+    pub(crate) fn reset_seat(&mut self, seat: usize, player: Option<Player>) {
+        for (_, values) in &mut self.maps {
+            values.clear(seat);
+        }
+        self.players[seat] = player;
+    }
+
+    pub(crate) fn read<A: Actions>(&self, seat: usize) -> Option<&A> {
+        let values = self
+            .maps
+            .iter()
+            .find_map(|(_, values)| values.any().downcast_ref::<Values<A>>())?;
+        Some(&values.admitted[seat])
+    }
+
+    pub(crate) fn sample<A: Actions>(&mut self, player: Player) -> Option<&mut A> {
+        let seat = player.seat();
+        if Some(player) != self.players[seat] {
+            self.reset_seat(seat, Some(player));
+        }
+        let values = self
+            .maps
+            .iter_mut()
+            .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())?;
+        Some(&mut values.admitted[seat])
+    }
+
+    pub(crate) fn capture(&self, player: Player) -> Frame {
+        let seat = player.seat();
+        let mut frame = Frame::default();
+        let mut cursor = Cursor::at(&mut frame, 0, 0);
+        cursor.put_bits(1, 1);
+        let has_sample = self.players[seat] == Some(player);
+        for (_, map) in &self.maps {
+            map.pack(seat, has_sample, &mut cursor);
+        }
+        frame
+    }
+
+    pub(crate) fn finish_sample(&mut self) {
+        for (_, values) in &mut self.maps {
+            values.finish_sample();
+        }
+    }
+
+    pub(crate) fn resume_samples(&mut self, authority: &Self) {
+        self.players = authority.players;
+        for ((_, samples), (_, committed)) in self.maps.iter_mut().zip(&authority.maps) {
+            samples.resume_samples(committed.as_ref());
+        }
+    }
+
+    pub(crate) fn admit(&mut self, player: Player, offered: &OfferedFrame, is_bot: bool) {
+        let (admission, mut frame) = if is_bot {
+            (Admission::Repeat, Frame::default())
+        } else {
+            match offered {
+                OfferedFrame::Sample(frame) if frame.axes & 1 != 0 => (Admission::Sample, *frame),
+                OfferedFrame::Sample(_) | OfferedFrame::Repeat => {
+                    (Admission::Repeat, Frame::default())
+                }
+                OfferedFrame::Neutral => (Admission::Neutral, Frame::default()),
+            }
+        };
+        let mut cursor = Cursor::at(&mut frame, 1, 0);
+        for (_, map) in &mut self.maps {
+            map.admit(player.seat(), &mut cursor, admission, is_bot);
+        }
+    }
+
+    pub(crate) fn bot<A: Actions>(&mut self, player: Player, input: &A) {
+        if let Some(values) = self
+            .maps
+            .iter_mut()
+            .find_map(|(_, values)| values.any_mut().downcast_mut::<Values<A>>())
+        {
+            let seat = player.seat();
+            let mut last = values.bot_entry[seat].clone();
+            values.admitted[seat].admit(input, &mut last, Admission::Bot);
+            values.last[seat] = last;
+        }
+    }
+
+    pub(crate) fn encode(&self, digest: &mut Digest<'_>) {
+        for (map, values) in &self.maps {
+            digest.bytes(map.name.as_bytes());
+            values.encode(digest);
+        }
+    }
+}
+
+trait MapValues: Send + Sync {
+    fn any(&self) -> &dyn Any;
+    fn any_mut(&mut self) -> &mut dyn Any;
+    fn copy_from(&mut self, source: &dyn MapValues);
+    fn equals(&self, other: &dyn MapValues) -> bool;
+    fn pack(&self, seat: usize, has_sample: bool, cursor: &mut Cursor<'_>);
+    fn admit(&mut self, seat: usize, cursor: &mut Cursor<'_>, admission: Admission, bot: bool);
+    fn finish_sample(&mut self);
+    fn resume_samples(&mut self, authority: &dyn MapValues);
+    fn clear(&mut self, seat: usize);
+    fn encode(&self, digest: &mut Digest<'_>);
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Values<A> {
+    admitted: [A; SEAT_COUNT],
+    last: [A; SEAT_COUNT],
+    bot_entry: [A; SEAT_COUNT],
+}
+
+impl<A: Actions> Default for Values<A> {
+    fn default() -> Self {
+        Self {
+            admitted: std::array::from_fn(|_| A::default()),
+            last: std::array::from_fn(|_| A::default()),
+            bot_entry: std::array::from_fn(|_| A::default()),
+        }
+    }
+}
+
+impl<A: Actions> MapValues for Values<A> {
+    fn any(&self) -> &dyn Any {
+        self
+    }
+    fn any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn copy_from(&mut self, source: &dyn MapValues) {
+        self.clone_from(
+            source
+                .any()
+                .downcast_ref::<Self>()
+                .expect("same action map"),
+        );
+    }
+    fn equals(&self, other: &dyn MapValues) -> bool {
+        other
+            .any()
+            .downcast_ref::<Self>()
+            .is_some_and(|other| self == other)
+    }
+    fn pack(&self, seat: usize, has_sample: bool, cursor: &mut Cursor<'_>) {
+        if has_sample {
+            self.admitted[seat].pack(cursor);
+        } else {
+            A::default().pack(cursor);
+        }
+    }
+    fn admit(&mut self, seat: usize, cursor: &mut Cursor<'_>, admission: Admission, bot: bool) {
+        let mut sample = A::default();
+        if matches!(admission, Admission::Sample) {
+            sample.unpack(cursor);
+        }
+        if bot {
+            self.bot_entry[seat].clone_from(&self.last[seat]);
+        }
+        self.admitted[seat].admit(&sample, &mut self.last[seat], admission);
+    }
+    fn finish_sample(&mut self) {
+        for map in &mut self.admitted {
+            map.finish_sample();
+        }
+    }
+    fn resume_samples(&mut self, authority: &dyn MapValues) {
+        let authority = authority
+            .any()
+            .downcast_ref::<Self>()
+            .expect("same action map");
+        for (value, (admitted, last)) in self
+            .admitted
+            .iter_mut()
+            .zip(authority.admitted.iter().zip(&authority.last))
+        {
+            value.resume_sample(admitted, last);
+        }
+    }
+    fn clear(&mut self, seat: usize) {
+        self.admitted[seat] = A::default();
+        self.last[seat] = A::default();
+        self.bot_entry[seat] = A::default();
+    }
+    fn encode(&self, digest: &mut Digest<'_>) {
+        let mut writer = crate::__derive::DataWriter(digest);
+        self.admitted.write(&mut writer);
+        self.last.write(&mut writer);
+        self.bot_entry.write(&mut writer);
+    }
+}
+
+impl fmt::Debug for Maps {
+    fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt.debug_struct("Maps")
+            .field("count", &self.maps.len())
+            .field("players", &self.players)
+            .finish()
+    }
+}

@@ -41,6 +41,144 @@ pub fn phase(input: TokenStream) -> TokenStream {
     derive_data(input, Some("PhaseType"))
 }
 
+/// Declare a map of shared actions.
+#[proc_macro_derive(Actions, attributes(bind, sent, context))]
+pub fn actions(input: TokenStream) -> TokenStream {
+    derive_actions(input, true)
+}
+
+/// Declare a map of actions read by the local screen.
+#[proc_macro_derive(LocalActions, attributes(bind, sent, context))]
+pub fn local_actions(input: TokenStream) -> TokenStream {
+    derive_actions(input, false)
+}
+
+fn derive_actions(input: TokenStream, shared: bool) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    expand_actions(&input, shared)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
+    let name = &input.ident;
+    let Data::Struct(shape) = &input.data else {
+        return Err(syn::Error::new(
+            name.span(),
+            "T0231: use a struct with named action fields",
+        ));
+    };
+    let Fields::Named(fields) = &shape.fields else {
+        return Err(syn::Error::new(
+            name.span(),
+            "T0231: use a struct with named action fields",
+        ));
+    };
+    if !input.generics.params.is_empty() {
+        return Err(syn::Error::new(
+            input.generics.span(),
+            "T0231: use concrete field types in an action map",
+        ));
+    }
+    let mut constants = Vec::new();
+    let mut defaults = Vec::new();
+    let mut axis_bits = Vec::new();
+    let mut action_bytes = Vec::new();
+    let mut action_fields = Vec::new();
+    let mut sent_fields = Vec::new();
+    for field in &fields.named {
+        let field_name = field.ident.as_ref().expect("named field");
+        let ty = &field.ty;
+        let binding = field.attrs.iter().any(|attr| attr.path().is_ident("bind"));
+        let sent = field.attrs.iter().any(|attr| attr.path().is_ident("sent"));
+        if !binding && !sent {
+            return Err(syn::Error::new(
+                field_name.span(),
+                format!(
+                    "T0231: action {name}::{field_name} has no input source. Add #[bind(..)] or #[sent]."
+                ),
+            ));
+        }
+        let constant = format_ident!(
+            "{}",
+            field_name
+                .to_string()
+                .trim_start_matches("r#")
+                .to_uppercase()
+        );
+        let visibility = &field.vis;
+        constants.push(quote! {
+            #[doc = "The typed name of this action."]
+            #visibility const #constant: ::thrum::Action<Self, #ty> =
+                ::thrum::Action::new(|map| &mut map.#field_name);
+        });
+        defaults.push(quote!(#field_name: ::core::default::Default::default()));
+        if sent {
+            action_bytes.push(quote!(<#ty as ::thrum::Data>::MAX_ENCODED_BYTES));
+            sent_fields.push(field_name);
+        } else {
+            axis_bits.push(quote!(<#ty as ::thrum::__derive::ActionField>::AXIS_BITS));
+            action_bytes.push(quote!(<#ty as ::thrum::__derive::ActionField>::ACTION_BYTES));
+            action_fields.push(field_name);
+        }
+    }
+    let implementation = if shared {
+        quote! {
+            impl ::thrum::Actions for #name {
+                const AXIS_BITS: usize = 0_usize #(.saturating_add(#axis_bits))*;
+                const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
+
+                fn pack(&self, output: &mut ::thrum::__derive::InputCursor<'_>) {
+                    #(::thrum::__derive::ActionField::pack(&self.#action_fields, output);)*
+                    #(output.put_sent(&self.#sent_fields);)*
+                }
+                fn unpack(&mut self, input: &mut ::thrum::__derive::InputCursor<'_>) {
+                    #(::thrum::__derive::ActionField::unpack(&mut self.#action_fields, input);)*
+                    #(self.#sent_fields = input.take_sent();)*
+                }
+                fn admit(&mut self, sample: &Self, last: &mut Self, admission: ::thrum::__derive::InputAdmission) {
+                    #(::thrum::__derive::ActionField::admit(&mut self.#action_fields, &sample.#action_fields, &mut last.#action_fields, admission);)*
+                    if matches!(admission, ::thrum::__derive::InputAdmission::Sample | ::thrum::__derive::InputAdmission::Bot) {
+                        #(::core::clone::Clone::clone_from(&mut self.#sent_fields, &sample.#sent_fields);)*
+                    }
+                }
+                fn finish_sample(&mut self) {
+                    #(::thrum::__derive::ActionField::finish_sample(&mut self.#action_fields);)*
+                }
+                fn resume_sample(&mut self, admitted: &Self, last: &Self) {
+                    #(::thrum::__derive::ActionField::resume_sample(&mut self.#action_fields, &admitted.#action_fields, &last.#action_fields);)*
+                    #(::core::clone::Clone::clone_from(&mut self.#sent_fields, &admitted.#sent_fields);)*
+                }
+            }
+        }
+    } else {
+        quote! { impl ::thrum::LocalActions for #name {} }
+    };
+    let control = shared.then(|| {
+        quote! {
+            fn describe_control(name: &str, list: &mut ::thrum::__derive::ParameterList) {
+                list.control_input::<Self>(name);
+            }
+            fn read_control(context: &::thrum::__derive::ReadContext<'_>) -> ::thrum::Result<Self> {
+                context.control_input::<Self>()
+            }
+        }
+    });
+    let data = if shared {
+        Some(expand_data_with(input, None, control.as_ref())?)
+    } else {
+        None
+    };
+    Ok(quote! {
+        #data
+        #implementation
+        impl #name { #(#constants)* }
+        impl ::core::default::Default for #name {
+            fn default() -> Self { Self { #(#defaults),* } }
+        }
+    })
+}
+
 fn derive_data(input: TokenStream, marker: Option<&str>) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     expand_data(&input, marker)
@@ -49,6 +187,14 @@ fn derive_data(input: TokenStream, marker: Option<&str>) -> TokenStream {
 }
 
 fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens> {
+    expand_data_with(input, marker, None)
+}
+
+fn expand_data_with(
+    input: &DeriveInput,
+    marker: Option<&str>,
+    control: Option<&Tokens>,
+) -> syn::Result<Tokens> {
     let name = &input.ident;
     let mut generics = input.generics.clone();
     let (write, read, declaration, variants) = match &input.data {
@@ -125,6 +271,11 @@ fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens>
     };
     let (implementation, same_encoding) = value_traits(name, &input.generics, &variants);
     let field_types = variants.iter().flat_map(|(_, fields)| types(fields));
+    let variant_sizes = variants.iter().map(|(_, fields)| {
+        let types = types(fields);
+        quote!(0_usize #(.saturating_add(<#types as ::thrum::Data>::MAX_ENCODED_BYTES))*)
+    });
+    let tag = usize::from(matches!(input.data, Data::Enum(_))) * 4;
     for parameter in generics.type_params_mut() {
         parameter.bounds.push(syn::parse_quote!(::thrum::Data));
     }
@@ -141,14 +292,27 @@ fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens>
     });
     let marker = marker.map(|marker| {
         let mut generics = generics.clone();
+        let mut writable = None;
         if marker == "Component" {
             for parameter in generics.type_params_mut() {
                 parameter.bounds.push(syn::parse_quote!(::core::marker::Copy));
             }
+            let (parameters, args, requirements) = generics.split_for_impl();
+            writable = Some(quote!(impl #parameters ::thrum::__derive::WritableComponent for #name #args #requirements {}));
         }
         let (implementation_generics, use_generics, requirements) = generics.split_for_impl();
         let marker = format_ident!("{marker}");
-        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements {})
+        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements {} #writable)
+    });
+    let update = variants.iter().map(|(path, fields)| {
+        let values = bindings(fields);
+        let pattern = construct(
+            path.clone(),
+            fields,
+            &members(fields),
+            values.iter().map(|name| quote!(#name)),
+        );
+        quote!(#pattern => { #(::thrum::Data::update_players(#values, players, new_tick);)* })
     });
     Ok(quote! {
         #implementation
@@ -158,6 +322,11 @@ fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens>
             const SCHEMA_ID: u128 = ::thrum::__derive::schema_id(
                 Self::SCHEMA, &[#(<#field_types as ::thrum::Data>::SCHEMA_ID),*],
             );
+            const MAX_ENCODED_BYTES: usize = {
+                let mut largest = 0_usize;
+                #(let size = #variant_sizes; if size > largest { largest = size; })*
+                largest.saturating_add(#tag)
+            };
             fn same_encoding(&self, other: &Self) -> bool {
                 #same_encoding
             }
@@ -167,6 +336,10 @@ fn expand_data(input: &DeriveInput, marker: Option<&str>) -> syn::Result<Tokens>
             fn read(reader: &mut ::thrum::__derive::DataReader<'_, '_>) -> ::core::result::Result<Self, ::thrum::__derive::InvalidData> {
                 Ok(#read)
             }
+            fn update_players(&mut self, players: ::thrum::Players<'_>, new_tick: bool) {
+                match self { #(#update,)* }
+            }
+            #control
         }
         #marker
     })

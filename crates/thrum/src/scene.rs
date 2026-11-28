@@ -11,8 +11,10 @@ use crate::{
 };
 
 mod phase;
+mod players;
 mod program;
 pub use phase::{Phase, PhaseMut, PhaseRequests, SceneRequests, Scenes};
+pub use players::{PlayerLine, PlayerSpawn, SpawnCallback};
 pub(crate) use program::Program;
 
 macro_rules! example {
@@ -76,6 +78,8 @@ pub(crate) struct Definition {
     pub(crate) enter: Vec<Rule>,
     pub(crate) exit: Vec<Rule>,
     pub(crate) invalid: Option<Error>,
+    pub(crate) player_spawn: Option<Arc<SpawnCallback>>,
+    pub(crate) away: crate::Away,
 }
 
 #[derive(Default)]
@@ -148,6 +152,14 @@ impl<S: SceneType> Default for Scene<S> {
 }
 
 impl<S: SceneType> Scene<S> {
+    /// Describe how this scene provides and controls player characters.
+    pub fn players(&mut self) -> PlayerLine<'_> {
+        PlayerLine {
+            scene: &mut self.definition,
+            control: None,
+        }
+    }
+
     /// Set the scene's spatial grid cell size.
     /// ```
     /// use thrum::{Scene, Space2d};

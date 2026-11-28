@@ -245,6 +245,7 @@ impl SubAssign for Num {
 
 impl Data for Num {
     const SCHEMA: &'static str = "thrum::Num(binary32)";
+    const MAX_ENCODED_BYTES: usize = 4;
 
     fn same_encoding(&self, other: &Self) -> bool {
         self.0.to_bits() == other.0.to_bits()

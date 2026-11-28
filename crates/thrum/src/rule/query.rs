@@ -6,7 +6,11 @@ use thrum_core::{
     sim::{ColumnRead, Executor, RuleColumn, WorldRead},
 };
 
-use crate::{Component, Entity, Error, Result, data::Stored, entity::family::Tree};
+use crate::{
+    Component, Entity, Error, Result,
+    data::{Stored, WritableComponent},
+    entity::family::Tree,
+};
 
 use super::{
     access::{AccessColumn, Bindings, Column, Loans, Parameter, Projection},
@@ -58,6 +62,7 @@ pub struct Query<'a, D: QueryData, F: Filter = ()> {
     columns: D::Columns,
     executor: Executor,
     filter: PhantomData<F>,
+    characters: [Option<(crate::Player, Entity)>; crate::player::SEAT_COUNT],
 }
 
 impl<D: QueryData, F: Filter> Query<'_, D, F> {
@@ -123,6 +128,16 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
         let index = self.index(entity.into()?)?;
         let row = &self.rows[index];
         Some(D::read(&self.columns, row.entity, row.physical, &row.data))
+    }
+
+    /// Find this player's assigned character among the query's matching rows.
+    pub fn of_player(&self, player: crate::Player) -> Option<D::Read<'_>> {
+        let (owner, entity) = self.characters.get(player.seat()).copied().flatten()?;
+        if owner == player {
+            self.get(entity)
+        } else {
+            None
+        }
     }
 
     /// Access the matching item for this entity.
@@ -302,14 +317,14 @@ impl<T: Component, F: Filter> std::ops::Deref for Single<'_, &T, F> {
     }
 }
 
-impl<T: Component, F: Filter> std::ops::Deref for Single<'_, &mut T, F> {
+impl<T: WritableComponent, F: Filter> std::ops::Deref for Single<'_, &mut T, F> {
     type Target = T;
     fn deref(&self) -> &T {
         self.item
     }
 }
 
-impl<T: Component, F: Filter> std::ops::DerefMut for Single<'_, &mut T, F> {
+impl<T: WritableComponent, F: Filter> std::ops::DerefMut for Single<'_, &mut T, F> {
     fn deref_mut(&mut self) -> &mut T {
         self.item
     }
@@ -546,15 +561,15 @@ fn journal_component<T: Component, R>(
 }
 
 macro_rules! component_data {
-    ([$($projection:tt)*]; $write:literal; $required:literal; $owned:ty;
+    ([$($projection:tt)*]; $component:ident; $write:literal; $required:literal; $owned:ty;
         $read:ty; $item:ty; $read_expr:expr $(, $borrow:ident)?; $item_expr:expr; $($journal:item)?) => {
-        impl<T: Component> QueryData for $($projection)* {
+        impl<T: $component> QueryData for $($projection)* {
             type RowData = $owned;
             type Read<'a> = $read;
             type Item<'a> = $item;
             type For<'a> = $item;
         }
-        impl<T: Component> sealed::Data for $($projection)* {
+        impl<T: $component> sealed::Data for $($projection)* {
             type Owned = $owned;
             type Presence<'a> = ColumnRead<'a, Stored<T>>;
             type Columns = RuleColumn<Stored<T>>;
@@ -582,17 +597,17 @@ macro_rules! component_data {
     };
 }
 
-component_data!([&T]; false; true; (); &'a T; &'a T;
+component_data!([&T]; Component; false; true; (); &'a T; &'a T;
     |column, row, &()| read_required(column, row); |column, row, &mut ()| read_required(column, row); );
-component_data!([Option<&T>]; false; false; (); Option<&'a T>; Option<&'a T>;
+component_data!([Option<&T>]; Component; false; false; (); Option<&'a T>; Option<&'a T>;
     |column, row, &()| read_optional(column, row); |column, row, &mut ()| read_optional(column, row); );
-component_data!([&mut T]; true; true; Option<T>; &'a T; &'a mut T;
+component_data!([&mut T]; WritableComponent; true; true; Option<T>; &'a T; &'a mut T;
     read_writable_required, as_ref; |column, row, prior| write_component(column, row, prior).expect("matched component");
     fn journal<R>(rows: &mut [Row<R>], project: impl Fn(&mut R) -> &mut Self::Owned, context: &mut Context<'_, '_>) -> Result {
         journal_component(rows, project, context)
     }
 );
-component_data!([Option<&mut T>]; true; false; Option<T>; Option<&'a T>; Option<&'a mut T>;
+component_data!([Option<&mut T>]; WritableComponent; true; false; Option<T>; Option<&'a T>; Option<&'a mut T>;
     read_writable, as_ref; write_component;
     fn journal<R>(rows: &mut [Row<R>], project: impl Fn(&mut R) -> &mut Self::Owned, context: &mut Context<'_, '_>) -> Result {
         journal_component(rows, project, context)
@@ -889,6 +904,10 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Query<'_, D, F> {
             ),
             executor: context.executor,
             filter: PhantomData,
+            characters: std::array::from_fn(|seat| {
+                let occupant = context.candidate.state.roster.occupant(seat)?;
+                Some((occupant.player, occupant.character?))
+            }),
         }
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {

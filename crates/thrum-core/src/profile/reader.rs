@@ -29,7 +29,11 @@ pub struct StateReader<'a> {
 }
 
 impl<'a> StateReader<'a> {
-    pub(crate) fn new(bytes: &'a [u8], budget: usize) -> Result<Self, StateDecodeError> {
+    /// Create a reader with a bound on both input and requested temporary memory.
+    ///
+    /// # Errors
+    /// The input already exceeds the bound.
+    pub fn new(bytes: &'a [u8], budget: usize) -> Result<Self, StateDecodeError> {
         if bytes.len() > budget {
             return Err(StateDecodeError::Limit);
         }

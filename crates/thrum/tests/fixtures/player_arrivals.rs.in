@@ -1,0 +1,167 @@
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Child(u32);
+
+#[derive(Resource)]
+struct Placement(u32);
+
+#[derive(Resource, Default)]
+struct Observed {
+    early: u32,
+    late: u32,
+    departed: u32,
+}
+
+#[derive(Resource, Default)]
+struct CharacterRequest {
+    respawn: bool,
+    possess: Option<Entity>,
+}
+
+#[derive(Scene)]
+struct Arena;
+
+prefabs! { const HERO: Prefab = "hero"; }
+
+fn spawn(joined: Joined, placement: Res<Placement>) -> impl Spawn + use<> {
+    HERO.at(joined.player.index(), 0)
+        .child((Child(placement.0 + joined.player.index()),))
+}
+
+fn early(
+    events: Events<CharacterSpawned>,
+    left: Events<PlayerLeft>,
+    scores: Res<PerPlayer<u32>>,
+    mut seen: ResMut<Observed>,
+    players: Players,
+    children: Query<&Child>,
+) {
+    seen.early = events.read().count() as u32;
+    for event in events.read() {
+        assert_eq!(players.character(event.player), Some(event.character));
+    }
+    assert!(children.count() >= players.count() as u32);
+    for event in left.read() {
+        assert_eq!(scores.get(event.player), None);
+        seen.departed = *scores.departed(event.player).unwrap();
+    }
+    if left.read().next().is_none() {
+        seen.departed = 0;
+    }
+}
+
+fn late(events: Events<CharacterSpawned>, mut seen: ResMut<Observed>) {
+    seen.late = events.read().count() as u32;
+}
+
+fn change_character(mut players: PlayersMut, mut request: ResMut<CharacterRequest>) {
+    if std::mem::take(&mut request.respawn) {
+        players.respawn(Player::FIRST);
+    }
+    if let Some(entity) = request.possess.take() {
+        assert!(players.possess(Player::FIRST, entity));
+    }
+}
+
+fn score(players: Players, mut values: ResMut<PerPlayer<u32>>) {
+    for player in players.iter() {
+        assert_eq!(values.departed(player), None);
+        values[player] += 1;
+    }
+}
+
+fn arena(scene: &mut Scene<Arena>) {
+    scene.rules(early);
+    scene.players().spawn(spawn);
+    scene.rules((change_character, score, late));
+}
+
+fn main() -> Result {
+    let mut game = Game::new("arrivals")
+        .resource(Placement(20))
+        .resource(Observed::default())
+        .resource(CharacterRequest::default())
+        .resource(PerPlayer::<u32>::default())
+        .component::<Child>()
+        .prefab(HERO, ())
+        .scene(|_: &mut Scene| {})
+        .scene(arena)
+        .test()?;
+    let first = Player::FIRST;
+    let second = game.join()?;
+    game.step()?;
+    assert_eq!(game.events::<PlayerJoined>().len(), 2);
+    game.go_to(Arena)?;
+    let first_hero = game.character(first)?;
+    let second_hero = game.character(second)?;
+    let read_child = |game: &mut thrum::TestGame, hero| -> Result<u32> {
+        let child = game.run(move |entities: Entities| entities.children(hero).next().unwrap())?;
+        Ok(game.get::<Child>(child)?.0)
+    };
+    assert_eq!(read_child(&mut game, first_hero)?, 20);
+    assert_eq!(read_child(&mut game, second_hero)?, 21);
+    game.step()?;
+    assert_eq!(game.resource::<Observed>()?.early, 2);
+    assert_eq!(game.resource::<Observed>()?.late, 2);
+    assert_eq!(game.events::<CharacterSpawned>().len(), 2);
+    assert!(game.events::<PlayerJoined>().is_empty());
+    game.step()?;
+    assert_eq!(game.resource::<Observed>()?.early, 0);
+    let third = game.join()?;
+    let bot = game.add_bot()?;
+    game.step()?;
+    assert_eq!(game.resource::<Observed>()?.early, 2);
+    let third_hero = game.character(third)?;
+    assert_eq!(read_child(&mut game, third_hero)?, 22);
+    let bot_hero = game.character(bot)?;
+    let bot_child =
+        game.run(move |entities: Entities| entities.children(bot_hero).next().unwrap())?;
+    assert_eq!(game.get::<Child>(bot_child)?.0, 23);
+    let person = game.join()?;
+    assert_eq!(person.index(), bot.index());
+    game.step()?;
+    assert!(!game.alive(bot_hero));
+    assert!(!game.alive(bot_child));
+    assert_eq!(game.resource::<Observed>()?.departed, 1);
+    let values = game.resource::<PerPlayer<u32>>()?;
+    assert_eq!(values.departed(bot), Some(&1));
+    assert_eq!(values.get(person), Some(&1));
+    game.step()?;
+    assert_eq!(game.resource::<Observed>()?.departed, 0);
+    assert_eq!(game.resource::<PerPlayer<u32>>()?.departed(bot), None);
+    let digest = game.digest();
+    game.rewind(3)?;
+    while game.replay_next()? {}
+    assert_eq!(game.digest(), digest);
+
+    drop(game.events::<CharacterSpawned>());
+    game.set_resource(CharacterRequest {
+        respawn: true,
+        possess: None,
+    })?;
+    game.step()?;
+    let hero = game.character(first)?;
+    assert_ne!(hero, first_hero);
+    assert_eq!(read_child(&mut game, hero)?, 20);
+    assert_eq!(game.resource::<Observed>()?.early, 0);
+    assert_eq!(game.resource::<Observed>()?.late, 1);
+    assert_eq!(
+        game.events::<CharacterSpawned>(),
+        [CharacterSpawned {
+            player: first,
+            character: hero
+        }]
+    );
+    let other = game.spawn((Child(9),))?;
+    game.set_resource(CharacterRequest {
+        respawn: false,
+        possess: Some(other),
+    })?;
+    game.step()?;
+    assert_eq!(game.character(first)?, other);
+    assert!(game.alive(hero));
+    assert_eq!(game.resource::<Observed>()?.late, 0);
+    assert!(game.events::<CharacterSpawned>().is_empty());
+    Ok(())
+}

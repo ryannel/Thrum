@@ -20,6 +20,24 @@ use super::access::{Bindings, Exclusive, Kind, Loans, Parameter, Signature};
 pub struct ParameterList(pub(crate) Signature);
 
 impl ParameterList {
+    pub(crate) fn character<T: Data>(&mut self, name: &str, write: bool) {
+        self.0.0.push(Parameter::Character(
+            name.to_owned(),
+            super::access::Column::of::<T>(),
+            write,
+        ));
+    }
+
+    /// Declare that a control parameter reads this player's action map.
+    #[doc(hidden)]
+    pub fn control_input<A: crate::Actions>(&mut self, name: &str) {
+        self.0.0.push(Parameter::Input(
+            name.to_owned(),
+            crate::input::frame::Map::of::<A>(),
+            true,
+        ));
+    }
+
     pub(crate) fn resource<T: Data>(&mut self, name: &str, write: bool) {
         self.0.0.push(Parameter::Exclusive(
             name.to_owned(),
@@ -73,6 +91,56 @@ pub struct ReadContext<'a> {
     pub(crate) names: &'a std::sync::Arc<crate::scene::Names>,
     pub(crate) stream: u64,
     pub(crate) run: u64,
+    pub(crate) player: Option<(crate::Player, Option<Entity>)>,
+}
+
+impl ReadContext<'_> {
+    /// Copy this player's current action before calling its control function.
+    ///
+    /// # Errors
+    /// This parameter was used outside a control function.
+    #[doc(hidden)]
+    pub fn control_input<A: crate::Actions>(&self) -> Result<A> {
+        let (player, _) = self.player.ok_or_else(|| character_only(self.name))?;
+        Ok(self
+            .candidate
+            .state
+            .input
+            .read::<A>(player.seat())
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    pub(crate) fn character_component<T: Data>(&self) -> Result<T> {
+        let (_, entity) = self.player.ok_or_else(|| character_only(self.name))?;
+        let world = self.world.expect("reading control parameter");
+        entity
+            .and_then(|entity| world.handle(entity.stable()))
+            .and_then(|handle| {
+                world
+                    .with(self.bindings.read::<T>(), handle, |component| {
+                        component.0.clone()
+                    })
+                    .ok()
+            })
+            .ok_or_else(|| {
+                Error::refused(
+                    "T0234",
+                    self.name,
+                    format!("character {entity:?} lacks {}", type_name::<T>()),
+                    "Spawn or possess a character with the control function's components.",
+                )
+            })
+    }
+}
+
+pub(crate) fn character_only(name: &str) -> Error {
+    Error::refused(
+        "T0235",
+        name,
+        "this parameter needs a player character",
+        "Use it on a scene.players().control(..) or spawn(..) line.",
+    )
 }
 
 /// The view used to submit a rule's changes.
@@ -191,7 +259,111 @@ pub unsafe trait Param {
 /// require_read_only::<Tick>();
 /// ```
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "T0240: `{Self}` is not a read-only rule parameter",
+    note = "A spawn function or condition may only read the world. Move writes to an ordinary rule."
+)]
 pub trait ReadOnly: Param {}
+
+// SAFETY: A shared control reference lends a copy in this parameter's scratch.
+#[expect(unsafe_code, reason = "trusted SDK control adapter")]
+unsafe impl<T: Data> Param for &T {
+    type State = Option<T>;
+    type Item<'t> = &'t T;
+    fn describe(name: &str, list: &mut ParameterList) {
+        T::describe_control(name, list);
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = Some(T::read_control(context)?);
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        state.as_ref().expect("prepared control component")
+    }
+}
+
+// SAFETY: This is a private scratch copy until the only exclusive write is journaled.
+#[expect(unsafe_code, reason = "trusted SDK control adapter")]
+unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
+    type State = Option<(thrum_core::Handle, T)>;
+    type Item<'t> = &'t mut T;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.character::<T>(name, true);
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        let value = context.character_component::<T>()?;
+        let entity = context
+            .player
+            .and_then(|(_, entity)| entity)
+            .expect("prepared character");
+        let handle = context
+            .world
+            .expect("control world")
+            .handle(entity.stable())
+            .expect("live character");
+        *state = Some((handle, value));
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        &mut state.as_mut().expect("prepared control component").1
+    }
+    fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        let (handle, value) = state.take().expect("prepared control component");
+        let permit = context.bindings.write::<T>();
+        // SAFETY: The registered control projection exclusively owns this character
+        // row, and all references to the world from the rule have ended.
+        unsafe {
+            context.world.apply_rule_column(
+                permit,
+                std::iter::once((handle, crate::data::Stored(value))),
+                thrum_core::profile::StateEncode::is_finite,
+            )
+        }
+        .map_err(|error| Error::invalid(context.name, error.to_string()))
+    }
+}
+
+// SAFETY: This adapter copies the spawn's identity without any world loan.
+#[expect(unsafe_code, reason = "trusted SDK character adapter")]
+unsafe impl Param for crate::Joined {
+    type State = Option<Self>;
+    type Item<'t> = Self;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.0.0.push(Parameter::SpawnIdentity(name.to_owned()));
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        let (player, _) = context.player.ok_or_else(|| character_only(context.name))?;
+        *state = Some(Self { player });
+        Ok(())
+    }
+    fn item(state: &mut Self::State, _: &ReadContext<'_>) -> Self {
+        state.expect("prepared spawn identity")
+    }
+}
+
+impl ReadOnly for crate::Joined {}
+
+// SAFETY: The current character's identity is a value.
+#[expect(unsafe_code, reason = "trusted SDK character adapter")]
+unsafe impl Param for Entity {
+    type State = Option<Self>;
+    type Item<'t> = Self;
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.0.0.push(Parameter::CharacterIdentity(name.to_owned()));
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = Some(
+            context
+                .player
+                .and_then(|(_, entity)| entity)
+                .ok_or_else(|| character_only(context.name))?,
+        );
+        Ok(())
+    }
+    fn item(state: &mut Self::State, _: &ReadContext<'_>) -> Self {
+        state.expect("prepared character identity")
+    }
+}
 
 /// Read a game resource, a scene resource, or the current scene's value.
 /// ```

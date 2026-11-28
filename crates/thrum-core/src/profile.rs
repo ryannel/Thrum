@@ -124,6 +124,11 @@ pub struct StateBytes {
 }
 
 impl StateBytes {
+    /// Run a canonical encoding into this bounded destination.
+    pub fn record(&mut self, encode: impl FnOnce(&mut Digest<'_>)) {
+        encode(&mut Digest::record(self));
+    }
+
     /// Start with an empty destination that may retain at most `limit` bytes.
     pub fn new(limit: usize) -> Self {
         Self {

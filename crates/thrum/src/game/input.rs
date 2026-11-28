@@ -1,0 +1,187 @@
+use crate::{
+    Action, Actions, Angle, Axis, Button, Heading, Num, Player, Players, Stick, TestGame, Vec2,
+    input::frame::{Maps, OfferedFrame},
+    player::{Roster, SEAT_COUNT},
+    vec2,
+};
+
+pub(super) struct Sampler {
+    maps: Maps,
+    losses: [Loss; SEAT_COUNT],
+}
+
+#[derive(Clone, Copy, Default)]
+struct Loss {
+    player: Option<Player>,
+    remaining: u64,
+    repeated: bool,
+}
+
+impl Sampler {
+    pub(super) const fn new(maps: Maps) -> Self {
+        Self {
+            maps,
+            losses: [Loss {
+                player: None,
+                remaining: 0,
+                repeated: false,
+            }; SEAT_COUNT],
+        }
+    }
+
+    pub(super) fn frames(&self, roster: &Roster) -> [OfferedFrame; SEAT_COUNT] {
+        let mut frames = [OfferedFrame::Neutral; SEAT_COUNT];
+        for player in Players(roster).iter() {
+            let seat = player.seat();
+            let loss = self.losses[seat];
+            frames[seat] = if loss.player != Some(player) || loss.remaining == 0 {
+                OfferedFrame::Sample(self.maps.capture(player))
+            } else if loss.repeated {
+                OfferedFrame::Neutral
+            } else {
+                OfferedFrame::Repeat
+            };
+        }
+        frames
+    }
+
+    pub(super) fn finish(&mut self) {
+        for loss in &mut self.losses {
+            if loss.remaining > 0 {
+                loss.remaining -= 1;
+                loss.repeated = true;
+            }
+        }
+        self.maps.finish_sample();
+    }
+
+    pub(super) fn resume(&mut self, input: &Maps) {
+        self.losses.fill(Loss::default());
+        self.maps.resume_samples(input);
+    }
+}
+
+impl TestGame {
+    /// Supply input for one current or joining player.
+    pub fn player(&mut self, player: Player) -> TestPlayer<'_> {
+        TestPlayer {
+            sampler: &mut self.sampler,
+            player,
+        }
+    }
+
+    /// Hold the first player's button until released.
+    pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
+        self.player(Player::FIRST).hold(action);
+    }
+
+    /// Release the first player's button.
+    pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
+        self.player(Player::FIRST).release(action);
+    }
+
+    /// Press the first player's button for the next tick.
+    pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
+        self.player(Player::FIRST).press(action);
+    }
+
+    /// Supply the first player's direction, axis or heading.
+    pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
+        self.player(Player::FIRST).steer(action, value);
+    }
+
+    /// Lose a number of consecutive frames from the first player.
+    pub fn stall_input(&mut self, ticks: u64) {
+        self.player(Player::FIRST).stall_input(ticks);
+    }
+}
+
+/// Input controls for one player in the headless harness.
+pub struct TestPlayer<'a> {
+    sampler: &'a mut Sampler,
+    player: Player,
+}
+
+impl TestPlayer<'_> {
+    fn field<A: Actions, T>(&mut self, action: Action<A, T>) -> Option<&mut T> {
+        self.sampler
+            .maps
+            .sample::<A>(self.player)
+            .map(action.get_mut)
+    }
+
+    /// Hold this button until released.
+    pub fn hold<A: Actions>(&mut self, action: Action<A, Button>) {
+        if let Some(button) = self.field(action) {
+            if !button.held {
+                button.presses = button.presses.wrapping_add(1) & 3;
+            }
+            button.held = true;
+            button.released = false;
+        }
+    }
+
+    /// Release this button.
+    pub fn release<A: Actions>(&mut self, action: Action<A, Button>) {
+        if let Some(button) = self.field(action) {
+            button.held = false;
+            button.released = false;
+        }
+    }
+
+    /// Press this button until the next sample, retaining the edge through lost frames.
+    pub fn press<A: Actions>(&mut self, action: Action<A, Button>) {
+        if let Some(button) = self.field(action) {
+            button.presses = button.presses.wrapping_add(1) & 3;
+            button.held = true;
+            button.released = true;
+        }
+    }
+
+    /// Supply a direction, axis or heading.
+    pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
+        if let Some(field) = self.field(action) {
+            *field = T::steering(value);
+        }
+    }
+
+    /// Lose consecutive frames. The first repeats and later missing frames go idle.
+    pub fn stall_input(&mut self, ticks: u64) {
+        self.sampler.losses[self.player.seat()] = Loss {
+            player: Some(self.player),
+            remaining: ticks,
+            repeated: false,
+        };
+    }
+}
+
+/// Converts a plain harness value to a steerable action.
+#[doc(hidden)]
+pub trait Steering<V> {
+    /// Interpret a fixture value in the action's range.
+    fn steering(value: V) -> Self;
+}
+
+impl<V: Into<Num>> Steering<V> for Axis {
+    fn steering(value: V) -> Self {
+        Self::of(value)
+    }
+}
+
+impl Steering<Vec2> for Stick {
+    fn steering(value: Vec2) -> Self {
+        Self::toward(value)
+    }
+}
+
+impl<X: Into<Num>, Y: Into<Num>> Steering<(X, Y)> for Stick {
+    fn steering((x, y): (X, Y)) -> Self {
+        Self::toward(vec2(x, y))
+    }
+}
+
+impl Steering<Angle> for Heading {
+    fn steering(value: Angle) -> Self {
+        Self::of(value)
+    }
+}

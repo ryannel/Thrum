@@ -1,0 +1,180 @@
+use std::sync::{Arc, Mutex};
+
+use crate::{
+    Away, Error, PhaseType, Prefab, Result, Spawn,
+    entity::Changes,
+    rule::{
+        Invocation, ReadFunction, Rule, RuleNames, RuleOrigin, RuleOutput, ScheduledFunction,
+        access::Signature, params::ParameterList,
+    },
+};
+
+use super::{Definition, Landing, phase_index};
+
+/// Describe the characters and control functions of a scene.
+pub struct PlayerLine<'a> {
+    pub(super) scene: &'a mut Definition,
+    pub(super) control: Option<usize>,
+}
+
+impl PlayerLine<'_> {
+    /// Supply the prefab or read-only function that spawns each character.
+    #[expect(
+        clippy::return_self_not_must_use,
+        reason = "the declaration takes effect even when it ends a chain"
+    )]
+    pub fn spawn<M>(self, spawn: impl PlayerSpawn<M>) -> Self {
+        if self.scene.player_spawn.is_some() {
+            self.scene.invalid = Some(Error::refused(
+                "T0238",
+                self.scene.label,
+                "two players().spawn(..) lines are registered",
+                "Keep one character spawn line for this scene.",
+            ));
+        } else {
+            self.scene.player_spawn = Some(Arc::new(spawn.prepare()));
+        }
+        self
+    }
+
+    /// Run this function once for each character in the current roster, in seat order.
+    #[expect(
+        clippy::return_self_not_must_use,
+        reason = "the declaration takes effect even when it ends a chain"
+    )]
+    pub fn control<M, O: RuleOutput>(mut self, function: impl ScheduledFunction<M, O>) -> Self {
+        let mut rule = Rule::new(function);
+        rule.control = true;
+        self.control = Some(self.scene.main.len());
+        self.scene.main.push((None, rule));
+        self
+    }
+
+    /// Run the control line only in this phase.
+    #[expect(
+        clippy::return_self_not_must_use,
+        reason = "the declaration takes effect even when it ends a chain"
+    )]
+    pub fn during(self, phase: impl PhaseType) -> Self {
+        if let Some(control) = self.control {
+            let phase = phase_index(self.scene, phase);
+            self.scene.main[control].0 = Some(phase);
+        }
+        self
+    }
+
+    /// Choose how to handle characters whose players are away.
+    #[expect(
+        clippy::return_self_not_must_use,
+        reason = "the declaration takes effect even when it ends a chain"
+    )]
+    pub fn when_away(self, away: Away) -> Self {
+        self.scene.away = away;
+        self
+    }
+}
+
+/// A prefab or a read-only function that supplies a character.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "T0240: `{Self}` cannot supply a character spawn",
+    note = "A spawn function cannot take a parameter that is not a read-only rule parameter. Move writes to an ordinary rule and return an owned Spawn."
+)]
+pub trait PlayerSpawn<M> {
+    /// Prepare this character description for the scene.
+    #[doc(hidden)]
+    fn prepare(self) -> SpawnCallback;
+}
+
+impl<F, M, O: Spawn> PlayerSpawn<(M, O)> for F
+where
+    F: ReadFunction<M, O>,
+{
+    fn prepare(self) -> SpawnCallback {
+        SpawnCallback::new(self.compile(), true)
+    }
+}
+
+impl PlayerSpawn<()> for Prefab {
+    fn prepare(self) -> SpawnCallback {
+        use crate::__derive::RuleFunction;
+        SpawnCallback::new((move || self.at(0, 0)).compile(), false)
+    }
+}
+
+/// Prepared character spawn, used by the scene schedule.
+#[doc(hidden)]
+pub struct SpawnCallback {
+    pub(super) name: &'static str,
+    pub(super) signature: Signature,
+    pub(super) invoke: Mutex<Invocation<()>>,
+    check_module: bool,
+}
+
+impl SpawnCallback {
+    fn new<O: Spawn>(function: Invocation<O>, check_module: bool) -> Self {
+        let Invocation {
+            name,
+            signature,
+            stream,
+            identity,
+            mut invoke,
+        } = function;
+        let mut structural = ParameterList(signature);
+        structural.writer::<Changes>("character landing");
+        let signature = structural.0;
+        let callback = Invocation {
+            name,
+            signature: signature.clone(),
+            stream,
+            identity,
+            invoke: Box::new(move |context, parts| {
+                let (player, old) = parts.player.expect("scheduled spawn player");
+                let spawn = invoke(context, parts)?;
+                context.changes.prepare_player_edits(
+                    context.candidate,
+                    parts.entities,
+                    context.world.read().capacity(),
+                );
+                if let Some(old) = old {
+                    context.changes.retire(old);
+                }
+                let character = context.changes.character(player, spawn);
+                Changes::finish_player_edits(context)?;
+                let state = &mut context.candidate.state;
+                let occupant = state.roster.get_mut(player).expect("current player");
+                occupant.character = Some(character);
+                occupant.spawn_pending = false;
+                let event = crate::CharacterSpawned { player, character };
+                if parts.stage == Landing::EnteringScene {
+                    state.entry_characters[player.seat()] = Some(event);
+                } else {
+                    context.candidate.events.extend(std::iter::once(event));
+                }
+                Ok(())
+            }),
+        };
+        Self {
+            name,
+            signature,
+            invoke: Mutex::new(callback),
+            check_module,
+        }
+    }
+
+    pub(super) fn register(
+        &self,
+        names: &mut RuleNames,
+        origin: RuleOrigin,
+        module: Option<crate::RulesModule>,
+    ) -> Result {
+        let callback = self.invoke.lock().expect("character spawn");
+        callback.signature.validate_route(callback.name, "spawn")?;
+        if let Some(module) = module
+            && self.check_module
+        {
+            callback.check_module(module, "scene.players().spawn")?;
+        }
+        names.register(&callback, origin)
+    }
+}

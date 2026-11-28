@@ -198,12 +198,22 @@ pub(crate) enum Parameter {
     Random(String),
     Family,
     Space,
+    Input(String, crate::input::frame::Map, bool),
+    Character(String, Column, bool),
+    CharacterIdentity(String),
+    SpawnIdentity(String),
 }
 
 impl Parameter {
     fn name(&self) -> &str {
         match self {
-            Self::Query(name, _) | Self::Exclusive(name, _) | Self::Random(name) => name,
+            Self::Query(name, _)
+            | Self::Exclusive(name, _)
+            | Self::Random(name)
+            | Self::Input(name, ..)
+            | Self::Character(name, ..)
+            | Self::CharacterIdentity(name)
+            | Self::SpawnIdentity(name) => name,
             Self::Family => "Family",
             Self::Space => "Space2d",
         }
@@ -265,6 +275,7 @@ impl Signature {
                 Parameter::Query(..) | Parameter::Family | Parameter::Space
             )
         }) || crate::entity::contains_entities(self)
+            || crate::player::mutates_roster(self)
     }
 
     pub(crate) fn checks_entity_overlap(&self) -> bool {
@@ -333,7 +344,24 @@ impl Signature {
                         }
                     }
                 }
-                Parameter::Random(_) | Parameter::Family | Parameter::Space => {}
+                Parameter::Character(name, column, write) => {
+                    if let Some(earlier) = self.0[..index].iter().find(|other| {
+                        matches!(other,
+                        Parameter::Character(_, other, earlier_write)
+                        if other.key == column.key && (*write || *earlier_write))
+                    }) {
+                        return Err(Error::refused(
+                            "T0236",
+                            format!("{rule}, {} and {name}", earlier.name()),
+                            format!(
+                                "both parameters reach character component {} and one writes",
+                                column.name
+                            ),
+                            "Drop one access or use one parameter for both operations.",
+                        ));
+                    }
+                }
+                _ => {}
             }
         }
         Ok(())
@@ -382,10 +410,85 @@ impl Signature {
                     insert(Column::of::<Transform2d>(), false);
                     insert(Column::of::<Transform3d>(), false);
                 }
-                Parameter::Random(_) => {}
+                Parameter::Character(_, column, write) => insert(*column, *write),
+                Parameter::Random(_)
+                | Parameter::Input(..)
+                | Parameter::CharacterIdentity(_)
+                | Parameter::SpawnIdentity(_) => {}
             }
         }
         columns
+    }
+
+    pub(crate) fn action_maps(&self) -> impl Iterator<Item = crate::input::frame::Map> + '_ {
+        self.0.iter().filter_map(|parameter| match parameter {
+            Parameter::Input(_, map, _) => Some(*map),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn validate_route(&self, rule: &str, route: &str) -> Result {
+        for parameter in &self.0 {
+            let expected = match parameter {
+                Parameter::Character(..)
+                | Parameter::CharacterIdentity(_)
+                | Parameter::Input(_, _, true) => "control",
+                Parameter::SpawnIdentity(_) => "spawn",
+                _ => continue,
+            };
+            if route != expected {
+                return Err(super::params::character_only(&format!(
+                    "{rule}, {}",
+                    parameter.name()
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_character(
+        &self,
+        rule: &str,
+        player: crate::Player,
+        entity: crate::Entity,
+        disabled: bool,
+        present: impl Fn(ComponentKey) -> bool,
+    ) -> Result {
+        for parameter in &self.0 {
+            let Parameter::Character(name, column, write) = parameter else {
+                continue;
+            };
+            if !present(column.key) {
+                return Err(Error::refused(
+                    "T0234",
+                    format!("{rule}, {name}, {player:?}, {entity:?}"),
+                    format!("the character lacks {}", column.name),
+                    "Spawn or possess a character with the control function's components.",
+                ));
+            }
+            for other in &self.0 {
+                let Parameter::Query(query, projection) = other else {
+                    continue;
+                };
+                if projection.matches(disabled, &present)
+                    && projection
+                        .access
+                        .iter()
+                        .any(|item| item.column.key == column.key && (*write || item.write))
+                {
+                    return Err(Error::refused(
+                        "T0237",
+                        format!("{rule}, {query}, {player:?}, {entity:?}"),
+                        format!(
+                            "the query reaches its own character's {} and one access writes",
+                            column.name
+                        ),
+                        "Use a filter that excludes this character or drop one access.",
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn validate_entity(
@@ -405,15 +508,6 @@ impl Signature {
         disabled: bool,
         present: impl Fn(ComponentKey) -> bool,
     ) -> Result {
-        let matches = |data: &Projection| {
-            data.visibility & if disabled { 2 } else { 1 } != 0
-                && data
-                    .access
-                    .iter()
-                    .all(|item| !item.required || present(item.column.key))
-                && data.present.iter().all(|column| present(column.key))
-                && data.absent.iter().all(|column| !present(column.key))
-        };
         for (index, left) in self.0.iter().enumerate() {
             let Parameter::Query(left_name, left) = left else {
                 continue;
@@ -424,8 +518,8 @@ impl Signature {
                 };
                 if let Some(column) = overlapping(&left.access, &right.access, false, |column| {
                     present(column.key)
-                }) && matches(left)
-                    && matches(right)
+                }) && left.matches(disabled, &present)
+                    && right.matches(disabled, &present)
                 {
                     return Err(Error::refused(
                         "T0303",
@@ -447,6 +541,18 @@ impl Signature {
                 mode,
             })
             .collect()
+    }
+}
+
+impl Projection {
+    fn matches(&self, disabled: bool, present: &impl Fn(ComponentKey) -> bool) -> bool {
+        self.visibility & if disabled { 2 } else { 1 } != 0
+            && self
+                .access
+                .iter()
+                .all(|item| !item.required || present(item.column.key))
+            && self.present.iter().all(|column| present(column.key))
+            && self.absent.iter().all(|column| !present(column.key))
     }
 }
 
