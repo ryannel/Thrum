@@ -54,3 +54,8 @@
   the 1/64-unit tolerance after all 1,277 rows passed. Mac development and release, Chrome Wasm,
   and the iPhone simulator matched all 14,593 retained vectors.
   [Revised proofs](../../../.orchestrate/evidence/SIM-3D/WP1/boundary-revision/README.md).
+- 2026-11-28 WP1 keeps the supplied ray direction for the triangle’s endpoint allowance.
+  The coplanar centroid ray misses at the origin and in all eight corner frames. The
+  transverse endpoint and allowed oblique overrun still hit. All 14,638 retained vectors
+  match on Mac development and release, Chrome Wasm, and the iPhone simulator.
+  [Regression replay and target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/triangle-parallel/README.md).
