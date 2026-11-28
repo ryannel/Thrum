@@ -1990,7 +1990,7 @@
     {
       "id": "WP26",
       "name": "Shallow sunbeams and the water shadow beside the keel read in motion on Metal and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "Separate bands sweep beneath the surface as in Subnautica's dive and Rare's Sunken Kingdom descent. Light falls away beside a floating hull, with detail still visible through the water. The study's Sea of Thieves and Horizon Forbidden West frames give context for silhouette and clarity. Judge the finished scene at speed by the items below.",
       "items": [
@@ -2096,17 +2096,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP26.7 needs a planner decision on the next approach for producing a joined caustic net on the hull and float.",
-        "work": {
-          "commit": "8087d18018d6fcdb8cf7098490b6518e4865fc88",
-          "branch": "build/waters",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/WATERS/WP26-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP20",
@@ -2596,7 +2586,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
