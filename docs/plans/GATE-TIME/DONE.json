@@ -963,7 +963,7 @@
     {
       "id": "WP19",
       "name": "Successive Rust landings reuse compiled artifacts within the Mac\u2019s disk budget",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP19.1",
@@ -971,8 +971,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retains_common_build_products test_merge_verify.MergeVerification.test_candidate_verdict_and_isolated_outputs",
           "ask": "Do the fixtures exercise production retention above the cap, show a reusable artifact actually reaches the next candidate, and protect an active checkout, the free-space floor and a local change that fails?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP19/item-check-final.json",
           "verdict": "",
           "review": ""
         },
