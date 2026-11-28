@@ -1159,3 +1159,17 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - Chrome WebGPU retained the exit and late-Sun cube routes. Three pairings on each route agree with
   Metal to within one simulated tick and show matching shadow shapes and contact.
   [Browser captures and paired poses](../../../.orchestrate/evidence/ATMOSPHERE/WP13/rule7-motion/README.md#wp137-chrome-webgpu)
+
+- WP13 review repair gives cooked secondary casters each shifted drawing's
+  own clip volume and restores the eleven-volume assertion in the V1 Metal
+  ray proof. The expanded guards exercise the review cactus, both sides of
+  the width threshold, the actual finest-cascade penumbra, the secondary
+  reach samples, behind-camera and height-only casters, last-cascade
+  rejection, and byte equality in every warmed and cold depth layer.
+  [Proof and retained guards](../../../.orchestrate/evidence/ATMOSPHERE/WP13/review-correctness.md)
+- Chrome's exit timing retake alternates before/after and after/before.
+  The separate 16 m single-drawing trial saves three passes and lowers
+  median Sun work in both Portable pairs. The held C1 retake keeps the
+  sliding outline and cube contacts. Both full-screen medians rose, with
+  opposing p95 changes. Lead, repeat APPLE-PRESENTATION WP17's closing sitting.
+  [Timings and C1 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP13/review-cost/README.md)
