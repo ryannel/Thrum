@@ -2000,8 +2000,8 @@
           "inspect": "In the archived Metal study, compare the matched shipped, S3 and scattered-only frames in a breeze and a trade. 1. At lake noon from 3 m, do the two finer whole-ray sums show bands the submitted march loses? 2. At sea at 15\u00b0 from 1 m, are bands visible in scattered light alone and masked in composition? 3. Do the S3 arms support keeping the example's water?",
           "ask": "Do the run receipts identify the WP16 baseline, and does the study disclose the change in footprint filtering as well as the change in integration density?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
           "verdict": "",
           "review": ""
         },
@@ -2011,8 +2011,8 @@
           "inspect": "Inspect the registered baseline and both finer crops at native size for each face at each station, including both bracketing rungs. 1. Are ridge junctions and enclosed cells compared at corresponding places on each receiver? 2. Does each reported resolution, topology or unresolved result follow the design's decision rule, including disagreements? 3. Is each conclusion confined to the face, pose and field that were sampled?",
           "ask": "Do the receipts and reproduction patch hold the camera, engine time, Sun, wave footprint, rung depths, physical filter and displayed gain fixed, refine the generator and its landing raster, and sample each visible receiver point at its own refracted exit before the production read?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/receiver-resolution/README.md",
           "verdict": "",
           "review": ""
         },
@@ -2021,8 +2021,8 @@
           "statement": "The archived 3 m bed study distinguishes the stored pattern from the reach of the window in the lake and offshore at noon and low Sun.",
           "inspect": "Inspect the four baseline bed comparisons and the third look's sea comparison. 1. Do the raw rungs show broken features on the lit bed before view-water transport? 2. Do the exit masks show where the offshore bed falls outside the window? 3. Does the account distinguish wider coverage from evidence of joined lines?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
           "verdict": "",
           "review": ""
         },
@@ -2032,8 +2032,8 @@
           "inspect": "At keel depth in the lake at noon and 15\u00b0 and in the sea at noon, compare the ordinary frame, caster/no-caster difference, scattered-only light and signed shadow sums. 1. Is the strongest visible change on or near the silhouette? 2. Does the account identify which views leave shadow placement, sampling and available light unresolved?",
           "ask": "With the visible hull present in both caster arms, do the shadow-length and signed-loss diagnostics follow the same refracted Sun visibility that lights receivers?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
           "verdict": "",
           "review": ""
         },
