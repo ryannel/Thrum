@@ -372,21 +372,9 @@
         "at": "2026-11-28T10:15:55Z"
       },
       "ready_for_review": {
-        "commit": "498c625e0158d9de181771d790c9eb79b2be20b4",
-        "checked": "498c625e0158d9de181771d790c9eb79b2be20b4",
-        "at": "2026-11-28T17:13:42Z",
-        "reused": [
-          "WP1.1",
-          "WP1.2",
-          "WP1.3",
-          "WP1.4",
-          "WP1.5",
-          "WP1.6",
-          "WP1.7",
-          "WP1.8",
-          "WP1.10",
-          "WP1.11"
-        ],
+        "commit": "efb4db6f77621d65f9e9ffe57259ff32d70d3e0f",
+        "checked": "29978e506ff29c00a5641ef430f61f0263603ccb",
+        "at": "2026-11-28T18:25:44Z",
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
@@ -397,16 +385,16 @@
         "cli": "codex-cli 0.171.0-alpha.13.2",
         "path": "headless",
         "usage": {
-          "input": 194081,
-          "cached": 24455296,
-          "output": 43126,
+          "input": 204529,
+          "cached": 28120832,
+          "output": 45629,
           "turns": 1
         },
         "session_usage": {
-          "input": 549695,
-          "cached": 125916544,
-          "output": 146019,
-          "turns": 5
+          "input": 204529,
+          "cached": 28120832,
+          "output": 45629,
+          "turns": 1
         }
       }
     },
