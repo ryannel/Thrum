@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "dcd232d82cca927d5e7f96c4a270e7fb244758b35b8df6ffbba269c08ffb219c",
+      "definitions": "cef90a9632fc90540b3dde78634e3b9c0d22d403117bc6e46b30cd488ba8ab12",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Diagnose RIVERS WP6. Its last review found something only a planner can settle: The no-falls shader and storage promise ",
-        "at": "2026-11-28T19:03:17Z"
+        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-11-28T19:40:33Z"
       },
       "human_feedback": [
         {
@@ -1576,11 +1576,15 @@
     {
       "task": "Diagnose RIVERS WP6. Its last review found something only a planner can settle: The no-falls shader and storage promise includes the variable-current ladder (WP6.1): WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.. Its reviews, oldest first: .orchestrate/evidence/RIVERS/WP6-review.md. What failed in each review: review 1 (2026-11-28): Preparation accepts a drowned fall between two recorded foot positions (WP6.12), new; Translucent parts of the sheet are absent from the water gather (WP6.1), new; The clear crest reads as a flat strip at the lowest running gauge (WP6.4), new; Middle-gauge strands show hard-edged patches from the side (WP6.4), new; Downstream foam changes abruptly across a straight line in the plunge pool (WP6.5), new; The no-falls shader and storage promise includes the variable-current ladder (WP6.1), new. A plan you keep ends with `KEEP RIVERS WP6: ...`.",
       "at": "2026-11-28T19:03:17Z"
+    },
+    {
+      "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-11-28T19:40:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T19:03:17Z"
+    "at": "2026-11-28T19:40:33Z"
   },
   "design_history": [
     {
