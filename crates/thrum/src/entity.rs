@@ -243,6 +243,10 @@ impl Changes {
         }
     }
 
+    pub(crate) fn release_directory(&mut self) {
+        self.family.release_directory();
+    }
+
     pub(crate) fn reset(&mut self) {
         if !self.spawns.is_empty() || !self.sets.is_empty() {
             let mut pool = self.pool.lock().expect("structural edit pool");
@@ -294,7 +298,6 @@ impl Changes {
             Some(&prepared),
             Placement {
                 parent: parent.or(spec.parent),
-                pose: spec.placement(),
                 disabled: spec.disabled,
                 overridden,
                 ..Placement::default()
@@ -355,8 +358,8 @@ impl Changes {
             entity,
             Birth {
                 value: BirthValue::Prefab(prepared.map(Arc::clone)),
-                two: placement.pose.and_then(Pose::get),
-                three: placement.pose.and_then(Pose::get),
+                two: None,
+                three: None,
                 part: placement.part,
                 defined_child: placement.defined_child,
                 overridden: placement.overridden,
@@ -689,7 +692,6 @@ unsafe impl Param for Entities<'_> {
         list.writer::<Changes>(name);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        state.family.read(context);
         state.prefabs.clone_from(&context.candidate.prefabs);
         state.staging.clone_from(&context.candidate.staging);
         state.next_entity = context.candidate.state.next_entity;
@@ -702,11 +704,12 @@ unsafe impl Param for Entities<'_> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Entities<'t> {
+        state.family.bind(context);
         state.prepare_prefab_buffers();
         Entities(state, family::FamilyTransforms::bind(context))
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        state.family.release();
+        state.family.release_tree();
         // Return the structural scratch even if a query journal or the rule
         // itself refuses. The barrier will only apply it on a successful rule.
         std::mem::swap(context.changes, state);
@@ -793,7 +796,6 @@ enum BirthValue {
 struct Placement {
     parent: Option<Entity>,
     part: Option<Part>,
-    pose: Option<Pose>,
     disabled: bool,
     defined_child: bool,
     overridden: bool,

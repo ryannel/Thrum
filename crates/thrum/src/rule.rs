@@ -95,7 +95,7 @@ impl RuleNames {
 }
 
 pub(crate) struct ReadContextParts<'a> {
-    pub(crate) entities: &'a [(crate::Entity, thrum_core::Handle)],
+    pub(crate) entities: &'a crate::runtime::LiveDirectory,
     pub(crate) executor: thrum_core::sim::Executor,
     pub(crate) tick: crate::Tick,
     pub(crate) seed: u64,

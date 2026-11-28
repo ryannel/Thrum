@@ -13,7 +13,7 @@ use crate::{
     Data, Entity, Error, Result, Transform2d, Transform3d,
     data::{DataReader, DataWriter, InvalidData, schema_id},
     rule::params::{Param, ParameterList, ReadContext, ReadOnly},
-    runtime::Requests,
+    runtime::{LiveDirectory, Requests},
     transform::Transform,
 };
 
@@ -269,7 +269,7 @@ static EMPTY_TREE: std::sync::LazyLock<Arc<Tree>> = std::sync::LazyLock::new(Arc
 /// ```
 pub struct FamilyRows {
     pub(super) tree: Arc<Tree>,
-    live: Vec<(Entity, u32)>,
+    live: Option<LiveDirectory>,
     requests: Arc<Mutex<Requests>>,
 }
 
@@ -277,36 +277,35 @@ impl Default for FamilyRows {
     fn default() -> Self {
         Self {
             tree: Arc::clone(&EMPTY_TREE),
-            live: Vec::new(),
+            live: None,
             requests: Arc::default(),
         }
     }
 }
 
 impl FamilyRows {
-    pub(super) fn read(&mut self, context: &ReadContext<'_>) {
+    pub(super) fn bind(&mut self, context: &ReadContext<'_>) {
         self.tree = Arc::clone(&context.candidate.state.tree);
         self.requests = Arc::clone(&context.candidate.requests);
-        self.live.clear();
-        self.live.extend(
-            context
-                .entities
-                .iter()
-                .map(|&(entity, handle)| (entity, handle.slot)),
-        );
+        self.live = Some(Arc::clone(context.entities));
     }
 
-    pub(super) fn release(&mut self) {
+    pub(super) fn release_tree(&mut self) {
         self.tree = Arc::clone(&EMPTY_TREE);
     }
 
+    pub(super) fn release_directory(&mut self) {
+        self.live = None;
+    }
+
     pub(super) fn len(&self) -> usize {
-        self.live.len()
+        self.live.as_ref().map_or(0, |live| live.len())
     }
 
     fn slot(&self, entity: Entity) -> Option<u32> {
-        let index = self.live.binary_search_by_key(&entity, |row| row.0).ok()?;
-        Some(self.live[index].1)
+        let live = self.live.as_ref()?;
+        let index = live.binary_search_by_key(&entity, |row| row.0).ok()?;
+        Some(live[index].1.slot)
     }
 
     pub(super) fn alive(&self, entity: Entity) -> bool {
@@ -462,17 +461,18 @@ unsafe impl Param for Family<'_> {
         list.family();
     }
 
-    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        state.read(context);
+    fn read(_: &mut Self::State, _: &ReadContext<'_>) -> Result {
         Ok(())
     }
 
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
+        state.bind(context);
         Family(state, FamilyTransforms::bind(context))
     }
 
     fn journal(state: &mut Self::State, _: &mut crate::rule::params::Context<'_, '_>) -> Result {
-        state.release();
+        state.release_tree();
+        state.release_directory();
         Ok(())
     }
 }

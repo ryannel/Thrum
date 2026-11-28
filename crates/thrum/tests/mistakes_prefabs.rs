@@ -1,6 +1,6 @@
 use thrum::prelude::*;
 
-use crate::prefabs::rustc;
+use crate::prefabs::{build_game, rustc};
 
 fn assert_text(text: &str, parts: &[&str]) {
     for part in parts {
@@ -32,6 +32,38 @@ fn required_input_is_a_compile_error() {
             "Prefab::with",
         ],
     );
+}
+
+#[test]
+fn other_spawn_overrides_do_not_satisfy_required_inputs() {
+    for inputs in [".with(Health(2)).with(Shot)", ".with((Health(2), Shot))"] {
+        let source = format!(
+            r#"
+            use thrum::prelude::*;
+            #[derive(Component)] struct Health(u32);
+            #[derive(Component)] struct Shot;
+            #[derive(Component)] struct Velocity;
+            prefabs! {{ const SHOT: Prefab<(Shot, Velocity)> = "shot"; }}
+            fn main() -> Result {{
+                let mut game = Game::new("missing velocity").prefab(SHOT, (Health(1),))
+                    .scene(|_: &mut Scene| {{}}).test()?;
+                game.spawn(SHOT.at(0, 0){inputs})?;
+                Ok(())
+            }}
+        "#,
+        );
+        let output = build_game(&source);
+        assert!(!output.status.success());
+        assert_text(
+            &String::from_utf8_lossy(&output.stderr),
+            &[
+                "T0110",
+                "missing required components",
+                "Velocity",
+                "Prefab::with",
+            ],
+        );
+    }
 }
 
 #[test]

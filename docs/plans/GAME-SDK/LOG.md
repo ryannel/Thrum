@@ -832,3 +832,13 @@
 - Transform queries use their existing per-row scratch for the pending value, so family lookups can
   still read the rule-entry transform. Query preparation uses cached sparse hierarchy positions and
   visits unrelated rows as ordinary ranges. [Mac proofs](../../../.orchestrate/evidence/GAME-SDK/WP11/round3.md)
+
+- 2026-11-28 WP11 third review fixes. A point changes only the position of the effective authored or
+  overridden transform. Required inputs can appear in any order, across spawn overrides or in the same
+  tuple, and a later value for the same component replaces its earlier value. The compiler diagnoses an
+  empty or mismatched single input during type checking. Tuple and chain validation runs during code
+  generation, so the guard builds game binaries for those cases.
+- Both family parameters share the candidate's existing ordered live directory. They release it before
+  structural edits can update its buffer. The Mac prefab-free probe measures zero directory-sized
+  allocations for either parameter or the control at 32, 128 and 256 roots.
+  [Proofs and source inspection](../../../.orchestrate/evidence/GAME-SDK/WP11/round4.md)

@@ -385,7 +385,10 @@ impl Program {
     ) -> Result<O> {
         let world = call.world.read();
         if invocation.signature.needs_entities() && !call.candidate.entities_valid {
-            collect_entities(&world, &mut call.candidate.entities);
+            collect_entities(
+                &world,
+                Arc::get_mut(&mut call.candidate.entities).expect("directory loans ended"),
+            );
             call.candidate.entities_valid = true;
         }
         if invocation.signature.needs_entities() {
@@ -418,7 +421,7 @@ impl Program {
             scene_entered: TickNumber(call.candidate.state.scene_entered),
             phase_time: call.candidate.state.phase_clock.time(self.rate),
         };
-        let entities = std::mem::take(&mut call.candidate.entities);
+        let entities = Arc::clone(&call.candidate.entities);
         let mut scratch = call.slot.scratch.lock().expect("rule scratch");
         scratch.reset();
         let run =
@@ -446,7 +449,7 @@ impl Program {
             name: invocation.name,
         };
         let result = catch_unwind(AssertUnwindSafe(|| invocation.call(&mut context, &parts)));
-        call.candidate.entities = entities;
+        scratch.release_directory();
         let result = (|| match result {
             Ok(Ok(output)) => {
                 if let Some(error) = call
@@ -533,7 +536,9 @@ impl Program {
                     );
                 }
                 candidate.state.tree = Arc::default();
-                candidate.entities.clear();
+                Arc::get_mut(&mut candidate.entities)
+                    .expect("directory loans ended")
+                    .clear();
                 candidate.entities_valid = true;
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;

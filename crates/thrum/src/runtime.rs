@@ -438,6 +438,10 @@ pub(crate) struct Requests {
     pub(crate) error: Option<crate::Error>,
 }
 
+// Rules borrow the same ordered directory. The candidate is its only owner
+// again before a barrier edits it, so the backing buffer stays reusable.
+pub(crate) type LiveDirectory = Arc<Vec<(Entity, Handle)>>;
+
 #[derive(Default)]
 pub(crate) struct Candidate {
     pub(crate) attempt: u64,
@@ -446,7 +450,7 @@ pub(crate) struct Candidate {
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
-    pub(crate) entities: Vec<(Entity, Handle)>,
+    pub(crate) entities: LiveDirectory,
     pub(crate) entities_valid: bool,
     pub(crate) hierarchy_rows: crate::rule::query::HierarchyRows,
     pub(crate) changed_entities: Vec<Entity>,
@@ -537,23 +541,23 @@ impl TickGame for Authority {
         candidate: &mut Candidate,
         tick: u64,
     ) -> Result {
-        if candidate.entities_valid {
+        if candidate.entities_valid
+            && (!candidate.retired_entities.is_empty() || !candidate.spawned_entities.is_empty())
+        {
+            let entities = Arc::get_mut(&mut candidate.entities).expect("directory loans ended");
             if !candidate.retired_entities.is_empty() {
                 candidate.hierarchy_rows.invalidate();
             }
             for entity in candidate.retired_entities.drain(..) {
-                if let Ok(index) = candidate
-                    .entities
-                    .binary_search_by_key(&entity, |row| row.0)
-                {
-                    candidate.entities.remove(index);
+                if let Ok(index) = entities.binary_search_by_key(&entity, |row| row.0) {
+                    entities.remove(index);
                 }
             }
             for &entity in &candidate.spawned_entities {
                 let handle = world
                     .handle(entity.stable())
                     .expect("new life in tentative world");
-                candidate.entities.push((entity, handle));
+                entities.push((entity, handle));
             }
         }
         candidate.retired_entities.clear();

@@ -18,6 +18,21 @@ impl Drop for LinkedGame {
 }
 
 pub(super) fn rustc(source: &str, link: bool) -> Output {
+    compile(source, if link { Compile::Run } else { Compile::Check })
+}
+
+pub(super) fn build_game(source: &str) -> Output {
+    compile(source, Compile::Build)
+}
+
+#[derive(Clone, Copy)]
+enum Compile {
+    Check,
+    Build,
+    Run,
+}
+
+fn compile(source: &str, mode: Compile) -> Output {
     let (sdk_directory, dependencies) = compiler_dependencies();
     let sdk = sdk_library(&sdk_directory, &dependencies);
     let directory = std::env::current_exe()
@@ -34,7 +49,7 @@ pub(super) fn rustc(source: &str, link: bool) -> Output {
     let binary = directory.0.join("game");
     let mut rustc = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
     rustc.args(["--edition=2024", "--crate-name", "linked_game"]);
-    if !link {
+    if matches!(mode, Compile::Check) {
         rustc.arg("--emit=metadata");
     }
     for dependency in dependencies {
@@ -60,7 +75,7 @@ pub(super) fn rustc(source: &str, link: bool) -> Output {
         .write_all(source.as_bytes())
         .expect("send fixture source");
     let output = child.wait_with_output().expect("collect compiler output");
-    if link {
+    if matches!(mode, Compile::Run) {
         assert!(
             output.status.success(),
             "{}",
@@ -80,4 +95,15 @@ fn defaults_variants_required_inputs_and_definition_children() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn family_parameters_share_the_live_directory_without_allocating() {
+    let output = rustc(include_str!("fixtures/family_directory.rs.in"), true);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    print!("{}", String::from_utf8_lossy(&output.stdout));
 }

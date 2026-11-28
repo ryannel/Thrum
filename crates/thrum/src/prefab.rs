@@ -1,7 +1,7 @@
 pub(crate) mod staging;
 
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     collections::{BTreeMap, BTreeSet},
     fmt,
     marker::PhantomData,
@@ -265,6 +265,7 @@ impl<N> Prefab<N> {
 /// use thrum::{Place, vec2};
 /// assert!(matches!(Place::from(vec2(2, 3)), Place::Two(_)));
 /// ```
+#[derive(Clone, Copy)]
 pub enum Place {
     /// A 2D point.
     /// ```
@@ -356,14 +357,17 @@ pub trait Bundle: Fields {}
 impl<T: Spawn + Fields> Bundle for T {}
 
 pub(crate) trait Fields: Send + Sync + 'static {
+    const TYPES: &'static [InputType];
     fn fields(&self, add: &mut dyn FnMut(&dyn Field));
     fn field_columns(add: &mut dyn FnMut(Column));
 }
 impl Fields for () {
+    const TYPES: &'static [InputType] = &[];
     fn fields(&self, _: &mut dyn FnMut(&dyn Field)) {}
     fn field_columns(_: &mut dyn FnMut(Column)) {}
 }
 impl<T: Component> Fields for T {
+    const TYPES: &'static [InputType] = &[InputType::of::<T>()];
     fn fields(&self, add: &mut dyn FnMut(&dyn Field)) {
         add(&Stored(*self));
     }
@@ -373,7 +377,10 @@ impl<T: Component> Fields for T {
 }
 macro_rules! fields {
     ($(($($ty:ident $index:tt),+)),+ $(,)?) => {$(
+        impl<$($ty: Component),+> NonEmptyFields for ($($ty,)+) {}
+        impl<N: NonEmptyFields, $($ty: Component),+> Supplies<N, ($($ty,)+)> for Required<N, ($($ty,)+)> {}
         impl<$($ty: Component),+> Fields for ($($ty,)+) {
+            const TYPES: &'static [InputType] = &[$(InputType::of::<$ty>()),+];
             fn fields(&self, add: &mut dyn FnMut(&dyn Field)) {
                 $(self.$index.fields(add);)+
             }
@@ -385,31 +392,46 @@ macro_rules! fields {
 }
 fields!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2, D 3, E 4), (A 0, B 1, C 2, D 3, E 4, F 5));
 
+pub(crate) struct InputType {
+    schema: u128,
+    id: TypeId,
+}
+
+impl InputType {
+    const fn of<T: Component>() -> Self {
+        Self {
+            schema: T::SCHEMA_ID,
+            id: TypeId::of::<T>(),
+        }
+    }
+}
+
 pub(crate) struct Required<N, I>(PhantomData<(N, I)>);
 
 #[diagnostic::on_unimplemented(
     message = "T0110: prefab spawn is missing required components `{N}`",
     label = "this prefab spawn does not supply its required components",
-    note = "Call Prefab::with, or .with on the placed spawn, with its required component or tuple before spawning."
+    note = "Call Prefab::with, or .with on the placed spawn, with the required components before spawning."
 )]
 pub(crate) trait Supplies<N, I> {}
-impl<I: Fields> Supplies<(), I> for Required<(), I> {}
+impl<I> Supplies<(), I> for Required<(), I> {}
 impl<T: Component> Supplies<T, T> for Required<T, T> {}
-macro_rules! needs {
-    ($(($($ty:ident),+)),+ $(,)?) => {$(
-        impl<$($ty: Component),+> Supplies<($($ty,)+), ($($ty,)+)> for Required<($($ty,)+), ($($ty,)+)> {}
-    )+};
-}
-needs!(
-    (A),
-    (A, B),
-    (A, B, C),
-    (A, B, C, D),
-    (A, B, C, D, E),
-    (A, B, C, D, E, F)
-);
+impl<N: NonEmptyFields> Supplies<N, MultipleInputs> for Required<N, MultipleInputs> {}
+impl<T: Component> NonEmptyFields for T {}
 
-/// Keeps the type of the required input as a spawn builder adds other values.
+pub(crate) trait NonEmptyFields: Fields {}
+
+/// Records when a spawn has inputs from more than one call.
+#[doc(hidden)]
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Component)] struct Health(u32);
+/// #[derive(Component)] struct Tint(u32);
+/// let _: Option<<Health as thrum::__derive::SpawnInput<Tint>>::Input> = None;
+/// ```
+pub struct MultipleInputs;
+
+/// Tracks the input shape as a spawn adds values.
 #[doc(hidden)]
 /// ```
 /// use thrum::prelude::*;
@@ -417,7 +439,7 @@ needs!(
 /// let _: Option<<() as thrum::__derive::SpawnInput<Health>>::Input> = Some(Health(3));
 /// ```
 pub trait SpawnInput<B> {
-    /// The bundle presented to the required-input check.
+    /// The input shape presented to the required-input check.
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Component)] struct Health(u32);
@@ -429,26 +451,55 @@ pub trait SpawnInput<B> {
 impl<B> SpawnInput<B> for () {
     type Input = B;
 }
-
-impl<I: Component, B> SpawnInput<B> for I {
+impl<I: NonEmptyFields> SpawnInput<()> for I {
     type Input = I;
 }
-
-macro_rules! keep_input {
-    ($(($($ty:ident),+)),+ $(,)?) => {$(
-        impl<$($ty: Component),+, B> SpawnInput<B> for ($($ty,)+) {
-            type Input = Self;
-        }
-    )+};
+impl<I: NonEmptyFields, B: NonEmptyFields> SpawnInput<B> for I {
+    type Input = MultipleInputs;
 }
-keep_input!(
-    (T0),
-    (T0, T1),
-    (T0, T1, T2),
-    (T0, T1, T2, T3),
-    (T0, T1, T2, T3, T4),
-    (T0, T1, T2, T3, T4, T5)
-);
+impl<B> SpawnInput<B> for MultipleInputs {
+    type Input = Self;
+}
+
+// A borrow of constants describes every component carried by an input chain.
+// Values in the same column may be supplied repeatedly, and the last edit wins.
+pub(crate) struct InputTypes {
+    earlier: Option<&'static Self>,
+    fields: &'static [InputType],
+}
+
+impl InputTypes {
+    const fn includes_schema(&self, schema: u128) -> bool {
+        let mut chain = Some(self);
+        while let Some(input) = chain {
+            let mut index = 0;
+            while index < input.fields.len() {
+                if input.fields[index].schema == schema {
+                    return true;
+                }
+                index += 1;
+            }
+            chain = input.earlier;
+        }
+        false
+    }
+
+    fn includes_type(&self, id: TypeId) -> bool {
+        std::iter::successors(Some(self), |input| input.earlier)
+            .any(|input| input.fields.iter().any(|field| field.id == id))
+    }
+
+    const fn require(&self, required: &[InputType]) {
+        let mut index = 0;
+        while index < required.len() {
+            assert!(
+                self.includes_schema(required[index].schema),
+                "T0110: prefab spawn is missing required components. Call Prefab::with or .with on the placed spawn with the required components before spawning."
+            );
+            index += 1;
+        }
+    }
+}
 
 type ApplyTweak = dyn Fn(&mut dyn Any) + Send + Sync;
 
@@ -551,7 +602,7 @@ impl Pose {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct PlacementEdits {
-    point: Option<Pose>,
+    point: Option<Place>,
     three: Option<bool>,
     turn: Option<Angle>,
     scale: Option<Num>,
@@ -564,7 +615,16 @@ impl PlacementEdits {
         three: impl FnOnce() -> Option<Transform3d>,
     ) -> Option<Pose> {
         let mut pose = if let Some(point) = self.point {
-            point
+            match point {
+                Place::Two(position) => Pose::Two(Transform2d {
+                    position,
+                    ..two().unwrap_or(Transform2d::ORIGIN)
+                }),
+                Place::Three(position) => Pose::Three(Transform3d {
+                    position,
+                    ..three().unwrap_or(Transform3d::ORIGIN)
+                }),
+            }
         } else {
             if self.turn.is_none() && self.scale.is_none() {
                 return None;
@@ -601,13 +661,6 @@ pub(crate) struct SpawnSpec {
     pub(crate) disabled: bool,
 }
 
-impl SpawnSpec {
-    pub(crate) fn placement(&self) -> Option<Pose> {
-        self.pending.point?;
-        self.pending.resolve(|| None, || None)
-    }
-}
-
 /// A spawn made from a prefab, with the components supplied by its caller.
 #[must_use]
 /// ```
@@ -632,27 +685,15 @@ impl<N, I, A: SpawnEdits, P> PrefabSpawn<N, I, A, P> {
         self.at_point(crate::vec2(x, y))
     }
 
-    /// Set the spawn's point, in the point's dimensionality.
+    /// Set the spawn's point, keeping the other fields of its transform in that dimension.
     /// ```
     /// use thrum::prelude::*;
     /// fn set_place(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.at_point(vec3(2, 0, 3)) }
     /// ```
     pub fn at_point(mut self, point: impl Into<Place>) -> Self {
-        let point = match point.into() {
-            Place::Two(position) => Pose::Two(Transform2d {
-                position,
-                ..Transform2d::ORIGIN
-            }),
-            Place::Three(position) => Pose::Three(Transform3d {
-                position,
-                ..Transform3d::ORIGIN
-            }),
-        };
-        self.spec.pending = PlacementEdits {
-            point: Some(point),
-            three: Some(matches!(point, Pose::Three(_))),
-            ..PlacementEdits::default()
-        };
+        let point = point.into();
+        self.spec.pending.point = Some(point);
+        self.spec.pending.three = Some(matches!(point, Place::Three(_)));
         self
     }
 
@@ -689,8 +730,7 @@ impl<N, I, A: SpawnEdits, P> PrefabSpawn<N, I, A, P> {
 
     /// Add or replace a component on this spawn.
     ///
-    /// After starting with placement, supply the required component or tuple
-    /// in the first `.with(...)`. Later calls can add or replace components.
+    /// The spawn can supply its required components across calls to `.with(...)`.
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Component)] struct Health(u32);
@@ -772,12 +812,12 @@ impl<N, I, A: SpawnEdits, P> PrefabSpawn<N, I, A, P> {
     }
 }
 
-impl<N: 'static, I: Fields, A: SpawnEdits, P: 'static> Spawn for PrefabSpawn<N, I, A, P> where
+impl<N: Fields, I: Fields, A: SpawnEdits, P: 'static> Spawn for PrefabSpawn<N, I, A, P> where
     Required<N, P>: Supplies<N, P>
 {
 }
 
-impl<N: 'static, I: Fields, A: SpawnEdits, P: 'static> SpawnValue for PrefabSpawn<N, I, A, P> {
+impl<N: Fields, I: Fields, A: SpawnEdits, P: 'static> SpawnValue for PrefabSpawn<N, I, A, P> {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
@@ -795,11 +835,29 @@ impl<N: 'static, I: Fields, A: SpawnEdits, P: 'static> SpawnValue for PrefabSpaw
     }
 
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
-        self.additions.patch(builder)?;
-        if self.spec.pending.point.is_none() {
-            builder.place(self.spec.pending)?;
+        // No input and mismatched single components fail the trait check.
+        // For tuples and chains, the build checks the accumulated inputs.
+        let inputs = const {
+            let inputs = InputTypes {
+                earlier: Some(A::INPUTS),
+                fields: I::TYPES,
+            };
+            inputs.require(N::TYPES);
+            inputs
+        };
+        // Schema fingerprints are the portable compile-time identities. Also
+        // compare Rust identities so distinct local types cannot supply each
+        // other even if their derived schema declarations coincide.
+        if N::TYPES.iter().any(|field| !inputs.includes_type(field.id)) {
+            return Err(Error::refused(
+                "T0110",
+                self.spec.declaration.name,
+                format!("missing required components {}", std::any::type_name::<N>()),
+                "Call Prefab::with or .with on the placed spawn with the required components before spawning.",
+            ));
         }
-        Ok(())
+        self.additions.patch(builder)?;
+        builder.place(self.spec.pending)
     }
 
     fn children(&self, add: &mut dyn FnMut(&dyn SpawnValue) -> Result) -> Result {
@@ -833,6 +891,11 @@ pub trait SpawnEdits: Decorations {}
 impl<T: Decorations> SpawnEdits for T {}
 
 pub(crate) trait Decorations: Send + Sync + 'static {
+    const INPUTS: &'static InputTypes = &InputTypes {
+        earlier: None,
+        fields: &[],
+    };
+
     fn patch(&self, _: &mut dyn SpawnPatches) -> Result {
         Ok(())
     }
@@ -851,6 +914,11 @@ struct Tweak<T, F> {
 struct OwnChild<S>(S);
 
 impl<P: Decorations, E: Decorations> Decorations for Then<P, E> {
+    const INPUTS: &'static InputTypes = &InputTypes {
+        earlier: Some(P::INPUTS),
+        fields: E::INPUTS.fields,
+    };
+
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
         self.0.patch(builder)?;
         builder.place(self.1)?;
@@ -864,6 +932,11 @@ impl<P: Decorations, E: Decorations> Decorations for Then<P, E> {
 }
 
 impl<T: Fields> Decorations for Set<T> {
+    const INPUTS: &'static InputTypes = &InputTypes {
+        earlier: None,
+        fields: T::TYPES,
+    };
+
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
         let mut result = Ok(());
         self.0.fields(&mut |field| {
@@ -1171,11 +1244,6 @@ impl Prepared {
     fn apply(&mut self, spawn: &dyn SpawnValue, spec: &SpawnSpec) -> Result {
         spawn.fields(&mut |field| self.set(field.copy_field().into()));
         spawn.patch(self)?;
-        match spec.placement() {
-            Some(Pose::Two(value)) => self.set(Arc::new(Stored(value))),
-            Some(Pose::Three(value)) => self.set(Arc::new(Stored(value))),
-            None => {}
-        }
         self.disabled = spec.disabled;
         Ok(())
     }

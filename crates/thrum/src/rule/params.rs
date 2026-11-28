@@ -1,11 +1,11 @@
 use std::any::{TypeId, type_name};
 
-use thrum_core::{
-    Handle,
-    sim::{Executor, WorldRead, WorldTxn},
-};
+use thrum_core::sim::{Executor, WorldRead, WorldTxn};
 
-use crate::{Data, Entity, Error, Event, Num, Result, Tick, runtime::Candidate};
+use crate::{
+    Data, Entity, Error, Event, Num, Result, Tick,
+    runtime::{Candidate, LiveDirectory},
+};
 
 use super::access::{Bindings, Exclusive, Kind, Loans, Parameter, Signature};
 
@@ -63,7 +63,7 @@ pub struct ReadContext<'a> {
     pub(crate) world: Option<&'a WorldRead<'a>>,
     pub(crate) loans: Option<&'a Loans>,
     pub(crate) bindings: &'a Bindings,
-    pub(crate) entities: &'a [(Entity, Handle)],
+    pub(crate) entities: &'a LiveDirectory,
     pub(crate) executor: Executor,
     pub(crate) candidate: &'a Candidate,
     pub(crate) tick: Tick,

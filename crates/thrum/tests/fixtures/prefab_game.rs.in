@@ -6,6 +6,9 @@ prefabs! {
     const GEM: Prefab = "gem";
     const SHOT: Prefab<(Shot, Velocity)> = "shot";
     const CELL: Prefab<Shot> = "cell";
+    const CHARGED: Prefab<Shot> = "charged";
+    const LARGE_CELL: Prefab<Shot> = "large cell";
+    const RELIC: Prefab = "relic";
 }
 
 const EYE: Part = Part::new("eye");
@@ -50,6 +53,13 @@ fn prefabs(game: Game) -> Game {
     .prefab(GEM, (Gem,))
     .prefab(SHOT, ())
     .prefab(CELL, ())
+    .prefab(LARGE_CELL, CHARGED.variant().tweak(|pose: &mut Transform2d| pose.scale = Num::from(3)))
+    .prefab(
+        CHARGED,
+        PrefabDef::new((Health(1), Transform2d::at(1, 2).turned(Angle::degrees(90))))
+            .child(RELIC.at_point(vec3(2, 0, 4))),
+    )
+    .prefab(RELIC, (Transform3d::at(1, 2, 3).turned_y(Angle::degrees(90)).scaled(2),))
 }
 
 fn populate(mut entities: Entities, mut actors: ResMut<Actors>) {
@@ -126,6 +136,7 @@ fn main() -> Result {
     assert_eq!(game.get::<Transform3d>(tweaked)?, Transform3d::at(2, 3, 4).scaled(2));
     assert_eq!(game.get::<Transform2d>(placed_last)?, Transform2d::at(5, 6));
     ordered_spawn_edits()?;
+    point_placement_and_required_inputs()?;
     allocations()?;
     flat_transform_writes()?;
     reuse_a_cancelled_birth()?;
@@ -155,6 +166,43 @@ fn ordered_spawn_edits() -> Result {
     let shot = game.spawn(SHOT.at(1, 2).with((Shot(6), Velocity(vec2(5, 0)))))?;
     assert_eq!(game.get::<Shot>(shot)?, Shot(6));
     assert_eq!(game.get::<Velocity>(shot)?, Velocity(vec2(5, 0)));
+    Ok(())
+}
+
+fn point_placement_and_required_inputs() -> Result {
+    let mut game = prefabs(
+        Game::new("point placement and required inputs").component::<Health>().scene(|_: &mut Scene| {}),
+    ).test()?;
+    let turn = Angle::degrees(90);
+    let placed = game.spawn(LARGE_CELL.at(4, 5).with(Health(7)).with(Shot(42)))?;
+    let unmoved = game.spawn(LARGE_CELL.with(Shot(42)).with(Health(7)))?;
+    for entity in [placed, unmoved] {
+        assert_eq!(game.get::<Shot>(entity)?, Shot(42));
+        assert_eq!(game.get::<Health>(entity)?, Health(7));
+    }
+    assert_eq!(game.get::<Transform2d>(placed)?, Transform2d::at(4, 5).turned(turn).scaled(3));
+    assert_eq!(game.get::<Transform2d>(unmoved)?, Transform2d::at(1, 2).turned(turn).scaled(3));
+    let child = game.run(move |tree: Family| tree.children(placed).next().unwrap())?;
+    assert_eq!(game.get::<Transform3d>(child)?, Transform3d::at(2, 0, 4).turned_y(turn).scaled(2));
+
+    let placed = game.spawn(RELIC.at_point(vec3(4, 5, 6)))?;
+    let unmoved = game.spawn(RELIC.with(()))?;
+    assert_eq!(game.get::<Transform3d>(placed)?, Transform3d::at(4, 5, 6).turned_y(turn).scaled(2));
+    assert_eq!(game.get::<Transform3d>(unmoved)?, Transform3d::at(1, 2, 3).turned_y(turn).scaled(2));
+
+    let ordered = game.spawn(
+        SHOT.at(0, 0).with(Health(7)).with(Velocity(vec2(4, 5))).with(Shot(3)).with(Shot(6)),
+    )?;
+    assert_eq!(game.get::<Shot>(ordered)?, Shot(6));
+    assert_eq!(game.get::<Velocity>(ordered)?, Velocity(vec2(4, 5)));
+    assert_eq!(game.get::<Health>(ordered)?, Health(7));
+    let bundled = game.spawn(SHOT.at(0, 0).with((Velocity(vec2(5, 6)), Health(8), Shot(7))))?;
+    assert_eq!(game.get::<Shot>(bundled)?, Shot(7));
+    assert_eq!(game.get::<Velocity>(bundled)?, Velocity(vec2(5, 6)));
+    assert_eq!(game.get::<Health>(bundled)?, Health(8));
+
+    let overridden = game.spawn(GEM.with(Transform2d::at(7, 8).scaled(2)).turned(turn).at(5, 6))?;
+    assert_eq!(game.get::<Transform2d>(overridden)?, Transform2d::at(5, 6).turned(turn).scaled(2));
     Ok(())
 }
 
