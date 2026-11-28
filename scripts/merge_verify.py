@@ -292,28 +292,39 @@ def reset(checkout, reason):
         shutil.rmtree(path)
 
 
+def linked_binary(path):
+    return (not path.is_symlink() and not path.suffix
+            and path.is_file() and path.stat().st_mode & 0o111)
+
+
+def test_outputs(debug):
+    """Find linked test units without evicting their library or build script inputs."""
+    build = debug / "build"
+    deps = debug / "deps"
+    for directory in (build, deps):
+        real_directory(directory)
+    # Cargo 1.100 stores each unit's fingerprint and its complete outputs
+    # together. Deleting a test-only unit triggers a fresh build of that test.
+    for fingerprint in build.glob("*/*/fingerprint/test-*.json"):
+        unit = fingerprint.parents[1]
+        if unit.resolve() == unit and any(linked_binary(path) for path in (unit / "out").glob("*")):
+            yield unit
+    # Older stable Cargo stores linked executables in one dependencies directory.
+    yield from (path for path in deps.glob("*") if linked_binary(path))
+
+
 def trim(checkout, retained):
     """Reclaim optional outputs before the common host build, under the lease."""
     target = checkout / "target"
     debug = target / "debug"
-    deps = debug / "deps"
     controls = [path for path in build_directories(checkout) if path != target]
     # Incremental is off for verification. The merge check has no example runs.
     # Keep the host/Wasm lints and standalone 2D build products when those
     # expendable outputs suffice.
     real_directory(debug)
-    real_directory(deps)
-    groups = [debug / "incremental", debug / "examples", *controls]
-    # Cargo checks that each executable declared by its fingerprint exists.
-    # Preserve link inputs (including dylibs) and remove old executables
-    # together with their debug bundles if the other groups did not suffice.
-    binaries = sorted(
-        (path for path in deps.glob("*") if not path.is_symlink()
-         and not path.suffix and path.is_file() and path.stat().st_mode & 0o111),
-        key=lambda path: (path.stat().st_mtime_ns, path.name),
-    )
-    groups.extend(binaries)
-    groups.extend([target / "wasm32-unknown-unknown", target])
+    tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
+    groups = [debug / "incremental", debug / "examples", *tests,
+              target / "wasm32-unknown-unknown", *controls, target]
     for path in groups:
         if retained <= CAP:
             break

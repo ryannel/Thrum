@@ -69,8 +69,11 @@ if test -n "${FIXTURE_PRODUCTS-}"; then
     cat input > target/debug/deps/libcommon.rlib
   fi
   if test "$FIXTURE_PRODUCTS" = full; then
-    mkdir -p target/debug/incremental
-    dd if=/dev/zero of=target/debug/incremental/oversized bs=1024 count=2048 2>/dev/null
+    unit=target/debug/build/common/0123456789abcdef
+    mkdir -p "$unit/fingerprint" "$unit/out"
+    touch "$unit/fingerprint/test-integration-test-it.json"
+    dd if=/dev/zero of="$unit/out/it-0123456789abcdef" bs=1024 count=2048 2>/dev/null
+    chmod +x "$unit/out/it-0123456789abcdef"
   fi
 fi
 if test -n "${FIXTURE_READY-}"; then
@@ -133,7 +136,7 @@ fi
         self.assert_check(self.run_check(FIXTURE_CAP=str(cap), FIXTURE_PRODUCTS="full"),
                           0, "cold", "trimmed built=")
         self.assertLessEqual(verify.retained_bytes(self.checkout), cap)
-        self.assertFalse((self.target / "debug/incremental/oversized").exists())
+        self.assertFalse((self.target / "debug/build/common/0123456789abcdef").exists())
         common = self.target / "debug/deps/libcommon.rlib"
         self.assertEqual("pass\n", common.read_text())
 
