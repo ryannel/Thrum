@@ -85,7 +85,8 @@ class ExternalRules(unittest.TestCase):
             code = "T0207" if route == "pointer" else "T0208"
             next_step = "Register the function by name" if route == "pointer" else "Define the function in"
             module = "crate::rules" if inside == "rules::score" else "combat"
-            expected = [code, "rule" if route == "pointer" else route, name, next_step, module]
+            function = name if route == "pointer" else f"external_game::{name}"
+            expected = [code, "rule" if route == "pointer" else route, function, next_step, module]
             checks.append("""
     {
         let error = match Game::new("Checked")DECLARATION.scene(|scene: &mut Scene| {
