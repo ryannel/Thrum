@@ -321,7 +321,7 @@ origin/sphere-away/ray ray miss
 origin/sphere-beside/ray ray miss
 origin/sphere-still-in/ray ray hit 00000000 3f000000 00000000 00000000 3f800000 00000000 00000000 3f000000
 origin/sphere-still-out/ray ray miss
-origin/capsule-hit/ray ray hit 3f000000 3f800000 00000000 00000000 3f800000 80000000 80000000 00000000
+origin/capsule-hit/ray ray hit 3f000000 3f800000 00000000 00000000 3f800000 00000000 00000000 00000000
 origin/capsule-inside/ray ray hit 00000000 3f000000 00000000 00000000 3f800000 00000000 00000000 3f000000
 origin/capsule-short/ray ray miss
 origin/capsule-away/ray ray miss
@@ -357,19 +357,34 @@ origin/wide-point-capsule-entry/ray ray hit 3f7ff805 3b000000 3b000000 46c00008 
 origin/wide-point-cuboid-entry/ray ray hit 3f7ff805 3b000000 3b000000 46c00008 be0f6381 be0f6381 bf7aee21 00000000
 origin/sphere-shallow-endpoint-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
 origin/capsule-shallow-endpoint-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
-origin/capsule-side-shallow-endpoint-before/ray ray hit 3f7fc002 bcfff800 00000000 00000000 bbdc59cc bf7feda3 bcb9eba1 00000000
+origin/capsule-side-shallow-endpoint-before/ray ray hit 3f7fc000 bd000000 00000000 00000000 bbdc59cf bf7feda3 bcb9ebc6 00000000
 origin/sphere-shallow-endpoint-flush/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
 origin/capsule-shallow-endpoint-flush/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
-origin/capsule-side-shallow-endpoint-flush/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9eba1 00000000
+origin/capsule-side-shallow-endpoint-flush/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59cf bf7feda3 bcb9ebc6 00000000
 origin/sphere-shallow-endpoint-inside-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
 origin/capsule-shallow-endpoint-inside-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
-origin/capsule-side-shallow-endpoint-inside-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59cd bf7feda3 bcb9eba1 00000000
+origin/capsule-side-shallow-endpoint-inside-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59cf bf7feda3 bcb9ebc6 00000000
 origin/sphere-shallow-endpoint-at-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
 origin/capsule-shallow-endpoint-at-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9ebc6 00000000
-origin/capsule-side-shallow-endpoint-at-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59ce bf7feda3 bcb9eba1 00000000
+origin/capsule-side-shallow-endpoint-at-allowance/ray ray hit 3f800000 00000000 00000000 00000000 bbdc59cf bf7feda3 bcb9ebc6 00000000
 origin/sphere-shallow-endpoint-outside-allowance/ray ray miss
 origin/capsule-shallow-endpoint-outside-allowance/ray ray miss
 origin/capsule-side-shallow-endpoint-outside-allowance/ray ray miss
+origin/long-tilted-capsule-entry/ray ray hit 3f000000 40800000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/long-tilted-capsule-nearer-wall/ray ray hit 3effd44f 40000000 c0b55600 00000000 bf800000 00000000 00000000 00000000
+origin/tilted-capsule-endpoint-ab-short/ray ray miss
+origin/tilted-capsule-endpoint-ab-entered/ray ray hit 3f7ffeb8 40800140 c03ffc80 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ab-flush/ray ray hit 3f800000 40800000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ab-within/ray ray hit 3f800000 40804000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ab-limit/ray ray hit 3f800000 40808000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ab-beyond/ray ray miss
+origin/tilted-capsule-endpoint-ba-short/ray ray miss
+origin/tilted-capsule-endpoint-ba-entered/ray ray hit 3f7ffeb8 40800140 c03ffc80 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ba-flush/ray ray hit 3f800000 40800000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ba-within/ray ray hit 3f800000 40804000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ba-limit/ray ray hit 3f800000 40808000 c0400000 00000000 3f4ccccd bf19999a 00000000 00000000
+origin/tilted-capsule-endpoint-ba-beyond/ray ray miss
+origin/small-capsule-long-ray-normal/ray ray hit 3f300001 3c480000 3c700000 00000000 3f19999a 3f4ccccd 00000000 00000000
 origin/triangle-rounded-edge-on-0-0/ray ray miss
 origin/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
 origin/triangle-rounded-edge-on-0-1/ray ray miss
@@ -476,20 +491,20 @@ origin/sphere-endpoint-short/ray ray miss
 origin/sphere-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 3f800000 40800000 bf7ffdcc 3b027651 3c027651 00000000
 origin/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 3f800000 40800000 bf800000 35808000 36808000 00000000
 origin/sphere-endpoint-continued/ray ray hit 3f000001 3f800001 3f800001 40800001 bf800000 33e00000 34e00000 00000000
-origin/capsule-side-endpoint-contact/ray ray hit 3f800000 3f800000 40800000 00000000 bf800000 00000000 00000000 00000000
+origin/capsule-side-endpoint-contact/ray ray hit 3f800000 3f800000 40800000 00000000 bf800000 b2800000 00000000 00000000
 origin/capsule-side-endpoint-short/ray ray miss
-origin/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 40800000 00000000 bf7ffdee 3c0252e8 00000000 00000000
-origin/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 40800000 00000000 bf800000 367479d6 00000000 00000000
-origin/capsule-side-endpoint-continued/ray ray hit 3f000001 3f800001 40800001 00000000 bf800000 35000001 00000000 00000000
+origin/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 40800000 00000000 bf7ffdee 3c0253e1 00000000 00000000
+origin/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 40800000 00000000 bf800000 367f0002 00000000 00000000
+origin/capsule-side-endpoint-continued/ray ray hit 3f000000 3f800000 40800000 00000000 bf800000 b2800000 00000000 00000000
 origin/capsule-cap-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 3f800000 00000000 00000000 bf800000 00000000
 origin/capsule-cap-endpoint-short/ray ray miss
 origin/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7f8000 3b008100 3b008100 bf7fffc0 00000000
-origin/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7ffff0 35700000 35700000 bf800000 00000000
+origin/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7ffff0 35800001 35800001 bf800000 00000000
 origin/capsule-cap-endpoint-continued/ray ray hit 3effffff 3f7fffff 3f7fffff 3f7fffff b3000000 b3000000 bf800000 00000000
 origin/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 c0c00000 00000000 00000000 3f800000 00000000
 origin/turned-capsule-side-endpoint-short/ray ray miss
-origin/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f800000 3f800000 c0bff000 b2979555 b2979555 3f800000 00000000
-origin/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 c0bffffe 27aaaaaa 27aaaaaa 3f800000 00000000
+origin/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f800000 3f800000 c0bff000 00000000 00000000 3f800000 00000000
+origin/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 c0bffffe 00000000 00000000 3f800000 00000000
 origin/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 3f800000 3f800000 c0c00000 00000000 00000000 3f800000 00000000
 origin/cuboid-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 3f800000 bf800000 00000000 00000000 00000000
 origin/cuboid-endpoint-short/ray ray miss
@@ -1500,7 +1515,7 @@ ppp/sphere-away/ray ray miss
 ppp/sphere-beside/ray ray miss
 ppp/sphere-still-in/ray ray hit 00000000 46ffa100 46ffa000 46ffa000 3f800000 00000000 00000000 3f000000
 ppp/sphere-still-out/ray ray miss
-ppp/capsule-hit/ray ray hit 3f000000 46ffa200 46ffa000 46ffa000 3f800000 80000000 80000000 00000000
+ppp/capsule-hit/ray ray hit 3f000000 46ffa200 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 ppp/capsule-inside/ray ray hit 00000000 46ffa100 46ffa000 46ffa000 3f800000 00000000 00000000 3f000000
 ppp/capsule-short/ray ray miss
 ppp/capsule-away/ray ray miss
@@ -1637,20 +1652,20 @@ ppp/sphere-endpoint-short/ray ray miss
 ppp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 46ffa800 bf7ffdcc 3b027651 3c027651 00000000
 ppp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa800 bf800000 35808000 36808000 00000000
 ppp/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa200 46ffa800 bf800000 33e00000 34e00000 00000000
-ppp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 00000000 00000000 00000000
+ppp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 b2800000 00000000 00000000
 ppp/capsule-side-endpoint-short/ray ray miss
-ppp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 46ffa000 bf7ffdee 3c0252e8 00000000 00000000
-ppp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 367479d6 00000000 00000000
-ppp/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa800 46ffa000 bf800000 35000001 00000000 00000000
+ppp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 46ffa000 bf7ffdee 3c0253e1 00000000 00000000
+ppp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 367f0002 00000000 00000000
+ppp/capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 46ffa800 46ffa000 bf800000 b2800000 00000000 00000000
 ppp/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 00000000 00000000 bf800000 00000000
 ppp/capsule-cap-endpoint-short/ray ray miss
 ppp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa1ff 3b008100 3b008100 bf7fffc0 00000000
-ppp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 35700000 35700000 bf800000 00000000
+ppp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 35800001 35800001 bf800000 00000000
 ppp/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 46ffa200 46ffa200 b3000000 b3000000 bf800000 00000000
 ppp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 ppp/turned-capsule-side-endpoint-short/ray ray miss
-ppp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ff9401 b2979555 b2979555 3f800000 00000000
-ppp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ff9400 27aaaaaa 27aaaaaa 3f800000 00000000
+ppp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ff9401 00000000 00000000 3f800000 00000000
+ppp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 ppp/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 ppp/cuboid-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 bf800000 00000000 00000000 00000000
 ppp/cuboid-endpoint-short/ray ray miss
@@ -2661,7 +2676,7 @@ ppn/sphere-away/ray ray miss
 ppn/sphere-beside/ray ray miss
 ppn/sphere-still-in/ray ray hit 00000000 46ffa100 46ffa000 c6ffa000 3f800000 00000000 00000000 3f000000
 ppn/sphere-still-out/ray ray miss
-ppn/capsule-hit/ray ray hit 3f000000 46ffa200 46ffa000 c6ffa000 3f800000 80000000 00000000 00000000
+ppn/capsule-hit/ray ray hit 3f000000 46ffa200 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 ppn/capsule-inside/ray ray hit 00000000 46ffa100 46ffa000 c6ffa000 3f800000 00000000 00000000 3f000000
 ppn/capsule-short/ray ray miss
 ppn/capsule-away/ray ray miss
@@ -2798,20 +2813,20 @@ ppn/sphere-endpoint-short/ray ray miss
 ppn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 c6ffa800 bf7ffdcc 3b027651 bc027651 00000000
 ppn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa800 bf800000 35808000 b6808000 00000000
 ppn/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa200 c6ffa800 bf800000 33e00000 b4e00000 00000000
-ppn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 b2800000 00000000 00000000
 ppn/capsule-side-endpoint-short/ray ray miss
-ppn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 c6ffa000 bf7ffdee 3c0252e8 80000000 00000000
-ppn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 367479d6 80000000 00000000
-ppn/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa800 c6ffa000 bf800000 35000001 80000000 00000000
+ppn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 c6ffa000 bf7ffdee 3c0253e1 00000000 00000000
+ppn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 367f0002 00000000 00000000
+ppn/capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 46ffa800 c6ffa000 bf800000 b2800000 00000000 00000000
 ppn/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 ppn/capsule-cap-endpoint-short/ray ray miss
 ppn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa1ff 3b008100 3b008100 3f7fffc0 00000000
-ppn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 35700000 35700000 3f800000 00000000
+ppn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 35800001 35800001 3f800000 00000000
 ppn/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 46ffa200 c6ffa200 b3000000 b3000000 3f800000 00000000
 ppn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 ppn/turned-capsule-side-endpoint-short/ray ray miss
-ppn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9401 b2979555 b2979555 bf800000 00000000
-ppn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9400 27aaaaaa 27aaaaaa bf800000 00000000
+ppn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9401 00000000 00000000 bf800000 00000000
+ppn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 ppn/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 ppn/cuboid-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 bf800000 00000000 00000000 00000000
 ppn/cuboid-endpoint-short/ray ray miss
@@ -2828,19 +2843,19 @@ ppn/sphere-graze-optional/ray ray hit 3f000001 46ffa000 46ffa000 c6ffa000 be9249
 ppn/sphere-graze-entry/ray ray hit 3e6d0312 46ff998e 46ffa44c c6ffa000 bf271eda bdda0621 3f400001 00000000
 ppn/sphere-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-32-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-32-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-32-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-32-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-32-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-32-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-32-miss/ray ray miss
 ppn/cuboid-finite-32-miss/ray ray miss
@@ -2848,19 +2863,19 @@ ppn/capsule-finite-32-miss/ray ray miss
 ppn/triangle-finite-32-miss/ray ray miss
 ppn/sphere-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-16384-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-16384-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-16384-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-16384-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/cuboid-finite-16384-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-ppn/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 80000000 00000000
+ppn/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-finite-16384-limit/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/sphere-finite-16384-miss/ray ray miss
 ppn/cuboid-finite-16384-miss/ray ray miss
@@ -3822,7 +3837,7 @@ pnp/sphere-away/ray ray miss
 pnp/sphere-beside/ray ray miss
 pnp/sphere-still-in/ray ray hit 00000000 46ffa100 c6ffa000 46ffa000 3f800000 00000000 00000000 3f000000
 pnp/sphere-still-out/ray ray miss
-pnp/capsule-hit/ray ray hit 3f000000 46ffa200 c6ffa000 46ffa000 3f800000 00000000 80000000 00000000
+pnp/capsule-hit/ray ray hit 3f000000 46ffa200 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 pnp/capsule-inside/ray ray hit 00000000 46ffa100 c6ffa000 46ffa000 3f800000 00000000 00000000 3f000000
 pnp/capsule-short/ray ray miss
 pnp/capsule-away/ray ray miss
@@ -3959,20 +3974,20 @@ pnp/sphere-endpoint-short/ray ray miss
 pnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 46ffa800 bf7ffdcc bb027651 3c027651 00000000
 pnp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa800 bf800000 b5808000 36808000 00000000
 pnp/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa200 46ffa800 bf800000 b3e00000 34e00000 00000000
-pnp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 00000000 00000000 00000000
+pnp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 32800000 00000000 00000000
 pnp/capsule-side-endpoint-short/ray ray miss
-pnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 46ffa000 bf7ffdee bc0252e8 00000000 00000000
-pnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 b67479d6 00000000 00000000
-pnp/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa800 46ffa000 bf800000 b5000001 00000000 00000000
+pnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 46ffa000 bf7ffdee bc0253e1 00000000 00000000
+pnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 b67f0002 00000000 00000000
+pnp/capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 c6ffa800 46ffa000 bf800000 32800000 00000000 00000000
 pnp/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 00000000 00000000 bf800000 00000000
 pnp/capsule-cap-endpoint-short/ray ray miss
 pnp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa1ff 3b008100 bb008100 bf7fffc0 00000000
-pnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 35700000 b5700000 bf800000 00000000
+pnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 35800001 b5800001 bf800000 00000000
 pnp/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 c6ffa200 46ffa200 b3000000 33000000 bf800000 00000000
 pnp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 pnp/turned-capsule-side-endpoint-short/ray ray miss
-pnp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9401 b2979555 32979555 3f800000 00000000
-pnp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9400 27aaaaaa a7aaaaaa 3f800000 00000000
+pnp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9401 00000000 00000000 3f800000 00000000
+pnp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 pnp/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 pnp/cuboid-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 bf800000 00000000 00000000 00000000
 pnp/cuboid-endpoint-short/ray ray miss
@@ -3989,19 +4004,19 @@ pnp/sphere-graze-optional/ray ray hit 3f000001 46ffa000 c6ffa000 46ffa000 be9249
 pnp/sphere-graze-entry/ray ray hit 3e6d0312 46ff998e c6ffa44c 46ffa000 bf271eda 3dda0621 bf400001 00000000
 pnp/sphere-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-32-miss/ray ray miss
 pnp/cuboid-finite-32-miss/ray ray miss
@@ -4009,19 +4024,19 @@ pnp/capsule-finite-32-miss/ray ray miss
 pnp/triangle-finite-32-miss/ray ray miss
 pnp/sphere-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/cuboid-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
-pnp/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 80000000 00000000 00000000
+pnp/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/sphere-finite-16384-miss/ray ray miss
 pnp/cuboid-finite-16384-miss/ray ray miss
@@ -5120,20 +5135,20 @@ pnn/sphere-endpoint-short/ray ray miss
 pnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 c6ffa800 bf7ffdcc bb027651 bc027651 00000000
 pnn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa800 bf800000 b5808000 b6808000 00000000
 pnn/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa200 c6ffa800 bf800000 b3e00000 b4e00000 00000000
-pnn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 00000000 80000000 00000000
+pnn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 32800000 00000000 00000000
 pnn/capsule-side-endpoint-short/ray ray miss
-pnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 c6ffa000 bf7ffdee bc0252e8 80000000 00000000
-pnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 b67479d6 80000000 00000000
-pnn/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa800 c6ffa000 bf800000 b5000001 80000000 00000000
+pnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 c6ffa000 bf7ffdee bc0253e1 00000000 00000000
+pnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 b67f0002 00000000 00000000
+pnn/capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 c6ffa800 c6ffa000 bf800000 32800000 00000000 00000000
 pnn/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 pnn/capsule-cap-endpoint-short/ray ray miss
 pnn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa1ff 3b008100 bb008100 3f7fffc0 00000000
-pnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 35700000 b5700000 3f800000 00000000
+pnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 35800001 b5800001 3f800000 00000000
 pnn/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 c6ffa200 c6ffa200 b3000000 33000000 3f800000 00000000
 pnn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 pnn/turned-capsule-side-endpoint-short/ray ray miss
-pnn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9401 b2979555 32979555 bf800000 00000000
-pnn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9400 27aaaaaa a7aaaaaa bf800000 00000000
+pnn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9401 00000000 00000000 bf800000 00000000
+pnn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 pnn/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 46ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 pnn/cuboid-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 bf800000 00000000 00000000 00000000
 pnn/cuboid-endpoint-short/ray ray miss
@@ -5150,19 +5165,19 @@ pnn/sphere-graze-optional/ray ray hit 3f000001 46ffa000 c6ffa000 c6ffa000 be9249
 pnn/sphere-graze-entry/ray ray hit 3e6d0312 46ff998e c6ffa44c c6ffa000 bf271eda 3dda0621 3f400001 00000000
 pnn/sphere-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-32-before/ray ray hit 3f7fc000 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-32-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-32-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-32-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-32-miss/ray ray miss
 pnn/cuboid-finite-32-miss/ray ray miss
@@ -5170,19 +5185,19 @@ pnn/capsule-finite-32-miss/ray ray miss
 pnn/triangle-finite-32-miss/ray ray miss
 pnn/sphere-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-16384-before/ray ray hit 3f7fffe0 46ff9ff0 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-16384-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-16384-small-overrun/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/cuboid-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
-pnn/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 80000000 80000000 00000000
+pnn/capsule-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-finite-16384-limit/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/sphere-finite-16384-miss/ray ray miss
 pnn/cuboid-finite-16384-miss/ray ray miss
@@ -6144,7 +6159,7 @@ npp/sphere-away/ray ray miss
 npp/sphere-beside/ray ray miss
 npp/sphere-still-in/ray ray hit 00000000 c6ffa100 46ffa000 46ffa000 bf800000 00000000 00000000 3f000000
 npp/sphere-still-out/ray ray miss
-npp/capsule-hit/ray ray hit 3f000000 c6ffa200 46ffa000 46ffa000 bf800000 80000000 80000000 00000000
+npp/capsule-hit/ray ray hit 3f000000 c6ffa200 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 npp/capsule-inside/ray ray hit 00000000 c6ffa100 46ffa000 46ffa000 bf800000 00000000 00000000 3f000000
 npp/capsule-short/ray ray miss
 npp/capsule-away/ray ray miss
@@ -6281,20 +6296,20 @@ npp/sphere-endpoint-short/ray ray miss
 npp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 46ffa800 3f7ffdcc 3b027651 3c027651 00000000
 npp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa800 3f800000 35808000 36808000 00000000
 npp/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa200 46ffa800 3f800000 33e00000 34e00000 00000000
-npp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 00000000 00000000 00000000
+npp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 b2800000 00000000 00000000
 npp/capsule-side-endpoint-short/ray ray miss
-npp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 46ffa000 3f7ffdee 3c0252e8 00000000 00000000
-npp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 367479d6 00000000 00000000
-npp/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa800 46ffa000 3f800000 35000001 00000000 00000000
+npp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 46ffa000 3f7ffdee 3c0253e1 00000000 00000000
+npp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 367f0002 00000000 00000000
+npp/capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 46ffa800 46ffa000 3f800000 b2800000 00000000 00000000
 npp/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 00000000 00000000 bf800000 00000000
 npp/capsule-cap-endpoint-short/ray ray miss
 npp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa1ff bb008100 3b008100 bf7fffc0 00000000
-npp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 b5700000 35700000 bf800000 00000000
+npp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 b5800001 35800001 bf800000 00000000
 npp/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 46ffa200 46ffa200 33000000 b3000000 bf800000 00000000
 npp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 npp/turned-capsule-side-endpoint-short/ray ray miss
-npp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9401 32979555 b2979555 3f800000 00000000
-npp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9400 a7aaaaaa 27aaaaaa 3f800000 00000000
+npp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9401 00000000 00000000 3f800000 00000000
+npp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 npp/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 npp/cuboid-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 3f800000 00000000 00000000 00000000
 npp/cuboid-endpoint-short/ray ray miss
@@ -7305,7 +7320,7 @@ npn/sphere-away/ray ray miss
 npn/sphere-beside/ray ray miss
 npn/sphere-still-in/ray ray hit 00000000 c6ffa100 46ffa000 c6ffa000 bf800000 00000000 00000000 3f000000
 npn/sphere-still-out/ray ray miss
-npn/capsule-hit/ray ray hit 3f000000 c6ffa200 46ffa000 c6ffa000 bf800000 80000000 00000000 00000000
+npn/capsule-hit/ray ray hit 3f000000 c6ffa200 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 npn/capsule-inside/ray ray hit 00000000 c6ffa100 46ffa000 c6ffa000 bf800000 00000000 00000000 3f000000
 npn/capsule-short/ray ray miss
 npn/capsule-away/ray ray miss
@@ -7442,20 +7457,20 @@ npn/sphere-endpoint-short/ray ray miss
 npn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 c6ffa800 3f7ffdcc 3b027651 bc027651 00000000
 npn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa800 3f800000 35808000 b6808000 00000000
 npn/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa200 c6ffa800 3f800000 33e00000 b4e00000 00000000
-npn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 b2800000 00000000 00000000
 npn/capsule-side-endpoint-short/ray ray miss
-npn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 c6ffa000 3f7ffdee 3c0252e8 80000000 00000000
-npn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 367479d6 80000000 00000000
-npn/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa800 c6ffa000 3f800000 35000001 80000000 00000000
+npn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 c6ffa000 3f7ffdee 3c0253e1 00000000 00000000
+npn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 367f0002 00000000 00000000
+npn/capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 46ffa800 c6ffa000 3f800000 b2800000 00000000 00000000
 npn/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 npn/capsule-cap-endpoint-short/ray ray miss
 npn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa1ff bb008100 3b008100 3f7fffc0 00000000
-npn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 b5700000 35700000 3f800000 00000000
+npn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 b5800001 35800001 3f800000 00000000
 npn/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 46ffa200 c6ffa200 33000000 b3000000 3f800000 00000000
 npn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 npn/turned-capsule-side-endpoint-short/ray ray miss
-npn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9401 32979555 b2979555 bf800000 00000000
-npn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9400 a7aaaaaa 27aaaaaa bf800000 00000000
+npn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9401 00000000 00000000 bf800000 00000000
+npn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 npn/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 npn/cuboid-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 3f800000 00000000 00000000 00000000
 npn/cuboid-endpoint-short/ray ray miss
@@ -7472,19 +7487,19 @@ npn/sphere-graze-optional/ray ray hit 3f000001 c6ffa000 46ffa000 c6ffa000 3e9249
 npn/sphere-graze-entry/ray ray hit 3e6d0312 c6ff998e 46ffa44c c6ffa000 3f271eda bdda0621 3f400001 00000000
 npn/sphere-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-32-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-32-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-32-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-32-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-32-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-32-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-32-miss/ray ray miss
 npn/cuboid-finite-32-miss/ray ray miss
@@ -7492,19 +7507,19 @@ npn/capsule-finite-32-miss/ray ray miss
 npn/triangle-finite-32-miss/ray ray miss
 npn/sphere-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-16384-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-16384-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-16384-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-16384-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/cuboid-finite-16384-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-npn/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 80000000 00000000
+npn/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-finite-16384-limit/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/sphere-finite-16384-miss/ray ray miss
 npn/cuboid-finite-16384-miss/ray ray miss
@@ -8466,7 +8481,7 @@ nnp/sphere-away/ray ray miss
 nnp/sphere-beside/ray ray miss
 nnp/sphere-still-in/ray ray hit 00000000 c6ffa100 c6ffa000 46ffa000 bf800000 00000000 00000000 3f000000
 nnp/sphere-still-out/ray ray miss
-nnp/capsule-hit/ray ray hit 3f000000 c6ffa200 c6ffa000 46ffa000 bf800000 00000000 80000000 00000000
+nnp/capsule-hit/ray ray hit 3f000000 c6ffa200 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 nnp/capsule-inside/ray ray hit 00000000 c6ffa100 c6ffa000 46ffa000 bf800000 00000000 00000000 3f000000
 nnp/capsule-short/ray ray miss
 nnp/capsule-away/ray ray miss
@@ -8603,20 +8618,20 @@ nnp/sphere-endpoint-short/ray ray miss
 nnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 46ffa800 3f7ffdcc bb027651 3c027651 00000000
 nnp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa800 3f800000 b5808000 36808000 00000000
 nnp/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa200 46ffa800 3f800000 b3e00000 34e00000 00000000
-nnp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 00000000 00000000 00000000
+nnp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 32800000 00000000 00000000
 nnp/capsule-side-endpoint-short/ray ray miss
-nnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 46ffa000 3f7ffdee bc0252e8 00000000 00000000
-nnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 b67479d6 00000000 00000000
-nnp/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa800 46ffa000 3f800000 b5000001 00000000 00000000
+nnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 46ffa000 3f7ffdee bc0253e1 00000000 00000000
+nnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 b67f0002 00000000 00000000
+nnp/capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 c6ffa800 46ffa000 3f800000 32800000 00000000 00000000
 nnp/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 00000000 00000000 bf800000 00000000
 nnp/capsule-cap-endpoint-short/ray ray miss
 nnp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa1ff bb008100 bb008100 bf7fffc0 00000000
-nnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 b5700000 b5700000 bf800000 00000000
+nnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 b5800001 b5800001 bf800000 00000000
 nnp/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 c6ffa200 46ffa200 33000000 33000000 bf800000 00000000
 nnp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 nnp/turned-capsule-side-endpoint-short/ray ray miss
-nnp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9401 32979555 32979555 3f800000 00000000
-nnp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9400 a7aaaaaa a7aaaaaa 3f800000 00000000
+nnp/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9401 00000000 00000000 3f800000 00000000
+nnp/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 nnp/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 nnp/cuboid-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 3f800000 00000000 00000000 00000000
 nnp/cuboid-endpoint-short/ray ray miss
@@ -8633,19 +8648,19 @@ nnp/sphere-graze-optional/ray ray hit 3f000001 c6ffa000 c6ffa000 46ffa000 3e9249
 nnp/sphere-graze-entry/ray ray hit 3e6d0312 c6ff998e c6ffa44c 46ffa000 3f271eda 3dda0621 bf400001 00000000
 nnp/sphere-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-32-miss/ray ray miss
 nnp/cuboid-finite-32-miss/ray ray miss
@@ -8653,19 +8668,19 @@ nnp/capsule-finite-32-miss/ray ray miss
 nnp/triangle-finite-32-miss/ray ray miss
 nnp/sphere-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/cuboid-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
-nnp/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 80000000 00000000 00000000
+nnp/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/sphere-finite-16384-miss/ray ray miss
 nnp/cuboid-finite-16384-miss/ray ray miss
@@ -9764,20 +9779,20 @@ nnn/sphere-endpoint-short/ray ray miss
 nnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 c6ffa800 3f7ffdcc bb027651 bc027651 00000000
 nnn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa800 3f800000 b5808000 b6808000 00000000
 nnn/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa200 c6ffa800 3f800000 b3e00000 b4e00000 00000000
-nnn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 00000000 80000000 00000000
+nnn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 32800000 00000000 00000000
 nnn/capsule-side-endpoint-short/ray ray miss
-nnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 c6ffa000 3f7ffdee bc0252e8 80000000 00000000
-nnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 b67479d6 80000000 00000000
-nnn/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa800 c6ffa000 3f800000 b5000001 80000000 00000000
+nnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 c6ffa000 3f7ffdee bc0253e1 00000000 00000000
+nnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 b67f0002 00000000 00000000
+nnn/capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 c6ffa800 c6ffa000 3f800000 32800000 00000000 00000000
 nnn/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 nnn/capsule-cap-endpoint-short/ray ray miss
 nnn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa1ff bb008100 bb008100 3f7fffc0 00000000
-nnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 b5700000 b5700000 3f800000 00000000
+nnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 b5800001 b5800001 3f800000 00000000
 nnn/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 c6ffa200 c6ffa200 33000000 33000000 3f800000 00000000
 nnn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 nnn/turned-capsule-side-endpoint-short/ray ray miss
-nnn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9401 32979555 32979555 bf800000 00000000
-nnn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9400 a7aaaaaa a7aaaaaa bf800000 00000000
+nnn/turned-capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9401 00000000 00000000 bf800000 00000000
+nnn/turned-capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 nnn/turned-capsule-side-endpoint-continued/ray ray hit 3f000000 c6ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 nnn/cuboid-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 3f800000 00000000 00000000 00000000
 nnn/cuboid-endpoint-short/ray ray miss
@@ -9794,19 +9809,19 @@ nnn/sphere-graze-optional/ray ray hit 3f000001 c6ffa000 c6ffa000 c6ffa000 3e9249
 nnn/sphere-graze-entry/ray ray hit 3e6d0312 c6ff998e c6ffa44c c6ffa000 3f271eda 3dda0621 3f400001 00000000
 nnn/sphere-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-32-before/ray ray hit 3f7fc000 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-32-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-32-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-32-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-32-miss/ray ray miss
 nnn/cuboid-finite-32-miss/ray ray miss
@@ -9814,19 +9829,19 @@ nnn/capsule-finite-32-miss/ray ray miss
 nnn/triangle-finite-32-miss/ray ray miss
 nnn/sphere-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-16384-before/ray ray hit 3f7fffe0 c6ff9ff0 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-16384-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-16384-small-overrun/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/cuboid-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
-nnn/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 80000000 80000000 00000000
+nnn/capsule-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-finite-16384-limit/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/sphere-finite-16384-miss/ray ray miss
 nnn/cuboid-finite-16384-miss/ray ray miss
