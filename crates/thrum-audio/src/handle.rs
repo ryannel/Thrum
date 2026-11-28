@@ -556,16 +556,14 @@ impl Handle {
     }
 
     fn try_control(&mut self, state: usize, change: StateChange) {
-        let (epoch, _) = self.transport.state();
-        if self
-            .transport
-            .restored_revision(epoch)
-            .is_some_and(|restored| self.state_revision <= restored)
-        {
+        self.pending_controls[state] = self.state_revision;
+        let Some((_, restored)) = self.transport.running_snapshot() else {
+            return;
+        };
+        if self.state_revision <= restored {
             self.pending_controls[state] = 0;
             return;
         }
-        self.pending_controls[state] = self.state_revision;
         // A frame's immediate listener or volume write must leave room for a state
         // that was already blocked in the previous update.
         if self.blocked_state.is_some_and(|blocked| blocked != state) {
@@ -582,8 +580,7 @@ impl Handle {
     }
 
     fn flush_state(&mut self) {
-        let (epoch, _) = self.transport.state();
-        let Some(restored) = self.transport.restored_revision(epoch) else {
+        let Some((epoch, restored)) = self.transport.running_snapshot() else {
             return;
         };
         let count = self.emitter_state.len() + 3;

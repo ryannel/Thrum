@@ -51,10 +51,14 @@ impl Transport {
             .is_ok()
     }
 
-    pub(crate) fn restored_revision(&self, epoch: u64) -> Option<u64> {
+    pub(crate) fn running_snapshot(&self) -> Option<(u64, u64)> {
+        let (epoch, pulling) = self.state();
+        if !pulling {
+            return None;
+        }
         let revision = self.restored_revision.load(SeqCst);
         // A later restart may have replaced the revision after the producer read the epoch.
-        (self.state() == (epoch, true)).then_some(revision)
+        (self.state() == (epoch, true)).then_some((epoch, revision))
     }
 
     pub(crate) fn stop(&self, epoch: u64) {
