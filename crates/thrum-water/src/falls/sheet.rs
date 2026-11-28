@@ -63,8 +63,8 @@ pub(crate) fn declaration(translucent: bool, gather: bool) -> AfterOpaquePass {
         kind: AfterOpaqueKind::Render,
         cadence: EffectCadence::EveryFrame,
         accesses: Vec::new(),
-        depth: false,
-        write_depth: true,
+        depth: translucent,
+        write_depth: !translucent,
         refraction: false,
         images: if translucent && gather {
             crate::optics::sampled(1)
@@ -177,19 +177,23 @@ impl Sheet {
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             })
         };
-        let shader = make_shader(source.clone() + include_str!("crest_environment.wgsl"));
-        let refracting = gather.map(|_| {
-            let drawing = declaration(true, true).input_layout(device);
-            let layout = make_layout(&drawing);
-            let shader = make_shader(
-                source
-                    + concat!(
-                        include_str!("../optics/regions.wgsl"),
-                        include_str!("crest_refraction.wgsl")
-                    ),
-            );
-            (layout, shader)
-        });
+        let shader = make_shader(
+            source.clone()
+                + include_str!("crest_environment.wgsl")
+                + include_str!("unclipped.wgsl"),
+        );
+        let translucent_drawing = declaration(true, gather.is_some()).input_layout(device);
+        let translucent_layout = make_layout(&translucent_drawing);
+        let transmission = if gather.is_some() {
+            concat!(
+                include_str!("../optics/regions.wgsl"),
+                include_str!("crest_refraction.wgsl")
+            )
+        } else {
+            include_str!("crest_environment.wgsl")
+        };
+        let translucent_shader =
+            make_shader(source + transmission + include_str!("receiving_depth.wgsl"));
         let targets = surface.color_formats.map(|format| {
             Some(wgpu::ColorTargetState {
                 format,
@@ -203,9 +207,10 @@ impl Sheet {
             ("packet_shade", false),
         ]
         .map(|(entry, depth)| {
-            let (pipeline_layout, shader) = match (&refracting, depth) {
-                (Some((layout, shader)), false) => (layout, shader),
-                _ => (&pipeline_layout, &shader),
+            let (pipeline_layout, shader) = if depth {
+                (&pipeline_layout, &shader)
+            } else {
+                (&translucent_layout, &translucent_shader)
             };
             let mut targets = targets.clone();
             // RGB carries the usual composited scene. The gather reads the
@@ -245,7 +250,7 @@ impl Sheet {
                     })],
                 },
                 primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: Some(wgpu::DepthStencilState {
+                depth_stencil: depth.then_some(wgpu::DepthStencilState {
                     format: surface.depth_format,
                     depth_write_enabled: Some(depth),
                     depth_compare: Some(wgpu::CompareFunction::GreaterEqual),

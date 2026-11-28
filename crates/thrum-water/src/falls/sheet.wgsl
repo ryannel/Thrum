@@ -230,7 +230,8 @@ fn splash_shade(input: SheetVertex) -> FallOutput {
     let alive = smoothstep(0.0, 0.15, phase) * (1.0 - smoothstep(0.69, 1.0, phase));
     let foam_gain = 0.57 + 0.43 * smoothstep(0.04, 0.50, input.foam.x + input.foam.y);
     let alpha = input.discharge.z * support * alive * foam_gain
-        * mix(0.32, 0.92, input.discharge.x) * mix(1.0, 0.78, input.discharge.w);
+        * mix(0.32, 0.92, input.discharge.x) * mix(1.0, 0.78, input.discharge.w)
+        * receiving_fade(input, 0.18);
     if alpha < 0.012 { discard; }
     let up = vec3(0.0, 1.0, 0.0);
     let point = input.world_time.xyz;
@@ -272,6 +273,10 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     if trickle && near > 0.0 {
         let background = crest_transmission(input.world_time.xyz, look, up, outlet);
         clear = mix(clear, background.rgb, background.a * near * (0.76 - 0.42 * grazing));
+        let sun = environment_sun_direction();
+        let glint = pow(max(dot(reflect(-sun, up), look), 0.0), 36.0);
+        let direct = sun_irradiance(input.world_time.xyz) * fall_cloud(input.world_time.xyz);
+        clear += 0.055 * near * roll * glint * max(0.0, dot(up, sun)) * direct;
     }
     let rim = input.edge * input.edge;
     let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
@@ -284,7 +289,8 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * opening_weight);
     let trickle_coat = (0.046 + 0.13 * grazing + 0.49 * roll * crest_curve)
         * (0.39 + 0.61 * outlet);
-    let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near);
+    let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near)
+        * receiving_fade(input, 0.006);
     if alpha < 0.004 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();
@@ -298,7 +304,7 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let radius = dot(body, body);
     let profile = exp(-3.2 * radius) * (1.0 - smoothstep(0.52, 1.0, radius));
     let grain = 0.63 + 0.37 * sheet_noise(corner, 2.0, vec2(3.0, 2.4), vec2(input.discharge.y * 19.0, 0.0));
-    let alpha = 0.68 * input.discharge.x * profile * grain;
+    let alpha = 0.68 * input.discharge.x * profile * grain * receiving_fade(input, 0.12);
     if alpha < 0.016 { discard; }
     let point = input.world_time.xyz;
     let up = vec3(0.0, 1.0, 0.0);
@@ -341,6 +347,9 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let normal = normalize(cross(vec3(across.x, 0.0, across.y), tangent));
     let geometric = select(-geometry_normal, geometry_normal, dot(geometry_normal, normal) > 0.0);
     let fraction = input.across_fraction.w;
+    let feather_width = select(0.018, 0.14, is_filament && fraction > 0.23);
+    let clearance = receiving_fade(input, feather_width);
+    if clearance <= 0.0 { discard; }
     let geometry_weight = 0.38 * smoothstep(0.34, 0.76, fraction);
     let sheet_normal = mix(normal, geometric, geometry_weight);
     let contour = normalize(select(sheet_normal, input.strand_normal, is_filament));
@@ -446,7 +455,7 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let glass_cover = film_opacity * strand_cover * mix(0.62, 1.0, seam) * contact_cover * trickle_film;
     let optical_chord = select(1.0, mix(0.29, 1.0, pow(max(0.0, filament_chord), 1.8)),
         is_filament);
-    let opacity = glass_cover * passing_cover * optical_chord;
+    let opacity = glass_cover * passing_cover * optical_chord * clearance;
     // Water coverage alone determines the depth cut. Optical opacity
     // describes the light of the water that occupies that coverage.
     let writes_depth = presence > 0.5;
@@ -485,7 +494,8 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
         * select(1.0, 0.18, is_filament);
     let displacement = input.velocity_along.xyz * sheet_clock.y
         + fold_delta * sheet_fold(lip, birth, across) + input.strand_motion + vec3(0.0, input.receiving.x, 0.0);
-    return FallOutput(vec4(colour, opacity), fall_motion(point, displacement), white * wet_cover * streak_cover);
+    return FallOutput(vec4(colour, opacity), fall_motion(point, displacement),
+        white * wet_cover * streak_cover * clearance);
 }
 
 @fragment fn sheet_thin(input: SheetVertex) -> FallOutput {
