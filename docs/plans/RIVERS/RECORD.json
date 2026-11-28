@@ -1213,7 +1213,37 @@
           "items": [],
           "at": "2026-11-27T20:49:45Z"
         }
-      ]
+      ],
+      "ready_for_review": {
+        "commit": "5100cd53efe5d267eb90a10a5326984d8b694f1e",
+        "checked": "5100cd53efe5d267eb90a10a5326984d8b694f1e",
+        "at": "2026-11-28T22:27:43Z",
+        "reused": [
+          "WP6.2",
+          "WP6.6"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 834465,
+          "cached": 68822272,
+          "output": 118601,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 5066353,
+          "cached": 693617664,
+          "output": 1052345,
+          "turns": 11
+        }
+      }
     },
     "WP7": {
       "definitions": "1e13bf39a02c9e2d2a7853662d53f4b40494c61f2e06c32cc6868b5dd8dbf627",
