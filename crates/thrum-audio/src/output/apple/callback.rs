@@ -86,7 +86,7 @@ impl Callback {
         self.serviced.store(revision, Ordering::Release);
     }
 
-    fn fill(&self, samples: &mut [f32], host_time: u64) {
+    pub(super) fn fill(&self, samples: &mut [f32], host_time: u64) {
         if !self.enabled.load(Ordering::Acquire) || self.pending_change().is_some() {
             samples.fill(0.0);
             return;

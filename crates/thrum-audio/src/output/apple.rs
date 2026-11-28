@@ -24,7 +24,7 @@ use self::{
     tap::Capture,
     unit::Unit,
 };
-use super::{OutputError, OutputState, start_output, stop_output};
+use super::{OutputError, OutputState};
 use crate::{Mix, SAMPLE_RATE, diagnostics::ReferenceRun};
 
 pub use tap::{Pull, Tap};
@@ -100,25 +100,69 @@ pub enum OutputMode {
     },
 }
 
+enum OpenUnit {
+    Native(Unit),
+    #[cfg(target_os = "macos")]
+    StandIn,
+}
+
+impl OpenUnit {
+    #[cfg_attr(
+        target_os = "ios",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "the shared wrapper also holds the Mac device-free boundary"
+        )
+    )]
+    fn native_mut(&mut self) -> Option<&mut Unit> {
+        match self {
+            Self::Native(unit) => Some(unit),
+            #[cfg(target_os = "macos")]
+            Self::StandIn => None,
+        }
+    }
+
+    #[cfg_attr(
+        target_os = "ios",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "the shared wrapper also holds the Mac device-free boundary"
+        )
+    )]
+    fn native(&self) -> Option<&Unit> {
+        match self {
+            Self::Native(unit) => Some(unit),
+            #[cfg(target_os = "macos")]
+            Self::StandIn => None,
+        }
+    }
+}
+
 /// Owns the default output unit on Mac or Remote I/O on iOS.
 ///
 /// Call lifecycle methods on the app's output owner. The game handle remains independent.
 pub struct AppleOutput {
-    unit: Option<Unit>,
+    unit: Option<OpenUnit>,
     callback: Option<Box<Callback>>,
     state: OutputState,
     epoch: u64,
     owner_suspended: bool,
     #[cfg(target_os = "macos")]
     route: Option<mac::Route>,
+    #[cfg(target_os = "macos")]
+    stand_in_available: Option<bool>,
     #[cfg(target_os = "ios")]
     session: Option<session::Session>,
+    #[cfg(target_os = "ios")]
+    session_interrupted: bool,
+    #[cfg(target_os = "ios")]
+    services_available: bool,
 }
 
 impl AppleOutput {
     /// Prepares an output for a mix. Call open to start the audio unit.
     pub fn new(mut mix: Mix, mode: OutputMode) -> Self {
-        stop_output(&mut mix);
+        mix.stop_pulling();
         let epoch = mix.transport.state().0;
         Self::prepare(Source::Mix(Box::new(mix)), mode, epoch)
     }
@@ -146,8 +190,14 @@ impl AppleOutput {
             owner_suspended: false,
             #[cfg(target_os = "macos")]
             route: None,
+            #[cfg(target_os = "macos")]
+            stand_in_available: None,
             #[cfg(target_os = "ios")]
             session: None,
+            #[cfg(target_os = "ios")]
+            session_interrupted: false,
+            #[cfg(target_os = "ios")]
+            services_available: true,
         }
     }
 
@@ -156,33 +206,39 @@ impl AppleOutput {
     /// # Errors
     /// Returns the typed setup error. The device remains unavailable for a later retry.
     pub fn open(&mut self) -> Result<(), OutputError> {
-        if self.unit.is_some() {
-            return self.resume();
-        }
+        self.resume()
+    }
+
+    fn open_device(&mut self) -> Result<(), OutputError> {
         let callback = self.callback.as_ref().ok_or(OutputError::Unavailable)?;
         #[cfg(target_os = "macos")]
         {
             if let Some(revision) = callback.pending_change() {
                 callback.acknowledge(revision);
             }
+            if let Some(available) = self.stand_in_available {
+                if !available {
+                    return Err(OutputError::Unavailable);
+                }
+                self.unit = Some(OpenUnit::StandIn);
+                return self.start();
+            }
             self.route = Some(mac::Route::new(Arc::clone(&callback.changes))?);
         }
         #[cfg(target_os = "ios")]
-        {
-            if self.session.is_none() {
-                if let Some(revision) = callback.pending_change() {
-                    callback.acknowledge(revision);
-                }
-                self.session = Some(session::Session::new(&callback.changes)?);
+        if self.session.is_none() {
+            if let Some(revision) = callback.pending_change() {
+                callback.acknowledge(revision);
             }
-            if let Err(error) = session::Session::activate(true) {
-                self.close();
-                return Err(error);
-            }
+            self.session = Some(session::Session::new(&callback.changes)?);
         }
-        let result = self.open_unit();
+        #[cfg(target_os = "ios")]
+        session::Session::activate(true)?;
+        let result = self.open_unit().and_then(|()| self.start());
         if result.is_err() {
-            self.close();
+            self.discard_unit();
+            #[cfg(target_os = "ios")]
+            let _ = session::Session::activate(false);
         }
         result
     }
@@ -196,12 +252,16 @@ impl AppleOutput {
         )?;
         // Keep the unit in self from registration onward so even failed setup
         // disposes it before releasing the callback pointer.
-        self.unit = Some(unit);
+        self.unit = Some(OpenUnit::Native(unit));
         self.install_callback()
     }
 
     fn install_callback(&mut self) -> Result<(), OutputError> {
-        let unit = self.unit.as_mut().ok_or(OutputError::Unavailable)?;
+        let unit = self
+            .unit
+            .as_mut()
+            .and_then(OpenUnit::native_mut)
+            .ok_or(OutputError::Unavailable)?;
         let callback = AURenderCallbackStruct {
             inputProc: Some(callback::render),
             inputProcRefCon: ptr::from_ref(
@@ -224,8 +284,7 @@ impl AppleOutput {
         {
             return Err(OutputError::ClientFormat);
         }
-        self.owner_suspended = false;
-        self.start()
+        Ok(())
     }
 
     /// Stops the output and closes the running epoch once.
@@ -250,13 +309,16 @@ impl AppleOutput {
             callback.enable(false);
             callback.control(|source| {
                 if let Some(Source::Mix(mix)) = source {
-                    stop_output(mix);
+                    mix.stop_pulling();
                     self.epoch = mix.transport.state().0;
                 }
             });
         }
         self.state = OutputState::Suspended;
-        self.unit.as_ref().map_or(Ok(()), Unit::stop)
+        self.unit
+            .as_ref()
+            .and_then(OpenUnit::native)
+            .map_or(Ok(()), Unit::stop)
     }
 
     /// Resumes from the stopped positions using the current game state.
@@ -265,30 +327,36 @@ impl AppleOutput {
     /// Returns a native activation or start error.
     pub fn resume(&mut self) -> Result<(), OutputError> {
         self.owner_suspended = false;
-        if self.state == OutputState::Running {
+        #[cfg(target_os = "ios")]
+        self.service()?;
+        self.resume_if_allowed()
+    }
+
+    fn resume_if_allowed(&mut self) -> Result<(), OutputError> {
+        if self.owner_suspended || self.state == OutputState::Running {
             return Ok(());
         }
         #[cfg(target_os = "ios")]
-        if self.unit.is_some() {
-            session::Session::activate(true)?;
+        if self.session_interrupted || !self.services_available {
+            return Ok(());
         }
         if self.unit.is_none() {
-            return self.open();
+            return self.open_device();
         }
+        #[cfg(target_os = "ios")]
+        session::Session::activate(true)?;
         self.start()
     }
 
     fn start(&mut self) -> Result<(), OutputError> {
-        if self.state == OutputState::Running {
-            return Ok(());
-        }
         let unit = self.unit.as_ref().ok_or(OutputError::Unavailable)?;
         let callback = self.callback.as_ref().ok_or(OutputError::Unavailable)?;
-        callback.control(|source| match source {
-            Some(Source::Mix(mix)) => start_output(mix, || unit.start()),
-            Some(Source::Reference(_)) => unit.start(),
-            None => Err(OutputError::Unavailable),
-        })?;
+        unit.native().map_or(Ok(()), Unit::start)?;
+        callback.control(|source| {
+            if let Some(Source::Mix(mix)) = source {
+                mix.start_pulling();
+            }
+        });
         self.state = OutputState::Running;
         callback.enable(true);
         Ok(())
@@ -299,6 +367,8 @@ impl AppleOutput {
         self.discard_unit();
         #[cfg(target_os = "ios")]
         if self.session.take().is_some() {
+            self.session_interrupted = false;
+            self.services_available = true;
             let _ = session::Session::activate(false);
         }
     }
@@ -311,7 +381,7 @@ impl AppleOutput {
             self.route = None;
         }
         if let Some(mut unit) = self.unit.take()
-            && !unit.dispose()
+            && unit.native_mut().is_some_and(|unit| !unit.dispose())
         {
             // The OS can still have the registration. Keep the disabled context valid.
             if let Some(callback) = self.callback.take() {
@@ -352,33 +422,79 @@ impl AppleOutput {
 
     #[cfg(target_os = "macos")]
     fn service_change(&mut self) -> Result<(), OutputError> {
-        if let Some(route) = &mut self.route
-            && let Err(error) = route.refresh()
-        {
+        let route = if let Some(available) = self.stand_in_available {
+            available.then_some(()).ok_or(OutputError::Unavailable)
+        } else {
+            self.route.as_mut().map_or(Ok(()), mac::Route::refresh)
+        };
+        if route.is_err() {
             self.close();
-            return Err(error);
         }
-        Ok(())
+        route
     }
 
     #[cfg(target_os = "ios")]
     fn service_change(&mut self) -> Result<(), OutputError> {
         use session::Services;
-        if let Some(session) = &self.session {
-            let events = session.events();
-            if events.services != Services::Unchanged {
-                self.discard_unit();
-            } else if events.began {
-                self.pause()?;
-            }
-            if events.services == Services::Reset {
-                session::Session::ambient()?;
-            }
-            if (events.ended || events.services == Services::Reset) && !self.owner_suspended {
-                self.resume()?;
+        let Some(session) = &self.session else {
+            return Ok(());
+        };
+        let events = session.events();
+        // A begin still closes the running epoch when an end was coalesced with it.
+        // An end only releases the interruption if no more recent begin superseded it.
+        if events.began || events.ended {
+            self.session_interrupted = !events.ended;
+        }
+        let paused = if events.services != Services::Unchanged {
+            self.services_available = events.services == Services::Reset;
+            self.discard_unit();
+            Ok(())
+        } else if events.began {
+            self.pause()
+        } else {
+            Ok(())
+        };
+        if events.services == Services::Reset {
+            session::Session::ambient()?;
+        }
+        if events.ended || events.services == Services::Reset {
+            return paused.and(self.resume_if_allowed());
+        }
+        paused
+    }
+
+    /// Prepares the production Mac output owner with a device-free native boundary.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn stand_in(mix: Mix) -> Self {
+        let mut output = Self::new(mix, OutputMode::Audible);
+        output.stand_in_available = Some(false);
+        output
+    }
+
+    /// Signals availability through the same service entry point as a native route change.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn stand_in_route(&mut self, available: bool) {
+        if let Some(value) = &mut self.stand_in_available {
+            *value = available;
+            if let Some(callback) = &self.callback {
+                callback
+                    .changes
+                    .fetch_add(1, std::sync::atomic::Ordering::Release);
             }
         }
-        Ok(())
+    }
+
+    /// Runs the render callback against a borrowed stereo buffer on the device-free boundary.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn stand_in_pull(&self, samples: &mut [f32]) {
+        if self.stand_in_available.is_some()
+            && let Some(callback) = &self.callback
+        {
+            callback.fill(samples, 0);
+        }
     }
 
     /// Returns the output's current state and epoch.
@@ -391,7 +507,11 @@ impl AppleOutput {
     /// # Errors
     /// Returns a property error or an unavailable error for a closed unit.
     pub fn info(&self) -> Result<OutputInfo, OutputError> {
-        let unit = self.unit.as_ref().ok_or(OutputError::Unavailable)?;
+        let unit = self
+            .unit
+            .as_ref()
+            .and_then(OpenUnit::native)
+            .ok_or(OutputError::Unavailable)?;
         let device: Option<OutputFormat> = unit
             .get(
                 kAudioUnitProperty_StreamFormat,

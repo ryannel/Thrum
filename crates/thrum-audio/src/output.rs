@@ -51,20 +51,3 @@ impl fmt::Display for OutputError {
 }
 
 impl Error for OutputError {}
-
-/// Couple start success to the output epoch. A failed open never starts pulling.
-#[doc(hidden)]
-pub fn start_output(
-    mix: &mut crate::Mix,
-    start: impl FnOnce() -> Result<(), OutputError>,
-) -> Result<(), OutputError> {
-    start()?;
-    mix.start_pulling();
-    Ok(())
-}
-
-/// Close the running epoch, whether the device stopped or was lost.
-#[doc(hidden)]
-pub fn stop_output(mix: &mut crate::Mix) {
-    mix.stop_pulling();
-}

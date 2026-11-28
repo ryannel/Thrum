@@ -89,10 +89,12 @@ impl Emitters {
             .filter(|e| e.identity == identity)
     }
 
-    pub(super) fn end(&mut self, identity: EmitterId) {
-        if self.get_mut(identity).is_some() {
-            self.remove(identity.0);
+    pub(super) fn end(&mut self, identity: EmitterId) -> bool {
+        if self.get(identity).is_none() {
+            return false;
         }
+        self.remove(identity.0);
+        true
     }
 
     pub(super) fn remove_sound(&mut self, sound: SoundId) {

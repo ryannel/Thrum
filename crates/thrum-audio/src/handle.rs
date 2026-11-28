@@ -340,7 +340,10 @@ impl Handle {
 
     /// Ends an emitter, ramping out its voice if one was present.
     pub fn end_emitter(&mut self, emitter: EmitterId) {
-        self.emitters.end(emitter);
+        if self.emitters.end(emitter) && !self.transport.state().1 {
+            // An ended emitter must be absent even if no frame update ran while stopped.
+            self.publish_state();
+        }
     }
 
     /// Sets the spatial reference frame for all voices.

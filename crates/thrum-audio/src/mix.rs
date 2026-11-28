@@ -1,4 +1,5 @@
 pub(crate) mod music;
+mod restore;
 pub(crate) mod snapshot;
 mod voice;
 
@@ -113,7 +114,7 @@ pub struct Mix {
     started: Vec<Outcome>,
     state_reader: Option<snapshot::Subscriber>,
     state_floor: Option<u64>,
-    restore_on_pull: bool,
+    restore: restore::Restore,
     listener: Listener,
     current: Volumes,
     volumes: Volumes,
@@ -146,7 +147,7 @@ impl Mix {
             started: Vec::with_capacity(config.one_shots),
             state_reader: Some(state_reader),
             state_floor: None,
-            restore_on_pull: false,
+            restore: restore::Restore::new(config.emitters),
             listener: Listener::default(),
             current: Volumes::default(),
             volumes: Volumes::default(),
@@ -168,9 +169,8 @@ impl Mix {
         if self.record.pulling {
             return;
         }
-        // Plays can enter the new epoch as soon as the owner restarts pulling.
-        // The first pull reconciles the most recent update before rendering any of them.
-        self.restore_on_pull = true;
+        // Restore stopped state before the handle can submit commands in the new epoch.
+        self.restore_state();
         self.record.pulling = true;
         self.transport.set_state(self.record.epoch, true);
     }
@@ -207,10 +207,6 @@ impl Mix {
         if !self.record.pulling || samples.len() < 2 {
             samples.fill(0.0);
             return;
-        }
-        if self.restore_on_pull {
-            self.restore_state();
-            self.restore_on_pull = false;
         }
         self.apply_waiting();
         self.render(samples);
@@ -297,7 +293,7 @@ impl Mix {
     fn change_state(&mut self, change: StateChange) {
         match change {
             StateChange::Emitter(index, new, range_exit) => {
-                self.emitter(index, new, range_exit, false);
+                self.emitter(index, new, range_exit, self.resume.value == 0.0);
             }
             StateChange::Listener(listener) => {
                 self.listener = listener;
@@ -328,31 +324,46 @@ impl Mix {
             if let Some(change) = snapshot.music {
                 self.music.change(change);
             }
-            // An emitter may have been reassigned while stopped. Move retained voices by
-            // identity before applying the snapshot so their loop positions follow them.
-            for (index, emitter) in snapshot.emitters.iter().enumerate() {
-                if let Some(emitter) = emitter
-                    && let Some(previous) = self.emitters.slots.iter().position(|slot| {
-                        slot.as_ref()
-                            .is_some_and(|voice| voice.emitter == Some(emitter.identity))
-                    })
-                {
-                    self.emitters.slots.swap(index, previous);
-                }
-            }
+            self.restore
+                .reorder(&mut self.emitters.slots, &snapshot.emitters);
             self.emitters.active.clear();
-            for (index, emitter) in snapshot.emitters.iter_mut().enumerate() {
-                if self.emitters.slots[index]
-                    .as_ref()
-                    .is_some_and(Voice::sounding)
-                {
-                    self.emitters.active.push(index);
-                }
-                self.emitter(index, emitter.take(), None, true);
+            for (index, (slot, request)) in self
+                .emitters
+                .slots
+                .iter_mut()
+                .zip(&mut snapshot.emitters)
+                .enumerate()
+            {
+                *slot = request.take().map(|request| {
+                    let retained = slot
+                        .take()
+                        .filter(|voice| voice.emitter == Some(request.identity));
+                    let fresh = retained.is_none();
+                    let mut voice = retained.unwrap_or_else(|| {
+                        Self::new_emitter(
+                            request.identity,
+                            request.sound,
+                            request.samples,
+                            request.settings,
+                            self.listener,
+                        )
+                    });
+                    voice.set(
+                        request.settings,
+                        self.listener,
+                        request.held,
+                        self.config.ramp_frames,
+                    );
+                    if self.resume.value == 0.0 || (fresh && request.held) {
+                        voice.settle();
+                    }
+                    if voice.sounding() {
+                        self.emitters.active.push(index);
+                    }
+                    voice
+                });
             }
-        }
-        if self.resume.value == 0.0 {
-            // Every restored voice uses the one output ramp, including newly selected emitters.
+        } else if self.resume.value == 0.0 {
             self.emitters.active.clear();
             for (index, slot) in self.emitters.slots.iter_mut().enumerate() {
                 if let Some(voice) = slot {
@@ -461,6 +472,16 @@ impl Mix {
                 next.held,
                 self.config.ramp_frames,
             );
+            if restoring {
+                voice.settle();
+            }
+            if was_sounding && !voice.sounding() {
+                let _ = self
+                    .emitters
+                    .active
+                    .binary_search(&index)
+                    .map(|at| self.emitters.active.remove(at));
+            }
             if !was_sounding && voice.sounding() {
                 self.emitters.activate(index);
             }
@@ -473,13 +494,12 @@ impl Mix {
             self.tail(voice, leaving_radius);
         }
         if let Some(next) = new {
-            let mut voice = Voice::new(
+            let mut voice = Self::new_emitter(
+                next.identity,
                 next.sound,
                 next.samples,
                 next.settings,
                 self.listener,
-                None,
-                Some(next.identity),
             );
             voice.set(
                 next.settings,
@@ -487,11 +507,21 @@ impl Mix {
                 next.held,
                 self.config.ramp_frames,
             );
-            if next.held {
+            if restoring || next.held {
                 voice.settle();
             }
             self.emitters.insert(index, voice);
         }
+    }
+
+    fn new_emitter(
+        identity: u64,
+        sound: SoundId,
+        samples: Lease,
+        settings: VoiceSettings,
+        listener: Listener,
+    ) -> Voice {
+        Voice::new(sound, samples, settings, listener, None, Some(identity))
     }
 
     pub(crate) fn render(&mut self, samples: &mut [f32]) {

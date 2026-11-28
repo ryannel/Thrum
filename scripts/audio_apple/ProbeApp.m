@@ -1,8 +1,22 @@
+#import <AVFAudio/AVFAudio.h>
 #import <UIKit/UIKit.h>
 
 extern void audio_start(const char *);
 extern void audio_background(void);
 extern void audio_foreground(void);
+
+// Post observer inputs from the proof app, on the same UIKit thread as lifecycle calls.
+void probe_interruption(int ended) {
+    AVAudioSessionInterruptionType type = ended
+        ? AVAudioSessionInterruptionTypeEnded : AVAudioSessionInterruptionTypeBegan;
+    [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionInterruptionNotification
+        object:AVAudioSession.sharedInstance userInfo:@{AVAudioSessionInterruptionTypeKey: @(type)}];
+}
+
+void probe_reset(void) {
+    [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionMediaServicesWereResetNotification
+        object:AVAudioSession.sharedInstance];
+}
 
 @interface ProbeScene : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;

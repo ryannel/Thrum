@@ -63,9 +63,10 @@ def compile_probe(target, destination, crate_type):
         "-o", destination, env=os.environ | {"THRUM_ROOT": str(ROOT)})
 
 
-def wait_for(path, witness, deadline=30):
+def wait_for(turn, path, witness, deadline=30):
     end = time.monotonic() + deadline
     while time.monotonic() < end:
+        turn.check()
         if path.exists() and witness in path.read_text():
             return
         time.sleep(.1)
@@ -97,38 +98,54 @@ def simulator(report, directory):
     }
     (app / "Info.plist").write_bytes(plistlib.dumps(metadata))
     run("codesign", "--force", "--sign", "-", app)
-    devices = json.loads(run("xcrun", "simctl", "list", "devices", "available", "-j", capture=True))["devices"]
-    entries = [(os_id, device) for os_id, group in devices.items() for device in group]
+    sys.path.insert(0, str(SOURCES.parent))
+    from simulator_lifecycle import supervise
+
+    with supervise() as turn:
+        run_simulator(report, directory, app, turn)
+    report["shutdown_verified"] = True
+
+
+def run_simulator(report, directory, app, turn):
+    devices = json.loads(run("xcrun", "simctl", "list", "devices", "-j", capture=True))["devices"]
+    identifier = turn.udid
     runtime, device = next(
-        (entry for entry in entries if entry[1]["state"] == "Booted" and "iPhone" in entry[1]["name"]),
-        next(entry for entry in entries if entry[1]["name"] == "Thrum proof iPhone 18 Pro"),
+        (runtime, device) for runtime, group in devices.items() for device in group
+        if device["udid"] == identifier
     )
-    identifier = device["udid"]
     report["simulator"] = {"runtime": runtime, **device}
-    if device["state"] != "Booted":
-        run("xcrun", "simctl", "boot", identifier)
-    run("xcrun", "simctl", "bootstatus", identifier, "-b")
-    run("xcrun", "simctl", "install", identifier, app)
-    container = Path(run("xcrun", "simctl", "get_app_container", identifier, IDENTITY, "data", capture=True))
+
+    def sim(*args, capture=False, check=True):
+        result = turn.run(["xcrun", "simctl", *args], capture=capture, check=check)
+        return result.stdout.strip() if capture else None
+
+    sim("install", identifier, app)
+    container = Path(sim("get_app_container", identifier, IDENTITY, "data", capture=True))
     source = container / "Documents"
     log = source / "probe.log"
     log.unlink(missing_ok=True)
     try:
-        report["initial_launch"] = run("xcrun", "simctl", "launch", "--terminate-running-process",
-                                       identifier, IDENTITY, capture=True)
-        wait_for(log, "READY FOR UIKIT BACKGROUND")
-        run("xcrun", "simctl", "launch", identifier, "com.apple.Preferences")
-        wait_for(log, "UIKIT DID ENTER BACKGROUND")
-        time.sleep(.25)
-        report["foreground_launch"] = run("xcrun", "simctl", "launch", identifier, IDENTITY, capture=True)
-        assert report["initial_launch"] == report["foreground_launch"], report
-        wait_for(log, "PASS")
+        initial = sim("launch", "--terminate-running-process", identifier, IDENTITY, capture=True)
+        report["initial_launch"] = initial
+        scenarios = [
+            ("READY FOR UIKIT BACKGROUND", "UIKIT DID ENTER BACKGROUND"),
+            ("READY FOR INTERRUPTED UIKIT BACKGROUND", "UIKIT BACKGROUND DURING INTERRUPTION"),
+        ]
+        for ready, background in scenarios:
+            wait_for(turn, log, ready)
+            sim("launch", identifier, "com.apple.Preferences")
+            wait_for(turn, log, background)
+            time.sleep(.25)
+            foreground = sim("launch", identifier, IDENTITY, capture=True)
+            assert initial == foreground, (initial, foreground)
+            report.setdefault("foreground_launches", []).append(foreground)
+        wait_for(turn, log, "PASS")
     finally:
         if source.is_dir():
             for artifact in source.iterdir():
                 if artifact.name == "probe.log" or artifact.suffix == ".f32le":
                     shutil.copyfile(artifact, directory / artifact.name)
-        subprocess.run(["xcrun", "simctl", "terminate", identifier, IDENTITY], check=False)
+        sim("uninstall", identifier, IDENTITY, check=False)
 
 
 def main(mode):

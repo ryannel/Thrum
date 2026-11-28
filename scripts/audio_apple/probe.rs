@@ -431,6 +431,48 @@ fn deferred(log: &mut Log) {
 }
 
 #[cfg(target_os = "macos")]
+fn listener_order(log: &mut Log) {
+    use thrum_audio::{Listener, Place};
+    let (mut output, mut handle) = device(Config::default());
+    let sound = handle.add_sound(vec![8192; 2048].into(), 1).unwrap();
+    for (event, case, epoch) in [(1, "initial", 0), (2, "ordinary", 0), (3, "resumed", 1)] {
+        if epoch == 1 {
+            output.suspend().unwrap();
+            output.resume().unwrap();
+        }
+        handle.set_listener(Listener {
+            position: [20.0, 0.0, 0.0],
+            ..Listener::default()
+        });
+        let play = Play {
+            tick: Some(13),
+            settings: VoiceSettings {
+                place: Some(Place {
+                    position: [0.0; 3],
+                    radius: 2.0,
+                }),
+                ..VoiceSettings::default()
+            },
+            ..Play::new(sound, event)
+        };
+        let number = handle.play(play);
+        handle.set_listener(Listener::default());
+        let first = output.tap().unwrap().samples.len();
+        render(&output, 1);
+        let tap = output.tap().unwrap();
+        assert!(tap.samples.len() > first);
+        zeros(&tap.samples[first..]);
+        let outcomes = collect(&mut handle);
+        assert_eq!(outcomes, [outcome(number, play, epoch, Fate::OutOfRange)]);
+        log.note(format_args!(
+            "{case} listener order, silent stereo frames {}: {outcomes:?}",
+            (tap.samples.len() - first) / 2
+        ));
+    }
+    log.tap("listener-order", &output.tap().unwrap());
+}
+
+#[cfg(target_os = "macos")]
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let mode = args.next().unwrap();
@@ -444,6 +486,7 @@ fn main() {
         std::thread::sleep(Duration::from_millis(100));
         lifecycle.resume(&mut log);
         deferred(&mut log);
+        listener_order(&mut log);
     }
     log.note("PASS");
 }
@@ -456,8 +499,84 @@ mod ios {
         ffi::{CStr, c_char},
     };
 
+    enum Test {
+        Lifecycle(Lifecycle),
+        Interrupted(AppleOutput, Handle, u64),
+    }
+
     thread_local! {
-        static RUN: RefCell<Option<(Log, Lifecycle)>> = const { RefCell::new(None) };
+        static RUN: RefCell<Option<(Log, Test)>> = const { RefCell::new(None) };
+    }
+
+    unsafe extern "C" {
+        fn probe_interruption(ended: i32);
+        fn probe_reset();
+    }
+
+    fn begin(log: &mut Log) -> Test {
+        let (output, handle) = device(Config::default());
+        output.arm_pulls(usize::MAX).unwrap();
+        wait_for(|| handle.record().frames > 0);
+        let mut output = output;
+        unsafe { probe_interruption(0) };
+        output.service().unwrap();
+        assert_eq!(output.state(), (OutputState::Suspended, 1));
+        let stopped = handle.record().frames;
+        log.note(format_args!(
+            "interruption began, stopped at {stopped} frames in epoch 1"
+        ));
+        Test::Interrupted(output, handle, stopped)
+    }
+
+    fn verify_interrupted(log: &mut Log, mut output: AppleOutput, handle: Handle, stopped: u64) {
+        output.resume().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(output.state(), (OutputState::Suspended, 1));
+        assert_eq!(handle.record().frames, stopped);
+        log.note(format_args!(
+            "UIKit foreground held {stopped} frames before interruption end"
+        ));
+        unsafe { probe_interruption(1) };
+        output.service().unwrap();
+        wait_for(|| handle.record().frames > stopped);
+        assert_eq!(output.state(), (OutputState::Running, 1));
+        log.note(format_args!(
+            "interruption end resumed epoch 1 at {} frames",
+            handle.record().frames
+        ));
+
+        unsafe { probe_reset() };
+        unsafe { probe_interruption(0) };
+        output.service().unwrap();
+        let reset_frames = handle.record().frames;
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(output.state(), (OutputState::WithoutDevice, 2));
+        assert_eq!(handle.record().frames, reset_frames);
+        log.note(format_args!(
+            "reset then interruption began held {reset_frames} frames in epoch 2"
+        ));
+        unsafe { probe_interruption(1) };
+        output.service().unwrap();
+        wait_for(|| handle.record().frames > reset_frames);
+        assert_eq!(output.state(), (OutputState::Running, 2));
+        log.note(format_args!(
+            "interruption end reopened epoch 2 at {} frames",
+            handle.record().frames
+        ));
+
+        unsafe { probe_interruption(0) };
+        output.resume().unwrap();
+        assert_eq!(output.state(), (OutputState::Suspended, 3));
+        let pending_frames = handle.record().frames;
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(handle.record().frames, pending_frames);
+        log.note(format_args!(
+            "foreground serviced a pending begin and held {pending_frames} frames in epoch 3"
+        ));
+        unsafe { probe_interruption(1) };
+        output.service().unwrap();
+        wait_for(|| handle.record().frames > pending_frames);
+        assert_eq!(output.state(), (OutputState::Running, 3));
     }
 
     #[unsafe(no_mangle)]
@@ -466,16 +585,26 @@ mod ios {
         let mut log = Log::new(Path::new(path));
         output_proofs(&mut log);
         let lifecycle = Lifecycle::before(&mut log);
-        RUN.with(|run| run.replace(Some((log, lifecycle))));
-        RUN.with_borrow_mut(|run| run.as_mut().unwrap().0.note("READY FOR UIKIT BACKGROUND"));
+        log.note("READY FOR UIKIT BACKGROUND");
+        RUN.with(|run| run.replace(Some((log, Test::Lifecycle(lifecycle)))));
     }
 
     #[unsafe(no_mangle)]
     extern "C" fn audio_background() {
         RUN.with_borrow_mut(|run| {
-            if let Some((log, lifecycle)) = run {
-                lifecycle.suspend(log);
-                log.note("UIKIT DID ENTER BACKGROUND");
+            if let Some((log, test)) = run {
+                match test {
+                    Test::Lifecycle(lifecycle) => {
+                        lifecycle.suspend(log);
+                        log.note("UIKIT DID ENTER BACKGROUND");
+                    }
+                    Test::Interrupted(output, handle, stopped) => {
+                        output.suspend().unwrap();
+                        assert_eq!(output.state(), (OutputState::Suspended, 1));
+                        assert_eq!(handle.record().frames, *stopped);
+                        log.note("UIKIT BACKGROUND DURING INTERRUPTION");
+                    }
+                }
             }
         });
     }
@@ -483,10 +612,21 @@ mod ios {
     #[unsafe(no_mangle)]
     extern "C" fn audio_foreground() {
         RUN.with_borrow_mut(|run| {
-            if let Some((mut log, mut lifecycle)) = run.take() {
-                log.note("UIKIT DID BECOME ACTIVE");
-                lifecycle.resume(&mut log);
-                log.note("PASS");
+            if let Some((mut log, test)) = run.take() {
+                match test {
+                    Test::Lifecycle(mut lifecycle) => {
+                        log.note("UIKIT DID BECOME ACTIVE");
+                        lifecycle.resume(&mut log);
+                        drop(lifecycle);
+                        let interrupted = begin(&mut log);
+                        log.note("READY FOR INTERRUPTED UIKIT BACKGROUND");
+                        *run = Some((log, interrupted));
+                    }
+                    Test::Interrupted(output, handle, stopped) => {
+                        verify_interrupted(&mut log, output, handle, stopped);
+                        log.note("PASS");
+                    }
+                }
             }
         });
     }

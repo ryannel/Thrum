@@ -1,4 +1,4 @@
-use thrum_audio::{Config, Fate, Handle, Listener, Outcome, Play, VoiceSettings, Volumes};
+use thrum_audio::{Config, Fate, Handle, Listener, Outcome, Place, Play, VoiceSettings, Volumes};
 
 use crate::support::{
     audio, config, exact, first, mono, outcomes, pcm, place, pull, steps, stereo,
@@ -368,4 +368,80 @@ fn dropping_the_mix_expires_queued_plays_and_closes_the_epoch() {
     );
     assert_eq!(handle.record().plays(Fate::Interrupted), 1);
     assert_eq!(outcomes(&mut handle), []);
+}
+
+#[test]
+fn plays_observe_listener_commands_in_order_on_initial_ordinary_and_resumed_pulls() {
+    let (mut handle, mut mix) = audio(config());
+    let sound = mono(&mut handle, vec![8192; 32]);
+    for (event, epoch) in [(1, 0), (2, 0), (3, 1)] {
+        if epoch == 1 {
+            mix.stop_pulling();
+            mix.start_pulling();
+        }
+        handle.set_listener(Listener {
+            position: [20.0, 0.0, 0.0],
+            ..Listener::default()
+        });
+        let number = handle.play(Play {
+            tick: Some(13),
+            settings: VoiceSettings {
+                place: Some(Place {
+                    position: [0.0; 3],
+                    radius: 2.0,
+                }),
+                ..VoiceSettings::default()
+            },
+            ..Play::new(sound, event)
+        });
+        handle.set_listener(Listener::default());
+        for frame in pull(&mut mix, 9) {
+            exact(frame, [0.0; 2]);
+        }
+        assert_eq!(
+            outcomes(&mut handle),
+            [Outcome {
+                number,
+                event,
+                tick: Some(13),
+                epoch,
+                fate: Fate::OutOfRange,
+            }]
+        );
+    }
+}
+
+#[test]
+fn two_emitters_reassigned_to_each_others_slots_keep_both_loop_phases() {
+    let (mut handle, mut mix) = audio(Config {
+        emitters: 2,
+        ..config()
+    });
+    let a_sound = mono(&mut handle, (1..=32).map(|i| i * 64).collect());
+    let b_sound = mono(&mut handle, (1..=64).map(|i| i * 128).collect());
+    let a = handle
+        .start_emitter(a_sound, VoiceSettings::default())
+        .expect("valid emitter");
+    handle.update();
+    drop(pull(&mut mix, 7));
+    let b = handle
+        .start_emitter(b_sound, VoiceSettings::default())
+        .expect("valid emitter");
+    handle.update();
+    drop(pull(&mut mix, 11));
+
+    mix.stop_pulling();
+    let away = Some(place(20.0, 0.0, 1.0));
+    handle.move_emitter(a, away);
+    handle.move_emitter(b, away);
+    handle.update();
+    handle.move_emitter(b, None);
+    handle.update();
+    handle.move_emitter(a, None);
+    handle.update();
+
+    mix.start_pulling();
+    let frames = pull(&mut mix, 9);
+    exact(frames[0], [0.0; 2]);
+    exact(frames[8], [pcm(27 * 64 + 20 * 128); 2]);
 }

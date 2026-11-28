@@ -72,14 +72,15 @@ impl Session {
                 if event == 0 {
                     return;
                 }
-                if event == BEGAN {
-                    // The latest begin supersedes an end that has not yet been serviced.
-                    let _ = flags.try_update(Ordering::AcqRel, Ordering::Relaxed, |old| {
-                        Some((old & !ENDED) | BEGAN)
-                    });
-                } else {
-                    flags.fetch_or(event, Ordering::Release);
-                }
+                let superseded = match event {
+                    BEGAN => ENDED,
+                    LOST => RESET,
+                    RESET => LOST,
+                    _ => 0,
+                };
+                let _ = flags.try_update(Ordering::AcqRel, Ordering::Relaxed, |old| {
+                    Some((old & !superseded) | event)
+                });
                 changes.fetch_add(1, Ordering::Release);
             }));
         }

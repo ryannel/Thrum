@@ -1,18 +1,17 @@
 use thrum_audio::{
     Config, Fate, Handle, Outcome, Play, VoiceSettings, Volumes,
-    output::{OutputError, start_output, stop_output},
+    output::{AppleOutput, OutputError, OutputState},
 };
 
-use crate::support::{exact, mono, outcomes, pcm, pull};
+use crate::support::{exact, mono, outcomes, pcm};
 
 #[test]
 fn failed_open_preserves_the_handle_and_starts_no_epoch() {
-    let (mut handle, mut mix) = Handle::new(Config::default()).expect("valid configuration");
+    let (mut handle, mix) = Handle::new(Config::default()).expect("valid configuration");
     let sound = mono(&mut handle, vec![2048]);
-    assert_eq!(
-        start_output(&mut mix, || Err(OutputError::Unavailable)),
-        Err(OutputError::Unavailable)
-    );
+    let mut output = AppleOutput::stand_in(mix);
+    assert_eq!(output.open(), Err(OutputError::Unavailable));
+    assert_eq!(output.state(), (OutputState::WithoutDevice, 0));
     handle.update();
     let number = handle.play(Play::new(sound, 19));
     assert_eq!(handle.record().frames, 0);
@@ -31,7 +30,7 @@ fn failed_open_preserves_the_handle_and_starts_no_epoch() {
 #[test]
 fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
     let config = Config::default();
-    let (mut handle, mut mix) = Handle::new(config).expect("valid configuration");
+    let (mut handle, mix) = Handle::new(config).expect("valid configuration");
     let sound = mono(&mut handle, vec![8192; 1024]);
     let emitter = handle
         .start_emitter(sound, VoiceSettings::default())
@@ -44,15 +43,20 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
         .expect("cooked track");
     handle.say_music(Some(track), 0.0).expect("valid request");
     handle.update();
-    start_output(&mut mix, || Ok(())).expect("device opened");
-    pull(&mut mix, 256);
+    let mut output = AppleOutput::stand_in(mix);
+    output.stand_in_route(true);
+    output.open().expect("device opened");
+    output.stand_in_pull(&mut [0.0; 512]);
     let play = Play {
         tick: Some(41),
         ..Play::new(sound, 31)
     };
     let pending = handle.play(play);
-    stop_output(&mut mix);
-    stop_output(&mut mix);
+    for _ in 0..2 {
+        output.stand_in_route(false);
+        assert_eq!(output.service(), Err(OutputError::Unavailable));
+        assert_eq!(output.state(), (OutputState::WithoutDevice, 1));
+    }
     let lost = handle.record();
     assert_eq!((lost.epoch, lost.frames, lost.pulling), (1, 256, false));
     assert_eq!(
@@ -81,13 +85,13 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
         .say_music(Some(new_track), 0.0)
         .expect("valid request");
     handle.update();
-    assert_eq!(
-        start_output(&mut mix, || Err(OutputError::Unavailable)),
-        Err(OutputError::Unavailable)
-    );
+    assert_eq!(output.open(), Err(OutputError::Unavailable));
     assert_eq!(handle.record().epoch, 1);
-    start_output(&mut mix, || Ok(())).expect("replacement opened");
-    let resumed = pull(&mut mix, config.ramp_frames as usize + 1);
+    output.stand_in_route(true);
+    output.open().expect("replacement opened");
+    assert_eq!(output.state(), (OutputState::Running, 1));
+    let mut resumed = vec![[0.0; 2]; config.ramp_frames as usize + 1];
+    output.stand_in_pull(resumed.as_flattened_mut());
     exact(resumed[0], [0.0; 2]);
     exact(resumed[config.ramp_frames as usize], [pcm(4096); 2]);
     let recovered = handle.record();
