@@ -606,3 +606,9 @@
   All nine automated checks passed, including the Chrome WebGPU readback.
   [Fall inspection](../../../.orchestrate/evidence/RIVERS/WP6/joined-roll/README.md)
   [Pool inspection](../../../.orchestrate/evidence/RIVERS/WP6/joined-roll/pool-inspection.md)
+- 2026-11-28 WP6. Metal takes show the clear crest at all three gauges and
+  accelerating strands at low and middle gauge. The side and rear takes clear
+  the prior crosswise cuts. The pool reflects the fall, its rings weaken at the
+  banks, and the rock waterline holds after closure. The paired capture-off
+  2560×1440 run records cost tripwires under shared load.
+  [Inspection and target checks](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
