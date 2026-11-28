@@ -310,7 +310,7 @@
     {
       "id": "WP3",
       "name": "A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The Mac and simulator deliver WP2's reference mix bit for bit at the audio unit's channel buffers. An ordinary game's play reaches those buffers and C11's interruption policy holds across a stop. The simulator proves function.",
       "items": [
         {
