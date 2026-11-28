@@ -76,3 +76,9 @@
   probe still passes. The 414 new axial and oblique regression cases preserve every
   prior answer. Mac development and release, Chrome Wasm, and iPhone simulator function
   match all 15,484 vectors. [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/sub-unit-allowance/README.md).
+- 2026-11-28 WP1 preserves local residuals through tilted capsule side intersections.
+  The nearer wall, both endpoint orders and the small-radius normal pass the Mac review
+  replay. The 15 new rays preserve all prior inputs. The revised calculation updates hit
+  words in 122 existing capsule rays. Mac development and release, Chrome Wasm and
+  iPhone simulator function match all 15,499 vectors.
+  [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/capsule-ray/README.md).
