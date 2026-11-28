@@ -543,7 +543,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Bind-group layout entries and graph declarations are each written through one helper (DEAD-CODE WP6), 22 Nov · review `.orchestrate/evidence/DEAD-CODE/WP6-review.md` (cleared)
 - A GPU test reads back, opens its device and waits through the test kit, not through code copied into its file (TEST-SUPPORT WP3), 22 Nov · review `.orchestrate/evidence/TEST-SUPPORT/WP3-review.md` (cleared)
 - A test over ten seconds in a merge's check is stopped, and fails the check unless it passes within ten seconds alone (GATE-TIME WP13), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP13-review.md` (cleared)
-- Every test in a merge's check takes about ten seconds or less, outside the water scene: each slower one was made fast, or runs on main after merges with its risk written down (GATE-TIME WP9), 21 Nov · review `.orchestrate/evidence/GATE-TIME/WP9-review.md` (cleared)
 
 ## All modules
 
