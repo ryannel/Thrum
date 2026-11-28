@@ -1628,7 +1628,7 @@
         {
           "verdict": "fail",
           "commit": "d2f29db5b3cbe2914056a2ebb3f0d9e6156b1c75",
-          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review-3.md",
           "items": {
             "WP18.1": "pass",
             "WP18.2": "pass"
@@ -1660,6 +1660,32 @@
             "turns": 1
           },
           "at": "2026-11-28T21:01:53Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "874a36e584c4dd9176757b0a40d3bb73998e1d21",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "items": {
+            "WP18.1": "pass",
+            "WP18.2": "pass"
+          },
+          "summary": "WP18 passes both items. On the M3 Max, the reader counted the 377.7 s invocation once across two pushes, left the ambiguous reuse untimed, and reproduced a real 570.8 s Rust check after rotation. Both previous Must Fix findings are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 88791,
+            "cached": 1411200,
+            "output": 9339,
+            "turns": 1
+          },
+          "at": "2026-11-28T21:33:23Z"
         }
       ],
       "authorised": {
@@ -1692,6 +1718,13 @@
           "output": 24241,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "874a36e584c4dd9176757b0a40d3bb73998e1d21",
+        "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+        "checked": "99e02439c8e52df79cf2a614fae8ec6344ab8580",
+        "at": "2026-11-28T21:33:23Z"
       }
     },
     "WP19": {

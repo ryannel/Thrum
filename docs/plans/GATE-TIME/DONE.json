@@ -933,7 +933,7 @@
     {
       "id": "WP18",
       "name": "Merge check logs survive worktree cleanup and check-log rotation",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP18.1",
@@ -958,17 +958,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "The collector exits during pinned pruning after its launching worktree is removed",
-          "repeat": false
-        },
-        {
-          "name": "The activation pin disables routine expiry beyond the fixed window",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP19",
