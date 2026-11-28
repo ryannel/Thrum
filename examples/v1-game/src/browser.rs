@@ -961,9 +961,6 @@ impl BrowserGame {
     #[cfg(feature = "proving")]
     #[must_use]
     pub fn exit_selections(&self) -> Option<String> {
-        if self.content != crate::GameContent::Exit {
-            return None;
-        }
         let shell = &self.page.shell;
         let host = shell.host();
         let recipe = host.device_capabilities().recipe().ok()?;
@@ -1001,6 +998,43 @@ impl BrowserGame {
         Ok(())
     }
 
+    /// Collect browser acquire, submit, present and completion intervals.
+    #[cfg(feature = "proving")]
+    pub fn observe_frame_cost(&mut self) {
+        self.page.shell.observe_frame_cost();
+    }
+
+    /// Read the live, capture-off observer state without serializing completed frames.
+    #[cfg(feature = "proving")]
+    #[must_use]
+    pub fn frame_cost_state(&self) -> String {
+        let shell = &self.page.shell;
+        let host = shell.host();
+        let quality = host.governor_frame();
+        let timing = host.timing_stats();
+        let caps = host.device_capabilities();
+        let status = shell.status();
+        serde_json::json!({
+            "adapter": caps.adapter().name,
+            "registry_digest": caps.registry_digest(),
+            "submission": host.last_submission(),
+            "output_extent": status.extent,
+            "render_extent": quality.as_ref().map(|quality| quality.state.scale.extent(status.extent)),
+            "timestamp_period_ns": shell.timestamp_period_ns(),
+            "pending_frames": host.pending_frames(),
+            "cpu": shell.frame_cost().map(|cost| [
+                cost.acquire_ms, cost.submit_ms, cost.present_ms, cost.completion_ms,
+            ]),
+            "tier": quality.as_ref().map(|quality| quality.state.tier),
+            "scale": quality.as_ref().map(|quality| quality.state.scale.percent()),
+            "shell_timing_requested": host.timing_requested(),
+            "effective_scene_timing": host.timing_requested() || quality.is_some(),
+            "timing_batches": timing.published,
+            "timing_batch_refusals": timing.total_refused(),
+        })
+        .to_string()
+    }
+
     /// Copy completed exit frames before releasing timings shared with the report history.
     #[cfg(feature = "proving")]
     pub fn drain_exit_frame_timings(&mut self) -> String {
@@ -1013,6 +1047,17 @@ impl BrowserGame {
                 "alpha": sample.presentation_alpha,
                 "presented": sample.surface_presented, "observation_ns": sample.observation.as_nanos(),
                 "callback_cpu_ns": sample.wall.as_nanos(),
+                "render_extent": sample.render_extent, "output_extent": sample.output.output_extent,
+                "tier": sample.governor.as_ref().map(|quality| quality.state.tier),
+                "tick_cpu_ns": sample.tick_cpu.as_nanos(),
+                "extract_cpu_ns": sample.extract_cpu.as_nanos(),
+                "upload_cpu_ns": sample.upload_cpu.as_nanos(),
+                "encode_cpu_ns": sample.encode_cpu.as_nanos(),
+                "upload_bytes": sample.uploaded_bytes,
+                "culling_counts": sample.camera_culling.map(|counts| [counts.active, counts.drawn, counts.prepass]),
+                "gpu_span_ns": sample.gpu_pass_ns.as_ref().and_then(thrum_render::timing::SceneGpuTimings::timed_pass_span_nanoseconds),
+                "gpu_not_run": sample.gpu_pass_ns.as_ref().map(thrum_render::timing::SceneGpuTimings::not_run_passes)
+                    .map(|names| names.iter().map(AsRef::as_ref).collect::<Vec<&str>>()),
                 "gpu_pass_ns": sample.gpu_pass_ns.as_ref().map(thrum_render::timing::SceneGpuTimings::values),
                 "gpu_pass_order": sample.gpu_pass_ns.as_ref().map(|timings|
                     timings.passes().iter().map(|pass| pass.name.as_ref()).collect::<Vec<_>>()),

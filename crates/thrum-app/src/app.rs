@@ -1158,6 +1158,13 @@ impl<G: WindowGame + 'static> App<G> {
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
+                if self.transition_proof.as_ref().is_some_and(|proof| {
+                    proof
+                        .finish_after_tick
+                        .is_some_and(|tick| self.world_tick >= tick)
+                }) {
+                    self.target_frames = self.presented;
+                }
                 if let Some(request) = self.output_mode.current() {
                     self.toggle_for_proof(request);
                 }

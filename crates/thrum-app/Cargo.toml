@@ -47,7 +47,7 @@ wasm-bindgen = "=0.2.129"
 js-sys = "=0.3.106"
 wgpu = { version = "=30.0.1", default-features = false, features = ["webgpu"] }
 wasm-bindgen-futures = "=0.4.79"
-web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement"] }
+web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement", "Performance", "Window"] }
 
 [build-dependencies]
 cc = "=1.10.0"

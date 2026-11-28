@@ -796,8 +796,7 @@ impl RuntimeSetup for WindowGame {
         #[cfg(not(feature = "proving"))]
         crate::attach_cooked_scene(&mut host)?;
         #[cfg(feature = "proving")]
-        if setup.content == crate::GameContent::Exit
-            && let Some(output) = self.exit_content_output.clone()
+        if let Some(output) = self.exit_content_output.clone()
             && let Some(stats) = content.as_ref()
         {
             self.exit_content = Some(ExitContentReport {

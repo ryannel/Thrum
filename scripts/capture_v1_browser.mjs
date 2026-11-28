@@ -35,6 +35,7 @@ args['sprite-speed'] = '0.05';
 args.dpr = '1';
 args['wasm-receipt'] = 'off';
 args['exit-record'] = 'off';
+args['frame-cost'] = 'off';
 args.culling = 'default';
 for (let i = 2; i < process.argv.length; i += 2) {
   const key = process.argv[i].slice(2);
@@ -60,6 +61,12 @@ const exitRecord = args['exit-record'];
 if (!['off', 'flythrough', 'day'].includes(exitRecord) ||
     (exitRecord !== 'off' && (args.mode !== 'realtime' || args.scene !== 'exit' || args.control !== 'off'))) {
   throw new Error('Exit frame records require the capture-off real-time exit scene');
+}
+const frameCost = args['frame-cost'];
+if (!['off', 'control', 'detailed'].includes(frameCost) ||
+    (frameCost !== 'off' && (exitRecord !== 'off' || args.mode !== 'realtime' ||
+      !['day', 'exit'].includes(args.scene) || args.control !== 'off' || !args['route-file']))) {
+  throw new Error('Frame cost requires a capture-off authored route');
 }
 if (!['default', 'direct', 'frustum', 'occlusion'].includes(args.culling)) throw new Error('Invalid camera culling mode');
 if (!['off', 'on'].includes(args.governor) || (governed && (args.mode !== 'realtime' || args.reconstruction !== 'taau'))) {
@@ -308,14 +315,37 @@ try {
   }
   manifest.load_before = loadavg();
   const exitQuery = exitRecord === 'off' ? '' : `&exit-record=${exitRecord}`;
+  const costQuery = frameCost === 'off' ? '' : `&frame-cost=${frameCost}`;
   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${cullingQuery}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;
     if (args.control === 'loss' && !destroyed) {
       const state = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.waiting', returnByValue: true }, sessionId);
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
+    }
+    if (frameCost !== 'off') {
+      // Large pass receipts can exceed a single DevTools message. Take a stable
+      // snapshot after the route, then transfer it in bounded chunks.
+      const size = await cdp.call('Runtime.evaluate', {
+        expression: 'window.thrumCapture?.done ? (globalThis.costReceipt = JSON.stringify(window.thrumCapture)).length : null',
+        returnByValue: true,
+      }, sessionId);
+      const length = size.result.value;
+      if (!length) return undefined;
+      const chunks = [];
+      const chunkSize = 65536;
+      for (let start = 0; start < length; start += chunkSize) {
+        const chunk = await cdp.call('Runtime.evaluate', {
+          expression: `globalThis.costReceipt.slice(${start},${start + chunkSize})`,
+          returnByValue: true,
+        }, sessionId);
+        chunks.push(chunk.result.value);
+      }
+      const receipt = chunks.join('');
+      if (receipt.length !== length) throw new Error('Truncated frame cost receipt');
+      return JSON.parse(receipt);
     }
     const r = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.done ? JSON.stringify(window.thrumCapture) : null', returnByValue: true }, sessionId);
     return r.result.value ? JSON.parse(r.result.value) : undefined;
@@ -330,10 +360,10 @@ try {
     if (receipt.result.value) manifest.instantiated_wasm_sha256 = receipt.result.value;
   }
   await fs.writeFile(path.join(output, 'runtime.json'), JSON.stringify(record, null, 2));
-  if ((exitRecord !== 'off' || chartTake !== 'off') && record.error) throw new Error(record.error);
+  if ((exitRecord !== 'off' || frameCost !== 'off' || chartTake !== 'off') && record.error) throw new Error(record.error);
   const admittedGovernor = chartTake !== 'off'
     ? record.chart_frames?.some(sample => sample.chart_cadence === Number(chartCadence))
-    : exitRecord === 'off'
+    : exitRecord === 'off' && frameCost === 'off'
     ? record.final_report?.samples?.some(sample => sample.governor_scale != null)
     : record.exit_selections?.governor;
   if (governed && (!record.governor || record.final_report?.reconstruction !== 'Taau' || !admittedGovernor)) {

@@ -395,7 +395,18 @@ fn window_transition_proof() -> Result<Option<thrum_app::WindowTransitionProof>,
     } else {
         None
     };
+    let finish_after_tick = match std::env::var("THRUM_MAC_FINISH_AFTER_TICK") {
+        Err(std::env::VarError::NotPresent) => None,
+        value => Some(
+            value
+                .ok()
+                .and_then(|tick| tick.parse::<u64>().ok())
+                .filter(|tick| *tick > 0 && arm == TransitionArm::Fullscreen)
+                .ok_or("THRUM_MAC_FINISH_AFTER_TICK needs a positive full-screen proof tick")?,
+        ),
+    };
     Ok(Some(WindowTransitionProof {
+        finish_after_tick,
         output: output.into(),
         arm,
         tap: std::env::var_os("THRUM_MAC_TRANSITION_TAP").is_some(),
@@ -416,9 +427,15 @@ fn window_transition_proof() -> Result<Option<thrum_app::WindowTransitionProof>,
                 from: 90,
                 until: 210,
             }),
+            Ok("cadence-only") => Some(thrum_app::GovernorProof::CadenceOnly),
             Ok("observed" | "replay") => Some(thrum_app::GovernorProof::Observed),
             Err(std::env::VarError::NotPresent) => None,
-            _ => return Err("THRUM_GOVERNOR_RECORD must be observed, replay or thermal".to_owned()),
+            _ => {
+                return Err(
+                    "THRUM_GOVERNOR_RECORD must be cadence-only, observed, replay or thermal"
+                        .to_owned(),
+                );
+            }
         },
     }))
 }

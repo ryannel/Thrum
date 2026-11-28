@@ -83,6 +83,8 @@ pub struct WindowTransitionProof {
     pub arm: TransitionArm,
     /// Retain the ordinary submitted T2 images with their extents.
     pub tap: bool,
+    /// Close a full-screen take after this world tick has presented.
+    pub finish_after_tick: Option<u64>,
     /// Optional inclusive world-tick cue and its preallocated capture limits.
     pub capture_cue: Option<([u64; 2], thrum_render::runtime::CaptureLimits)>,
     /// Record governor samples and optionally inject a platform thermal excursion.
@@ -109,6 +111,8 @@ pub struct ScaleReplay {
 pub enum GovernorProof {
     /// Record the actual platform thermal state.
     Observed,
+    /// Keep cadence and timing counters without serializing detailed completions.
+    CadenceOnly,
     /// Supply serious pressure for this half-open range of display-link ticks.
     Thermal {
         /// First display-link tick with forced pressure.
@@ -213,6 +217,7 @@ impl TransitionProof {
             configure_log: BufWriter::new(configure),
             final_samples: options
                 .governor
+                .filter(|proof| !matches!(proof, GovernorProof::CadenceOnly))
                 .map(|_| options.output.join("final-samples.json")),
             configure_error: None,
             sequence: None,
@@ -386,6 +391,7 @@ impl TransitionProof {
                 "recipe": format!("{:?}", caps.recipe()),
                 "registry_digest": caps.registry_digest(),
                 "reconstruction": format!("{:?}", host.reconstruction()),
+                "culling": format!("{:?}", host.camera_culling()),
                 "registry_default_reconstructor": format!("{:?}", caps.reconstructor()),
                 "storage": host.storage_report(),
                 "graph_attachment_load_store_bytes": graph.declared_attachment_bytes().collect::<Vec<_>>(),
@@ -396,13 +402,13 @@ impl TransitionProof {
         self.sequence = None;
         let presented =
             matches!(&reply.outcome, RenderOutcome::Frame(Ok(report)) if report.surface_presented);
-        let governor = self.governor.map(|_| {
-            let samples = reply
-                .samples
-                .iter()
-                .flatten()
-                .map(sample_record)
-                .collect::<Vec<_>>();
+        let governor = self.governor.map(|proof| {
+            let samples = if matches!(proof, GovernorProof::CadenceOnly) {
+                Vec::new()
+            } else {
+                reply.samples.iter().flatten().map(sample_record).collect::<Vec<_>>()
+            };
+            let timing = host.timing_stats();
             #[cfg(feature = "creation-counters")]
             let pipelines = {
                 let report = host.creation_report();
@@ -422,6 +428,11 @@ impl TransitionProof {
                 "platform_thermal": format!("{:?}", display.thermal),
                 "missed_present_proxy": host.governor_missed_ticks(),
                 "samples": samples,
+                "shell_timing_requested": host.timing_requested(),
+                "effective_scene_timing": host.timing_requested() || host.governor_frame().is_some(),
+                "timing_batches": timing.published,
+                "timing_batch_refusals": timing.total_refused(),
+                "pending_frames": host.pending_frames(),
                 "pipelines": pipelines,
             })
         });
@@ -481,6 +492,11 @@ fn sample_record(sample: &thrum_render::runtime::FrameSample) -> Value {
         "gpu_pass_order": sample.gpu_pass_ns.as_ref().map(|timing|
             timing.passes().iter().map(|pass| pass.name.as_ref()).collect::<Vec<_>>()),
         "gpu_present_ns": sample.gpu_present_ns,
+        "gpu_not_run": sample.gpu_pass_ns.as_ref().map(thrum_render::timing::SceneGpuTimings::not_run_passes)
+            .map(|names| names.iter().map(AsRef::as_ref).collect::<Vec<&str>>()),
+        "timing_requested": sample.timing_requested, "timing_fault": sample.timing_fault,
+        "presented": sample.surface_presented, "upload_bytes": sample.uploaded_bytes,
+        "culling_counts": sample.camera_culling.map(|counts| [counts.active, counts.drawn, counts.prepass]),
         "native_segment": sample.native_segment.as_ref().map(|segment| json!({
             "pass": segment.pass_name(),
             "outcome": format!("{:?}", segment.outcome()),

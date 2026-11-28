@@ -10,6 +10,9 @@ const control = query.get('control');
 const source = query.get('source') ?? 'sdr';
 const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
+const frameCost = query.get('frame-cost');
+const routeRecord = exitRecord || frameCost;
+const detailedRecord = exitRecord || frameCost === 'detailed';
 const scene = query.get('scene') ?? 'day';
 const spriteScroll = scene === 'sprites-scroll';
 const spriteSheets = scene === 'sprites-sheets';
@@ -107,8 +110,9 @@ async function runCapture() {
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
   game = await create_route_game(document.querySelector('canvas'), text, query.get('diagnostic-clouds') === 'on', query.get('culling') ?? undefined, query.get('meshes') === 'on', query.get('reconstruction') === 'taau', query.get('scene') === 'exit', clouds, query.get('haze') ?? undefined, view ? JSON.stringify({preset: view.preset, rate: view.weather_rate, wind: view.wind, placed_origin: query.get("cloud-store") ?? undefined, placement: view.placement}) : undefined);
-  if (exitRecord) {
+  if (detailedRecord) {
     game.enable_exit_frame_timings();
+    if (frameCost) game.observe_frame_cost();
     record.exit_frames = [];
   } else if (chartProof) {
     game.enable_exit_frame_timings();
@@ -137,12 +141,12 @@ async function runCapture() {
     while (game.committed_tick() < route.origin_tick - 1) {
       if (!game.route_slot_ready()) { await wait(1); continue; }
       game.frame(game.route_step_ms(0.5));
-      if (exitRecord && !record.startup_proxy) {
+      if (routeRecord && !record.startup_proxy) {
         const draw = JSON.parse(game.cooked_status());
         const observed = performance.now();
         if (draw.drawn === route.cooked_generation) {
           record.startup_proxy = {
-            label: 'navigation start to observed first cooked exit-scene draw',
+            label: 'navigation start to observed first cooked scene draw',
             lower_ms: lastWithoutDraw, upper_ms: observed,
           };
         } else {
@@ -170,11 +174,11 @@ async function runCapture() {
     if (!chartProof) game.route_render_scale(108);
     if (!game.enable_route_governor()) fail('the prepared capture route refused the governor');
   }
-  if (exitRecord) {
+  if (routeRecord) {
     const last = route.origin_tick + route.keys.at(-1).tick;
     if (exitRecord === 'day') game.begin_exit_solar_sweep(route.origin_tick, last);
     record.exit_selections = JSON.parse(game.exit_selections());
-    game.drain_exit_frame_timings();
+    if (detailedRecord) game.drain_exit_frame_timings();
   }
   const base = game.route_step_ms(0.5) - 1000 / 60;
   game.set_paused(true, base);
@@ -233,7 +237,7 @@ async function runCapture() {
   record.base_world_ms = base;
   record.mode = mode;
   record.governor = governed;
-  record.gpu_pass_timing = Boolean(exitRecord) || chartProof || !useAnimationFrame;
+  record.gpu_pass_timing = Boolean(detailedRecord) || chartProof || !useAnimationFrame;
   record.witness = witness;
   record.extent = route.render_extent;
   record.ui = { included: 'canvas scene and engine route overlay', excluded: 'DOM, browser and native UI' };
@@ -393,10 +397,15 @@ async function runCapture() {
       opportunity.presented = Number(game.presented());
       opportunity.committed_solar_hours = game.time_of_day() * 24;
     }
-    if ((exitRecord || chartProof || governed || clouds !== 'off') && useAnimationFrame) opportunity.raf_ms = rafMs;
-    if (control === 'off' && scene === 'exit') opportunity.presented = Number(game.presented());
+    if ((routeRecord || chartProof || governed || clouds !== 'off') && useAnimationFrame) opportunity.raf_ms = rafMs;
+    if (control === 'off' && (scene === 'exit' || frameCost)) opportunity.presented = Number(game.presented());
+    if (frameCost) opportunity.cost = JSON.parse(game.frame_cost_state());
     record.opportunities.push(opportunity);
-    if (exitRecord) record.exit_frames.push(...JSON.parse(game.drain_exit_frame_timings()));
+    if (detailedRecord) {
+      const samples = JSON.parse(game.drain_exit_frame_timings());
+      if (frameCost) for (const sample of samples) sample.completed_callback = ordinal;
+      record.exit_frames.push(...samples);
+    }
     if (chartProof) record.chart_frames.push(...JSON.parse(game.drain_exit_frame_timings()));
     ordinal++;
     if (mode === 'realtime' && !useAnimationFrame) ordinal = Math.max(ordinal, Math.floor((performance.now() - start) * 60 / 1000));
@@ -416,7 +425,11 @@ async function runCapture() {
   record.end_ms = performance.now();
   if (chartProof) record.chart_frames.push(...JSON.parse(game.drain_exit_frame_timings()));
   record.final_report = JSON.parse(game.route_report(0));
-  if (exitRecord) record.exit_cooked = JSON.parse(game.cooked_status());
+  if (routeRecord) record.exit_cooked = JSON.parse(game.cooked_status());
+  if (frameCost) {
+    const canvas = document.querySelector('canvas');
+    record.canvas_extent = [canvas.width, canvas.height];
+  }
   if (atmosphere === 'cost') record.haze_cost = JSON.parse(game.haze_cost());
   if (record.renderer_omissions || record.export_omissions || exportError) fail(`incomplete capture: renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
   record.complete = true;

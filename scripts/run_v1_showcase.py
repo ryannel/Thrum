@@ -751,6 +751,10 @@ def record_exit_phase(output, source, store, row, builds, *, web, day):
 
 
 def exit_frames(args):
+    if args.check_cost:
+        from showcase_cost import check
+        check(args.check_cost, args.target)
+        return
     rows = exit_rows()
     web = args.target == 'chrome-webgpu'
     run = new_run(f'exit-frames-{args.target}')
@@ -2096,6 +2100,8 @@ def main():
     exit_command.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
     frames_command = commands.add_parser('frames', help='record whole exit frames with capture off')
     frames_command.add_argument('--target', required=True, choices=['mac-metal', 'chrome-webgpu'])
+    frames_command.add_argument('--check-cost', choices=['baseline', 'first', 'second', 'integrated'],
+                                help='verify the retained compact cost comparison offline')
     for name in ('mac', 'chrome', 'check', 'startup', 'moving', 'culling', 'reconstruction'):
         command = commands.add_parser(name)
         command.add_argument('--no-build', action='store_true', help='use the existing release and web builds')

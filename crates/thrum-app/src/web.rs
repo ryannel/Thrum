@@ -163,11 +163,25 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
     governor: Option<BrowserCadence>,
+    frame_cost: Option<WebFrameCost>,
     #[cfg(feature = "interface")]
     interface_output: Option<(f64, [f64; 4])>,
 
     #[cfg(feature = "interface")]
     reported_interface_output: Option<crate::OutputMetrics>,
+}
+
+/// CPU wall intervals on the page clock for the opt-in frame cost observer.
+#[derive(Default)]
+pub struct WebFrameCost {
+    /// Surface texture acquisition, in milliseconds.
+    pub acquire_ms: Option<f64>,
+    /// Surface encode and GPU queue submission, in milliseconds.
+    pub submit_ms: Option<f64>,
+    /// Calling queue.present, in milliseconds.
+    pub present_ms: Option<f64>,
+    /// Post-submit completion polling, in milliseconds.
+    pub completion_ms: Option<f64>,
 }
 
 #[derive(Default)]
@@ -262,6 +276,7 @@ where
         held_contribution: None,
         attach_error: None,
         governor: None,
+        frame_cost: None,
         #[cfg(feature = "interface")]
         interface_output: None,
         #[cfg(feature = "interface")]
@@ -427,7 +442,33 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         self.present_frame(now, extent)
     }
 
+    /// Enable the detailed CPU observer on this canvas.
+    pub fn observe_frame_cost(&mut self) {
+        self.frame_cost = Some(WebFrameCost::default());
+    }
+
+    /// Most recent CPU observer results on the page clock.
+    #[must_use]
+    pub fn frame_cost(&self) -> Option<&WebFrameCost> {
+        self.frame_cost.as_ref()
+    }
+
+    /// Timestamp tick period advertised by WebGPU before backend quantization.
+    #[must_use]
+    pub fn timestamp_period_ns(&self) -> f32 {
+        self.queue.get_timestamp_period()
+    }
+
     fn present_frame(&mut self, now: Duration, extent: [u32; 2]) -> Result<(), WebHostError> {
+        let clock = self.frame_cost.as_mut().and_then(|cost| {
+            *cost = WebFrameCost::default();
+            web_sys::window()?.performance()
+        });
+        let stamp = || clock.as_ref().map(web_sys::Performance::now);
+        let elapsed = |start: Option<f64>| start.zip(stamp()).map(|(begin, end)| end - begin);
+        let mut acquire_ms = None;
+        let mut submit_ms = None;
+        let mut present_ms = None;
         if self.graphics.is_lost() {
             self.recovery.awaiting_first_present = false;
             self.unavailable += 1;
@@ -492,7 +533,10 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         let report = if can_acquire {
             let encoded = advanced.encode_scene().map_err(WebHostError::Frame)?;
             let frame = if encoded.can_acquire_surface() {
-                match surface_action(self.surface.get_current_texture()) {
+                let begin = stamp();
+                let action = surface_action(self.surface.get_current_texture());
+                acquire_ms = elapsed(begin);
+                match action {
                     SurfaceAction::Draw { frame, reconfigure } => {
                         self.needs_reconfigure |= reconfigure;
                         Some(frame)
@@ -511,6 +555,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                 None
             };
             if let Some(frame) = frame {
+                let begin = stamp();
                 let view = frame
                     .texture
                     .create_view(&wgpu::TextureViewDescriptor::default());
@@ -520,8 +565,11 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                         extent: [self.config.width, self.config.height],
                     }))
                     .map_err(WebHostError::Frame)?;
+                submit_ms = elapsed(begin);
                 if report.surface_presented {
+                    let begin = stamp();
                     self.queue.present(frame);
+                    present_ms = elapsed(begin);
                     self.presented += 1;
                     self.recovery.awaiting_first_present = false;
                 }
@@ -552,7 +600,17 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             }
         }
         self.observe_world(report, now)?;
-        self.collect_completed().map_err(WebHostError::Frame)
+        let begin = stamp();
+        let result = self.collect_completed().map_err(WebHostError::Frame);
+        if let Some(cost) = &mut self.frame_cost {
+            *cost = WebFrameCost {
+                acquire_ms,
+                submit_ms,
+                present_ms,
+                completion_ms: elapsed(begin),
+            };
+        }
+        result
     }
 
     /// Collect GPU completions between callbacks without admitting time, and report
