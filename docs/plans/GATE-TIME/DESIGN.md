@@ -95,8 +95,9 @@ Two rules follow from the goal, and [the test tiers](../../../ORCHESTRATE.md#tes
   otherwise is a long test, which runs on main after merges with the fault it leaves unguarded written beside it.
   The owner accepted ten seconds on 21 November.
 - **No number here is a budget for the engine.** The goal is about how long the check takes, and its proof is a
-  record of real merges. From WP17 the first ten-second timeout earns one serial retry with a 30-second
-  limit. A second timeout fails the merge. The five-minute goal is measured across landings.
+  record of real merges. From WP17 a timed-out test gets one serial retry. Its limit is ten seconds on a
+  quiet Mac and up to thirty during [overlapping test runs](#merge-timeouts-under-load). The five-minute goal
+  is measured across landings.
 
 ## Purpose and who it is for
 
@@ -727,8 +728,9 @@ features and exact test identity. Apply this to the workspace pass and the draw-
 rerun requires a passing result for that exact case. Assertion failures, repeat timeouts, missing results and
 runner errors still fail the check. The report gives the case, both times and the verdict, and calls out reruns
 that passed above ten seconds so they remain visible for speed work. At WP14, `./dev check` still used ten
-seconds for both attempts, even when its selection ran the whole workspace. WP17 extends the qualified retry
-policy to merges. The fast-test target, the empty exemption list and the guard counts stay as in WP12 and WP13.
+seconds for both attempts, even when its selection ran the whole workspace. WP17 uses the longer profile for
+merge retries when another test run overlaps them. The fast-test target, the empty exemption list and the guard
+counts stay as in WP12 and WP13.
 
 Allowing more time on the workspace rerun covers both CPU scheduling and GPU contention and costs extra wall time
 only for a test that already stopped. A test that now takes more than ten seconds can pass `check-all` within the
@@ -824,19 +826,23 @@ The Mac still schedules other checks and builders on the same CPU and Metal devi
 cutoff in `ad044caea`. WP14 (`9385c8558`) changed it for `check-all` only. Its loaded workspace qualification
 recorded 15 successful serial retries above ten seconds.
 
-Use WP14's 30-second profile **and** its result threshold on the serial pass of `./dev check`, including the
-configured merge launcher, for package and whole-workspace selections and the draw-probe build. Keep the existing
-parallel schedule, groups and ten-second stop on the first attempt. After that process exits, run exactly the
-timed-out binary/test pairs once with one test thread, preserving the build, features and GPU requirement.
-Every case must produce a fresh passing result within the cap. An assertion on either attempt, including one
-alongside a recovered timeout, a repeated timeout, missing retry evidence or a runner error fails the check.
-Report both durations and the verdict for each case, flagging successful retries above the fast-test target.
+Keep the parallel selection, groups and ten-second first attempt for package, whole-workspace and draw-probe
+merge passes, including the configured launcher and its fallback. After the parallel invocation exits, retry
+only its timed-out binary/test pairs, once, on one test thread with the same build, features and GPU requirement.
 
-A clean run finishes on the first pass. A GPU lock would add queue time and covers only participating jobs.
-Lower parallelism would charge quiet runs too. Another ten-second attempt would repeat the condition that
-produced the incident. Reusing the existing retry profile adds time only to stopped cases that need it. A test
-that consistently takes 10–30 seconds on a quiet Mac can now pass on retry. Its reported duration is evidence
-for the existing fast-test policy. WP5 still measures whole-check cost on ordinary landings.
+Choose the serial profile when a retry queue exists. Use the ten-second default unless the runner observes a
+live test worker belonging to a separate test run on this Mac. That observation admits WP14's 30-second profile
+for the queue. A pass in more than ten and at most thirty seconds counts only if a worker from a separate run
+was observed executing a test during **that case's retry interval**. Record the worker's run identity and the
+time of the observation with the verdict. The gate's own processes, an idle launcher and an earlier observation
+from a different case cannot establish overlap. If overlap cannot be established, ten seconds decides the
+verdict. A clean first pass finishes without querying other processes, taking a lock or starting another run.
+
+For example, a test that always takes fifteen seconds alone times out twice on a quiet Mac and fails the merge.
+With verified overlap, a fresh fifteen-second pass recovers the timeout. Report both durations, the applicable
+limit and the verdict for each case. An assertion on either attempt (including one beside a recovered timeout),
+a repeated timeout, an over-limit or missing result, or a runner error fails the check. WP5 still measures
+whole-check cost on ordinary landings.
 
 The one-time Mac Metal qualification covers the five distinct cases that timed out twice.
 
@@ -848,13 +854,21 @@ The one-time Mac Metal qualification covers the five distinct cases that timed o
 | `v1-game::it` | `cooked_rows_gpu::visual_rebuild_direct_candidate_prepared_before_the_commit` |
 | `thrum-render::visibility_buckets` | `mixed_field_host::mixed_field_host_surface_resize_and_device_publication_keep_occlusion_hidden` |
 
-Use a candidate that selects Rust tests. Save one passing `THRUM_MERGE_VERIFY=1 ./dev check` within the
-configured command timeout while another test run uses Metal and builders or equivalent work load the CPU.
-Record load through the retry. Account for all five cases by binary and full name and show at least one real
-ten-second stop followed by a reported pass above ten and within thirty seconds. A focused run on the same
-candidate under comparable contention may supply missing cases or the recovery if it goes through the production
-merge runner's first pass, retry and verdict. Trace both attempts of the recovery to one invocation. If the cap
-still loses a case, record its timings and contention for replanning.
+Time the configured command, `THRUM_MERGE_VERIFY=1 ./dev check`, from launcher entry to exit on WP17's
+candidate against its merge base. Its xtask change selects the whole workspace. Run it while another test run
+uses Metal and builders or equivalent work load the CPU. The same invocation must exit zero within 1,800 seconds
+and drain its own serial retry queue under that load. The two incident queues of 63 and 68 cases spent 227.671
+and 280.525 seconds respectively in serial tests (sum of the reported times alone). Use 227 seconds of actual
+serial test time as the lower bound for this one qualification. This measures the deadline cost while allowing
+the retry count to vary. Save the selection reason, case count, retry count and durations, concurrent jobs and
+load through the queue, total wall time and exit status.
+
+Account for all five cases by binary and full name and show at least one real ten-second stop recovered above
+ten and within thirty seconds with the overlapping worker identified. A focused replay on the same candidate
+under comparable contention may supply an individual case or that recovery. Both attempts and the verdict
+must come from one invocation of the production merge runner. Only the timed whole-workspace invocation counts
+toward the queue and deadline. If it exhausts the deadline or the cap still loses a case, record the timings
+and contention for replanning.
 
 For the quiet comparison use a matching Rust selection and warm builds before and after. Record load, coverage,
 nextest invocations, concurrency and test-step wall times. Verify each selected build finishes on its first
@@ -922,7 +936,7 @@ test command only after it passes this proof. WP5 measures the real rollout inde
 | A long test: marked `#[ignore]` with a reason that starts `long:`, in a binary the main-tier list names; the main-branch check `long-tests` runs it | Any module with a test that takes over about ten seconds and cannot be made fast. Its builder adds the binary to the list, with the fault the test leaves unguarded before a merge |
 | The main-tier list, `.config/long-tests.txt`: each long-test binary with its package and build, and each package with tests behind a Cargo feature, with those features, whole or by test binary. The docs check fails a test file or target that names a feature the list does not cover | Any module that adds a long test, or a test behind a Cargo feature in a package the list does not cover whole |
 | The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4; `./dev check-all` runs the whole workspace | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files at run time declares the edge in the same landing |
-| The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 applies the same retry policy to `./dev check`. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
+| The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 keeps a ten-second merge retry verdict unless another test run overlaps the case, when a passing retry can take up to thirty seconds. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
 | Two rules for a test written or changed from 21 November 2026, which [the test tiers](../../../ORCHESTRATE.md#test-tiers) state: it uses the smallest world that shows its behaviour, and it tests logic without a device, leaving a GPU test only what a device alone can show | Every module that writes a test, and every planner and reviewer |
 | The guard rules, from WP12: `limit-exempt`, `main-tier` and `test-binary`, each a count that can only fall. `main-tier` rises only through its version, in a landing that a done-when item asks for. `test-binary` counts the lines of `.config/unplanned-test-binaries.txt`, and fails a test target that is neither on that list nor named by a plan | Every builder: no new exemption from the limit, no main-tier test without an item that asks for it, and a new test in a test file that exists. A landing in any module that deletes, renames or folds a target on that list takes its line off the list, whatever files the module's plan gives it. Every planner: an item that adds a main-tier test says what only it can show; a binary a builder is to create is named by an item's check; and the last check naming a binary that exists is not dropped |
 | The check's closing lines, from WP8 and WP12: the time of each step, the ten slowest tests, the summed time of the tests and of the GPU tests. Reports, never a gate | The lead and every builder, and WP5's record |

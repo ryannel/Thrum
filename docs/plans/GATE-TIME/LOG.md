@@ -136,3 +136,12 @@
   `21bba2010cede89fda69e944-*-1795866627884064000` in the common Git directory's `orchestrate/checks/`
   show 63 and 68 timeouts, with four still timing out in each serial pass. WP17 applies WP14's 30-second retry
   to merges and qualifies it under overlapping checks. WP16 resumes its caster-dependent work separately.
+- 2026-11-28 WP17 design review, Must Fix 1. Mechanism 17 and WP17.1 keep the ten-second serial profile
+  on a quiet Mac. The runner may select the longer profile when it observes another run executing tests.
+  Each pass above ten seconds needs overlap during its own retry. The fixtures require opposite merge
+  verdicts for the quiet and contended fifteen-second cases, including when overlap ends earlier in the queue.
+- 2026-11-28 WP17 design review, Must Fix 2. Mechanism 17 and WP17.2 time the configured check on WP17's
+  whole-workspace selection from launcher entry to successful exit within 1,800 seconds. Its own retry
+  queue must spend at least 227 seconds running serial tests, the smaller incident's 227.671 seconds
+  rounded down. Focused replay may still prove an individual case or recovery. The suggested update to
+  seam ruling 14 and the shared runner row is deferred to the project planner because the row serves other modules.
