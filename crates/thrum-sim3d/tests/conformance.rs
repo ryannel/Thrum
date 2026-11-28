@@ -12,7 +12,7 @@ use crate::cases::{
 fn hand_worked_inputs() {
     let mut rows = String::new();
     for frame in frames() {
-        for case in overlap_cases() {
+        for case in overlap_cases(frame) {
             let mover = frame.shape(case.mover);
             let struck = frame.shape(case.struck);
             for (order, first, second) in [("ab", mover, struck), ("ba", struck, mover)] {

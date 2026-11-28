@@ -6,7 +6,7 @@ use crate::cases::{frames, n, overlap_cases, ratio};
 #[test]
 fn hand_worked_distances_and_overlaps_in_both_orders() {
     for frame in frames() {
-        for case in overlap_cases() {
+        for case in overlap_cases(frame) {
             let a = frame.shape(case.mover);
             let b = frame.shape(case.struck);
             let mut first_result = None;

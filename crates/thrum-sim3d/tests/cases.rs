@@ -149,7 +149,7 @@ pub(crate) struct PairCase {
     pub(crate) gap: Number,
 }
 
-pub(crate) fn overlap_cases() -> Vec<PairCase> {
+pub(crate) fn overlap_cases(frame: Frame) -> Vec<PairCase> {
     let shapes = canonical_shapes();
     let mut cases = Vec::new();
     for (a, mover) in shapes[..3].iter().copied().enumerate() {
@@ -275,7 +275,12 @@ pub(crate) fn overlap_cases() -> Vec<PairCase> {
     }
     let b = v(11, -2, 0) / n(16);
     let c = v(20, 110, -125) / n(16);
-    let line = v(50, 100, -125) / n(16);
+    let line = v(50, 100, -125);
+    let line = if frame.offset == STOP {
+        line
+    } else {
+        line / n(16)
+    };
     for (name, center, struck) in [
         ("sphere-triangle", v(2, 11, 10), triangle([b, c, -b - c])),
         ("sphere-capsule", v(5, 10, 10), capsule([-line, line], n(0))),
