@@ -110,6 +110,12 @@ reviewers judge by them.
 
 - **Rendering and visual work passes on look and speed.** The look is judged in the running game against the
   work package's inspection list and its shipped-game bar. Speed is a tripwire record: no budget is invented.
+- **Every visual review judges the whole look first.** *(owner, 28 Nov 2026, after RIVERS WP6's waterfall passed
+  item reviews while looking like a glass wall: "No full review sounds like a massive shortsight.")* Before any
+  item, the reviewer looks at the feature in motion as a player would and answers one question in the review:
+  would this pass as the same feature in a shipped high-end game? A no is a Must Fix that names what reads wrong,
+  whatever the items say, and it is asked again in every fix round, since a fix can pass its item and still look
+  wrong. A planner writes the inspection list so that the whole look is on it, not only its parts.
 - **A physical or f64 reference is a diagnostic.** Use one when output looks wrong, to find the cause. No item
   holds a shader, a GPU product or a light model to a reference within a bound, and a plan never asks a builder
   to measure a bound first and then assert it. A miss against a reference is not a finding. A builder may tune
@@ -126,7 +132,7 @@ reviewers judge by them.
   Output that must equal a simple statement of itself, such as a sprite's texels or a culled image against the
   unculled one, is a regression guard and stays.
 - **Proof is proportional to risk.** New rendering work gets a full inspection. A fix round is reviewed on what
-  the last review found and what the fix touched. A tripwire record passes on its check alone, with a reviewer's
+  the last review found and what the fix touched, plus the whole-look question above. A tripwire record passes on its check alone, with a reviewer's
   question only in a module's last work package. An evidence item that costs
   more than the fault it would catch is not written.
 
