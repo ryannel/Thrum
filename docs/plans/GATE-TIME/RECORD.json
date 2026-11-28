@@ -1535,7 +1535,59 @@
     },
     "WP18": {
       "definitions": "87cd49378ffac70ee3a60e490de7ce98824c07318b02969f65db753963b1c49f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2fc1748117043c7dee5ad10705628f0ccf4a7dc4",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md",
+          "items": {
+            "WP18.1": "fail",
+            "WP18.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "A later merge lock can bind an earlier push to the wrong memo",
+              "item": "WP18.1",
+              "repeat": false
+            },
+            {
+              "name": "A successful row without log paths is ignored on memo reuse",
+              "item": "WP18.1",
+              "repeat": false
+            },
+            {
+              "name": "Routine expiry drops timed evidence for a pinned exclusion",
+              "item": "WP18.2",
+              "repeat": false
+            },
+            {
+              "name": "A rounded ledger start can change the acceptance verdict",
+              "repeat": false
+            },
+            {
+              "name": "A delayed collector skips a binding that is still available",
+              "repeat": false
+            }
+          ],
+          "summary": "WP18 fails both items. The Mac archive reproduced a real 570.8 s Rust check after log rotation, and all four window fixtures gave the expected results. The reader nevertheless assigned a later merge\u2019s 294.3 s memo to an unresolved push, and the collector discarded evidence needed to reproduce an exclusion while the acceptance window was pinned.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 95722,
+            "cached": 2156672,
+            "output": 12772,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:32:01Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",

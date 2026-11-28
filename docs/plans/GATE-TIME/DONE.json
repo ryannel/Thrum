@@ -933,7 +933,7 @@
     {
       "id": "WP18",
       "name": "Merge check logs survive worktree cleanup and check-log rotation",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP18.1",
@@ -941,24 +941,49 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retained_invocations",
           "ask": "Does the fixture drive the configured writer and WP5 reader with the design's two same-key, same-command successes? Check each archive's identity, output, selection, cache reason, phases and exit against its timed row. At memo reuse both timed rows exist. After replacement and rotation, does the reader recover the duration from the memo that applied, count it once, and flag that push when the binding is removed? Does interrupting one writer leave the other's complete record readable?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/record.md#same-key-overlap",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md"
         },
         {
           "id": "WP18.2",
           "statement": "The retained record for a real configured Rust check reconciles with the orchestrate ledger after ordinary output rotation. The window reader passes a complete qualifying fixture, detects a missing early record, counts a reused invocation once, and refuses a window with six above 300 s despite a passing median. Record: Mac archive, ledger reconciliation and replayable window fixtures.",
           "ask": "Can you reproduce the real check's identity, cache decision, selection, build, run, load, exit and ledger wall time with ordinary output hidden? Run the window reader on the four fixtures. Does it distinguish an incomplete window, a measured miss and a passing window, and leave the evidence pinned through WP5 review?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/record.md#real-configured-rust-check",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP18-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "A later merge lock can bind an earlier push to the wrong memo",
+          "item": "WP18.1",
+          "repeat": false
+        },
+        {
+          "name": "A successful row without log paths is ignored on memo reuse",
+          "item": "WP18.1",
+          "repeat": false
+        },
+        {
+          "name": "Routine expiry drops timed evidence for a pinned exclusion",
+          "item": "WP18.2",
+          "repeat": false
+        },
+        {
+          "name": "A rounded ledger start can change the acceptance verdict",
+          "repeat": false
+        },
+        {
+          "name": "A delayed collector skips a binding that is still available",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP19",
