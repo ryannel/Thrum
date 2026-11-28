@@ -2252,12 +2252,12 @@
       }
     },
     "WP17": {
-      "definitions": "6fddfca70592a5b6ade55efb01bb3bf57efa9bef88e583b0de3b5c9b4a4258be",
+      "definitions": "70e22a32c2a66d1d91cf950ea7a73d44a401f0e0e57ab7ef5d2f3d47fbff3c2a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "APPLE-PRESENTATION WP17's second full-refresh sitting failed 67% at 120 Hz full screen on the integrated build (b8df4913",
-        "at": "2026-11-28T23:20:51Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-11-28T23:26:45Z"
       }
     },
     "U3": {
@@ -2462,11 +2462,15 @@
     {
       "task": "APPLE-PRESENTATION WP17's second full-refresh sitting failed 67% at 120 Hz full screen on the integrated build (b8df49131, which includes ATMOSPHERE WP13). Read .orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md and WP17/sitting-retry/forward-cost-follow-up.md first. At the same 1158x749 render extent and tier 2 the forward opaque GPU pass rose by a paired median of about 3.5 ms (valley) and 3.2 ms (exit) against the older optimized witness; GPU span is 10.4/13.4 ms p50/p95 on the valley and 12.6/19.0 ms on the exit against an 8.33 ms interval.\n\nThe owner's direction (28 Nov): \"Optimise, keep 67%\", and \"hunt for general optimisation rather than tracking down a single change. I'm sure there is a ton of low hanging fruit. We haven't really done a cohesive performance pass.\" Going below 67% is not an option.\n\nPlan a cohesive performance pass of the shipped V1 frame on the Mac (Apple tile and Portable) and Chrome WebGPU, as the next work on the V1 path: APPLE-PRESENTATION WP17's new sitting waits on it, and WP17's items should name that dependency. Its first step is a whole-frame per-pass and per-feature cost account at the 67% workload on both routes, on one host state, so the biggest and cheapest wins are chosen from measurement; the forward-pass increase is one lead among them, not the scope. Then take the wins worth having across whichever modules own the code (pass merging, redundant work, resolution and rate of expensive effects, culling, shader cost, CPU submission), keeping each feature's approved look, with before/after per-pass costs recorded. Decide where it lives (a work package in an existing module or a new module, per the module list's rules) and split it into packages a builder can finish, ordered by expected gain. Follow the project's hardware-native and performance policies. Keep one authority for each rule.",
       "at": "2026-11-28T23:20:51Z"
+    },
+    {
+      "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-11-28T23:26:45Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T23:20:51Z"
+    "at": "2026-11-28T23:26:45Z"
   },
   "design_history": [
     {
