@@ -2709,12 +2709,12 @@
       }
     },
     "WP17": {
-      "definitions": "ccea3d474dc3868d3a23f87619a76ec0e57eec57bbc428fe07ca691286d65282",
+      "definitions": "3dc11cd8c2eb11e17b305412994752ff72805589abb68a611ca58b97ed52b742",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for changes: resolve its four must-fix",
-        "at": "2026-11-28T06:31:15Z"
+        "task": "Unblock CLOUDS WP17. Read .claude/worktrees/clouds/.orchestrate/evidence/CLOUDS/WP17-handoff.md and its puff evidence fi",
+        "at": "2026-11-28T19:54:35Z"
       }
     },
     "WP18": {
@@ -3468,11 +3468,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for changes: resolve its four must-fix findings in docs/plans/CLOUDS/DESIGN.md (and PLAN.md/DONE.json where items follow). Also fold in the two design requirements the WP23 unblock recorded in .orchestrate/evidence/CLOUDS/WP23-unblock/README.md. An earlier Fable planner started this and stopped at its usage limit; its partial DESIGN.md is in the git stash named \"planner: The design review of CLOUDS at .orchestrate/evidence/CLOUDS/...\" \u2014 read it with git stash show -p as evidence, judge it, and do not pop it. Change only what the findings and requirements call for.",
       "at": "2026-11-28T06:31:15Z"
+    },
+    {
+      "task": "Unblock CLOUDS WP17. Read .claude/worktrees/clouds/.orchestrate/evidence/CLOUDS/WP17-handoff.md and its puff evidence first; the builder's work is on branch build/clouds at 6baf8e2de183, unmerged.\n\nTwo decisions, from the lead within the approved scope:\n1. WP17.6: the design already names a common pair of key ticks as the remedy when shortening isn't enough, and the 12-tick trial showed shortening isn't. Adopt the shared pair and restate WP17.6 so it no longer demands a staggered-thinning witness that the shared pair can't give; the bar is no visible cut or pop at part faces in ordinary play.\n2. Distant form: the three-look stop applies, so settle one approach for preserving vertical cloud form beyond the coarse weather volume's reach, keeping optical depth and the shared query/trace/Sun-path contract, from evidence and current shipped-game practice for far cloudscapes rather than more tuning. Give it a bounded number of attempts. The bar is a plausible shipped-game horizon (no square-faced or stacked-band repeats) at the 67%/120 Hz cost; references diagnose, they don't gate. If no approach fits, trim the far-horizon form into a later spike work package and close WP17 on what the evidence supports.\n\nAlso split WP17.4's life proof from the capture gap: if submission gaps are the limit of the capture route rather than the renderer, say how the proof is judged. Keep one authority per rule; change nothing outside CLOUDS's plan and design.",
+      "at": "2026-11-28T19:54:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T06:31:15Z"
+    "at": "2026-11-28T19:54:35Z"
   },
   "design_history": [
     {

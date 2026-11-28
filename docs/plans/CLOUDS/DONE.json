@@ -2089,7 +2089,7 @@
     {
       "id": "WP17",
       "name": "Near and middle-distance fair clouds hold their form in play, and the far horizon is evaluated at gameplay cost",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2177,17 +2177,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The planner needs to approve a distant cloud form and decide whether WP17.6 should retain the staggered-key requirement or test a shared pair of keys.",
-        "work": {
-          "commit": "6baf8e2de183ed3fead3d8300891a8e7258b9b5e",
-          "branch": "build/clouds",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/CLOUDS/WP17-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP25",
