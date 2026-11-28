@@ -93,6 +93,7 @@ struct Pattern {
     device: DeviceSite,
     layout: wgpu::BindGroupLayout,
     samplers: [wgpu::Sampler; 2],
+    shaft_image: Option<shafts::Image>,
     bound: Option<(u64, wgpu::BindGroup)>,
     submitted: Option<u64>,
 }
@@ -180,6 +181,9 @@ impl Prepared {
                 }
                 if let Some(cut) = &self.lens_cut {
                     entries.extend(cut.render_entries(&self.mesh));
+                }
+                if let Some(image) = &pattern.shaft_image {
+                    entries.push(image.read_entry());
                 }
                 (
                     product.serial,
@@ -659,6 +663,7 @@ pub(super) fn new(
         device: device.clone(),
         layout: layout.into_raw(),
         samplers: samplers.clone(),
+        shaft_image,
         bound: None,
         submitted: None,
     });

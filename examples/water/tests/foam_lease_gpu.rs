@@ -1,4 +1,4 @@
-//! Cooked pattern editing, submission and a replacement on the actual Metal scene.
+//! Cooked foam pattern residency, editing and device replacement on Metal.
 #[cfg(target_os = "macos")]
 use crate::support;
 
@@ -30,8 +30,26 @@ fn cooker(root: &std::path::Path) -> Cooker {
 
 thrum_test_support::macos_gpu_test! {
 fn cooked_pattern_is_lent_and_invalidates_at_submission() {
+    with_cooked_pattern(
+        "foam_lease_gpu::cooked_pattern_is_lent_and_invalidates_at_submission",
+        running_scene,
+    );
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn cooked_pattern_can_become_resident_with_shafts() {
+    with_cooked_pattern(
+        "foam_lease_gpu::cooked_pattern_can_become_resident_with_shafts",
+        |_| scene_with_shafts(),
+    );
+}
+}
+
+#[cfg(target_os = "macos")]
+fn with_cooked_pattern(test: &str, run_scene: impl FnOnce(&std::path::Path)) {
     if let Some(root) = std::env::var_os("THRUM_FOAM_LEASE_TEST") {
-        running_scene(&PathBuf::from(root));
+        run_scene(&PathBuf::from(root));
         return;
     }
     let root = thrum_test_support::Scratch::new("foam-lease");
@@ -45,12 +63,7 @@ fn cooked_pattern_is_lent_and_invalidates_at_submission() {
     let first = cooker(root.path()).cook_all().expect("initial cook");
     assert!(first.failed.is_empty(), "{first:?}");
     let status = std::process::Command::new(std::env::current_exe().expect("lease test binary"))
-        .args([
-            "--exact",
-            // The test's name in the package's `it` binary.
-            "foam_lease_gpu::cooked_pattern_is_lent_and_invalidates_at_submission",
-            "--nocapture",
-        ])
+        .args(["--exact", test, "--nocapture"])
         .env(thrum_app::sky::STORE_VARIABLE, root.join("store"))
         .env("THRUM_FOAM_LEASE_TEST", root.path())
         .output()
@@ -68,6 +81,66 @@ fn cooked_pattern_is_lent_and_invalidates_at_submission() {
         "the lease proof's child ran no test of that name\n{stdout}"
     );
 }
+
+#[cfg(target_os = "macos")]
+fn scene_with_shafts() {
+    use thrum_app::sky::ContentStatus;
+    use thrum_water::{Optics, Profile};
+
+    let Some(gpu) =
+        thrum_test_support::gpu("cooked foam pattern and shafts", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    let mut water = support::optics::water_configured(
+        Some((-6.0, [-4.0; 2], 8.0)),
+        Profile {
+            optics: Some(Optics::default()),
+            underwater: true,
+            caustics: true,
+            shafts: true,
+            ..Profile::default()
+        },
+    );
+    water.enable_foam([5.0, 0.0]).expect("enable foam");
+    let shafts = water.tap_shafts();
+    let report = water.report();
+    let (game, _) = water_scene::build_paired(false, false).expect("water scene");
+    let (game, lease) = game
+        .with_meshes_and_texture_lease(Vec::new(), None, &["textures/foam-rank"])
+        .expect("lease the cooked pattern");
+    water.lend_foam_pattern(lease);
+    let game = game
+        .with_sun_path(water.sun_path_provider())
+        .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
+    let mut fixture = support::Fixture::from_game(&gpu, [192, 108], game, report.clone());
+
+    let fallback = fixture
+        .device
+        .push_error_scope(wgpu::ErrorFilter::Validation);
+    fixture.frame_without_timings(0.0);
+    assert_eq!(report.lock().expect("water report").foam_pattern, None);
+    assert!(shafts.texture().is_some(), "the shaft image is prepared");
+    let error = pollster::block_on(fallback.pop());
+    assert!(error.is_none(), "fallback pattern frame: {error:?}");
+
+    let resident = fixture
+        .device
+        .push_error_scope(wgpu::ErrorFilter::Validation);
+    for frame in 1..120 {
+        fixture.frame_without_timings(f64::from(frame) / 120.0);
+        if report.lock().expect("water report").foam_pattern.is_some() {
+            break;
+        }
+    }
+    let error = pollster::block_on(resident.pop());
+    assert!(error.is_none(), "resident pattern frame: {error:?}");
+    let submitted = report.lock().expect("water report");
+    assert!(
+        submitted.foam_pattern.is_some(),
+        "the cooked pattern was submitted"
+    );
+    assert_eq!(submitted.foam_pattern_invalidations, 1);
 }
 
 #[expect(
