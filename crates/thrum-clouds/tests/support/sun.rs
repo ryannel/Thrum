@@ -4,6 +4,20 @@ use thrum_clouds::{SunLevel, SunPath, SunProfile, WeatherMap};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 mod continuity;
 
+fn next_time(state: &mut State) -> EffectTime {
+    let tick = state.tick() + 1;
+    state.step(tick, 1.0 / 60.0).expect("weather tick");
+    EffectTime {
+        epoch: 1,
+        timeline: 1,
+        tick,
+        tick_duration: Duration::from_secs_f64(1.0 / 60.0),
+        alpha: 1.0,
+        display_phase: 1.0,
+        capture: false,
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "fixture directions narrow to the production GPU precision"
@@ -54,17 +68,7 @@ pub(super) fn run(
     let mut outside = Vec::new();
     let camera = witness_camera(field, state);
     for (angle_index, elevation) in [60.0_f64, 20.0, 2.0].into_iter().enumerate() {
-        let tick = state.tick() + 1;
-        state.step(tick, 1.0 / 60.0).expect("weather tick");
-        let time = EffectTime {
-            epoch: 1,
-            timeline: 1,
-            tick,
-            tick_duration: Duration::from_secs_f64(1.0 / 60.0),
-            alpha: 1.0,
-            display_phase: 1.0,
-            capture: false,
-        };
+        let time = next_time(state);
         let angle = elevation.to_radians();
         // Cover ray offsets along both horizontal axes.
         let direction = if angle_index == 0 {
@@ -150,7 +154,7 @@ pub(super) fn run(
                     ];
                     let reference = field.optical_depth(
                         &Sample {
-                            tick,
+                            tick: time.tick,
                             origin: point,
                             direction,
                             length: (380.0 - height) / direction[1],
@@ -211,6 +215,30 @@ pub(super) fn run(
         "outside recorded Sun bounds: {outside:?}"
     );
     clear_sky(device, queue, site, sun.profile());
+}
+
+pub(super) fn check_continuity(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    site: &DeviceSite,
+    field: &Field,
+    weather: &mut WeatherMap,
+    state: &mut State,
+) {
+    let camera = witness_camera(field, state);
+    for _ in 0..3 {
+        let time = next_time(state);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        weather
+            .upload(queue, time, state, camera)
+            .expect("weather upload");
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            weather.encode(&mut pass);
+        }
+        queue.submit([encoder.finish()]);
+        weather.submitted();
+    }
     continuity::run(device, queue, site, weather, state);
 }
 

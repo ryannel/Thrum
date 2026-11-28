@@ -46,6 +46,22 @@ fn data() -> (Profile, Vec<Type>) {
     )
 }
 
+fn travelled_weather() -> State {
+    let mut state = State::new(
+        Parameters {
+            coverage: 0.7,
+            kind: 0.4,
+            wind: [40.0, -13.0],
+            time_scale: 1.0,
+        },
+        5.0,
+        0,
+    )
+    .expect("state");
+    state.step(1, 86400.0).expect("day of travel");
+    state
+}
+
 pub(super) fn conformance(test: &str, portable: bool) {
     let Some(thrum_test_support::Opened {
         gpu, device, queue, ..
@@ -66,18 +82,7 @@ pub(super) fn conformance(test: &str, portable: bool) {
             WeatherMap::new(&site, 7, profile, types.clone(), weather_profile()).expect("map");
         assert!(map.profile().texels[3] > profile.puff_fade * 4.0);
         map.rebuild(1, 1);
-        let mut state = State::new(
-            Parameters {
-                coverage: 0.7,
-                kind: 0.4,
-                wind: [40.0, -13.0],
-                time_scale: 1.0,
-            },
-            5.0,
-            0,
-        )
-        .expect("state");
-        state.step(1, 86400.0).expect("day of travel");
+        let mut state = travelled_weather();
         let mut largest = [0.0_f64; 6];
         let mut first_counts = [0; 2];
         let saved = state.clone();
@@ -222,16 +227,39 @@ pub(super) fn conformance(test: &str, portable: bool) {
                 && largest[5] <= 3.5e-6,
             "measured weather conformance: {largest:?}"
         );
-        check_sun(
+        let mut weather = sun_weather(&site, (profile, types));
+        sun::run(
             &device,
             &queue,
             &site,
             &field,
-            (profile, types),
+            &mut weather,
             &mut state,
             portable,
         );
     });
+}
+
+pub(super) fn sun_continuity(test: &str, portable: bool) {
+    let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
+        test,
+        Some(wgpu::Backend::Metal),
+        profile(portable),
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let site = DeviceSite::untracked(device.clone());
+    let (profile, types) = data();
+    let field = Field::new(7, profile, types.clone()).expect("fixture");
+    let mut weather = sun_weather(&site, (profile, types));
+    let mut state = travelled_weather();
+    // The numerical fixture rewinds at frame 10, then commits two ticks
+    // before the three Sun submissions.
+    for tick in 2..=3 {
+        state.step(tick, 1.0 / 60.0).expect("replayed step");
+    }
+    sun::check_continuity(&device, &queue, &site, &field, &mut weather, &mut state);
 }
 
 #[expect(
@@ -258,16 +286,8 @@ fn compare_identity(air: [f64; 2], time: f64, profile: Profile, words: &[u32]) {
     }
 }
 
-fn check_sun(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    site: &DeviceSite,
-    field: &Field,
-    (profile, types): (Profile, Vec<Type>),
-    state: &mut State,
-    portable: bool,
-) {
-    let mut weather = WeatherMap::new_with_volume(
+fn sun_weather(site: &DeviceSite, (profile, types): (Profile, Vec<Type>)) -> WeatherMap {
+    WeatherMap::new_with_volume(
         site,
         7,
         profile,
@@ -280,8 +300,7 @@ fn check_sun(
             key_interval: 30,
         },
     )
-    .expect("puff-resolving Sun fixture");
-    sun::run(device, queue, site, field, &mut weather, state, portable);
+    .expect("puff-resolving Sun fixture")
 }
 
 fn compare_procedural(

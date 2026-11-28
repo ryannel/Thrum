@@ -13,8 +13,9 @@ mod placed_fixture;
 mod scene_fixture;
 
 #[cfg(target_os = "macos")]
-const SHADE_PASSES: [&str; 6] = [
+const SHADE_PASSES: [&str; 7] = [
     "cloud weather map",
+    "cloud weather volume",
     "cloud Sun path near",
     "cloud Sun path middle",
     "cloud Sun path far",
@@ -30,8 +31,9 @@ const SKY_PASSES: [&str; 5] = [
     "cloud internal field",
 ];
 #[cfg(target_os = "macos")]
-const GROUND_PIPELINES: [&str; 4] = [
+const GROUND_PIPELINES: [&str; 5] = [
     "cloud weather map",
+    "cloud weather volume",
     "cloud Sun path",
     "cloud ground field",
     "cloud far transmittance",
@@ -199,6 +201,7 @@ fn run() {
                         .iter()
                         .any(|(name, size)| name.contains(needle) && *size > 0)
                 };
+                assert!(has("weather volume"));
                 assert_eq!(has("layer texture"), sky);
                 assert_eq!(has("detail noise"), sky);
                 assert_eq!(has("sky overlay"), world_light);
