@@ -59,7 +59,7 @@ impl GatherTap {
                     mapped_at_creation: false,
                 })
             });
-        *self.0.lock().expect("fall gather tap") = buffer.clone();
+        self.0.lock().expect("fall gather tap").clone_from(&buffer);
         buffer
     }
 }
