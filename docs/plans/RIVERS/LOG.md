@@ -603,3 +603,7 @@
 - 2026-11-28 WP6.10 diagnosis. The default check skips the five-second trajectory and blend tests.
   Both ran on Metal. The revised proof requires their fall-free run record with the existing centre and energy bounds.
   [Metal measurements](../../../.orchestrate/evidence/RIVERS/WP6-review/inspection-27ee05f/rings-metal.log)
+- 2026-11-28 WP6.1 design review, Must Fix 1. The fall-free baseline now admits the brink bank calculation
+  and the current ladder independently, retaining the exact pre-WP6 comparison where neither applies.
+  WP6.1 adds WP6.12’s one-cell receiving reach at both stages to the inventory comparison, so the GPU map
+  must keep the waterline against the rock with interaction off and the sheet and plunge must cost zero.

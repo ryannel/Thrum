@@ -61,7 +61,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP6 A waterfall pours over its lip in a smooth tongue, breaks into white strands as it gathers speed and plunges into its pool, which boils, foams and sends out rings
 
-For WP6.1, hold the map and other profile settings fixed. Compare shader text, pass lists and allocated bytes on the 0 and 0.65 m/s charts and on WP6.10’s mixed-current map against the [fall-free baselines](DESIGN.md#capabilities-recipes-limits-and-knobs). Include changes inside existing passes and allocations.
+For WP6.1, compare each map and profile against its [fall-free baseline](DESIGN.md#capabilities-recipes-limits-and-knobs). Use the 0 and 0.65 m/s charts, WP6.10’s pool and riffle, and WP6.12’s one-cell cliff with a receiving reach (`receiver_bank(1, false)`). On the cliff, leave interaction off and reuse WP6.12’s Metal map readings at both receiving stages. Compare prepared shader text, pass lists and allocation sizes on all four maps, including changes inside existing passes and allocations.
 
 For WP6.10, keep falls off and name the body the interaction windows follow. Attach the Metal run showing both five-second tests executed. To run them directly, use `THRUM_REQUIRE_GPU=1 cargo test --release --locked --offline -p water-scene --test current_ladder_gpu -- --ignored --nocapture --test-threads=1`.
 
