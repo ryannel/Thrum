@@ -191,7 +191,7 @@
     {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "SIM-2D:WP3",
         "GAME-SPLIT:WP1"
@@ -208,8 +208,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.1.log",
           "verdict": "",
           "review": ""
         },
@@ -223,8 +223,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.2.log",
           "verdict": "",
           "review": ""
         },
@@ -242,8 +242,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.3.log",
           "verdict": "",
           "review": ""
         },
@@ -257,8 +257,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.4.log",
           "verdict": "",
           "review": ""
         },
@@ -275,8 +275,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.5-mac.md",
           "verdict": "",
           "review": ""
         },
@@ -293,8 +293,8 @@
             "Cargo.lock"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.6-chrome.json",
           "verdict": "",
           "review": ""
         },
@@ -311,8 +311,8 @@
             "Cargo.lock"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.7-ios.json",
           "verdict": "",
           "review": ""
         },
@@ -330,8 +330,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.8-paired-costs.json",
           "verdict": "",
           "review": ""
         },
@@ -340,8 +340,8 @@
           "statement": "`crowd-sdk` reads as example E of the design does, and what the SDK added to the engine for it belongs to the engine's owners.",
           "ask": "1. Read `crowd-sdk`'s rules beside example E. Does its scene function read top to bottom as one tick, and does each rule read as one thing the game does? Does the package hold a helper file that hides plumbing a game maker would have to write: registration, encoding, scheduling, index building? Count every file of the package as game lines. 2. Is each difference from the design's examples in the log as a spelling, and is none a change of shape? 3. Are the profile's additions in `thrum-core`'s profile and `thrum-sim2d`, with no platform maths call, and do the reference crowd's rules and retained traces stand unedited? 4. Does `Space2d` keep one `thrum-sim2d` index for each layer with its storage between ticks, and answer a query on a layer from that layer's index alone, so that an enemy's nearest-hero query looks at the heroes and not at the crowd? 5. Is the heroes' control function their whole movement step, writing the pose itself?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.9-example-review.md",
           "verdict": "",
           "review": ""
         },
@@ -357,8 +357,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.10.log",
           "verdict": "",
           "review": ""
         },
@@ -372,8 +372,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.11.log",
           "verdict": "",
           "review": ""
         },
@@ -387,8 +387,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/revision-WP2.12.log",
           "verdict": "",
           "review": ""
         }

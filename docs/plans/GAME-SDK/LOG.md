@@ -906,3 +906,17 @@
   Initial depth uses the starting geometry. At both fractions bracketing first contact, the catch-up
   error was at most 0.00000153 against a bound of 0.00006260. With the queried circle stationary at
   the origin and the other arriving from −64, it was at most 0.00000229 against 0.00006485.
+
+### WP2 approved rules and contact revisions
+
+- The declaration for a separate rules package follows the game's Cargo alias to its linked library
+  target. The Mac external-game guard passed with `combat`, refused the duplicate `arena_rules`
+  target in the source check and direct Cargo test, and passed after the game library was renamed.
+- The Mac contact guard passed the catch-up and approach-to-origin cases with the combined spatial
+  and fraction tolerance. It checks the reported contact, remaining motion and exact replay.
+- The Mac, Chrome and iPhone simulator runs reproduced `be13a737a8817b55` with the required witnesses.
+  The paired release takes flagged tick time at 3.90–4.22 times the reference and recorded allocations
+  in 26 of 72 SDK ticks per take. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md).
+- In the Example E comparison, the recorded crowd uses explicit `num(..)` factors and `.iter()` on
+  spatial results. The headless arena drives a fixed population and scripted respawns with the same
+  control, steering, motion sweep and pickup ordering. [Source inspection](../../../.orchestrate/evidence/GAME-SDK/WP2/revision-WP2.9-example-review.md).
