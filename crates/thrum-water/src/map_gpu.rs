@@ -265,6 +265,7 @@ pub(super) fn sampled_river(map: &Map, body: usize) -> bool {
 /// in the same interaction window at a supported gauge.
 pub(super) fn varying_river_current(map: &Map) -> bool {
     let bed = map.bed().heights();
+    let key = |current: [f64; 2]| current.map(|part| if part == 0.0 { 0 } else { part.to_bits() });
     (0..BODY_LIMIT).any(|body| {
         let Some(declaration) = map.body(body) else {
             return false;
@@ -289,22 +290,21 @@ pub(super) fn varying_river_current(map: &Map) -> bool {
                 .zip(bed.iter().zip(&chart.footprint))
                 .filter_map(|((current, level), (ground, inside))| {
                     (*inside && level > ground).then_some(current)
-                });
-            if let Some(current) = currents.next() {
-                if currents.any(|other| other != current)
-                    || joined && *first_join_current.get_or_insert(current) != current
-                {
-                    return true;
-                }
+                })
+                .map(key);
+            if let Some(current) = currents.next()
+                && (currents.any(|other| other != current)
+                    || joined && *first_join_current.get_or_insert(current) != current)
+            {
+                return true;
             }
-            if let Some(lower) = index.checked_sub(1) {
-                if authored.wetting[lower]
+            if let Some(lower) = index.checked_sub(1)
+                && authored.wetting[lower]
                     .iter()
                     .zip(&sample.currents)
-                    .any(|(wetting, current)| wetting.is_some() && *current != [0.0; 2])
-                {
-                    return true;
-                }
+                    .any(|(wetting, current)| wetting.is_some() && key(*current) != [0; 2])
+            {
+                return true;
             }
         }
         let Some(current) = first_join_current else {
@@ -313,13 +313,13 @@ pub(super) fn varying_river_current(map: &Map) -> bool {
         joins().any(|end| {
             let receiver = map.body(end.body).expect("prepared chart end");
             let BodyKind::Chart(chart) = &receiver.kind else {
-                return current != [0.0; 2];
+                return current != [0; 2];
             };
             let differs = |currents: &[[f64; 2]]| {
                 currents
                     .iter()
                     .zip(&chart.footprint)
-                    .any(|(other, inside)| *inside && *other != current)
+                    .any(|(other, inside)| *inside && key(*other) != current)
             };
             differs(&chart.currents)
                 || river_samples(map, end.body)

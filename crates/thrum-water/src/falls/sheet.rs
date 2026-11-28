@@ -276,7 +276,7 @@ impl Sheet {
                 );
                 let points = self.vertices[first..]
                     .iter()
-                    .filter(|vertex| vertex.across_fraction[1] != -1.0)
+                    .filter(|vertex| !(-1.5..0.0).contains(&vertex.across_fraction[1]))
                     .map(|vertex| Vec3::from_slice(&vertex.world_time));
                 let (low, high) = points.fold(
                     (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
