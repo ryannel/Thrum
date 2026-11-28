@@ -167,7 +167,7 @@ impl ScreenOcclusion {
                 layout: Some(&layout),
                 module: &shader,
                 entry_point: Some(["reduce_depth", "depth_mip", "gather", "resolve"][index]),
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
                 cache: None,
             })
         });
@@ -360,7 +360,7 @@ impl Target {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let all_depth = depth.create_view(&Default::default());
+        let all_depth = depth.create_view(&wgpu::TextureViewDescriptor::default());
         let mip_count = depth.mip_level_count();
         let views: Vec<_> = (0..mip_count)
             .map(|level| {
@@ -396,7 +396,7 @@ impl Target {
             .map(|(i, levels)| {
                 // The input view has one level, rebased to level zero.
                 bind(
-                    Stage::Mip(u32::try_from(i + 1).unwrap()),
+                    Stage::Mip(u32::try_from(i + 1).expect("short depth mip chain")),
                     &[view_entry(2, &levels[0]), view_entry(3, &levels[1])],
                 )
             })
@@ -510,7 +510,7 @@ impl SyntheticTargetInputs {
                     extent,
                     source,
                     depth,
-                    geometry.create_view(&Default::default()),
+                    geometry.create_view(&wgpu::TextureViewDescriptor::default()),
                 ))
             })
             .transpose()

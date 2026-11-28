@@ -209,7 +209,7 @@ impl Default for GameSetup {
             #[cfg(feature = "proving")]
             sun_proof_geometry: crate::SunProofGeometry::Off,
             lamp_shadows: false,
-            ambient_occlusion: Default::default(),
+            ambient_occlusion: thrum_render::capabilities::AmbientOcclusionRequest::Off,
             #[cfg(feature = "proving")]
             diagnostic_clouds: false,
             #[cfg(feature = "proving")]

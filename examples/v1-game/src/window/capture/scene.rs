@@ -124,10 +124,7 @@ pub(in crate::window) async fn run(
         return Err("capture output must be a new directory".to_owned());
     }
     let motion_frames = motion::requested_frames(request)?;
-    let moving_route = route::requested(request)?;
-    let mut setup = crate::content::selected_setup_with_route(
-        moving_route.as_ref().map(|(text, _, _)| text.as_str()),
-    )?;
+    let (moving_route, mut setup) = route::setup(request)?;
     if let Some((_, _, overlay)) = &moving_route {
         if motion_frames.is_some() || request.params.is_some() {
             return Err("a moving route capture takes no motion or parameter capture".to_owned());

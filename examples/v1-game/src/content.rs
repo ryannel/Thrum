@@ -166,6 +166,22 @@ impl std::error::Error for CloudQualityError {
     }
 }
 
+fn occlusion_launch_value(route: Option<&str>) -> Result<Option<String>, String> {
+    let route_value = route
+        .map(crate::CameraRoute::occlusion_override)
+        .transpose()?
+        .flatten();
+    if route_value.is_some() {
+        Ok(route_value)
+    } else {
+        match launch_value("THRUM_AMBIENT_OCCLUSION") {
+            Ok(value) => Ok(Some(value)),
+            Err(std::env::VarError::NotPresent) => Ok(None),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+}
+
 /// Select the native game's authored scene and optional capabilities.
 /// # Errors
 /// Refuses unsupported launch settings.
@@ -226,19 +242,6 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         Ok("frustum") => thrum_render::synthetic::CullMode::Frustum,
         Ok("occlusion") => thrum_render::synthetic::CullMode::Occlusion,
         _ => return Err("THRUM_CULLING must be direct, frustum or occlusion".to_owned()),
-    };
-    let route_value = route
-        .map(crate::CameraRoute::occlusion_override)
-        .transpose()?
-        .flatten();
-    let ambient_value = if route_value.is_some() {
-        route_value
-    } else {
-        match launch_value("THRUM_AMBIENT_OCCLUSION") {
-            Ok(value) => Some(value),
-            Err(std::env::VarError::NotPresent) => None,
-            Err(error) => return Err(error.to_string()),
-        }
     };
     let clouds = selected_clouds()?;
     #[cfg(feature = "proving")]
@@ -342,7 +345,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         ambient_occlusion: crate::ambient_occlusion::showcase_occlusion(
             content,
             scene.as_deref() == Ok("valley"),
-            ambient_value.as_deref(),
+            occlusion_launch_value(route)?.as_deref(),
         )?,
         #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),

@@ -39,25 +39,21 @@ pub(super) fn prepare(
     crate::runtime::PipelineInput<wgpu::ShaderModule>,
     &'static str,
 ) {
-    let shader = crate::shaders::Shader::Scene(with_occlusion(
-        crate::shaders::SceneVariant {
-            lighting: lighting.map_or(
-                Lighting::Clear,
-                crate::atmosphere::AtmospherePrepared::overlay_lighting,
-            ),
-            atmosphere,
-            cloud: crate::shaders::CloudVariant::from_provider(cloud),
-            wetness,
-            sun_path,
-            shadows: shadowed,
-            sun: selection.sun,
-            traced_lamps: selection.lamps,
-            soft_sun,
-            ambient: false,
-            ambient_receiver: false,
-        },
+    let shader = crate::shaders::Shader::Scene(crate::shaders::SceneVariant {
+        lighting: lighting.map_or(
+            Lighting::Clear,
+            crate::atmosphere::AtmospherePrepared::overlay_lighting,
+        ),
+        atmosphere,
+        cloud: crate::shaders::CloudVariant::from_provider(cloud),
+        wetness,
+        sun_path,
+        shadows: shadowed,
+        sun: selection.sun,
+        traced_lamps: selection.lamps,
+        soft_sun,
         occlusion,
-    ));
+    });
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
     let entry = match shadowed {
@@ -65,15 +61,6 @@ pub(super) fn prepare(
         SunShadows::Disabled => "fragment",
     };
     (source, module, entry)
-}
-
-fn with_occlusion(
-    mut variant: crate::shaders::SceneVariant,
-    method: Option<AmbientOcclusionMethod>,
-) -> crate::shaders::SceneVariant {
-    variant.ambient = method.is_some();
-    variant.ambient_receiver = method == Some(AmbientOcclusionMethod::Traced);
-    variant
 }
 
 fn traced(
@@ -333,7 +320,8 @@ pub(super) fn secondary_with_lighting(
 pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let atmosphere = variant.atmosphere.present();
     let air_shadow = variant.atmosphere.air_shadow();
-    let surface = surface_source(variant.ambient, variant.sun_path.map(|_| variant.shadows));
+    let ambient = variant.occlusion.is_some();
+    let surface = surface_source(ambient, variant.sun_path.map(|_| variant.shadows));
     let source = if matches!(
         variant.atmosphere,
         crate::shaders::AtmosphereVariant::ViewVolume
@@ -345,7 +333,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         );
         compose_aerial(true, &aerial, surface, variant.lighting)
     } else if variant.sun_path.is_none() && variant.lighting == Lighting::Clear {
-        compose(atmosphere, air_shadow, variant.ambient)
+        compose(atmosphere, air_shadow, ambient)
     } else {
         compose_aerial(
             atmosphere,
@@ -355,7 +343,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         )
     };
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
-    let source = if variant.ambient {
+    let source = if ambient {
         let closure = if variant.atmosphere.present() {
             overlay::forward_environment(variant.lighting, true)
         } else {
@@ -365,7 +353,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             "{source}\n{closure}{}{}{}",
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
-            if variant.ambient_receiver {
+            if variant.occlusion == Some(AmbientOcclusionMethod::Traced) {
                 wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
             } else {
                 ""
@@ -593,14 +581,16 @@ mod ambient_occlusion_selection {
                 sun: SunShadowMethod::Maps,
                 traced_lamps: false,
                 soft_sun: false,
-                ambient: false,
-                ambient_receiver: false,
+                occlusion: None,
             };
             let source = |request| {
                 let selection =
                     AmbientOcclusionSelection::resolve(request, RayStructureSelection::Enabled)
                         .unwrap();
-                main_source(with_occlusion(variant, selection.method))
+                main_source(SceneVariant {
+                    occlusion: selection.method,
+                    ..variant
+                })
             };
             assert_eq!(source(AmbientOcclusionRequest::Off), main_source(variant));
             let radius = |preferred| {

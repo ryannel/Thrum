@@ -26,9 +26,19 @@ const ALPHA_TOLERANCE: f32 = 1e-4;
 const THERMAL_PROOF_INTERVAL: Duration = Duration::from_millis(100);
 
 /// The route file named by `THRUM_CAPTURE_ROUTE`, with its declared extent and overlay.
-pub(super) fn requested(
+type RequestedRoute = (String, [u32; 2], crate::RouteOverlay);
+
+pub(super) fn setup(
     request: &SceneCaptureRequest,
-) -> Result<Option<(String, [u32; 2], crate::RouteOverlay)>, String> {
+) -> Result<(Option<RequestedRoute>, crate::GameSetup), String> {
+    let route = requested(request)?;
+    let setup = crate::content::selected_setup_with_route(
+        route.as_ref().map(|(text, _, _)| text.as_str()),
+    )?;
+    Ok((route, setup))
+}
+
+fn requested(request: &SceneCaptureRequest) -> Result<Option<RequestedRoute>, String> {
     let Some(path) = request.route.as_deref() else {
         return Ok(None);
     };

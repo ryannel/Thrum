@@ -97,7 +97,10 @@ impl<'a> Draw<'a> {
                 1.0,
             )
             .unwrap();
-        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         if capture {
             self.prepared
                 .encode_with_readback(
@@ -141,7 +144,7 @@ impl<'a> Draw<'a> {
     clippy::cast_sign_loss,
     reason = "fixture projects inside the draw"
 )]
-fn sample(view: SyntheticView, bytes: &[u8], point: Vec3) -> u8 {
+fn sample(view: &SyntheticView, bytes: &[u8], point: Vec3) -> u8 {
     let clip = Mat4::from_cols_array_2d(&view.view_proj_columns()) * point.extend(1.0);
     let x = ((0.5 + 0.5 * clip.x / clip.w) * EXTENT as f32) as usize;
     let y = ((0.5 - 0.5 * clip.y / clip.w) * EXTENT as f32) as usize;
@@ -187,19 +190,20 @@ fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground() {
     for point in [contact, face, untouched] {
         println!(
             "{point:?} off {} on {}",
-            sample(scene.view, &open, point),
-            sample(scene.view, &settled, point)
+            sample(&scene.view, &open, point),
+            sample(&scene.view, &settled, point)
         );
     }
     assert!(
-        sample(scene.view, &open, contact).saturating_sub(sample(scene.view, &settled, contact))
+        sample(&scene.view, &open, contact).saturating_sub(sample(&scene.view, &settled, contact))
             >= 2
     );
     assert!(
-        sample(scene.view, &open, face).saturating_sub(sample(scene.view, &settled, face)) >= 2
+        sample(&scene.view, &open, face).saturating_sub(sample(&scene.view, &settled, face)) >= 2
     );
     assert!(
-        sample(scene.view, &open, untouched).abs_diff(sample(scene.view, &settled, untouched)) <= 1
+        sample(&scene.view, &open, untouched).abs_diff(sample(&scene.view, &settled, untouched))
+            <= 1
     );
 }
 
@@ -252,7 +256,7 @@ fn screen_occlusion_gpu_respects_radius_and_leaves_an_empty_plane_equal() {
     scene.ambient_occlusion = request(RADIUS);
     let large = Draw::new(&gpu, scene.clone(), sky_light()).settled();
     let [reference, small, large] =
-        [&reference, &small, &large].map(|bytes| sample(scene.view, bytes, point));
+        [&reference, &small, &large].map(|bytes| sample(&scene.view, bytes, point));
     println!("Receiver 0.25 m beyond the box: off {reference}, 0.15 m {small}, 0.8 m {large}");
     assert!(small.abs_diff(reference) <= 1);
     assert!(reference.saturating_sub(large) >= 2);
@@ -348,8 +352,8 @@ fn screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes() {
         assert_method_passes(&draw, true, false);
         let pixels = draw.settled();
         assert!(
-            sample(traced_scene.view, &reference, contact()).saturating_sub(sample(
-                traced_scene.view,
+            sample(&traced_scene.view, &reference, contact()).saturating_sub(sample(
+                &traced_scene.view,
                 &pixels,
                 contact()
             )) >= 2
@@ -387,16 +391,16 @@ fn screen_occlusion_gpu_traced_history_reads_full_and_half_at_the_same_contact()
             traced.frame(false);
         }
         let actual = traced.frame(true);
-        let darkening = sample(scene.view, &reference, contact()).saturating_sub(sample(
-            scene.view,
+        let darkening = sample(&scene.view, &reference, contact()).saturating_sub(sample(
+            &scene.view,
             &actual,
             contact(),
         ));
         println!("Traced extent {extent}: contact darkened {darkening} stored steps");
         assert!(darkening >= 2);
         assert!(
-            sample(scene.view, &reference, open_ground()).abs_diff(sample(
-                scene.view,
+            sample(&scene.view, &reference, open_ground()).abs_diff(sample(
+                &scene.view,
                 &actual,
                 open_ground()
             )) <= 1
@@ -415,8 +419,8 @@ fn screen_occlusion_gpu_history_publishes_only_on_submit_and_clears_by_settle_le
     let mut draw = Draw::new(&gpu, scene.clone(), sky_light());
     let settled = draw.settled();
     assert!(
-        sample(scene.view, &reference, contact()).saturating_sub(sample(
-            scene.view,
+        sample(&scene.view, &reference, contact()).saturating_sub(sample(
+            &scene.view,
             &settled,
             contact()
         )) >= 2
@@ -426,7 +430,9 @@ fn screen_occlusion_gpu_history_publishes_only_on_submit_and_clears_by_settle_le
     draw.prepared
         .update_frame(&gpu.queue, &mut draw.target, &draw.scene, draw.light, 1.0)
         .unwrap();
-    let mut unsubmitted = gpu.device.create_command_encoder(&Default::default());
+    let mut unsubmitted = gpu
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     draw.prepared
         .encode(
             &mut unsubmitted,
@@ -439,8 +445,8 @@ fn screen_occlusion_gpu_history_publishes_only_on_submit_and_clears_by_settle_le
     draw.scene.view = scene.view;
     let after_drop = draw.frame(true);
     assert!(
-        sample(scene.view, &reference, contact()).saturating_sub(sample(
-            scene.view,
+        sample(&scene.view, &reference, contact()).saturating_sub(sample(
+            &scene.view,
             &after_drop,
             contact()
         )) >= 2
@@ -458,8 +464,8 @@ fn screen_occlusion_gpu_history_publishes_only_on_submit_and_clears_by_settle_le
     draw.scene.ambient_occlusion = Off;
     let empty = Draw::new(&gpu, draw.scene.clone(), sky_light()).frame(true);
     assert!(
-        sample(scene.view, &after_removal, contact()).abs_diff(sample(
-            scene.view,
+        sample(&scene.view, &after_removal, contact()).abs_diff(sample(
+            &scene.view,
             &empty,
             contact()
         )) <= 1
@@ -507,10 +513,11 @@ fn screen_occlusion_gpu_scale_steps_preserve_contacts_and_allocate_nothing() {
         let control = off.frame(true);
         let actual = draw.frame(true);
         assert!(
-            sample(view, &control, contact()).saturating_sub(sample(view, &actual, contact())) >= 2
+            sample(&view, &control, contact()).saturating_sub(sample(&view, &actual, contact()))
+                >= 2
         );
         assert!(
-            sample(view, &control, open_ground()).abs_diff(sample(view, &actual, open_ground()))
+            sample(&view, &control, open_ground()).abs_diff(sample(&view, &actual, open_ground()))
                 <= 1
         );
     }
@@ -543,8 +550,8 @@ fn screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post() {
     // Both casters show the same front face. The wall just to the right
     // of it sees the block's side all the way back to the wall.
     let wall = Vec3::new(0.12, 1.15, 0.70);
-    let thin_value = sample(scene.view, &thin, wall);
-    let solid_value = sample(scene.view, &solid, wall);
+    let thin_value = sample(&scene.view, &thin, wall);
+    let solid_value = sample(&scene.view, &solid, wall);
     println!("Wall near the silhouette: thin {thin_value}, solid {solid_value}");
     assert!(thin_value.saturating_sub(solid_value) >= 2);
 
@@ -552,5 +559,5 @@ fn screen_occlusion_gpu_does_not_fill_the_depth_behind_a_thin_post() {
     let far = Draw::new(&gpu, scene.clone(), sky_light()).settled();
     let adjacent = Vec3::new(-0.71, 1.15, 0.70);
     let clear = Vec3::new(1.0, 1.15, 0.70);
-    assert!(sample(scene.view, &far, adjacent).abs_diff(sample(scene.view, &far, clear)) <= 1);
+    assert!(sample(&scene.view, &far, adjacent).abs_diff(sample(&scene.view, &far, clear)) <= 1);
 }

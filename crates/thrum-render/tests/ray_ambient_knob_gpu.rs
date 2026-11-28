@@ -4,6 +4,9 @@ pub mod ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 pub mod ray_support;
 
+#[cfg(all(target_os = "macos", feature = "creation-counters"))]
+use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {
 fn ambient_extent_is_live_and_off_restores_the_prior_frame() {
@@ -263,7 +266,7 @@ fn distant_thin_receiver_keeps_its_front_face_and_rejects_rear_sheets() {
         fixture::box_at(slot, Vec3::new(0.0, top - thickness / 2.0, 0.0),
             Vec3::new(8.0, thickness / 2.0, 8.0))
     };
-    let render = |thickness, radius, rear: &[thrum_render::abi::InstanceRecord]| {
+    let render = |thickness, radius: Option<f32>, rear: &[thrum_render::abi::InstanceRecord]| {
         let mut scene = fixture::scene(Vec3::ZERO, rear);
         scene.instances[0] = plate(0, 0.0, thickness);
         scene.view = view;

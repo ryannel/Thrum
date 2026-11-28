@@ -4,6 +4,9 @@ pub mod ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 pub mod ray_support;
 
+#[cfg(all(target_os = "macos", feature = "creation-counters"))]
+use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
+
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {
 fn ambient_occlusion_never_changes_direct_light() {

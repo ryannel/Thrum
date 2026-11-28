@@ -466,8 +466,7 @@ pub(crate) struct SceneVariant {
     pub(crate) sun: SunShadowMethod,
     pub(crate) traced_lamps: bool,
     pub(crate) soft_sun: bool,
-    pub(crate) ambient: bool,
-    pub(crate) ambient_receiver: bool,
+    pub(crate) occlusion: Option<crate::capabilities::AmbientOcclusionMethod>,
 }
 
 macro_rules! shader_catalog {
@@ -837,8 +836,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     sun: SunShadowMethod::Maps,
                     traced_lamps: false,
                     soft_sun: false,
-                    ambient: false,
-                    ambient_receiver: false,
+                    occlusion: None,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -851,8 +849,15 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                             traced_lamps,
                             ..variant
                         };
-                        for ambient in [false, true] {
-                            let variant = SceneVariant { ambient, ..variant };
+                        for occlusion in [
+                            None,
+                            Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
+                            Some(crate::capabilities::AmbientOcclusionMethod::Traced),
+                        ] {
+                            let variant = SceneVariant {
+                                occlusion,
+                                ..variant
+                            };
                             sources.push(("Scene", Shader::Scene(variant).source()));
                             if sun == SunShadowMethod::Traced {
                                 let soft = SceneVariant {
