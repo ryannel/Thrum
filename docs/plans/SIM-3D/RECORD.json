@@ -239,6 +239,32 @@
         "by": "plan",
         "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 1 Must Fix find",
         "at": "2026-11-28T10:15:55Z"
+      },
+      "ready_for_review": {
+        "commit": "e8d40741fea55b0d18ca9054b9afb33dde4b0881",
+        "checked": "9813c8c184049abbfdfb254f6862b4ce9f6a6630",
+        "at": "2026-11-28T14:50:52Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 295884,
+          "cached": 68376320,
+          "output": 83602,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 295884,
+          "cached": 68376320,
+          "output": 83602,
+          "turns": 3
+        }
       }
     },
     "WP2": {
