@@ -246,7 +246,11 @@ pub(crate) async fn read_buffer_bytes(
 }
 
 async fn wait_for_map(
-    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))] device: &wgpu::Device,
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(unused_variables, reason = "the browser drives mapping callbacks")
+    )]
+    device: &wgpu::Device,
     buffer: &wgpu::Buffer,
 ) -> Result<(), String> {
     let shared = Arc::new(Mutex::new((None, None::<std::task::Waker>)));

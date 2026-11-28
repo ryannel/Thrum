@@ -320,18 +320,19 @@ fn factor_with_edge(m: &[f32; 24], pixels: &[f32], point: [f64; 3], abrupt: bool
     reason = "clamped texture indices"
 )]
 fn atlas(pixels: &[f32], point: [f64; 2], region: [f64; 3], tile: [usize; 2]) -> f64 {
+    let side = SIZE as usize;
     let q: [f64; 2] = std::array::from_fn(|i| {
-        let side = f64::from(SIZE);
-        ((point[i] - region[i]) / region[2]).clamp(0.5 / side, 1.0 - 0.5 / side) * side
-            + f64::from(u32::try_from(tile[i]).expect("tile")) * side
-            - 0.5
+        let width = f64::from(SIZE);
+        (((point[i] - region[i]) / region[2]) * width - 0.5).clamp(0.0, width - 1.0)
     });
     let lo = q.map(|v| v.floor() as usize);
     let f = q.map(|v| v - v.floor());
     let mut result = 0.0;
     for y in 0..2 {
         for x in 0..2 {
-            result += f64::from(pixels[((lo[1] + y) * (2 * SIZE as usize) + lo[0] + x) * 4])
+            let column = tile[0] * side + (lo[0] + x).min(side - 1);
+            let row = tile[1] * side + (lo[1] + y).min(side - 1);
+            result += f64::from(pixels[(row * (2 * side) + column) * 4])
                 * if x == 0 { 1.0 - f[0] } else { f[0] }
                 * if y == 0 { 1.0 - f[1] } else { f[1] };
         }
