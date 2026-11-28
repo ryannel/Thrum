@@ -298,7 +298,60 @@
     },
     "WP2": {
       "definitions": "f1c9af21962f206e8e75dd270861d3fa987c56b4b41e382fe7f0cf121a440503",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "530878a555f991aea5b8d2720275a0c78c164084",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "fail",
+            "WP2.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Remote asset client panics on sound and music publications",
+              "repeat": false
+            },
+            {
+              "name": "Cooker rejects 24-bit PCM in 32-bit WAV containers",
+              "item": "WP2.1",
+              "repeat": false
+            },
+            {
+              "name": "Merge guard misses transitive audio authoring dependencies on Mac",
+              "item": "WP2.7",
+              "repeat": false
+            },
+            {
+              "name": "Nonfinite music fade bypasses runtime bad-value accounting",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails because a valid sound or music entry makes the remote asset client panic while loading the publication. The cooker also rejects supported 24-bit PCM in a 32-bit container, the merge guard misses a Mac shipping dependency on the audio importer, and an invalid music fade goes uncounted. The QOA fixtures matched the pinned C reference byte for byte, and the native and Node mixers produced the retained digest.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 146099,
+            "cached": 5938432,
+            "output": 17199,
+            "turns": 1
+          },
+          "at": "2026-11-28T15:03:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 4 Must Fix findin",
