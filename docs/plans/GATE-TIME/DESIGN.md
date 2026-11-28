@@ -838,13 +838,15 @@ time inside that case's execution interval. The gate's own workers, an idle laun
 sample from a previous case cannot supply that evidence. A clean first pass finishes without querying other
 processes, taking a lock or starting another run.
 
-The fast fixture queues two timeouts, A then B, while another merge is compiling. A starts with the ten-second
-limit and passes within it. The other merge starts executing tests during A and continues throughout B.
-B therefore gets thirty seconds on its only retry. Its fresh pass at fifteen seconds recovers the timeout
-and the merge check passes.
-Replay the same queue and case durations with no other worker executing tests. B now stops at ten seconds and
-the merge fails. The fixture advances simulated time and applies the limit selected by the production runner
-to the simulated execution.
+The fast fixture gives the production runner two first-attempt timeouts, A then B. Both replays use the same
+simulated time to completion for each retry (two seconds for A, fifteen for B). For each exact-case command the
+runner dispatches, the fixture takes the cutoff from that command's nextest profile and advances the clock to
+completion or timeout, whichever comes first. The resulting case record feeds the production merge verdict.
+
+| Other run during the serial queue | A's only retry | B's only retry | Merge verdict |
+|---|---|---|---|
+| Compiling at queue creation and A's dispatch. Starts executing tests one second into A and continues throughout B. | Ten-second profile, passes at two | Thirty-second profile, passes at fifteen with overlap recorded during B | Pass |
+| No other run executes tests | Ten-second profile, passes at two | Ten-second profile, stops at ten | Fail |
 
 Report both attempt durations, the applicable limit and the verdict for each case. An assertion on either
 attempt (including one beside a recovered timeout),

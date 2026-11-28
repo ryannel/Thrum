@@ -148,3 +148,6 @@
 - 2026-11-28 WP17 final design review, Must Fix 1. Mechanism 17 selects the timeout before each serial retry.
   WP17.1 exercises a worker that starts testing during A and remains active throughout B. B's single retry
   completes at fifteen seconds under load and stops at ten in the quiet replay. WP17.2 retains the Mac runs.
+- 2026-11-28 WP17 Must Fix 1, fixture proof. Mechanism 17 and WP17.1 fix A and B's simulated durations across
+  both replays and derive each result from the dispatched command's profile. Reusing A's ten-second profile for
+  B now produces a timeout in the loaded replay and fails the item even if the verdict code observes overlap.
