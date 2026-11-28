@@ -275,13 +275,18 @@ fn splash_shade(input: SheetVertex) -> FallOutput {
     return FallOutput(vec4(colour, alpha), fall_motion(point, input.strand_motion), alpha);
 }
 
-fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallOutput {
+fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
+    let fraction = input.across_fraction.w;
+    let flow = normalize(input.velocity_along.xyz * vec3(1.0, 0.0, 1.0) + vec3(1e-7, 0.0, 0.0));
+    let bend = 1.5707963 * smoothstep(-0.18, 0.24, fraction);
+    // The reconstructed normal follows the same bend across the whole
+    // wetted lip. Facet normals would put creases on the transparent roll.
+    let normal = vec3(0.0, 1.0, 0.0) * cos(bend) + flow * sin(bend);
     let up = select(-normal, normal, dot(normal, look) >= 0.0);
     let facing = max(0.0, dot(up, look));
     let grazing = pow(1.0 - facing, 3.0);
     let reflection = environment_reflection(reflect(-look, up), 0.12, facing).radiance;
     let diffuse = environment_diffuse(vec3(0.0, 1.0, 0.0));
-    let fraction = input.across_fraction.w;
     let near = 1.0 - smoothstep(14.0, 46.0, distance(input.world_time.xyz, view.camera_xyz_time.xyz));
     let outlet = mix(0.22, smoothstep(0.02, 0.86, input.receiving.z), near);
     let roll = smoothstep(-0.15, 0.02, fraction)
@@ -300,7 +305,7 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
     let alpha = (0.040 + 0.055 * grazing
         + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * outlet))
         * wet * edge * mix(0.48, 1.0, near);
-    if alpha < 0.012 { discard; }
+    if alpha < 0.004 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();
     let motion = fall_motion(input.world_time.xyz, input.velocity_along.xyz * sheet_clock.y);
@@ -348,7 +353,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     }
     if input.strand_strength < 0.0 {
         if solid { discard; }
-        return tongue_shade(input, look, geometry_normal);
+        return tongue_shade(input, look);
     }
     let width = max(0.025, min(0.27, 0.10 * pixel));
     let tangent = normalize(input.velocity_along.xyz + vec3(1e-8, -1e-8, 0.0));
