@@ -540,7 +540,48 @@
     },
     "WP2": {
       "definitions": "c5ca65c1d08e9ea62a4431c7f032d0724d03ccee583143c03c12c3390b29dddf",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "1410dfffe97a49610b4639d2990c0982358ec4d2",
+          "review": ".orchestrate/evidence/SIM-3D/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "fail",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass"
+          },
+          "findings": [
+            {
+              "name": "The allocation test passes with a required measurement missing",
+              "item": "WP2.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails one of nine items. All seven warmed operations reported zero allocations on the Mac, but removing the sphere-overlap measurement still let the allocation test pass. The index matched the exhaustive search on the planned scenes, and Mac and Chrome agreed on all 15,547 retained vectors.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 103812,
+            "cached": 2657408,
+            "output": 11514,
+            "turns": 1
+          },
+          "at": "2026-11-28T23:16:08Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 6 Must Fix find",
