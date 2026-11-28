@@ -3484,10 +3484,10 @@
         "functional_validation": "passed",
         "experienced_quality": "builder_inspected_review_owed",
         "scope": "WATERS WP16 adds direct-Sun caustics at opaque receivers and signed underwater beam scattering.",
-        "correctness": "Metal and hardware Chrome measure agreement between the bed shadow and the signed water shadow at the centre, fade and exterior of the moving irradiance window. Their common visibility tap follows the refracted exit. The ladder, receiver, calm march, exposure and live quality checks retain their separate proofs.",
-        "visuals": "Finer shallow rungs and the pond's silt floor reveal moving ridges around dark cells in the pond and beach shallows. The deeper beds retain softer patches. The existing shaft, depth, crossing and portable visual inspections have separate target records. Fresh readers differed on the two low-Sun pond stills. The submitted trade sequence shows connected arcs moving between frames.",
-        "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The paired capture-off Metal cost record repeats both light profiles at 1440p with the same view as the historical WP15 runs at sea, lake and beach. It records pass timings and tripwire investigations under shared load.",
-        "evidence": "../../.orchestrate/evidence/WATERS/WP16/review-repair/index.md"
+        "correctness": "Metal and hardware Chrome measure agreement between bed and water shadows through the moving irradiance window. Both read the same refracted exit and compare shadow texels at their water-plane depths. Hardware Chrome reads zero signed radiance on an admitted dry lens and the dry side of a split lens, with signed radiance on the wet side and in a submerged control.",
+        "visuals": "Metal fixed and elapsed captures show moving ridges around dark cells on the pond and beach, with softer patches on the deeper beds. The far beach's repeating diagonal bands are absent in calm, breeze and trade. Wide highlights and intermittent glare reduce the definition of some beach cells. The shaft, depth, crossing and portable inspections have separate target records.",
+        "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The paired capture-off Metal cost record repeats both light profiles at 1440p with the historical WP15 views at sea, lake and beach, retaining named pass timings and tripwire investigations under shared load.",
+        "evidence": "../../.orchestrate/evidence/WATERS/WP16/shore-review/README.md"
       },
       "waters_chart_optics": {
         "implementation": "partial",

@@ -2106,3 +2106,19 @@
   the WP15 revision and keeps the named pass timings and investigations
   beside their tripwires.
   [Evidence and reproduction](../../../.orchestrate/evidence/WATERS/WP16/review-repair/index.md).
+
+## WP16 beach shadows and dry lens
+
+- 2026-11-28 Refracted visibility compares each shadow texel at its
+  water-plane depth. The diagonal bands on the distant beach bed are
+  gone in the Metal calm, breeze and trade captures. The moving shallow
+  ridges and the hull's bed shadow remain visible.
+- The shaft pass reads the submitted lens cut. A wholly dry raster cut
+  skips the per-texel classification and all march steps. The Chrome
+  check reads zero signed radiance on the dry side and signed radiance on
+  the wet side of the split. The floating box still aligns the bed and
+  water shadows on both devices.
+- Matched 1440p Metal cost arms retain the named timings and tripwire
+  investigations. Both dry beach batches put the shaft-pass median
+  below 1 ms under shared load.
+  [Proof and reproduction](../../../.orchestrate/evidence/WATERS/WP16/shore-review/README.md).
