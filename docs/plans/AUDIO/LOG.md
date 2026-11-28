@@ -19,7 +19,7 @@
   - The module list's interface row for sound output says "until `AUDIO`'s design defines it". It can point at [What AUDIO provides](DESIGN.md#what-audio-provides), and `GAME-SDK` WP18's `depends_on` is `AUDIO:WP4`.
   - `GAME-SDK` WP18 gives each play the event identity and tick of the event behind it, and may read outcomes for `screen.sounds()`. It forwards the app's lifecycle to the output's suspend and resume.
   - `GAME-SDK` WP19's sitting is the one place the owner judges sound. [The design's list of nine](DESIGN.md#what-only-an-ear-can-judge) is the engine's part of what to listen for.
-- 2026-11-28 [Design review 2](../../../.orchestrate/evidence/AUDIO/design-review.md) asked for changes, with 4 Must Fix findings. It was the second in a row, so the design left by this revision is approved without another review. [What changed for each finding](../../../.orchestrate/evidence/AUDIO/design-revision-2.md).
+- 2026-11-28 [Design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) asked for changes, with 4 Must Fix findings. It was the second in a row, so the design left by this revision is approved without another review. [What changed for each finding](../../../.orchestrate/evidence/AUDIO/design-revision-2.md).
   - Finding 1, a change part-way through a cross-fade took level out of the music. Mechanism 8 has no tail now: both streams of the fade under way fall across the whole of the new fade, so the squares of the gains sum to 1 throughout. A change while three streams sound waits for the fade to end, and only the last one asked for waits. WP2.4(5) to (7) are rewritten to those gains, with the change made at 1/20 and at 1/2 of the first fade and the summed squares held at every frame. WP2.6 and the performance tripwire render three streams.
   - Finding 2, a cook that encodes the wrong channel passed. New WP2.3(3) compares a cooked stereo track with its source, a different tone in each channel, from a `.wav` and from an `.ogg`.
   - Finding 3, an outcome could not be matched to its play. Mechanism 2 gives every play call a play number, which the call returns and the outcome carries. Outcomes have no promised order. WP1.11(1) to (3) check the numbers, and two plays of one event with different fates.
@@ -63,3 +63,10 @@
   adding a cooked effect play and loop, a looping track and interrupted cross-fades. The Mac buffer,
   import-free module under Node, cooker, dependency and source checks passed.
   [WP2 target evidence and costs](../../../.orchestrate/evidence/AUDIO/WP2/README.md)
+
+- 2026-11-28 Revised the device work packages after the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review.md).
+  1. WP4.2 sends two overlapping plays through the Chrome handle and port. Four specific source frames distinguish pitch 2, and the two numbered outcomes distinguish a limit of one from an unlimited play.
+  2. WP4.5 retains the frame and sample checks and measures delivery during transfer against an equal-duration run with the track already loaded. Underruns or elapsed callback times reveal delays hidden by consecutive frame numbers. The record includes load and a paired repeat when a gap appears.
+  3. WP3.2 and WP4.4 reproduce the ended-emitter sequence on Mac and Chrome. The handle submits the competing silent play after pulling restarts and before the first update. Its numbered outcome confirms it started in the resumed epoch. The tap checks both channels from the first resumed frame through the ramp and the following pull.
+  4. WP4.4 rejects Chrome worklet setup and checks the caller's typed error, continued updates and the new play's fate. A working opening on the same handle must render the retained loop and music.
+  5. WP4.6 and WP4.7 trace the documented Mac and Chrome launches to the audible mode at adapter open. Their automated control runs select silenced mode. The owner judges sound in GAME-SDK WP19.

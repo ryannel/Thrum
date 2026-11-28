@@ -1,7 +1,7 @@
 # AUDIO: a game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator
 
-27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md)
-and [design review 2](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md),
+[design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
 [the Game SDK's audio entry](../GAME-SDK/DESIGN.md#audio) is what the first consumer expects.
@@ -401,6 +401,14 @@ is room. So a play made while a track of minutes is arriving reaches the mix or 
 listener the mix ends with is the last one set, and pulls go on throughout. The record holds the most
 commands, pieces and messages that were ever in flight.
 
+At the selected port settings, WP4 checks the tapped sample sequence across the transfer. To check delivery,
+it brackets the transfer with fresh playback statistics and records the change in output underruns, or uses
+a browser trace with monotonic callback timestamps
+to compare elapsed time between completions with the duration of audio rendered. The comparison run keeps
+the same output, plays, listener updates and duration with the track already loaded. Record machine load for
+both. Investigate a gap against that control and repeat the pair once if one occurs. A reproducible loss of playback
+during transfer calls for a repair. An isolated scheduling delay under load is a timing tripwire. [Web Audio playback statistics](https://www.w3.org/TR/webaudio-1.1/#AudioPlaybackStats)
+
 **The buffer.** No device. A test, or the SDK's test harness, pulls frames when it chooses, so its time is
 the frames it has pulled.
 
@@ -414,8 +422,9 @@ device. Only `running` pulls.
   output forwards "the app went to the background" and "the tab is hidden" to `suspend`, and the return to `resume`.
   The mix's clock is the frames pulled, so it stops while suspended. The iOS output also follows the audio
   session's interruptions, which are the device's and not the app's.
-- **No device is not an error for a game.** Opening an output can fail with a typed error, and a game then
-  runs with a mix nothing pulls.
+- If opening fails, the caller receives a typed setup error and the handle reports `without a device`.
+  In Chrome this includes a rejection while setting up the worklet. Game updates continue, a play gets
+  `nothing pulling`, and a working opening on the same handle restores the requested emitters and music.
 
 **The output epoch.** An output counts its stretches of pulling. The output epoch goes up by one every time
 pulling stops, by any route: a suspend, an interruption of the audio session, a device that went away, a
@@ -431,7 +440,12 @@ before any frame is rendered:
 - every voice of a sound that happens is freed without another frame, and counted as cut by the
   interruption;
 - emitters' voices and music streams are where they stopped. They take the handle's present state, and the
-  whole output rises from silence over one ramp.
+  whole output rises from silence over one ramp. An emitter ended during suspension contributes zero from
+  the first resumed frame. On Mac and Chrome the regression case defers a sounding emitter's volume change
+  against a full queue, ends it while stopped, then submits a silent play in the running epoch before the
+  first update and performs that update before the first resumed pull. The play's numbered `started`
+  outcome proves it reached the mix. With only that loop and the silent play in this case, the tap stays
+  zero through the ramp and the following pull, and the ended voice is free.
 
 That is C11's rule for an interruption: one-shots already queued are consumed and never replay, and what is
 continuous goes on from current state.
@@ -480,7 +494,10 @@ channels differ, and plays it once from the game's side with no place, at volume
 then hold that sound's samples exactly, whole and once, with its first channel in the device's first channel
 and zeros around it, and the play's outcome must be `started`. The same run with no play must tap only
 zeros. Where in the tap the sound begins is not fixed, since the call is tied to no frame. WP3 runs it on the
-Mac and in the simulator, and WP4 in Chrome.
+Mac and in the simulator, and WP4 in Chrome. Chrome also sends two plays of the same eight-frame stereo
+sound in one game-side batch, both at pitch 2 with a limit of 1 and room for two voices. The source frames
+are distinct and below the clip knee. The first number gets `started`, the second gets `limit`, and the
+tap holds exactly source frames 0, 2, 4 and 6 in order, with silence on either side.
 
 Both are silent, so a check makes no noise on the owner's Mac, and a reviewer judges each from its record.
 
@@ -618,7 +635,7 @@ No agent can hear. An agent proves what was mixed and what the device was handed
 | B8, one mix | The reference script's digest: natively, and by the mix module under Node | WP1, WP2 |
 | Cooked forms | Each source format cooked and compared with its source; a resampled tone's image and alias held 40 dB down; hostile products refused; the decoder exact against QOA's reference, the cook's streams decoded by the reference, and a cooked track's two channels compared with its source's | WP2 |
 | Each output | [The handle run](#12-the-reference-script-and-the-handle-run): a sound played through the handle, found in the output tap. The reference script through the device, silenced, to the kept digest folded from the tap. The format read back from the device; suspend and resume, with a play caught by the suspend expired; in Chrome a held page and a first press | WP3, WP4 |
-| Chrome's port stays bounded | A track of minutes transferred while a script plays sounds and moves the listener each frame: every play is in the tap or has an outcome that says why not, the listener applied last is the last one set, the most commands, pieces and messages in flight stay inside their bounds, and no pull is skipped | WP4 |
+| Chrome's port stays bounded | A track of minutes transferred while a script plays sounds and moves the listener each frame: every play is in the tap or has an outcome that says why not, the listener applied last is the last one set, the most commands, pieces and messages in flight stay inside their bounds, and the tap preserves the sample sequence. Delivery during transfer is measured against the same workload with the track already loaded ([mechanism 10](#10-sound-outputs)) | WP4 |
 | B11 | The dependency closure of a package without sound, and of the audio crate without the cook | WP2 |
 | Costs | [Tripwire records](#performance) | WP1 to WP4 |
 
@@ -650,9 +667,10 @@ in an output. None reopens the SDK.
 
 **The listening room** is a diagnostic and not a gate. It is the runnable example of the engine's guide to
 sound, built in WP4 on the engine's own API: a few real sounds, a thing that moves past, and two music tracks
-to change between, audible on the Mac and in Chrome. It lets a fault heard in a game be told apart from a
-fault in the game, and lets a tuned value be heard. Nobody is asked to listen to it, and nothing waits for
-anyone who does.
+to change between. Both documented launches select audible output by default, with Chrome starting playback
+on the first press. The automated run explicitly selects silenced output. WP4 traces each documented launch
+to the mode passed when opening its adapter. A developer can use the room to locate a fault heard in a
+game and listen again after tuning.
 
 ## Risks
 

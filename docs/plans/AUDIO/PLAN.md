@@ -61,7 +61,7 @@ says so.
 ## WP3 A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app
 
 WP2 supplies the reference script with cooked music and the digest both Apple outputs must match.
-The [last WP1 review](../../../.orchestrate/evidence/AUDIO/WP1-review.md) gives the queue and resume
+The [WP1 regression report](../../../.orchestrate/evidence/AUDIO/WP1-review-3.md) gives the queue and resume
 sequence that twice left an ended emitter sounding. Its public-handle probe and the existing
 `interruption` tests show how to distinguish the loop from a competing play. Run the simulator proof
 in an app that forwards its lifecycle to the output. HOST supplies the lifecycle and GAME-SDK WP18
