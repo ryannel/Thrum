@@ -1,27 +1,14 @@
 {
   "module": "AUDIO",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "86d8ec08f700dde9bd684d5596e45bb4a8eb7b87",
-    "hash": "0ab23b4850ccbcbd6713eed817a5f14d9209a53ea531e1cb3d06774eb8f19cc8",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 71170,
-      "cached": 755072,
-      "output": 4500,
-      "turns": 1
-    },
-    "at": "2026-11-28T15:17:40Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "5aa06e7ac02532c256b3daea87fdca9e3f2330922a4758958b1bd437914d28fd",
+    "after": [
+      ".orchestrate/evidence/AUDIO/design-review-3.md",
+      ".orchestrate/evidence/AUDIO/design-review.md"
+    ],
+    "at": "2026-11-28T15:19:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -407,12 +394,12 @@
       }
     },
     "WP4": {
-      "definitions": "028e0a13e80ec8bcc6de4686c359ccf65a4d0fbeb0dce709d3503031ba990124",
+      "definitions": "a1382b60f001770c2b6f245d4e452a89e4be98cbe8d7af34c9e01b0f6387359a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its Must Fix findings",
-        "at": "2026-11-28T15:14:38Z"
+        "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
+        "at": "2026-11-28T15:19:57Z"
       },
       "ends_stretch": true
     }
@@ -437,11 +424,15 @@
     {
       "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its Must Fix findings.",
       "at": "2026-11-28T15:14:38Z"
+    },
+    {
+      "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-28T15:19:57Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T15:14:38Z"
+    "at": "2026-11-28T15:19:57Z"
   },
   "design_history": [
     {
@@ -526,6 +517,29 @@
         "turns": 1
       },
       "at": "2026-11-28T15:07:58Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/AUDIO/design-review.md",
+      "commit": "86d8ec08f700dde9bd684d5596e45bb4a8eb7b87",
+      "hash": "0ab23b4850ccbcbd6713eed817a5f14d9209a53ea531e1cb3d06774eb8f19cc8",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 71170,
+        "cached": 755072,
+        "output": 4500,
+        "turns": 1
+      },
+      "at": "2026-11-28T15:17:40Z"
     }
   ]
 }
