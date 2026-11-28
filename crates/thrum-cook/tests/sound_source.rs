@@ -30,11 +30,13 @@ fn extensible_24_bit_pcm_cooks_identically_in_packed_and_padded_containers() {
         let samples = tone(TARGET, 4_800, &[1000, 440][..usize::from(channels)]);
         let wav = wav(&samples, channels, TARGET, 1, 24);
         let expected = product("packed.wav", &wav, AudioKind::Sound);
+        let (packed_samples, trailing) = wav[44..].as_chunks::<3>();
+        assert_eq!(trailing, b"");
         for width in [3_u16, 4] {
-            let payload: Vec<u8> = wav[44..]
-                .chunks_exact(3)
-                .flat_map(|sample| {
-                    [0, sample[0], sample[1], sample[2]]
+            let payload: Vec<u8> = packed_samples
+                .iter()
+                .flat_map(|&[low, middle, high]| {
+                    [0, low, middle, high]
                         .into_iter()
                         .skip(4 - usize::from(width))
                 })
