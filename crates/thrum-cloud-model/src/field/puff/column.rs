@@ -73,7 +73,7 @@ impl Deck {
 
     fn excess(&self, bottom: f64, top: f64, puff: f64) -> f64 {
         let mut area = puff * (top - bottom);
-        if self.coverage > 0.0 {
+        if self.coverage > 0.0 && bottom < self.depth && top > 0.0 {
             area -= self.integrated_to(top) - self.integrated_to(bottom);
             if let Some([deck_bottom, deck_top]) = self.support(puff) {
                 let lo = bottom.max(deck_bottom);
@@ -123,14 +123,24 @@ impl Chord {
         let top = self.centre + self.half;
         let extent = top - bottom;
         let mut start = bottom;
+        let first = bands.len();
         for i in 1..=BANDS {
             let end = bottom + extent * (f64::from(i) / f64::from(BANDS));
             if end > start {
-                bands.push(Band {
-                    start,
-                    end,
-                    profile: self.at(peak.clamp(start, end)),
-                });
+                let profile = self.at(peak.clamp(start, end));
+                // Full-strength plateaus share one band without changing
+                // the envelope presented to the endpoint sweep.
+                if let Some(last) = bands.get_mut(first..).and_then(|chord| chord.last_mut())
+                    && last.profile.to_bits() == profile.to_bits()
+                {
+                    last.end = end;
+                } else {
+                    bands.push(Band {
+                        start,
+                        end,
+                        profile,
+                    });
+                }
             }
             start = end;
         }

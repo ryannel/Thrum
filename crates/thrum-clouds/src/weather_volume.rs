@@ -320,8 +320,11 @@ impl WeatherVolume {
             level.geometry.clear();
             let mut sources = Vec::new();
             for ((part, keys), writes) in self.atlas.parts.iter().zip(parts).zip(writes) {
+                // A reset gives both slots the same committed state. Every
+                // invocation can write the same packed profiles to both.
+                let paired = *writes == [true; 2];
                 for (slot, (&stamp, &full)) in keys.stamps.iter().zip(writes).enumerate() {
-                    if !full && !moved {
+                    if (paired && slot == 1) || (!full && !moved) {
                         continue;
                     }
                     let source = if let Some((_, source)) =
@@ -377,7 +380,12 @@ impl WeatherVolume {
                             source.bin_width,
                             0.0,
                         ],
-                        atlas_extent: [self.atlas.extent[0], self.atlas.extent[1], 0, 0],
+                        atlas_extent: [
+                            self.atlas.extent[0],
+                            self.atlas.extent[1],
+                            u32::from(paired),
+                            0,
+                        ],
                     });
                 }
             }

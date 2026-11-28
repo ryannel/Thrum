@@ -13,6 +13,7 @@ struct Fill {
     metres: vec4<f32>,
     // Condensation base, fade length, bin width.
     puff: vec4<f32>,
+    // Atlas width and height, and whether reset writes both keys.
     atlas_extent: vec4<u32>,
 };
 @group(0) @binding(0) var<storage, read> fills: array<Fill>;
@@ -69,4 +70,7 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let layer = fill.part.z + block;
     let index = point.x + fill.atlas_extent.x * (point.y + fill.atlas_extent.y * layer);
     profiles[index] = packed;
+    if fill.atlas_extent.z != 0u {
+        profiles[index + fill.atlas_extent.x * fill.atlas_extent.y * blocks] = packed;
+    }
 }

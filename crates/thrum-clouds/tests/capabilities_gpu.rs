@@ -41,7 +41,19 @@ const GROUND_PIPELINES: [&str; 5] = [
 
 thrum_test_support::macos_gpu_test! {
     fn metal_creates_and_runs_only_declared_cloud_capabilities() {
-        run();
+        run(&[false], &[(false, false), (true, false), (true, true)]);
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn metal_creates_and_runs_only_declared_placed_cloud_capabilities() {
+        run(&[true], &[(false, false), (true, false), (true, true)]);
+    }
+}
+
+thrum_test_support::macos_gpu_test! {
+    fn metal_placed_volume_changes_ground_shade() {
+        run(&[false, true], &[(false, false)]);
     }
 }
 
@@ -50,7 +62,7 @@ thrum_test_support::macos_gpu_test! {
     clippy::print_stdout,
     reason = "retain the named Metal capability inventory"
 )]
-fn run() {
+fn run(shapes_modes: &[bool], light_modes: &[(bool, bool)]) {
     use std::{sync::Arc, time::Duration};
     use thrum_clouds::{Shade, SkyProfile};
     use thrum_render::{contribution::SceneContributions, runtime::FrameConfig};
@@ -72,8 +84,8 @@ fn run() {
     pollster::block_on(async {
         let mut samples = [Vec::new(), Vec::new()];
         let mut prior = std::collections::BTreeMap::new();
-        for shapes in [false, true] {
-            for (sky, world_light) in [(false, false), (true, false), (true, true)] {
+        for &shapes in shapes_modes {
+            for &(sky, world_light) in light_modes {
                 let mut host = scene_fixture::prepare_view_with_overlay(
                     &gpu.capabilities,
                     &gpu.queue,
@@ -230,11 +242,15 @@ fn run() {
                 );
             }
         }
-        assert_ne!(
-            samples[0], samples[1],
-            "placed volume casts shade within the compared field"
-        );
-        assert!(samples[1].iter().any(|&byte| byte != 0));
+        if shapes_modes.contains(&true) {
+            assert!(samples[1].iter().any(|&byte| byte != 0));
+        }
+        if shapes_modes.len() == 2 {
+            assert_ne!(
+                samples[0], samples[1],
+                "placed volume casts shade within the compared field"
+            );
+        }
     });
 }
 

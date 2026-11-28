@@ -90,7 +90,9 @@ struct CachedClusters {
     clusters: Vec<Cluster>,
 }
 
-const CACHE_SLOTS: u16 = 64;
+// The coarsest game map crosses about ninety sites per row. Let the scan
+// retain that row of neighbourhoods for the next row in the same sites.
+const CACHE_SLOTS: u16 = 256;
 thread_local! {
     // A ray or vertical integration repeatedly visits the same neighbourhood.
     // Only the immutable result of the weather function is cached.
