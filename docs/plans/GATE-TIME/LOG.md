@@ -162,3 +162,8 @@
   and 977.413 s of serial test execution. All five incident cases passed. The 16-case quiet comparison
   used one parallel invocation per arm. The cold deadline miss and the corrected comparison setup are
   recorded with the [WP17 evidence](../../../.orchestrate/evidence/GATE-TIME/WP17/record.md).
+- 2026-11-28 WP16. The main tier runs each non-ignored feature test in its own Nextest process with a
+  120-second hang guard and zero retries. On Mac Metal, five consecutive renderer runs matched all
+  610 inventory entries and included the three native provider cases each time. The V1 game, both
+  asset probes and clouds matched their complete inventories. The renderer runs took 24.420 to 38.316 s
+  each within Nextest, excluding builds. [WP16 evidence](../../../.orchestrate/evidence/GATE-TIME/WP16/published/record.md)

@@ -921,8 +921,8 @@
           "ask": "Compare the saved PASS names (binary and full test name) from each of the nine qualification runs with that line's non-ignored inventory at the same revision. List the expected tests with the package, features and targets from .config/long-tests.txt and the nextest default filter disabled. Do the sets match for each run, including all three provider cases from mechanism 16 in each renderer run? Read long_tests(), its command construction and the main-tier profile. Does the production command check the same minimum nextest version as ./dev check and stop on a missing or outdated runner before starting the first long binary? Do the effective feature selections match the qualified runs, with a GPU required, a 120-second stop, zero retries and all failures reported? Does a failed line allow later lines to run and fail the overall command? Do ignored long tests retain their cargo test invocation and build, with test files unchanged?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP16/published/record.md",
           "verdict": "",
           "review": ""
         }
