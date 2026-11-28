@@ -401,7 +401,11 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // so the receiving surface can show through it from behind.
     let boundary = select(select(0.0, 1.0, foot > 0.35), contact_cover, is_filament);
     let root_coverage = select(1.0, mix(0.38, 1.0, smoothstep(0.07, 0.33, fraction)), is_filament);
-    let presence = strand_cover * boundary * passing_cover * root_coverage;
+    // A strand viewed along its axis occupies less of the projected film.
+    // Its remaining optical coverage is drawn over the water behind it.
+    let projected_width = length(cross(look, tangent));
+    let projected_cover = select(1.0, smoothstep(0.52, 0.89, projected_width), is_filament);
+    let presence = strand_cover * boundary * passing_cover * root_coverage * projected_cover;
     if wet_cover < 0.015 {
         discard;
     }
