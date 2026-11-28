@@ -2009,8 +2009,8 @@
           "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --test it weather_volume 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         },
@@ -2022,7 +2022,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP24/metal-conformance-final.log",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-metal-conformance.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         },
@@ -2032,7 +2032,7 @@
           "check": "sh -c 'test -z \"$(git grep -il turret -- crates examples | grep -v \"^examples/v1-game/assets/clouds/\")\" && git grep -qi puff -- crates/thrum-cloud-model/src && git grep -qi puff -- crates/thrum-clouds/src'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP24/puff-consumers.log",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-puff-consumers.log",
           "ask": "Do the cloud selections of `examples/v1-game` and of `examples/water` each build their profile with the puff form, with no choice of form left? Reading the point query, the weather map's and the weather volume's compute passes, the trace and its light samples, the Sun's path, the sky overlay and the medium coefficients: does each take a heaped cell's profile from the puff rule or from the weather volume, with no copy of the turret rule left under another name?",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
@@ -2043,8 +2043,8 @@
           "check": "sh -c 'node scripts/check_v1_browser.mjs --case clouds-first-frame && node scripts/check_v1_browser.mjs --case clouds-state'",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-clouds-state.json",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         },
@@ -2054,8 +2054,8 @@
           "check": "set -o pipefail; python3 scripts/cloud_cost.py check --scene shade | python3 -c 'import json,sys; named=lambda r: any(\"weather volume\" in k and v>0 for k,v in r[\"pass_gpu_ns\"].items()) and any(\"weather volume\" in n and b>0 for n,b in r[\"resources\"]) and (r.get(\"maximum_weather_volume_fill_ns\") or 0)>0; held=lambda runs: (lambda s: sorted(float(r.get(\"weather_speed\") or 0) for r in s)==[1,8,60] and all(map(named,s)))([r for r in runs if r.get(\"selection\")==\"shade\"]); saved=json.load(open(\"tests/fixtures/clouds/shade-cost.json\"))[\"runs\"]; fresh=json.loads(sys.stdin.read().strip().splitlines()[-1]).get(\"runs\",[]); sys.exit(0 if held(saved) and held(fresh) else \"a saved or fresh shade record lacks a run at 1x, 8x or 60x, or a run lacks the weather volume pass time, bytes or largest fill\")'",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-shade-final.json",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         },
@@ -2066,8 +2066,8 @@
           "ask": "Are the third case's ray and ground value read back from the effect's submitted trace and Sun-path passes, and not from a helper that evaluates the density alone? In the fourth case, do the two keys of the probe's part hold different ticks at the ticks tested, are the states and the weight read from the effect, and are the expected values the model's at those states? In the seventh case, does the point lie off both voxel centres and inside the first part, and do the two parts hold different key ticks at each of the three ticks tested? Does each of the eleven wrong readers the statement names fail its assertion in the test?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-metal-conformance.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         },
@@ -2078,7 +2078,7 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP24/orchestrate-check.json",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP24/review-metal-conformance.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP24-review.md"
         }

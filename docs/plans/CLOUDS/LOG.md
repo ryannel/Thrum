@@ -1458,3 +1458,24 @@ the far column filter. The browser cases cover its submitted first frame and the
 and graphics recovery. The paired Shade record measures 1×, 8× and 60× at 2560 × 1440 with capture off.
 WP17 assesses the sky's appearance and WP25 assesses presented cadence.
 [Build evidence](../../../.orchestrate/evidence/CLOUDS/WP24/README.md)
+
+### WP24 review repairs
+
+The weather-map pass now evaluates the deck and 32 bands of each contributing puff chord from
+binned source geometry. A shipped map fill evaluated 262,144 texels on Metal and uploaded 7.7 MB
+of sources. Its partial refresh evaluated 9,216 texels and uploaded 289 KB. The tests compare both
+against the CPU model at the existing tolerances.
+
+Retained volume keys now stage only the entering region of each keeper. The shipped volume
+completed 91 consecutive submissions over 3,600 m at both 50% and 100% coverage, 40 m/s and 60×.
+The reset probes reject early key blends. The placed footprint uses vertical trace rays and reads
+the volume weight from the submitted shader inputs. Chrome observed three crossed turns between
+consecutive submissions on the original device and both keys seeded on its replacement.
+
+The capture-off Shade pair includes submitted work counts beside each pass's GPU timings. On this
+Mac the weather map averaged 45.4, 94.9 and 134.5 ms at 1×, 8× and 60× under shared load. The
+comparisons identify the GPU map integration for follow-up in WP25. The 8× ground-field increase
+crossed the pre-puff comparison again. That arm measured 0.0792 ms with a fixed number of ground
+texels per submitted fill, versus 0.0443 ms before puffs and 0.1893 ms in the first puff record.
+The cost record calls for an isolated ground pass with matching slice values.
+[Target evidence](../../../.orchestrate/evidence/CLOUDS/WP24/README.md)
