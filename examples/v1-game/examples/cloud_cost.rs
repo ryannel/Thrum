@@ -119,33 +119,7 @@ async fn measure(
     if let Some(input) = host.cloud_cost_input() {
         input.observe_cost_work();
     }
-    let mut view_angles = if let Some(side) = low_sun.or(mist_day.map(|_| -1.0)) {
-        let elevation = 10.0_f32.to_radians();
-        let hour_angle = side * (elevation.sin() * std::f32::consts::SQRT_2).acos();
-        let solar_time = 0.5 + hour_angle / std::f32::consts::TAU;
-        let sun = DayCycle::sample(0, 0.0, hour_angle / std::f32::consts::TAU).toward_sun;
-        let yaw = sun[0].atan2(-sun[2]);
-        host.set_time_of_day(solar_time)?;
-        host.set_camera_yaw(yaw)?;
-        host.set_camera_pitch(elevation)?;
-        Some(serde_json::json!({
-            "start_solar_hours": solar_time * 24.0,
-            "start_sun_elevation_degrees": sun[1].asin().to_degrees(),
-            "yaw_degrees": yaw.to_degrees(),
-            "pitch_degrees": elevation.to_degrees()
-        }))
-    } else if noon {
-        host.set_time_of_day(0.5)?;
-        host.set_camera_yaw(-51.0_f32.to_radians())?;
-        host.set_camera_pitch(24.0_f32.to_radians())?;
-        Some(serde_json::json!({
-            "start_solar_hours": 12,
-            "yaw_degrees": -51,
-            "pitch_degrees": 24,
-        }))
-    } else {
-        None
-    };
+    let mut view_angles = cost_view(&mut host, low_sun.or(mist_day.map(|_| -1.0)), noon)?;
     let Warmup {
         last_tick,
         mut refill,
@@ -294,6 +268,40 @@ async fn measure(
 }
 
 type Host = thrum_render::runtime::FrameHost<v1_game::GameWorld, v1_game::GameScene>;
+
+fn cost_view(
+    host: &mut Host,
+    low_sun: Option<f32>,
+    noon: bool,
+) -> Result<Option<serde_json::Value>, String> {
+    Ok(if let Some(side) = low_sun {
+        let elevation = 10.0_f32.to_radians();
+        let hour_angle = side * (elevation.sin() * std::f32::consts::SQRT_2).acos();
+        let solar_time = 0.5 + hour_angle / std::f32::consts::TAU;
+        let sun = DayCycle::sample(0, 0.0, hour_angle / std::f32::consts::TAU).toward_sun;
+        let yaw = sun[0].atan2(-sun[2]);
+        host.set_time_of_day(solar_time)?;
+        host.set_camera_yaw(yaw)?;
+        host.set_camera_pitch(elevation)?;
+        Some(serde_json::json!({
+            "start_solar_hours": solar_time * 24.0,
+            "start_sun_elevation_degrees": sun[1].asin().to_degrees(),
+            "yaw_degrees": yaw.to_degrees(),
+            "pitch_degrees": elevation.to_degrees()
+        }))
+    } else if noon {
+        host.set_time_of_day(0.5)?;
+        host.set_camera_yaw(-51.0_f32.to_radians())?;
+        host.set_camera_pitch(24.0_f32.to_radians())?;
+        Some(serde_json::json!({
+            "start_solar_hours": 12,
+            "yaw_degrees": -51,
+            "pitch_degrees": 24,
+        }))
+    } else {
+        None
+    })
+}
 
 fn prepare_mist_day(
     host: &mut Host,

@@ -6,7 +6,7 @@ use crate::support;
 #[cfg(target_os = "macos")]
 #[test]
 fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
-    use std::time::Duration;
+    use std::{io::Write as _, time::Duration};
     use thrum_clouds::WeatherMap;
     use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
     use v1_game::clouds::{
@@ -66,7 +66,6 @@ fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
             } else if tick == 2 {
                 assert!((1..total).contains(&texels), "partial map fill");
             }
-            use std::io::Write as _;
             writeln!(std::io::stderr().lock(),
                 "tick {tick}: {texels} refreshed texels, {bytes} source bytes, {:.3} ms host upload preparation (including small test volume)",
                 elapsed.as_secs_f64() * 1000.0)
@@ -97,7 +96,7 @@ fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
 #[cfg(target_os = "macos")]
 #[test]
 fn weather_volume_travels_at_the_shipped_resolution_and_key_cadence() {
-    use std::time::Duration;
+    use std::{io::Write as _, time::Duration};
     use thrum_cloud_model::{Parameters, State};
     use thrum_clouds::WeatherVolume;
     use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
@@ -154,8 +153,10 @@ fn weather_volume_travels_at_the_shipped_resolution_and_key_cadence() {
                 .unwrap_or_else(|error| panic!("coverage {coverage}, tick {tick}: {error}"));
             assert!(volume.runs(), "missed turn at tick {tick}");
             peak = peak.max(volume.fill_work().1);
-            let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            volume.encode(&mut encoder.begin_compute_pass(&Default::default()));
+            let mut encoder = gpu
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            volume.encode(&mut encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default()));
             gpu.queue.submit([encoder.finish()]);
             volume.submitted();
             gpu.device
@@ -172,7 +173,6 @@ fn weather_volume_travels_at_the_shipped_resolution_and_key_cadence() {
                 );
             }
         }
-        use std::io::Write as _;
         writeln!(
             std::io::stderr().lock(),
             "coverage {coverage}: 91 submitted fills, {} m, peak source upload {peak} bytes",
