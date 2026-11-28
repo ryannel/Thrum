@@ -278,7 +278,7 @@
         {
           "verdict": "fail",
           "commit": "176e1a3e450fc1fd3eae9d907a0d2b984279cc43",
-          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review-5.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -319,6 +319,51 @@
             "turns": 1
           },
           "at": "2026-11-28T16:13:11Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "14014becb0182fee32321243c4d4de03ab4827ba",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass",
+            "WP1.8": "pass",
+            "WP1.9": "pass",
+            "WP1.10": "pass",
+            "WP1.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "A finite ray reverses the endpoint allowance for a solid sphere",
+              "repeat": false
+            },
+            {
+              "name": "A finite ray misses a transverse crossing of a tilted segment",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on two finite-ray queries outside WP1.3\u2019s enumerated inputs. A solid sphere can be hit at twice the permitted reach, and a ray can miss a tilted segment whose unique forward intersection is inside the allowance. All eleven items pass their named proofs, all 14,857 retained answers agree across targets, and both findings from the latest review are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 116902,
+            "cached": 2646272,
+            "output": 14041,
+            "turns": 1
+          },
+          "at": "2026-11-28T17:21:32Z"
         }
       ],
       "authorised": {
