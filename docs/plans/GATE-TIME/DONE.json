@@ -880,7 +880,7 @@
     {
       "id": "WP17",
       "name": "A busy Mac can verify a merge when fast tests time out on their first attempt",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A quiet merge enforces ten seconds per test. Under overlapping CPU and Metal work, the whole-workspace merge check can recover timeouts and finish within its configured deadline.",
       "items": [
         {
