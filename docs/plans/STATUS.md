@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 39 modules done · 15 in progress · 1 to come
+23 of 40 modules done · 15 in progress · 2 to come
 
 ### Needs you now
 
@@ -35,7 +35,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - APPLE-PRESENTATION assumes: WP16 keeps the device safe for timestamp query sets created at the engine's one call site. Code ([plan](APPLE-PRESENTATION/PLAN.md))
 - APPLE-PRESENTATION assumes: a viewer cannot see a brightness difference under 1% of a frame's mean luminance, so D8.3 allows ([plan](APPLE-PRESENTATION/PLAN.md))
 - APPLE-PRESENTATION assumes: until WP17 shows 120 Hz held, a full-screen window asks for 60 Hz by itself and a smaller window ([plan](APPLE-PRESENTATION/PLAN.md))
-- APPLE-PRESENTATION assumes: the owner's "120 upscale for full screen" covers an output scale down to 67% of the panel's size ([plan](APPLE-PRESENTATION/PLAN.md))
 - APPLE-PRESENTATION assumes: the output scale is promoted only if it holds 120 Hz on the populated exit flythrough as well as ([plan](APPLE-PRESENTATION/PLAN.md))
 - APPLE-PRESENTATION assumes: both of the Mac's recipes use the one full-screen output scale, measured on the Apple recipe, so ([plan](APPLE-PRESENTATION/PLAN.md))
 - APPLE-PRESENTATION assumes: WP17 comes after WP11, so `SHOWCASE` WP7 does not wait for it, and the V1 exit rests on it. ([plan](APPLE-PRESENTATION/PLAN.md))
@@ -376,6 +375,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - AUDIO assumes: the targets are the Mac, Chrome and the iPhone simulator, which proves function only. A physical iPhone, Safari, Firefox, Windows and Linux are designed for and not run. ([plan](AUDIO/PLAN.md))
 - AUDIO assumes: in Chrome a game is silent until the player's first key press or click, because browsers start sound that way. Showing a player that is the game SDK's. ([plan](AUDIO/PLAN.md))
 - AUDIO assumes: "streamed music" means a track is played from its compressed form and never held decoded. In Chrome the game still downloads the whole compressed track before it can start, about 2.3 MB for each minute of stereo, so a track's first play waits for that download. Music that starts while it is still downloading is left out. ([plan](AUDIO/PLAN.md))
+- V1-FRAME-COST assumes: Chrome matches the Mac’s 67% pixel workload by using the same output dimensions for its canvas. Its shipped output scale remains 100%. ([plan](V1-FRAME-COST/PLAN.md))
 - A name in the glossary waits for your agreement: Game SDK (the planner chose the name and the crate's name, `thrum`)
 - A name in the glossary waits for your agreement: Scene (the planner chose this meaning for game code)
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
@@ -419,7 +419,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- APPLE-PRESENTATION WP17 The valley holds the display's full 120 Hz at full screen on the built-in display: Blocked: Needs Context: Which work package should own the renderer optimization needed to retry at 67%? The lead finds the missing fact, or asks you for it
+- APPLE-PRESENTATION's design: Design Ready for Review · [design](APPLE-PRESENTATION/DESIGN.md) · [plan](APPLE-PRESENTATION/PLAN.md)
 - Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - WATERS WP26 Shallow sunbeams and the water shadow beside the keel read in motion on Metal and in Chrome: Blocked: Needs Context: A revised, approved WP26 design is needed to address the failed motion and keel-shadow criteria. The lead finds the missing fact, or asks you for it
 - Near and middle-distance fair clouds hold their form in play, and the far horizon is evaluated at gameplay cost (CLOUDS WP17): Not Started · [plan](CLOUDS/PLAN.md)
@@ -428,6 +428,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does (GAME-SDK WP2): Not Started · [plan](GAME-SDK/PLAN.md)
 - A rule finds what is near a point, along a ray and in a moving shape's path among 10,000 colliders, and every answer matches a brute-force search (SIM-3D WP2): In Progress · [plan](SIM-3D/PLAN.md) · [latest review](../../.orchestrate/evidence/SIM-3D/WP2-review.md)
 - A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app (AUDIO WP3): In Progress · [plan](AUDIO/PLAN.md) · [latest review](../../.orchestrate/evidence/AUDIO/WP3-review.md)
+- V1-FRAME-COST's design: Design Ready for Review · [design](V1-FRAME-COST/DESIGN.md) · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
 
@@ -555,7 +556,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 25 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12 and SHOWCASE WP7 for its WP17 | WP17 of 22 · Blocked: Needs Context |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 | Design Ready for Review |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP14 of 12 · Not Started |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Done 25 Nov |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
@@ -588,3 +589,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP2 of 19 · Not Started |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | WP2 of 5 · In Progress |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP3 of 4 · In Progress |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | Design Ready for Review |
