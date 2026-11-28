@@ -14,7 +14,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | `./dev help` | List implemented contributor commands |
 | `./dev check` | The merge tier, which runs before every merge: repository checks and their tests, rustfmt, Clippy and V1 game Wasm Clippy for the whole workspace, then the Rust tests (including Mac Metal) of the packages the change since the merge base with `origin/main` can reach, side by side; it prints what it selected and why, runs every test where it cannot be sure, and ends with where its time went. [Tests and the check](#tests-and-the-check) says more |
 | `./dev check-all` | The same with every Rust test of the workspace, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most once an hour |
-| `./dev long-tests` | The main tier's long tests and the tests behind a Cargo feature, from `.config/long-tests.txt`, with a GPU required; the main-branch check `long-tests` runs it on main after merges, at most every four hours |
+| `./dev long-tests` | The main tier from `.config/long-tests.txt`, with a GPU required. Runs ignored long tests one binary at a time through Cargo and non-ignored feature tests one case per process through cargo-nextest 0.9.150 or newer |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
 | `./dev check-docs` | Local Markdown links/anchors, skill metadata, maturity hashes and dependency policy |
 | `./dev check-web` | Lint/compile the V1 game, starter and kit test targets for `wasm32-unknown-unknown` |
@@ -106,7 +106,7 @@ is how to work with them.
 | --- | --- | --- | --- |
 | `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | The whole workspace's guards, script suites, build and lints, and the fast tests of the packages the change can reach | Planned at about five minutes for a typical landing. The 30 merges before `14a4a7c83` (22 November 2026) had a median of 6.4 minutes; the four that ran tests from `b69c9812f` took 3.3 to 4.4 |
 | `./dev check-all` | On main after merges, at most once an hour (`workspace-tests`) | The same, with every fast test of the workspace | Six to eight minutes |
-| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | The long tests in release with overflow checks on, and the tests behind a Cargo feature with their features on, a GPU required | About 17 to 20 minutes, one binary at a time |
+| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case and no retries. A GPU is required | The ignored binaries run one at a time. The renderer feature line took 76 to 125 seconds per run during Mac qualification, excluding build time |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most once an hour (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows | Under a minute when the build is warm |
 
 **What `./dev check` runs.** In order: the selection, the 2D profile guard, the exact-baseline reference guard,
