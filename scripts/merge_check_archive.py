@@ -1,0 +1,515 @@
+"""Retain Mac merge verification independently of the worktree and check-log sweep."""
+
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import selectors
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+
+COMMAND = "THRUM_MERGE_VERIFY=1 ./dev check"
+PLANS = "docs/plans/"
+MAIN = "refs/remotes/origin/main"
+MARKER = "merge verification archive: invocation="
+MARKER_PATTERN = re.compile(r"^" + re.escape(MARKER) + r"([0-9a-f]{32})$", re.M)
+ROUTINE_AGE = 28 * 86400
+ROUTINE_BYTES = 512 * 1024 ** 2
+COLLECTOR_IDLE = 8 * 3600
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root, text=True, stderr=subprocess.PIPE).rstrip("\n")
+
+
+def checkout_key(root, commit):
+    return digest("\n".join(line for line in git(root, "ls-tree", "-r", commit).splitlines()
+                            if not line.partition("\t")[2].startswith(PLANS)))
+
+
+def archive_path(common):
+    return common / "orchestrate/evidence/GATE-TIME/merge-verification"
+
+
+def read_json(path, default=None):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return default
+
+
+def write_json(path, data):
+    """Replace a whole record while readers and other invocations are live."""
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as handle:
+            json.dump(data, handle, indent=2)
+            handle.write("\n")
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def report(error):
+    print(f"merge verification archive: recording error: {error}", file=sys.stderr, flush=True)
+
+
+def spawn_collector(common, archive):
+    heartbeat = archive / "active"
+    heartbeat.touch()
+    # The timed row is written by the parent after this launcher exits.
+    # Keep observing outside the check's process group and its elapsed time.
+    with (archive / "collector.log").open("ab") as log:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "collect", str(common)],
+                         cwd=common, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                         start_new_session=True)
+
+
+def start_record(root):
+    invocation = uuid.uuid4().hex
+    candidate = git(root, "rev-parse", "HEAD")
+    dirty = git(root, "status", "--porcelain", "-z")
+    base = subprocess.run(["git", "merge-base", candidate, MAIN], cwd=root, text=True, capture_output=True)
+    return {
+        "id": invocation,
+        "state": "incomplete",
+        "worktree": str(root),
+        "candidate": candidate,
+        "base": base.stdout.strip() or None,
+        "checkout_key": (None if any(not entry[3:].startswith(PLANS) for entry in dirty.split("\0") if entry)
+                         else checkout_key(root, candidate)),
+        "command": COMMAND,
+        "started_s": time.time(),
+        "host": os.uname().machine,
+    }
+
+
+def sample_load(samples):
+    samples.append({"at_s": time.time(), "load_average": os.getloadavg()})
+
+
+def capture(command, streams, samples):
+    """Tee both byte streams, preserving the command status even if recording fails."""
+    interrupted = False
+    child = None
+
+    def stop(signum, _frame):
+        nonlocal interrupted
+        interrupted = True
+        if child is not None and child.poll() is None:
+            child.send_signal(signum)
+
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    previous = {sig: signal.signal(sig, stop) for sig in signals}
+    try:
+        child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if interrupted:
+            child.terminate()
+        next_sample = time.monotonic() + 15
+        exited = None
+        lost_output = False
+        with child.stdout, child.stderr, selectors.DefaultSelector() as selector:
+            selector.register(child.stdout, selectors.EVENT_READ, 1)
+            selector.register(child.stderr, selectors.EVENT_READ, 2)
+            while selector.get_map() or child.poll() is None:
+                for key, _ in selector.select(timeout=0.25):
+                    block = os.read(key.fd, 64 * 1024)
+                    if not block:
+                        selector.unregister(key.fileobj)
+                        continue
+                    try:
+                        remaining = memoryview(block)
+                        while remaining:
+                            remaining = remaining[os.write(key.data, remaining):]
+                    except BrokenPipeError:
+                        pass
+                    stream = streams.get(key.data)
+                    if stream is not None:
+                        try:
+                            stream.write(block)
+                        except OSError as error:
+                            report(error)
+                            broken = streams.pop(key.data)
+                            try:
+                                broken.close()
+                            except OSError as close_error:
+                                report(close_error)
+                            lost_output = True
+                now = time.monotonic()
+                if now >= next_sample:
+                    sample_load(samples)
+                    next_sample = now + 15
+                if child.poll() is not None and selector.get_map():
+                    # A descendant left running must not hold the check open.
+                    exited = exited or now
+                    if now - exited > 2:
+                        report("output descriptors still open after the check exited")
+                        lost_output = True
+                        break
+        status = child.wait()
+        return (128 - status if status < 0 else status), interrupted or status < 0 or lost_output
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def run(command):
+    """Wrap cache admission, the ordinary check and maintenance in one archive."""
+    root = Path.cwd()
+    began = time.time()
+    streams = {}
+    directory = None
+    try:
+        common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+        archive = archive_path(common)
+        archive.mkdir(parents=True, exist_ok=True)
+        record = start_record(root)
+        record["started_s"] = began
+        directory = archive / f".{record['id']}.partial"
+        directory.mkdir()
+        write_json(directory / "record.json", record)
+        for fd, field in ((1, "stdout"), (2, "stderr")):
+            streams[fd] = gzip.open(directory / f"{field}.gz", "wb", compresslevel=3)
+    except (OSError, subprocess.CalledProcessError) as error:
+        report(error)
+        for stream in streams.values():
+            stream.close()
+        return subprocess.call(command)
+    try:
+        spawn_collector(common, archive)
+    except OSError as error:
+        report(error)
+    marker = (MARKER + record["id"] + "\n").encode()
+    try:
+        os.write(1, marker)
+    except BrokenPipeError:
+        pass
+    samples = []
+    sample_load(samples)
+    incomplete = True
+    try:
+        status, incomplete = capture(command, streams, samples)
+    except OSError as error:
+        report(error)
+        status = 127
+    finally:
+        for stream in streams.values():
+            try:
+                stream.close()
+            except OSError as error:
+                report(error)
+                incomplete = True
+    sample_load(samples)
+    record.update(state="incomplete" if incomplete else "complete", ended_s=time.time(),
+                  exit=status, load_samples=samples)
+    try:
+        if not incomplete:
+            record["streams"] = {
+                field: digest(read_stream(directory, field)) for field in ("stdout", "stderr")
+            }
+        write_json(directory / "record.json", record)
+        if not incomplete:
+            directory.rename(archive / record["id"])
+    except (OSError, ValueError) as error:
+        report(error)
+    return status
+
+
+def read_stream(directory, field):
+    # Match orchestrate's decoding for its own text log.
+    with gzip.open(directory / f"{field}.gz", "rt", errors="replace") as stream:
+        return stream.read()
+
+
+class LedgerTail:
+    """Follow appends and retain the last complete line across a concurrent write."""
+
+    def __init__(self, path):
+        self.path = path
+        self.identity = None
+        self.offset = 0
+
+    def read(self):
+        try:
+            with self.path.open("rb") as stream:
+                stat = os.fstat(stream.fileno())
+                identity = (stat.st_dev, stat.st_ino)
+                if self.identity != identity or stat.st_size < self.offset:
+                    self.identity, self.offset = identity, 0
+                stream.seek(self.offset)
+                data = stream.read()
+                end = data.rfind(b"\n") + 1
+                parsed = [json.loads(line) for line in data[:end].splitlines()]
+                self.offset += end
+                return parsed
+        except FileNotFoundError:
+            return []
+
+
+def log_path(row, field):
+    value = row.get(field)
+    return Path(value) if value else None
+
+
+def log_time(row):
+    path = log_path(row, "stdout")
+    if not path:
+        return None
+    try:
+        return int(path.stem.rsplit("-", 1)[1]) / 1e9
+    except (IndexError, ValueError):
+        return None
+
+
+def log_key(row):
+    path = log_path(row, "stdout")
+    return path.name.split("-", 1)[0] if path else None
+
+
+def verify_binding(record, row):
+    key = record["checkout_key"]
+    return (record["state"] == "complete" and row["command"] == record["command"]
+            and row["exit"] == record["exit"]
+            and log_key(row) == (key[:24] if key else "changed")
+            and Path(row["stdout"]).name.startswith(f"{log_key(row)}-{digest(row['command'])[:16]}-")
+            and row["started_s"] - 0.1 <= record["started_s"] <= record["ended_s"] <= log_time(row)
+            and abs(log_time(row) - row["started_s"] - row["seconds"]) < 2)
+
+
+def bind(archive, row):
+    path = log_path(row, "stdout")
+    other = log_path(row, "stderr")
+    if not path or not other:
+        return
+    try:
+        # A pre-WP18 run has no marker. Read only its first line.
+        with path.open(errors="replace") as stream:
+            found = MARKER_PATTERN.fullmatch(stream.readline().rstrip("\n"))
+            if not found:
+                return
+            invocation = found[1]
+            directory = archive / invocation
+            if (directory / "ledger.json").exists():
+                return invocation
+            record = read_json(directory / "record.json")
+            if not record or not verify_binding(record, row):
+                return
+            stdout = stream.read()
+        if {"stdout": digest(stdout), "stderr": digest(other.read_text(errors="replace"))} != record["streams"]:
+            raise ValueError(f"ledger output differs from archive for {invocation}")
+        write_json(directory / "ledger.json", {"id": invocation, "row": row})
+        return invocation
+    except FileNotFoundError:
+        return
+
+
+def read_pushes(common):
+    path = common / "logs" / MAIN
+    try:
+        with path.open() as handle:
+            stamp = os.fstat(handle.fileno()).st_mtime
+            lines = handle.read().splitlines()
+            stable = stamp == os.fstat(handle.fileno()).st_mtime
+    except FileNotFoundError:
+        return []
+    output = []
+    for index, line in enumerate(lines):
+        fields, _, action = line.partition("\t")
+        if action != "update by push":
+            continue
+        old, new, *_ = fields.split()
+        pushed_s = int(fields.rsplit(" ", 2)[-2])
+        exact = stamp if stable and index == len(lines) - 1 and pushed_s <= stamp < pushed_s + 1 else None
+        output.append({"previous": old, "commit": new, "pushed_s": pushed_s, "reflog_write_s": exact})
+    return output
+
+
+def configured_command(common, commit):
+    try:
+        settings = git(common, "show", f"{commit}:ORCHESTRATE.md")
+    except subprocess.CalledProcessError:
+        return None
+    match = re.search(r"^\s*-\s+\*\*Test command:\*\* (.+?)(?:\s+\*\(|$)", settings, re.M)
+    return match[1].strip() if match else None
+
+
+def collect_pushes(common, archive, earliest_s):
+    path = archive / "pushes.json"
+    captured = [row for row in read_json(path, []) if row["pushed_s"] >= earliest_s]
+    seen = {(row["previous"], row["commit"], row["pushed_s"]) for row in captured}
+    for row in read_pushes(common):
+        identity = (row["previous"], row["commit"], row["pushed_s"])
+        if identity in seen or row["pushed_s"] < earliest_s:
+            continue
+        old, new = row["previous"], row["commit"]
+        if not old.strip("0"):
+            continue
+        row.update(checkout_key=checkout_key(common, new), previous_key=checkout_key(common, old),
+                   command=configured_command(common, new),
+                   subjects=git(common, "log", "--reverse", "--format=%H %s", f"{old}..{new}").splitlines())
+        captured.append(row)
+        seen.add(identity)
+    write_json(path, captured)
+
+
+def observe_memos(checks, archive, keys, observed_s, *, flush=False):
+    """Keep each observed on-disk memo version separately, including replacements."""
+    versions = archive / "memos"
+    versions.mkdir(exist_ok=True)
+    for key in keys - {None, "changed"}:
+        path = checks / f"{key}-{digest(COMMAND)[:16]}.json"
+        try:
+            with path.open() as handle:
+                modified = os.fstat(handle.fileno()).st_mtime
+                memo = json.load(handle)
+                if modified != os.fstat(handle.fileno()).st_mtime:
+                    continue
+        except (FileNotFoundError, json.JSONDecodeError):
+            continue
+        if memo.get("exit") != 0 or memo.get("command") != COMMAND or not memo.get("stdout"):
+            continue
+        # Unique output paths identify a memo version across polls. Orchestrate
+        # writes a memo for a timed invocation once and never rewrites a hit.
+        saved = versions / f"{digest(memo['stdout'])}.json"
+        old = read_json(saved)
+        if old and (old["memo"] != memo or old["written_s"] != modified):
+            raise ValueError(f"memo version changed for {memo['stdout']}")
+        if old and not flush and observed_s - old["observed_through_s"] < 30:
+            continue
+        write_json(saved, {"memo": memo, "written_s": modified,
+                           "observed_from_s": old["observed_from_s"] if old else observed_s,
+                           "observed_through_s": observed_s})
+
+
+def activation(archive):
+    return read_json(archive.parent / "WP5/post-WP21/activation.json")
+
+
+def prune(archive, now, protected_s):
+    records = []
+    for directory in archive.iterdir():
+        if not directory.is_dir() or not re.fullmatch(r"(?:\.)?[0-9a-f]{32}(?:\.partial)?", directory.name):
+            continue
+        record = read_json(directory / "record.json", {})
+        start = record.get("started_s", directory.stat().st_mtime)
+        # A live run and the entire active acceptance window are exempt.
+        if start > now - 8 * 3600 or protected_s is not None and start >= protected_s - ROUTINE_AGE:
+            continue
+        if (directory / "pin").exists():
+            continue
+        size = sum(path.stat().st_size for path in directory.iterdir() if path.is_file())
+        records.append((start, directory, size))
+    used = sum(size for _, _, size in records)
+    for start, directory, size in sorted(records):
+        if start < now - ROUTINE_AGE or used > ROUTINE_BYTES:
+            shutil.rmtree(directory)
+            used -= size
+
+
+class Collector:
+    """Observe orchestrate's unmodified on-disk run, memo, merge and push records."""
+
+    def __init__(self, common, archive):
+        self.common = common
+        self.archive = archive
+        self.state = common / "orchestrate"
+        self.changed = {}
+        self.pending = {}
+        self.tails = {name: LedgerTail(self.state / f"{name}.jsonl")
+                      for name in ("check-runs", "merges", "locks")}
+        self.memo_keys = {log_key(read_json(path)["row"]) for path in archive.glob("*/ledger.json")}
+        self.timed = read_json(archive / "timed.json", [])
+        self.next_prune = 0
+
+    def changed_since_poll(self, path):
+        try:
+            current = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            current = 0
+        changed = self.changed.get(path) != current
+        self.changed[path] = current
+        return changed
+
+    def collect_ledger(self, name, clock, earliest_s, **fields):
+        fresh = [row for row in self.tails[name].read()
+                 if row[clock] >= earliest_s and all(row.get(key) == value for key, value in fields.items())]
+        if not fresh:
+            return
+        destination = self.archive / f"{name}.json"
+        retained = {json.dumps(row, sort_keys=True): row for row in read_json(destination, [])
+                    if row[clock] >= earliest_s}
+        for row in fresh:
+            retained[json.dumps(row, sort_keys=True)] = row
+        write_json(destination, sorted(retained.values(), key=lambda row: row[clock]))
+
+    def poll(self, now):
+        first = activation(self.archive)
+        protected_s = first["pushed_s"] if first else None
+        earliest_s = min(now - ROUTINE_AGE, protected_s) if first else now - ROUTINE_AGE
+        fresh = [row for row in self.tails["check-runs"].read() if row["command"] == COMMAND
+                 and row["started_s"] >= earliest_s - 3600]
+        if fresh:
+            known = {row.get("stdout") or (row["started_s"], row["seconds"]) for row in self.timed}
+            for row in fresh:
+                identity = row.get("stdout") or (row["started_s"], row["seconds"])
+                if identity not in known:
+                    self.timed.append(row)
+                    known.add(identity)
+                stamp = log_time(row)
+                if stamp is not None and stamp >= now - 120:
+                    self.pending[row["stdout"]] = row
+                    self.memo_keys.add(log_key(row))
+            self.timed = [row for row in self.timed if row["started_s"] >= earliest_s - 3600]
+            write_json(self.archive / "timed.json", self.timed)
+        for name, row in list(self.pending.items()):
+            if bind(self.archive, row) or log_time(row) < now - 120:
+                del self.pending[name]
+        # Observe before reading the push reflog; never extend an observation
+        # backwards using the memo that happens to be current at export time.
+        reflog = self.common / "logs" / MAIN
+        new_push = self.changed_since_poll(reflog)
+        observe_memos(self.state / "checks", self.archive, self.memo_keys, now, flush=new_push)
+        if new_push:
+            collect_pushes(self.common, self.archive, earliest_s)
+        self.collect_ledger("merges", "done_s", earliest_s)
+        self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
+        if now >= self.next_prune:
+            prune(self.archive, now, protected_s)
+            self.next_prune = now + 3600
+
+
+def collect(common):
+    archive = archive_path(common)
+    with (archive / "collector.lock").open("a") as lease:
+        try:
+            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        watcher = Collector(common, archive)
+        while time.time() - (archive / "active").stat().st_mtime < COLLECTOR_IDLE:
+            try:
+                watcher.poll(time.time())
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                report(error)
+                watcher.changed.clear()
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "collect":
+        collect(Path(sys.argv[2]))
+    else:
+        sys.exit("usage: merge_check_archive.py collect <git-common-dir>")

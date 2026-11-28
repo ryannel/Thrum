@@ -11,6 +11,8 @@ import sys
 import tempfile
 import tomllib
 
+import merge_check_archive
+
 
 GIB = 1024 ** 3
 CAP = 8 * GIB
@@ -332,7 +334,7 @@ def cached_check(root, env):
         return status
 
 
-def main():
+def check():
     root = Path.cwd()
     env = dict(os.environ)
     env.pop("THRUM_MERGE_VERIFY", None)
@@ -343,5 +345,9 @@ def main():
     os.execve(COMMAND[0], COMMAND, env)
 
 
+def main():
+    return merge_check_archive.run([sys.executable, str(Path(__file__).resolve()), "--check"])
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(check() if sys.argv[1:] == ["--check"] else main())
