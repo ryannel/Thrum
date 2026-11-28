@@ -544,7 +544,7 @@
         {
           "verdict": "fail",
           "commit": "1410dfffe97a49610b4639d2990c0982358ec4d2",
-          "review": ".orchestrate/evidence/SIM-3D/WP2-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP2-review-1.md",
           "items": {
             "WP2.1": "pass",
             "WP2.2": "pass",
@@ -580,6 +580,39 @@
             "turns": 1
           },
           "at": "2026-11-28T23:16:08Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a16d66fea6d9d59120f9e6a7775730f724845186",
+          "review": ".orchestrate/evidence/SIM-3D/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass"
+          },
+          "summary": "All nine items pass. The collider index returned the same ordered answers as exhaustive search, and all 15,547 retained vectors matched on Mac and Chrome. The repaired allocation test identified each missing measurement in seven separate trials and accepted a positive count for every operation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 87858,
+            "cached": 1891456,
+            "output": 9482,
+            "turns": 1
+          },
+          "at": "2026-11-28T23:54:16Z"
         }
       ],
       "authorised": {
@@ -613,6 +646,13 @@
           "output": 87690,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a16d66fea6d9d59120f9e6a7775730f724845186",
+        "review": ".orchestrate/evidence/SIM-3D/WP2-review.md",
+        "checked": "bdd8711f09c5b039395e9528b24cd296ec5bb7c4",
+        "at": "2026-11-28T23:54:16Z"
       }
     }
   },
