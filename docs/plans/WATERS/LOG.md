@@ -2141,3 +2141,16 @@
   hosts, confirms that slots are hidden, and compares the replaced hosts
   with fresh Direct. Both Metal cases pass the existing time limit.
   [Workspace fixture proof](../../../.orchestrate/evidence/WATERS/WP16/integration/visibility-buckets-final.log).
+
+## WP16 cooked foam with underwater shafts
+
+- 2026-11-28 The group built when a cooked foam pattern becomes
+  resident now binds the same shaft image as the fallback group.
+  The Metal regression submits with the fallback and the offered
+  texture and checks both validation scopes. The reviewed code
+  rejected the resident group with 14 entries for 15 bindings.
+  The repair passes both scopes and records one residency invalidation.
+  The existing lease-edit and device-replacement test also passes.
+  The replay remains with the target evidence because its Metal
+  startup can exceed the fast tier’s ten-second limit.
+  [Metal regression and target receipts](../../../.orchestrate/evidence/WATERS/WP16/foam-residency/metal-checks.md).
