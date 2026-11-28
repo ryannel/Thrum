@@ -214,8 +214,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/oracle.log",
           "verdict": "",
           "review": ""
         },
@@ -230,8 +230,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/order.log",
           "verdict": "",
           "review": ""
         },
@@ -246,8 +246,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/index-domain.log",
           "verdict": "",
           "review": ""
         },
@@ -262,8 +262,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/rebuild.log",
           "verdict": "",
           "review": ""
         },
@@ -281,8 +281,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/allocations.log",
           "verdict": "",
           "review": ""
         },
@@ -300,8 +300,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/vectors-mac.log",
           "verdict": "",
           "review": ""
         },
@@ -319,8 +319,8 @@
             "Cargo.lock"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/vectors-chrome.log",
           "verdict": "",
           "review": ""
         },
@@ -329,8 +329,8 @@
           "statement": "The index's answers do not depend on how its tree was built, and its two counts are honest.",
           "ask": "1. Is the order of every answer fixed by the design's key alone, whether by sorting the answers on it or, where only the first is asked for, by keeping the least key among the candidates visited, so that no answer would change if the tree were built another way? 2. Is each pair test called with the shapes and the whole motion as given, also when only the first hit is asked for, so that its answer cannot depend on what else was found? 3. Are the tree's boxes widened by more than the contact tolerance, and do the exactly-touching scenes of WP2.1 exercise that? 4. Does a build reuse the index's storage by design, and does a query take its scratch from its caller? 5. Is the tree a function of the list alone: does its build use no `usize` or pointer value as a key, and nothing left from an earlier build? 6. Is the count of boxes examined raised wherever a box of the tree is tested against a query, an inner box or a leaf's, and the count of pair tests wherever a pair test is called, so that no query can look at a box or test a pair without counting it? Are both counts returned with the answers and kept nowhere after the call?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/source-review.md",
           "verdict": "",
           "review": ""
         },
@@ -345,8 +345,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/narrow.log",
           "verdict": "",
           "review": ""
         }

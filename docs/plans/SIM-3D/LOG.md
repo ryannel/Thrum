@@ -82,3 +82,10 @@
   words in 122 existing capsule rays. Mac development and release, Chrome Wasm and
   iPhone simulator function match all 15,499 vectors.
   [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/capsule-ray/README.md).
+- 2026-11-28 WP2 builds a reusable median-split bounding-volume tree for collider layers. The index reuses
+  build storage, fills caller-owned answer vectors, and orders by centre distance or fraction, then slot.
+  Casts cull by the full swept box and use the original motion in each pair test.
+  The Mac oracle matched on every scene, including 10,000 colliders. The largest narrowing counts were
+  193 boxes and 27 pair tests. All seven warmed operations allocated zero times. Mac development and release
+  and Chrome Wasm reproduced all 15,547 vectors, including 48 new index rows with deep initial contacts.
+  [Target proofs and source inspection](../../../.orchestrate/evidence/SIM-3D/WP2/README.md).

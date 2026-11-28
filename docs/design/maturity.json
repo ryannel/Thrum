@@ -2575,11 +2575,11 @@
     {
       "id": "P3",
       "sim3d": {
-        "implementation": "SIM-3D WP1 implements pair distance, overlap, depth, ray and one- or two-motion sweeps for the planned shape pairs in the rules profile.",
-        "correctness": "Hand-worked cases cover shallow sphere and capsule entries, the inclusive oblique ray allowance, tilted segment crossings and edge-on triangle misses. The measured contact tolerance is 1/64 unit. Finite sphere casts cover the inclusive endpoint allowance across sub-unit radii. Tilted capsule casts preserve shallow first entries, endpoint limits and small-cylinder normals. All 15,499 retained vectors match bit for bit across the exercised builds, with a one-bit mutation detected. Evidence: .orchestrate/evidence/SIM-3D/WP1/capsule-ray/README.md.",
-        "visual": "The collision pair tests run headless.",
-        "device": "Mac development and release, Chrome Wasm release and iPhone 18 Pro simulator release. Simulator evidence covers function.",
-        "performance": "The instrumented Mac sweep cases used up to 27 gap samples. Query and move timings are scheduled for SIM-3D WP5."
+        "implementation": "SIM-3D WP1 implements pair distance, overlap, depth, ray and one- or two-motion sweeps for the planned shape pairs in the rules profile. WP2 adds a rebuildable collider index for overlap, nearest k, ray and sweep queries.",
+        "correctness": "Hand-worked cases cover shallow sphere and capsule entries, the inclusive oblique ray allowance, tilted segment crossings and edge-on triangle misses. The measured contact tolerance is 1/64 unit. Finite sphere casts cover the inclusive endpoint allowance across sub-unit radii. Tilted capsule casts preserve shallow first entries, endpoint limits and small-cylinder normals. All 15,499 retained vectors match bit for bit across the exercised builds, with a one-bit mutation detected. WP2 matches the brute-force oracle on scenes up to 10,000 colliders, with hand-worked ordering, rebuild and domain checks. Evidence: .orchestrate/evidence/SIM-3D/WP2/README.md.",
+        "visual": "The collision queries run headless.",
+        "device": "WP1 matched on Mac development and release, Chrome Wasm release and iPhone 18 Pro simulator release. WP2 matched all 15,547 retained rows on Mac development and release and Chrome Wasm release.",
+        "performance": "The instrumented Mac sweep cases used up to 27 gap samples. The WP2 grid observed at most 193 boxes and 27 pair tests per query. The seven measured warmed operations allocated zero times. Query and move timings are scheduled for SIM-3D WP5."
       },
       "sim2d": {
         "implementation": "Reusable circle index, oversize bodies, circle/box/capsule overlaps and nearest-k implemented; rigid-body physics, navigation and non-circle bodies are not built.",
