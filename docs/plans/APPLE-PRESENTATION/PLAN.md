@@ -26,9 +26,6 @@ Build in the order below.
   MetalFX that much. It is a little under one step of the 8-bit output at the brightness of D8.3's frames.
 - Assumption: until WP17 shows 120 Hz held, a full-screen window asks for 60 Hz by itself and a smaller window
   keeps the display's full refresh. A launch setting forces either.
-- Assumption: the owner's "120 upscale for full screen" covers an output scale down to 67% of the panel's size
-  on each axis, since the measurement put to them pointed to about 75%. If no step from 67% up holds 120 Hz,
-  WP17's builder asks before promoting 50%. The owner can allow 50% or name another floor.
 - Assumption: the output scale is promoted only if it holds 120 Hz on the populated exit flythrough as well as
   on the bare valley route, so the showcase's own record does not find the value too large. The other choice
   measures the bare valley alone and leaves the populated scene to `SHOWCASE` WP8.
@@ -107,12 +104,12 @@ setting.
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.
-The order is part of this work package. Remove the 60 Hz rule and build D17.1, then try steps under whatever
-load the host has: those takes are witnesses. Keep one on each route at every step from 67% to 100%, because
-D17.5's record is the pair at the step promoted. Then end `BLOCKED` asking the lead for the full-refresh
-sitting with the other builders paused. In it, try the steps from 100% down, set the registry's value, make
-the four closing takes on that build, and capture D17.3's cue windows. The ledger and the evidence page come
-last.
+Resume from the [second sitting's handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
+after `V1-FRAME-COST:WP4`. Integrate its measured candidate with WP17's frame-rate change, verify D17.1 and
+retain fresh D17.5 under-load witnesses on both routes at each eligible step. Keep both earlier sittings intact.
+Use a new directory for the full-refresh sitting. Record the revision and binary hash for each selection and
+closing take. Apply the design's largest-step rule and 67% floor, then capture D17.3's cue windows on the
+selected build and complete the ledger.
 
 [The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) has four takes at
 100% and the scripts that made them, which are a place to start and no part of the proof. Its exit take

@@ -1,0 +1,1 @@
+- 2026-11-29 Planned on the owner’s direction of 28 November after 67% failed on the integrated build. The first full-frame account sets the order of implementation. The closing comparison is the dependency for APPLE-PRESENTATION WP17. [Matched-tick investigation](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/forward-cost-follow-up.md)

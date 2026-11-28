@@ -8,7 +8,7 @@
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12 and SHOWCASE WP7 for its WP17 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 |
@@ -41,9 +41,10 @@
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 joins track 1 immediately before the new full-refresh sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -121,6 +122,7 @@ is the game and starts when the exit is reached. The exit has no dependency on t
 | `CONTENT-LOOP` | G5 | Cooked products, the manifest, runtime mapping and GPU residency of cooked meshes, textures and volumes; leases of resident products to other modules; the geometry of cooked mesh rows | [Design](CONTENT-LOOP/DESIGN.md) |
 | `CREATOR` | G6 | The typed controls model and its views, parameter files, the app runner, sky kit and starter, the creator docs, the profile window and profiler rows. The sky kit, the starter and the creator docs pass to `GAME-SDK` at its WP10 ([track 7](#track-7-the-game-sdk)) | [Design](CREATOR/DESIGN.md) |
 | `SHOWCASE` | G7 | The valley's source in `examples/v1-game/assets/showcase` and the six stop presets, by [ruling](#ruling-on-the-valley-fix); the exit scene in `examples/v1-game` (its content, layout and generator, prop sources and mover rule), the routes, the exit configuration, the launcher `scripts/run_v1_showcase.py`, the V1 exit record | [Design](SHOWCASE/DESIGN.md) |
+| `V1-FRAME-COST` | track 1 | The integrated V1 cost account and ranked trials under the [build ownership ruling](#v1-frame-cost) | [Design](V1-FRAME-COST/DESIGN.md) |
 | `EFFECT-GRAPH` | track 2 | Graph resource kinds and cadence that simulated effects need; how an engine module declares its own passes; the list of contributions a scene holds; the tick stage, in which a pass answers the game every tick outside the frame | [Design](EFFECT-GRAPH/DESIGN.md) |
 | `SEA` | track 2 | The wave model and its f64 oracle (`thrum-sea-model`); the wave field on the GPU: long-wave phases, spectral cascades and the field cache, evaluated each frame (`thrum-sea`). After its last work package both crates are `WATERS`' to extend | [Design](SEA/DESIGN.md); [Module brief](SEA/BRIEF.md) |
 | `WATERS` | track 2 | The water map and its one sampling function, gains, the shore transform and the breaker section, the f64 surface model, the interaction, foam and caustic references and the light factor at a camera (`thrum-water-model`); the map on the GPU, the surface from both sides and its frame contract, optics and the gather, the mirror lookup, the view from under water, the caustic field and its Sun-path factor, shafts, interaction waves, foam stocks, the body-query ring (`thrum-water`); the water example scene (`examples/water`) | [Design](WATERS/DESIGN.md) |
@@ -140,7 +142,7 @@ above as `PLATFORM-RUNTIME-WEB` when work on it is next planned.
 
 | Exit clause | Closed by |
 |---|---|
-| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3; `APPLE-PRESENTATION` WP17 for the display's full 120 Hz at full screen, at the output scale it promotes, with its WP18 and `ATMOSPHERE` WP12 before it |
+| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3; `APPLE-PRESENTATION` WP17 for the display's full 120 Hz at full screen, at the output scale it promotes, after the integrated comparison in `V1-FRAME-COST` WP4 |
 | Physical sky, Sun and aerial perspective with time controls | `ATMOSPHERE` WP6 |
 | Cooked meshes and textures; hot reload | `CONTENT-LOOP` WP3; `CREATOR` |
 | Live camera, lights and cascaded shadows | G3a, closed before the loop; shadow quality on the route in `ATMOSPHERE` WP6; the far ground under the exit scene's balloons in `ATMOSPHERE` WP10 |
@@ -202,7 +204,8 @@ reasoning behind those entries. The project settings allow one Codex builder, so
    Done, beside the work of step 6. `APPLE-TILE` WP12 and `APPLE-PRESENTATION` WP11 (paired proof) come next, then
    `SHOWCASE` WP7. `APPLE-PRESENTATION` WP18 (the output scale) and `ATMOSPHERE` WP12 (the chart cadence) follow
    WP11 and are built side by side. `APPLE-PRESENTATION` WP17 (the display's full 120 Hz at full screen)
-   follows both and `SHOWCASE` WP7. `SHOWCASE` WP8 comes last, after WP17.
+   waits for both and `SHOWCASE` WP7. Next on this path is `V1-FRAME-COST`, from the shipped-frame account
+   through its integrated WP4 comparison. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
 8. **Track 2.** `SEA`, `WATERS` and `CLOUDS` each start with a CPU work package that needs nothing from the renderer:
    `SEA` WP1 (the wave model), `WATERS` WP1 (where water lies, after `SEA:WP1`) and `CLOUDS` WP1 (the weather). `SEA`
    WP2 (the wave field on the GPU, on `EFFECT-GRAPH:WP2`) and `CLOUDS` WP2 (shade with no cloud drawn, on
@@ -1676,6 +1679,29 @@ WP17 then promotes the largest scale that holds on the valley route and the exit
 with the other builders paused, and removes the 60 Hz rule. `SHOWCASE` WP8.6 and WP8.14 record the output scale
 and the drawable extent it gives. [The rulings](#seam-ruling-for-the-output-scale) say what each builder
 changes in another module's files.
+
+### V1 frame cost
+
+On 28 November, after 67% failed the second full-refresh sitting, the owner directed “Optimise, keep 67%”
+and asked for general optimization of the shipped frame. `V1-FRAME-COST` (row 40) joins the V1 path here.
+The wider performance phase in the vision stays after the exit. This commission ends at the handoff for WP17.
+[Design and measured workload](V1-FRAME-COST/DESIGN.md) · [work packages](V1-FRAME-COST/PLAN.md)
+
+**Build ownership.** Following the [cross-module precedent](#why-new-modules), one builder owns the whole-frame
+account, the order of trials and the integrated comparison. An individual renderer or presentation module cannot
+rank savings across both hosts and the complete frame. The builder may implement the measured change at the
+owning seam below. The module adds no runtime subsystem.
+
+| Measured work | Where the change belongs |
+|---|---|
+| Graph, pass merging, attachments or feature execution | `APPLE-TILE` for recipes, graph execution and native boundary, `EFFECT-GRAPH` for contribution scheduling, the feature owner for its actual work |
+| Shader, effect extent, update rate or reconstruction | The forward renderer and feature producer, including `ATMOSPHERE` for Sun and charts. `APPLE-PRESENTATION` owns governor selection, reconstruction and output. |
+| Visibility, mesh submission or frame preparation | `CULLING` for visibility, `COOKED-DRAW` and `CONTENT-LOOP` for the cooked draw and residency, the frame runtime and native or browser shell for CPU preparation and submission |
+| Measurement and acceptance | Extend the existing timing producers and showcase launcher. `SHOWCASE` owns its authored routes and exit rows. `APPLE-PRESENTATION` WP17 alone chooses the registry scale and judges present calls in the new sitting. |
+
+The builder lands scoped internal changes in those owners' files. An active edit to the same seam is integrated
+in sequence. Shared contract and baseline changes follow their existing rulings. WP17 depends on
+`V1-FRAME-COST:WP4` and `SHOWCASE` WP8 inherits that wait through WP17.
 
 ### CULLING (G3c)
 
@@ -3979,3 +4005,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
   refresh of its two thresholded baselines; taking `APPLE-PRESENTATION` WP17's sitting on a frame that holds
   WP14's cost; and whether the starter scene and the SDK's 3D scenes ask for occlusion by default, which is
   `CREATOR`'s and `GAME-SDK`'s to plan.
+- 2026-11-29 Row 40 adds the [shipped V1 frame cost pass](#v1-frame-cost) ahead of the new WP17 sitting, following the owner's direction of 28 November.

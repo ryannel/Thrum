@@ -832,3 +832,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   those tests existed. The fix is `GATE-TIME` WP16, which runs each feature test in a process of its own. No
   file of this module changes.
   [The runs](../../../.orchestrate/evidence/GATE-TIME/WP16-plan/README.md)
+
+- 2026-11-29 The owner confirmed the 67% floor after the second sitting. WP17's next sitting uses the integrated candidate from `V1-FRAME-COST:WP4`. [Failed sitting and handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)

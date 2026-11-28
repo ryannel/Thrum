@@ -1,0 +1,206 @@
+{
+  "module": "V1-FRAME-COST",
+  "work_packages": [
+    {
+      "id": "WP1",
+      "name": "The cost of both routes is accounted for on all three V1 rows at the 67% workload",
+      "status": "not_started",
+      "quality_bar": "The shipped V1 frame as launched on each recipe, measured at the WP17 failure's pixel workload. Use the failed sitting's per-pass and interval accounts and WP13.8's paired device measurements as the standard for traceability.",
+      "items": [
+        {
+          "id": "WP1.1",
+          "statement": "The baseline covers the complete valley and exit on Mac Apple tile and Mac Portable in one host session with the Chrome rows. Each run resolves the forced 67% output and the design's row settings. Each has a repeated control, runtime identity, tick bounds and root, a CPU and GPU account through present, and every executed pass's count and p50/p95. The feature account identifies shared work and its measured delta or bounded residual. The verification detects a missing row, an unlike workload and a missing executed pass. Record: four Mac route/recipe rows and their controls.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost baseline",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.2",
+          "statement": "The hardware WebGPU baseline covers both complete routes and repeated controls in the Mac rows' session at the same output dimensions. The account identifies the loaded Wasm, canvas and actual drawn extents, tier, GPU timestamp precision, CPU stages, callback intervals and the per-pass and per-feature costs defined in the design. Record: the two Chrome Portable rows and their controls.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost baseline",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP1.3",
+          "statement": "An ordered list maps the six rows' costs to one-session changes in the owning modules. It covers pass merging, redundant work, effect resolution and cadence, culling, shader cost and CPU submission. Each entry has a measured upper bound or cost range, effort, risk, affected consumers and a decisive comparison, or a recorded reason to set it aside.",
+          "ask": "Trace the first two ranked opportunities, or all if fewer, back to the recorded passes, CPU stages and feature diagnostics. Does their expected return account for execution frequency, overlap, run spread and work moved to a consumer? Could a builder determine the one change to try, its code owner and the feature proof it must preserve? Does the common-tick forward increase enter as a hypothesis with a control?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "APPLE-PRESENTATION:WP18",
+        "ATMOSPHERE:WP12",
+        "SHOWCASE:WP7"
+      ]
+    },
+    {
+      "id": "WP2",
+      "name": "The largest affordable saving is tried in the module that owns the work",
+      "status": "not_started",
+      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "The paired record for WP1's first ranked opportunity identifies the parent, candidate, changed owner and expected work removed. For each affected row on Mac Apple tile and Mac Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost first",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "The paired record for WP1's first ranked opportunity identifies the parent, candidate, changed owner and expected work removed. For each affected row on Chrome Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost first",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "The production path contains the selected improvement if the comparison supports it and the owner’s guards and look pass. The decision and the next ranked opportunity are recorded.",
+          "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "The approved feature appearance and motion survive the selected change on the affected Mac recipes, at the workload that earned its saving.",
+          "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP2.5",
+          "statement": "The approved feature appearance and motion survive the selected change on Chrome WebGPU, at the workload that earned its saving.",
+          "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP3",
+      "name": "The next saving is tried against the frame with the first result integrated",
+      "status": "not_started",
+      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, changed owner and expected work removed. For each affected row on Mac Apple tile and Mac Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost second",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, changed owner and expected work removed. For each affected row on Chrome Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost second",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The production path contains the selected improvement if the comparison supports it and the owner’s guards and look pass. The decision and the next ranked opportunity are recorded.",
+          "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "The approved feature appearance and motion survive the selected change on the affected Mac recipes, at the workload that earned its saving.",
+          "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "The approved feature appearance and motion survive the selected change on Chrome WebGPU, at the workload that earned its saving.",
+          "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "WP17 receives the integrated frame and its measured cost on both routes",
+      "status": "not_started",
+      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Apple tile and Portable on Mac in the six-row comparison, in alternating order under matched host conditions. The record gives all passes and feature groups before/after, counts, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Apple tile rows include misses and the remaining gap to 8.33 ms. Record: integrated comparison with release, shader and content identities.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives all passes and feature groups before/after, counts, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "The integrated release preserves the approved look on both authored routes for Apple tile and Portable on the Mac.",
+          "inspect": "Watch both routes in T2 realtime on each Mac recipe beside the matched shipping reference. 1. Does the whole scene hold the approved look in motion at 1x? 2. Do the Sun and its shadows stay attached and stable, and the sky, silhouettes, stars and moving props retain their detail? 3. Do the affected features pass their owners' named cues through their worst recorded cost window and through transitions? Identify the windows and use matched fixed frames for detail.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "The integrated Portable release preserves the approved look on both routes in the hardware WebGPU browser.",
+          "inspect": "Watch both routes in T2 realtime in Chrome against its own shipping reference. 1. At 1x does each still read as the approved showcase? 2. Do visible props, moving shadow edges, depth silhouettes and reconstructed fine detail hold through camera motion? 3. Do the features changed by the pass retain the cues in their owners' reviews on the integrated Wasm? Identify the sequence and matched frames.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "WP17 has a reproducible integrated candidate, its six-row cost account, all trial decisions and the remaining headroom or deficit for each Apple tile route. One-session opportunities still supported by that account have been tried. The record identifies what would reopen the others.",
+          "ask": "Can WP17 rebuild the identified source with the selected changes and run the same cooked routes? Trace the final per-pass deltas to the retained trials and explain interactions or lost gains. Does the handoff distinguish compared cost from WP17's outstanding full-refresh proof? Check the disposition of the ranked opportunities and that temporary tracked profiling controls and intermediate record-only inputs were retired with reproducible evidence retained.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    }
+  ]
+}

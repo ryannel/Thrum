@@ -1231,7 +1231,11 @@ Added 26 November 2026 as the work package that owes the full refresh, and rewri
 [the owner's decision above](#the-output-scale-wp18). WP17 reaches the display's full refresh at full screen:
 it promotes an output scale by measurement and removes the 60 Hz rule.
 
-**What it needs first.** [The output scale](#the-output-scale-wp18), which WP18 builds, and `ATMOSPHERE` WP12,
+**Dependency for the new sitting (28 November).** The owner directed “Optimise, keep 67%”.
+After `V1-FRAME-COST:WP4`, the sitting uses a release build containing the integrated candidate identified in
+[its handoff](../V1-FRAME-COST/DESIGN.md#integrated-handoff). Keep the earlier sittings as separate records.
+
+**Original prerequisites.** [The output scale](#the-output-scale-wp18), which WP18 builds, and `ATMOSPHERE` WP12,
 which spreads the rebuild of the sky's charts over several frames under the governor
 ([its design](../ATMOSPHERE/DESIGN.md#the-chart-cadence-wp12)). On the measured route those charts were rebuilt
 on nearly every frame, at about 1.3 ms, the largest cut that asks nothing of the picture. The planner's fit,
@@ -1279,9 +1283,8 @@ So the takes that decide are made in one sitting with the other builders paused,
 - **Every take of the sitting is kept** and listed with its route, its step, whether a setting forced it, the
   host's load, the governor's trace and each missed interval's cause, so two that hold are not two chosen from
   many without that being seen.
-- **If no step from 67% up holds**, the builder ends `NEEDS_CONTEXT` with the record. The owner chose from a
-  measurement that pointed to about 75%, and a picture reconstructed at half the panel's size on each axis was
-  not what was put to them. The lead takes it to the owner, and WP17 stays open until they answer.
+- **67% is the minimum eligible output scale.** If all eligible steps miss for a frame-side cause, keep WP17
+  open. Return both routes' receipts and the residual frame cost to the lead for further optimization.
 
 What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. When a frame
 reached the panel is `SHOWCASE` WP8.6's to witness, from OS-reported presented intervals.
@@ -1314,12 +1317,12 @@ page asks for it and says how to see the chosen step beside 100% with the launch
 each pass's GPU time, the timed span against 8.33 ms, the governor's render scale and tier, and the host's
 load. It sets no budget. A timing is taken while other builders work
 ([the settings](../../../ORCHESTRATE.md#targets)), and from the sitting until WP17 is Ready for Review they
-are paused, so the record is made before the sitting, from the witness takes. For each step the sitting may
+are paused, so the record is made before the sitting, from witness takes on the integrated WP4 candidate
+with WP17's rate change. For each step the sitting may
 promote, 67% to 100%, the builder keeps one take on each route made while builders worked, with its pass
 table. D17.5's record is the kept pair at the step the sitting then promotes. Its check reads those takes and
 makes none, so it gives the same answer whenever it runs, the sitting included. The launch setting forced the
-step in those takes, since the registry still held 100%, and the record says so. If the owner allows 50%, the
-pair at 50% is taken when building resumes.
+step in those takes, since the registry still held 100%, and the record says so.
 
 **The V1 exit.** The exit is reached through its milestones, and this one is reached at WP17, so the exit rests
 on WP17 as it rests on WP11. `SHOWCASE` judges the exit's motion at the same bar, "smooth at the display's full
@@ -1327,7 +1330,7 @@ refresh" on the built-in panel ([its cue S5](../SHOWCASE/DESIGN.md#cues)), on th
 output extent the game resolves. `SHOWCASE` WP7 needs only WP11. `SHOWCASE` WP8 depends on
 `APPLE-PRESENTATION:WP17`, and its item WP8.12 names WP17 in its statement and its check, so an open WP17 keeps
 the exit open ([`SHOWCASE`'s design](../SHOWCASE/DESIGN.md#the-exit-record)). WP17 in turn waits for WP18 and
-for `ATMOSPHERE` WP12, so both are on the road to the exit.
+for `ATMOSPHERE` WP12, `SHOWCASE` WP7 and `V1-FRAME-COST` WP4.
 
 ### What closes G4, and what the owner observes (WP11)
 
@@ -1633,11 +1636,11 @@ Moved from the module plan on 11 November 2026, when the plans took the orchestr
 | WP12 local archive | WP10 (the pinned backend) | none |
 | WP11 paired proof | WP1–WP10 and WP12, G3t WP12 | none |
 | WP18 output scale | WP11 | `ATMOSPHERE` WP12 (its own files, and the knob registry) |
-| WP17 full refresh at full screen | WP18, `ATMOSPHERE` WP12, `SHOWCASE` WP7 | none: its closing takes are a sitting with the other builders paused |
+| WP17 full refresh at full screen | WP18, `ATMOSPHERE` WP12, `SHOWCASE` WP7, `V1-FRAME-COST` WP4 | none: its closing takes are a sitting with the other builders paused |
 
 The loop runs this module's work packages one at a time in [plan order](PLAN.md). The done-when file records
 the outside waits: WP8 on `APPLE-TILE:WP11` and `APPLE-TILE:WP13`, WP11 on `APPLE-TILE:WP12`, and WP17 on
-`ATMOSPHERE:WP12` and `SHOWCASE:WP7`.
+`ATMOSPHERE:WP12`, `SHOWCASE:WP7` and `V1-FRAME-COST:WP4`.
 
 **Handoffs from G3t**, with their contracts in [G3t's plan](../APPLE-TILE/DESIGN.md#sequence-and-dependencies):
 - *G3t M0 → all checks.*
