@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use thrum_render::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use thrum_water_model::{
-    FallSamples, FallSegment, Map, PathPoint, Plunge, PlungeProfile, SheetProfile,
+    Below, FallSamples, FallSegment, Map, PathPoint, Plunge, PlungeProfile, SheetProfile,
 };
 
 mod plunge;
@@ -41,13 +41,32 @@ pub(super) struct Falls {
     pub records: Arc<[(usize, FallSamples)]>,
     pub profile: FallsProfile,
     pub quality: QualitySettings,
+    pub receiver_mask: u32,
 }
 
 impl Falls {
-    pub(super) fn new(records: Vec<(usize, FallSamples)>, profile: FallsProfile) -> Self {
+    pub(super) fn new(
+        records: Vec<(usize, FallSamples)>,
+        profile: FallsProfile,
+        map: &Map,
+    ) -> Self {
+        let mut receiver_mask = 0;
+        for (_, samples) in &records {
+            for fall in samples.gauges().iter().flat_map(|&gauge| samples.at(gauge)) {
+                for segment in &fall.segments {
+                    let (Below::Body(name) | Below::Reach(name)) = &segment.below;
+                    if let Some(body) = (0..crate::map_gpu::BODY_LIMIT)
+                        .find(|&body| map.body(body).is_some_and(|row| row.name == *name))
+                    {
+                        receiver_mask |= 1 << body;
+                    }
+                }
+            }
+        }
         Self {
             records: records.into(),
             profile,
+            receiver_mask,
             quality: QualitySettings::new(vec![QualityKnob {
                 name: SPACING.into(),
                 effect: "Spacing along the waterfall sheet, millimetres",

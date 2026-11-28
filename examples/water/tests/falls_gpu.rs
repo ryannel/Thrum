@@ -36,7 +36,8 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
     let names = graph.pass_names().map(str::to_owned).collect::<Vec<_>>();
     let index = |name: &str| names.iter().position(|candidate| candidate.ends_with(name)).unwrap_or_else(|| panic!("{name} absent: {names:?}"));
     assert!(index("waterfall sheet") < index("water gather"));
-    assert!(index("water surface") < index("waterfall translucency"));
+    assert!(index("waterfall sheet") < index("waterfall translucency"));
+    assert!(index("waterfall translucency") < index("water gather"));
 
     let pixels = fixture.witness();
     let moving = pixels.iter().filter(|[reactive, depth, _, y]| {

@@ -221,20 +221,15 @@ impl Prepared {
 
     pub(super) fn shaft_index(&self) -> Option<usize> {
         self.shafts.as_ref().map(|_| {
-            usize::from(self.sheet.is_some())
+            self.gather_index()
                 + usize::from(self.gather.is_some())
                 + usize::from(self.lens_cut.is_some())
                 + usize::from(self.film.is_some())
         })
     }
 
-    pub(super) fn fall_translucency_index(&self) -> Option<usize> {
-        self.sheet.as_ref().map(|_| {
-            2 + usize::from(self.gather.is_some())
-                + usize::from(self.lens_cut.is_some())
-                + usize::from(self.film.is_some())
-                + usize::from(self.shafts.is_some())
-        })
+    pub(super) fn gather_index(&self) -> usize {
+        2 * usize::from(self.sheet.is_some())
     }
 
     pub(super) fn graph(&self) -> EffectGraph {
@@ -248,9 +243,9 @@ impl Prepared {
         }
         let surface_gather = self.gather.as_ref().is_some_and(|gather| gather.surface);
         let mut surface = declaration(surface_gather);
-        let sheet = usize::from(self.sheet.is_some());
+        let gather_index = self.gather_index();
         if surface_gather {
-            surface.images = optics::sampled(sheet);
+            surface.images = optics::sampled(gather_index);
         }
         surface.accesses = self.ambient.filtered_accesses();
         surface.accesses.extend(wake.clone());
@@ -273,22 +268,21 @@ impl Prepared {
             .as_ref()
             .zip(caustic_reads.as_ref())
             .and_then(|(caustics, reads)| caustics.declare(&mut graph, reads));
-        let sheet_translucency = self.sheet.as_ref().map(|_| {
-            let mut sheet = falls::declaration(false, false);
+        if self.sheet.is_some() {
+            let mut sheet = falls::declaration(false);
             sheet.accesses.extend(wake);
             sheet.accesses.extend(foam_read);
-            let mut translucent = falls::declaration(true, self.gather.is_some());
+            let mut translucent = falls::declaration(true);
             translucent.accesses.clone_from(&sheet.accesses);
-            graph.after_opaque.push(sheet);
-            translucent
-        });
+            graph.after_opaque.extend([sheet, translucent]);
+        }
         if self.gather.is_some() {
             graph.after_opaque.push(optics::declaration());
         }
         if self.film.is_some() {
             let mut film = film_declaration(self.standing_film);
             if self.standing_film {
-                film.images = optics::sampled(sheet);
+                film.images = optics::sampled(gather_index);
             }
             film.accesses.clone_from(&surface.accesses);
             graph.after_opaque.push(film);
@@ -328,17 +322,14 @@ impl Prepared {
             // Its roster index follows the gather, before either water draw.
             graph
                 .after_opaque
-                .insert(sheet + usize::from(self.gather.is_some()), pass);
+                .insert(gather_index + usize::from(self.gather.is_some()), pass);
             surface.accesses.push(read);
         }
         if let Some((shafts, field)) = self.shafts.as_ref().zip(caustic_field) {
-            let read = shafts.declare(&mut graph, field, &surface.accesses, sheet);
+            let read = shafts.declare(&mut graph, field, &surface.accesses, gather_index);
             surface.accesses.push(read);
         }
         graph.after_opaque.push(surface);
-        // The gather reads the solid sheet. Thin water blends over the
-        // receiving surface, with its depth available for occlusion.
-        graph.after_opaque.extend(sheet_translucency);
         graph
     }
 }
@@ -562,7 +553,6 @@ pub(super) fn new(
                 config,
                 interaction.as_ref(),
                 foam.as_ref(),
-                gather.as_ref(),
             )
         })
         .transpose()?;
@@ -1221,8 +1211,21 @@ fn shader_source(
             },
         ),
         if let Some(foam) = foam {
+            let lace = if flow {
+                let river_lace = include_str!("foam/river_lace.wgsl");
+                falls.map_or_else(|| river_lace.to_owned(), |falls| {
+                    // Carry one foam pattern across the join from the
+                    // river into the body receiving the plunge.
+                    river_lace.replacen("if map.flow_layers[row.body].x != 0u {", &format!(
+                        "if map.flow_layers[row.body].x != 0u || (({}u >> row.body) & 1u) != 0u {{",
+                        falls.receiver_mask
+                    ), 1)
+                })
+            } else {
+                include_str!("foam/lace.wgsl").into()
+            };
             foam.sample_source() + concat!(include_str!("foam/appearance_bindings.wgsl"), include_str!("foam/noise.wgsl"), include_str!("foam/appearance.wgsl"))
-                + if flow { include_str!("foam/river_lace.wgsl") } else { include_str!("foam/lace.wgsl") }
+                + &lace
                 + include_str!("foam/film.wgsl")
                 + if flow { include_str!("foam/river_appearance.wgsl") } else { "" }
         } else {

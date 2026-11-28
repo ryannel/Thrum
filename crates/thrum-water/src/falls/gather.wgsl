@@ -26,7 +26,7 @@ fn gather_falls(@builtin(global_invocation_id) id: vec3<u32>) {
             distance = path;
         }
     }
-    // The waterfall solid draw left its coverage in the opaque alpha.
+    // The waterfall composite left its coverage in the opaque alpha.
     let fall = select(0.0, 1.0 - textureLoad(opaque_colour, address, 0).a, distance > 0.0);
     textureStore(captured_radiance, address, vec4(min(radiance, vec3(65504.0)), fall));
     textureStore(captured_distance, address, vec4(distance, 0.0, 0.0, 0.0));

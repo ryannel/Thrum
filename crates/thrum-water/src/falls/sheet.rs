@@ -57,7 +57,7 @@ pub(crate) struct Sheet {
     next_levels: Vec<u64>,
 }
 
-pub(crate) fn declaration(translucent: bool, gather: bool) -> AfterOpaquePass {
+pub(crate) fn declaration(translucent: bool) -> AfterOpaquePass {
     AfterOpaquePass {
         name: if translucent { TRANSLUCENCY } else { PASS }.into(),
         kind: AfterOpaqueKind::Render,
@@ -66,11 +66,7 @@ pub(crate) fn declaration(translucent: bool, gather: bool) -> AfterOpaquePass {
         depth: translucent,
         write_depth: !translucent,
         refraction: false,
-        images: if translucent && gather {
-            crate::optics::sampled(1)
-        } else {
-            AfterOpaqueImages::None
-        },
+        images: AfterOpaqueImages::None,
     }
 }
 
@@ -82,7 +78,6 @@ impl Sheet {
         falls: &Falls,
         interaction: Option<&Interaction>,
         foam: Option<&Foam>,
-        gather: Option<&crate::optics::Gather>,
     ) -> Result<Self, String> {
         let device = surface.device;
         let capacity = falls
@@ -108,7 +103,7 @@ impl Sheet {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let drawing = declaration(false, false).input_layout(device);
+        let drawing = declaration(false).input_layout(device);
         let mut layout_entries = vec![binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)];
         let mut group_entries = vec![wgpu::BindGroupEntry {
             binding: 0,
@@ -124,10 +119,6 @@ impl Sheet {
                 entry
             }));
             group_entries.extend(stocks.sample_entries());
-        }
-        if let Some(gather) = gather {
-            layout_entries.push(crate::optics::uniform(wgpu::ShaderStages::FRAGMENT));
-            group_entries.push(crate::optics::entry(gather.buffer()));
         }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(PASS),
@@ -177,23 +168,10 @@ impl Sheet {
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             })
         };
-        let shader = make_shader(
-            source.clone()
-                + include_str!("crest_environment.wgsl")
-                + include_str!("unclipped.wgsl"),
-        );
-        let translucent_drawing = declaration(true, gather.is_some()).input_layout(device);
+        let shader = make_shader(source.clone() + include_str!("unclipped.wgsl"));
+        let translucent_drawing = declaration(true).input_layout(device);
         let translucent_layout = make_layout(&translucent_drawing);
-        let transmission = if gather.is_some() {
-            concat!(
-                include_str!("../optics/regions.wgsl"),
-                include_str!("crest_refraction.wgsl")
-            )
-        } else {
-            include_str!("crest_environment.wgsl")
-        };
-        let translucent_shader =
-            make_shader(source + transmission + include_str!("receiving_depth.wgsl"));
+        let translucent_shader = make_shader(source + include_str!("receiving_depth.wgsl"));
         let targets = surface.color_formats.map(|format| {
             Some(wgpu::ColorTargetState {
                 format,
@@ -213,17 +191,18 @@ impl Sheet {
                 (&translucent_layout, &translucent_shader)
             };
             let mut targets = targets.clone();
-            // RGB carries the usual composited scene. The gather reads the
-            // remaining opaque alpha as the waterfall's source confidence.
+            // One colour composite for the whole strand, including its
+            // depth-writing core. The gather reads alpha as source confidence.
+            if depth {
+                for target in targets.iter_mut().flatten() {
+                    target.write_mask = wgpu::ColorWrites::empty();
+                }
+            }
             targets[0].as_mut().expect("colour").blend = Some(wgpu::BlendState {
                 color: wgpu::BlendState::ALPHA_BLENDING.color,
                 alpha: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::Zero,
-                    dst_factor: if depth {
-                        wgpu::BlendFactor::OneMinusSrcAlpha
-                    } else {
-                        wgpu::BlendFactor::One
-                    },
+                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
                     operation: wgpu::BlendOperation::Add,
                 },
             });
@@ -644,8 +623,21 @@ fn crest_roll(
                 let opening = opening * opening * (3.0 - 2.0 * opening);
                 vertex.edge_receiver[2] = -(0.14 + 0.80 * opening);
             }
-            let mut lifted =
-                Vec3::from_slice(&vertex.world_time) + trickle_roll(vertex, fraction as f32);
+            let root = vertex.edge_receiver[2].abs();
+            let roll = trickle_roll(vertex, fraction as f32);
+            let roll = if trickle {
+                // The thin film stays against the rock between the outlets.
+                // Give each running tongue room to turn into its own strand.
+                let spread = root * root;
+                roll * Vec3::new(
+                    0.38 + 0.72 * spread,
+                    0.42 + 0.78 * spread,
+                    0.38 + 0.72 * spread,
+                )
+            } else {
+                roll
+            };
+            let mut lifted = Vec3::from_slice(&vertex.world_time) + roll;
             // This part of a trickle is still a film on the brink.
             // Follow the rendered bed where the stored path crosses it.
             if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)]) {

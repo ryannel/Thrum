@@ -432,7 +432,7 @@ impl Water {
         for (_, samples) in &records {
             map.validate_falls(samples).map_err(WaterError::FallMap)?;
         }
-        self.falls = Some(falls::Falls::new(records, profile));
+        self.falls = Some(falls::Falls::new(records, profile, &map));
         Ok(())
     }
 
@@ -1195,16 +1195,17 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
-            let index = if let Some(sheet) = &p.sheet {
-                let translucent = p.fall_translucency_index() == Some(index);
-                if index == 0 || translucent {
-                    sheet.draw(pass, frame, &p.environment, translucent);
-                    return;
-                }
-                index - 1
-            } else {
-                index
-            };
+            let gather_index = p.gather_index();
+            if index < gather_index {
+                p.sheet.as_ref().expect("waterfall pass").draw(
+                    pass,
+                    frame,
+                    &p.environment,
+                    index == 1,
+                );
+                return;
+            }
+            let index = index - gather_index;
             let film = p.film.as_ref().filter(|_| {
                 index == usize::from(p.gather.is_some()) + usize::from(p.lens_cut.is_some())
             });
@@ -1271,7 +1272,7 @@ impl SceneContribution for Water {
     }
     fn after_opaque_runs(&self, index: usize, _: &ContributionFrame) -> bool {
         self.prepared.as_ref().is_some_and(|p| {
-            if index == usize::from(p.sheet.is_some()) {
+            if index == p.gather_index() {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
             } else if p.shaft_index() == Some(index) {
                 p.gather.as_ref().is_some_and(|gather| gather.under)
@@ -1290,7 +1291,7 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
-            if index == usize::from(p.sheet.is_some()) {
+            if index == p.gather_index() {
                 if let Some(gather) = &p.gather {
                     gather.encode(
                         pass,

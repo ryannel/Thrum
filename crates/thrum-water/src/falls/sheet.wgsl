@@ -1,7 +1,7 @@
 @group(3) @binding(0) var<uniform> sheet_clock: vec4<f32>;
 
 struct SheetVertex {
-    @builtin(position) clip: vec4<f32>,
+    @builtin(position) @invariant clip: vec4<f32>,
     @location(0) world_time: vec4<f32>,
     @location(1) velocity_along: vec4<f32>,
     @location(2) discharge: vec4<f32>,
@@ -262,12 +262,11 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let reflected = mix(reflection, vec3(dot(reflection, vec3(0.2126, 0.7152, 0.0722))), 0.43);
     let glass = mix(diffuse * 0.19, reflected, 0.38 + 0.31 * grazing)
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
-    let trickle_glass = mix(diffuse * 0.25, reflected, 0.30 + 0.55 * grazing)
-        + 0.55 * roll * crest_curve * diffuse;
+    let root = smoothstep(0.16, 0.87, outlet);
+    let trickle_glass = mix(diffuse * 0.25, reflected, 0.18 + 0.48 * grazing)
+        + (0.16 + 1.14 * root) * roll * crest_curve * diffuse;
     var clear = select(glass, trickle_glass, trickle);
     if trickle && near > 0.0 {
-        let background = crest_transmission(input.world_time.xyz, look, up, outlet);
-        clear = mix(clear, background.rgb, background.a * near * (0.76 - 0.42 * grazing));
         let sun = environment_sun_direction();
         let glint = pow(max(dot(reflect(-sun, up), look), 0.0), 36.0);
         let direct = sun_irradiance(input.world_time.xyz) * fall_cloud(input.world_time.xyz);
@@ -283,8 +282,8 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
     let coat = 0.040 + 0.055 * grazing
         + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * opening_weight);
-    let trickle_coat = (0.046 + 0.13 * grazing + 0.49 * roll * crest_curve)
-        * (0.39 + 0.61 * outlet);
+    let trickle_coat = (0.027 + 0.09 * grazing) * (0.28 + 0.72 * root)
+        + 0.62 * roll * crest_curve * root;
     let from_bank = smoothstep(0.02, 0.45, dot(look, flow));
     let grounding = select(0.006, mix(0.055, 0.012, from_bank), trickle);
     let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near)
@@ -346,8 +345,6 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let geometric = select(-geometry_normal, geometry_normal, dot(geometry_normal, normal) > 0.0);
     let fraction = input.across_fraction.w;
     let feather_width = select(0.018, 0.14, is_filament && fraction > 0.23);
-    let clearance = receiving_fade(input, feather_width);
-    if clearance <= 0.0 { discard; }
     let geometry_weight = 0.38 * smoothstep(0.34, 0.76, fraction);
     let sheet_normal = mix(normal, geometric, geometry_weight);
     let contour = normalize(select(sheet_normal, input.strand_normal, is_filament));
@@ -436,6 +433,12 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
         smoothstep(0.52, 0.89, projected_width) * centre_coverage * (1.0 - 0.63 * overlap),
         is_filament);
     let presence = strand_cover * boundary * passing_cover * root_coverage * projected_cover;
+    let writes_depth = presence > 0.5;
+    if solid && !writes_depth { discard; }
+    // The colour draw sees the depth written by its own covered core.
+    // It uses the same opacity on either side of the depth threshold.
+    let clearance = strand_clearance(input, feather_width, writes_depth);
+    if clearance <= 0.0 { discard; }
     if wet_cover < 0.015 {
         discard;
     }
@@ -458,10 +461,8 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let optical_chord = select(1.0, mix(0.29, 1.0, pow(max(0.0, filament_chord), 1.8)),
         is_filament);
     let opacity = glass_cover * passing_cover * optical_chord * clearance;
-    // Water coverage alone determines the depth cut. Optical opacity
-    // describes the light of the water that occupies that coverage.
-    let writes_depth = presence > 0.5;
-    if writes_depth != solid || opacity < 0.012 { discard; }
+    if opacity < 0.012 { discard; }
+    if solid { return FallOutput(vec4(0.0), vec2(0.0), 0.0); }
     let roughness = mix(0.12, mix(0.055, 0.39, white), below_tongue);
     let mirror = environment_reflection(reflect(-look, face), roughness, nv).radiance;
     let light = environment_sun_direction();

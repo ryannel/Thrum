@@ -11,3 +11,11 @@ fn receiving_fade(input: SheetVertex, width: f32) -> f32 {
     let clearance = length(hit.xyz / hit.w - point);
     return smoothstep(0.0, width, clearance);
 }
+
+fn strand_clearance(input: SheetVertex, width: f32, writes_depth: bool) -> f32 {
+    if writes_depth {
+        let depth = textureLoad(receiving_depth, vec2<i32>(input.clip.xy), 0);
+        return select(1.0, 0.0, depth > input.clip.z + 0.00000002);
+    }
+    return receiving_fade(input, width);
+}
