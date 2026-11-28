@@ -358,11 +358,24 @@ fn sun_cascades_gpu_thin_post_with_wide_arms_is_excluded() {
 
 #[test]
 fn sun_cascades_gpu_review_cactus_uses_width_in_every_drawing() {
-    use crate::synthetic::tests::support::sun_depth_differences;
+    use crate::capabilities::{DeviceCapabilities, DeviceProfile};
+    use crate::synthetic::FrameLighting;
+    use crate::synthetic::tests::support::{NO_FEATURES, drawn_instances, sun_depth_differences};
     use crate::visibility::CullMode;
-    let Some((device, queue)) = observer::device("review cactus Sun membership", None) else {
+    let Some(crate::test_device::Opened {
+        device, queue, gpu, ..
+    }) = crate::test_device::open(
+        "review cactus Sun membership",
+        None,
+        DeviceProfile::Portable,
+        &NO_FEATURES,
+    )
+    else {
         return;
     };
+    #[cfg(target_os = "macos")]
+    assert_eq!(gpu.adapter.get_info().backend, wgpu::Backend::Metal);
+    let capabilities = DeviceCapabilities::capture(&gpu.adapter, &device, 29);
     let mut scene = scene(1);
     scene.instances[0] = InstanceRecord::identity(0, 0);
     scene.meshes = Some(std::sync::Arc::new(SyntheticMeshes {
@@ -377,19 +390,31 @@ fn sun_cascades_gpu_review_cactus_uses_width_in_every_drawing() {
             direction_to_light: Vec3::Y.to_array(),
             irradiance: [1.0; 3],
         };
-        let prepared = pollster::block_on(PreparedSynthetic::prepare_with_light(
-            &device, &queue, 29, scene, light,
+        let prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
+            &capabilities,
+            &queue,
+            scene,
+            FrameLighting::Diagnostic(light),
+            1.0,
         ))
         .unwrap();
         let target = OffscreenTarget::new(&device, &prepared, 16, 16).unwrap();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         prepared.encode(&mut encoder, 29, &target, None).unwrap();
         queue.submit([encoder.finish()]);
-        target
+        let (cull, _) = prepared.caster_culling.as_ref().unwrap();
+        let counts = cull
+            .lists()
+            .take(SUN_CASCADE_COUNT as usize)
+            .map(|(_, arguments)| drawn_instances(&device, &queue, arguments))
+            .collect::<Vec<_>>();
+        (target, counts)
     };
-    let present = draw(&scene);
+    let (present, counts) = draw(&scene);
+    assert_eq!(counts, [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]);
     scene.instances[0].deactivate();
-    let absent = draw(&scene);
+    let (absent, empty) = draw(&scene);
+    assert_eq!(empty, [0; SUN_CASCADE_COUNT as usize]);
     for (drawing, changed) in sun_depth_differences(&device, &queue, &present, &absent)
         .into_iter()
         .enumerate()

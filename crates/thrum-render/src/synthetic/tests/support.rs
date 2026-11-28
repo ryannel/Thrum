@@ -9,6 +9,21 @@ pub(in crate::synthetic) const NO_FEATURES: DeviceRestriction = DeviceRestrictio
     remove_features: wgpu::Features::empty(),
 };
 
+/// Sum the instance counts from indexed indirect draw records.
+pub(in crate::synthetic) fn drawn_instances(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    args: &wgpu::Buffer,
+) -> u32 {
+    let bytes = thrum_test_support::readback::buffer(device, queue, args, ..);
+    bytes
+        .as_chunks::<20>()
+        .0
+        .iter()
+        .map(|record| u32::from_le_bytes(record[4..8].try_into().expect("count")))
+        .sum()
+}
+
 use crate::synthetic::{OffscreenTarget, shadow};
 
 const DEPTH_WGSL: &str = "

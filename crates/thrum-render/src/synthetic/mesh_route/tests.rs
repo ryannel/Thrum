@@ -131,13 +131,7 @@ impl Gpu {
 
     /// Instances over every bucket's indirect argument record.
     fn drawn(&self, args: &wgpu::Buffer) -> u32 {
-        let bytes = thrum_test_support::readback::buffer(&self.device, &self.queue, args, ..);
-        bytes
-            .as_chunks::<20>()
-            .0
-            .iter()
-            .map(|record| u32::from_le_bytes(record[4..8].try_into().expect("count")))
-            .sum()
+        crate::synthetic::tests::support::drawn_instances(&self.device, &self.queue, args)
     }
 
     /// Legacy and bucket-route Direct pixels for one scene, every slot the cube.

@@ -354,10 +354,10 @@ fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
     }
 }
 
-/// Execute the production width predicate on the CPU. Its WGSL IR supplies
-/// the operator and argument order, while the fitted views supply the inputs.
-fn width_rejection_operator() -> wgpu::naga::BinaryOperator {
-    use wgpu::naga::{Expression, Statement};
+/// Locate the production predicate's expression so Naga can evaluate it
+/// as a constant on the CPU with the width and the fitted threshold.
+fn width_rejection_expression() -> &'static str {
+    use wgpu::naga::Statement;
     let source = concat!(
         crate::shaders::wgsl!("records/instance.wgsl"),
         crate::shaders::wgsl!("records/shadow_view.wgsl"),
@@ -374,18 +374,26 @@ fn width_rejection_operator() -> wgpu::naga::BinaryOperator {
     else {
         panic!("the width predicate must return a comparison");
     };
-    let Expression::Binary { op, left, right } = test.expressions[*result] else {
-        panic!("the width predicate must compare its inputs");
+    &source[test.expressions.get_span(*result).to_range().unwrap()]
+}
+
+fn rejects_width(expression: &str, width: f32, minimum: f32) -> bool {
+    use wgpu::naga::{Expression, Literal};
+    let module = wgpu::naga::front::wgsl::parse_str(&format!(
+        "const width: f32 = {width:?}; const minimum: f32 = {minimum:?};
+         const rejected: bool = {expression};"
+    ))
+    .unwrap();
+    let (_, rejected) = module
+        .constants
+        .iter()
+        .find(|(_, value)| value.name.as_deref() == Some("rejected"))
+        .unwrap();
+    let Expression::Literal(Literal::Bool(rejected)) = module.global_expressions[rejected.init]
+    else {
+        panic!("the width predicate must evaluate to a boolean");
     };
-    assert!(matches!(
-        test.expressions[left],
-        Expression::FunctionArgument(0)
-    ));
-    assert!(matches!(
-        test.expressions[right],
-        Expression::FunctionArgument(1)
-    ));
-    op
+    rejected
 }
 
 pub(super) fn review_cactus() -> Geometry {
@@ -411,7 +419,6 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
     use crate::synthetic::mesh_arena::ArenaLimits;
     use crate::synthetic::mesh_route::{admit_meshes, grounded_caster_draws};
     use crate::synthetic::{SyntheticMeshChoice, SyntheticMeshes, SyntheticScene};
-    use wgpu::naga::BinaryOperator;
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 5000.0);
     let mut instance = InstanceRecord::identity(0, 0);
     instance.current = Mat4::from_scale_rotation_translation(
@@ -428,7 +435,7 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
         updates: None,
         slots: vec![SyntheticMeshChoice::Mesh(0), SyntheticMeshChoice::Cube],
     });
-    scene.meshes = Some(meshes.clone());
+    scene.meshes = Some(std::sync::Arc::clone(&meshes));
     scene.aloft_mesh_rows = vec![0];
     let (arena, selection) = admit_meshes(&scene, ArenaLimits::for_binding(1 << 20)).unwrap();
     let selection = selection.unwrap();
@@ -455,10 +462,7 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
     );
     assert!((width / texel - 0.6).abs() < 0.002, "cast width {width}");
     assert!(low.x > -1.0 && high.x < 1.0 && low.y > -1.0 && high.y < 1.0);
-    let reject = match width_rejection_operator() {
-        BinaryOperator::Less => |width: f32, minimum: f32| width < minimum,
-        operator => panic!("unexpected production width predicate {operator:?}"),
-    };
+    let expression = width_rejection_expression();
     let outlines = outline_count(fit.count, RECEIVER_REACH);
     let drawings: Vec<_> = drawing_layers(fit.count, outlines).collect();
     let keys: Vec<_> = selection
@@ -494,9 +498,12 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
         let layer = drawing as usize;
         let (cascade, _) = layer_sample(layer, MAPS);
         let [minimum, ..] = fit.caster_view(layer, MAPS).minimum_cast_width;
-        assert!(!reject(minimum, minimum), "the threshold is inclusive");
+        assert!(
+            !rejects_width(expression, minimum, minimum),
+            "the threshold is inclusive"
+        );
         assert_eq!(
-            reject(width, minimum),
+            rejects_width(expression, width, minimum),
             cascade >= rejected - 1 && layer != HEIGHT_LAYER,
             "drawing {drawing}, cascade {cascade}, width {width}, minimum {minimum}",
         );
