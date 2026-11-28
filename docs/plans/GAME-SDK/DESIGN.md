@@ -500,9 +500,12 @@ Each invariant here is a mechanism a builder builds as written
 - **A sketch needs only its existing `Game::new(..)` and scene.** Its rules can stay at the top of the
   file and `test()` steps it. `run()` and every `cargo play` command refuse a sketch at startup, and
   `Game::multiplayer` and `play_recording` refuse it in a test. The error names the functions that change
-  the world and shows `.add(rules_module!(crate::rules))` as the line to add to `Game::new(..)`. If the
-  rules are at the top level, it also shows where to move them (`mod rules { .. }`). When the rules already
-  live in the module, adding the declaration is the whole repair.
+  the world and shows the declaration to add to the `Game::new(..)` chain. For rules in the game's local
+  module, it shows `.add(rules_module!(crate::rules))`. For rules in a marked dependency, it uses that
+  dependency's Rust crate path as the game sees it. For example, a game registering `arena_rules::score`
+  gets `.add(rules_module!(arena_rules))`. In either layout, adding the displayed line is the whole repair
+  when the rules are already in place. For rules at the top level of the game, the error also shows how
+  to move them into `mod rules { .. }` and gives the local declaration.
 - A game that outgrows one package may move the module to a package of its own, whose manifest says
   `[package.metadata.thrum] rules = true`. The portable profile and startup registration checks apply to
   the whole rules crate. That package declares no feature.

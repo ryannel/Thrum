@@ -861,3 +861,9 @@
 3. WP2.1, WP2.4 and WP2.11 each use an anchored nextest filter for their own test module and fail on
    an empty selection. This also keeps the input guard from counting the input-mistake tests.
    In this checkout all three selected zero tests and exited 4 with `no tests to run`.
+
+- 2026-11-28 Final WP2 handoff design review, Must Fix 1. Section 1 now gives the missing declaration
+  using the rules path the game can name. WP2.10 checks the marked-package fixture with no local rules
+  module. Omitting the declaration must produce a rules-check error naming `arena_rules::score` and
+  showing `.add(rules_module!(arena_rules))`. Adding that line alone must pass the check and let
+  `test()` start the checked game. The one-file fixture still exercises the `crate::rules` repair.
