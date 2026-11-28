@@ -1,10 +1,13 @@
+#[cfg(target_os = "macos")]
 use thrum_audio::{
     Config, Fate, Handle, Outcome, Play, VoiceSettings, Volumes,
     output::{AppleOutput, OutputError, OutputState},
 };
 
+#[cfg(target_os = "macos")]
 use crate::support::{exact, mono, outcomes, pcm};
 
+#[cfg(target_os = "macos")]
 #[test]
 fn failed_open_preserves_the_handle_and_starts_no_epoch() {
     let (mut handle, mix) = Handle::new(Config::default()).expect("valid configuration");
@@ -27,6 +30,7 @@ fn failed_open_preserves_the_handle_and_starts_no_epoch() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
     let config = Config::default();
