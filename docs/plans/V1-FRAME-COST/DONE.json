@@ -38,7 +38,9 @@
         "APPLE-PRESENTATION:WP18",
         "ATMOSPHERE:WP12",
         "SHOWCASE:WP7"
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
@@ -64,7 +66,7 @@
         },
         {
           "id": "WP2.3",
-          "statement": "The production path contains the selected improvement if the comparison supports it and the owner’s guards and look pass. The decision and the next ranked opportunity are recorded.",
+          "statement": "The production path contains the selected improvement if the comparison supports it and the owner\u2019s guards and look pass. The decision and the next ranked opportunity are recorded.",
           "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -92,7 +94,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
@@ -118,7 +122,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "The production path contains the selected improvement if the comparison supports it and the owner’s guards and look pass. The decision and the next ranked opportunity are recorded.",
+          "statement": "The production path contains the selected improvement if the comparison supports it and the owner\u2019s guards and look pass. The decision and the next ranked opportunity are recorded.",
           "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -146,7 +150,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
@@ -200,7 +206,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

@@ -2252,12 +2252,12 @@
       }
     },
     "WP17": {
-      "definitions": "e2b1d9e2989c33f522cfb5c10a753e0cf98434ec68abe3ebce07cbf025965518",
+      "definitions": "6fddfca70592a5b6ade55efb01bb3bf57efa9bef88e583b0de3b5c9b4a4258be",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
-        "at": "2026-11-27T03:59:50Z"
+        "task": "APPLE-PRESENTATION WP17's second full-refresh sitting failed 67% at 120 Hz full screen on the integrated build (b8df4913",
+        "at": "2026-11-28T23:20:51Z"
       }
     },
     "U3": {
@@ -2458,11 +2458,15 @@
     {
       "task": "The main-branch check long-tests fails on c6734fe1b087 (last pass 3d1f03509). Failing test: thrum-render generation_transition::metal::output_scale_switches_the_scene_and_metal_surface_together, panicking at crates/thrum-render/tests/generation_transition/metal.rs:806 because the detached output build worker no longer records Device::create_bind_group (it records only create_texture and create_view). The test came in with APPLE-PRESENTATION WP18 (05a420f3d, be71a6d7f); CLOUDS WP15 and PUDDLES WP5 also touched thrum-render in that range. Find which commit breaks it, decide whether the test or the code is wrong, and plan the fix in the module whose code it is, in its plan or as its next work package. Logs: .git/orchestrate/main-checks/long-tests/logs/20261127-093605-c6734fe1b087-91921-451.stdout",
       "at": "2026-11-27T08:50:30Z"
+    },
+    {
+      "task": "APPLE-PRESENTATION WP17's second full-refresh sitting failed 67% at 120 Hz full screen on the integrated build (b8df49131, which includes ATMOSPHERE WP13). Read .orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md and WP17/sitting-retry/forward-cost-follow-up.md first. At the same 1158x749 render extent and tier 2 the forward opaque GPU pass rose by a paired median of about 3.5 ms (valley) and 3.2 ms (exit) against the older optimized witness; GPU span is 10.4/13.4 ms p50/p95 on the valley and 12.6/19.0 ms on the exit against an 8.33 ms interval.\n\nThe owner's direction (28 Nov): \"Optimise, keep 67%\", and \"hunt for general optimisation rather than tracking down a single change. I'm sure there is a ton of low hanging fruit. We haven't really done a cohesive performance pass.\" Going below 67% is not an option.\n\nPlan a cohesive performance pass of the shipped V1 frame on the Mac (Apple tile and Portable) and Chrome WebGPU, as the next work on the V1 path: APPLE-PRESENTATION WP17's new sitting waits on it, and WP17's items should name that dependency. Its first step is a whole-frame per-pass and per-feature cost account at the 67% workload on both routes, on one host state, so the biggest and cheapest wins are chosen from measurement; the forward-pass increase is one lead among them, not the scope. Then take the wins worth having across whichever modules own the code (pass merging, redundant work, resolution and rate of expensive effects, culling, shader cost, CPU submission), keeping each feature's approved look, with before/after per-pass costs recorded. Decide where it lives (a work package in an existing module or a new module, per the module list's rules) and split it into packages a builder can finish, ordered by expected gain. Follow the project's hardware-native and performance policies. Keep one authority for each rule.",
+      "at": "2026-11-28T23:20:51Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-27T08:50:30Z"
+    "host": "codex",
+    "at": "2026-11-28T23:20:51Z"
   },
   "design_history": [
     {
