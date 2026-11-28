@@ -400,6 +400,7 @@ def collect_pushes(common, archive, earliest_s):
         captured.append(row)
         seen.add(identity)
     write_json(path, captured)
+    return {row["checkout_key"][:24] for row in captured}
 
 
 def observe_memos(checks, archive, keys, observed_s, *, flush=False):
@@ -521,13 +522,13 @@ class Collector:
         for name, row in list(self.pending.items()):
             if bind(self.archive, row) or log_time(row) < now - 120:
                 del self.pending[name]
-        # Observe before reading the push reflog; never extend an observation
-        # backwards using the memo that happens to be current at export time.
+        # Observe memo-only pushes even when no command has run for their key.
+        # A later memo can never extend a previous version's observation.
         reflog = self.common / "logs" / MAIN
         new_push = self.changed_since_poll(reflog)
-        observe_memos(self.state / "checks", self.archive, self.memo_keys, now, flush=new_push)
         if new_push:
-            collect_pushes(self.common, self.archive, earliest_s)
+            self.memo_keys.update(collect_pushes(self.common, self.archive, earliest_s))
+        observe_memos(self.state / "checks", self.archive, self.memo_keys, now, flush=new_push)
         self.collect_ledger("merges", "done_s", earliest_s)
         self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
         if now >= self.next_prune:

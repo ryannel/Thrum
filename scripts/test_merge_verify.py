@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -78,7 +79,7 @@ fi
     def run_check(self, *, root=None, **env):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                   " v.FREE_FLOOR = v.COLD_HEADROOM = v.WARM_HEADROOM = 0;"
-                  " v.check_cargo_layout = lambda root: None; sys.exit(v.main())")
+                  " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
         return subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
                               capture_output=True, env=self.env | env, timeout=10)
@@ -330,6 +331,24 @@ fi
         self.assertEqual("incomplete", archive.read_json(partial / "record.json")["state"])
         self.assertEqual(interrupted_row, archive.read_json(partial / "ledger.json")["row"])
         self.assertFalse((saved / stuck).exists())
+
+        if destination := os.environ.get("WP18_REPLAY_EVIDENCE"):
+            destination = Path(destination)
+            destination.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(saved, destination / "archive", dirs_exist_ok=True)
+            archive.write_json(destination / "attribution.json",
+                               {"original": inferred[0], "memo_reuse": inferred[1],
+                                "unique_seconds": [377.7], "without_binding": missing,
+                                "overlapping_success": b, "failed_fallback": failed, "interrupted": stuck})
+
+    def test_recording_failure_preserves_check_exit(self):
+        runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_check_archive as a;"
+                  " from pathlib import Path; a.archive_path = lambda _: Path('input');"
+                  " sys.exit(a.run([sys.executable, '-c', 'import sys; sys.exit(37)']))")
+        result = subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
+                                cwd=self.root, text=True, capture_output=True, env=self.env, timeout=10)
+        self.assertEqual(37, result.returncode)
+        self.assertIn("merge verification archive: recording error:", result.stderr)
 
     def test_retention_and_low_space_reclaim_only_cache_artifacts(self):
         self.assert_check(self.run_check(), 0, "cold")

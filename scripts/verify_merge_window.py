@@ -23,6 +23,7 @@ def summarize(stdout, stderr):
                         nextest[0]) if len(nextest) == 2 else []
     return {
         "selection": selection[1] if selection else None,
+        "selection_context": stdout.partition("==> selection\n")[2].partition("\n==> ")[0].splitlines(),
         "cache": [line for line in stdout.splitlines() if line.startswith("merge verification cache:")],
         "step_seconds": {name: float(seconds) for seconds, name in
                          re.findall(r"^ +([\d.]+) s  (.+)$", phases[1], re.M)} if phases else {},
@@ -72,16 +73,18 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
             "pre_push_successes": passes}
     if lock:
         info["merge_queue_seconds"] = round(lock["got_s"] - lock["asked_s"], 1)
-    matching = []
+    applicable = []
     if lock is not None:
         for observed in memos:
             memo = observed["memo"]
             if (memo["command"] == command and memo["exit"] == 0
+                    and log_key(memo) == push["checkout_key"][:24]
                     and observed["written_s"] < lock["got_s"] - 0.1
                     and observed["observed_through_s"] >= high):
-                matching.extend(row for row in passes if all(row[field] == memo.get(field)
-                                                            for field in ("stdout", "stderr"))
-                                and log_time(row) <= observed["written_s"])
+                applicable.append(observed)
+    matching = [row for observed in applicable for row in passes
+                if all(row[field] == observed["memo"].get(field) for field in ("stdout", "stderr"))
+                and log_time(row) <= observed["written_s"]]
     # A timed row without paths has unknown tree identity. If it could have
     # run in this verification interval, sole-pass inference is unavailable.
     unkeyed = [row for row in timed if row["command"] == command and row["exit"] == 0
@@ -89,7 +92,7 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
                and (not lock or row["started_s"] + row["seconds"] >= lock["got_s"] - 0.1)]
     if len(matching) == 1:
         run, proof = matching[0], "retained memo spanning verification"
-    elif (len(passes) == 1 and not matching and not unkeyed
+    elif (len(passes) == 1 and not applicable and not unkeyed
           and (push.get("reflog_write_s") or log_time(passes[0]) < push["pushed_s"])):
         run, proof = passes[0], "sole successful pre-push invocation"
     else:

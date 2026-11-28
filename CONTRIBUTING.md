@@ -128,6 +128,20 @@ cache, insufficient space, local changes or different checkout inputs send verif
 worktree. Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain
 `./dev check` and scheduled main-branch checks use their existing build directories.
 
+**Retained Mac merge verification.** The configured launcher streams the check output to orchestrate and to the
+shared `.orchestrate/evidence/GATE-TIME/merge-verification/` archive. The archive keeps compressed stdout and stderr,
+candidate and base, load samples, and the check's exit. A collector binds the emitted invocation ID to orchestrate's
+timed row while its log paths exist and retains the push, merge and success memo history. An interrupted capture
+remains incomplete. Routine compressed output is retained for up to 28 days or 512 MiB, with recent active runs
+excluded from eviction.
+
+For the GATE-TIME acceptance window, save the activation push's full commit, UTC Unix timestamp in `pushed_s`,
+and configured command in `.orchestrate/evidence/GATE-TIME/WP5/post-WP21/activation.json`. Keep that marker through
+WP5 review to protect the window's evidence. Run
+`python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP21`
+from the checkout. The reader uses the ledger's wall time, reports unresolved pushes and remaining observations,
+and counts each timed invocation once. A missing or ambiguous binding prevents the window from passing.
+
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, uncommitted
 and untracked paths included. The check runs the tests of each workspace package that holds a changed path and
 of every package that depends on one, through Cargo's graph. A test that reads another package's files when it
