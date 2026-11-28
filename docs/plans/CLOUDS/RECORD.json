@@ -3128,7 +3128,70 @@
     },
     "WP24": {
       "definitions": "cb38d44e021c051343a9db629c6c4645938dab73baa07522671a77a276cd76a4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0d0dd9fa9d036dd53378216cff586d4a2122a034",
+          "review": ".orchestrate/evidence/CLOUDS/WP24-review.md",
+          "items": {
+            "WP24.1": "fail",
+            "WP24.2": "pass",
+            "WP24.3": "pass",
+            "WP24.4": "fail",
+            "WP24.5": "fail",
+            "WP24.6": "fail",
+            "WP24.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "Travel exhausts the weather volume's puff staging buffer",
+              "item": "WP24.1",
+              "repeat": false
+            },
+            {
+              "name": "The CPU evaluates every refreshed weather-map column",
+              "repeat": false
+            },
+            {
+              "name": "The reset reader probes cannot distinguish the old and new keys",
+              "item": "WP24.1",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome hitch check passes without crossing multiple turns",
+              "item": "WP24.4",
+              "repeat": false
+            },
+            {
+              "name": "Shade records omit comparable-pass tripwire investigations",
+              "item": "WP24.5",
+              "repeat": false
+            },
+            {
+              "name": "The placed footprint's middle column has zero volume weight",
+              "item": "WP24.6",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails. On the M3 Max, the V1 weather volume stops accepting fills after 1,520 m of fair-weather travel at 40 m/s and 60\u00d7, leaving newly entered voxels and scheduled keys unwritten. The weather map also moves the designed GPU column calculation onto the CPU, and the passing checks leave gaps in reset blending, Chrome hitch recovery, cost investigations and the placed footprint at the volume edge.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 265405,
+            "cached": 9535104,
+            "output": 24648,
+            "turns": 1
+          },
+          "at": "2026-11-28T16:00:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for changes: resolve its four must-fix",
