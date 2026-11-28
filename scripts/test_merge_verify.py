@@ -402,8 +402,30 @@ fi
         pathless_window = public_window()
         self.assertEqual([script_tip, reused_tip], [gap["commit"] for gap in pathless_window["gaps"]])
         self.assertNotIn("seconds", pathless_window["pushes"][-1])
-        archive.write_json(saved / "timed.json", timed)
+
+        # A ledger append can fail after the archive is complete and still
+        # leave orchestrate with a memo. Neither timed copy survives here.
+        binding_a = saved / a / "ledger.json"
+        binding_a.unlink()
+        archive.write_json(saved / "timed.json", [row for row in timed if row != row_a])
+        untimed_window = public_window()
+        reuse_without_timing = untimed_window["pushes"][-1]
+        self.assertEqual(reused_tip, reuse_without_timing["commit"])
+        self.assertTrue(reuse_without_timing["disposition"].startswith("gap:"))
+        self.assertNotIn("seconds", reuse_without_timing)
+        self.assertEqual([a], reuse_without_timing["untimed_successes"])
+        self.assertEqual([row_b], reuse_without_timing["pre_push_successes"])
+        archive.write_json(binding_a, {"id": a, "row": row_a})
         archive.write_json(memo_a, versions[memo_a.stem])
+        binding_b = saved / b / "ledger.json"
+        binding_b.unlink()
+        archive.write_json(saved / "timed.json", [row for row in timed if row != row_b])
+        identified_window = public_window()
+        self.assertEqual([], identified_window["gaps"])
+        self.assertEqual(1, identified_window["count"])
+        self.assertEqual(377.7, identified_window["pushes"][-1]["seconds"])
+        archive.write_json(binding_b, {"id": b, "row": row_b})
+        archive.write_json(saved / "timed.json", timed)
         for invocation, row, cache in ((a, row_a, "cold"), (b, row_b, "busy"),
                                        (failed, failed_row, "caller changes")):
             retained = invocation_record(saved, invocation, row)
@@ -426,6 +448,8 @@ fi
                                {"original": inferred[0], "memo_reuse": inferred[1],
                                 "window": overlap_window, "without_binding": missing,
                                 "coarse_push_without_binding": coarse_window, "pathless_success": pathless_window,
+                                "missing_timed_row": untimed_window,
+                                "untimed_competitor_with_spanning_memo": identified_window,
                                 "overlapping_success": b, "failed_fallback": failed, "interrupted": stuck})
 
     def test_recording_failure_preserves_check_exit(self):

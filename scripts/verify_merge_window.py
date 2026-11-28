@@ -79,7 +79,30 @@ def verification_lock(low, high, locks):
     return lock
 
 
-def resolve(push, timed, bindings, memos, locks, archive, command):
+def archive_index(archive, timed):
+    """Find retained bindings and successes that lack a usable timed row."""
+    rows = {row.get("stdout"): row for row in timed if row.get("stdout")}
+    bindings, unbound = {}, {}
+    for path in archive.glob("[0-9a-f]*/record.json"):
+        invocation = path.parent.name
+        if not re.fullmatch(r"[0-9a-f]{32}", invocation):
+            continue
+        record = read_json(path)
+        if record["id"] != invocation or record["state"] != "complete":
+            continue
+        saved = read_json(path.with_name("ledger.json"))
+        row = saved["row"] if saved and saved["id"] == invocation else None
+        stdout = row.get("stdout") if row else None
+        if stdout and rows.get(stdout) == row and verify_binding(record, row):
+            if stdout in bindings:
+                raise ValueError(f"duplicate timed binding for {stdout}")
+            bindings[stdout] = invocation
+        elif record["exit"] == 0 and record["checkout_key"]:
+            unbound.setdefault(record["checkout_key"], []).append(record)
+    return bindings, unbound
+
+
+def resolve(push, timed, bindings, memos, locks, archive, command, unbound=None):
     low, high = push_bounds(push)
     lock = verification_lock(low, high, locks)
     candidates = [row for row in timed if row["command"] == command
@@ -109,9 +132,15 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
                and row["started_s"] + row["seconds"] - 2 * LEDGER_PRECISION < high]
     if unkeyed:
         info["unkeyed_successes"] = unkeyed
+    if unbound is None:
+        _, unbound = archive_index(archive, timed)
+    untimed = [record["id"] for record in unbound.get(push["checkout_key"], [])
+               if record["command"] == command and record["ended_s"] < high]
+    if untimed:
+        info["untimed_successes"] = untimed
     if len(applicable) == 1 and len(matching) == 1:
         run, proof = matching[0], "retained memo spanning verification"
-    elif len(passes) == 1 and not applicable and not unkeyed and log_time(passes[0]) < low:
+    elif len(passes) == 1 and not applicable and not unkeyed and not untimed and log_time(passes[0]) < low:
         run, proof = passes[0], "sole successful pre-push invocation"
     else:
         return {**info, "disposition": "gap: pre-push verification cannot be uniquely bound"}
@@ -152,13 +181,7 @@ def window(window_dir, archive):
         raise ValueError("activation push is missing or ambiguous in retained push order")
     activation_index = indices[0]
     timed = read_json(archive / "timed.json", [])
-    bindings = {}
-    for path in archive.glob("[0-9a-f]*/ledger.json"):
-        saved = read_json(path)
-        stdout = saved["row"]["stdout"]
-        if stdout in bindings:
-            raise ValueError(f"duplicate timed binding for {stdout}")
-        bindings[stdout] = saved["id"]
+    bindings, unbound = archive_index(archive, timed)
     memos = [read_json(path) for path in (archive / "memos").glob("*.json")]
     locks = read_json(archive / "locks.json", [])
     merges = read_json(archive / "merges.json", [])
@@ -182,7 +205,7 @@ def window(window_dir, archive):
         if push["command"] != start["command"]:
             row["disposition"] = "gap: configured check command differs from activation"
         else:
-            row.update(resolve(push, timed, bindings, memos, locks, archive, start["command"]))
+            row.update(resolve(push, timed, bindings, memos, locks, archive, start["command"], unbound))
         if record := row.get("record"):
             selected = record["selection"] or ""
             if selected.startswith("no Rust test binary"):

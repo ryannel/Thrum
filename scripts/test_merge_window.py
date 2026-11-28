@@ -2,12 +2,14 @@
 
 import gzip
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from merge_check_archive import COMMAND, ROUTINE_AGE, Collector, archive_path, digest, prune, read_json, write_json
 from verify_merge_window import LIMIT, summarize, window
@@ -176,14 +178,39 @@ class MergeWindow(unittest.TestCase):
             command_start = activation_s - 2 * 3600
             retime_first_run(archive, archive / first.name, command_start, command_start + 0.01)
             before = window(window_dir, archive)
-            now = activation_s + ROUTINE_AGE + 3600
+            last_push = before["pushes"][-1]["pushed_s"]
+            after_window = last_push + 86400
+            now = after_window + ROUTINE_AGE + 86400
+            expired = archive / ("e" * 32)
+            over_budget = archive / ("f" * 32)
+            for directory, started in ((expired, after_window), (over_budget, now - 86400)):
+                directory.mkdir()
+                write_json(directory / "record.json", {"id": directory.name, "state": "complete",
+                           "started_s": started, "exit": 37, "checkout_key": None})
+                with gzip.open(directory / "stderr.gz", "wt") as stream:
+                    stream.write("dirty caller assertion failed\n")
             source = common / "orchestrate/check-runs.jsonl"
             source.write_text(json.dumps({"command": COMMAND, "exit": 1, "started_s": now - 2, "seconds": 1}) + "\n")
             Collector(common, archive).poll(now)
+            self.assertFalse(expired.exists())
+            self.assertTrue(over_budget.exists())
+            with patch("merge_check_archive.ROUTINE_BYTES", 0):
+                prune(archive, now, activation_s)
+            self.assertFalse(over_budget.exists())
             after = window(window_dir, archive)
             self.assertEqual(before["pushes"], after["pushes"])
             self.assertEqual(("pass", 20), (after["verdict"], after["count"]))
             self.assertEqual("invocation started before or at activation", after["pushes"][1]["disposition"])
+            if destination := os.environ.get("WP18_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "retention.json", {"last_counted_push_s": last_push,
+                           "failed_check_started_s": after_window,
+                           "expired_by_age": not expired.exists(), "expired_by_cap": not over_budget.exists(),
+                           "age_days_at_prune": (now - after_window) / 86400,
+                           "activation_pinned": (window_dir / "activation.json").is_file(),
+                           "qualifying_pushes_unchanged": before["pushes"] == after["pushes"],
+                           "audit": after})
 
     def test_activation_start_uses_rounded_ledger_and_exact_launcher_bounds(self):
         with tempfile.TemporaryDirectory() as scratch:

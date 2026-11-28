@@ -188,3 +188,8 @@
   The collector keeps exclusion evidence while the window is pinned and recovers delayed bindings before log
   rotation. The five reviewer probes, public overlap replay, four window fixtures and real Mac archive all
   reconciled. [Review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/review-fixes/record.md)
+- 2026-11-28 WP18 second review fixes. The reader considers complete success archives whose timed bindings are
+  missing. The WATERS replay leaves the reused push unresolved without its original timing or spanning memo.
+  While activation stays pinned, the collector applies routine age and byte limits beyond the fixed window.
+  The Mac replay preserved the same 20 observations and their pre-activation exclusion after pruning.
+  [Second review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/round-2-fixes/record.md)

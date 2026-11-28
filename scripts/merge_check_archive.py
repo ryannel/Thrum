@@ -433,22 +433,37 @@ def observe_memos(checks, archive, keys, observed_s, *, flush=False):
                            "observed_through_s": observed_s})
 
 
+def activation_window(archive):
+    return archive.parent / "WP5/post-WP21"
+
+
 def activation(archive):
-    return read_json(archive.parent / "WP5/post-WP21/activation.json")
+    return read_json(activation_window(archive) / "activation.json")
+
+
+def pinned_through(archive):
+    from verify_merge_window import push_bounds, window
+
+    # An incomplete audit cannot yet delimit the fixed window. Once it can,
+    # the last audited push bounds both the observations and their exclusions.
+    try:
+        audit = window(activation_window(archive), archive)
+    except (OSError, ValueError, KeyError, EOFError):
+        return float("inf")
+    if audit["verdict"] in ("pass", "miss"):
+        return push_bounds(audit["pushes"][-1])[1]
+    return float("inf")
 
 
 def prune(archive, now, protected_s):
-    if protected_s is not None:
-        # A post-activation push can reuse any retained success. Keep the
-        # preceding provenance as well as the qualifying runs while pinned.
-        return
+    pin_end = pinned_through(archive) if protected_s is not None else float("-inf")
     records = []
     for directory in archive.iterdir():
         if not directory.is_dir() or not re.fullmatch(r"(?:\.)?[0-9a-f]{32}(?:\.partial)?", directory.name):
             continue
         record = read_json(directory / "record.json", {})
         start = record.get("started_s", directory.stat().st_mtime)
-        if start > now - 8 * 3600:
+        if start <= pin_end or start > now - 8 * 3600:
             continue
         if (directory / "pin").exists():
             continue
@@ -460,7 +475,8 @@ def prune(archive, now, protected_s):
             shutil.rmtree(directory)
             used -= size
     for path in (archive / "memos").glob("*.json"):
-        if read_json(path)["observed_through_s"] < now - ROUTINE_AGE:
+        memo = read_json(path)
+        if memo["written_s"] > pin_end and memo["observed_through_s"] < now - ROUTINE_AGE:
             path.unlink()
 
 
