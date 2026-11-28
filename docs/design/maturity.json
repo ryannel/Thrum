@@ -12,6 +12,14 @@
     "device": "The M3 Max proof uses CPU-only rules. A spawn-call allocation counter covers the first customized spawn, a burst with disabled children up to world capacity, and reuse after cancelling a reserved spawn.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP11/index.md"
   },
+  "game_sdk_crowd": {
+    "scope": "GAME-SDK WP2 portable crowd, player roster, action maps and control",
+    "implementation": "The SDK admits packed action frames and roster changes at tick boundaries. Character spawns, possession and departures land between rules. Checked games declare the rules module at their entry point.",
+    "correctness": "Mac CPU guards exercise action edges under frame loss, seat reuse, bot replacement, control access, atomic refusals, character arrivals and retained replay. The four-player crowd compares its 64- and 10,000-body timelines against the straight retained digests and replays eight ticks on each target.",
+    "visuals": "Function-only conformance uses the headless SDK arena.",
+    "device": "Mac, Chrome and the iPhone simulator match the 10,000-body digest fold. The Mac paired release record measures ticks, rewinds, replay, warmed process-wide allocations and per-layer build counts.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP2/index.md"
+  },
   "game_ui": {
     "scope": "GAME-UI through WP6, including the V1 interface and the Crowd status display",
     "implementation": "Retained interface trees and font-backed paint lists feed the frame host's interface stage. Cooked font and art publications switch with matching layouts. The router owns each contact through release. V1 supplies the screens, their actions and the join ticket. The iOS proving shell translates touches and invite URLs, and provides its view's density and safe area.",

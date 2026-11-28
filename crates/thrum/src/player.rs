@@ -604,11 +604,11 @@ impl PlayersMut<'_> {
             .roster
             .iter()
             .any(|seat| seat.character == Some(entity))
-            || self
+            || !self
                 .0
                 .live
-                .binary_search_by_key(&entity, |row| row.0)
-                .is_err()
+                .as_ref()
+                .is_some_and(|live| live.binary_search_by_key(&entity, |row| row.0).is_ok())
         {
             return false;
         }
@@ -627,7 +627,7 @@ impl PlayersMut<'_> {
 #[derive(Default)]
 pub struct RosterWrites {
     roster: Roster,
-    live: crate::runtime::LiveDirectory,
+    live: Option<crate::runtime::LiveDirectory>,
     commands: Vec<PlayerEdit>,
 }
 
@@ -650,7 +650,7 @@ unsafe impl Param for PlayersMut<'_> {
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> crate::Result {
         state.roster.clone_from(&context.candidate.state.roster);
-        state.live.clone_from(context.entities);
+        state.live = Some(std::sync::Arc::clone(context.entities));
         state.commands.clear();
         Ok(())
     }
@@ -660,7 +660,7 @@ unsafe impl Param for PlayersMut<'_> {
     }
 
     fn journal(state: &mut Self::State, _: &mut crate::__derive::Context<'_, '_>) -> crate::Result {
-        state.live = std::sync::Arc::default();
+        state.live = None;
         Ok(())
     }
 
