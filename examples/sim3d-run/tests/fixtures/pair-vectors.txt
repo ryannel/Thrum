@@ -343,7 +343,34 @@ origin/turned-beside/ray ray miss
 origin/turned-still-in/ray ray hit 00000000 3f800000 3f800000 3f000000 3f2aaaab 3f2aaaab 3eaaaaab 3fc00000
 origin/turned-still-out/ray ray miss
 origin/point-sphere-tilted-ray/ray ray hit 3f000000 00000000 00000000 00000000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-sphere-tilted-ray-flush/ray ray hit 3f800000 00000000 00000000 00000000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 ba800000 ba800000 bbe00000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 bb000000 bb000000 bc600000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-sphere-tilted-ray-short-four/ray ray miss
 origin/point-capsule-tilted-ray/ray ray hit 3f000000 00000000 00000000 00000000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-capsule-tilted-ray-flush/ray ray hit 3f800000 00000000 00000000 00000000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 ba800000 ba800000 bbe00000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 bb000000 bb000000 bc600000 be0f6381 be0f6381 bf7aee21 00000000
+origin/point-capsule-tilted-ray-short-four/ray ray miss
+origin/wide-point-sphere-entry/ray ray hit 3f7ff805 3b000000 3b000000 46c00008 be0f6381 be0f6381 bf7aee21 00000000
+origin/wide-point-capsule-entry/ray ray hit 3f7ff805 3b000000 3b000000 46c00008 be0f6381 be0f6381 bf7aee21 00000000
+origin/wide-point-cuboid-entry/ray ray hit 3f7ff805 3b000000 3b000000 46c00008 be0f6381 be0f6381 bf7aee21 00000000
+origin/triangle-rounded-edge-on-0-0/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+origin/triangle-rounded-edge-on-0-1/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+origin/triangle-rounded-edge-on-0-2/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+origin/triangle-rounded-edge-on-1-0/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 3f800000 40400000 00000000 3f72dce9 bea1e89c 00000000 00000000
+origin/triangle-rounded-edge-on-1-1/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 3f800000 40400000 00000000 3f72dce9 bea1e89c 00000000 00000000
+origin/triangle-rounded-edge-on-1-2/ray ray miss
+origin/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 3f800000 40400000 00000000 3f72dce9 bea1e89c 00000000 00000000
+origin/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 bbc00000 bc600000 bb000000 bec9afca bf6b4d16 00000000 00000000
+origin/capsule-oblique-line-endpoint-beyond/ray ray miss
+origin/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 bbc00000 bc600000 bb000000 00000000 bf800000 00000000 00000000
+origin/cuboid-oblique-line-endpoint-beyond/ray ray miss
 origin/triangle-side--1/ray ray hit 3f000000 00000000 00000000 00000000 bf800000 00000000 00000000 00000000
 origin/triangle-side-1/ray ray hit 3f000000 00000000 00000000 00000000 3f800000 00000000 00000000 00000000
 origin/triangle-tilted-transverse/ray ray hit 3f000000 00000000 00000000 00000000 3f1438f9 3f4e3902 be00e3a1 00000000
@@ -363,18 +390,18 @@ origin/triangle-tilted-no-area/ray ray miss
 origin/triangle-still/ray ray miss
 origin/sphere-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 40800000 bf800000 00000000 00000000 00000000
 origin/sphere-endpoint-short/ray ray miss
-origin/sphere-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 3f800000 40800000 bf7ffdcc 3b027611 3c027611 00000000
+origin/sphere-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 3f800000 40800000 bf7ffdcc 3b027621 3c027621 00000000
 origin/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 3f800000 40800000 bf800000 3575fffe 3675fffe 00000000
 origin/sphere-endpoint-continued/ray ray hit 3f000001 3f800001 3f800001 40800001 bf800000 33e00000 34e00000 00000000
 origin/capsule-side-endpoint-contact/ray ray hit 3f800000 3f800000 40800000 00000000 bf800000 00000000 00000000 00000000
 origin/capsule-side-endpoint-short/ray ray miss
-origin/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 40800000 00000000 bf7ffdee 3c0253e1 00000000 00000000
-origin/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 40800000 00000000 bf800000 3689c2a1 00000000 00000000
+origin/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 3f7f8000 40800000 00000000 bf7ffdee 3c0252e8 00000000 00000000
+origin/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 3f7ffff0 40800000 00000000 bf800000 367479d6 00000000 00000000
 origin/capsule-side-endpoint-continued/ray ray hit 3f000001 3f800001 40800001 00000000 bf800000 35000001 00000000 00000000
 origin/capsule-cap-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 3f800000 00000000 00000000 bf800000 00000000
 origin/capsule-cap-endpoint-short/ray ray miss
 origin/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7f8000 3b008100 3b008100 bf7fffc0 00000000
-origin/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7ffff0 35840000 35840000 bf800000 00000000
+origin/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 3f800000 3f800000 3f7ffff0 35700000 35700000 bf800000 00000000
 origin/capsule-cap-endpoint-continued/ray ray hit 3effffff 3f7fffff 3f7fffff 3f7fffff b3000000 b3000000 bf800000 00000000
 origin/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 3f800000 3f800000 c0c00000 00000000 00000000 3f800000 00000000
 origin/turned-capsule-side-endpoint-short/ray ray miss
@@ -1412,7 +1439,31 @@ ppp/turned-beside/ray ray miss
 ppp/turned-still-in/ray ray hit 00000000 46ffa200 46ffa200 46ffa100 3f2aaaab 3f2aaaab 3eaaaaab 3fc00000
 ppp/turned-still-out/ray ray miss
 ppp/point-sphere-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-sphere-tilted-ray-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 46ffa000 46ff9ffc be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff 46ff9fff 46ff9ff9 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-sphere-tilted-ray-short-four/ray ray miss
 ppp/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-capsule-tilted-ray-flush/ray ray hit 3f800000 46ffa000 46ffa000 46ffa000 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 46ffa000 46ff9ffc be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff 46ff9fff 46ff9ff9 be0f6381 be0f6381 bf7aee21 00000000
+ppp/point-capsule-tilted-ray-short-four/ray ray miss
+ppp/triangle-rounded-edge-on-0-0/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+ppp/triangle-rounded-edge-on-0-1/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+ppp/triangle-rounded-edge-on-0-2/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+ppp/triangle-rounded-edge-on-1-0/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 46ffa200 46ffa600 46ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppp/triangle-rounded-edge-on-1-1/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 46ffa200 46ffa600 46ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppp/triangle-rounded-edge-on-1-2/ray ray miss
+ppp/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 46ffa200 46ffa600 46ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppp/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd 46ff9ff9 46ff9fff bec9afca bf6b4d16 00000000 00000000
+ppp/capsule-oblique-line-endpoint-beyond/ray ray miss
+ppp/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd 46ff9ff9 46ff9fff 00000000 bf800000 00000000 00000000
+ppp/cuboid-oblique-line-endpoint-beyond/ray ray miss
 ppp/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 ppp/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 ppp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 46ffa000 3f1438f9 3f4e3902 be00e3a1 00000000
@@ -1432,18 +1483,18 @@ ppp/triangle-tilted-no-area/ray ray miss
 ppp/triangle-still/ray ray miss
 ppp/sphere-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ffa800 bf800000 00000000 00000000 00000000
 ppp/sphere-endpoint-short/ray ray miss
-ppp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 46ffa800 bf7ffdcc 3b027611 3c027611 00000000
+ppp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 46ffa800 bf7ffdcc 3b027621 3c027621 00000000
 ppp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa800 bf800000 3575fffe 3675fffe 00000000
 ppp/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa200 46ffa800 bf800000 33e00000 34e00000 00000000
 ppp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 00000000 00000000 00000000
 ppp/capsule-side-endpoint-short/ray ray miss
-ppp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 46ffa000 bf7ffdee 3c0253e1 00000000 00000000
-ppp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 3689c2a1 00000000 00000000
+ppp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 46ffa000 bf7ffdee 3c0252e8 00000000 00000000
+ppp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 46ffa000 bf800000 367479d6 00000000 00000000
 ppp/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa800 46ffa000 bf800000 35000001 00000000 00000000
 ppp/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 00000000 00000000 bf800000 00000000
 ppp/capsule-cap-endpoint-short/ray ray miss
 ppp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa1ff 3b008100 3b008100 bf7fffc0 00000000
-ppp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 35840000 35840000 bf800000 00000000
+ppp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 46ffa200 35700000 35700000 bf800000 00000000
 ppp/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 46ffa200 46ffa200 b3000000 b3000000 bf800000 00000000
 ppp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 ppp/turned-capsule-side-endpoint-short/ray ray miss
@@ -2481,7 +2532,31 @@ ppn/turned-beside/ray ray miss
 ppn/turned-still-in/ray ray hit 00000000 46ffa200 46ffa200 c6ffa100 3f2aaaab 3f2aaaab beaaaaab 3fc00000
 ppn/turned-still-out/ray ray miss
 ppn/point-sphere-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-sphere-tilted-ray-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 46ffa000 c6ff9ffc be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff 46ff9fff c6ff9ff9 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-sphere-tilted-ray-short-four/ray ray miss
 ppn/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-capsule-tilted-ray-flush/ray ray hit 3f800000 46ffa000 46ffa000 c6ffa000 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 46ffa000 c6ff9ffc be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff 46ff9fff c6ff9ff9 be0f6381 be0f6381 3f7aee21 00000000
+ppn/point-capsule-tilted-ray-short-four/ray ray miss
+ppn/triangle-rounded-edge-on-0-0/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+ppn/triangle-rounded-edge-on-0-1/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+ppn/triangle-rounded-edge-on-0-2/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+ppn/triangle-rounded-edge-on-1-0/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 46ffa200 46ffa600 c6ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppn/triangle-rounded-edge-on-1-1/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 46ffa200 46ffa600 c6ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppn/triangle-rounded-edge-on-1-2/ray ray miss
+ppn/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 46ffa200 46ffa600 c6ffa000 3f72dce9 bea1e89c 00000000 00000000
+ppn/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd 46ff9ff9 c6ff9fff bec9afca bf6b4d16 80000000 00000000
+ppn/capsule-oblique-line-endpoint-beyond/ray ray miss
+ppn/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd 46ff9ff9 c6ff9fff 00000000 bf800000 00000000 00000000
+ppn/cuboid-oblique-line-endpoint-beyond/ray ray miss
 ppn/triangle-side--1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 ppn/triangle-side-1/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 ppn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 46ffa000 c6ffa000 3f1438f9 3f4e3902 3e00e3a1 00000000
@@ -2501,18 +2576,18 @@ ppn/triangle-tilted-no-area/ray ray miss
 ppn/triangle-still/ray ray miss
 ppn/sphere-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa800 bf800000 00000000 00000000 00000000
 ppn/sphere-endpoint-short/ray ray miss
-ppn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 c6ffa800 bf7ffdcc 3b027611 bc027611 00000000
+ppn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa200 c6ffa800 bf7ffdcc 3b027621 bc027621 00000000
 ppn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa800 bf800000 3575fffe b675fffe 00000000
 ppn/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa200 c6ffa800 bf800000 33e00000 b4e00000 00000000
 ppn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 00000000 80000000 00000000
 ppn/capsule-side-endpoint-short/ray ray miss
-ppn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 c6ffa000 bf7ffdee 3c0253e1 80000000 00000000
-ppn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 3689c2a1 80000000 00000000
+ppn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff 46ffa800 c6ffa000 bf7ffdee 3c0252e8 80000000 00000000
+ppn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa800 c6ffa000 bf800000 367479d6 80000000 00000000
 ppn/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 46ffa800 c6ffa000 bf800000 35000001 80000000 00000000
 ppn/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 ppn/capsule-cap-endpoint-short/ray ray miss
 ppn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa1ff 3b008100 3b008100 3f7fffc0 00000000
-ppn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 35840000 35840000 3f800000 00000000
+ppn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 46ffa200 c6ffa200 35700000 35700000 3f800000 00000000
 ppn/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 46ffa200 c6ffa200 b3000000 b3000000 3f800000 00000000
 ppn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 ppn/turned-capsule-side-endpoint-short/ray ray miss
@@ -3550,7 +3625,31 @@ pnp/turned-beside/ray ray miss
 pnp/turned-still-in/ray ray hit 00000000 46ffa200 c6ffa200 46ffa100 3f2aaaab bf2aaaab 3eaaaaab 3fc00000
 pnp/turned-still-out/ray ray miss
 pnp/point-sphere-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-sphere-tilted-ray-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 c6ffa000 46ff9ffc be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff c6ff9fff 46ff9ff9 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-sphere-tilted-ray-short-four/ray ray miss
 pnp/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-capsule-tilted-ray-flush/ray ray hit 3f800000 46ffa000 c6ffa000 46ffa000 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 c6ffa000 46ff9ffc be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff c6ff9fff 46ff9ff9 be0f6381 3e0f6381 bf7aee21 00000000
+pnp/point-capsule-tilted-ray-short-four/ray ray miss
+pnp/triangle-rounded-edge-on-0-0/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+pnp/triangle-rounded-edge-on-0-1/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+pnp/triangle-rounded-edge-on-0-2/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+pnp/triangle-rounded-edge-on-1-0/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 46ffa200 c6ffa600 46ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnp/triangle-rounded-edge-on-1-1/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 46ffa200 c6ffa600 46ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnp/triangle-rounded-edge-on-1-2/ray ray miss
+pnp/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 46ffa200 c6ffa600 46ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnp/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd c6ff9ff9 46ff9fff bec9afca 3f6b4d16 00000000 00000000
+pnp/capsule-oblique-line-endpoint-beyond/ray ray miss
+pnp/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd c6ff9ff9 46ff9fff 80000000 3f800000 00000000 00000000
+pnp/cuboid-oblique-line-endpoint-beyond/ray ray miss
 pnp/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 pnp/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 pnp/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 46ffa000 3f1438f9 bf4e3902 be00e3a1 00000000
@@ -3570,18 +3669,18 @@ pnp/triangle-tilted-no-area/ray ray miss
 pnp/triangle-still/ray ray miss
 pnp/sphere-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa800 bf800000 00000000 00000000 00000000
 pnp/sphere-endpoint-short/ray ray miss
-pnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 46ffa800 bf7ffdcc bb027611 3c027611 00000000
+pnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 46ffa800 bf7ffdcc bb027621 3c027621 00000000
 pnp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa800 bf800000 b575fffe 3675fffe 00000000
 pnp/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa200 46ffa800 bf800000 b3e00000 34e00000 00000000
 pnp/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 00000000 00000000 00000000
 pnp/capsule-side-endpoint-short/ray ray miss
-pnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 46ffa000 bf7ffdee bc0253e1 00000000 00000000
-pnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 b689c2a1 00000000 00000000
+pnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 46ffa000 bf7ffdee bc0252e8 00000000 00000000
+pnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 46ffa000 bf800000 b67479d6 00000000 00000000
 pnp/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa800 46ffa000 bf800000 b5000001 00000000 00000000
 pnp/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 00000000 00000000 bf800000 00000000
 pnp/capsule-cap-endpoint-short/ray ray miss
 pnp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa1ff 3b008100 bb008100 bf7fffc0 00000000
-pnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 35840000 b5840000 bf800000 00000000
+pnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 46ffa200 35700000 b5700000 bf800000 00000000
 pnp/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 c6ffa200 46ffa200 b3000000 33000000 bf800000 00000000
 pnp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 pnp/turned-capsule-side-endpoint-short/ray ray miss
@@ -4619,7 +4718,31 @@ pnn/turned-beside/ray ray miss
 pnn/turned-still-in/ray ray hit 00000000 46ffa200 c6ffa200 c6ffa100 3f2aaaab bf2aaaab beaaaaab 3fc00000
 pnn/turned-still-out/ray ray miss
 pnn/point-sphere-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-sphere-tilted-ray-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 c6ffa000 c6ff9ffc be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff c6ff9fff c6ff9ff9 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-sphere-tilted-ray-short-four/ray ray miss
 pnn/point-capsule-tilted-ray/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-capsule-tilted-ray-flush/ray ray hit 3f800000 46ffa000 c6ffa000 c6ffa000 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 46ffa000 c6ffa000 c6ff9ffc be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 46ff9fff c6ff9fff c6ff9ff9 be0f6381 3e0f6381 3f7aee21 00000000
+pnn/point-capsule-tilted-ray-short-four/ray ray miss
+pnn/triangle-rounded-edge-on-0-0/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+pnn/triangle-rounded-edge-on-0-1/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+pnn/triangle-rounded-edge-on-0-2/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+pnn/triangle-rounded-edge-on-1-0/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 46ffa200 c6ffa600 c6ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnn/triangle-rounded-edge-on-1-1/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 46ffa200 c6ffa600 c6ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnn/triangle-rounded-edge-on-1-2/ray ray miss
+pnn/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 46ffa200 c6ffa600 c6ffa000 3f72dce9 3ea1e89c 00000000 00000000
+pnn/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd c6ff9ff9 c6ff9fff bec9afca 3f6b4d16 00000000 00000000
+pnn/capsule-oblique-line-endpoint-beyond/ray ray miss
+pnn/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 46ff9ffd c6ff9ff9 c6ff9fff 00000000 3f800000 00000000 00000000
+pnn/cuboid-oblique-line-endpoint-beyond/ray ray miss
 pnn/triangle-side--1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 pnn/triangle-side-1/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 pnn/triangle-tilted-transverse/ray ray hit 3f000000 46ffa000 c6ffa000 c6ffa000 3f1438f9 bf4e3902 3e00e3a1 00000000
@@ -4639,18 +4762,18 @@ pnn/triangle-tilted-no-area/ray ray miss
 pnn/triangle-still/ray ray miss
 pnn/sphere-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa800 bf800000 00000000 00000000 00000000
 pnn/sphere-endpoint-short/ray ray miss
-pnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 c6ffa800 bf7ffdcc bb027611 bc027611 00000000
+pnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa200 c6ffa800 bf7ffdcc bb027621 bc027621 00000000
 pnn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa800 bf800000 b575fffe b675fffe 00000000
 pnn/sphere-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa200 c6ffa800 bf800000 b3e00000 b4e00000 00000000
 pnn/capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 00000000 80000000 00000000
 pnn/capsule-side-endpoint-short/ray ray miss
-pnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 c6ffa000 bf7ffdee bc0253e1 80000000 00000000
-pnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 b689c2a1 80000000 00000000
+pnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 46ffa1ff c6ffa800 c6ffa000 bf7ffdee bc0252e8 80000000 00000000
+pnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa800 c6ffa000 bf800000 b67479d6 80000000 00000000
 pnn/capsule-side-endpoint-continued/ray ray hit 3f000001 46ffa200 c6ffa800 c6ffa000 bf800000 b5000001 80000000 00000000
 pnn/capsule-cap-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 pnn/capsule-cap-endpoint-short/ray ray miss
 pnn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa1ff 3b008100 bb008100 3f7fffc0 00000000
-pnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 35840000 b5840000 3f800000 00000000
+pnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 46ffa200 c6ffa200 c6ffa200 35700000 b5700000 3f800000 00000000
 pnn/capsule-cap-endpoint-continued/ray ray hit 3effffff 46ffa200 c6ffa200 c6ffa200 b3000000 33000000 3f800000 00000000
 pnn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 46ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 pnn/turned-capsule-side-endpoint-short/ray ray miss
@@ -5688,7 +5811,31 @@ npp/turned-beside/ray ray miss
 npp/turned-still-in/ray ray hit 00000000 c6ffa200 46ffa200 46ffa100 bf2aaaab 3f2aaaab 3eaaaaab 3fc00000
 npp/turned-still-out/ray ray miss
 npp/point-sphere-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-sphere-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 46ffa000 46ff9ffc 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff 46ff9fff 46ff9ff9 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-sphere-tilted-ray-short-four/ray ray miss
 npp/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-capsule-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 46ffa000 46ffa000 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 46ffa000 46ff9ffc 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff 46ff9fff 46ff9ff9 3e0f6381 be0f6381 bf7aee21 00000000
+npp/point-capsule-tilted-ray-short-four/ray ray miss
+npp/triangle-rounded-edge-on-0-0/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+npp/triangle-rounded-edge-on-0-1/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+npp/triangle-rounded-edge-on-0-2/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+npp/triangle-rounded-edge-on-1-0/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 c6ffa200 46ffa600 46ffa000 bf72dce9 bea1e89c 00000000 00000000
+npp/triangle-rounded-edge-on-1-1/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 c6ffa200 46ffa600 46ffa000 bf72dce9 bea1e89c 00000000 00000000
+npp/triangle-rounded-edge-on-1-2/ray ray miss
+npp/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 c6ffa200 46ffa600 46ffa000 bf72dce9 bea1e89c 00000000 00000000
+npp/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd 46ff9ff9 46ff9fff 3ec9afca bf6b4d16 00000000 00000000
+npp/capsule-oblique-line-endpoint-beyond/ray ray miss
+npp/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd 46ff9ff9 46ff9fff 00000000 bf800000 00000000 00000000
+npp/cuboid-oblique-line-endpoint-beyond/ray ray miss
 npp/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 3f800000 00000000 00000000 00000000
 npp/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf800000 00000000 00000000 00000000
 npp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 46ffa000 bf1438f9 3f4e3902 be00e3a1 00000000
@@ -5708,18 +5855,18 @@ npp/triangle-tilted-no-area/ray ray miss
 npp/triangle-still/ray ray miss
 npp/sphere-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa800 3f800000 00000000 00000000 00000000
 npp/sphere-endpoint-short/ray ray miss
-npp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 46ffa800 3f7ffdcc 3b027611 3c027611 00000000
+npp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 46ffa800 3f7ffdcc 3b027621 3c027621 00000000
 npp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa800 3f800000 3575fffe 3675fffe 00000000
 npp/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa200 46ffa800 3f800000 33e00000 34e00000 00000000
 npp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 00000000 00000000 00000000
 npp/capsule-side-endpoint-short/ray ray miss
-npp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 46ffa000 3f7ffdee 3c0253e1 00000000 00000000
-npp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 3689c2a1 00000000 00000000
+npp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 46ffa000 3f7ffdee 3c0252e8 00000000 00000000
+npp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 46ffa000 3f800000 367479d6 00000000 00000000
 npp/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa800 46ffa000 3f800000 35000001 00000000 00000000
 npp/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 00000000 00000000 bf800000 00000000
 npp/capsule-cap-endpoint-short/ray ray miss
 npp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa1ff bb008100 3b008100 bf7fffc0 00000000
-npp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 b5840000 35840000 bf800000 00000000
+npp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 46ffa200 b5700000 35700000 bf800000 00000000
 npp/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 46ffa200 46ffa200 33000000 b3000000 bf800000 00000000
 npp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 46ff9400 00000000 00000000 3f800000 00000000
 npp/turned-capsule-side-endpoint-short/ray ray miss
@@ -6757,7 +6904,31 @@ npn/turned-beside/ray ray miss
 npn/turned-still-in/ray ray hit 00000000 c6ffa200 46ffa200 c6ffa100 bf2aaaab 3f2aaaab beaaaaab 3fc00000
 npn/turned-still-out/ray ray miss
 npn/point-sphere-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-sphere-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 46ffa000 c6ff9ffc 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff 46ff9fff c6ff9ff9 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-sphere-tilted-ray-short-four/ray ray miss
 npn/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-capsule-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 46ffa000 c6ffa000 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 46ffa000 c6ff9ffc 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff 46ff9fff c6ff9ff9 3e0f6381 be0f6381 3f7aee21 00000000
+npn/point-capsule-tilted-ray-short-four/ray ray miss
+npn/triangle-rounded-edge-on-0-0/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+npn/triangle-rounded-edge-on-0-1/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+npn/triangle-rounded-edge-on-0-2/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+npn/triangle-rounded-edge-on-1-0/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 c6ffa200 46ffa600 c6ffa000 bf72dce9 bea1e89c 00000000 00000000
+npn/triangle-rounded-edge-on-1-1/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 c6ffa200 46ffa600 c6ffa000 bf72dce9 bea1e89c 00000000 00000000
+npn/triangle-rounded-edge-on-1-2/ray ray miss
+npn/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 c6ffa200 46ffa600 c6ffa000 bf72dce9 bea1e89c 00000000 00000000
+npn/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd 46ff9ff9 c6ff9fff 3ec9afca bf6b4d16 00000000 00000000
+npn/capsule-oblique-line-endpoint-beyond/ray ray miss
+npn/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd 46ff9ff9 c6ff9fff 00000000 bf800000 80000000 00000000
+npn/cuboid-oblique-line-endpoint-beyond/ray ray miss
 npn/triangle-side--1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 npn/triangle-side-1/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 npn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 46ffa000 c6ffa000 bf1438f9 3f4e3902 3e00e3a1 00000000
@@ -6777,18 +6948,18 @@ npn/triangle-tilted-no-area/ray ray miss
 npn/triangle-still/ray ray miss
 npn/sphere-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa800 3f800000 00000000 00000000 00000000
 npn/sphere-endpoint-short/ray ray miss
-npn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 c6ffa800 3f7ffdcc 3b027611 bc027611 00000000
+npn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa200 c6ffa800 3f7ffdcc 3b027621 bc027621 00000000
 npn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa800 3f800000 3575fffe b675fffe 00000000
 npn/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa200 c6ffa800 3f800000 33e00000 b4e00000 00000000
 npn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 00000000 80000000 00000000
 npn/capsule-side-endpoint-short/ray ray miss
-npn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 c6ffa000 3f7ffdee 3c0253e1 80000000 00000000
-npn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 3689c2a1 80000000 00000000
+npn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff 46ffa800 c6ffa000 3f7ffdee 3c0252e8 80000000 00000000
+npn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa800 c6ffa000 3f800000 367479d6 80000000 00000000
 npn/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 46ffa800 c6ffa000 3f800000 35000001 80000000 00000000
 npn/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 npn/capsule-cap-endpoint-short/ray ray miss
 npn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa1ff bb008100 3b008100 3f7fffc0 00000000
-npn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 b5840000 35840000 3f800000 00000000
+npn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 46ffa200 c6ffa200 b5700000 35700000 3f800000 00000000
 npn/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 46ffa200 c6ffa200 33000000 b3000000 3f800000 00000000
 npn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 46ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 npn/turned-capsule-side-endpoint-short/ray ray miss
@@ -7826,7 +7997,31 @@ nnp/turned-beside/ray ray miss
 nnp/turned-still-in/ray ray hit 00000000 c6ffa200 c6ffa200 46ffa100 bf2aaaab bf2aaaab 3eaaaaab 3fc00000
 nnp/turned-still-out/ray ray miss
 nnp/point-sphere-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-sphere-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 c6ffa000 46ff9ffc 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff c6ff9fff 46ff9ff9 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-sphere-tilted-ray-short-four/ray ray miss
 nnp/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-capsule-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 46ffa000 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 c6ffa000 46ff9ffc 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff c6ff9fff 46ff9ff9 3e0f6381 3e0f6381 bf7aee21 00000000
+nnp/point-capsule-tilted-ray-short-four/ray ray miss
+nnp/triangle-rounded-edge-on-0-0/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+nnp/triangle-rounded-edge-on-0-1/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+nnp/triangle-rounded-edge-on-0-2/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+nnp/triangle-rounded-edge-on-1-0/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 c6ffa200 c6ffa600 46ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnp/triangle-rounded-edge-on-1-1/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 c6ffa200 c6ffa600 46ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnp/triangle-rounded-edge-on-1-2/ray ray miss
+nnp/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 c6ffa200 c6ffa600 46ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnp/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd c6ff9ff9 46ff9fff 3ec9afca 3f6b4d16 80000000 00000000
+nnp/capsule-oblique-line-endpoint-beyond/ray ray miss
+nnp/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd c6ff9ff9 46ff9fff 80000000 3f800000 00000000 00000000
+nnp/cuboid-oblique-line-endpoint-beyond/ray ray miss
 nnp/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 3f800000 00000000 00000000 00000000
 nnp/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf800000 00000000 00000000 00000000
 nnp/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 46ffa000 bf1438f9 bf4e3902 be00e3a1 00000000
@@ -7846,18 +8041,18 @@ nnp/triangle-tilted-no-area/ray ray miss
 nnp/triangle-still/ray ray miss
 nnp/sphere-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa800 3f800000 00000000 00000000 00000000
 nnp/sphere-endpoint-short/ray ray miss
-nnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 46ffa800 3f7ffdcc bb027611 3c027611 00000000
+nnp/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 46ffa800 3f7ffdcc bb027621 3c027621 00000000
 nnp/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa800 3f800000 b575fffe 3675fffe 00000000
 nnp/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa200 46ffa800 3f800000 b3e00000 34e00000 00000000
 nnp/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 00000000 00000000 00000000
 nnp/capsule-side-endpoint-short/ray ray miss
-nnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 46ffa000 3f7ffdee bc0253e1 00000000 00000000
-nnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 b689c2a1 00000000 00000000
+nnp/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 46ffa000 3f7ffdee bc0252e8 00000000 00000000
+nnp/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 46ffa000 3f800000 b67479d6 00000000 00000000
 nnp/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa800 46ffa000 3f800000 b5000001 00000000 00000000
 nnp/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 00000000 00000000 bf800000 00000000
 nnp/capsule-cap-endpoint-short/ray ray miss
 nnp/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa1ff bb008100 bb008100 bf7fffc0 00000000
-nnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 b5840000 b5840000 bf800000 00000000
+nnp/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 46ffa200 b5700000 b5700000 bf800000 00000000
 nnp/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 c6ffa200 46ffa200 33000000 33000000 bf800000 00000000
 nnp/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 46ff9400 00000000 00000000 3f800000 00000000
 nnp/turned-capsule-side-endpoint-short/ray ray miss
@@ -8895,7 +9090,31 @@ nnn/turned-beside/ray ray miss
 nnn/turned-still-in/ray ray hit 00000000 c6ffa200 c6ffa200 c6ffa100 bf2aaaab bf2aaaab beaaaaab 3fc00000
 nnn/turned-still-out/ray ray miss
 nnn/point-sphere-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-sphere-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-sphere-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ff9ffc 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-sphere-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff c6ff9fff c6ff9ff9 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-sphere-tilted-ray-short-four/ray ray miss
 nnn/point-capsule-tilted-ray/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-capsule-tilted-ray-flush/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ffa000 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-capsule-tilted-ray-short-one/ray ray hit 3f800000 c6ffa000 c6ffa000 c6ff9ffc 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-capsule-tilted-ray-short-two/ray ray hit 3f800000 c6ff9fff c6ff9fff c6ff9ff9 3e0f6381 3e0f6381 3f7aee21 00000000
+nnn/point-capsule-tilted-ray-short-four/ray ray miss
+nnn/triangle-rounded-edge-on-0-0/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-0-0/ray ray miss
+nnn/triangle-rounded-edge-on-0-1/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-0-1/ray ray miss
+nnn/triangle-rounded-edge-on-0-2/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-0-2/ray ray miss
+nnn/triangle-rounded-edge-on-1-0/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-1-0/ray ray hit 3f000000 c6ffa200 c6ffa600 c6ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnn/triangle-rounded-edge-on-1-1/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-1-1/ray ray hit 3f000000 c6ffa200 c6ffa600 c6ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnn/triangle-rounded-edge-on-1-2/ray ray miss
+nnn/triangle-rounded-transverse-at-vertex-1-2/ray ray hit 3f000000 c6ffa200 c6ffa600 c6ffa000 bf72dce9 3ea1e89c 00000000 00000000
+nnn/capsule-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd c6ff9ff9 c6ff9fff 3ec9afca 3f6b4d16 00000000 00000000
+nnn/capsule-oblique-line-endpoint-beyond/ray ray miss
+nnn/cuboid-oblique-line-endpoint-within/ray ray hit 3f800000 c6ff9ffd c6ff9ff9 c6ff9fff 00000000 3f800000 00000000 00000000
+nnn/cuboid-oblique-line-endpoint-beyond/ray ray miss
 nnn/triangle-side--1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 3f800000 00000000 00000000 00000000
 nnn/triangle-side-1/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf800000 00000000 00000000 00000000
 nnn/triangle-tilted-transverse/ray ray hit 3f000000 c6ffa000 c6ffa000 c6ffa000 bf1438f9 bf4e3902 3e00e3a1 00000000
@@ -8915,18 +9134,18 @@ nnn/triangle-tilted-no-area/ray ray miss
 nnn/triangle-still/ray ray miss
 nnn/sphere-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa800 3f800000 00000000 00000000 00000000
 nnn/sphere-endpoint-short/ray ray miss
-nnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 c6ffa800 3f7ffdcc bb027611 bc027611 00000000
+nnn/sphere-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa200 c6ffa800 3f7ffdcc bb027621 bc027621 00000000
 nnn/sphere-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa800 3f800000 b575fffe b675fffe 00000000
 nnn/sphere-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa200 c6ffa800 3f800000 b3e00000 b4e00000 00000000
 nnn/capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 00000000 80000000 00000000
 nnn/capsule-side-endpoint-short/ray ray miss
-nnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 c6ffa000 3f7ffdee bc0253e1 80000000 00000000
-nnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 b689c2a1 80000000 00000000
+nnn/capsule-side-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa1ff c6ffa800 c6ffa000 3f7ffdee bc0252e8 80000000 00000000
+nnn/capsule-side-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa800 c6ffa000 3f800000 b67479d6 80000000 00000000
 nnn/capsule-side-endpoint-continued/ray ray hit 3f000001 c6ffa200 c6ffa800 c6ffa000 3f800000 b5000001 80000000 00000000
 nnn/capsule-cap-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 00000000 00000000 3f800000 00000000
 nnn/capsule-cap-endpoint-short/ray ray miss
 nnn/capsule-cap-endpoint-one-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa1ff bb008100 bb008100 3f7fffc0 00000000
-nnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 b5840000 b5840000 3f800000 00000000
+nnn/capsule-cap-endpoint-sub-grid-short/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ffa200 b5700000 b5700000 3f800000 00000000
 nnn/capsule-cap-endpoint-continued/ray ray hit 3effffff c6ffa200 c6ffa200 c6ffa200 33000000 33000000 3f800000 00000000
 nnn/turned-capsule-side-endpoint-contact/ray ray hit 3f800000 c6ffa200 c6ffa200 c6ff9400 00000000 00000000 bf800000 00000000
 nnn/turned-capsule-side-endpoint-short/ray ray miss
