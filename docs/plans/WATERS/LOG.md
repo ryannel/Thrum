@@ -2185,3 +2185,11 @@
   accepted studies, WP16 controls and support tooling. WP27 takes the three cues as one bounded
   diagnosis after WP11 and can close on negative or inconclusive evidence.
   [Builder handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Spike decision](DESIGN.md#underwater-light-spike-wp27).
+- 2026-11-28 The 2× and 4× Metal replays keep separate streaks on the hull at
+  both stations. The sunk float has resolution-sensitive joins, but its finer
+  fields disagree on closed cells. [Receiver diagnostic](../../../.orchestrate/evidence/WATERS/WP26/receiver-resolution/README.md).
+- The approved volume attempt separates the shallow bands in fixed frames. In
+  motion the low-Sun sea bands lose separation in both winds, and neither lake
+  keel view shows a readable water-to-water shadow. The paired 67% results did
+  not attribute a sustained cost increase to the remedy. WP16's renderer was
+  restored under the design's stop. [Motion and cost receipts](../../../.orchestrate/evidence/WATERS/WP26/volume-candidate/README.md).
