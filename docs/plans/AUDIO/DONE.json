@@ -319,7 +319,7 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP3/check.py mac-output",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-output/1795899612119580000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-output/1795899795690282000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -329,7 +329,7 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP3/check.py mac-lifecycle",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795899613568530000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795899797835312000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -340,7 +340,7 @@
           "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795899614917976000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795899799299523000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -350,7 +350,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_open::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/review-repair-output-open.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/review-repair-final-output-open.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
