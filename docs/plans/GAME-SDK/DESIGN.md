@@ -208,9 +208,9 @@ went instead:
 - **An event sent from inside `par_each`** (swarm), and **a lobby that takes the game's own rules and frame
   functions** (swarm). Each is [an entry of the map](#smaller-entries).
 - **A second way into a phase that is entered again** (arena). Its author would keep the lifecycle as it is.
-- **A scene added to the game from a test's own code** (swarm). A game with a `rules` module keeps every
-  function that changes the world there, so a practice scene is part of the game, and a test that wants
-  rules of its own builds a sketch.
+- **A scene added to the game from a test's own code** (swarm). A checked game keeps every
+  function that changes the world in its declared module, so a practice scene is part of the game. A test
+  that wants rules of its own builds a sketch.
 
 The entries of the map that round 4 found thin are sharpened where they stand:
 [3D space](#3d-space-and-a-kinematic-character) (one terrain that is drawn and stood on, what is placed and
@@ -345,7 +345,7 @@ Fifteen words carry the whole SDK. Each means the same thing in a 2D game, a 3D 
 
 | Word | What it is | In code |
 |---|---|---|
-| **Game** | The program: its scenes and what holds for all of them | `Game::new("Rockfall").scene(play).run()` |
+| **Game** | The program: its scenes and what holds for all of them | `Game::new("Rockfall").add(rules_module!(crate::rules)).scene(play).run()` |
 | **Scene** | One part of the game with its own setup, rules and look: a level, a menu, a match. One runs at a time. A scene is a type, and its fields are what it is entered with | `scenes.go_to(GameOver { dodged: 12 })` |
 | **Phase** | One stage of a scene, with its own rules: a countdown, a wave, an intermission | `scene.phase(Stage::Wave).rules((..))` |
 | **Entity** | One thing in the world | `entities.spawn(ROCK.at(x, 10.0))` |
@@ -405,8 +405,12 @@ Each invariant here is a mechanism a builder builds as written
 - **`pub fn game() -> Game` is the one value `main` runs and a test steps.** The templates keep it in
   `src/lib.rs`, so tests under `tests/` reach it as well as tests beside the code.
 - **A checked game declares its rules module at the game entry point**, where it constructs the `Game`.
-  The declaration resolves at compile time to the module whose sources the rules check builds. The game
-  carries that identity into startup, including when the module lives in a separate rules package.
+  Add `.add(rules_module!(crate::rules))` to the `Game::new(..)` chain. The macro resolves the Rust path
+  at compile time, and the game carries the module's identity into startup. For a separate rules package,
+  use its crate path, for example `.add(rules_module!(swarm_rules))`. The rules check can pass only after
+  checking the sources of the declared module against the profile. If a marked dependency and the
+  declaration select different sources, the checker must check the declared sources or report the disagreement
+  before recording a pass.
   With the declaration, `test()` checks each world-changing function against that module before the first
   tick, even if every registered function comes from elsewhere. Without it, the game is a sketch.
   Function paths establish where a registered function belongs. Only the declaration chooses the module,
@@ -496,11 +500,12 @@ Each invariant here is a mechanism a builder builds as written
 - **A sketch needs only its existing `Game::new(..)` and scene.** Its rules can stay at the top of the
   file and `test()` steps it. `run()` and every `cargo play` command refuse a sketch at startup, and
   `Game::multiplayer` and `play_recording` refuse it in a test. The error names the functions that change
-  the world, shows where to put them (`mod rules { .. }`) and shows how to declare that module at the game
-  entry point.
+  the world and shows `.add(rules_module!(crate::rules))` as the line to add to `Game::new(..)`. If the
+  rules are at the top level, it also shows where to move them (`mod rules { .. }`). When the rules already
+  live in the module, adding the declaration is the whole repair.
 - A game that outgrows one package may move the module to a package of its own, whose manifest says
-  `[package.metadata.thrum] rules = true`: the same check on the same code, with the same refusals, and
-  that package declares no feature.
+  `[package.metadata.thrum] rules = true`. The portable profile and startup registration checks apply to
+  the whole rules crate. That package declares no feature.
 - **The repository's guard** holds every package in a games repository, under the engine's `templates/` and
   under its `examples/` to `thrum` alone, from WP8
   ([ruling 5](../ARCHITECTURE.md#seam-rulings-for-game-sdk)), with the packages written on the engine's own
@@ -1878,8 +1883,7 @@ Cargo aliases onto the engine's tool. The game's `main` is the same file on ever
 | `cargo play --scene <name>` | Starts in another scene, with its default value, or with the value given in RON where it has none: `--scene 'Level(def: "cellar")'` |
 | `cargo play --host [--port <n>]` | Hosts a match with no window, and prints the ticket to join by and what it found in the slot its lobby continues from (O8) |
 
-Every one of these refuses a game with no `rules` module, with the functions to move and the step to take
-([section 1](#1-a-game-one-crate-one-package-one-value)). A game started any other way, such as `cargo run`
+Each command refuses a sketch with the repair from [section 1](#1-a-game-one-crate-one-package-one-value). A game started any other way, such as `cargo run`
 or an editor's run button, goes through the same `run()`, which plays only rules the check has passed as
 they were built.
 
@@ -1933,6 +1937,7 @@ does not guess one (K10). [The core](#the-core) says what each means and what al
 
 ```rust
 Game::new("Skylark")
+    .add(rules_module!(crate::rules))            // rules_module! takes the local module or the rules crate path
     .scene(f) | .scene((rules::level, screens::level))   // one function, or several that describe one scene
     .add(rules::prefabs)                        // fn(Game) -> Game, to keep a part of the description elsewhere
     .resource(value)  .component::<T>()  .prefab(NAME, definition)
@@ -3041,6 +3046,7 @@ fn main() -> thrum::Result {
 /// One value that `main` runs and a test steps.
 pub fn game() -> Game {
     Game::new("Rockfall")
+        .add(rules_module!(crate::rules))
         .prefab(ROCK, (Shape2d::circle(0.6).color(Color::GREY), Collider2d::circle(0.6).on(ROCKS)))
         .scene(play)
         .scene(game_over)
@@ -3185,7 +3191,11 @@ use rules::*;
 use thrum::prelude::*;
 
 fn main() -> thrum::Result {
-    Game::new("Thrum starter").local_settings::<Sun>().scene(clearing).run()
+    Game::new("Thrum starter")
+        .add(rules_module!(crate::rules))
+        .local_settings::<Sun>()
+        .scene(clearing)
+        .run()
 }
 
 /// Where the Sun stands is this screen's own, so these are local settings and may be plain `f32`.
@@ -3599,7 +3609,7 @@ fn pause_menu(mut ui: Ui, mut pause: Pause, menu: MyInput<Menu>, level: Res<Leve
 }
 ```
 
-`src/lib.rs` holds `game()`: `Game::new("Skylark")` with `.settings::<rules::Feel>()`,
+`src/lib.rs` holds `game()`: `Game::new("Skylark").add(rules_module!(crate::rules))` with `.settings::<rules::Feel>()`,
 `.content::<rules::LevelDef>("levels")`, `.saved::<rules::Records>(Slot::new("records"))` for best times,
 `.add(rules::prefabs)` and three scenes, each a pair such as `.scene((rules::level, screens::level))`. `main`
 runs it. `collect_coins` and `touch_flags` are a few lines each, as example E's `collect_gems` is.
@@ -4005,6 +4015,7 @@ No rule changes. The game says how many may play and takes the standard lobby:
 ```rust
 pub fn game() -> Game {
     Game::new("Swarm")
+        .add(rules_module!(crate::rules))
         .multiplayer(Multiplayer::players(1..=4))
         .lobby(Lobby::standard().starts(Arena))
         .add(rules::prefabs)

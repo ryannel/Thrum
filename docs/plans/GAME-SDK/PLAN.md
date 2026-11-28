@@ -25,7 +25,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: two functions that take `Random` may not share a name. The game is refused when it starts, and one is renamed.
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, and are not counted.
 - Assumption: a draw is the same in every build by one version of the compiler, and may differ under another version.
-- Assumption: a game with a `rules` module refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
+- Assumption: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one.
 - Assumption: a phase's length is fixed before its enter functions run, so a `lasts` function cannot read what they set up.
 - Assumption: a scene resumed from a save carries on its phase's clock and nothing else. The scene's own time, `Tick::in_scene()`, starts again, and a game that wants it kept saves it.
 - Assumption: at a game's crate root only the module is named `rules`. The check refuses anything else of that name.

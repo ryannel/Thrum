@@ -847,3 +847,17 @@
   streams and the phase clock. WP11 established prefab registration, placement and the prefab identity
   WP13 reads when it saves an entity. [WP1 review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
   · [WP11 review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
+
+### WP2 handoff design review of 28 November
+
+1. Section 1, R1 and the playable Rockfall, 3D starter, Skylark and Swarm entries now use
+   `.add(rules_module!(crate::rules))`. WP2.10 checks that adding that line alone repairs a game whose
+   rules are already in the block. The plan's pointer assumption now applies to a checked game.
+2. Section 1 binds a pass to the sources the entry point declares. WP2.10 pairs a clean marked dependency
+   with a declared local module whose registered rule uses raw-float arithmetic. The check must report
+   the violation or the conflicting selections and leave the game without a pass. We took the review's
+   suggestion to name the shared profile and registration cases for both layouts. Only a local module
+   shares its crate root with the game's other items.
+3. WP2.1, WP2.4 and WP2.11 each use an anchored nextest filter for their own test module and fail on
+   an empty selection. This also keeps the input guard from counting the input-mistake tests.
+   In this checkout all three selected zero tests and exited 4 with `no tests to run`.
