@@ -17,7 +17,8 @@ import merge_check_archive
 GIB = 1024 ** 3
 CAP = 8 * GIB
 FREE_FLOOR = 30_000_000_000
-COLD_HEADROOM = 8 * GIB
+# A full line-table build with draw-probe and the 2D controls used 9.17 GiB.
+COLD_HEADROOM = 10 * GIB
 WARM_HEADROOM = 2 * GIB
 MAIN = "refs/remotes/origin/main"
 COMMAND = ("./dev", "check")
@@ -318,9 +319,8 @@ def trim(checkout, retained):
     target = checkout / "target"
     debug = target / "debug"
     controls = [path for path in build_directories(checkout) if path != target]
-    # Incremental is off for verification. The merge check has no example runs.
-    # Keep the host/Wasm lints and standalone 2D build products when those
-    # expendable outputs suffice.
+    # Incremental is off for verification. Prefer the common host/Wasm
+    # libraries and standalone 2D build products to example and test links.
     real_directory(debug)
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
     groups = [debug / "incremental", debug / "examples", *tests,

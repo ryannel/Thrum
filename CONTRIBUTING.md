@@ -125,7 +125,7 @@ one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge
 normal `target/` there. The cache holds an exclusive lease through the check and cleanup, with one candidate
 at a time. Every check reruns its guards and selected tests. Cargo decides which builds are fresh.
 
-Admission reserves space for the build above a 30 GB free-space floor. When the cache exceeds 8 GiB, cleanup
+Admission reserves up to 10 GiB for build growth above a 30 GB free-space floor. When the cache exceeds 8 GiB, cleanup
 first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
 disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
 the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
