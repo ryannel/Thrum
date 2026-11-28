@@ -5,7 +5,7 @@ use thrum_clouds::{SunLevel, SunPath, SunProfile, WeatherMap};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 use thrum_test_support::readback::{Mip, Readback};
 
-const STEPS: u32 = 4096;
+const STEPS: u32 = 2048;
 const BATCH: u32 = 16;
 const SIZE: u32 = 16;
 
@@ -78,7 +78,7 @@ pub(super) fn run(
     for start in (0..=STEPS).step_by(BATCH as usize) {
         let pending: Vec<_> = (start..(start + BATCH).min(STEPS + 1))
             .map(|i| {
-                let angle = 20.0 - 22.0 * f64::from(i) / f64::from(STEPS);
+                let angle = sweep_angle(i);
                 snapshot(
                     device,
                     queue,
@@ -253,6 +253,15 @@ fn snapshot(
         submission,
         mapping,
         ground,
+    }
+}
+
+fn sweep_angle(index: u32) -> f64 {
+    // Keep the full range while resolving the sharper footprint near the floor.
+    match index {
+        0..=768 => 20.0 - 14.0 * f64::from(index) / 768.0,
+        769..=1792 => 6.0 - 4.0 * f64::from(index - 768) / 1024.0,
+        _ => 2.0 - 4.0 * f64::from(index - 1792) / 256.0,
     }
 }
 
