@@ -338,6 +338,7 @@ pub(crate) struct State {
     pub(crate) resources: Resources,
     pub(crate) scene_value: Option<SceneValue>,
     pub(crate) scene: usize,
+    pub(crate) space_cell: Option<crate::CellSize>,
     pub(crate) scene_entered: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
@@ -359,6 +360,7 @@ impl Clone for State {
         self.resources.clone_from(&source.resources);
         self.scene_value.clone_from(&source.scene_value);
         self.scene = source.scene;
+        self.space_cell = source.space_cell;
         self.scene_entered = source.scene_entered;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
@@ -428,6 +430,9 @@ impl StateEncode for State {
         if !self.tree.empty() {
             self.tree.encode(digest);
         }
+        if let Some(cell) = self.space_cell {
+            cell.write(&mut DataWriter(digest));
+        }
     }
 }
 
@@ -446,6 +451,7 @@ pub(crate) type LiveDirectory = Arc<Vec<(Entity, Handle)>>;
 pub(crate) struct Candidate {
     pub(crate) attempt: u64,
     pub(crate) state: State,
+    pub(crate) space: Mutex<crate::space::SpaceRows>,
     pub(crate) events: EventBuffers,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
@@ -558,6 +564,21 @@ impl TickGame for Authority {
                     .handle(entity.stable())
                     .expect("new life in tentative world");
                 entities.push((entity, handle));
+            }
+        }
+        if candidate.state.space_cell.is_some() && !candidate.spawned_entities.is_empty() {
+            let mut space = candidate.space.lock().expect("space births");
+            for &entity in &candidate.spawned_entities {
+                let handle = world
+                    .handle(entity.stable())
+                    .expect("new life in tentative world");
+                space.newborn(
+                    world,
+                    self.program.spatial_bindings(),
+                    entity,
+                    handle,
+                    &candidate.state.tree,
+                );
             }
         }
         candidate.retired_entities.clear();

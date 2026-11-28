@@ -197,6 +197,7 @@ pub(crate) enum Parameter {
     Exclusive(String, Exclusive),
     Random(String),
     Family,
+    Space,
 }
 
 impl Parameter {
@@ -204,6 +205,7 @@ impl Parameter {
         match self {
             Self::Query(name, _) | Self::Exclusive(name, _) | Self::Random(name) => name,
             Self::Family => "Family",
+            Self::Space => "Space2d",
         }
     }
 }
@@ -250,11 +252,19 @@ impl Signature {
             || crate::entity::contains_entities(self)
     }
 
-    pub(crate) fn needs_entities(&self) -> bool {
+    pub(crate) fn reads_space(&self) -> bool {
         self.0
             .iter()
-            .any(|parameter| matches!(parameter, Parameter::Query(..) | Parameter::Family))
-            || crate::entity::contains_entities(self)
+            .any(|parameter| matches!(parameter, Parameter::Space))
+    }
+
+    pub(crate) fn needs_entities(&self) -> bool {
+        self.0.iter().any(|parameter| {
+            matches!(
+                parameter,
+                Parameter::Query(..) | Parameter::Family | Parameter::Space
+            )
+        }) || crate::entity::contains_entities(self)
     }
 
     pub(crate) fn checks_entity_overlap(&self) -> bool {
@@ -323,7 +333,7 @@ impl Signature {
                         }
                     }
                 }
-                Parameter::Random(_) | Parameter::Family => {}
+                Parameter::Random(_) | Parameter::Family | Parameter::Space => {}
             }
         }
         Ok(())
@@ -364,6 +374,11 @@ impl Signature {
                     }
                 }
                 Parameter::Family => {
+                    insert(Column::of::<Transform2d>(), false);
+                    insert(Column::of::<Transform3d>(), false);
+                }
+                Parameter::Space => {
+                    insert(Column::of::<crate::Collider2d>(), false);
                     insert(Column::of::<Transform2d>(), false);
                     insert(Column::of::<Transform3d>(), false);
                 }

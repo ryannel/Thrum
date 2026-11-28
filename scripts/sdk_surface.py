@@ -30,14 +30,16 @@ def cargo(arguments, directory=ROOT, crate=None):
     return result.stdout
 
 
-def document(crate, directory=ROOT):
+def document(crate, directory=ROOT, target=None):
     metadata = json.loads(cargo(["metadata", "--locked", "--offline", "--format-version", "1",
                                  "--no-deps"], directory))
-    cargo(["rustdoc", "--locked", "--offline", "-p", crate, "--lib", "--",
+    kind, name = ("lib", crate) if target is None else target
+    selection = ["--lib"] if kind == "lib" else ["--bin", name]
+    cargo(["rustdoc", "--locked", "--offline", "-p", crate, *selection, "--",
            "-Z", "unstable-options", "--output-format", "json",
            "--document-private-items", "--document-hidden-items"], directory,
           crate.replace("-", "_"))
-    with (Path(metadata["target_directory"]) / "doc" / f'{crate.replace("-", "_")}.json').open() as source:
+    with (Path(metadata["target_directory"]) / "doc" / f'{name.replace("-", "_")}.json').open() as source:
         result = json.load(source)
     if result["format_version"] != RUSTDOC_FORMAT:
         raise ValueError(f"rustdoc JSON format {result['format_version']}, expected {RUSTDOC_FORMAT}")

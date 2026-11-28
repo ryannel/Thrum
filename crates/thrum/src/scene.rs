@@ -68,6 +68,7 @@ impl Names {
 pub(crate) struct Definition {
     pub(crate) label: &'static str,
     pub(crate) resources: Vec<ValueRef>,
+    pub(crate) space_cell: Option<crate::CellSize>,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) first_phase: Option<usize>,
     pub(crate) phases: Vec<PhaseDefinition>,
@@ -147,6 +148,15 @@ impl<S: SceneType> Default for Scene<S> {
 }
 
 impl<S: SceneType> Scene<S> {
+    /// Set the scene's spatial grid cell size.
+    /// ```
+    /// use thrum::{Scene, Space2d};
+    /// Scene::<()>::default().space2d(Space2d::cells(4.0));
+    /// ```
+    pub fn space2d(&mut self, cell_size: crate::CellSize) {
+        self.definition.space_cell = Some(cell_size);
+    }
+
     #[doc = scene_example!("Provide a resource when this scene is entered.", "#[derive(Resource)] struct Score(u32);", "scene.resource(Score(0));")]
     pub fn resource(&mut self, value: impl Resource) {
         self.definition.resources.push(Arc::new(value));

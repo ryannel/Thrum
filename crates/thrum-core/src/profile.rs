@@ -3,7 +3,9 @@
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 mod reader;
+mod turn;
 pub use reader::{StateDecodeError, StateReader};
+pub use turn::{normalize_turn, rotate_horizontal, rotate_vector, rotation_vectors};
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +21,11 @@ impl Number {
     pub const ZERO: Self = Self(0.0);
     /// One.
     pub const ONE: Self = Self(1.0);
+
+    /// Round an authored literal once to binary32.
+    pub const fn literal(value: f32) -> Self {
+        Self(value)
+    }
 
     /// Convert an integer with binary32 rounding.
     pub fn from_i32(value: i32) -> Self {

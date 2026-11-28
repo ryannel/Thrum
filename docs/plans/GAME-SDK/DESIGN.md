@@ -2212,6 +2212,8 @@ Tally<T>:     count(choice) -> u32;  leading() -> Option<T>, the choice opened f
 Space2d:      touching(entity), within(point, radius), in_rect(rect), nearest(point) -> Found;
               ray(from, to), sweep_circle(from, to, radius), motion_of(entity).sweep() -> Swept;
               motion_of(entity).delta() -> Vec2;  move_shape(from, &shape, step) -> Move2d;  at_tick_start() -> Space2d
+              Contact tolerance: 2⁻²⁰ of the largest starting coordinate magnitude, shape size or one unit.
+              Coincident circles use positive y for the contact normal.
 Found:        .on(layers) .except(entity) .within(r), then first(), any(), count() or iterate: each Near
 Near:         entity,  position,  distance
 Swept:        .on(layers) .except(entity), then first_hit() -> Option<Hit>, or hits() in order, for a shot that pierces

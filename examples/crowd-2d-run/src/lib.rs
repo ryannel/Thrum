@@ -133,3 +133,13 @@ pub fn vectors() -> String {
     serde_json::to_string(&thrum_core::profile::conformance_vectors())
         .expect("integer vectors serialize")
 }
+
+/// Return the SDK's fixed rotation vectors for comparison by the host.
+///
+/// # Panics
+/// If serializing a fixed-width integer vector fails.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn rotation_vectors() -> String {
+    serde_json::to_string(&thrum_core::profile::rotation_vectors())
+        .expect("integer vectors serialize")
+}

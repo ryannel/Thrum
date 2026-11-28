@@ -17,6 +17,17 @@ use thrum_core::profile::{StateDecode, StateEncode};
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
 pub struct Num(pub(crate) Number);
 
+/// Round an authored number to the portable binary32 representation.
+///
+/// ```
+/// use thrum::{Num, num};
+/// const GRAVITY: Num = num(-30.0);
+/// assert_eq!(GRAVITY, Num::from(-30));
+/// ```
+pub const fn num(value: f32) -> Num {
+    Num(Number::literal(value))
+}
+
 impl Num {
     /// The portable number zero.
     /// ```
@@ -36,6 +47,106 @@ impl Num {
     /// ```
     pub fn to_i32(self) -> i32 {
         self.0.to_i32()
+    }
+
+    /// Square root, rounded once.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(4.0).sqrt(), num(2.0));
+    /// ```
+    pub fn sqrt(self) -> Self {
+        Self(self.0.sqrt())
+    }
+
+    /// Magnitude.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(-3.0).abs(), num(3.0));
+    /// ```
+    pub fn abs(self) -> Self {
+        Self(self.0.abs())
+    }
+
+    /// Round towards negative infinity.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(-1.25).floor(), num(-2.0));
+    /// ```
+    pub fn floor(self) -> Self {
+        Self(self.0.floor())
+    }
+
+    /// Round towards positive infinity.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(-1.25).ceil(), num(-1.0));
+    /// ```
+    pub fn ceil(self) -> Self {
+        Self(self.0.ceil())
+    }
+
+    /// Round to the nearest integer with ties away from zero.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(1.5).round(), num(2.0));
+    /// ```
+    pub fn round(self) -> Self {
+        Self(self.0.round())
+    }
+
+    /// Choose the smaller value.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(2.0).min(1.0), num(1.0));
+    /// ```
+    pub fn min(self, other: impl Into<Self>) -> Self {
+        Self(self.0.min(other.into().0))
+    }
+
+    /// Choose the larger value.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(2.0).max(3.0), num(3.0));
+    /// ```
+    pub fn max(self, other: impl Into<Self>) -> Self {
+        Self(self.0.max(other.into().0))
+    }
+
+    /// Constrain the value to the inclusive range.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(4.0).clamp(0.0, 1.0), num(1.0));
+    /// ```
+    pub fn clamp(self, low: impl Into<Self>, high: impl Into<Self>) -> Self {
+        Self(self.0.clamp(low.into().0, high.into().0))
+    }
+
+    /// Interpolate by a fraction of the distance from this value to another.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(0.0).lerp(num(8.0), 0.25), num(2.0));
+    /// ```
+    pub fn lerp(self, other: Self, fraction: impl Into<Self>) -> Self {
+        self + (other - self) * fraction.into()
+    }
+
+    /// Give minus one, zero or one according to the value's sign.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(-9.0).sign(), num(-1.0));
+    /// ```
+    pub fn sign(self) -> Self {
+        Self::from(i32::from(self > Self::ZERO) - i32::from(self < Self::ZERO))
     }
 
     pub(crate) fn ratio(value: u64, scale: u64) -> Self {
@@ -62,13 +173,31 @@ impl From<i32> for Num {
     }
 }
 
+impl From<f32> for Num {
+    fn from(value: f32) -> Self {
+        num(value)
+    }
+}
+
+macro_rules! integer_conversions {
+    ($convert:expr; $($integer:ty),+) => {$(
+        impl From<$integer> for Num {
+            fn from(value: $integer) -> Self {
+                Self(Number::literal($convert(value)))
+            }
+        }
+    )+};
+}
+integer_conversions!(f32::from; u8, u16, i8, i16);
+integer_conversions!(|value| value as f32; u32, u64, u128, usize, i64, i128, isize);
+
 macro_rules! arithmetic {
     ($trait:ident, $method:ident, $operator:tt) => {
-        impl $trait for Num {
+        impl<Rhs: Into<Num>> $trait<Rhs> for Num {
             type Output = Self;
 
-            fn $method(self, rhs: Self) -> Self {
-                Self(self.0 $operator rhs.0)
+            fn $method(self, rhs: Rhs) -> Self {
+                Self(self.0 $operator rhs.into().0)
             }
         }
     };
@@ -77,6 +206,23 @@ arithmetic!(Add, add, +);
 arithmetic!(Sub, sub, -);
 arithmetic!(Mul, mul, *);
 arithmetic!(Div, div, /);
+
+macro_rules! scalar_comparison {
+    ($($scalar:ty),+) => {$(
+        impl PartialEq<$scalar> for Num {
+            fn eq(&self, other: &$scalar) -> bool {
+                *self == Self::from(*other)
+            }
+        }
+
+        impl PartialOrd<$scalar> for Num {
+            fn partial_cmp(&self, other: &$scalar) -> Option<std::cmp::Ordering> {
+                self.partial_cmp(&Self::from(*other))
+            }
+        }
+    )+};
+}
+scalar_comparison!(f32, i32);
 
 impl Neg for Num {
     type Output = Self;
@@ -141,6 +287,110 @@ impl Vec2 {
         x: Num::ZERO,
         y: Num::ZERO,
     };
+
+    /// Make a vector of authored constants rounded to binary32.
+    /// ```
+    /// use thrum::prelude::*;
+    /// const SIZE: Vec2 = Vec2::lit(0.5, 2.0);
+    /// assert_eq!(SIZE, vec2(0.5, 2.0));
+    /// ```
+    pub const fn lit(x: f32, y: f32) -> Self {
+        Self {
+            x: num(x),
+            y: num(y),
+        }
+    }
+
+    /// Sum the component-wise products.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(2, 3).dot(vec2(1, 0)), num(2.0));
+    /// ```
+    pub fn dot(self, other: Self) -> Num {
+        self.x * other.x + self.y * other.y
+    }
+
+    /// Squared distance from the origin.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(3, 4).length_squared(), num(25.0));
+    /// ```
+    pub fn length_squared(self) -> Num {
+        self.dot(self)
+    }
+
+    /// Distance from the origin.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(3, 4).length(), num(5.0));
+    /// ```
+    pub fn length(self) -> Num {
+        self.length_squared().sqrt()
+    }
+
+    /// Distance from another point.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(1, 1).distance(vec2(4, 5)), num(5.0));
+    /// ```
+    pub fn distance(self, other: Self) -> Num {
+        (self - other).length()
+    }
+
+    /// Rescale to unit length, returning zero for a zero vector.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(0, 2).normalized_or_zero(), vec2(0, 1));
+    /// ```
+    pub fn normalized_or_zero(self) -> Self {
+        let length = self.length();
+        if length == Num::ZERO {
+            Self::ZERO
+        } else {
+            self / length
+        }
+    }
+
+    /// Limit a vector's length while preserving its direction.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(0, 3).clamp_length(1), vec2(0, 1));
+    /// ```
+    pub fn clamp_length(self, limit: impl Into<Num>) -> Self {
+        let limit = limit.into().max(0);
+        let length = self.length();
+        if length > limit {
+            self * (limit / length)
+        } else {
+            self
+        }
+    }
+
+    /// Clamp both coordinates to the bounds of a rectangle.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// let screen = Rect::new(vec2(0, 0), vec2(9, 6));
+    /// assert_eq!(vec2(12, 1).clamp_to(screen), vec2(9, 1));
+    /// ```
+    pub fn clamp_to(self, rect: crate::Rect) -> Self {
+        vec2(
+            self.x.clamp(rect.min.x, rect.max.x),
+            self.y.clamp(rect.min.y, rect.max.y),
+        )
+    }
+
+    /// Interpolate by a fraction of the distance to another point.
+    #[must_use]
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec2::ZERO.lerp(vec2(2, 4), 0.5), vec2(1, 2));
+    /// ```
+    pub fn lerp(self, other: Self, fraction: impl Into<Num>) -> Self {
+        self + (other - self) * fraction.into()
+    }
 }
 
 /// Make a vector from two portable coordinates.
@@ -168,10 +418,26 @@ impl Sub for Vec2 {
     }
 }
 
-impl Mul<Num> for Vec2 {
+impl<T: Into<Num>> Mul<T> for Vec2 {
     type Output = Self;
-    fn mul(self, rhs: Num) -> Self {
+    fn mul(self, rhs: T) -> Self {
+        let rhs = rhs.into();
         vec2(self.x * rhs, self.y * rhs)
+    }
+}
+
+impl<T: Into<Num>> Div<T> for Vec2 {
+    type Output = Self;
+    fn div(self, rhs: T) -> Self {
+        let rhs = rhs.into();
+        vec2(self.x / rhs, self.y / rhs)
+    }
+}
+
+impl Neg for Vec2 {
+    type Output = Self;
+    fn neg(self) -> Self {
+        vec2(-self.x, -self.y)
     }
 }
 

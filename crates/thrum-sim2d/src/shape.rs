@@ -150,3 +150,100 @@ impl Shape {
         }
     }
 }
+
+impl Shape {
+    /// Test exact overlap between two validated closed shapes.
+    pub fn intersects_shape(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Circle { centre, radius }, shape) | (shape, Self::Circle { centre, radius }) => {
+                shape.intersects(&Circle {
+                    slot: 0,
+                    centre,
+                    radius,
+                })
+            }
+            (
+                Self::Box {
+                    minimum: a,
+                    maximum: b,
+                },
+                Self::Box {
+                    minimum: c,
+                    maximum: d,
+                },
+            ) => a.x <= d.x && c.x <= b.x && a.y <= d.y && c.y <= b.y,
+            (Self::Capsule { start, end, radius }, Self::Box { minimum, maximum })
+            | (Self::Box { minimum, maximum }, Self::Capsule { start, end, radius }) => {
+                let vertices = corners(minimum, maximum);
+                let inside = |point: Vector| {
+                    point.x >= minimum.x
+                        && point.x <= maximum.x
+                        && point.y >= minimum.y
+                        && point.y <= maximum.y
+                };
+                inside(start)
+                    || inside(end)
+                    || edges(vertices).any(|(a, b)| segments_overlap(start, end, a, b, radius))
+            }
+            (
+                Self::Capsule {
+                    start: a,
+                    end: b,
+                    radius: r,
+                },
+                Self::Capsule {
+                    start: c,
+                    end: d,
+                    radius: s,
+                },
+            ) => segments_overlap(a, b, c, d, r + s),
+        }
+    }
+}
+
+pub(super) fn corners(minimum: Vector, maximum: Vector) -> [Vector; 4] {
+    [
+        minimum,
+        Vector {
+            x: maximum.x,
+            y: minimum.y,
+        },
+        maximum,
+        Vector {
+            x: minimum.x,
+            y: maximum.y,
+        },
+    ]
+}
+
+pub(super) fn edges(vertices: [Vector; 4]) -> impl Iterator<Item = (Vector, Vector)> {
+    (0..4).map(move |index| (vertices[index], vertices[(index + 1) % 4]))
+}
+
+fn segments_overlap(a: Vector, b: Vector, c: Vector, d: Vector, radius: N) -> bool {
+    let straddles = |a: Vector, b: Vector, c: Vector, d: Vector| {
+        let side = |point: Vector| (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+        let c = side(c);
+        let d = side(d);
+        (c < N::ZERO && d > N::ZERO) || (d < N::ZERO && c > N::ZERO)
+    };
+    if straddles(a, b, c, d) && straddles(c, d, a, b) {
+        return true;
+    }
+    let capsule = |start, end| Shape::Capsule { start, end, radius };
+    for (shape, point) in [
+        (capsule(a, b), c),
+        (capsule(a, b), d),
+        (capsule(c, d), a),
+        (capsule(c, d), b),
+    ] {
+        if shape.intersects(&Circle {
+            slot: 0,
+            centre: point,
+            radius: N::ZERO,
+        }) {
+            return true;
+        }
+    }
+    false
+}

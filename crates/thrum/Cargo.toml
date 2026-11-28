@@ -12,6 +12,7 @@ default = []
 [dependencies]
 thrum-core = { path = "../thrum-core" }
 thrum-derive = { path = "../thrum-derive" }
+thrum-sim2d = { path = "../thrum-sim2d" }
 
 [dev-dependencies]
 serde_json = "=1.0.154"
