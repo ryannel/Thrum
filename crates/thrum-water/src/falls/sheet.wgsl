@@ -282,11 +282,13 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
     let reflection = environment_reflection(reflect(-look, up), 0.12, facing).radiance;
     let diffuse = environment_diffuse(vec3(0.0, 1.0, 0.0));
     let fraction = input.across_fraction.w;
-    let outlet = smoothstep(0.02, 0.86, input.receiving.z);
+    let near = 1.0 - smoothstep(14.0, 46.0, distance(input.world_time.xyz, view.camera_xyz_time.xyz));
+    let outlet = mix(0.22, smoothstep(0.02, 0.86, input.receiving.z), near);
     let roll = smoothstep(-0.15, 0.02, fraction)
         * (1.0 - smoothstep(0.07 + 0.077 * outlet, 0.23, fraction));
     let turn = abs(normal.y);
-    let crest_curve = smoothstep(0.10, 0.52, turn) * (1.0 - smoothstep(0.68, 0.98, turn));
+    let crest_curve = mix(0.52,
+        smoothstep(0.10, 0.52, turn) * (1.0 - smoothstep(0.68, 0.98, turn)), near);
     let clear = mix(diffuse * 0.19, reflection, 0.38 + 0.31 * grazing)
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
     let rim = input.edge * input.edge;
@@ -295,7 +297,8 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
         * (1.0 - smoothstep(-0.05 + 0.13 * outlet, (0.17 + 0.065 * outlet - 0.08 * rim) * opening, fraction));
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
     let alpha = (0.025 + 0.05 * grazing
-        + 0.50 * roll * (0.25 + 0.75 * crest_curve) * (0.04 + 0.96 * outlet)) * wet * edge;
+        + 0.50 * roll * (0.25 + 0.75 * crest_curve) * (0.04 + 0.96 * outlet))
+        * wet * edge * mix(0.48, 1.0, near);
     if alpha < 0.012 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();

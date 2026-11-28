@@ -21,6 +21,7 @@ const STRANDS_PER_SEGMENT: usize = 8;
 const STRAND_SIDES: usize = 8;
 const STRAND_EDGE: f32 = 4.0;
 const TONGUE_EDGE: f32 = 3.625;
+const TONGUE_COLUMNS: usize = 12;
 const PACKET_SLOTS: usize = 4;
 const STRAND_ROLL_START: f32 = 0.18;
 const VERTICES_PER_SEGMENT: usize =
@@ -537,23 +538,33 @@ fn mesh(
         let foot = strip(1.0);
         if half.discharge[2] < 0.53 {
             let tongue = |fraction| {
-                let mut section = strip(fraction);
-                for (column, vertex) in section.iter_mut().enumerate() {
+                let section = strip(fraction);
+                let seed = section[1].velocity_along[3];
+                let centre = 0.50 + 0.095 * (seed * 4.13).sin();
+                let half_width = 0.31 + 0.078 * (seed * 7.33).cos();
+                std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
+                    let width_fraction = column as f32 / TONGUE_COLUMNS as f32;
+                    let mut vertex = section_vertex(section, width_fraction);
                     // Joined paths share one film. Feather only where it
                     // meets the rock at the actual outer edge of the lip.
-                    let edge = vertex.edge_receiver[0] * (1.0 - vertex.edge_receiver[3]);
+                    let taper = |end: Vertex, distance: f32| {
+                        (1.0 - end.edge_receiver[3]) * (1.0 - 3.6 * distance).max(0.0)
+                    };
+                    let edge =
+                        taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction);
                     vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
                     let forward =
                         Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
                     let along = vertex.velocity_along[3];
                     let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
-                    let centre = f32::from(column == 1);
-                    vertex.edge_receiver[2] = centre * opening;
+                    let core = (1.0 - ((width_fraction - centre) / half_width).abs()).max(0.0);
+                    let core = core * core * (3.0 - 2.0 * core);
+                    vertex.edge_receiver[2] = core * opening;
                     let roll = ((fraction as f32 + 0.13) / (0.35 * opening)).clamp(0.0, 1.0);
                     let (out, down) = (roll * std::f32::consts::FRAC_PI_2).sin_cos();
                     let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + (0.018 + 0.22 * centre * down * out) * Vec3::Y
-                        + out * (0.045 + 0.45 * centre) * opening * forward.normalize_or_zero();
+                        + (0.018 + 0.19 * core * down * out) * Vec3::Y
+                        + out * (0.065 + 0.38 * core) * opening * forward.normalize_or_zero();
                     // This part of a trickle is still a film on the brink.
                     // Follow the rendered bed where the stored path crosses it.
                     if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
@@ -561,13 +572,22 @@ fn mesh(
                         lifted.y = lifted.y.max(rock as f32 + 0.022);
                     }
                     vertex.world_time = lifted.extend(vertex.world_time[3]).to_array();
-                }
-                section
+                    vertex
+                })
             };
             let mut top = tongue(-1.0);
             for fraction in (1..=20).map(|row| -1.0 + f64::from(row) / 16.0) {
                 let bottom = tongue(fraction);
-                stitch(vertices, top, bottom);
+                for column in 0..TONGUE_COLUMNS {
+                    vertices.extend([
+                        top[column],
+                        top[column + 1],
+                        bottom[column],
+                        top[column + 1],
+                        bottom[column + 1],
+                        bottom[column],
+                    ]);
+                }
                 top = bottom;
             }
             filament(vertices, |fraction| at(fraction, 1), stations());
@@ -654,22 +674,29 @@ fn fall_packets(
     }
 }
 
+fn section_vertex(section: [Vertex; 3], distance: f32) -> Vertex {
+    let (a, b, t) = if distance <= 0.5 {
+        (section[0], section[1], 2.0 * distance)
+    } else {
+        (section[1], section[2], 2.0 * distance - 1.0)
+    };
+    let interpolate = |a, b| Vec4::from_array(a).lerp(Vec4::from_array(b), t).to_array();
+    Vertex {
+        world_time: interpolate(a.world_time, b.world_time),
+        velocity_along: interpolate(a.velocity_along, b.velocity_along),
+        discharge: interpolate(a.discharge, b.discharge),
+        across_fraction: interpolate(a.across_fraction, b.across_fraction),
+        edge_receiver: interpolate(a.edge_receiver, b.edge_receiver),
+    }
+}
+
 #[expect(clippy::cast_precision_loss, reason = "ribbon indices are bounded")]
 fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STRANDS_PER_SEGMENT] {
     let at = |distance: f32| {
-        let (a, b, t) = if distance <= 0.5 {
-            (section[0], section[1], 2.0 * distance)
-        } else {
-            (section[1], section[2], 2.0 * distance - 1.0)
-        };
-        let interpolate = |a, b| Vec4::from_array(a).lerp(Vec4::from_array(b), t).to_array();
-        Vertex {
-            world_time: interpolate(a.world_time, b.world_time),
-            velocity_along: interpolate(a.velocity_along, b.velocity_along),
-            discharge: interpolate(a.discharge, b.discharge),
-            across_fraction: interpolate(a.across_fraction, b.across_fraction),
-            edge_receiver: [0.0, a.edge_receiver[1], a.edge_receiver[2], 0.0],
-        }
+        let mut vertex = section_vertex(section, distance);
+        vertex.edge_receiver[0] = 0.0;
+        vertex.edge_receiver[3] = 0.0;
+        vertex
     };
     let step = 1.0 / count as f32;
     let division = |index: usize| {

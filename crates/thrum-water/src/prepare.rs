@@ -1255,6 +1255,10 @@ const OPTICAL_PATHS: &str = concat!(
 fn fall_optical_paths() -> String {
     OPTICAL_PATHS
         .replace(
+            "let air_body = registered && side > 0.0;",
+            "let air_body = registered && (side > 0.0 || (side == 0.0 && body.low.w > 0.0));",
+        )
+        .replace(
             "&& in_box(hit.point, optics.bodies[index])",
             "&& in_box(hit.point, optics.bodies[index]) && source_matches(hit, optics.bodies[index])",
         )
