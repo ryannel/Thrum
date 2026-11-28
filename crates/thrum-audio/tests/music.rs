@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
-use thrum_audio::{Config, Handle, Mix, MusicId, Record, VoiceSettings, Volumes};
+use thrum_audio::{Config, Error, Handle, Mix, MusicId, Record, VoiceSettings, Volumes};
 use thrum_audio_format::{
     MusicLayout, MusicProduct, music_header,
     qoa::{self, Cursor, FRAME_SAMPLES},
 };
 use thrum_test_support::allocations::count;
+
+use crate::support::nonfinite_call;
 
 const RATE: usize = 48_000;
 const RAMP: usize = 128;
@@ -71,6 +73,25 @@ fn close(observed: f32, expected: f32) {
         (observed - expected).abs() <= 0.01,
         "observed {observed}, expected {expected}"
     );
+}
+
+#[test]
+fn nonfinite_fades_are_counted_and_leave_music_playing() {
+    let mut scene = Scene::new();
+    let track = scene.handle.add_music(TRACK).expect("proof track");
+    scene.say(Some(track), RAMP);
+    scene.advance(RAMP);
+    let original = decode(TRACK);
+    for (attempt, seconds) in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY]
+        .into_iter()
+        .enumerate()
+    {
+        if let Some(result) = nonfinite_call(|| scene.handle.say_music(None, seconds)) {
+            assert!(matches!(result, Err(Error::FadeTime)));
+        }
+        assert_eq!(scene.handle.record().bad_values, (attempt + 1) as u64);
+        exact(scene.frame(), original[RAMP + attempt]);
+    }
 }
 
 // The reference run has all quiet witnesses. Each other run changes just one track's

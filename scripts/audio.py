@@ -19,7 +19,8 @@ COOK = TARGET / "release/examples/audio-cook-proof"
 NODE = ROOT / "scripts/audio_module.mjs"
 FIXTURES = ROOT / "crates/thrum-audio/tests/fixtures/audio"
 DIGEST = ROOT / "crates/thrum-audio/tests/reference.digest"
-CARGO = ("rustup", "run", "stable", "cargo")
+CARGO_CHANNEL = "stable"
+CARGO = ("rustup", "run", CARGO_CHANNEL, "cargo")
 
 
 def run(*command, capture=False, timeout=600, env=None):
@@ -31,7 +32,7 @@ def run(*command, capture=False, timeout=600, env=None):
 
 
 def cargo_env():
-    rustc = run("rustup", "which", "--toolchain", "stable", "rustc", capture=True)
+    rustc = run("rustup", "which", "--toolchain", CARGO_CHANNEL, "rustc", capture=True)
     return dict(os.environ, RUSTC=rustc, RUSTC_WRAPPER=os.environ.get("RUSTC_WRAPPER", ""))
 
 
@@ -161,7 +162,10 @@ def costs():
 
 
 def closure():
-    from repo_check import AUDIO_SOURCE_PACKAGES, IOS_FORBIDDEN_RUNTIME_PACKAGES
+    from repo_check import (
+        AUDIO_SOURCE_PACKAGES, RUNTIME_FORBIDDEN_AUTHORING_PACKAGES,
+        check_shipping_runtime_closures, normal_runtime_packages,
+    )
 
     info = json.loads(run(*CARGO, "metadata", "--no-deps", "--format-version", "1",
                           "--locked", "--offline", capture=True))
@@ -172,28 +176,26 @@ def closure():
     if missing := required - packages.keys():
         raise ValueError(f"closure proof has missing workspace packages: {sorted(missing)}")
     source_deps = {dep["name"] for dep in packages["thrum-cook"]["dependencies"]}
-    if not AUDIO_SOURCE_PACKAGES <= source_deps or not AUDIO_SOURCE_PACKAGES <= IOS_FORBIDDEN_RUNTIME_PACKAGES:
+    if (not AUDIO_SOURCE_PACKAGES <= source_deps
+            or not AUDIO_SOURCE_PACKAGES <= RUNTIME_FORBIDDEN_AUTHORING_PACKAGES):
         raise ValueError("the audio source libraries must be in the cooker and the authoring guard")
     users = {name for name, package in packages.items()
              if any(dep["name"] in AUDIO_SOURCE_PACKAGES for dep in package["dependencies"])}
     if users != {"thrum-cook"}:
         raise ValueError(f"audio source libraries are authoring-only: {sorted(users)}")
+    if errors := check_shipping_runtime_closures(ROOT, CARGO_CHANNEL):
+        raise ValueError("\n".join(errors))
 
     targets = ("aarch64-apple-darwin", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
     data = {}
     for package, forbidden in [
-        ("thrum-audio", IOS_FORBIDDEN_RUNTIME_PACKAGES | {"thrum-render", "thrum-app", "winit", "wgpu"}),
+        ("thrum-audio", RUNTIME_FORBIDDEN_AUTHORING_PACKAGES | {"thrum-render", "thrum-app", "winit", "wgpu"}),
         ("thrum-app", {"thrum-audio", "thrum-audio-format"}),
         ("v1-game", {"thrum-audio", "thrum-audio-format"}),
     ]:
         data[package] = {}
         for target in targets:
-            tree = run(*CARGO, "tree", "--package", package, "--target", target,
-                       "--edges", "normal", "--prefix", "none", "--color", "never",
-                       "--locked", "--offline", capture=True)
-            names = {line.split()[0] for line in tree.splitlines() if line}
-            if package not in names:
-                raise ValueError(f"{package} is missing from its {target} closure")
+            names = normal_runtime_packages(ROOT, CARGO_CHANNEL, package, target)
             if unwanted := names & forbidden:
                 raise ValueError(f"{package} links forbidden packages on {target}: {sorted(unwanted)}")
             data[package][target] = sorted(names)

@@ -361,14 +361,31 @@ class RepositoryChecks(unittest.TestCase):
             self.assertIn(".config/long-tests.txt:1: game has no test binary gone",
                           check(root, metadata, "game features=probe gone\n"))
 
-    def test_ios_runtime_closure_rejects_authoring_and_sqlite(self):
-        tree = "v1-game-ios v0.1.0\nv1-game v0.1.0\nthrum-cook v0.1.0\nthrum-source v0.1.0\nrusqlite v0.40.2\nlibsqlite3-sys v0.38.0\n"
+    def test_shipping_runtime_closures_reject_target_specific_authoring_and_sqlite(self):
+        mac = "aarch64-apple-darwin"
+        ios = "aarch64-apple-ios"
         with patch.object(repo_check.subprocess, "run") as run:
-            run.return_value.returncode = 0
-            run.return_value.stdout = tree
-            errors = repo_check.check_ios_runtime_closure(Path("."), "1.99.1")
-        self.assertEqual(len(errors), 4)
-        self.assertTrue(all("iOS runtime includes authoring package" in error for error in errors))
+            def cargo_tree(command, **_kwargs):
+                package = command[command.index("--package") + 1]
+                target = command[command.index("--target") + 1]
+                self.assertEqual(command[command.index("--edges") + 1], "normal")
+                packages = [package, *{
+                    mac: ("thrum-cook", "lewton", "ogg"),
+                    ios: ("thrum-source", "rusqlite", "libsqlite3-sys"),
+                }.get(target, ())]
+                return repo_check.subprocess.CompletedProcess(
+                    command, 0, stdout="".join(f"{name} v0.1.0\n" for name in packages)
+                )
+
+            run.side_effect = cargo_tree
+            errors = repo_check.check_shipping_runtime_closures(Path("."), "1.99.1")
+            self.assertEqual(run.call_count, 4)
+        self.assertEqual(errors, [
+            *(f"v1-game on {mac} includes authoring package: {name}"
+              for name in ("lewton", "ogg", "thrum-cook")),
+            *(f"v1-game-ios on {ios} includes authoring package: {name}"
+              for name in ("libsqlite3-sys", "rusqlite", "thrum-source")),
+        ])
 
     def test_unused_direct_dependency_requires_a_source_use_or_reasoned_macro_record(self):
         with tempfile.TemporaryDirectory() as directory:

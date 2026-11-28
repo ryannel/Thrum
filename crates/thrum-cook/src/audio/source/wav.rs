@@ -61,19 +61,23 @@ impl Format {
         let channels = checked_channels(u16_at(head, 2))?;
         let rate = u32_at(head, 4);
         let bits = u16_at(head, 14);
+        let mut valid_bits = bits;
         if encoding == 0xfffe {
             let ext = bytes
                 .first_chunk::<40>()
                 .ok_or("truncated extensible WAV format")?;
             if u16_at(ext, 16) != 22
                 || ext[26..] != [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71]
-                || u16_at(ext, 18) != bits
             {
                 return Err("unsupported extensible WAV PCM format".into());
             }
             encoding = u16_at(ext, 24);
+            valid_bits = u16_at(ext, 18);
         }
-        if !matches!((encoding, bits), (1, 8 | 16 | 24) | (3, 32)) {
+        if !matches!(
+            (encoding, valid_bits, bits),
+            (1, 8, 8) | (1, 16, 16) | (1, 24, 24 | 32) | (3, 32, 32)
+        ) {
             return Err("WAV must contain 8-, 16-, 24-bit integer or 32-bit float PCM".into());
         }
         let align = bits / 8 * u16::from(channels);
@@ -92,16 +96,15 @@ impl Format {
     }
 
     fn sample(&self, bytes: &[u8]) -> f64 {
-        match self.bits {
-            8 => (f64::from(bytes[0]) - 128.0) / 128.0,
-            16 => f64::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32_768.0,
-            24 => {
-                f64::from(i32::from_le_bytes([0, bytes[0], bytes[1], bytes[2]])) / 2_147_483_648.0
+        match (self.encoding, self.bits) {
+            (_, 8) => (f64::from(bytes[0]) - 128.0) / 128.0,
+            (_, 16) => f64::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32_768.0,
+            (1, _) => {
+                // Extensible PCM left-aligns its valid bits in the container.
+                let &[low, middle, high] = bytes.last_chunk::<3>().expect("24-bit PCM sample");
+                f64::from(i32::from_le_bytes([0, low, middle, high])) / 2_147_483_648.0
             }
-            _ => {
-                debug_assert_eq!(self.encoding, 3);
-                f64::from(f32::from_bits(u32_at(bytes, 0)))
-            }
+            _ => f64::from(f32::from_bits(u32_at(bytes, 0))),
         }
     }
 }

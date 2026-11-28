@@ -83,7 +83,7 @@ impl RemoteGeneration {
 pub struct DevClient<F> {
     fetch: F,
     base: String,
-    preferences: [Vec<Profile>; 5],
+    preferences: HashMap<ProductKind, Vec<Profile>>,
     /// Epoch and generation of the last generation returned.
     resident: Option<(u32, u64)>,
     /// Generation the next long poll waits beyond; `None` asks for the current record at once.
@@ -110,7 +110,7 @@ impl<F: Fetch> DevClient<F> {
         Ok(Self {
             fetch,
             base: base.to_owned(),
-            preferences: std::array::from_fn(|_| vec![Profile::Portable]),
+            preferences: HashMap::new(),
             resident: None,
             after: None,
             held: HashMap::new(),
@@ -120,7 +120,7 @@ impl<F: Fetch> DevClient<F> {
     /// Profiles to resolve products of `kind` with, best first, as passed to
     /// [`Manifest::resolve`]. Only the resolved product of each name is fetched.
     pub fn prefer(&mut self, kind: ProductKind, profiles: &[Profile]) {
-        self.preferences[kind_index(kind)] = profiles.to_vec();
+        self.preferences.insert(kind, profiles.to_vec());
     }
 
     /// URL of the next `HEAD` request.
@@ -214,18 +214,6 @@ impl<F: Fetch> DevClient<F> {
     }
 }
 
-fn kind_index(kind: ProductKind) -> usize {
-    match kind {
-        ProductKind::Mesh => 0,
-        ProductKind::Texture => 1,
-        ProductKind::Volume => 2,
-        ProductKind::SpriteSheet => 3,
-        ProductKind::Font => 4,
-        ProductKind::Sound => 5,
-        ProductKind::Music => 6,
-    }
-}
-
 /// Whether `head` replaces the resident generation (same rule as the native watcher).
 fn is_newer(resident: Option<(u32, u64)>, head: &Head) -> bool {
     !resident
@@ -260,7 +248,7 @@ fn accept_product(
 /// The product each logical name resolves to under `preferences`, with its manifest length.
 fn wanted_products(
     manifest: &Manifest,
-    preferences: &[Vec<Profile>; 5],
+    preferences: &HashMap<ProductKind, Vec<Profile>>,
 ) -> HashMap<ContentHash, u64> {
     let mut wanted = HashMap::new();
     let mut previous = None;
@@ -270,7 +258,10 @@ fn wanted_products(
             continue;
         }
         previous = Some(entry.name);
-        if let Some(chosen) = manifest.resolve(entry.name, &preferences[kind_index(entry.kind)]) {
+        let profiles = preferences
+            .get(&entry.kind)
+            .map_or([Profile::Portable].as_slice(), Vec::as_slice);
+        if let Some(chosen) = manifest.resolve(entry.name, profiles) {
             wanted.insert(chosen.product, chosen.byte_len);
         }
     }

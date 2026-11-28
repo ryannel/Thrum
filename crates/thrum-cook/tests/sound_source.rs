@@ -25,6 +25,48 @@ fn integer_48k_mono_and_stereo_round_trip_exactly() {
 }
 
 #[test]
+fn extensible_24_bit_pcm_cooks_identically_in_packed_and_padded_containers() {
+    for channels in [1, 2] {
+        let samples = tone(TARGET, 4_800, &[1000, 440][..usize::from(channels)]);
+        let wav = wav(&samples, channels, TARGET, 1, 24);
+        let expected = product("packed.wav", &wav, AudioKind::Sound);
+        for width in [3_u16, 4] {
+            let payload: Vec<u8> = wav[44..]
+                .chunks_exact(3)
+                .flat_map(|sample| {
+                    [0, sample[0], sample[1], sample[2]]
+                        .into_iter()
+                        .skip(4 - usize::from(width))
+                })
+                .collect();
+            let size = u32::try_from(payload.len()).expect("short WAV fixture");
+            let align = channels * width;
+            let mut source = wav[..36].to_vec();
+            source[4..8].copy_from_slice(&(60 + size).to_le_bytes());
+            source[16..20].copy_from_slice(&40_u32.to_le_bytes());
+            source[20..22].copy_from_slice(&0xfffe_u16.to_le_bytes());
+            source[28..32].copy_from_slice(&(TARGET * u32::from(align)).to_le_bytes());
+            source[32..34].copy_from_slice(&align.to_le_bytes());
+            source[34..36].copy_from_slice(&(width * 8).to_le_bytes());
+            source.extend(22_u16.to_le_bytes());
+            source.extend(24_u16.to_le_bytes());
+            source.extend(0_u32.to_le_bytes());
+            source.extend([
+                1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71,
+            ]);
+            source.extend(b"data");
+            source.extend(size.to_le_bytes());
+            source.extend(payload);
+            assert_eq!(
+                product("extensible.wav", &source, AudioKind::Sound),
+                expected,
+                "{channels} channels, {width} bytes per sample"
+            );
+        }
+    }
+}
+
+#[test]
 fn source_formats_preserve_tone_length_level_and_channel_count() {
     for (rate, bits, encoding) in [
         (22_050, 16, 1),

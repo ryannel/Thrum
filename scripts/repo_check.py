@@ -21,11 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
 # WAV parsing and resampling are implemented inside the already forbidden thrum-cook.
 AUDIO_SOURCE_PACKAGES = {"lewton", "ogg"}
-IOS_FORBIDDEN_RUNTIME_PACKAGES = AUDIO_SOURCE_PACKAGES | {
+RUNTIME_FORBIDDEN_AUTHORING_PACKAGES = AUDIO_SOURCE_PACKAGES | {
     "thrum-cook", "thrum-source", "rusqlite", "libsqlite3-sys",
     # G5 authoring closure: importers, encoders and the watcher never ship.
     "meshopt", "intel_tex_2", "astcenc-rs", "gltf", "notify",
 }
+SHIPPING_RUNTIME_TARGETS = (
+    ("v1-game", "aarch64-apple-darwin"),
+    ("v1-game", "wasm32-unknown-unknown"),
+    ("v1-game-ios", "aarch64-apple-ios"),
+    ("v1-game-ios", "aarch64-apple-ios-sim"),
+)
 
 
 def prose(text):
@@ -202,21 +208,37 @@ def check_manifest_inventory(root, metadata):
     return errors
 
 
-def check_ios_runtime_closure(root, channel):
-    """Keep authoring and SQLite out of the normal iOS game dependency graph."""
+def normal_runtime_packages(root, channel, package, target):
+    """Read the normal dependency closure of a package for one target."""
+    label = f"{package} on {target}"
     command = [
-        "rustup", "run", channel, "cargo", "tree", "--package", "v1-game-ios",
-        "--target", "aarch64-apple-ios", "--edges", "normal", "--prefix", "none",
+        "rustup", "run", channel, "cargo", "tree", "--package", package,
+        "--target", target, "--edges", "normal", "--prefix", "none",
         "--color", "never", "--locked", "--offline",
     ]
     result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
     if result.returncode:
-        return [f"iOS runtime dependency tree failed: {result.stderr.strip()}"]
-    present = {line.split(" ", 1)[0] for line in result.stdout.splitlines()}
-    return [
-        f"iOS runtime includes authoring package: {name}"
-        for name in sorted(present & IOS_FORBIDDEN_RUNTIME_PACKAGES)
-    ]
+        raise ValueError(f"{label} runtime dependency tree failed: {result.stderr.strip()}")
+    present = {line.split()[0] for line in result.stdout.splitlines() if line.strip()}
+    if package not in present:
+        raise ValueError(f"{label} is missing from its runtime dependency tree")
+    return present
+
+
+def check_shipping_runtime_closures(root, channel):
+    """Keep authoring and SQLite out of each shipping game's normal dependency graph."""
+    errors = []
+    for package, target in SHIPPING_RUNTIME_TARGETS:
+        try:
+            present = normal_runtime_packages(root, channel, package, target)
+        except ValueError as error:
+            errors.append(str(error))
+            continue
+        errors.extend(
+            f"{package} on {target} includes authoring package: {name}"
+            for name in sorted(present & RUNTIME_FORBIDDEN_AUTHORING_PACKAGES)
+        )
+    return errors
 
 
 def check_skills(root):
@@ -807,7 +829,7 @@ def main():
     output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=ROOT, encoding="utf-8")
     metadata = json.loads(output)
     errors += check_packages(ROOT, metadata, policy)
-    errors += check_ios_runtime_closure(ROOT, channel)
+    errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_unused_direct_dependencies(metadata, policy)
     errors += check_manifest_inventory(ROOT, metadata)
     main_tier = (ROOT / LONG_TESTS).read_text(encoding="utf-8")

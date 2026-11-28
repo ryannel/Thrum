@@ -418,14 +418,22 @@ impl Handle {
     /// Sets the current music track, or fades to silence. Fade times are in seconds and
     /// are rounded to frames, with a minimum of one ramp.
     ///
+    /// # Panics
+    /// A nonfinite fade time asserts in a debug build after recording the bad value.
+    ///
     /// # Errors
     /// Returns [Error::UnknownMusic] for an unregistered track or [Error::FadeTime].
     pub fn say_music(&mut self, track: Option<MusicId>, fade_seconds: f64) -> Result<(), Error> {
+        if !fade_seconds.is_finite() {
+            self.local_record.bad_values += 1;
+            debug_assert!(false, "nonfinite music fade time");
+            return Err(Error::FadeTime);
+        }
         if track.is_some_and(|id| self.tracks.get(id).is_none()) {
             return Err(Error::UnknownMusic);
         }
         let frames = (fade_seconds * f64::from(crate::SAMPLE_RATE)).round();
-        if !fade_seconds.is_finite() || fade_seconds < 0.0 || frames > f64::from(u32::MAX) {
+        if fade_seconds < 0.0 || frames > f64::from(u32::MAX) {
             return Err(Error::FadeTime);
         }
         #[expect(

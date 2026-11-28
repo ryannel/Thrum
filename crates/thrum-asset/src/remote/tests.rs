@@ -235,6 +235,45 @@ fn first_poll_loads_only_the_preferred_products_and_then_long_polls() {
 }
 
 #[test]
+fn a_mixed_publication_resolves_audio_with_default_and_explicit_preferences() {
+    let server = FakeServer::default();
+    let products = [
+        ("mesh", ProductKind::Mesh, b"mesh bytes".as_slice()),
+        ("sound", ProductKind::Sound, b"sound bytes".as_slice()),
+        ("music", ProductKind::Music, b"music bytes".as_slice()),
+    ];
+    let entries = products.map(|(name, kind, bytes)| {
+        (
+            name,
+            kind,
+            Profile::Portable,
+            server.put(bytes),
+            bytes.len() as u64,
+        )
+    });
+    let manifest = server.put(&manifest(1, &entries));
+    server.publish("/head", 9, 1, manifest);
+
+    for explicit in [false, true] {
+        let mut client = DevClient::new(&server, BASE).unwrap();
+        if explicit {
+            for kind in [ProductKind::Sound, ProductKind::Music] {
+                client.prefer(kind, &[Profile::DesktopBc, Profile::Portable]);
+            }
+        }
+        let generation = block_on(client.poll()).unwrap().unwrap();
+        for (name, kind, bytes) in products {
+            let entry = generation
+                .manifest()
+                .resolve(name, &[Profile::Portable])
+                .unwrap();
+            assert_eq!(entry.kind, kind);
+            assert_eq!(&generation.product(&entry.product).unwrap()[..], bytes);
+        }
+    }
+}
+
+#[test]
 fn a_later_publication_fetches_only_what_changed_and_preferences_apply() {
     let server = FakeServer::default();
     publish_one(&server, "/head", 9, 1, b"mesh-1", b"tex-1");
