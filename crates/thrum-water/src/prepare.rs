@@ -348,7 +348,7 @@ pub(super) fn new(
     previous_interaction: Option<interaction::Report>,
     whitewater: Option<(foam::Whitewater, foam::Report)>,
     measure_surf_work: bool,
-    falls: Option<&falls::Falls>,
+    (falls, gather_tap): (Option<&falls::Falls>, Option<&optics::GatherTap>),
 ) -> Result<Prepared, String> {
     let device = surface.device;
     let map_gpu = mapped
@@ -479,6 +479,7 @@ pub(super) fn new(
             &library,
             profile.underwater,
             (profile.optics.is_some(), falls.is_some()),
+            gather_tap,
         )
     });
     let parameters = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1217,7 +1218,9 @@ fn shader_source(
                     // Carry one foam pattern across the join from the
                     // river into the body receiving the plunge.
                     river_lace.replacen("if map.flow_layers[row.body].x != 0u {", &format!(
-                        "if map.flow_layers[row.body].x != 0u || (({}u >> row.body) & 1u) != 0u {{",
+                        "if (({}u >> row.body) & 1u) != 0u {{
+        lace = river_foam_cover(stocks, point.xz, row.current, vec4(0.0), footprint);
+    }} else if map.flow_layers[row.body].x != 0u {{",
                         falls.receiver_mask
                     ), 1)
                 })

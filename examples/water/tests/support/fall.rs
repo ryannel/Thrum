@@ -177,6 +177,7 @@ pub(crate) struct Scene {
     pub map: Arc<Mutex<Map>>,
     pub foam: Option<foam::Tap>,
     pub wake: Option<interaction::WitnessTap>,
+    pub gather: Option<thrum_water::GatherTap>,
 }
 
 pub(crate) fn scene(gauge: f64, enabled: bool, interaction: bool, camera: Camera) -> Scene {
@@ -199,6 +200,7 @@ pub(crate) fn scene(gauge: f64, enabled: bool, interaction: bool, camera: Camera
         water.tap_foam()
     });
     let wake = interaction.then(|| water.tap_interaction());
+    let gather = enabled.then(|| water.tap_fall_gather());
     let mut game = SkyGame::new(Controls::new(), camera, |_, settings| {
         settings.temporal_inputs = true;
         settings.sun_elevation_degrees = 65.0;
@@ -230,6 +232,7 @@ pub(crate) fn scene(gauge: f64, enabled: bool, interaction: bool, camera: Camera
         map,
         foam,
         wake,
+        gather,
     }
 }
 

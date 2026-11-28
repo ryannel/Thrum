@@ -30,6 +30,40 @@ const UNDER: u32 = 1 << 29;
 /// Maximum number of opaque body boxes read by one water contribution.
 const BODY_CAPACITY: usize = 16;
 
+/// Diagnostic readback of the submitted fall gather's inputs.
+#[derive(Clone, Default)]
+pub struct GatherTap(Arc<Mutex<Option<wgpu::Buffer>>>);
+
+impl GatherTap {
+    /// Each rendered pixel has two vectors: scene RGBA, then reverse-Z depth
+    /// in the first lane. The gather writes only pixels in its source regions.
+    ///
+    /// # Panics
+    /// If the diagnostic tap's lock was poisoned.
+    #[must_use]
+    pub fn buffer(&self) -> Option<wgpu::Buffer> {
+        self.0.lock().expect("fall gather tap").clone()
+    }
+
+    fn prepare(&self, surface: &SceneSurface<'_>) -> Option<wgpu::Buffer> {
+        let [width, height] = surface.render_capacity?;
+        let size = u64::from(width) * u64::from(height) * size_of::<[f32; 8]>() as u64;
+        let buffer = (size > 0
+            && size <= surface.limits.max_storage_buffer_binding_size
+            && size <= surface.limits.max_buffer_size)
+            .then(|| {
+                surface.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("fall gather inputs"),
+                    size,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                })
+            });
+        *self.0.lock().expect("fall gather tap") = buffer.clone();
+        buffer
+    }
+}
+
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct MirrorRoughness {
     tail_rms_floor: f64,
@@ -248,6 +282,7 @@ impl Gather {
         library: &str,
         underwater: bool,
         (surface_optics, falls): (bool, bool),
+        tap: Option<&GatherTap>,
     ) -> Self {
         let device = surface.device;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -256,14 +291,24 @@ impl Gather {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let witness = tap.filter(|_| falls).and_then(|tap| tap.prepare(surface));
+        let mut entries = vec![uniform(wgpu::ShaderStages::COMPUTE)];
+        let mut bindings = vec![entry(&buffer)];
+        if let Some(witness) = &witness {
+            entries.push(binding::storage(15, wgpu::ShaderStages::COMPUTE, false, 0));
+            bindings.push(wgpu::BindGroupEntry {
+                binding: 15,
+                resource: witness.as_entire_binding(),
+            });
+        }
         let regions = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("water gather regions"),
-            entries: &[uniform(wgpu::ShaderStages::COMPUTE)],
+            entries: &entries,
         });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("water gather regions"),
             layout: &regions,
-            entries: &[entry(&buffer)],
+            entries: &bindings,
         });
         let inputs = declaration().input_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -281,8 +326,15 @@ impl Gather {
         } else {
             (include_str!("optics/gather.wgsl"), "gather")
         };
-        let source =
+        let mut source =
             library.to_owned() + super::VIEW_RECORDS + include_str!("optics/regions.wgsl") + gather;
+        if falls {
+            source.push_str(if witness.is_some() {
+                include_str!("falls/gather_witness.wgsl")
+            } else {
+                "fn record_fall_gather(_pixel: vec2<u32>, _colour: vec4<f32>, _depth: f32) {}"
+            });
+        }
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),

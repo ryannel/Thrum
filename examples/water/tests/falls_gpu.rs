@@ -115,6 +115,50 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
 }
 
 thrum_test_support::macos_gpu_test! {
+fn the_metal_gather_reads_translucent_water_over_the_unchanged_opaque_depth() {
+    use support::{Fixture, fall};
+    use thrum_app::sky::Camera;
+
+    let Some(gpu) = thrum_test_support::gpu("fall gather input", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let camera = Camera::look_at([0.0, 4.4, 5.6], [0.0, 1.7, 0.4], 45.0);
+    let fall::Scene { game, report, map, gather, .. } = fall::scene(0.0, true, false, camera);
+    let game = game.with_ground(Some([0.24, 0.19, 0.13])).with_temporal_sampling(false);
+    let mut fixture = Fixture::from_game(&gpu, [160, 112], game, report);
+    let gather = gather.expect("attached gather");
+    let input = |fixture: &Fixture| {
+        let buffer = gather.buffer().expect("prepared gather witness");
+        support::foam_buffer::<[f32; 8]>(fixture, &buffer)
+    };
+    for tick in 0..5 {
+        fixture.frame_without_timings((fall::STEP * tick).as_secs_f64());
+    }
+    let dry = input(&fixture);
+    map.lock().expect("fall map").set_gauge(0, 0.5).expect("running trickle");
+    for tick in 5..10 {
+        fixture.frame_without_timings((fall::STEP * tick).as_secs_f64());
+    }
+    let wet = input(&fixture);
+    let mut blended = 0;
+    let mut depth_writing = 0;
+    for (dry, wet) in dry.iter().zip(&wet) {
+        let changed = dry[..3].iter().zip(&wet[..3]).any(|(a, b)| (a - b).abs() > 0.003);
+        if dry[7] > 0.5 && wet[7] > 0.5 && changed {
+            if dry[4] > 0.0 && (wet[4] - dry[4]).abs() < 0.0000002 {
+                blended += 1;
+            } else if wet[4] > dry[4] + 0.00001 && wet[3] < dry[3] - 0.015 {
+                depth_writing += 1;
+            }
+        }
+    }
+    eprintln!("Metal gather input changed at {blended} translucent pixels over opaque depth and {depth_writing} depth-writing pixels");
+    assert!(blended > 25, "visible colour from depth-preserving water must reach the gather");
+    assert!(depth_writing > 25, "the same gather includes the depth-writing strand cores");
+}
+}
+
+thrum_test_support::macos_gpu_test! {
 fn a_uniform_sampled_chart_uses_the_single_current_resources() {
     use std::sync::{Arc, Mutex};
     use support::Fixture;

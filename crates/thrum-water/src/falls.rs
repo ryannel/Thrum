@@ -63,6 +63,17 @@ impl Falls {
                 }
             }
         }
+        let receiving = receiver_mask;
+        for id in 0..crate::map_gpu::BODY_LIMIT {
+            if receiving & (1 << id) != 0
+                && let Some(body) = map.body(id)
+                && let thrum_water_model::BodyKind::Chart(chart) = &body.kind
+            {
+                for end in chart.ends.iter().filter(|end| end.mouth && !end.is_brink()) {
+                    receiver_mask |= 1 << end.body;
+                }
+            }
+        }
         Self {
             records: records.into(),
             profile,

@@ -10,6 +10,8 @@ fn gather_falls(@builtin(global_invocation_id) id: vec3<u32>) {
     if !optics_source(pixel) { return; }
     let address = vec2<i32>(pixel);
     let raw_depth = textureLoad(opaque_depth, address, 0);
+    let colour = textureLoad(opaque_colour, address, 0);
+    record_fall_gather(pixel, colour, raw_depth);
     var radiance = vec3(0.0);
     var distance = 0.0;
     if raw_depth > 0.0 {
@@ -20,14 +22,13 @@ fn gather_falls(@builtin(global_invocation_id) id: vec3<u32>) {
         if path <= 4000.0 {
             let air = environment_aerial(world, uv);
             let scale = environment_storage_scale();
-            let colour = textureLoad(opaque_colour, address, 0).rgb;
-            radiance = max(colour - air.scatter * scale, vec3(0.0)) /
+            radiance = max(colour.rgb - air.scatter * scale, vec3(0.0)) /
                 max(air.transmission, vec3(0.001));
             distance = path;
         }
     }
     // The waterfall composite left its coverage in the opaque alpha.
-    let fall = select(0.0, 1.0 - textureLoad(opaque_colour, address, 0).a, distance > 0.0);
+    let fall = select(0.0, 1.0 - colour.a, distance > 0.0);
     textureStore(captured_radiance, address, vec4(min(radiance, vec3(65504.0)), fall));
     textureStore(captured_distance, address, vec4(distance, 0.0, 0.0, 0.0));
 }

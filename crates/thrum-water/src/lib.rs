@@ -24,7 +24,7 @@ pub mod wet_ground;
 mod caustics;
 
 pub use caustics::{CausticTap, shafts::ShaftTap};
-pub use optics::{BodyBounds, Optics, OpticsBodies};
+pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies};
 use std::sync::{Arc, Mutex};
 pub use surf::cache::{SurfTap, SurfWitness};
 use thrum_render::contribution::{
@@ -176,6 +176,7 @@ pub struct Water {
     surf_tap: Option<SurfTap>,
     caustic_tap: Option<CausticTap>,
     shaft_tap: Option<ShaftTap>,
+    gather_tap: Option<GatherTap>,
     foam_pattern: thrum_asset_gpu::ProductLease,
     opaque: OpticsBodies,
     underwater: Option<underwater::Underwater>,
@@ -367,6 +368,7 @@ impl Water {
             surf_tap: None,
             caustic_tap: None,
             shaft_tap: None,
+            gather_tap: None,
             foam_pattern: thrum_asset_gpu::ProductLease::default(),
             opaque: OpticsBodies::default(),
             prepared: None,
@@ -469,6 +471,12 @@ impl Water {
     /// Request access to the shaft march's signed result for a submitted-output proof.
     pub fn tap_shafts(&mut self) -> ShaftTap {
         self.shaft_tap.get_or_insert_with(Default::default).clone()
+    }
+
+    /// Observe the scene colour and depth consumed by the fall optics gather.
+    /// Attach before preparation of a scene with falls and optics enabled.
+    pub fn tap_fall_gather(&mut self) -> GatherTap {
+        self.gather_tap.get_or_insert_with(Default::default).clone()
     }
 
     /// Request access to the drawn caustic ladder for a submitted-output proof.
@@ -711,7 +719,7 @@ impl SceneContribution for Water {
                     .clone()
                     .map(|whitewater| (whitewater, foam.unwrap_or_default())),
                 self.surf_tap.as_ref().is_some_and(|tap| tap.1),
-                self.falls.as_ref(),
+                (self.falls.as_ref(), self.gather_tap.as_ref()),
             )
             .map_err(thrum_render::runtime::FrameError::Scene)?,
         );

@@ -10,7 +10,7 @@ fn running_lip_feeds_the_pool_and_the_dry_sample_feeds_nothing() {
 
     let Some(gpu) = thrum_test_support::gpu("plunge stocks and rings", Some(wgpu::Backend::Metal)) else { return; };
     let camera = Camera::look_at([0.0, 7.4, 4.0], [0.0, 0.0, 3.0], 55.0);
-    let fall::Scene { game, report, map, foam, wake } = fall::scene(0.0, true, true, camera);
+    let fall::Scene { game, report, map, foam, wake, .. } = fall::scene(0.0, true, true, camera);
     let step = std::time::Duration::from_millis(50);
     let game = game.with_tick_duration(step).expect("compact transport clock");
     let mut scene = support::Fixture::from_game(&gpu, [20, 12], game, report);

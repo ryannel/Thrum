@@ -22,9 +22,11 @@ const STRANDS_PER_SEGMENT: usize = 8;
 const STRAND_SIDES: usize = 8;
 const TONGUE_EDGE: f32 = 3.625;
 const TONGUE_COLUMNS: usize = 12;
-const PACKET_SLOTS: usize = 4;
-const VERTICES_PER_SEGMENT: usize =
-    STRANDS_PER_SEGMENT * 6 * (STRAND_SIDES * (ROWS + 3) + PACKET_SLOTS) + 6 * SPLASHES_PER_SEGMENT;
+const TONGUE_ROWS: usize = 22;
+const VERTICES_PER_SEGMENT: usize = 6
+    * (STRANDS_PER_SEGMENT * STRAND_SIDES * (ROWS + 3)
+        + TONGUE_ROWS * TONGUE_COLUMNS
+        + SPLASHES_PER_SEGMENT);
 const ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
 
 #[repr(C)]
@@ -47,11 +49,9 @@ pub(crate) struct Sheet {
     mesh: wgpu::Buffer,
     clock: wgpu::Buffer,
     group: wgpu::BindGroup,
-    pipelines: [wgpu::RenderPipeline; 3],
+    pipelines: [wgpu::RenderPipeline; 2],
     vertices: Vec<Vertex>,
-    packets: Vec<Vertex>,
     reflectors: Vec<BodyBounds>,
-    packet_start: u32,
     key: Option<([u64; 2], u32)>,
     levels: Vec<u64>,
     next_levels: Vec<u64>,
@@ -179,12 +179,7 @@ impl Sheet {
                 write_mask: wgpu::ColorWrites::ALL,
             })
         });
-        let pipelines = [
-            ("sheet_solid", true),
-            ("sheet_thin", false),
-            ("packet_shade", false),
-        ]
-        .map(|(entry, depth)| {
+        let pipelines = [("sheet_solid", true), ("sheet_thin", false)].map(|(entry, depth)| {
             let (pipeline_layout, shader) = if depth {
                 (&pipeline_layout, &shader)
             } else {
@@ -197,12 +192,19 @@ impl Sheet {
                 for target in targets.iter_mut().flatten() {
                     target.write_mask = wgpu::ColorWrites::empty();
                 }
+                // Only a core with its own depth is a distinct reflection
+                // source. The thin film still changes the gathered land RGB.
+                targets[0].as_mut().expect("colour").write_mask = wgpu::ColorWrites::ALPHA;
             }
             targets[0].as_mut().expect("colour").blend = Some(wgpu::BlendState {
                 color: wgpu::BlendState::ALPHA_BLENDING.color,
                 alpha: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::Zero,
-                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                    dst_factor: if depth {
+                        wgpu::BlendFactor::OneMinusSrcAlpha
+                    } else {
+                        wgpu::BlendFactor::One
+                    },
                     operation: wgpu::BlendOperation::Add,
                 },
             });
@@ -253,9 +255,7 @@ impl Sheet {
             group,
             pipelines,
             vertices: Vec::new(),
-            packets: Vec::new(),
             reflectors: Vec::new(),
-            packet_start: 0,
             key: None,
             levels: Vec::new(),
             next_levels: Vec::new(),
@@ -290,13 +290,11 @@ impl Sheet {
         if self.key != Some(key) || self.levels != self.next_levels {
             std::mem::swap(&mut self.levels, &mut self.next_levels);
             self.vertices.clear();
-            self.packets.clear();
             self.reflectors.clear();
             for segments in active(&falls.records, map, falls.profile.sheet) {
                 let first = self.vertices.len();
                 mesh(
                     &mut self.vertices,
-                    &mut self.packets,
                     &segments,
                     map,
                     f64::from(spacing) * 0.001,
@@ -316,9 +314,6 @@ impl Sheet {
                     (high + drift).to_array(),
                 ));
             }
-            self.packet_start =
-                u32::try_from(self.vertices.len()).expect("prepared sheet vertices");
-            self.vertices.append(&mut self.packets);
             if !self.vertices.is_empty() {
                 queue.write_buffer(&self.mesh, 0, bytemuck::cast_slice(&self.vertices));
             }
@@ -367,11 +362,7 @@ impl Sheet {
         pass.set_bind_group(3, &self.group, &[]);
         pass.set_vertex_buffer(0, self.mesh.slice(..));
         pass.set_pipeline(&self.pipelines[usize::from(translucent)]);
-        pass.draw(0..self.packet_start, 0..1);
-        if translucent && self.packet_start < count {
-            pass.set_pipeline(&self.pipelines[2]);
-            pass.draw(self.packet_start..count, 0..1);
-        }
+        pass.draw(0..count, 0..1);
     }
 
     pub(crate) fn resource_bytes(&self) -> [(String, u64); 2] {
@@ -424,7 +415,6 @@ fn trickle_roll(vertex: Vertex, fraction: f32) -> Vec3 {
 )]
 fn mesh(
     vertices: &mut Vec<Vertex>,
-    packets: &mut Vec<Vertex>,
     segments: &[Segment],
     map: &Map,
     spacing: f64,
@@ -567,7 +557,6 @@ fn mesh(
         if trickle || spread > 0.0 {
             falling_filaments(
                 vertices,
-                packets,
                 map,
                 strip,
                 stations,
@@ -648,8 +637,8 @@ fn crest_roll(
         })
     };
     let mut top = tongue(-1.0);
-    let stations = if trickle { 22 } else { 20 };
-    for fraction in (1..=stations).map(|row| -1.0 + f64::from(row) / 16.0) {
+    let stations = if trickle { TONGUE_ROWS } else { 20 };
+    for fraction in (1..=stations).map(|row| -1.0 + row as f64 / 16.0) {
         let bottom = tongue(fraction);
         for column in 0..TONGUE_COLUMNS {
             vertices.extend([
@@ -672,7 +661,6 @@ fn crest_roll(
 )]
 fn falling_filaments<I: Iterator<Item = f64>>(
     vertices: &mut Vec<Vertex>,
-    packets: &mut Vec<Vertex>,
     map: &Map,
     strip: impl Fn(f64) -> [Vertex; 3],
     stations: impl Fn() -> I,
@@ -716,56 +704,6 @@ fn falling_filaments<I: Iterator<Item = f64>>(
                 0.50 * width,
                 departure,
             );
-        }
-        let path = [0.06, 0.55, 0.98].map(|fraction| {
-            let mut point = sample(fraction);
-            let position = strand_centre(point, fraction, &sample, map);
-            point.world_time = position.extend(point.world_time[3]).to_array();
-            point
-        });
-        fall_packets(packets, path, 0.055 * width, 0.86);
-    }
-}
-
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "the number of packet slots is fixed"
-)]
-fn fall_packets(
-    vertices: &mut Vec<Vertex>,
-    [start, middle, end]: [Vertex; 3],
-    radius: f32,
-    cover: f32,
-) {
-    let p0 = Vec3::from_slice(&start.world_time);
-    let end_point = Vec3::from_slice(&end.world_time);
-    let forward = ((end_point - p0) * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
-    let seed = start.velocity_along[3];
-    let spread = cover * (0.11 + 0.12 * (seed * 38.17).sin());
-    let pm = Vec3::from_slice(&middle.world_time) + forward * spread;
-    let p1 = end_point + forward * (0.55 * spread);
-    let duration = (end.world_time[3] - start.world_time[3]).max(0.001);
-    let t = ((middle.world_time[3] - start.world_time[3]) / duration).clamp(0.05, 0.95);
-    // A quadratic in flight time shares three points of the prepared path.
-    let quadratic = (pm - p0 - (p1 - p0) * t) / (t * (t - 1.0));
-    let linear = p1 - p0 - quadratic;
-    for slot in 0..PACKET_SLOTS {
-        let phase = slot as f32 / PACKET_SLOTS as f32;
-        for [x, y] in [
-            [-1.0, -1.0],
-            [1.0, -1.0],
-            [-1.0, 1.0],
-            [-1.0, 1.0],
-            [1.0, -1.0],
-            [1.0, 1.0],
-        ] {
-            vertices.push(Vertex {
-                world_time: p0.extend(duration).to_array(),
-                velocity_along: linear.extend(seed).to_array(),
-                discharge: quadratic.extend(radius).to_array(),
-                across_fraction: [x, -1.75, y, phase],
-                edge_receiver: [cover, 0.0, 0.0, 0.0],
-            });
         }
     }
 }
