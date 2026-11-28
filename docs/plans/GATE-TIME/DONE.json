@@ -933,7 +933,7 @@
     {
       "id": "WP18",
       "name": "Merge check logs survive worktree cleanup and check-log rotation",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP18.1",
@@ -941,8 +941,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retained_invocations",
           "ask": "Does the fixture drive the configured writer and WP5 reader with the design's two same-key, same-command successes? Check each archive's identity, output, selection, cache reason, phases and exit against its timed row. At memo reuse both timed rows exist. After replacement and rotation, does the reader recover the duration from the memo that applied, count it once, and flag that push when the binding is removed? Does interrupting one writer leave the other's complete record readable?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/record.md#same-key-overlap",
           "verdict": "",
           "review": ""
         },

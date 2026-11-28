@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from merge_check_archive import COMMAND, digest, write_json
+from merge_check_archive import COMMAND, ROUTINE_AGE, digest, prune, write_json
 from verify_merge_window import LIMIT
 
 
@@ -119,6 +119,22 @@ class MergeWindow(unittest.TestCase):
                     if label == "duplicate":
                         self.assertEqual(1, dispositions.count("same timed invocation already counted"))
                         self.assertEqual(1, dispositions.count("no Rust test binary"))
+
+    def test_activation_keeps_window_output_past_routine_retention(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            archive = Path(scratch)
+            activation_s = ROUTINE_AGE + 100
+            outside = archive / ("0" * 32)
+            inside = archive / ("1" * 32)
+            for directory, started in ((outside, 50), (inside, activation_s + 1)):
+                directory.mkdir()
+                write_json(directory / "record.json", {"started_s": started})
+            now = activation_s + ROUTINE_AGE + 100
+            prune(archive, now, activation_s)
+            self.assertFalse(outside.exists())
+            self.assertTrue(inside.exists())
+            prune(archive, now, None)
+            self.assertFalse(inside.exists())
 
 
 if __name__ == "__main__":

@@ -1,7 +1,6 @@
 """Retain Mac merge verification independently of the worktree and check-log sweep."""
 
 import contextlib
-import fcntl
 import gzip
 import hashlib
 import json
@@ -537,6 +536,8 @@ class Collector:
 
 
 def collect(common):
+    import fcntl
+
     archive = archive_path(common)
     with (archive / "collector.lock").open("a") as lease:
         try:
