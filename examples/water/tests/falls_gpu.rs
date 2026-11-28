@@ -36,6 +36,7 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
     let names = graph.pass_names().map(str::to_owned).collect::<Vec<_>>();
     let index = |name: &str| names.iter().position(|candidate| candidate.ends_with(name)).unwrap_or_else(|| panic!("{name} absent: {names:?}"));
     assert!(index("waterfall sheet") < index("water gather"));
+    assert!(index("water surface") < index("waterfall translucency"));
 
     let pixels = fixture.witness();
     let moving = pixels.iter().filter(|[reactive, depth, _, y]| {
@@ -106,7 +107,7 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
     let (mut off, _) = start(false);
     off.frame_without_timings(0.0);
     let graph = off.host.scene_graph().expect("disabled graph");
-    assert!(graph.pass_names().all(|name| !name.ends_with("waterfall sheet")));
+    assert!(graph.pass_names().all(|name| !name.contains("waterfall")));
     assert!(off.host.quality_knobs().iter().all(|entry| entry.name != knob.name));
     assert!(off.report.lock().expect("resources").resources.iter().all(|(name, _)| !name.contains("waterfall")));
 }
@@ -157,7 +158,7 @@ fn a_uniform_sampled_chart_uses_the_single_current_resources() {
         fixture.frame_without_timings(0.0);
         let resources = fixture.report.lock().expect("resources").resources.iter()
             .filter(|(name, _)| name.starts_with("interaction")).cloned().collect::<Vec<_>>();
-        assert!(fixture.host.scene_graph().expect("graph").pass_names().all(|name| !name.ends_with("waterfall sheet")));
+        assert!(fixture.host.scene_graph().expect("graph").pass_names().all(|name| !name.contains("waterfall")));
         resources
     };
     for speed in [0.0, 0.65] {

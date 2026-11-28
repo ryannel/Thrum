@@ -430,7 +430,9 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let trickle_film = select(1.0, mix(0.70, 1.0, smoothstep(-0.09, 0.19, fraction)), is_filament);
     let film_opacity = (clear * glass_alpha + white * (0.90 + 0.18 * grain)) * streak_cover;
     let glass_cover = film_opacity * strand_cover * mix(0.62, 1.0, seam) * contact_cover * trickle_film;
-    let opacity = glass_cover * passing_cover;
+    let optical_chord = select(1.0, mix(0.29, 1.0, pow(max(0.0, filament_chord), 1.8)),
+        is_filament);
+    let opacity = glass_cover * passing_cover * optical_chord;
     // Water coverage alone determines the depth cut. Optical opacity
     // describes the light of the water that occupies that coverage.
     let writes_depth = presence > 0.5;

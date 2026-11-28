@@ -1196,11 +1196,12 @@ impl SceneContribution for Water {
     ) {
         if let Some(p) = &self.prepared {
             let index = if let Some(sheet) = &p.sheet {
-                let Some(index) = index.checked_sub(1) else {
-                    sheet.draw(pass, frame, &p.environment);
+                let translucent = p.fall_translucency_index() == Some(index);
+                if index == 0 || translucent {
+                    sheet.draw(pass, frame, &p.environment, translucent);
                     return;
-                };
-                index
+                }
+                index - 1
             } else {
                 index
             };

@@ -15,6 +15,7 @@ use thrum_water_model::{Map, PathPoint};
 
 pub(in crate::falls) const ROWS: usize = 32;
 pub(crate) const PASS: &str = "waterfall sheet";
+const TRANSLUCENCY: &str = "waterfall translucency";
 const SPLASHES_PER_SEGMENT: usize = 24;
 const RIBBONS_PER_SEGMENT: usize = 6;
 const STRANDS_PER_SEGMENT: usize = 8;
@@ -56,9 +57,9 @@ pub(crate) struct Sheet {
     next_levels: Vec<u64>,
 }
 
-pub(crate) fn declaration() -> AfterOpaquePass {
+pub(crate) fn declaration(translucent: bool) -> AfterOpaquePass {
     AfterOpaquePass {
-        name: PASS.into(),
+        name: if translucent { TRANSLUCENCY } else { PASS }.into(),
         kind: AfterOpaqueKind::Render,
         cadence: EffectCadence::EveryFrame,
         accesses: Vec::new(),
@@ -102,7 +103,7 @@ impl Sheet {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let drawing = declaration().input_layout(device);
+        let drawing = declaration(false).input_layout(device);
         let mut layout_entries = vec![binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)];
         let mut group_entries = vec![wgpu::BindGroupEntry {
             binding: 0,
@@ -335,6 +336,7 @@ impl Sheet {
         pass: &mut wgpu::RenderPass<'_>,
         frame: &ContributionFrame,
         environment: &EnvironmentProducts,
+        translucent: bool,
     ) {
         if self.vertices.is_empty() {
             return;
@@ -349,11 +351,9 @@ impl Sheet {
         );
         pass.set_bind_group(3, &self.group, &[]);
         pass.set_vertex_buffer(0, self.mesh.slice(..));
-        for pipeline in &self.pipelines[..2] {
-            pass.set_pipeline(pipeline);
-            pass.draw(0..self.packet_start, 0..1);
-        }
-        if self.packet_start < count {
+        pass.set_pipeline(&self.pipelines[usize::from(translucent)]);
+        pass.draw(0..self.packet_start, 0..1);
+        if translucent && self.packet_start < count {
             pass.set_pipeline(&self.pipelines[2]);
             pass.draw(self.packet_start..count, 0..1);
         }
@@ -822,6 +822,11 @@ fn strand_centre(
     let join = join * join * (3.0 - 2.0 * join);
     let mut position = world.lerp((before + after) * 0.5, 0.46 * smoothing)
         + trickle_roll(vertex, fraction as f32) * join;
+    let flight = (fraction as f32).clamp(0.0, 1.0);
+    let separation = (std::f32::consts::PI * flight).sin().powi(2);
+    let flow = Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
+    let launch = 0.16 + 0.15 * (vertex.velocity_along[3] * 11.71).sin();
+    position += flow.normalize_or_zero() * (launch * separation);
     if fraction < 0.15
         && let Some(rock) = map
             .bed()

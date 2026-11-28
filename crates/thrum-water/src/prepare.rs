@@ -228,6 +228,15 @@ impl Prepared {
         })
     }
 
+    pub(super) fn fall_translucency_index(&self) -> Option<usize> {
+        self.sheet.as_ref().map(|_| {
+            2 + usize::from(self.gather.is_some())
+                + usize::from(self.lens_cut.is_some())
+                + usize::from(self.film.is_some())
+                + usize::from(self.shafts.is_some())
+        })
+    }
+
     pub(super) fn graph(&self) -> EffectGraph {
         let mut graph = self.ambient.graph();
         let wake = self
@@ -264,12 +273,15 @@ impl Prepared {
             .as_ref()
             .zip(caustic_reads.as_ref())
             .and_then(|(caustics, reads)| caustics.declare(&mut graph, reads));
-        if self.sheet.is_some() {
-            let mut sheet = falls::declaration();
+        let sheet_translucency = self.sheet.as_ref().map(|_| {
+            let mut sheet = falls::declaration(false);
             sheet.accesses.extend(wake);
             sheet.accesses.extend(foam_read);
+            let mut translucent = falls::declaration(true);
+            translucent.accesses.clone_from(&sheet.accesses);
             graph.after_opaque.push(sheet);
-        }
+            translucent
+        });
         if self.gather.is_some() {
             graph.after_opaque.push(optics::declaration());
         }
@@ -324,6 +336,9 @@ impl Prepared {
             surface.accesses.push(read);
         }
         graph.after_opaque.push(surface);
+        // The gather reads the solid sheet. Thin water blends over the
+        // receiving surface, with its depth available for occlusion.
+        graph.after_opaque.extend(sheet_translucency);
         graph
     }
 }
