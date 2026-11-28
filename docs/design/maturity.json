@@ -3660,17 +3660,25 @@
       "name": "Audio and spatial sound",
       "buffer_mixer": {
         "implementation": "AUDIO WP1 provides a device-free 48 kHz stereo mix, a game-side handle and an import-free WebAssembly build.",
-        "correctness": "Mac buffer tests and the source audit cover sample arithmetic, voice selection, fades, interruption, command pressure and outcomes. Deferred controls reach the mix during continuous play calls, and holds preserve phase through a single fade. The native and Node pull sizes retain one reference digest. Independent review of the repair is pending.",
+        "correctness": "Mac buffer tests and the source audit cover sample arithmetic, voice selection, fades, interruption, command pressure and outcomes. Deferred controls reach the mix during continuous play calls, and holds preserve phase through a single fade. The native and Node pull sizes retain one reference digest.",
         "visuals": "This work package has no visual proof.",
-        "device": "Under shared load on the Apple M3 Max, one minute of full-pool audio rendered in 1.865 s natively and 4.431 s in Node. The median for 480,000 silent frames was about 3.55 ms with zero, 16 or 128 fully held emitters in a 128-slot pool. Node stands in for Chrome in WP1. Audio output devices and listening evaluation are scoped to later work.",
+        "device": "Under shared load on the Apple M3 Max, one minute of full-pool audio rendered in 1.865 s natively and 4.431 s in Node. The median for 480,000 silent frames was about 3.55 ms with zero, 16 or 128 fully held emitters in a 128-slot pool. Node stands in for Chrome in WP1. Device output results are recorded under Apple and Chrome.",
         "evidence": "../../.orchestrate/evidence/AUDIO/WP1/hold-repair/README.md"
       },
       "apple_output": {
         "implementation": "AUDIO WP3 connects the shared mix to macOS DefaultOutput and iOS Remote I/O, with an Ambient audio session on iOS.",
-        "correctness": "Both units returned the retained reference digest and exact stereo play through their silenced output taps. Lifecycle proofs cover queued play expiry, continuing loop and music, and first-play admission after restart. The Mac device-free guard covers pending route loss and typed open errors. Independent review of the repair is pending.",
+        "correctness": "Both units returned the retained reference digest and exact stereo play through their silenced output taps. Lifecycle proofs cover queued play expiry, continuing loop and music, and first-play admission after restart. The Mac device-free guard covers pending route loss and typed open errors.",
         "visuals": "This work package has no visual proof.",
-        "device": "DefaultOutput on an Apple M3 Max reported 48 kHz stereo float, 512-frame pulls and 1.458 ms device latency under shared load. Remote I/O on the iPhone 18 Pro simulator established function.",
+        "device": "DefaultOutput on an Apple M3 Max reported 48 kHz stereo float, 512-frame pulls and 1.458 ms device latency under shared load. Remote I/O on the iPhone 18 Pro simulator established function, including stereo format, the retained digest and lifecycle through suspension and interruptions. Its results carry no device performance claim.",
         "evidence": "../../.orchestrate/evidence/AUDIO/WP3/route-and-queue-repair.md"
+      },
+      "chrome_output": {
+        "implementation": "AUDIO WP4 connects the shared 48 kHz stereo mix to an import-free AudioWorklet on ordinary Chrome pages. The port uses 32 KiB pieces and reserves one of three unanswered-message slots for lifecycle control.",
+        "correctness": "The buffer reference, macOS DefaultOutput, iPhone simulator Remote I/O and headed Chrome worklet taps retain digest 7c8d60131770561f. The Chrome tap also covers exact stereo samples, admission, activation, lifecycle and the listening-room cross-fade. The Mac listening-room tap verifies the same controls.",
+        "visuals": "The listening room is a sound diagnostic.",
+        "device": "Headed Chrome rendered 128-frame pulls at 48 kHz and kept pulling through a 500 ms page stall. The transfer check recorded a two-minute, 2.33 MB cooked track with playback statistics, tap timing and an equal-duration control under shared machine load.",
+        "listening": "The owner judges experienced sound quality once in GAME-SDK WP19.",
+        "evidence": "../../.orchestrate/evidence/AUDIO/WP4/README.md"
       },
       "scope": "selectable",
       "design": "modules/AUDIO-UI.md",

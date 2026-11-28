@@ -13,6 +13,9 @@ pub mod diagnostics;
 #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
 mod module;
 
+#[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+mod web;
+
 pub use handle::Handle;
 pub use mix::Mix;
 pub use types::{

@@ -92,3 +92,34 @@ bytes. An ordered transfer reserves that byte length, checks each new QOA header
 publishes an immutable prefix to the mix. Each of the three stream slots keeps one fixed QOA cursor
 and one optional cursor at the loop point. Neither a complete track nor a partly transferred track
 retains decoded PCM.
+
+## Listening room
+
+Both launches load the same five products from the
+[listening-room assets](../../crates/thrum-audio/examples/listening-room/assets/).
+The asset names in the native example and the Chrome page are the names in this inventory.
+
+| Product | Source | Licence | Cooked SHA-256 |
+|---|---|---|---|
+| `knock.sound` | `wood_hit_01.ogg` from rubberduck's [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 1.0 | `ef05e9474253f082b34e69c024ab67af1168d909ca03ea0f1726eb375e1c242c` |
+| `chime.sound` | `metal_hit_01.ogg` from rubberduck's [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 1.0 | `7ef37756f9d37eb6f66a4b41fb1cd76f351c07b3fa641798dbb8fa46c315bdea` |
+| `motor.sound` | Sum of 140 Hz and 280 Hz sines with amplitudes 0.13 and 0.04. The recipe below generates the clip | Mathematical waveform, no third-party recording | `69506ccda721bb3f690c9dddcebc6b33d06489309d6a2b5c27fcd14c8fa9edaa` |
+| `disco.music` | `title_1.wav` from cosmac's [8 Bit Disco Loop](https://opengameart.org/content/8-bit-disco-loop) | CC0 1.0 | `62a2950d4611013eb68b4a27a2f2a700d8a1634ec4e379c184f451dfa298fcdb` |
+| `swamp.music` | `freddie_swamp.ogg` from skrjablin's [6 genuinely C64 soundtracks released as public domain](https://opengameart.org/content/6-genuinely-c64-soundtracks-released-as-public-domain-may-2017) | CC0 1.0 | `34253b9ba488f85e7324d2e7538a861a1e638beea4a10bd3f9b78f87e57a6be9` |
+
+The upstream downloads and their original SHA-256 values are
+[`100-CC0-wood-metal-SFX.zip`](https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip)
+`be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878`,
+[`title_1.wav`](https://opengameart.org/sites/default/files/title_1.wav)
+`494877eb8e6677acc7c9bf7e2dc0c8e857e5a60291f17d9f6ca972bb8bb823d3` and
+[`freddie_swamp.ogg`](https://opengameart.org/sites/default/files/freddie_swamp.ogg)
+`68faacff00ac03d1f9a6b4d1209fd83f0ae3d4dabbfd87ee8928946db6de2`.
+[CC0 1.0 legal code](https://creativecommons.org/publicdomain/zero/1.0/legalcode)
+
+Convert each selected source to signed 16-bit mono PCM at 48 kHz with FFmpeg. Use
+`ffmpeg -i INPUT -ac 1 -ar 48000 -af volume=GAIN OUTPUT.wav`. Use `0.6` for the impacts and
+`0.35` for the two music tracks. Generate the motor with
+`ffmpeg -f lavfi -i 'aevalsrc=0.13*sin(2*PI*140*t)+0.04*sin(2*PI*280*t):s=48000:d=0.25' motor.wav`.
+Give each music WAV a same-stem `.music.json` containing `{"loop_seconds":0}`. Cook each WAV and its
+sidecar in its own source folder with `thrum-cook cook <source> <store>`. Copy the sound or music product
+from that store's `cas` folder under the matching name above.

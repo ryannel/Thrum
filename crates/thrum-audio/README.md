@@ -24,9 +24,8 @@ For the frame-addressed proof, the host writes one sound and three tracks to
 Together the fixtures can occupy up to 16,384 bytes. Call `audio_reference_prepare`, then
 `audio_reference_pull` for each block. A pull returns the number of frames written. Read twice
 that many consecutive float32 samples from `audio_output_samples` before the next pull.
-`python3 scripts/audio.py costs` records the full voice pool and three fading music streams
-natively and under Node, a 10,000-emitter native update and measured cooker costs.
-Both commands run against memory buffers in silence.
+The module build checks the reference against memory buffers in silence.
+See [the sound guide](../../docs/SOUND.md) for the Chrome adapter and both listening-room launches.
 
 ## Cooked sound and music
 

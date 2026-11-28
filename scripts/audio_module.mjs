@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { performance } from 'node:perf_hooks';
 import { join } from 'node:path';
 
 const [, , path, fixtures, mode, pullSize] = process.argv;
@@ -22,12 +21,7 @@ for (const bytes of products) {
     new Uint8Array(exports.memory.buffer, pointer, bytes.length).set(bytes);
     pointer += bytes.length;
 }
-if (mode === 'costs') {
-    exports.audio_cost_prepare();
-    const start = performance.now();
-    const witness = exports.audio_cost_render() >>> 0;
-    console.log(JSON.stringify({ render_seconds: (performance.now() - start) / 1000, witness }));
-} else if (mode === 'reference' || mode === 'reference-bits') {
+if (mode === 'reference' || mode === 'reference-bits') {
     const frames = Number(pullSize);
     if (!Number.isInteger(frames) || frames < 1 || frames > 4096) {
         throw new Error('expected a pull size in 1 to 4096');
@@ -53,5 +47,5 @@ if (mode === 'costs') {
         console.log(hash.toString(16).padStart(16, '0'));
     }
 } else {
-    throw new Error('expected reference, reference-bits or costs');
+    throw new Error('expected reference or reference-bits');
 }

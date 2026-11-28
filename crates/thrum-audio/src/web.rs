@@ -1,0 +1,569 @@
+//! Import-free page handle and worklet adapters. Each instance owns its Rust memory.
+#![expect(unsafe_code, reason = "the browser ABI uses fixed exported symbols")]
+
+mod wire;
+
+use std::{cell::RefCell, num::NonZeroUsize};
+
+use crate::{
+    Config, EmitterId, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
+    VoiceSettings, Volumes,
+    mix::{Command, StateChange, snapshot::Snapshot},
+    samples::{Clip, Samples},
+};
+use wire::{Row, WORDS};
+
+const MAX_PIECE: usize = 256 * 1024;
+
+struct Connection {
+    handle: Handle,
+    mix: Mix,
+    commands: usize,
+    outcomes: usize,
+    emitters: usize,
+}
+
+struct Receiver {
+    samples: Samples,
+    slots: Box<[Option<usize>]>,
+    sound: Option<Vec<u8>>,
+    snapshot: Snapshot,
+}
+
+struct Web {
+    connection: Connection,
+    receiver: Option<Receiver>,
+    rows: Vec<Row>,
+    bytes: Vec<u8>,
+    output: Box<[f32]>,
+    settings: [f32; 7],
+}
+
+thread_local! {
+    static WEB: RefCell<Option<Web>> = const { RefCell::new(None) };
+}
+
+fn with_web<T>(f: impl FnOnce(&mut Web) -> T) -> T {
+    WEB.with_borrow_mut(|web| f(web.as_mut().expect("audio connection was initialized")))
+}
+
+impl Receiver {
+    fn lease(&self, slot: usize) -> crate::samples::Lease {
+        self.samples
+            .lease(self.slots[slot].expect("product was sent before referring to it"))
+    }
+
+    fn release(&mut self, slot: usize) {
+        if let Some(old) = self.slots[slot].take() {
+            self.samples.retire(old);
+        }
+    }
+
+    fn restore(&mut self, mix: &mut Mix, epoch: u64, rows: &[Row]) {
+        self.snapshot.revision = rows[0][1];
+        self.snapshot.music = None;
+        self.snapshot.emitters.fill_with(|| None);
+        for row in rows {
+            let Command::State(_, change) = wire::read_command(row, |slot| self.lease(slot)) else {
+                unreachable!("only desired state can be restored");
+            };
+            match change {
+                StateChange::Listener(listener) => self.snapshot.listener = listener,
+                StateChange::Volumes(volumes) => self.snapshot.volumes = volumes,
+                StateChange::Music(music) => self.snapshot.music = Some(music),
+                StateChange::Emitter(index, voice, _) => self.snapshot.emitters[index] = voice,
+            }
+        }
+        mix.web_start(epoch, &mut self.snapshot);
+    }
+}
+
+impl Web {
+    fn settings(&self) -> VoiceSettings {
+        let [volume, pitch, x, y, z, radius, placed] = self.settings;
+        VoiceSettings {
+            volume,
+            pitch,
+            place: (placed != 0.0).then_some(Place {
+                position: [x, y, z],
+                radius,
+            }),
+        }
+    }
+
+    fn target(&mut self) -> &mut Receiver {
+        self.receiver
+            .as_mut()
+            .expect("this instance belongs to the worklet")
+    }
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_init(worklet: bool, commands: usize, outcomes: usize) -> bool {
+    let config = Config {
+        commands,
+        outcomes,
+        ..Config::default()
+    };
+    let Ok((handle, mix)) = Handle::new(config) else {
+        return false;
+    };
+    let slots = handle.web_sound_capacity();
+    WEB.with_borrow_mut(|web| {
+        *web = Some(Web {
+            connection: Connection {
+                handle,
+                mix,
+                commands,
+                outcomes,
+                emitters: config.emitters,
+            },
+            receiver: worklet.then(|| Receiver {
+                samples: Samples::new(slots * 2),
+                slots: vec![None; slots].into(),
+                sound: None,
+                snapshot: Snapshot::new(config.emitters),
+            }),
+            rows: vec![[0; WORDS]; (commands + config.emitters + 3).max(outcomes) + 1],
+            bytes: vec![0; MAX_PIECE],
+            output: vec![0.0; 8192].into_boxed_slice(),
+            settings: [0.0; 7],
+        });
+    });
+    true
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_row_words() -> usize {
+    WORDS
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_rows() -> *mut Row {
+    with_web(|web| web.rows.as_mut_ptr())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_settings() -> *mut f32 {
+    with_web(|web| web.settings.as_mut_ptr())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_bytes() -> *mut u8 {
+    with_web(|web| web.bytes.as_mut_ptr())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_reserve(size: usize) -> bool {
+    with_web(|web| {
+        if size > web.bytes.len() {
+            if web.bytes.try_reserve_exact(size - web.bytes.len()).is_err() {
+                return false;
+            }
+            web.bytes.resize(size, 0);
+        }
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_sound(size: usize, replace: u64) -> u64 {
+    with_web(|web| {
+        let bytes = &web.bytes[..size];
+        let handle = &mut web.connection.handle;
+        if replace == 0 {
+            handle.add_cooked_sound(bytes).map_or(0, |id| id.0)
+        } else {
+            handle
+                .replace_cooked_sound(SoundId(replace), bytes)
+                .map_or(0, |()| replace)
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_sound_slot(sound: u64) -> usize {
+    with_web(|web| {
+        web.connection
+            .handle
+            .web_sound_slot(SoundId(sound))
+            .map_or(0, |slot| slot + 1)
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_remove(sound: u64) -> bool {
+    with_web(|web| web.connection.handle.remove_sound(SoundId(sound)).is_ok())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_music(size: usize) -> usize {
+    with_web(|web| {
+        web.connection
+            .handle
+            .add_music(&web.bytes[..size])
+            .map_or(0, |id| id.index() + 1)
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_play(
+    sound: u64,
+    event: u64,
+    tick: u64,
+    has_tick: bool,
+    limit: usize,
+) -> u64 {
+    with_web(|web| {
+        let settings = web.settings();
+        web.connection
+            .handle
+            .play(Play {
+                sound: SoundId(sound),
+                settings,
+                event,
+                tick: has_tick.then_some(tick),
+                limit: NonZeroUsize::new(limit),
+            })
+            .0
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_stop_play(number: u64) -> bool {
+    with_web(|web| web.connection.handle.stop_play(PlayNumber(number)))
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_emitter(sound: u64) -> u64 {
+    with_web(|web| {
+        let settings = web.settings();
+        web.connection
+            .handle
+            .start_emitter(SoundId(sound), settings)
+            .map_or(0, |id| {
+                web.rows[0][0] = id.0 as u64;
+                id.1
+            })
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_set_emitter(slot: usize, id: u64) {
+    with_web(|web| {
+        let settings = web.settings();
+        web.connection
+            .handle
+            .set_emitter(EmitterId(slot, id), settings);
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_hold_emitter(slot: usize, id: u64, held: bool) {
+    with_web(|web| {
+        web.connection
+            .handle
+            .hold_emitter(EmitterId(slot, id), held);
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_end_emitter(slot: usize, id: u64) {
+    with_web(|web| web.connection.handle.end_emitter(EmitterId(slot, id)));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_listener() {
+    with_web(|web| {
+        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
+        web.connection.handle.set_listener(Listener {
+            position: [x, y, z],
+            right: [right_x, right_y, right_z],
+            near,
+        });
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_volumes() {
+    with_web(|web| {
+        let [master, music, effects, ..] = web.settings;
+        web.connection.handle.set_volumes(Volumes {
+            master,
+            music,
+            effects,
+        });
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_say_music(track: usize, fade_seconds: f64) -> bool {
+    with_web(|web| {
+        web.connection
+            .handle
+            .say_music(track.checked_sub(1).map(MusicId), fade_seconds)
+            .is_ok()
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_update() {
+    with_web(|web| web.connection.handle.update());
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_obligations(count: usize) {
+    with_web(|web| web.connection.handle.web_credit(count));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_start(epoch: u64) {
+    with_web(|web| {
+        let connection = &mut web.connection;
+        connection.handle.web_start(epoch);
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_stop(epoch: u64) {
+    with_web(|web| {
+        let connection = &mut web.connection;
+        connection.handle.web_stop(&mut connection.mix, epoch);
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_snapshot() -> usize {
+    with_web(|web| {
+        let requested = web.connection.mix.web_snapshot();
+        let rows = &mut web.rows;
+        let revision = requested.revision;
+        rows[0] = wire::state(revision, &StateChange::Listener(requested.listener));
+        rows[1] = wire::state(revision, &StateChange::Volumes(requested.volumes));
+        let mut count = 2;
+        if let Some(change) = requested.music {
+            rows[count] = wire::state(revision, &StateChange::Music(change));
+            count += 1;
+        }
+        // An empty slot has no row. The receiver clears the previous desired state first.
+        for (slot, voice) in requested.emitters.iter().enumerate() {
+            if let Some(voice) = voice {
+                let mut row = [0; WORDS];
+                wire::snapshot_emitter(&mut row, revision, slot, voice);
+                rows[count] = row;
+                count += 1;
+            }
+        }
+        count
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_peek() -> bool {
+    with_web(|web| {
+        let Some(command) = web.connection.mix.web_peek() else {
+            return false;
+        };
+        web.rows[0] = wire::command(command);
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_pop() {
+    with_web(|web| {
+        assert!(
+            web.connection.mix.web_pop().is_some(),
+            "the page consumed a visible command"
+        );
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_receive(count: usize) {
+    with_web(|web| {
+        web.connection
+            .handle
+            .web_publish_record(&wire::read_record(web.rows[0]));
+        for row in &web.rows[1..=count] {
+            web.connection.handle.web_received(wire::read_outcome(row));
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_expire() {
+    with_web(|web| {
+        web.connection
+            .handle
+            .web_expire(wire::read_outcome(&web.rows[0][12..]));
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_page_record() {
+    with_web(|web| {
+        let record = web.connection.handle.record();
+        web.rows[0] = wire::record(record);
+        web.rows[1][..8].copy_from_slice(&[
+            record.epoch,
+            u64::from(record.pulling),
+            record.queue_high_water as u64,
+            record.emitters as u64,
+            record.eligible_emitters as u64,
+            record.voiced_emitters as u64,
+            record.outcomes_lost,
+            record.clamped,
+        ]);
+        web.rows[1][8] = record.bad_values;
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_outcomes() -> usize {
+    with_web(|web| {
+        let mut count = 0;
+        let rows = &mut web.rows;
+        web.connection.handle.read_outcomes(|outcome| {
+            rows[count] = wire::outcome(outcome);
+            count += 1;
+        });
+        count
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_sound(
+    slot: usize,
+    length: usize,
+    total: usize,
+    first: bool,
+    last: bool,
+) -> bool {
+    with_web(|web| {
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        if first {
+            let mut bytes = Vec::new();
+            if bytes.try_reserve_exact(total).is_err() {
+                return false;
+            }
+            receiver.sound = Some(bytes);
+        }
+        let Some(bytes) = &mut receiver.sound else {
+            return false;
+        };
+        if bytes.len() + length > total {
+            return false;
+        }
+        bytes.extend_from_slice(&web.bytes[..length]);
+        if last {
+            let data = receiver.sound.take().expect("the sound transfer exists");
+            let Ok(clip) = Clip::cooked_owned(data) else {
+                return false;
+            };
+            receiver.release(slot);
+            receiver.slots[slot] = Some(receiver.samples.add(clip));
+        }
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_release(slot: usize) {
+    with_web(|web| web.target().release(slot));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_music(track: usize, length: usize, first: bool) -> bool {
+    with_web(|web| {
+        let bytes = &web.bytes[..length];
+        let handle = &mut web.connection.handle;
+        if first {
+            handle
+                .begin_music(bytes)
+                .is_ok_and(|id| id.index() + 1 == track)
+        } else {
+            handle.append_music(MusicId(track - 1), bytes).is_ok()
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_frame(commands: usize, snapshot: usize, epoch: u64) {
+    with_web(|web| {
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        let connection = &mut web.connection;
+        assert!(commands <= connection.commands - connection.mix.web_pending());
+        if snapshot > 0 {
+            assert!(snapshot <= connection.emitters + 3);
+            receiver.restore(
+                &mut connection.mix,
+                epoch,
+                &web.rows[commands..commands + snapshot],
+            );
+        }
+        for row in &web.rows[..commands] {
+            connection
+                .handle
+                .web_enqueue(wire::read_command(row, |slot| receiver.lease(slot)));
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_stop(epoch: u64) {
+    with_web(|web| web.connection.mix.web_stop(epoch));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_pending() -> usize {
+    with_web(|web| web.connection.mix.web_pending())
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_reply() -> usize {
+    with_web(|web| {
+        let mut count = 0;
+        web.rows[0] = wire::record(web.connection.mix.web_record());
+        let rows = &mut web.rows[1..=web.connection.outcomes];
+        web.connection.handle.read_outcomes(|outcome| {
+            rows[count] = wire::outcome(outcome);
+            count += 1;
+        });
+        count
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_observe(play: u64) {
+    with_web(|web| web.connection.mix.web_observe(PlayNumber(play)));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_observed() -> bool {
+    with_web(|web| {
+        let Some((frame, pitch, limit)) = web.connection.mix.web_observed() else {
+            return false;
+        };
+        web.rows[0][..3].copy_from_slice(&[
+            frame,
+            wire::float(pitch),
+            limit.map_or(0, |value| value.get() as u64),
+        ]);
+        true
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_pull(frames: usize) -> usize {
+    with_web(|web| {
+        let written = frames.min(web.output.len() / 2);
+        web.connection.mix.pull(&mut web.output[..written * 2]);
+        written
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_samples() -> *const f32 {
+    with_web(|web| web.output.as_ptr())
+}

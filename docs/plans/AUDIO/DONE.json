@@ -371,7 +371,7 @@
     {
       "id": "WP4",
       "name": "A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "In a normally configured Chrome tab, real worklet pulls carry the same stereo samples as the Mac and simulator. A stalled page and a large transfer leave the mix running. The references are WP2's buffer digest, the three output taps and the measured 500 ms planning probe. Listening acceptance belongs to GAME-SDK WP19.",
       "items": [
         {

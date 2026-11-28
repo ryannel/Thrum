@@ -20,7 +20,7 @@ pub(crate) struct Snapshot {
 }
 
 impl Snapshot {
-    fn new(emitters: usize) -> Self {
+    pub(crate) fn new(emitters: usize) -> Self {
         Self {
             revision: 0,
             listener: Listener::default(),

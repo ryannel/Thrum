@@ -2,6 +2,8 @@ pub(crate) mod music;
 mod restore;
 pub(crate) mod snapshot;
 mod voice;
+#[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+mod web;
 
 use std::sync::{Arc, atomic::Ordering};
 
@@ -121,6 +123,8 @@ pub struct Mix {
     resume: Envelope,
     record: Record,
     last_applied_play: u64,
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    web_observation: Option<web::PlayObservation>,
     retired: bool,
     commands: Consumer<Command>,
     pub(crate) transport: Arc<Transport>,
@@ -157,6 +161,8 @@ impl Mix {
                 ..Record::default()
             },
             last_applied_play: 0,
+            #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+            web_observation: None,
             retired: false,
             commands,
             transport,
@@ -425,6 +431,15 @@ impl Mix {
             self.finish(outcome, Fate::OutOfRange);
             return;
         };
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        if let Some(observation) = &mut self.web_observation {
+            observation.record(
+                outcome.number,
+                self.record.frames,
+                play.settings.pitch,
+                play.limit,
+            );
+        }
         if play.limit.is_some_and(|limit| {
             self.voices().filter(|v| v.sound == play.sound).count() >= limit.get()
         }) {

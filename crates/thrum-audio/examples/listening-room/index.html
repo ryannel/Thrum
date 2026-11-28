@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thrum Listening Room</title>
+  <style>
+    :root { color-scheme: dark; font: 18px/1.5 system-ui, sans-serif; }
+    body { max-width: 40rem; margin: 8vh auto; padding: 0 1.25rem; }
+    h1 { margin-bottom: 0; }
+    #state { color: #b8c0ca; }
+    fieldset { border: 1px solid #545960; border-radius: .5rem; margin: 1.2rem 0; padding: .8rem; }
+    button { font: inherit; margin: .15rem; padding: .3rem .65rem; }
+  </style>
+</head>
+<body>
+  <h1>Thrum Listening Room</h1>
+  <p id="state" role="status">Opening sound output…</p>
+  <fieldset disabled><legend>One-shots</legend>
+    <button id="knock">Knock</button>
+    <button id="chime">Chime</button>
+  </fieldset>
+  <fieldset disabled><legend>Moving emitter</legend>
+    <button id="cross">Cross the room</button>
+    <button id="left">Left</button>
+    <button id="center">Center</button>
+    <button id="right">Right</button>
+    <button id="park">Stop</button>
+  </fieldset>
+  <fieldset disabled><legend>Music</legend>
+    <button id="disco">Disco</button>
+    <button id="swamp">Swamp</button>
+    <button id="silence">Fade out</button>
+  </fieldset>
+  <script type="module" src="room.mjs"></script>
+</body>
+</html>

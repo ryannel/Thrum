@@ -1,4 +1,6 @@
 mod emitters;
+#[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+mod web;
 
 use std::{
     cell::Cell,
@@ -49,6 +51,8 @@ pub struct Handle {
     outcome_scratch: Vec<(u64, Outcome)>,
     outcomes_read: [u64; 2],
     local_record: Record,
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    web_outstanding: usize,
     mix_record: Cell<Record>,
 }
 
@@ -131,6 +135,8 @@ impl Handle {
                 outcome_scratch: Vec::with_capacity(config.outcomes * 2),
                 outcomes_read: [0; 2],
                 local_record: Record::default(),
+                #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+                web_outstanding: 0,
                 mix_record: Cell::default(),
             },
             mix,
@@ -772,6 +778,8 @@ impl Handle {
             return false;
         };
         let slots = commands.slots();
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        let slots = slots.saturating_sub(self.web_outstanding);
         if slots == 0 {
             return false;
         }

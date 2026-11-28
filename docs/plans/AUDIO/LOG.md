@@ -106,3 +106,11 @@
 - 2026-11-28 WP3 uses the revision restored at restart to retire redundant deferred controls and
   emitter commands. Mac resume processes pending route notifications before admitting or retaining pulls.
   [Apple target evidence](../../../.orchestrate/evidence/AUDIO/WP3/route-and-queue-repair.md)
+- 2026-11-29 WP4 connected the public handle to the Chrome worklet through a bounded port. Three
+  unanswered messages allow a command batch, a data piece and a stop. The selected 32 KiB piece
+  size cut post count fourfold from 8 KiB and kept copies below a render quantum in the headed
+  trial. The guide and listening room share cooked, provenance-pinned assets across Mac and Chrome.
+- 2026-11-29 Headed Chrome retained the buffer digest and continued across a 500 ms page stall.
+  The device taps check lifecycle and the listening room on their named targets. One-time cost and
+  Apple record drivers moved to the working folder. The build and buffer guards remain in-tree.
+  [WP4 evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md)

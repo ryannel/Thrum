@@ -6,11 +6,10 @@
 
 use std::cell::RefCell;
 
-use crate::diagnostics::{FullPool, ReferenceRun};
+use crate::diagnostics::ReferenceRun;
 
 struct Module {
     reference: Option<ReferenceRun>,
-    full: Option<FullPool>,
     output: [f32; 8192],
     products: [u8; 16_384],
     lengths: [usize; 4],
@@ -18,7 +17,7 @@ struct Module {
 
 thread_local! {
     static MODULE: RefCell<Module> = const { RefCell::new(Module {
-        reference: None, full: None, output: [0.0; 8192],
+        reference: None, output: [0.0; 8192],
         products: [0; 16_384], lengths: [0; 4],
     }) };
 }
@@ -57,7 +56,7 @@ extern "C" fn audio_product_lengths(a: usize, b: usize, c: usize, d: usize) -> b
 #[unsafe(no_mangle)]
 extern "C" fn audio_reference_prepare() {
     MODULE.with_borrow_mut(|m| {
-        m.reference = Some(ReferenceRun::new(m.inputs()).expect("valid reference products"))
+        m.reference = Some(ReferenceRun::new(m.inputs()).expect("valid reference products"));
     });
 }
 
@@ -76,19 +75,4 @@ extern "C" fn audio_reference_pull(requested: usize) -> usize {
 #[unsafe(no_mangle)]
 extern "C" fn audio_output_samples() -> *const f32 {
     MODULE.with_borrow(|m| m.output.as_ptr())
-}
-
-// SAFETY: Each export has an audio-specific name unique to this module.
-#[unsafe(no_mangle)]
-extern "C" fn audio_cost_prepare() {
-    MODULE.with_borrow_mut(|m| {
-        let [_, first, second, third] = m.inputs();
-        m.full = Some(FullPool::with_tracks([first, second, third]).expect("valid cost scene"));
-    });
-}
-
-// SAFETY: Each export has an audio-specific name unique to this module.
-#[unsafe(no_mangle)]
-extern "C" fn audio_cost_render() -> u32 {
-    MODULE.with_borrow_mut(|m| m.full.as_mut().expect("cost scene was prepared").render())
 }

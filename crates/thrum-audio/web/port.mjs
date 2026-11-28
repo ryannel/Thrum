@@ -1,0 +1,31 @@
+// Wire rows are emitted and consumed by the same import-free Rust module.
+export const defaults = Object.freeze({ commands: 256, outcomes: 512 });
+export const portSettings = Object.freeze({ pieceBytes: 32 * 1024, messages: 3 });
+export const maxPieceBytes = 256 * 1024;
+
+export function rows(wasm, count) {
+    return new BigUint64Array(wasm.memory.buffer, wasm.audio_web_rows(), count * wasm.audio_web_row_words());
+}
+
+export function rowBuffer(wasm, count) {
+    return rows(wasm, count).slice().buffer;
+}
+
+const floatBits = new DataView(new ArrayBuffer(4));
+export function wireFloat(value) {
+    floatBits.setUint32(0, Number(value), true);
+    return floatBits.getFloat32(0, true);
+}
+
+export function dependency(row) {
+    switch (row[0]) {
+        case 1n: return Number(row[2]); // Sample slot for a play.
+        case 5n: return row[2] === 0n ? undefined : -Number(row[2]);
+        case 6n: return row[4] === 0n ? undefined : Number(row[7]);
+        default: return undefined;
+    }
+}
+
+export const fates = Object.freeze([
+    'started', 'limit', 'pool', 'out of range', 'nothing pulling', 'interrupted', 'queue full', 'bad value',
+]);

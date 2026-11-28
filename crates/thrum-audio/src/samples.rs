@@ -17,6 +17,8 @@ pub(crate) struct Clip {
 enum Pcm {
     Owned(Arc<[i16]>),
     Cooked(Box<[u8]>),
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    CookedProduct(Vec<u8>),
 }
 
 impl Clip {
@@ -26,6 +28,16 @@ impl Clip {
             frames: sound.frames(),
             samples: Pcm::Cooked(sound.pcm().into()),
         }
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    pub(crate) fn cooked_owned(product: Vec<u8>) -> Result<Self, Error> {
+        let view = thrum_audio_format::SoundProduct::open(&product)?;
+        Ok(Self {
+            channels: view.channels(),
+            frames: view.frames(),
+            samples: Pcm::CookedProduct(product),
+        })
     }
 
     pub(crate) fn new(samples: Arc<[i16]>, channels: u8) -> Result<Self, Error> {
@@ -53,6 +65,11 @@ impl Clip {
         let sample = match &self.samples {
             Pcm::Owned(samples) => samples[index],
             Pcm::Cooked(pcm) => i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]]),
+            #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+            Pcm::CookedProduct(product) => {
+                let pcm = &product[product.len() - self.frames as usize * channels * 2..];
+                i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]])
+            }
         };
         f32::from(sample) * (1.0 / 32_768.0)
     }
@@ -91,6 +108,11 @@ mod bank {
     }
 
     impl Lease {
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        pub(crate) fn index(&self) -> usize {
+            self.index
+        }
+
         pub(crate) fn clip(&self) -> &Clip {
             let slot = &self.bank.0[self.index];
             // SAFETY: This lease pins the slot for the lifetime of the returned borrow. Its
@@ -120,6 +142,11 @@ mod bank {
                 free: (0..capacity).rev().collect(),
                 retired: Vec::with_capacity(capacity),
             }
+        }
+
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        pub(crate) fn capacity(&self) -> usize {
+            self.bank.0.len()
         }
 
         pub(crate) fn bank(&self) -> Arc<Bank> {
