@@ -494,10 +494,10 @@ channels differ, and plays it once from the game's side with no place, at volume
 then hold that sound's samples exactly, whole and once, with its first channel in the device's first channel
 and zeros around it, and the play's outcome must be `started`. The same run with no play must tap only
 zeros. Where in the tap the sound begins is not fixed, since the call is tied to no frame. WP3 runs it on the
-Mac and in the simulator, and WP4 in Chrome. Chrome also sends two plays of the same eight-frame stereo
-sound in one game-side batch, both at pitch 2 with a limit of 1 and room for two voices. The source frames
-are distinct and below the clip knee. The first number gets `started`, the second gets `limit`, and the
-tap holds exactly source frames 0, 2, 4 and 6 in order, with silence on either side.
+Mac and in the simulator, and WP4 in Chrome. For the SDK's hit example, the Chrome handle also submits
+a play at pitch 1.0625 with a limit of 4 through the same port. For that play number, the pitch the
+worklet's production mix uses to start the voice must equal 1.0625, and the limit it uses for voice
+admission must equal 4. WP1.1 and WP1.3 cover interpolation and overlapping voices in the buffer.
 
 Both are silent, so a check makes no noise on the owner's Mac, and a reviewer judges each from its record.
 
