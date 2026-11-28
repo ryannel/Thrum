@@ -5,6 +5,18 @@ use proc_macro2::{Ident, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
 
+mod rules_dependency;
+
+/// Resolve a rules dependency to its unambiguous library target during compilation.
+#[doc(hidden)]
+#[proc_macro]
+pub fn rules_dependency(input: TokenStream) -> TokenStream {
+    let alias = parse_macro_input!(input as Ident);
+    rules_dependency::resolve(&alias)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Declare portable world data.
 #[proc_macro_derive(Data)]
 pub fn data(input: TokenStream) -> TokenStream {

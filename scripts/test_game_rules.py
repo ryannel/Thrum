@@ -57,13 +57,18 @@ class ExternalRules(unittest.TestCase):
         else:
             self.assertEqual(result.returncode, 0, result.stdout)
 
-    def step(self):
+    def step(self, *diagnostics):
         result = subprocess.run(
             ["rustup", "run", "stable", "cargo", "test", "--offline", "--quiet"],
             cwd=self.game, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment,
         )
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("1 passed", result.stdout)
+        if diagnostics:
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            for diagnostic in diagnostics:
+                self.assertIn(diagnostic, result.stdout)
+        else:
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("1 passed", result.stdout)
 
     def check_startup_routes(self, declaration, inside):
         routes = {
@@ -75,11 +80,25 @@ class ExternalRules(unittest.TestCase):
             "lasts": ("scene.phases(Stage::Play); scene.phase(Stage::Play).lasts(length);", "length"),
             "pointer": (f"let functions: [fn(); 1] = [{inside}]; scene.rules(functions[0]);", "fn()"),
         }
+        checks = []
         for route, (registration, name) in routes.items():
-            with self.subTest(route=route, declaration=declaration):
-                code = "T0207" if route == "pointer" else "T0208"
-                next_step = "Register the function by name" if route == "pointer" else "Define the function in"
-                self.root.write_text((("mod rules;\n" if inside == "rules::score" else "") + """
+            code = "T0207" if route == "pointer" else "T0208"
+            next_step = "Register the function by name" if route == "pointer" else "Define the function in"
+            module = "crate::rules" if inside == "rules::score" else "combat"
+            expected = [code, "rule" if route == "pointer" else route, name, next_step, module]
+            checks.append("""
+    {
+        let error = match Game::new("Checked")DECLARATION.scene(|scene: &mut Scene| {
+            REGISTRATION
+        }).test() {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("checked startup should refuse ROUTE"),
+        };
+        for part in EXPECTED { assert!(error.contains(part), "ROUTE: {error}"); }
+    }
+""".replace("DECLARATION", declaration).replace("REGISTRATION", registration)
+                .replace("ROUTE", route).replace("EXPECTED", json.dumps(expected)))
+        header = ("mod rules;\n" if inside == "rules::score" else "") + """
 use thrum::prelude::*;
 #[derive(Phase)] enum Stage { Play }
 fn outside() {}
@@ -87,19 +106,12 @@ fn spawn() -> impl Spawn { () }
 fn condition() -> bool { true }
 fn length() -> Seconds { seconds(1) }
 #[test] fn starts() {
-    let error = match Game::new("Checked")DECLARATION.scene(|scene: &mut Scene| {
-        REGISTRATION
-    }).test() {
-        Err(error) => error.to_string(),
-        Ok(_) => panic!("checked startup should refuse"),
-    };
-    for part in EXPECTED { assert!(error.contains(part), "{error}"); }
-}
-""").replace("DECLARATION", declaration).replace("REGISTRATION", registration).replace(
-    "EXPECTED", json.dumps([code, "rule" if route == "pointer" else route, name, next_step])))
-                self.step()
+"""
+        self.root.write_text(header + "".join(checks) + "}\n")
+        self.step()
 
     def test_external_rules_and_refusals(self):
+        self.assertEqual(shape_rules.external_boundary(self.game, ROOT), [])
         self.check_source()
         self.step()
         self.check_startup_routes(DECLARATION, "rules::score")
@@ -203,11 +215,12 @@ fn length() -> Seconds { seconds(1) }
                 self.assertIn("package-reach", errors[0])
                 self.assertIn(name, errors[0])
 
-    def test_marked_package(self):
-        self.manifest.write_text(
-            '[workspace]\nmembers = ["arena-rules"]\n' + MANIFEST
-            + '[dependencies]\narena-rules = { path = "arena-rules" }\n' + THRUM
-        )
+    def marked_package(self, game_manifest=MANIFEST):
+        manifest = ('[workspace]\nmembers = ["arena-rules"]\n' + game_manifest
+                    + '[dependencies]\ncombat = { package = "arena-rules", path = "arena-rules" }\n'
+                    + THRUM)
+        self.manifest.write_text(manifest)
+        self.rules.unlink()
         package = self.game / "arena-rules"
         (package / "src").mkdir(parents=True)
         (package / "Cargo.toml").write_text(
@@ -216,19 +229,46 @@ fn length() -> Seconds { seconds(1) }
         )
         rules = package / "src/lib.rs"
         rules.write_text(SCORE)
-        separate = BODY.replace("crate::rules", "arena_rules").replace("rules::score", "arena_rules::score")
-        self.root.write_text(separate.replace(".add(thrum::rules_module!(arena_rules))", ""))
-        self.check_source("arena_rules::score", ".add(rules_module!(arena_rules))")
+        return manifest, rules
+
+    def test_marked_package(self):
+        _, rules = self.marked_package()
+        separate = BODY.replace("crate::rules", "combat").replace("rules::score", "combat::score")
+        self.root.write_text(separate.replace(".add(thrum::rules_module!(combat))", ""))
+        self.check_source("combat::score", ".add(rules_module!(combat))")
         self.root.write_text(separate)
         self.assertEqual(shape_rules.external_boundary(self.game, ROOT), [])
         self.check_source()
         self.step()
-        self.check_startup_routes(".add(thrum::rules_module!(arena_rules))", "arena_rules::score")
+        self.check_startup_routes(".add(thrum::rules_module!(combat))", "combat::score")
         self.root.write_text("mod rules { pub fn score() { let _ = 0.5_f32 * 0.5; } }\n" + BODY)
-        self.check_source("crate::rules", "disagrees", "arena_rules")
-        self.root.write_text(separate)
-        rules.write_text('pub fn score() { let _ = std::fs::read("data"); }\n')
-        self.check_source("arena-rules/src/lib.rs:1", "file access is outside the tick")
+        self.check_source("crate::rules", "disagrees", "combat")
+        self.root.write_text(separate + "pub fn helper() {}\n")
+        cases = [
+            ("pub fn score() { let _ = 0.5_f32 * 0.5; }\n", "floating-point arithmetic"),
+            ('pub fn score() { let _ = std::fs::read("data"); }\n', "file access is outside the tick"),
+            ("pub fn score() { crate::helper(); }\n", "cannot find function `helper`"),
+            ('#[cfg(feature = "switch")] const N: u16 = 0;\n' + SCORE, "conditional compilation"),
+            ('pub fn score() { let _ = cfg!(feature = "switch"); }\n', "conditional compilation"),
+        ]
+        for code, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic):
+                rules.write_text(code)
+                self.check_source("arena-rules/src/lib.rs:1", diagnostic)
+
+    def test_marked_package_refuses_colliding_game_library(self):
+        manifest, _ = self.marked_package(MANIFEST.replace('"external-game"', '"arena_rules"'))
+        separate = BODY.replace("crate::rules", "combat").replace("rules::score", "score")
+        self.root.write_text(SCORE + separate)
+        collision = ("rules library target `arena_rules` in package `arena-rules`",
+                     "target `arena_rules` in package `arena_rules`", "distinct `[lib] name`")
+        self.check_source(*collision)
+        self.step(*collision)
+
+        self.manifest.write_text(manifest + '\n[lib]\nname = "arena_game"\n')
+        self.root.write_text(separate.replace("scene.rules(score)", "scene.rules(combat::score)"))
+        self.check_source()
+        self.step()
 
 
 if __name__ == "__main__":

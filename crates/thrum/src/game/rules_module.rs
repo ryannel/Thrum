@@ -14,6 +14,7 @@ use crate::{Error, Result};
 pub struct RulesModule {
     caller: &'static str,
     path: &'static str,
+    defining_crate: Option<&'static str>,
 }
 
 impl RulesModule {
@@ -24,13 +25,29 @@ impl RulesModule {
     /// ```
     #[doc(hidden)]
     pub const fn declared(caller: &'static str, path: &'static str) -> Self {
-        Self { caller, path }
+        Self {
+            caller,
+            path,
+            defining_crate: None,
+        }
+    }
+
+    /// Construct a dependency declaration after resolving its library target.
+    #[doc(hidden)]
+    pub const fn dependency(path: &'static str, defining_crate: &'static str) -> Self {
+        Self {
+            caller: "",
+            path,
+            defining_crate: Some(defining_crate),
+        }
     }
 
     pub(crate) fn check(self, name: &str, named: bool, route: &str) -> Result {
         let path: String = self.path.chars().filter(|c| !c.is_whitespace()).collect();
         let root = self.caller.split("::").next().unwrap_or(self.caller);
-        let module = if let Some(path) = path.strip_prefix("crate::") {
+        let module = if let Some(defining_crate) = self.defining_crate {
+            defining_crate.to_owned()
+        } else if let Some(path) = path.strip_prefix("crate::") {
             format!("{root}::{path}")
         } else {
             path.trim_start_matches("::").to_owned()
@@ -69,9 +86,20 @@ impl RulesModule {
 /// }
 /// ```
 #[macro_export]
+#[expect(
+    clippy::crate_in_macro_def,
+    reason = "a local rules module belongs to the game invoking the macro"
+)]
 macro_rules! rules_module {
-    ($path:path) => {{
-        use $path as _;
-        $crate::RulesModule::declared(module_path!(), stringify!($path))
+    (crate::$($module:ident)::+) => {{
+        use crate::$($module)::+ as _;
+        $crate::RulesModule::declared(module_path!(), stringify!(crate::$($module)::+))
+    }};
+    ($dependency:ident) => {{
+        use ::$dependency as _;
+        $crate::RulesModule::dependency(
+            stringify!($dependency),
+            $crate::__derive::rules_dependency!($dependency),
+        )
     }};
 }

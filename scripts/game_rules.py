@@ -117,7 +117,7 @@ def metadata(directory):
 def target(package):
     for kind in ("lib", "bin"):
         for candidate in package["targets"]:
-            if kind in candidate["kind"]:
+            if kind in candidate["kind"] or (kind == "lib" and "rlib" in candidate["kind"]):
                 return kind, candidate["name"], Path(candidate["src_path"])
     raise ValueError("a game needs a library or binary Cargo target")
 
@@ -146,6 +146,7 @@ class Rules:
     root: Path
     sources: dict
     root_probe: bool
+    game: dict | None = None
 
     @classmethod
     def find(cls, package, whole=False):
@@ -271,7 +272,9 @@ def checked_rules(directory):
     if paths != [expected]:
         raise ValueError(f"{source_path}: declared rules module {', '.join(paths)} disagrees with the checked selection {expected}. Add {repair}.")
     if dependency:
-        return Rules.find(packages[dependency["pkg"]], whole=True)
+        rules = Rules.find(packages[dependency["pkg"]], whole=True)
+        rules.game = package
+        return rules
     return Rules.find(package)
 
 
@@ -287,6 +290,11 @@ def check(directory):
         rules.check_isolated(Path(path), target_dir / "rules-check")
     if rules.root_probe:
         rules.check_root_name()
+    if rules.game:
+        # The same declaration check runs here and in a direct Cargo build.
+        kind, name, _ = target(rules.game)
+        selection = ["--lib"] if kind == "lib" else ["--bin", name]
+        sdk_surface.cargo(["check", "--locked", "--offline", *selection], directory)
 
 
 def main():

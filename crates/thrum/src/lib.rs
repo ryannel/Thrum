@@ -192,4 +192,5 @@ pub mod __derive {
     };
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
+    pub use thrum_derive::rules_dependency;
 }
