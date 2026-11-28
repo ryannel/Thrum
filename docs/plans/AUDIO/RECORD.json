@@ -298,7 +298,7 @@
         {
           "verdict": "fail",
           "commit": "530878a555f991aea5b8d2720275a0c78c164084",
-          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "pass",
@@ -346,6 +346,50 @@
             "turns": 1
           },
           "at": "2026-11-28T15:03:12Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1eb948eb99848902836f2b34a833cce1cd9b84a7",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Cooker rejects 16-bit PCM in wider WAV containers",
+              "item": "WP2.1",
+              "different": "The prior finding concerned 24 valid bits in a 32-bit container. That case now cooks exactly. The remaining refusals are for 16 valid bits in 24- and 32-bit containers under WP2.1(1).",
+              "repeat": false
+            },
+            {
+              "name": "WAV reader and resampler differ from the approved AUDIO design",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails WP2.1 because the cooker refuses valid 48 kHz mono and stereo WAVs with 16-bit PCM in 24- or 32-bit containers. Seven items pass, including compressed playback, publication and the shipping dependency guard. All four earlier findings are resolved, but the cooker also differs from the approved design\u2019s choice of WAV reader and resampler.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 158446,
+            "cached": 4868864,
+            "output": 13371,
+            "turns": 1
+          },
+          "at": "2026-11-28T17:22:16Z"
         }
       ],
       "authorised": {

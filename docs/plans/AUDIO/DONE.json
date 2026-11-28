@@ -176,7 +176,7 @@
     {
       "id": "WP2",
       "name": "A .wav or .ogg is cooked into a sound or a music track, and music plays from its compressed form, loops from its loop point and cross-fades",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "A cook as strict as the engine's other product kinds: a bad source is named and refused, and a bad product never reaches a frame. Music as a shipped game plays it: it starts at once, loops without a seam and changes without a hole. The decoder is held to the codec's specification, bit for bit against its reference. No reference game is named, because no item here is judged by ear or by eye: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
@@ -189,8 +189,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.1-review-repair.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         },
@@ -286,7 +286,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.7-review-repair.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         },
         {
@@ -304,25 +304,17 @@
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Remote asset client panics on sound and music publications",
-          "repeat": false
-        },
-        {
-          "name": "Cooker rejects 24-bit PCM in 32-bit WAV containers",
+          "name": "Cooker rejects 16-bit PCM in wider WAV containers",
           "item": "WP2.1",
+          "different": "The prior finding concerned 24 valid bits in a 32-bit container. That case now cooks exactly. The remaining refusals are for 16 valid bits in 24- and 32-bit containers under WP2.1(1).",
           "repeat": false
         },
         {
-          "name": "Merge guard misses transitive audio authoring dependencies on Mac",
-          "item": "WP2.7",
-          "repeat": false
-        },
-        {
-          "name": "Nonfinite music fade bypasses runtime bad-value accounting",
+          "name": "WAV reader and resampler differ from the approved AUDIO design",
           "repeat": false
         }
       ]
