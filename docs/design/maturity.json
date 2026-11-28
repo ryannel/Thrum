@@ -584,7 +584,7 @@
         "ios": "not_run",
         "android": "not_run"
       },
-      "diagnostic_measurement": "Capture-off paired GPU timings on Apple M3 Max Metal and Chrome WebGPU were taken under shared load. Median summed Sun work including cull rose on all three rows. Geometry receipts give issued draws and triangles per pass. Both full-screen Mac median frame spans rose. The p95 fell from 76.111 to 59.766 ms in one pair and rose from 22.927 to 86.089 ms in the other. The prior WP17 closing sitting needs a new run.",
+      "diagnostic_measurement": "Capture-off GPU pairs between the two-cascade baseline and the final guard-band renderer ran in both orders on Apple M3 Max Metal and Chrome WebGPU under shared load. Median summed Sun work and caster cull rose on all three rows. Geometry receipts give issued draws and triangles per Sun pass. The Apple full-screen frame-span medians rose from 5.744 and 5.968 ms to 7.328 and 7.282 ms across the two pairs. Their p95s fell from 43.243 and 11.230 ms to 9.629 and 8.944 ms. The prior WP17 closing sitting needs a new run.",
       "evidence": [
         "../../.orchestrate/evidence/render/M2-CASCADES-2026-11-04.md",
         "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"

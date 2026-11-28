@@ -1220,3 +1220,11 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   case now leaves at least 16.135 texels. The layout and retained Metal
   visibility suites passed.
   [Layout and Metal evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP13/guard-band/layout-evidence.md)
+
+- WP13 pairs the original two-cascade renderer with the final guard-band
+  renderer in both orders on Apple full screen, Metal Portable and Chrome
+  WebGPU. Median Sun work and caster cull rose on all three rows under
+  shared load. The Apple median whole-frame GPU span rose in both pairs,
+  while p95 fell. Lead, repeat the APPLE-PRESENTATION WP17 closing sitting
+  on the merged WP13 frame.
+  [Endpoint timings, geometry and refresh receipts](../../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md)
