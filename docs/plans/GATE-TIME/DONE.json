@@ -937,9 +937,9 @@
       "items": [
         {
           "id": "WP18.1",
-          "statement": "Two overlapping configured checks on one candidate retain distinct output, identity, selection, cache reason, phases and exit. After ordinary log rotation and worktree removal a consumer can trace a cached pass and a failing fallback to their own timed invocations, count a reused pass once, and identify an interrupted capture as incomplete. Guard: disposable check, ledger and push fixtures exercise the production writer and reader.",
+          "statement": "After log rotation, worktree removal and memo replacement, the WP5 reader attributes the original push and its memo reuse to the 377.7 s invocation and counts it once. It retains the overlapping 294.3 s success separately. With two eligible successes and their distinguishing evidence missing, it reports the unresolved push without a duration. The failing fallback retains its own exit and the interrupted capture is incomplete.",
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retained_invocations",
-          "ask": "Does the fixture drive the configured entry and the same reader that WP5 will use, rotate both ordinary logs before the final audit, and check the distinct output and verdict against each invocation? Does interrupting one writer leave the other's record complete?",
+          "ask": "Does the fixture drive the configured writer and WP5 reader with the design's two same-key, same-command successes? Check each archive's identity, output, selection, cache reason, phases and exit against its timed row. At memo reuse both timed rows exist. After replacement and rotation, does the reader recover the duration from the memo that applied, count it once, and flag that push when the binding is removed? Does interrupting one writer leave the other's complete record readable?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1022,14 +1022,14 @@
     },
     {
       "id": "WP21",
-      "name": "Overlapping Rust checks finish sooner with fewer serial retries",
+      "name": "Overlapping Rust checks finish sooner under builder load",
       "status": "not_started",
       "items": [
         {
           "id": "WP21.1",
-          "statement": "Concurrent configured merge runs share first-pass capacity on the Mac. A lone run gets its usual parallelism, both contenders make progress, and the survivor recovers capacity when the other exits or dies. The WP17 timeout and assertion verdicts hold. Guard: bounded-runner fixtures for join, release and interrupted participants plus the existing live-deadline fixtures.",
+          "statement": "When B joins A at 14 active slots with cases queued, their combined active first-pass weight stays at or below 14 and B's weight-eight case runs before A exhausts its queue. A recovers its lone-run capacity after B exits or dies. A queued case that executes for nine seconds passes even when its wait takes the total past ten. A first attempt still running at ten seconds of execution times out. The WP17 retry and assertion verdicts hold.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_test_capacity/)' && rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
-          "ask": "Do cached and fallback package, whole-workspace and draw-probe first passes use the same capacity rule? Do the fixtures exercise independent participants and preserve test group weights, per-case deadlines and failure reporting?",
+          "ask": "From the case start and finish events, when do A and B execute together, what is the peak combined weight, and how much is active when the weight-eight case starts? Do the traces include the capacity wait in command wall time and measure the pass and timeout from execution? Trace cached and fallback package, whole-workspace and draw-probe first passes to the same admission rule and Nextest group limits.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1038,8 +1038,8 @@
         },
         {
           "id": "WP21.2",
-          "statement": "On a loaded Mac, the matched pair of overlapping checks has fewer initial timeouts, less combined serial retry time and less time until both checks finish than on WP20. On a lone warm run the same cases pass at the existing concurrency. Record: paired runs, contender and load samples, waits, test identities, retries and verdicts.",
-          "ask": "Can you match the broad GPU-heavy and companion selections, artifact state and competing load across the two arms? Do measured timeouts, retry seconds and dispatch-to-last-exit time all fall with both checks green and all cases accounted for?",
+          "statement": "On the matched loaded Mac pair, WP21 passes the same cases as WP20 in less time from first dispatch to last exit, including waits. If WP20 retries, both the first-pass timeout count and combined serial retry seconds fall. If WP20 records zero timeouts and zero retry seconds, WP21 records zero for both. The lone warm control passes the same cases at its existing concurrency.",
+          "ask": "Compare the broad GPU-heavy and companion selections, starting artifacts, load samples, case identities and exit verdicts in both arms. Using the measured WP20 timeout count, do the retry totals meet the applicable bound, and is first dispatch to last exit strictly shorter with both checks green?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

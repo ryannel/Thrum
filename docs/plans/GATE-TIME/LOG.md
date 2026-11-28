@@ -168,3 +168,12 @@
   asset probes and clouds matched their complete inventories. The renderer runs took 24.420 to 38.316 s
   each within Nextest, excluding builds. [WP16 evidence](../../../.orchestrate/evidence/GATE-TIME/WP16/published/record.md)
 - 2026-11-28 WP5 replanned after the [handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md). The first WP15 window indicated 439.8 s median and 16 of 20 over 300 s, with 17 selections inferred after log rotation. WP18 retains the proving logs, WP19 keeps reusable build products, WP20 shortens the fixed check steps and WP21 reduces contention and serial retries. WP5 scores the first 20 ordinary Rust landings after WP21 activation at the original bounds. WP5.2 retains the guide proof on `b88cff4af`.
+- 2026-11-28 Design review, Must Fix 1. WP18.1 uses the WATERS pair of successful checks to prove which
+  duration verified a push. Its reuse fixture separates the second timed row from the later memo write.
+  Removing the evidence that identifies the memo leaves the push unresolved.
+- 2026-11-28 Design review, Must Fix 2. WP21 admits first-pass work before test execution. WP21.1 measures
+  both runs' active weight as B joins a full 14-slot run and gets eight slots for its water case. Admission
+  waits count toward command wall time and the test gets its ten seconds from execution.
+- 2026-11-28 Design review, Must Fix 3. WP21.2 compares retries against the measured WP20 pair. A positive
+  baseline must improve in count and seconds. A zero baseline must stay at zero. Both require the same
+  cases to pass and a shorter time from first dispatch to last exit.

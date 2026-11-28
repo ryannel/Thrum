@@ -85,7 +85,7 @@ Start with the full-to-small cache transition and the real caller fallbacks in t
 
 Measure the fixed costs on top of WP19. Qualify the chosen step schedule with builders working, including a narrow selection for which the test bodies cost almost nothing.
 
-## WP21 Overlapping Rust checks finish sooner with fewer serial retries
+## WP21 Overlapping Rust checks finish sooner under builder load
 
 Qualify first-pass capacity across overlapping runs and keep WP17’s timeout verdicts. Record the integrated three-transition trial before activation, then record the actual activation push and UTC timestamp for WP5.
 

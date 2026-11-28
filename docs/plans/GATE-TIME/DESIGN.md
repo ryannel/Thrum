@@ -986,19 +986,26 @@ Cargo cache resets and the check-log sweep. Cover admission, fallback, the ordin
 lines. Retain the candidate and base, checkout key, configured command, start/end, exit, cache decisions,
 selection, full step and Nextest output, timeout verdicts and samples of host load. Mark interrupted records
 incomplete. Publish completed records atomically, independently for simultaneous attempts on the same tree.
-Use the identity in the emitted output to bind the archived run to orchestrate's timed invocation and memo.
-Persist that association and the relevant push/ledger entries while available, including the original run on
-memo reuse. Orchestrate writes its ledger after the process exits, so the collector reconciles those entries
-afterward. It must also recover the association after routine log rotation, using durable invocation metadata.
-Ambiguity must be surfaced. Evidence collection preserves the command's exit status and reports a recording
-error explicitly.
+Orchestrate writes a timed row with invocation-specific log paths after the command exits. While the logs
+exist, bind their emitted identity to those paths and the row. Retain the ordered push and merge records and
+the success memo's log paths with the time they applied. For example, one recorded memo version spanning
+the merge's verification interval identifies the invocation used on a hit. A memo hit creates no timed row.
+Trace the push to the original row using the memo in force for that verification, or the sole matching
+pass that could have verified the push. A memo sampled after another pass replaced it cannot establish what the merge used.
+If two passes qualify and the retained evidence cannot distinguish them, report the push as an unresolved
+slot and leave its duration empty. Evidence collection preserves the command's exit status and reports a
+recording error explicitly.
 
 Keep compressed logs in the ignored GATE-TIME evidence store. Pin the activation and all candidate records
 through WP5 review, including exclusions needed to establish order. Bound routine storage outside the window,
 and release temporary captures after closeout under the repository storage policy. In a disposable common
-directory remove the ordinary check logs and one worktree after two overlapping invocations. Recover both
-records, distinguish a passing cached check from a failing fallback, match a reused pass once, and detect a
-truncated run. The production orchestrate installation requires no edits.
+directory replay the WATERS ordering with two overlapping successes on one checkout key and command. The
+377.7 s pass verifies the first push. For a second push on the same key, let the 294.3 s row appear before
+verification but delay its memo write until after the push. The memo in force still names the 377.7 s run.
+After rotation and worktree removal the WP5 reader must attribute both uses to the 377.7 s row and count it
+once. In a second replay both passes finish before verification and the evidence of which memo it used is
+missing. The reader must name the unresolved push. Keep the failing fallback and interrupted capture as
+separate verdict cases. The production orchestrate installation requires no edits.
 
 ### WP19 Keep build products useful across different candidates
 
@@ -1040,23 +1047,30 @@ within the same check runner and prove the same saving. Keep the owner modules' 
 
 ### WP21 Share test capacity between overlapping merge checks
 
-Nextest's groups and thread counts apply within one invocation. Two simultaneous checks can each schedule
-a Mac's worth of work. Bound the aggregate first-pass test concurrency of participating merge checks on
-this Mac during their test phases. Share capacity fairly and give it back when a run exits or dies. Admit new work against one host-wide budget,
-including when a second check arrives after the first has started. A short wait for capacity belongs in
-both checks’ throughput comparison. Preserve the liveness of a test whose declared weight exceeds a run’s
-current share. Allow a lone run its usual parallelism. Include package, workspace and draw-probe selections on the cached and
-fallback routes. Respect per-test groups and heavy thread counts even at the smallest share. Start accounting
-before any wait. WP17's ten-second first attempt, one exact serial retry, live 10/30-second rule and hard
-failure on assertions still apply. Builders' other work and scheduled main checks continue on their usual
-schedule. No lock spans the whole merge command.
+Nextest schedules within one process. xtask can admit work before dispatch by dividing a selected first pass
+into disjoint, finite batches and reserving host capacity before each Nextest launch. Cap the batch's thread
+count at its reservation and include only cases whose full configured weight fits. When B joins a busy A,
+let admitted tests finish, then serve waiting runs before A can refill the budget. Accumulate released slots
+for a waiting weight-eight test even when an equal share would be seven. A builder may choose another
+scheduler with the same admission point before test execution. Preserve the selected inventory, Nextest
+groups and a lone run's usual parallelism. Hold capacity only for admitted first-pass work. Release
+reservations on exit or interruption once the admitted workers have stopped. The rule covers package,
+workspace and draw-probe first passes on cached and fallback routes. Builders' other work and scheduled
+main checks continue on their usual schedule.
+
+For the late join, start A at weight 14 with work still queued. Trace case starts and finishes for both
+runs on one clock, sum their configured weights while executing, and check the peak against 14. Show cases
+from both runs executing together and B's weight-eight case running before A drains its queue. Include
+admission waits in configured-command wall time. Start the ten-second first-attempt limit at test execution.
+WP17's exact serial retry, live 10/30-second rule and hard failure on assertions still apply.
 
 Choose the capacity from paired overlapping checks with ordinary builders active (the incident load was
 about ten builders). Use one broad selection with GPU-heavy tests and one other real Rust selection, first
-under the old policy then under the new one with matched inputs and warm artifacts. Count actual first-pass
-timeouts and serial retry wall, and time both checks from dispatch through exit. Require fewer timeouts, less
-combined retry time and a shorter interval until both finish, counting capacity waits. A quiet control must
-keep its former concurrency and verdict. Verify recovery when a participant dies. Combine WP19–WP21 on three
+under WP20 then under WP21 with matched inputs and warm artifacts. Both checks must pass the same cases in
+a shorter interval from first dispatch to last exit, including admission waits. If the WP20 pair has retries,
+require fewer first-pass timeouts and less combined serial retry wall time. If WP20 has zero timeouts and
+zero retry time, WP21 must keep both at zero. A quiet control must keep its former concurrency and verdict.
+Verify recovery when a participant dies. Combine WP19–WP21 on three
 predeclared representative transitions (two package selections of different breadth and one whole workspace)
 under comparable builder load with overlapping checks. Count the ordinary cache admission or fallback on
 each transition, including at least one cold or fallback. Qualify the enabled route at a median of at most
