@@ -441,22 +441,7 @@ def activation(archive):
     return read_json(activation_window(archive) / "activation.json")
 
 
-def pinned_through(archive):
-    from verify_merge_window import push_bounds, window
-
-    # An incomplete audit cannot yet delimit the fixed window. Once it can,
-    # the last audited push bounds both the observations and their exclusions.
-    try:
-        audit = window(activation_window(archive), archive)
-    except (OSError, ValueError, KeyError, EOFError):
-        return float("inf")
-    if audit["verdict"] in ("pass", "miss"):
-        return push_bounds(audit["pushes"][-1])[1]
-    return float("inf")
-
-
-def prune(archive, now, protected_s):
-    pin_end = pinned_through(archive) if protected_s is not None else float("-inf")
+def prune(archive, now, pin_end):
     records = []
     for directory in archive.iterdir():
         if not directory.is_dir() or not re.fullmatch(r"(?:\.)?[0-9a-f]{32}(?:\.partial)?", directory.name):
@@ -484,6 +469,11 @@ class Collector:
     """Observe orchestrate's unmodified on-disk run, memo, merge and push records."""
 
     def __init__(self, common, archive):
+        # Load the reader before polling. The launching worktree may be gone
+        # by the time the first activation marker appears.
+        from verify_merge_window import retention_boundary
+
+        self.retention_boundary = retention_boundary
         self.common = common
         self.archive = archive
         self.state = common / "orchestrate"
@@ -570,7 +560,8 @@ class Collector:
         self.collect_ledger("merges", "done_s", earliest_s)
         self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
         if now >= self.next_prune:
-            prune(self.archive, now, protected_s)
+            pin_end = self.retention_boundary(activation_window(self.archive), self.archive) if first else float("-inf")
+            prune(self.archive, now, pin_end)
             self.next_prune = now + 3600
 
 

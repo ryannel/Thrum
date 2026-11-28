@@ -11,8 +11,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from merge_check_archive import COMMAND, ROUTINE_AGE, Collector, archive_path, digest, prune, read_json, write_json
-from verify_merge_window import LIMIT, summarize, window
+from merge_check_archive import (
+    COMMAND, ROUTINE_AGE, Collector, activation_window, archive_path, digest, prune, read_json, write_json,
+)
+from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
 
 def make_complete(directory, *, reused=False, over=0):
@@ -160,10 +162,10 @@ class MergeWindow(unittest.TestCase):
                 directory.mkdir()
                 write_json(directory / "record.json", {"started_s": started})
             now = activation_s + ROUTINE_AGE + 100
-            prune(archive, now, activation_s)
+            prune(archive, now, retention_boundary(activation_window(archive), archive))
             self.assertTrue(outside.exists())
             self.assertTrue(inside.exists())
-            prune(archive, now, None)
+            prune(archive, now, float("-inf"))
             self.assertFalse(outside.exists())
             self.assertFalse(inside.exists())
 
@@ -195,7 +197,7 @@ class MergeWindow(unittest.TestCase):
             self.assertFalse(expired.exists())
             self.assertTrue(over_budget.exists())
             with patch("merge_check_archive.ROUTINE_BYTES", 0):
-                prune(archive, now, activation_s)
+                prune(archive, now, retention_boundary(window_dir, archive))
             self.assertFalse(over_budget.exists())
             after = window(window_dir, archive)
             self.assertEqual(before["pushes"], after["pushes"])
@@ -211,6 +213,64 @@ class MergeWindow(unittest.TestCase):
                            "activation_pinned": (window_dir / "activation.json").is_file(),
                            "qualifying_pushes_unchanged": before["pushes"] == after["pushes"],
                            "audit": after})
+
+    def test_pinned_gap_reserves_score_slot_and_expires_output_beyond_latest_end(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            common = Path(scratch)
+            archive = archive_path(common)
+            window_dir = activation_window(archive)
+            first = make_complete(window_dir)
+            (window_dir / "archive").rename(archive)
+            binding = archive / first.name / "ledger.json"
+            saved = read_json(binding)
+            binding.unlink()
+            before = window(window_dir, archive)
+            self.assertEqual(("incomplete", 19, 1), (before["verdict"], before["count"], before["remaining"]))
+            gap = next(push for push in before["pushes"] if push["disposition"].startswith("gap:"))
+            self.assertNotIn("seconds", gap)
+            pushes = read_json(archive / "pushes.json")
+            last = pushes[-1]
+            possible_end = last["pushed_s"] + 1
+            last["reflog_write_s"] = None
+            write_json(archive / "pushes.json", pushes)
+            self.assertEqual(possible_end, retention_boundary(window_dir, archive))
+            write_json(archive / "pushes.json", pushes[:-1])
+            self.assertEqual(float("inf"), retention_boundary(window_dir, archive))
+            write_json(archive / "pushes.json", pushes)
+
+            now = possible_end + ROUTINE_AGE + 2 * 86400
+            boundary, expired, over_budget = (archive / (char * 32) for char in "def")
+            for directory, start in ((boundary, possible_end), (expired, possible_end + 86400),
+                                     (over_budget, now - 86400)):
+                directory.mkdir()
+                write_json(directory / "record.json", {"id": directory.name, "state": "complete",
+                           "started_s": start, "exit": 37, "checkout_key": None})
+                with gzip.open(directory / "stderr.gz", "wt") as stream:
+                    stream.write("dirty caller assertion failed\n")
+            Collector(common, archive).poll(now)
+            self.assertFalse(expired.exists())
+            self.assertTrue(over_budget.exists())
+            with patch("merge_check_archive.ROUTINE_BYTES", 0):
+                Collector(common, archive).poll(now)
+            self.assertFalse(over_budget.exists())
+            self.assertTrue(boundary.exists())
+            self.assertTrue((archive / first.name / "stdout.gz").exists())
+            window_with_gap = window(window_dir, archive)
+            self.assertEqual(before, window_with_gap)
+            self.assertTrue((window_dir / "activation.json").is_file())
+            write_json(binding, saved)
+            restored = window(window_dir, archive)
+            self.assertEqual(("pass", 20, 0), (restored["verdict"], restored["count"], restored["remaining"]))
+            self.assertFalse(any(push["commit"] == last["commit"] for push in restored["pushes"]))
+            if destination := os.environ.get("WP18_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "gap-retention.json", {
+                    "latest_possible_end": possible_end, "boundary_record_retained": boundary.is_dir(),
+                    "expired_by_age": not expired.exists(), "expired_by_cap": not over_budget.exists(),
+                    "gap_audit_unchanged": before == window_with_gap,
+                    "gap_audit": before, "restored_audit": restored,
+                })
 
     def test_activation_start_uses_rounded_ledger_and_exact_launcher_bounds(self):
         with tempfile.TemporaryDirectory() as scratch:

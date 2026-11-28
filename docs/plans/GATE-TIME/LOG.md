@@ -193,3 +193,8 @@
   While activation stays pinned, the collector applies routine age and byte limits beyond the fixed window.
   The Mac replay preserved the same 20 observations and their pre-activation exclusion after pruning.
   [Second review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/round-2-fixes/record.md)
+- 2026-11-28 WP18 third review fixes. The Mac collector survived removal of its launching worktree, completed
+  its first pinned prune and observed the next memo. An unresolved early push kept its scoring slot while
+  routine age and byte limits applied after the latest possible window end. The overlap, four reader
+  fixtures and rotated Rust archive reconciled again.
+  [Third review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/round-3-fixes/record.md)

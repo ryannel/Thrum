@@ -17,6 +17,7 @@ if sys.platform == "darwin":
     import fcntl
     import merge_check_archive as archive
     import merge_verify as verify
+    from test_merge_window import make_complete
     from verify_merge_window import invocation_record, resolve
 
 
@@ -460,6 +461,82 @@ fi
                                 cwd=self.root, text=True, capture_output=True, env=self.env, timeout=FIXTURE_TIMEOUT)
         self.assertEqual(37, result.returncode)
         self.assertIn("merge verification archive: recording error:", result.stderr)
+
+    def test_collector_prunes_and_observes_memo_after_launching_worktree_removal(self):
+        common = self.root / ".git"
+        saved = archive.archive_path(common)
+        saved.mkdir(parents=True)
+        (saved / "active").touch()
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        for name in ("merge_check_archive.py", "verify_merge_window.py"):
+            shutil.copy2(Path(archive.__file__).with_name(name), scripts / name)
+        self.git("add", "scripts")
+        self.git("commit", "--quiet", "-m", "Collector fixture")
+        checkout = self.root.parent / "collector-checkout"
+        self.git("worktree", "add", "--quiet", "--detach", str(checkout), "HEAD")
+
+        # Run the shipped entry point. Mark each completed poll and advance
+        # the hourly prune clock only after the worktree has been removed.
+        runner = """
+import runpy, sys, time
+from pathlib import Path
+
+script, common = map(Path, sys.argv[1:])
+sys.path.insert(0, str(script.parent))
+wall, sleep = time.time, time.sleep
+time.time = lambda: wall() + (3601 if (common / "advance").exists() else 0)
+def tick(seconds):
+    (common / "polled").touch()
+    sleep(seconds)
+time.sleep = tick
+sys.argv = [str(script), "collect", str(common)]
+runpy.run_path(str(script), run_name="__main__")
+"""
+        script = checkout / "scripts/merge_check_archive.py"
+        with subprocess.Popen([sys.executable, "-B", "-c", runner, str(script), str(common)],
+                              cwd=common, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+            def wait_for(condition, step):
+                deadline = time.monotonic() + FIXTURE_TIMEOUT
+                while not condition() and child.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.03)
+                detail = child.communicate()[1] if child.poll() is not None else ""
+                self.assertTrue(condition(), f"{step} failed: {detail}")
+                self.assertIsNone(child.poll(), detail)
+
+            try:
+                wait_for((common / "polled").exists, "initial unpinned poll")
+                self.git("worktree", "remove", str(checkout))
+                self.assertFalse(checkout.exists())
+                window_dir = archive.activation_window(saved)
+                make_complete(window_dir)
+                for item in (window_dir / "archive").iterdir():
+                    item.rename(saved / item.name)
+                expired = saved / ("e" * 32)
+                expired.mkdir()
+                archive.write_json(expired / "record.json", {
+                    "id": expired.name, "state": "complete", "exit": 37, "checkout_key": None,
+                    "started_s": time.time() - archive.ROUTINE_AGE,
+                })
+                (common / "advance").touch()
+                wait_for(lambda: not expired.exists(), "first pinned prune")
+
+                checks = common / "orchestrate/checks"
+                checks.mkdir()
+                key, command_key = "a" * 24, archive.digest(archive.COMMAND)[:16]
+                ended = time.time() + 3601
+                stem = f"{key}-{command_key}-42-{round(ended * 1e9)}"
+                row = {"command": archive.COMMAND, "exit": 0, "started_s": ended - 2, "seconds": 2,
+                       **{field: str(checks / f"{stem}.{field}") for field in ("stdout", "stderr")}}
+                archive.write_json(checks / f"{key}-{command_key}.json", row)
+                (common / "orchestrate/check-runs.jsonl").write_text(json.dumps(row) + "\n")
+                observed = saved / "memos" / f"{archive.digest(row['stdout'])}.json"
+                wait_for(observed.exists, "new memo observation")
+                self.assertEqual(row, archive.read_json(observed)["memo"])
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                child.communicate(timeout=FIXTURE_TIMEOUT)
 
     def test_retention_and_low_space_reclaim_only_cache_artifacts(self):
         self.assert_check(self.run_check(), 0, "cold")

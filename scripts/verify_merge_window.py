@@ -170,7 +170,7 @@ def activation_order(record, activation_push):
     return None
 
 
-def window(window_dir, archive):
+def window(window_dir, archive, *, reserve_gap_slots=True):
     start = read_json(window_dir / "activation.json")
     if not start or start.get("command") != COMMAND:
         raise ValueError("activation.json must pin the activation commit, pushed_s and configured command")
@@ -193,7 +193,7 @@ def window(window_dir, archive):
         audited.append(row)
         if push["previous"] != prior["commit"] or push["pushed_s"] < prior["pushed_s"]:
             gaps.append({"commit": push["commit"], "reason": "retained push order is discontinuous"})
-            uncertain_slots += 1
+            uncertain_slots += int(reserve_gap_slots)
             if len(walls) + uncertain_slots >= LIMIT:
                 break
         prior = push
@@ -223,7 +223,7 @@ def window(window_dir, archive):
         if row["disposition"].startswith("gap:"):
             gaps.append({"commit": push["commit"], "reason": row["disposition"]})
             row.pop("seconds", None)
-            uncertain_slots += 1
+            uncertain_slots += int(reserve_gap_slots)
         if len(walls) + uncertain_slots >= LIMIT:
             break
     remaining = LIMIT - len(walls)
@@ -233,6 +233,19 @@ def window(window_dir, archive):
     return {"activation": start, "verdict": verdict, "count": len(walls), "remaining": remaining,
             "median_seconds": median, "over_300": over, "gaps": gaps, "pushes": audited,
             "failed_invocations": [row for row in timed if row["exit"] != 0]}
+
+
+def retention_boundary(window_dir, archive):
+    """Return the latest possible end once 20 distinct qualifying landings are proved."""
+    try:
+        # For expiry, ignore potential observations in gaps. Even if every gap
+        # is later excluded, the window ends by the twentieth proved landing.
+        audit = window(window_dir, archive, reserve_gap_slots=False)
+    except (OSError, ValueError, KeyError, EOFError):
+        return float("inf")
+    if audit["count"] == LIMIT:
+        return max(push_bounds(push)[1] for push in audit["pushes"])
+    return float("inf")
 
 
 def main(default_archive=None):
