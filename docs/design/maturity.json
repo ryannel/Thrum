@@ -3665,6 +3665,13 @@
         "device": "Under shared load on the Apple M3 Max, one minute of full-pool audio rendered in 1.865 s natively and 4.431 s in Node. The median for 480,000 silent frames was about 3.55 ms with zero, 16 or 128 fully held emitters in a 128-slot pool. Node stands in for Chrome in WP1. Audio output devices and listening evaluation are scoped to later work.",
         "evidence": "../../.orchestrate/evidence/AUDIO/WP1/hold-repair/README.md"
       },
+      "apple_output": {
+        "implementation": "AUDIO WP3 connects the shared mix to macOS DefaultOutput and iOS Remote I/O, with an Ambient audio session on iOS.",
+        "correctness": "Both units returned the retained reference digest and exact stereo play through their silenced output taps. Lifecycle proofs cover queued play expiry, continuing loop and music, and first-play admission after restart. The Mac device-free guard covers pending route loss and typed open errors. Independent review of the repair is pending.",
+        "visuals": "This work package has no visual proof.",
+        "device": "DefaultOutput on an Apple M3 Max reported 48 kHz stereo float, 512-frame pulls and 1.458 ms device latency under shared load. Remote I/O on the iPhone 18 Pro simulator established function.",
+        "evidence": "../../.orchestrate/evidence/AUDIO/WP3/route-and-queue-repair.md"
+      },
       "scope": "selectable",
       "design": "modules/AUDIO-UI.md",
       "decision": "recommended",
