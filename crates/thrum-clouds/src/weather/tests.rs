@@ -123,13 +123,8 @@ fn shader_validates_and_uniform_offsets_match_rust() {
         &[thrum_test_support::record!(
             Uniform as "Params",
             integers,
-            origin,
-            weather,
-            physical,
-            vertical,
-            noise,
             rows,
-            turret
+            generation
         )],
     );
 }

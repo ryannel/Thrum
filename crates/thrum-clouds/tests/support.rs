@@ -1,6 +1,6 @@
 use std::{io::Write as _, time::Duration};
 use thrum_cloud_model::{Field, Parameters, Profile, State, Type};
-use thrum_clouds::{WeatherMap, WeatherProfile};
+use thrum_clouds::{WeatherMap, WeatherProfile, WeatherVolumeProfile};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 mod sun;
 
@@ -28,9 +28,8 @@ fn data() -> (Profile, Vec<Type>) {
     (
         Profile {
             pitch: 1000.0,
-            turret_pitch: 300.0,
-            turret_least: 0.18,
-            turret_fade: 0.12,
+            puff_fade: 100.0,
+            puff_erosion: 0.24,
             period: 1800.0,
             detail_mean: 0.5,
             erosion: 0.4,
@@ -68,8 +67,21 @@ pub(super) fn conformance(test: &str, portable: bool) {
         let site = DeviceSite::untracked(device.clone());
         let (profile, types) = data();
         let field = Field::new(7, profile, types.clone()).expect("fixture");
-        let mut map = WeatherMap::new(&site, 7, profile, types, weather_profile()).expect("map");
-        assert!(map.profile().texels[3] > profile.turret_pitch * 2.0);
+        let mut map = WeatherMap::new_with_volume(
+            &site,
+            7,
+            profile,
+            types,
+            weather_profile(),
+            WeatherVolumeProfile {
+                size: 96,
+                voxels: vec![12.5, 25.0],
+                parts: [2, 1],
+                key_interval: 2,
+            },
+        )
+        .expect("map");
+        assert!(map.profile().texels[3] > profile.puff_fade * 4.0);
         map.rebuild(1, 1);
         let mut state = State::new(
             Parameters {
@@ -148,7 +160,13 @@ pub(super) fn conformance(test: &str, portable: bool) {
                         let air = std::array::from_fn(|a| {
                             origin[a] + ([x, y][a] as f64 + 0.5) * map.profile().texels[level]
                         });
-                        let column = field.column(air, stamp.time, stamp.parameters);
+                        let component = field.procedural_parts(
+                            air,
+                            stamp.time,
+                            stamp.parameters,
+                            stamp.procedural_share,
+                        );
+                        let column = component.column;
                         let at = ((level * size + y) * size + x) * 4;
                         let words = |output: usize, j: usize| outputs[output][at + j];
                         let values = [
@@ -170,6 +188,12 @@ pub(super) fn conformance(test: &str, portable: bool) {
                         for j in 0..6 {
                             largest[j] = largest[j].max((f64::from(actual[j]) - values[j]).abs());
                         }
+                        compare_procedural(
+                            component,
+                            &outputs[1],
+                            at + 4 * origins.len() * size * size,
+                            air,
+                        );
                         if actual[4] > 0.0 && column.age > 0.0 {
                             assert!(
                                 (f64::from(actual[4]) - column.age).abs() < 1e-5,
@@ -255,10 +279,33 @@ pub(super) fn conformance(test: &str, portable: bool) {
     });
 }
 
+fn compare_procedural(
+    component: thrum_cloud_model::ProceduralColumn,
+    optical: &[u32],
+    at: usize,
+    air: [f64; 2],
+) {
+    for (j, (expected, tolerance)) in [
+        (component.deck_thickness, 0.0016),
+        (component.deck_coverage, 0.000_009),
+        (component.heaped_top, 0.0016),
+        (component.heaped_optical_depth, 3.5e-6),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let actual = f64::from(f32::from_bits(optical[at + j]));
+        assert!(
+            (actual - expected).abs() <= tolerance,
+            "procedural contribution {j} at {air:?}: {actual} vs {expected}"
+        );
+    }
+}
+
 fn coarsest_centres(columns: &[u32], optical: &[u32], size: usize) -> [usize; 2] {
     let last = columns.len() - size * size * 4;
     let mut counts = [0; 2];
-    let mut occupied_turrets = 0;
+    let mut occupied_heaps = 0;
     for (column, path) in columns[last..]
         .as_chunks::<4>()
         .0
@@ -266,11 +313,11 @@ fn coarsest_centres(columns: &[u32], optical: &[u32], size: usize) -> [usize; 2]
         .zip(optical[last..].as_chunks::<4>().0)
     {
         counts[usize::from(f32::from_bits(column[2]) > 0.0)] += 1;
-        occupied_turrets += usize::from(f32::from_bits(path[0]) > 0.0);
+        occupied_heaps += usize::from(f32::from_bits(path[0]) > 0.0);
     }
     assert!(
-        counts.into_iter().all(|n| n > 0) && occupied_turrets > 0,
-        "{counts:?}, {occupied_turrets} turrets"
+        counts.into_iter().all(|n| n > 0) && occupied_heaps > 0,
+        "{counts:?}, {occupied_heaps} heaps"
     );
     counts
 }

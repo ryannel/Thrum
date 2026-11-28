@@ -21,42 +21,16 @@ fn bilinear(field:texture_2d_array<f32>,coordinate:vec2<f32>,level:i32)->vec4<f3
     let d=textureLoad(field,clamp(lo+vec2<i32>(1),vec2<i32>(0),dimensions-1),level,0);
     return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
-// Density and height fraction, blended from the same windows as the view.
-fn column_density(point:vec3<f32>)->vec2<f32> {
-    var column=vec2(0.0);
-    var remaining=1.0;
-    // A fully covering fine window replaces every coarser contribution.
-    // Accumulate from that side, as in the visible trace, to avoid fetching
-    // columns that cannot change the slanted optical depth.
-    for(var level=0;level<4;level++) {
-        let m=p.weather[level];let uv=(point.xz-m.xy)/m.z;
-        let edge=min(uv,vec2<f32>(m.w)-uv);
-        let w=smooth_unit(min(edge.x,edge.y)/(m.w*0.15));
-        if w==0.0 {continue;}
-        let c=bilinear(columns,uv,level);
-        let depth=c.y-c.x;
-        if depth>0.0 && point.y>c.x && point.y<c.y {
-            let o=bilinear(optical,uv,level);
-            let h=(point.y-c.x)/depth;
-            let vertical=smooth_unit(h/o.z)*smooth_unit((1.0-h)/o.w);
-            column+=vec2(p.physical.z*c.z*vertical,h)*(remaining*w);
-        }
-        if w==1.0 { break; }
-        remaining*=1.0-w;
-    }
-    return column;
-}
-fn density(point:vec3<f32>)->f32 {
-    let column=column_density(point);
-    let sigma=column.x;
-    if sigma<=0.0 || p.physical.z<=0.0 || p.physical.w==0.0 {return sigma;}
+@group(0) @binding(11) var<storage, read> weather_profiles: array<u32>;
+@group(0) @binding(12) var<storage, read> weather_volume: WeatherVolumeView;
+
+fn density(point: vec3<f32>) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
-    let billow = textureSampleLevel(shape_noise, noise_sampler, uv, erosion_mip(p.erosion.w, 50.0)).r;
-    let eroded=cloud_erode(sigma,p.physical.z,p.physical.w,billow,p.erosion.x);
-    if eroded==0.0 {return 0.0;}
-    return eroded*cloud_bank_shape(shape_noise,noise_sampler,point,uv,p.bank_noise,
-                                  p.erosion.w,column.y,cloud_bank_weight(p.bank_noise.w));
+    let threshold = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
+    return procedural_density(point, p.erosion.w, p.weather, shape_noise, noise_sampler,
+        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, threshold).x;
 }
+
 @compute @workgroup_size(8,8)
 fn path(@builtin(global_invocation_id) id:vec3<u32>) {
     if id.x>=u32(p.origin.w) || id.y>=p.rows.y {return;}

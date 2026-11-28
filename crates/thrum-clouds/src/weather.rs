@@ -1,5 +1,5 @@
-use crate::Error;
-use thrum_cloud_model::{Parameters, Profile, State, Type};
+use crate::{Error, WeatherVolume, WeatherVolumeProfile};
+use thrum_cloud_model::{Field, Parameters, Profile, State, Type};
 use thrum_render::{
     contribution::{EffectState, EffectStep, EffectTime},
     runtime::DeviceSite,
@@ -35,13 +35,17 @@ pub struct RowStamp {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Uniform {
     integers: [u32; 4],
-    origin: [f32; 4],
-    weather: [f32; 4],
-    physical: [f32; 4],
-    vertical: [f32; 4],
-    noise: [u32; 4],
     rows: [u32; 4],
-    turret: [f32; 4],
+    generation: [u32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct SampledColumn {
+    field: [f32; 4],
+    optical: [f32; 4],
+    procedural: [f32; 4],
+    material: [f32; 4],
 }
 
 struct Pending {
@@ -60,11 +64,15 @@ struct Pending {
 pub struct WeatherMap {
     profile: WeatherProfile,
     model: Profile,
+    field: Field,
+    pub(crate) volume: WeatherVolume,
     seed: u32,
     types: Vec<Type>,
     textures: [wgpu::Texture; 3],
     uniforms: Vec<wgpu::Buffer>,
     axes: Vec<wgpu::Buffer>,
+    sampled: Vec<wgpu::Buffer>,
+    samples: Vec<SampledColumn>,
     groups: Vec<wgpu::BindGroup>,
     pipeline: wgpu::ComputePipeline,
     clock: EffectState,
@@ -86,6 +94,9 @@ impl WeatherMap {
     }
     pub(crate) fn axes(&self) -> &[wgpu::Buffer] {
         &self.axes
+    }
+    pub(crate) fn sampled(&self) -> &[wgpu::Buffer] {
+        &self.sampled
     }
     pub(crate) fn height_range(&self) -> [f64; 2] {
         [
@@ -121,7 +132,29 @@ impl WeatherMap {
         types: Vec<Type>,
         profile: WeatherProfile,
     ) -> Result<Self, Error> {
-        thrum_cloud_model::Field::new(seed, model, types.clone()).map_err(Error::Model)?;
+        let volume = WeatherVolumeProfile {
+            size: profile.size.clamp(2, 16),
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 2,
+        };
+        Self::new_with_volume(device, seed, model, types, profile, volume)
+    }
+
+    /// Prepare weather map columns and the matching weather volume.
+    ///
+    /// # Errors
+    /// Rejects invalid model data, dimensions and unavailable device limits.
+    pub fn new_with_volume(
+        device: &DeviceSite,
+        seed: u32,
+        model: Profile,
+        types: Vec<Type>,
+        profile: WeatherProfile,
+        volume: WeatherVolumeProfile,
+    ) -> Result<Self, Error> {
+        let volume = WeatherVolume::new(device, seed, model, types.clone(), volume)?;
+        let field = Field::new(seed, model, types.clone()).map_err(Error::Model)?;
         if profile.size == 0
             || profile.texels.is_empty()
             || profile.texels.iter().any(|x| !x.is_finite() || *x <= 0.0)
@@ -132,13 +165,17 @@ impl WeatherMap {
         }
         let limits = device.limits();
         if profile.size > limits.max_texture_dimension_2d
-            || profile.texels.len() > limits.max_texture_array_layers as usize
+            || profile.texels.len() > limits.max_texture_array_layers as usize / 3
             || limits.max_storage_textures_per_shader_stage < 3
         {
             return Err(Error::DeviceLimit("weather map texture limits"));
         }
         let layers = u32::try_from(profile.texels.len())
             .map_err(|_| Error::Unsupported("weather levels"))?;
+        let sampled_bytes = u64::from(profile.size).pow(2) * size_of::<SampledColumn>() as u64;
+        if sampled_bytes > limits.max_storage_buffer_binding_size {
+            return Err(Error::DeviceLimit("weather map column staging"));
+        }
         let textures = std::array::from_fn(|i| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(
@@ -151,7 +188,7 @@ impl WeatherMap {
                 size: wgpu::Extent3d {
                     width: profile.size,
                     height: profile.size,
-                    depth_or_array_layers: layers,
+                    depth_or_array_layers: if i == 1 { 3 * layers } else { layers },
                 },
                 mip_level_count: 1,
                 sample_count: 1,
@@ -206,7 +243,19 @@ impl WeatherMap {
             .map(|_| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("weather integer texel axes"),
-                    size: u64::from(profile.size) * 32,
+                    size: u64::from(profile.size) * 8,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            })
+            .collect();
+        let sampled: Vec<_> = profile
+            .texels
+            .iter()
+            .map(|_| {
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("weather map column staging"),
+                    size: sampled_bytes,
                     usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 })
@@ -216,7 +265,8 @@ impl WeatherMap {
         let groups = uniforms
             .iter()
             .zip(&axes)
-            .map(|(uniform, axes)| {
+            .zip(&sampled)
+            .map(|((uniform, axes), sampled)| {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("weather level"),
                     layout: &layout,
@@ -241,6 +291,10 @@ impl WeatherMap {
                             binding: 4,
                             resource: axes.as_entire_binding(),
                         },
+                        wgpu::BindGroupEntry {
+                            binding: 5,
+                            resource: sampled.as_entire_binding(),
+                        },
                     ],
                 })
             })
@@ -261,11 +315,15 @@ impl WeatherMap {
         Ok(Self {
             profile,
             model,
+            field,
+            volume,
             seed,
             types,
             textures,
             uniforms,
             axes,
+            sampled,
+            samples: Vec::new(),
             groups,
             pipeline,
             clock: EffectState::new(0),
@@ -279,6 +337,7 @@ impl WeatherMap {
     /// Reset on a new device or changed descriptor epoch.
     pub fn rebuild(&mut self, generation: u64, epoch: u64) {
         self.clock.rebuild(generation, epoch);
+        self.volume.rebuild(generation, epoch);
     }
 
     /// Select and upload a tentative update. Equal ticks and read-only captures
@@ -292,6 +351,10 @@ impl WeatherMap {
         state: &State,
         camera: [f64; 2],
     ) -> Result<(), Error> {
+        self.volume.upload(queue, time, state, camera)?;
+        let air = state.to_air(camera);
+        self.volume
+            .upload_view(queue, air.map(|p| (p / 200.0).floor() * 200.0));
         let step = self.clock.begin(time, u64::MAX, [0; 2]);
         self.pending.stamp = None;
         if step == EffectStep::Keep {
@@ -309,7 +372,7 @@ impl WeatherMap {
             .profile
             .maximum_age
             .min(ramp_row_age(previous, stamp, elapsed));
-        let resolved = resolve_type(&self.types, state.parameters().kind);
+        let kind = resolve_type(&self.types, stamp.parameters.kind);
         for (level, texel) in self.profile.texels.iter().enumerate() {
             let block = texel * f64::from(self.profile.size) / 4.0;
             let origin = std::array::from_fn(|i| {
@@ -329,13 +392,14 @@ impl WeatherMap {
             // rows guarantees a weather-time bound independently of frame rate.
             let (start, count) = update_rows(rows, stamp, elapsed, maximum_age, reset);
             self.pending.ranges[level] = (start, count);
+            if count == 0 {
+                continue;
+            }
             let uniform = pack(
                 self.seed,
                 self.model,
                 state,
-                origin,
-                self.profile.texels[level],
-                resolved,
+                layers(&self.profile),
                 [
                     start,
                     count,
@@ -343,6 +407,22 @@ impl WeatherMap {
                     u32::try_from(level).map_err(|_| Error::Unsupported("weather level"))?,
                 ],
             )?;
+            self.samples.clear();
+            for offset in 0..count {
+                let row = (start + offset) % self.profile.size;
+                let z = origin[1] + (f64::from(row) + 0.5) * texel;
+                for x in 0..self.profile.size {
+                    let x = origin[0] + (f64::from(x) + 0.5) * texel;
+                    let column = self.field.procedural_parts(
+                        [x, z],
+                        stamp.time,
+                        stamp.parameters,
+                        stamp.procedural_share,
+                    );
+                    self.samples.push(sample(column, kind));
+                }
+            }
+            queue.write_buffer(&self.sampled[level], 0, bytemuck::cast_slice(&self.samples));
             queue.write_buffer(&self.uniforms[level], 0, bytemuck::bytes_of(&uniform));
         }
         self.pending.stamp = Some(stamp);
@@ -351,6 +431,11 @@ impl WeatherMap {
 
     /// Record the selected slices, without submission authority.
     pub fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
+        self.encode_map(pass);
+        self.volume.encode(pass);
+    }
+
+    pub(crate) fn encode_map(&self, pass: &mut wgpu::ComputePass<'_>) {
         if self.pending.stamp.is_some() {
             let pending = &self.pending;
             pass.set_pipeline(&self.pipeline);
@@ -366,6 +451,7 @@ impl WeatherMap {
     /// Commit only after the containing encoder was submitted.
     pub fn submitted(&mut self) {
         self.clock.submitted();
+        self.volume.submitted();
         if let Some(stamp) = self.pending.stamp.take() {
             std::mem::swap(&mut self.origins, &mut self.pending.origins);
             std::mem::swap(&mut self.stamps, &mut self.pending.stamps);
@@ -393,6 +479,11 @@ impl WeatherMap {
     pub fn row_stamps(&self) -> &[Vec<RowStamp>] {
         &self.stamps
     }
+    /// Volume drawn beside this map, including its submitted keys.
+    pub fn volume(&self) -> &WeatherVolume {
+        &self.volume
+    }
+
     /// Presentation dimensions and cadence.
     pub fn profile(&self) -> &WeatherProfile {
         &self.profile
@@ -472,7 +563,7 @@ pub(crate) fn update_rows(
     clippy::cast_sign_loss,
     reason = "validated and clamped type-table coordinate"
 )]
-fn resolve_type(types: &[Type], kind: f64) -> Type {
+pub(crate) fn resolve_type(types: &[Type], kind: f64) -> Type {
     let position = kind * (types.len() - 1) as f64;
     let i = (position.floor() as usize).min(types.len() - 2);
     let a = types[i];
@@ -489,70 +580,58 @@ fn resolve_type(types: &[Type], kind: f64) -> Type {
     }
 }
 
+fn layers(profile: &WeatherProfile) -> u32 {
+    u32::try_from(profile.texels.len()).expect("admitted levels")
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "bounded GPU optical data")]
+fn sample(value: thrum_cloud_model::ProceduralColumn, kind: Type) -> SampledColumn {
+    let column = value.column;
+    SampledColumn {
+        field: [column.base, column.top, column.coverage, column.kind].map(|v| v as f32),
+        optical: [
+            column.age,
+            column.optical_depth,
+            column.profile[0],
+            column.profile[1],
+        ]
+        .map(|v| v as f32),
+        material: [kind.extinction() as f32, kind.deck as f32, 0.0, 0.0],
+        procedural: [
+            value.deck_thickness,
+            value.deck_coverage,
+            value.heaped_top,
+            value.heaped_optical_depth,
+        ]
+        .map(|v| v as f32),
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "finite float narrowing and deliberately wrapping integer hash coordinates, checked before conversion"
+    reason = "finite generation and deliberate low-word addressing"
 )]
 fn pack(
     seed: u32,
     model: Profile,
     state: &State,
-    origin: [f64; 2],
-    texel: f64,
-    kind: Type,
+    layers: u32,
     rows: [u32; 4],
 ) -> Result<Uniform, Error> {
-    let site = origin.map(|x| (x / model.pitch).floor());
-    let generation = (state.time() / model.period).floor();
-    if site
-        .iter()
-        .chain([generation].iter())
-        .any(|x| !x.is_finite() || x.abs() > f64::from(i32::MAX - 1024))
-    {
-        return Err(Error::Unsupported("integer weather addressing range"));
+    let date = state.time() / model.period;
+    let generation = date.floor();
+    if !date.is_finite() || generation.abs() > f64::from(i32::MAX - 1024) {
+        return Err(Error::Unsupported("integer weather generation range"));
     }
-    let s = site.map(|x| x as i32);
-    let g = generation as i32;
-    let fraction = std::array::from_fn::<_, 2, _>(|i| origin[i] / model.pitch - site[i]);
     Ok(Uniform {
-        integers: [s[0] as u32, s[1] as u32, g as u32, seed],
-        origin: [
-            fraction[0] as f32,
-            fraction[1] as f32,
-            (state.time() / model.period - generation) as f32,
-            (texel / model.pitch) as f32,
-        ],
-        weather: [
-            state.parameters().coverage as f32,
-            state.parameters().kind as f32,
-            model.period as f32,
-            model.pitch as f32,
-        ],
-        physical: [
-            kind.base as f32,
-            kind.depth[0] as f32,
-            kind.depth[1] as f32,
-            kind.extinction() as f32,
-        ],
-        vertical: [
-            kind.deck as f32,
-            kind.profile[0] as f32,
-            kind.profile[1] as f32,
-            0.0,
-        ],
-        noise: [
-            s[0].div_euclid(4) as u32,
-            s[1].div_euclid(4) as u32,
-            g.div_euclid(2) as u32,
-            ((state.time() / model.period - generation) * 4_294_967_296.0).floor() as u32,
-        ],
+        integers: [0, 0, generation as i32 as u32, seed],
         rows,
-        turret: [
-            model.turret_least as f32,
-            model.turret_fade as f32,
-            state.procedural_share() as f32,
-            0.0,
+        generation: [
+            ((date - generation) * 4_294_967_296.0).floor() as u32,
+            layers,
+            0,
+            0,
         ],
     })
 }
@@ -560,34 +639,18 @@ fn pack(
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "validated integer lattice words and fractions narrow independently, without subtracting large GPU positions"
+    reason = "validated low-word lattice coordinates"
 )]
-fn texel_axes(
-    origin: [f64; 2],
-    texel: f64,
-    model: Profile,
-    size: u32,
-) -> Result<Vec<[u32; 4]>, Error> {
+fn texel_axes(origin: [f64; 2], texel: f64, model: Profile, size: u32) -> Result<Vec<u32>, Error> {
     let mut output = Vec::with_capacity(size as usize * 2);
     for base in origin {
         for i in 0..size {
             let point = base + (f64::from(i) + 0.5) * texel;
-            let mut axis = [0; 4];
-            for (words, pitch) in axis
-                .as_chunks_mut::<2>()
-                .0
-                .iter_mut()
-                .zip([model.pitch, model.turret_pitch])
-            {
-                let coordinate = point / pitch;
-                let cell = coordinate.floor();
-                if !cell.is_finite() || cell.abs() > f64::from(i32::MAX - 1024) {
-                    return Err(Error::Unsupported("weather texel axis addressing"));
-                }
-                words[0] = cell as i32 as u32;
-                words[1] = ((coordinate - cell) as f32).to_bits();
+            let cell = (point / model.pitch).floor();
+            if !cell.is_finite() || cell.abs() > f64::from(i32::MAX - 1024) {
+                return Err(Error::Unsupported("weather texel axis addressing"));
             }
-            output.push(axis);
+            output.push(cell as i32 as u32);
         }
     }
     Ok(output)

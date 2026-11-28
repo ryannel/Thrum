@@ -211,6 +211,44 @@ pub(crate) async fn read_texture_layers(
         },
     );
     queue.submit([encoder.finish()]);
+    wait_for_map(device, &buffer).await?;
+    let mapped = buffer.get_mapped_range(..).map_err(error)?;
+    let mut values = Vec::new();
+    for bytes in mapped.chunks_exact(row as usize) {
+        values.extend_from_slice(&bytes[..(width * bytes_per_pixel) as usize]);
+    }
+    drop(mapped);
+    buffer.unmap();
+    Ok(values)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn read_buffer_bytes(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    source: &wgpu::Buffer,
+) -> Result<Vec<u8>, String> {
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("weather volume readback"),
+        size: source.size(),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    encoder.copy_buffer_to_buffer(source, 0, &buffer, 0, source.size());
+    queue.submit([encoder.finish()]);
+    wait_for_map(device, &buffer).await?;
+    let mapped = buffer.get_mapped_range(..).map_err(error)?;
+    let data = mapped.to_vec();
+    drop(mapped);
+    buffer.unmap();
+    Ok(data)
+}
+
+async fn wait_for_map(
+    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))] device: &wgpu::Device,
+    buffer: &wgpu::Buffer,
+) -> Result<(), String> {
     let shared = Arc::new(Mutex::new((None, None::<std::task::Waker>)));
     let callback = Arc::clone(&shared);
     buffer.map_async(wgpu::MapMode::Read, .., move |result| {
@@ -237,15 +275,7 @@ pub(crate) async fn read_texture_layers(
         }
     })
     .await
-    .map_err(error)?;
-    let mapped = buffer.get_mapped_range(..).map_err(error)?;
-    let mut values = Vec::new();
-    for bytes in mapped.chunks_exact(row as usize) {
-        values.extend_from_slice(&bytes[..(width * bytes_per_pixel) as usize]);
-    }
-    drop(mapped);
-    buffer.unmap();
-    Ok(values)
+    .map_err(error)
 }
 
 // This reference is a literal recurrence; the shader uses a bounded spatial maximum.

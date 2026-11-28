@@ -1,0 +1,613 @@
+//! Two-key heaped profiles in an air-frame volume.
+mod atlas;
+mod geometry;
+mod keys;
+
+use crate::{Error, RowStamp, weather::resolve_type};
+use atlas::Atlas;
+use keys::Schedule;
+use thrum_cloud_model::{Field, Profile, State, Type};
+use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
+
+pub(crate) const PASS: &str = "cloud weather volume";
+pub(crate) const READ_SHADER: &str = include_str!("weather_volume/read.wgsl");
+const MAX_LEVELS: usize = 4;
+const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
+
+/// Dimensions and fixed tick cadence of the weather volume.
+#[derive(Clone, Debug)]
+pub struct WeatherVolumeProfile {
+    /// Column count along each axis of a level.
+    pub size: u32,
+    /// Voxel size in metres, from fine to coarse.
+    pub voxels: Vec<f64>,
+    /// Part grid. Each part has one turn per interval.
+    pub parts: [u32; 2],
+    /// Committed ticks between successive turns of the same part.
+    pub key_interval: u32,
+}
+
+impl Default for WeatherVolumeProfile {
+    fn default() -> Self {
+        Self {
+            size: 512,
+            voxels: vec![50.0, 100.0],
+            parts: [5, 6],
+            key_interval: 30,
+        }
+    }
+}
+
+/// The two states used by the part's reader, ordered from older to newer.
+#[derive(Clone, Copy, Debug)]
+pub struct WeatherVolumeKeys {
+    /// The states that wrote the keys in the texture.
+    pub stamps: [RowStamp; 2],
+    /// Fraction toward the newer state.
+    pub weight: f32,
+    /// Physical key holding the newer state.
+    pub newer_key: usize,
+}
+
+/// Readback address and model position of a packed voxel.
+#[derive(Clone, Copy, Debug)]
+pub struct WeatherVolumeVoxel {
+    /// Texel coordinates and array layer in the packed volume.
+    pub texel: [u32; 3],
+    /// Byte within the R32Uint texel.
+    pub lane: u32,
+    /// The voxel's centre in air-frame metres.
+    pub centre: [f64; 3],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Fill {
+    atlas: [u32; 4],
+    part: [u32; 4],
+    window: [i32; 4],
+    grid: [u32; 4],
+    metres: [f32; 4],
+    puff: [f32; 4],
+    atlas_extent: [u32; 4],
+}
+
+struct Level {
+    spacing: f64,
+    first_layer: u32,
+    blocks: u32,
+    origin: [i32; 2],
+    pending_origin: [i32; 2],
+    fills: Vec<Fill>,
+    geometry: Vec<geometry::Word>,
+    capacity: usize,
+    job_buffer: wgpu::Buffer,
+    geometry_buffer: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+}
+
+/// The packed, apron-aware volume of uneroded heaped profiles.
+pub struct WeatherVolume {
+    profile: WeatherVolumeProfile,
+    atlas: Atlas,
+    model: Profile,
+    field: Field,
+    types: Vec<Type>,
+    bottom: f64,
+    schedule: Schedule,
+    pipeline: wgpu::ComputePipeline,
+    profiles: wgpu::Buffer,
+    packed_extent: [u32; 3],
+    view_data: wgpu::Buffer,
+    pub(crate) anchor: [f64; 2],
+    view_words: Vec<[u32; 4]>,
+    levels: Vec<Level>,
+    prepared: bool,
+}
+
+impl WeatherVolume {
+    /// Create both keys for every level and apron.
+    ///
+    /// # Errors
+    /// Rejects invalid weather, volume dimensions and insufficient device limits.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked voxel blocks"
+    )]
+    pub fn new(
+        device: &DeviceSite,
+        seed: u32,
+        model: Profile,
+        types: Vec<Type>,
+        profile: WeatherVolumeProfile,
+    ) -> Result<Self, Error> {
+        let field = Field::new(seed, model, types.clone()).map_err(Error::Model)?;
+        let limits = device.limits();
+        let atlas = Atlas::new(profile.size, profile.parts)?;
+        if atlas
+            .extent
+            .into_iter()
+            .any(|width| width > limits.max_texture_dimension_2d)
+            || profile.voxels.is_empty()
+            || profile.voxels.len() > MAX_LEVELS
+            || profile
+                .voxels
+                .iter()
+                .any(|spacing| !spacing.is_finite() || *spacing <= 0.0)
+        {
+            return Err(Error::DeviceLimit("weather volume level dimensions"));
+        }
+        let part_count = u32::try_from(atlas.parts.len())
+            .map_err(|_| Error::DeviceLimit("weather volume key interval"))?;
+        if profile.key_interval < part_count {
+            return Err(Error::Unsupported("weather volume needs a tick per part"));
+        }
+        let key_interval = profile.key_interval;
+        let bottom = types
+            .iter()
+            .map(|kind| kind.base)
+            .fold(f64::INFINITY, f64::min);
+        let depth = types
+            .iter()
+            .map(|kind| kind.base)
+            .fold(f64::NEG_INFINITY, f64::max)
+            + types[types.len() - 1].depth[1]
+            - bottom;
+        let mut blocks = Vec::with_capacity(profile.voxels.len());
+        let mut layers = 0;
+        for spacing in &profile.voxels {
+            let count = (depth / (spacing * 4.0)).ceil().max(1.0);
+            if count * 2.0 + f64::from(layers) > f64::from(limits.max_texture_array_layers)
+                || count * 2.0 * f64::from(part_count)
+                    > f64::from(limits.max_compute_workgroups_per_dimension)
+            {
+                return Err(Error::DeviceLimit(
+                    "weather volume packed layers or dispatch",
+                ));
+            }
+            blocks.push((layers, count as u32));
+            layers += count as u32 * 2;
+        }
+        let packed_extent = [atlas.extent[0], atlas.extent[1], layers];
+        let bytes = packed_extent.into_iter().map(u64::from).product::<u64>() * 4;
+        if bytes > limits.max_storage_buffer_binding_size || bytes > limits.max_buffer_size {
+            return Err(Error::DeviceLimit("weather volume profile bytes"));
+        }
+        let profiles = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(PASS),
+            size: bytes,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(PASS),
+            source: wgpu::ShaderSource::Wgsl(include_str!("weather_volume/fill.wgsl").into()),
+        });
+        let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some(PASS),
+            layout: None,
+            module: &shader,
+            entry_point: Some("fill_volume"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        let layout = pipeline.get_bind_group_layout(0);
+        let buffer = |label, size| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let mut levels = Vec::new();
+        for (&spacing, (first_layer, blocks)) in profile.voxels.iter().zip(blocks) {
+            let bytes = limits.max_storage_buffer_binding_size.min(32 * 1024 * 1024);
+            let geometry_buffer = buffer("weather volume puff geometry", bytes);
+            let job_buffer = buffer(
+                "weather volume fill regions",
+                size_of::<Fill>() as u64 * u64::from(part_count) * 2,
+            );
+            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(PASS),
+                layout: &layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: job_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: geometry_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: profiles.as_entire_binding(),
+                    },
+                ],
+            });
+            levels.push(Level {
+                spacing,
+                first_layer,
+                blocks,
+                origin: [0; 2],
+                pending_origin: [0; 2],
+                fills: Vec::with_capacity(part_count as usize * 2),
+                geometry: Vec::new(),
+                capacity: bytes as usize / size_of::<geometry::Word>(),
+                job_buffer,
+                geometry_buffer,
+                bind,
+            });
+        }
+        let view_words = vec![[0; 4]; VIEW_HEADER_WORDS + part_count as usize];
+        let view_data = buffer(
+            "weather volume view",
+            (view_words.len() * size_of::<[u32; 4]>()) as u64,
+        );
+        Ok(Self {
+            profile,
+            atlas,
+            model,
+            field,
+            types,
+            bottom,
+            schedule: Schedule::new(key_interval, part_count),
+            pipeline,
+            profiles,
+            packed_extent,
+            view_data,
+            anchor: [0.0; 2],
+            view_words,
+            levels,
+            prepared: false,
+        })
+    }
+
+    /// Retain history on resize and reset it after device or resource replacement.
+    pub fn rebuild(&mut self, generation: u64, epoch: u64) {
+        self.schedule.rebuild(generation, epoch);
+    }
+
+    /// Discard the keys at a cut or weather seek.
+    pub fn invalidate(&mut self) {
+        self.schedule.invalidate();
+    }
+
+    /// Upload a tentative set of fills for the committed endpoint.
+    ///
+    /// # Errors
+    /// Returns a limit error when the air-frame address or puff lattice exceeds
+    /// the admitted buffer or coordinate range.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "admitted coordinates and bounded shader data"
+    )]
+    pub fn upload(
+        &mut self,
+        queue: &wgpu::Queue,
+        time: EffectTime,
+        state: &State,
+        camera: [f64; 2],
+    ) -> Result<(), Error> {
+        self.prepared = false;
+        let stamp = RowStamp {
+            tick: time.tick,
+            time: state.time(),
+            parameters: state.parameters(),
+            procedural_share: state.procedural_share(),
+        };
+        self.schedule.begin(time, stamp);
+        let Some((_, parts, writes)) = self.schedule.recording() else {
+            return Ok(());
+        };
+        for level in &mut self.levels {
+            let window = std::array::from_fn(|axis| {
+                ((camera[axis] - state.travel()[axis]) / level.spacing).floor()
+                    - f64::from(self.profile.size / 2)
+            });
+            if window
+                .iter()
+                .any(|axis| !axis.is_finite() || axis.abs() >= f64::from(i32::MAX / 2))
+            {
+                return Err(Error::Unsupported("weather volume voxel addressing"));
+            }
+            level.pending_origin = window.map(|axis| axis as i32);
+            let moved = level.pending_origin != level.origin;
+            level.fills.clear();
+            level.geometry.clear();
+            let mut sources = Vec::new();
+            for ((part, keys), writes) in self.atlas.parts.iter().zip(parts).zip(writes) {
+                for (slot, (&stamp, &full)) in keys.stamps.iter().zip(writes).enumerate() {
+                    if !full && !moved {
+                        continue;
+                    }
+                    let source = if let Some((_, source)) =
+                        sources.iter().find(|(tick, _)| *tick == stamp.tick)
+                    {
+                        *source
+                    } else {
+                        let source = geometry::append(
+                            &mut level.geometry,
+                            level.capacity,
+                            &self.field,
+                            &geometry::Region {
+                                pitch: self.model.pitch,
+                                spacing: level.spacing,
+                                size: self.profile.size,
+                                window: level.pending_origin,
+                            },
+                            stamp,
+                        )?;
+                        sources.push((stamp.tick, source));
+                        source
+                    };
+                    let kind = resolve_type(&self.types, stamp.parameters.kind);
+                    level.fills.push(Fill {
+                        atlas: [part.atlas[0], part.atlas[1], part.extent[0], part.extent[1]],
+                        part: [
+                            part.origin[0],
+                            part.origin[1],
+                            level.first_layer + slot as u32 * level.blocks,
+                            level.blocks,
+                        ],
+                        window: [
+                            level.pending_origin[0],
+                            level.pending_origin[1],
+                            level.origin[0],
+                            level.origin[1],
+                        ],
+                        grid: [
+                            self.profile.size,
+                            u32::from(full),
+                            source.offset,
+                            source.stride,
+                        ],
+                        metres: [
+                            source.local[0],
+                            source.local[1],
+                            self.bottom as f32,
+                            level.spacing as f32,
+                        ],
+                        puff: [
+                            kind.base as f32,
+                            self.model.puff_fade as f32,
+                            source.bin_width,
+                            0.0,
+                        ],
+                        atlas_extent: [self.atlas.extent[0], self.atlas.extent[1], 0, 0],
+                    });
+                }
+            }
+            if !level.fills.is_empty() {
+                queue.write_buffer(&level.job_buffer, 0, bytemuck::cast_slice(&level.fills));
+                queue.write_buffer(
+                    &level.geometry_buffer,
+                    0,
+                    bytemuck::cast_slice(&level.geometry),
+                );
+            }
+        }
+        self.prepared = true;
+        Ok(())
+    }
+
+    /// Whether the recording has any voxel fills.
+    pub fn runs(&self) -> bool {
+        self.prepared && self.levels.iter().any(|level| !level.fills.is_empty())
+    }
+
+    /// Record the selected fills in the volume compute pass.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "both keys of the admitted part grid"
+    )]
+    pub fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
+        if self.runs() {
+            pass.set_pipeline(&self.pipeline);
+            for level in &self.levels {
+                if !level.fills.is_empty() {
+                    pass.set_bind_group(0, &level.bind, &[]);
+                    let [x, y] = std::array::from_fn(|i| {
+                        (self.profile.size.div_ceil(self.profile.parts[i]) + 2).div_ceil(8)
+                    });
+                    let jobs = level.fills.len() as u32;
+                    pass.dispatch_workgroups(x, y, jobs * level.blocks);
+                }
+            }
+        }
+    }
+
+    /// Populate the geometric and temporal parameters for a reader whose
+    /// sample positions are relative to this air-frame origin.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "origin-relative shader parameters"
+    )]
+    pub fn upload_view(&mut self, queue: &wgpu::Queue, anchor: [f64; 2]) {
+        self.anchor = anchor;
+        self.view_words[0] = [
+            self.profile.size,
+            self.profile.parts[0],
+            self.profile.parts[1],
+            0,
+        ];
+        let keys = if self.prepared {
+            self.schedule
+                .recording()
+                .map(|(shown, parts, _)| (shown, parts))
+        } else {
+            self.schedule.committed()
+        };
+        if let Some((shown, parts)) = keys {
+            self.view_words[0][3] = self.levels.len() as u32;
+            for (index, level) in self.levels.iter().enumerate() {
+                let origin = if self.prepared {
+                    level.pending_origin
+                } else {
+                    level.origin
+                };
+                self.view_words[1 + 2 * index] = [
+                    (f64::from(origin[0]) * level.spacing - anchor[0]) as f32,
+                    (f64::from(origin[1]) * level.spacing - anchor[1]) as f32,
+                    level.spacing as f32,
+                    self.bottom as f32,
+                ]
+                .map(f32::to_bits);
+                let wrap = |value: i32| {
+                    #[expect(clippy::cast_sign_loss, reason = "the wrapped origin is nonnegative")]
+                    let wrapped = i64::from(value).rem_euclid(i64::from(self.profile.size)) as u32;
+                    wrapped
+                };
+                self.view_words[2 + 2 * index] = [
+                    wrap(origin[0]),
+                    wrap(origin[1]),
+                    level.first_layer,
+                    level.blocks,
+                ];
+            }
+            for (index, part) in parts.iter().enumerate() {
+                let older = resolve_type(&self.types, part.stamps[1 - part.newer].parameters.kind);
+                let newer = resolve_type(&self.types, part.stamps[part.newer].parameters.kind);
+                self.view_words[VIEW_HEADER_WORDS + index] = [
+                    part.blend(shown),
+                    older.extinction() as f32,
+                    newer.extinction() as f32,
+                    part.newer as f32,
+                ]
+                .map(f32::to_bits);
+            }
+        }
+        queue.write_buffer(&self.view_data, 0, bytemuck::cast_slice(&self.view_words));
+    }
+
+    /// Buffer containing keys, voxel geometry and weights for density readers.
+    pub fn view_data(&self) -> &wgpu::Buffer {
+        &self.view_data
+    }
+
+    /// WGSL density reader shared by the weather volume's consumers and probes.
+    pub fn read_shader() -> &'static str {
+        READ_SHADER
+    }
+
+    /// Publish the selected keys only after their encoder is submitted.
+    pub fn submitted(&mut self) {
+        if self.prepared {
+            for level in &mut self.levels {
+                level.origin = level.pending_origin;
+            }
+            self.prepared = false;
+        }
+        self.schedule.submitted();
+    }
+
+    pub(crate) fn read_layout(profiles: u32, data: u32) -> [wgpu::BindGroupLayoutEntry; 2] {
+        let compute = wgpu::ShaderStages::COMPUTE;
+        [
+            thrum_render::binding::storage(profiles, compute, true, 0),
+            thrum_render::binding::storage(data, compute, true, 0),
+        ]
+    }
+
+    pub(crate) fn read_entries(&self, profiles: u32, data: u32) -> [wgpu::BindGroupEntry<'_>; 2] {
+        [
+            wgpu::BindGroupEntry {
+                binding: profiles,
+                resource: self.profiles.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: data,
+                resource: self.view_data.as_entire_binding(),
+            },
+        ]
+    }
+
+    pub(crate) fn fill_buffers(&self) -> impl Iterator<Item = &wgpu::Buffer> {
+        self.levels
+            .iter()
+            .flat_map(|level| [&level.job_buffer, &level.geometry_buffer])
+    }
+
+    pub(crate) fn resource_bytes(&self) -> [(String, u64); 3] {
+        [
+            (PASS.into(), self.profiles.size()),
+            (
+                "cloud weather volume fill inputs".into(),
+                self.fill_buffers().map(wgpu::Buffer::size).sum(),
+            ),
+            ("cloud weather volume view".into(), self.view_data.size()),
+        ]
+    }
+
+    /// Packed weather-volume words, with four vertically adjacent profiles per word.
+    pub fn profiles(&self) -> &wgpu::Buffer {
+        &self.profiles
+    }
+
+    /// Width, depth and total packed layers of the weather-volume atlas.
+    pub fn packed_extent(&self) -> [u32; 3] {
+        self.packed_extent
+    }
+
+    /// Readback dimensions of a keeper's atlas region, including its apron.
+    pub fn part_extent(&self, level: usize, keeper: usize) -> Option<[u32; 3]> {
+        let part = self.atlas.parts.get(keeper)?;
+        let level = self.levels.get(level)?;
+        Some([part.extent[0], level.blocks * 4, part.extent[1]])
+    }
+
+    /// Locate an interior or apron voxel in the submitted volume.
+    pub fn voxel(
+        &self,
+        level: usize,
+        keeper: usize,
+        key: u32,
+        [x, y, z]: [u32; 3],
+    ) -> Option<WeatherVolumeVoxel> {
+        let [width, height, depth] = self.part_extent(level, keeper)?;
+        if key >= 2 || x >= width || y >= height || z >= depth {
+            return None;
+        }
+        let part = &self.atlas.parts[keeper];
+        let level = &self.levels[level];
+        let centre = |axis: usize, slot: u32, extent: u32| {
+            let local = i64::from(slot) - 1;
+            let interior = local.clamp(0, i64::from(extent) - 3);
+            let origin = i64::from(level.origin[axis]);
+            let offset = i64::from(part.origin[axis]) + interior - origin;
+            let world = origin + offset.rem_euclid(i64::from(self.profile.size)) + local - interior;
+            (world as f64 + 0.5) * level.spacing
+        };
+        Some(WeatherVolumeVoxel {
+            texel: [
+                part.atlas[0] + x,
+                part.atlas[1] + z,
+                level.first_layer + key * level.blocks + y / 4,
+            ],
+            lane: y % 4,
+            centre: [
+                centre(0, x, width),
+                self.bottom + (f64::from(y) + 0.5) * level.spacing,
+                centre(1, z, depth),
+            ],
+        })
+    }
+
+    /// Most recently submitted shown tick and part keys.
+    pub fn keys(&self) -> Option<(u64, Vec<WeatherVolumeKeys>)> {
+        let (shown, parts) = self.schedule.committed()?;
+        Some((
+            shown,
+            parts
+                .iter()
+                .map(|keys| WeatherVolumeKeys {
+                    stamps: [keys.stamps[1 - keys.newer], keys.stamps[keys.newer]],
+                    weight: keys.blend(shown),
+                    newer_key: keys.newer,
+                })
+                .collect(),
+        ))
+    }
+}

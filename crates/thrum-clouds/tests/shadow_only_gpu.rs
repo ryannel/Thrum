@@ -11,9 +11,8 @@ use thrum_render::{
 fn shade_config() -> ShadeConfig {
     let model = Profile {
         pitch: 1000.0,
-        turret_pitch: 260.0,
-        turret_least: 0.18,
-        turret_fade: 0.12,
+        puff_fade: 100.0,
+        puff_erosion: 0.85,
         period: 1800.0,
         detail_mean: 0.5,
         erosion: 0.4,
@@ -39,6 +38,12 @@ fn shade_config() -> ShadeConfig {
         seed: 7,
         model,
         types,
+        volume: thrum_clouds::WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 2,
+        },
         weather: WeatherProfile {
             size: 32,
             texels: vec![20.0, 80.0, 320.0, 1600.0],

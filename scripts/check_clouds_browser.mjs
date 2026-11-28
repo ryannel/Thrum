@@ -82,7 +82,8 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
     return { target: 'chrome-webgpu', resident, visible: visible.frames.at(-1), gpuErrors: final.gpuErrors };
   }
   const cleanFrame = row =>
-    row.weather_texels[0] > 0 && row.weather_texels[1] > 0 && row.weather_rows.length === 4;
+    row.weather_texels[0] > 0 && row.weather_texels[1] > 0 && row.weather_rows.length === 4 &&
+    row.weather_volume?.key_ticks.length === 30 && row.weather_volume.samples > 0;
   const initial = await until(value => value.frames.length > 0, 'first submitted cloud frame');
   const first = initial.frames[0];
   if (first.presented !== 1 || first.generation !== 1 || first.tick !== 0 || !cleanFrame(first)) {
@@ -137,6 +138,27 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
       firstReplacement.presented !== lost.presented + 1 ||
       [...firstReplacement.weather_rows, ...firstReplacement.ground.rows].some(row => row.oldest_tick !== firstReplacement.tick)) {
     throw new Error('Replacement device did not rebuild every row on its first submission');
+  }
+  for (const row of [first, firstReplacement]) {
+    if (row.weather_volume.shown_tick !== row.tick ||
+        row.weather_volume.key_ticks.some(([older, newer]) => older !== row.tick || newer !== row.tick)) {
+      throw new Error('Weather-volume reset must seed both keys of every part from the submitted tick');
+    }
+  }
+  for (let i = 1; i < final.frames.length; i++) {
+    const row = final.frames[i], previous = final.frames[i - 1];
+    if (row.generation !== previous.generation) continue;
+    const current = row.weather_volume;
+    const prior = previous.weather_volume;
+    const interval = current.key_ticks.length;
+    const crossed = Math.min(interval, row.tick - previous.tick);
+    for (let part = 0; part < interval; part++) {
+      const sinceTurn = (row.tick % interval + interval - (part + 1)) % interval;
+      const expected = sinceTurn < crossed ? [prior.key_ticks[part][1], row.tick] : prior.key_ticks[part];
+      if (current.key_ticks[part].some((key, index) => key !== expected[index])) {
+        throw new Error(`Weather-volume part ${part}: expected keys ${expected}, got ${current.key_ticks[part]}`);
+      }
+    }
   }
   if (final.frames.some((row, i) => row.presented !== i + 1 || !cleanFrame(row) || !row.ground?.shade_texels ||
       (i > 0 && row.tick < final.frames[i - 1].tick))) {

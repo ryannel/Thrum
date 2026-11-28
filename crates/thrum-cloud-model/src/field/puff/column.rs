@@ -2,6 +2,21 @@
 use super::{Cluster, firm, interior};
 use crate::{Column, Field, Parameters, smooth};
 
+/// Procedural weather at a column centre, excluding any placed cloud.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ProceduralColumn {
+    /// The combined deck and heaped column.
+    pub column: Column,
+    /// The deck's thickness in metres.
+    pub deck_thickness: f64,
+    /// The deck's own coverage.
+    pub deck_coverage: f64,
+    /// Top of heaped cloud in metres, or the base for a clear heaped column.
+    pub heaped_top: f64,
+    /// The combined optical depth less the deck's optical depth.
+    pub heaped_optical_depth: f64,
+}
+
 pub(super) struct Deck {
     coverage: f64,
     depth: f64,
@@ -137,7 +152,7 @@ impl Field {
         share: f64,
         clear: Column,
         fade: f64,
-    ) -> Column {
+    ) -> ProceduralColumn {
         let kind = self.kind(parameters.kind);
         let (coverage, depth) = if kind.deck > 0.0 {
             self.deck(air, time, parameters, kind)
@@ -163,10 +178,10 @@ fn evaluate_column(
     deck: &Deck,
     extinction: f64,
     mut column: Column,
-) -> Column {
+) -> ProceduralColumn {
     let mut bands = Vec::new();
     let mut puff_coverage: f64 = 0.0;
-    let mut height = deck.depth;
+    let mut heaped_height: f64 = 0.0;
     for cluster in clusters.iter().filter(|c| c.contains_column(air)) {
         let mut coverage: f64 = 0.0;
         for puff in &cluster.puffs {
@@ -190,7 +205,7 @@ fn evaluate_column(
             };
             let peak = chord.peak_height();
             coverage = coverage.max(chord.at(peak));
-            height = height.max(centre + half);
+            heaped_height = heaped_height.max(centre + half);
             chord.bands(peak, &mut bands);
         }
         if coverage > puff_coverage {
@@ -199,12 +214,19 @@ fn evaluate_column(
         }
     }
     column.coverage = puff_coverage.max(deck.coverage);
-    column.top += height;
-    column.optical_depth = extinction * upper_integral(&mut bands, deck);
-    column
+    column.top += heaped_height.max(deck.depth);
+    let heaped_optical_depth = extinction * upper_excess(&mut bands, deck);
+    column.optical_depth = extinction * deck.integral() + heaped_optical_depth;
+    ProceduralColumn {
+        column,
+        deck_thickness: deck.depth,
+        deck_coverage: deck.coverage,
+        heaped_top: column.base + heaped_height,
+        heaped_optical_depth,
+    }
 }
 
-fn upper_integral(bands: &mut [Band], deck: &Deck) -> f64 {
+fn upper_excess(bands: &mut [Band], deck: &Deck) -> f64 {
     // Sweep the bands' endpoints, taking the largest active upper profile
     // exactly once over every interval. The deck keeps its exact integral
     // and contributes independently wherever it is greater than that bound.
@@ -230,5 +252,5 @@ fn upper_integral(bands: &mut [Band], deck: &Deck) -> f64 {
         height = end;
     }
     // Allow for floating-point accumulation and intersection rounding.
-    deck.integral() + excess * (1.0 + 1e-12)
+    excess * (1.0 + 1e-12)
 }

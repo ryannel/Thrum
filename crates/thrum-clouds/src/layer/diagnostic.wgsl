@@ -27,7 +27,7 @@ fn observe() {
         let step=min(end-distance,max(cloud.heights.z,distance*0.002));
         let at=distance+step*0.5;
         let point=air_camera+ray*at;
-        let column=cloud_column(point);
+        let column=cloud_full_column(point,at/f32(textureDimensions(transport).y));
         let sigma=cloud_density(point,at/f32(textureDimensions(transport).y));
         if sigma>0.0 {
             let world=camera+ray*at;

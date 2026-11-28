@@ -1,7 +1,7 @@
 use crate::ground::{GroundConfig, GroundGpu};
 use crate::{
     Error, ShapesConfig, ShapesReport, SunPath, SunProfile, WeatherMap, WeatherProfile,
-    shapes::Shapes,
+    WeatherVolumeProfile, shapes::Shapes,
 };
 use std::sync::{Arc, Mutex};
 use thrum_cloud_model::{Field, Profile, State, Type};
@@ -20,7 +20,7 @@ mod observation;
 mod preparation;
 mod quality;
 #[cfg(target_arch = "wasm32")]
-pub use observation::CloudSubmission;
+pub use observation::{CloudSubmission, VolumeSubmission};
 #[cfg(test)]
 mod tests;
 
@@ -43,6 +43,8 @@ pub struct ShadeConfig {
     pub types: Vec<Type>,
     /// Weather-map resolution and age bound.
     pub weather: WeatherProfile,
+    /// Weather-volume levels and key interval.
+    pub volume: WeatherVolumeProfile,
     /// Sun-ray levels, ground field and cadence bounds.
     pub sun: SunProfile,
 }
@@ -489,6 +491,9 @@ impl SceneContribution for Shade {
             return;
         }
         let camera = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
+        if frame.history_reset && !frame.time.capture {
+            gpu.weather.volume.invalidate();
+        }
         let weather = gpu.weather.upload(&gpu.queue, frame.time, &state, camera);
         let result = weather.and_then(|()| {
             if let (Some(shapes), Some(map)) = (&mut gpu.shapes, &mut gpu.placed_map) {
@@ -581,6 +586,10 @@ impl SceneContribution for Shade {
     fn effect_runs(&self, index: usize, _frame: &ContributionFrame) -> bool {
         self.valid_recording
             && self.gpu.as_ref().is_some_and(|gpu| {
+                if index == 1 {
+                    return gpu.weather.volume.runs();
+                }
+                let index = index - usize::from(index > 1);
                 let index = match (&gpu.ground, index) {
                     (Some(ground), 6) => return ground.band_cadence.runs(),
                     (Some(ground), 7) => return ground.medium_cadence.runs(),
@@ -615,6 +624,10 @@ impl SceneContribution for Shade {
         if self.valid_recording
             && let Some(gpu) = &self.gpu
         {
+            if index == 1 {
+                return gpu.weather.volume.encode(pass);
+            }
+            let index = index - usize::from(index > 1);
             let index = match (&gpu.ground, index) {
                 (Some(ground), 6) => return ground.targets.band.encode(pass),
                 (Some(ground), 7) => {
@@ -628,7 +641,7 @@ impl SceneContribution for Shade {
                 _ => index,
             };
             match index {
-                0 => gpu.weather.encode(pass),
+                0 => gpu.weather.encode_map(pass),
                 6 if gpu
                     .sky
                     .as_ref()

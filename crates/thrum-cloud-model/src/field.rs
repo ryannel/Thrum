@@ -1,5 +1,7 @@
 mod puff;
 
+pub use puff::{HeapedPuff, ProceduralColumn};
+
 use crate::library::{HASHED_SCALE_MIN, HASHED_SCALE_SPAN};
 use crate::{Directed, Error, Parameters, Shape, ShapeSource, State, smooth, unit};
 use std::f64::consts::PI;
@@ -34,29 +36,16 @@ impl Type {
 pub struct Profile {
     /// Horizontal lattice pitch, metres.
     pub pitch: f64,
-    /// Pitch of the finer air-frame turret lattice, metres.
-    pub turret_pitch: f64,
-    /// A turret's thickness share at which its column starts to appear.
-    pub turret_least: f64,
-    /// Thickness share over which coverage and thickness fade in together.
-    pub turret_fade: f64,
     /// Generation period, weather seconds.
     pub period: f64,
     /// Detail erosion at its mean, 0..=1.
     pub detail_mean: f64,
     /// Shape threshold and edge-detail strength, 0..=1; zero disables erosion.
     pub erosion: f64,
-}
-
-/// Structural profile that selects a cluster of puffs for each heaped cell.
-#[derive(Clone, Copy, Debug)]
-pub struct PuffProfile {
-    /// Lattice, timing and erosion settings shared with the turret profile.
-    pub weather: Profile,
-    /// Depth along the surface normal needed to reach the core, metres.
-    pub fade: f64,
+    /// Depth along a puff surface normal needed to reach its core, metres.
+    pub puff_fade: f64,
     /// Maximum heaped-cloud erosion threshold, in 0..1. Zero disables erosion.
-    pub erosion: f64,
+    pub puff_erosion: f64,
 }
 
 /// Stable hash-named cell, available to conformance and birth analysis.
@@ -111,7 +100,6 @@ pub enum Density {
 pub struct Field {
     pub(super) seed: u32,
     profile: Profile,
-    puff: Option<PuffProfile>,
     types: Vec<Type>,
 }
 
@@ -122,12 +110,9 @@ impl Field {
     pub fn new(seed: u32, profile: Profile, types: Vec<Type>) -> Result<Self, Error> {
         if !profile.pitch.is_finite()
             || profile.pitch <= 0.0
-            || !profile.turret_pitch.is_finite()
-            || profile.turret_pitch <= 0.0
-            || !unit(profile.turret_least)
-            || !unit(profile.turret_fade)
-            || profile.turret_fade == 0.0
-            || profile.turret_least + profile.turret_fade > 1.0
+            || !profile.puff_fade.is_finite()
+            || profile.puff_fade <= 0.0
+            || !(0.0..1.0).contains(&profile.puff_erosion)
             || !profile.period.is_finite()
             || profile.period <= 0.0
             || !unit(profile.detail_mean)
@@ -151,26 +136,8 @@ impl Field {
         Ok(Self {
             seed,
             profile,
-            puff: None,
             types,
         })
-    }
-
-    /// Create a CPU field whose heaped cells have the puff form. The heaped
-    /// endpoint supplies each cell's mature depth range. Changing type
-    /// changes rise and strength while preserving the cluster's geometry.
-    /// # Errors
-    /// Rejects invalid weather or type data, a nonpositive or nonfinite fade length, or an out-of-range erosion threshold.
-    pub fn new_puff(seed: u32, profile: PuffProfile, types: Vec<Type>) -> Result<Self, Error> {
-        if !profile.fade.is_finite()
-            || profile.fade <= 0.0
-            || !(0.0..1.0).contains(&profile.erosion)
-        {
-            return Err(Error::Invalid);
-        }
-        let mut field = Self::new(seed, profile.weather, types)?;
-        field.puff = Some(profile);
-        Ok(field)
     }
 
     /// Derive one site's generation independently of query order.
@@ -229,10 +196,6 @@ impl Field {
     }
 
     /// Evaluate the procedural column for a weather-map row with its committed heaped-cloud share.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "lattice integers are floor coordinates"
-    )]
     pub fn procedural_column(
         &self,
         air: [f64; 2],
@@ -240,83 +203,33 @@ impl Field {
         parameters: Parameters,
         share: f64,
     ) -> Column {
-        let t = self.kind(parameters.kind);
+        self.procedural_parts(air, time, parameters, share).column
+    }
+
+    /// Evaluate the combined procedural column and its separate contributions.
+    pub fn procedural_parts(
+        &self,
+        air: [f64; 2],
+        time: f64,
+        parameters: Parameters,
+        share: f64,
+    ) -> ProceduralColumn {
+        let kind = self.kind(parameters.kind);
         let clear = Column {
             kind: parameters.kind,
-            base: t.base,
-            top: t.base,
-            profile: t.profile,
+            base: kind.base,
+            top: kind.base,
+            profile: kind.profile,
             ..Column::default()
         };
-        // Zero coverage multiplies every cell and the deck down to zero.
-        // Placed shapes are evaluated separately from this procedural column.
         if parameters.coverage == 0.0 {
-            return clear;
+            return ProceduralColumn {
+                column: clear,
+                heaped_top: kind.base,
+                ..ProceduralColumn::default()
+            };
         }
-        if let Some(puff) = self.puff {
-            return self.puff_column(air, time, parameters, share, clear, puff.fade);
-        }
-        let site = air.map(|p| (p / self.profile.pitch).floor() as i64);
-        let turret = self.turret(air);
-        let mut coverage: f64 = 0.0;
-        let mut depth: f64 = 0.0;
-        let mut age = 0.0;
-        for di in -1..=1 {
-            for dj in -1..=1 {
-                let i = site[0].wrapping_add(di);
-                let j = site[1].wrapping_add(dj);
-                let generation =
-                    (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
-                for g in [generation.wrapping_sub(1), generation] {
-                    let cell = self.cell(i, j, g);
-                    let phase = (time - cell.birth) / cell.life;
-                    let envelope = if (0.0..1.0).contains(&phase) {
-                        (PI * phase).sin().powi(2)
-                    } else {
-                        0.0
-                    };
-                    let envelope = envelope
-                        * smooth(
-                            (0.95 * smooth(parameters.coverage / 0.6) - cell.threshold) / 0.15,
-                        )
-                        * share;
-                    let radius = cell.radius * (0.5 + 0.5 * envelope);
-                    let r2 = ((air[0] - cell.centre[0]).powi(2)
-                        + (air[1] - cell.centre[1]).powi(2))
-                        / radius.powi(2);
-                    let dome = envelope * (1.0 - r2).max(0.0) * (1.0 - t.deck);
-                    let share = dome.powf(0.7).min(envelope * turret);
-                    let clearing =
-                        smooth((share - self.profile.turret_least) / self.profile.turret_fade);
-                    let d = dome * clearing;
-                    if d > coverage {
-                        age = phase;
-                    }
-                    coverage = coverage.max(d);
-                    depth = depth.max(
-                        (t.depth[0] + (t.depth[1] - t.depth[0]) * cell.depth) * share * clearing,
-                    );
-                }
-            }
-        }
-        let (deck, deck_depth) = self.deck(air, time, parameters, t);
-        coverage = coverage.max(deck);
-        depth = depth.max(deck_depth);
-        if coverage == 0.0 || depth == 0.0 {
-            return clear;
-        }
-        Column {
-            coverage,
-            kind: parameters.kind,
-            base: t.base,
-            top: t.base + depth,
-            age,
-            optical_depth: t.extinction()
-                * depth
-                * coverage
-                * (1.0 - t.profile[0].midpoint(t.profile[1])),
-            profile: t.profile,
-        }
+        self.puff_column(air, time, parameters, share, clear, self.profile.puff_fade)
     }
 
     fn deck(&self, air: [f64; 2], time: f64, parameters: Parameters, t: Type) -> (f64, f64) {
@@ -348,32 +261,6 @@ impl Field {
         };
         let deck = t.deck * smooth((opening - (1.0 - 1.3 * filling)) / 0.2);
         (deck, t.depth[0] * deck.powf(0.7) * (0.6 + 0.4 * n))
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "lattice indices are floor coordinates"
-    )]
-    fn turret(&self, air: [f64; 2]) -> f64 {
-        let position = air.map(|x| x / self.profile.turret_pitch);
-        let site = position.map(|x| x.floor() as i64);
-        let local = position.map(|x| x - x.floor());
-        let mut cap: f64 = 0.0;
-        for x in -1..=1 {
-            for z in -1..=1 {
-                let i = site[0].wrapping_add(x);
-                let j = site[1].wrapping_add(z);
-                let random = |stream| self.random(i, j, 7, stream);
-                let rank = random(73).powf(1.6);
-                // A cap fits within its site's one-ring neighbourhood.
-                let radius = ((0.45 + 0.45 * rank) * (0.85 + 0.3 * random(72))).min(1.0);
-                let dx = local[0] - x as f64 - random(70);
-                let dz = local[1] - z as f64 - random(71);
-                let r2 = (dx * dx + dz * dz) / (radius * radius);
-                cap = cap.max((0.3 + 0.7 * rank) * (1.0 - r2).max(0.0).sqrt());
-            }
-        }
-        cap
     }
 
     /// Width of one placement block in the air frame, where the hash places the library.
@@ -501,18 +388,7 @@ impl Field {
                 self.erode(sigma, extinction, noise.0, noise.1, placed)
             }
         };
-        let mut sigma = if let Some(puff) = self.puff {
-            self.puff_density(point_air, state, kind, fidelity, puff)
-        } else {
-            let column = self.procedural_column(air, state.time(), p, state.procedural_share());
-            let mut density = erode(column_density(column, point[1]), extinction, false);
-            if density > 0.0 && self.profile.erosion > 0.0 && !matches!(fidelity, Density::Uneroded)
-            {
-                let height = (point[1] - column.base) / (column.top - column.base);
-                density *= self.bank_shape(point_air, height, kind.deck);
-            }
-            density
-        };
+        let mut sigma = self.puff_density(point_air, state, kind, fidelity);
         let mut used_footprint = false;
         let hashed = self.hashed_at(air, state);
         for (shape, selection) in state

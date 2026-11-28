@@ -146,6 +146,7 @@ async fn measure(
     let Warmup {
         last_tick,
         mut refill,
+        mut volume_fill,
         first,
         setup_pass_peaks,
     } = settle_scene(&mut host, &device, content.as_ref(), has_shapes, library)?;
@@ -226,6 +227,9 @@ async fn measure(
                     .entry(pass.name.to_string())
                     .or_default()
                     .push(pass.nanoseconds);
+                if pass.name.contains("cloud weather volume") {
+                    volume_fill = volume_fill.max(pass.nanoseconds);
+                }
                 if pass.name.contains("cloud Sun path") {
                     sun_sum += pass.nanoseconds;
                 }
@@ -250,6 +254,7 @@ async fn measure(
             "adapter":format!("{:?}",adapter.get_info()), "extent":[2560,1440], "capture":false,
             "frames":whole.len(), "whole_frame_gpu_ns":mean(&whole), "pass_gpu_ns":pass_means,
             "maximum_sun_refill_ns":refill,
+            "maximum_weather_volume_fill_ns":volume_fill,
             "resources":resources(host.cloud_resource_bytes(), volume.as_ref()),
             "view_volume_grid":volume.map(|volume| volume.grid),
             "storage":host.storage_report(), "view":host.scene_camera().map(v1_game::SceneCamera::eye),
@@ -330,6 +335,7 @@ fn mist_day_submission(host: &mut Host, clouds: bool) -> Result<(u64, f32, f64),
 struct Warmup {
     last_tick: u32,
     refill: f64,
+    volume_fill: f64,
     first: Option<serde_json::Value>,
     setup_pass_peaks: BTreeMap<String, f64>,
 }
@@ -344,6 +350,7 @@ fn settle_scene(
     // Settle ordinary asynchronous residency before the timed interval.
     let deadline = Instant::now() + Duration::from_secs(60);
     let mut last_tick = 0;
+    let mut volume_fill = 0.0_f64;
     let mut refill = 0.0_f64;
     let mut first = None;
     let mut setup_pass_peaks = BTreeMap::<String, f64>::new();
@@ -372,6 +379,14 @@ fn settle_scene(
                     serde_json::json!({"whole_frame_gpu_ns":timings.passes().iter().map(|p|p.nanoseconds).sum::<f64>(),"pass_gpu_ns":timings.passes().iter().map(|p|(p.name.to_string(),p.nanoseconds)).collect::<BTreeMap<_,_>>()}),
                 );
             }
+            volume_fill = volume_fill.max(
+                timings
+                    .passes()
+                    .iter()
+                    .filter(|pass| pass.name.contains("cloud weather volume"))
+                    .map(|pass| pass.nanoseconds)
+                    .sum(),
+            );
             refill = refill.max(
                 timings
                     .passes()
@@ -394,6 +409,7 @@ fn settle_scene(
     Ok(Warmup {
         last_tick,
         refill,
+        volume_fill,
         first,
         setup_pass_peaks,
     })

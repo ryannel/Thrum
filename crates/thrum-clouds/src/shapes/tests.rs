@@ -29,9 +29,8 @@ fn march_heights_enclose_scaled_hash_selected_columns() {
     };
     let profile = Profile {
         pitch: 4_800.0,
-        turret_pitch: 340.0,
-        turret_least: 0.18,
-        turret_fade: 0.12,
+        puff_fade: 100.0,
+        puff_erosion: 0.85,
         period: 1_600.0,
         detail_mean: 0.5,
         erosion: 0.0,

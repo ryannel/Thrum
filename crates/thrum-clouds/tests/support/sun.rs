@@ -52,7 +52,7 @@ pub(super) fn run(
     let side = size as usize;
     let area = side * side;
     let mut outside = Vec::new();
-    let camera = super::CAMERA;
+    let camera = witness_camera(field, state);
     for (angle_index, elevation) in [60.0_f64, 20.0, 2.0].into_iter().enumerate() {
         let tick = state.tick() + 1;
         state.step(tick, 1.0 / 60.0).expect("weather tick");
@@ -176,7 +176,7 @@ pub(super) fn run(
             );
             let rms = (squared / f64::from(count)).sqrt();
             // Preserve the original limits where possible. M3's resolved
-            // turret edges and mip-filtered Sun path moved four maxima.
+            // puff edges and mip-filtered Sun path moved four maxima.
             let max_bound =
                 [[0.029, 0.22, 0.14], [0.08, 0.39, 0.35], [0.66, 0.55, 0.97]][angle_index][level];
             let rms_bound = [
@@ -212,6 +212,41 @@ pub(super) fn run(
     );
     clear_sky(device, queue, site, sun.profile());
     continuity::run(device, queue, site, weather, state);
+}
+
+fn witness_camera(field: &Field, state: &State) -> [f64; 2] {
+    let air = state.to_air(super::CAMERA);
+    let mut camera = super::CAMERA;
+    let mut deepest = 0.0;
+    for z in -20..=20 {
+        for x in -20..=20 {
+            let world =
+                state.to_world([air[0] + f64::from(x) * 50.0, air[1] + f64::from(z) * 50.0]);
+            let top = field.query([world[0], 0.0, world[1]], state).top;
+            let peak = (0..16)
+                .map(|i| {
+                    field.density(
+                        [
+                            world[0],
+                            100.0 + (top - 100.0) * f64::from(i) / 16.0,
+                            world[1],
+                        ],
+                        state,
+                        Density::Coarse,
+                        |_| None,
+                        0.0,
+                    )
+                })
+                .fold(0.0_f64, f64::max);
+            if peak > deepest {
+                deepest = peak;
+                camera = world;
+            }
+        }
+    }
+    assert!(deepest > 0.0, "Sun fixture needs one eroded heap");
+
+    camera
 }
 
 fn clear_sky(device: &wgpu::Device, queue: &wgpu::Queue, site: &DeviceSite, profile: &SunProfile) {

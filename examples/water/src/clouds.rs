@@ -394,9 +394,8 @@ fn profile() -> ShadeConfig {
         seed: 39,
         model: Profile {
             pitch: 4600.0,
-            turret_pitch: 1300.0,
-            turret_least: 0.22,
-            turret_fade: 0.12,
+            puff_fade: 300.0,
+            puff_erosion: 0.85,
             period: 1800.0,
             detail_mean: 0.5,
             erosion: 0.61,
@@ -427,6 +426,7 @@ fn profile() -> ShadeConfig {
                 profile: [0.25, 0.47],
             },
         ],
+        volume: thrum_clouds::WeatherVolumeProfile::default(),
         weather: WeatherProfile {
             size: 256,
             texels: vec![20.0, 80.0, 320.0, 1600.0],

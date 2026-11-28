@@ -21,6 +21,10 @@ const SHADER: &str = concat!(
     include_str!("sun_path/params.wgsl"),
     include_str!("sun_path.wgsl"),
     "\n",
+    include_str!("weather_volume/read.wgsl"),
+    "\n",
+    include_str!("weather_volume/density.wgsl"),
+    "\n",
     include_str!("erosion.wgsl")
 );
 
@@ -28,6 +32,10 @@ const SHADER: &str = concat!(
 const GROUND_REFERENCE_SHADER: &str = concat!(
     include_str!("sun_path/params.wgsl"),
     include_str!("sun_path/ground_reference.wgsl"),
+    "\n",
+    include_str!("weather_volume/read.wgsl"),
+    "\n",
+    include_str!("weather_volume/density.wgsl"),
     "\n",
     include_str!("erosion.wgsl")
 );
@@ -68,6 +76,8 @@ struct Uniform {
     erosion: [f32; 4],
     bank_noise: [f32; 4],
     rows: [u32; 4],
+    volume: [f32; 4],
+    puff_noise: [f32; 4],
 }
 
 /// Retained optical depths toward the Sun, and the atmosphere's ground field.
@@ -219,33 +229,38 @@ impl SunPath {
         let product_views = products.each_ref().map(product_view);
         let mut groups = Vec::new();
         for i in 0..3 {
-            groups.push(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("cloud Sun path level"),
-                layout: &pipelines[0].get_bind_group_layout(0),
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: params[i].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&weather_views[0]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&weather_views[1]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&product_views[i]),
-                    },
-                    shape_noise.bind(9),
-                    wgpu::BindGroupEntry {
-                        binding: 10,
-                        resource: wgpu::BindingResource::Sampler(&shape_noise.sampler),
-                    },
-                ],
-            }));
+            groups.push(
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("cloud Sun path level"),
+                    layout: &pipelines[0].get_bind_group_layout(0),
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: params[i].as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&weather_views[0]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(&weather_views[1]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(&product_views[i]),
+                        },
+                        shape_noise.bind(9),
+                        wgpu::BindGroupEntry {
+                            binding: 10,
+                            resource: wgpu::BindingResource::Sampler(&shape_noise.sampler),
+                        },
+                    ]
+                    .into_iter()
+                    .chain(weather.volume.read_entries(11, 12))
+                    .collect::<Vec<_>>(),
+                }),
+            );
         }
         groups.extend(ground_groups(
             device,
@@ -489,6 +504,13 @@ impl SunPath {
                     ],
                     bank_noise: crate::noise::bank_noise(origin, kind.deck),
                     rows: [start, count, self.profile.levels[i].slices, 0],
+                    volume: [
+                        (origin[0] - weather.volume.anchor[0]) as f32,
+                        (origin[1] - weather.volume.anchor[1]) as f32,
+                        model.puff_erosion as f32,
+                        0.0,
+                    ],
+                    puff_noise: crate::noise::puff_noise(origin),
                 };
                 queue.write_buffer(&self.params[i], 0, bytemuck::bytes_of(&uniform));
             }
@@ -516,6 +538,8 @@ impl SunPath {
                 erosion: [0.0; 4],
                 bank_noise: [0.0; 4],
                 rows: [0; 4],
+                volume: [0.0; 4],
+                puff_noise: [0.0; 4],
             };
             queue.write_buffer(&self.params[3], 0, bytemuck::bytes_of(&uniform));
         }
@@ -713,6 +737,8 @@ fn shaped_path_layout(
                 TextureViewDimension::D3,
             ),
             binding::sampler(10, stage, SamplerBindingType::Filtering),
+            crate::WeatherVolume::read_layout(11, 12)[0],
+            crate::WeatherVolume::read_layout(11, 12)[1],
         ],
     });
     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

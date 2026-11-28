@@ -63,6 +63,7 @@ impl Medium {
             )
         }));
         if let Some(params) = &sky_params {
+            layout.extend(crate::WeatherVolume::read_layout(20, 21));
             layout.extend([
                 binding::uniform(0, stages, params.size()),
                 binding::storage(9, stages, true, lighting.phase.size()),
@@ -130,6 +131,7 @@ impl Medium {
             })
             .collect::<Vec<_>>();
         if let Some(params) = &sky_params {
+            entries.extend(weather.volume.read_entries(20, 21));
             entries.extend([
                 wgpu::BindGroupEntry {
                     binding: 0,

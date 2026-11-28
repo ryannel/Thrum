@@ -32,9 +32,8 @@ pub(crate) const EXTENT: [u32; 2] = [32, 16];
 pub(crate) const SEED: u32 = 52;
 pub(crate) const PROFILE: Profile = Profile {
     pitch: 3_000.0,
-    turret_pitch: 800.0,
-    turret_least: 0.2,
-    turret_fade: 0.12,
+    puff_fade: 100.0,
+    puff_erosion: 0.85,
     period: 1800.0,
     detail_mean: 0.5,
     erosion: 0.0,
@@ -206,6 +205,12 @@ pub(crate) fn render_layer(
         seed: SEED,
         model,
         types: vec![kind; 2],
+        volume: thrum_clouds::WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 2,
+        },
         weather: WeatherProfile {
             size: 16,
             texels: vec![20.0, 80.0, 320.0, 3200.0],

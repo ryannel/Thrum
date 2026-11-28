@@ -2,15 +2,13 @@
 @group(2) @binding(12) var detail_noise: texture_3d<f32>;
 
 fn cloud_density(point:vec3<f32>,footprint:f32)->f32 {
-    let placed = cloud_placed(point, footprint);
-    let column=cloud_column(point);
-    return cloud_detail(column.x,point,footprint,cloud.physical.x,column.w) + placed.x;
+    return cloud_full_column(point, footprint).x + cloud_placed(point, footprint).x;
 }
-fn cloud_detail(sigma:f32,point:vec3<f32>,footprint:f32,extinction:f32,height:f32)->f32 {
-    if sigma<=0.0 || extinction<=0.0 || cloud.physical.y==0.0 {return sigma;}
+
+fn cloud_full_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     let detail_uv = point / 800.0 + vec3(cloud.noise.z, 0.0, cloud.noise.w);
     let detail = textureSampleLevel(detail_noise, noise_sampler, detail_uv, erosion_mip(footprint, 12.5)).r;
-    return cloud_eroded_density(sigma,point,footprint,extinction,height,detail);
+    return cloud_column(point, footprint, detail, true);
 }
 
 fn cloud_sun_depths(world:vec3<f32>,start_height:f32)->vec3<f32> {

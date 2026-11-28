@@ -110,9 +110,9 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         }
         if in_cloud && detail > 0.0 {
             let placed=cloud_placed(point,footprint);
-            var column=cloud_column(point);
+            var column=cloud_full_column(point, footprint);
             if column.x+placed.x>0.0 {
-                let upper_sigma=cloud_detail(column.x,point,footprint,cloud.physical.x,column.w)+placed.x;
+                let upper_sigma=column.x+placed.x;
                 let detailed_sigma = upper_sigma * (far * detail);
                 sigma += detailed_sigma;
                 column.y += placed.y;

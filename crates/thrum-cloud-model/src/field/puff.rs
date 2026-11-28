@@ -3,7 +3,9 @@ mod column;
 #[cfg(test)]
 mod tests;
 
-use crate::{Density, Field, PuffProfile, State, Type, smooth};
+pub use column::ProceduralColumn;
+
+use crate::{Density, Field, State, Type, smooth};
 use std::cell::RefCell;
 use std::f64::consts::{PI, TAU};
 
@@ -11,6 +13,17 @@ use std::f64::consts::{PI, TAU};
 struct Puff {
     centre: [f64; 3],
     radius: f64,
+}
+
+/// One sphere of an evolved heaped cell, for presentation products.
+#[derive(Clone, Copy, Debug)]
+pub struct HeapedPuff {
+    /// Air-frame centre in metres, with the cell's rise applied.
+    pub centre: [f64; 3],
+    /// Radius in metres.
+    pub radius: f64,
+    /// Strength of the cell that contributes this sphere.
+    pub strength: f64,
 }
 
 impl Puff {
@@ -86,6 +99,45 @@ thread_local! {
 }
 
 impl Field {
+    /// Visit every evolved puff of one air-frame lattice site.
+    ///
+    /// A consumer gathering spheres for a region visits the sites intersecting
+    /// it and their immediate neighbours, exactly once each.
+    pub fn visit_heaped_puffs(
+        &self,
+        site: [i64; 2],
+        time: f64,
+        parameters: crate::Parameters,
+        share: f64,
+        mut visit: impl FnMut(HeapedPuff),
+    ) {
+        let kind = self.kind(parameters.kind);
+        let share = (1.0 - kind.deck) * share;
+        let depth = self.types[self.types.len() - 1].depth;
+        if parameters.coverage <= 0.0 || share <= 0.0 {
+            return;
+        }
+        self.visit_clusters_at(
+            site,
+            time,
+            parameters.coverage,
+            share,
+            depth,
+            self.profile.puff_fade,
+            |cluster| {
+                for sphere in cluster.puffs {
+                    let mut centre = sphere.centre;
+                    centre[1] += kind.base + cluster.offset;
+                    visit(HeapedPuff {
+                        centre,
+                        radius: sphere.radius,
+                        strength: cluster.strength,
+                    });
+                }
+            },
+        );
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "site coordinates are floors"
@@ -135,28 +187,52 @@ impl Field {
         })
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "generation is a floor")]
     fn clusters(&self, key: Key) -> Vec<Cluster> {
         let mut clusters = Vec::new();
         for dx in -1..=1 {
             for dz in -1..=1 {
                 let i = key.site[0].wrapping_add(dx);
                 let j = key.site[1].wrapping_add(dz);
-                let generation = (key.time / key.period - self.random(i, j, 0, 1)).floor() as i64;
-                for g in [generation.wrapping_sub(1), generation] {
-                    let cell = self.cell(i, j, g);
-                    let age = (key.time - cell.birth) / cell.life;
-                    let selected =
-                        smooth((0.95 * smooth(key.coverage / 0.6) - cell.threshold) / 0.15);
-                    let envelope = (PI * age).sin().powi(2) * selected * key.share;
-                    if envelope == 0.0 || !(0.0..1.0).contains(&age) {
-                        continue;
-                    }
-                    clusters.push(self.cluster(cell, age, envelope, key.depth, key.fade));
-                }
+                self.visit_clusters_at(
+                    [i, j],
+                    key.time,
+                    key.coverage,
+                    key.share,
+                    key.depth,
+                    key.fade,
+                    |cluster| clusters.push(cluster),
+                );
             }
         }
         clusters
+    }
+
+    #[expect(clippy::cast_possible_truncation, reason = "generation is a floor")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "resolved immutable weather inputs"
+    )]
+    fn visit_clusters_at(
+        &self,
+        [i, j]: [i64; 2],
+        time: f64,
+        coverage: f64,
+        share: f64,
+        depth: [f64; 2],
+        fade: f64,
+        mut visit: impl FnMut(Cluster),
+    ) {
+        let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
+        let selection = 0.95 * smooth(coverage / 0.6);
+        for g in [generation.wrapping_sub(1), generation] {
+            let cell = self.cell(i, j, g);
+            let age = (time - cell.birth) / cell.life;
+            let selected = smooth((selection - cell.threshold) / 0.15);
+            let strength = (PI * age).sin().powi(2) * selected * share;
+            if strength > 0.0 && (0.0..1.0).contains(&age) {
+                visit(self.cluster(cell, age, strength, depth, fade));
+            }
+        }
     }
 
     #[expect(
@@ -255,7 +331,6 @@ impl Field {
         state: &State,
         kind: Type,
         fidelity: Density,
-        puff: PuffProfile,
     ) -> f64 {
         let parameters = state.parameters();
         let height = point[1] - kind.base;
@@ -265,22 +340,9 @@ impl Field {
         let air = [point[0], point[2]];
         let extinction = kind.extinction();
         let eroding = !matches!(fidelity, Density::Uneroded);
-        let heaped = self.with_clusters(
-            air,
-            state.time(),
-            parameters.coverage,
-            (1.0 - kind.deck) * state.procedural_share(),
-            puff.fade,
-            |clusters| {
-                clusters
-                    .iter()
-                    .filter(|cluster| height < cluster.top && cluster.contains_column(air))
-                    .map(|cluster| cluster.strength * cluster.profile(air, height, puff.fade))
-                    .fold(0.0, f64::max)
-            },
-        );
-        let heaped_density = if heaped > 0.0 && eroding && puff.erosion > 0.0 {
-            let threshold = self.puff_threshold(point, fidelity, puff.erosion);
+        let heaped = self.heaped_profile(point, state.time(), parameters, state.procedural_share());
+        let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
+            let threshold = self.puff_threshold(point, fidelity, self.profile.puff_erosion);
             firm((heaped - threshold) / (1.0 - threshold))
         } else {
             firm(heaped)
@@ -302,6 +364,40 @@ impl Field {
             0.0
         };
         (extinction * heaped_density).max(deck)
+    }
+
+    /// Strength-weighted, uneroded puff profile at a point in the air frame.
+    ///
+    /// This is the value that a weather-volume voxel holds before the firm edge.
+    pub fn heaped_profile(
+        &self,
+        point: [f64; 3],
+        time: f64,
+        parameters: crate::Parameters,
+        share: f64,
+    ) -> f64 {
+        let kind = self.kind(parameters.kind);
+        let height = point[1] - kind.base;
+        if height <= 0.0 {
+            return 0.0;
+        }
+        let air = [point[0], point[2]];
+        self.with_clusters(
+            air,
+            time,
+            parameters.coverage,
+            (1.0 - kind.deck) * share,
+            self.profile.puff_fade,
+            |clusters| {
+                clusters
+                    .iter()
+                    .filter(|cluster| height < cluster.top && cluster.contains_column(air))
+                    .map(|cluster| {
+                        cluster.strength * cluster.profile(air, height, self.profile.puff_fade)
+                    })
+                    .fold(0.0, f64::max)
+            },
+        )
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {

@@ -41,6 +41,7 @@ impl GroundReference {
             usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
+        let volume = &weather.volume;
         let weather = weather.textures()[..2]
             .iter()
             .map(|texture| {
@@ -65,37 +66,42 @@ impl GroundReference {
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            groups.push(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("cloud ground reference level"),
-                layout: &pipeline.get_bind_group_layout(0),
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: sun.uniforms()[layer as usize].as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&weather[0]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&weather[1]),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: mask.as_entire_binding(),
-                    },
-                    sun.shape_noise.bind(9),
-                    wgpu::BindGroupEntry {
-                        binding: 10,
-                        resource: wgpu::BindingResource::Sampler(&sun.shape_noise.sampler),
-                    },
-                ],
-            }));
+            groups.push(
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("cloud ground reference level"),
+                    layout: &pipeline.get_bind_group_layout(0),
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: sun.uniforms()[layer as usize].as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&weather[0]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(&weather[1]),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(&view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 4,
+                            resource: mask.as_entire_binding(),
+                        },
+                        sun.shape_noise.bind(9),
+                        wgpu::BindGroupEntry {
+                            binding: 10,
+                            resource: wgpu::BindingResource::Sampler(&sun.shape_noise.sampler),
+                        },
+                    ]
+                    .into_iter()
+                    .chain(volume.read_entries(11, 12))
+                    .collect::<Vec<_>>(),
+                }),
+            );
             rows.push(mask);
         }
         Self {

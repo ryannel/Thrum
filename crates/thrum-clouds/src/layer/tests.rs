@@ -41,7 +41,9 @@ fn shader_record_matches_rust_offsets() {
             sample_cap,
             field_overlay,
             inverse_raster,
-            previous_raster
+            previous_raster,
+            volume,
+            puff_noise
         )],
     );
 }

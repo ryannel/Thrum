@@ -77,9 +77,8 @@ fn config() -> ShadeConfig {
         seed: 39,
         model: Profile {
             pitch: 3000.0,
-            turret_pitch: 850.0,
-            turret_least: 0.18,
-            turret_fade: 0.12,
+            puff_fade: 100.0,
+            puff_erosion: 0.85,
             period: 1800.0,
             detail_mean: 0.5,
             erosion: 0.7,
@@ -102,6 +101,12 @@ fn config() -> ShadeConfig {
                 profile: [0.08, 0.45],
             },
         ],
+        volume: WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 2,
+        },
         weather: WeatherProfile {
             size: 256,
             texels: vec![20.0, 80.0, 320.0, 3200.0],

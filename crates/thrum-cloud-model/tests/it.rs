@@ -7,7 +7,6 @@ pub mod support;
 
 mod births;
 mod conformance;
-mod continuity;
 mod density;
 mod directed;
 mod display_travel;
@@ -26,5 +25,4 @@ mod pooling;
 mod puff;
 mod state;
 mod sun_disc_phase;
-mod turret_query;
 mod visibility;

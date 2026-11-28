@@ -8,45 +8,14 @@
 @group(0) @binding(9) var shape: texture_3d<f32>;
 @group(0) @binding(10) var shape_sampler: sampler;
 
-fn extinction_at(point: vec3<f32>) -> f32 {
-    var column = vec2(0.0);
-    for (var level = 3; level >= 0; level--) {
-        let map = p.weather[level];
-        let uv = (point.xz - map.xy) / map.z;
-        let inside = min(uv, vec2<f32>(map.w) - uv);
-        let weight = smoothstep(0.0, 0.15 * map.w, min(inside.x, inside.y));
-        if weight == 0.0 { continue; }
+@group(0) @binding(11) var<storage, read> weather_profiles: array<u32>;
+@group(0) @binding(12) var<storage, read> weather_volume: WeatherVolumeView;
 
-        let cell = uv - 0.5;
-        let base = vec2<i32>(floor(cell));
-        let fraction = fract(cell);
-        let limit = vec2<i32>(i32(map.w) - 1);
-        var c = vec4<f32>(0.0);
-        var o = vec4<f32>(0.0);
-        for (var corner = 0u; corner < 4u; corner++) {
-            let offset = vec2<u32>(corner % 2u, corner / 2u);
-            let at = clamp(base + vec2<i32>(offset), vec2<i32>(0), limit);
-            let axis = select(1.0 - fraction, fraction, offset == vec2<u32>(1));
-            let tap = axis.x * axis.y;
-            c += tap * textureLoad(columns, at, level, 0);
-            o += tap * textureLoad(optical, at, level, 0);
-        }
-        var local = vec2(0.0);
-        if c.x < point.y && point.y < c.y {
-            let h = (point.y - c.x) / (c.y - c.x);
-            let fades = smoothstep(0.0, o.z, h) * (1.0 - smoothstep(1.0 - o.w, 1.0, h));
-            local = vec2(p.physical.z * c.z * fades, h);
-        }
-        column = mix(column, local, weight);
-    }
-    let density = column.x;
-    if density == 0.0 || p.physical.w == 0.0 { return density; }
+fn extinction_at(point: vec3<f32>) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
-    let billow = textureSampleLevel(shape, shape_sampler, uv, erosion_mip(p.erosion.w, 50.0)).r;
-    let eroded = cloud_erode(density, p.physical.z, p.physical.w, billow, p.erosion.x);
-    if eroded == 0.0 { return 0.0; }
-    return eroded * cloud_bank_shape(shape, shape_sampler, point, uv, p.bank_noise,
-                                    p.erosion.w, column.y, cloud_bank_weight(p.bank_noise.w));
+    let threshold = weather_threshold(point, shape, shape_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
+    return procedural_density(point, p.erosion.w, p.weather, shape, shape_sampler,
+        uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, threshold).x;
 }
 
 @compute @workgroup_size(8, 8)

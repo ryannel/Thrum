@@ -117,12 +117,13 @@ impl Shade {
         initialization: &mut Vec<wgpu::CommandBuffer>,
     ) -> Result<Prepared, FrameError> {
         let device = surface.device;
-        let mut weather = WeatherMap::new(
+        let mut weather = WeatherMap::new_with_volume(
             device,
             self.config.seed,
             self.config.model,
             self.config.types.clone(),
             self.config.weather.clone(),
+            self.config.volume.clone(),
         )
         .map_err(|error| frame_prepare_error(&error))?;
         weather.rebuild(surface.generation, 1);
@@ -378,6 +379,7 @@ impl Prepared {
                 trace.accesses.extend(reads);
             }
         }
+        graph::insert_weather_volume(&mut graph, &self.weather.volume, generation);
         graph
     }
 
@@ -405,6 +407,7 @@ impl Prepared {
                 )
             })
             .collect();
+        resources.extend(self.weather.volume.resource_bytes());
         resources.push(("cloud shape noise".into(), self.sun.shape_noise.bytes()));
         if let Some(map) = &self.placed_map {
             resources.extend([
@@ -422,6 +425,7 @@ impl Prepared {
                 .chain(self.sun.uniforms())
                 .chain(self.weather.axes())
                 .chain(std::iter::once(mapping))
+                .chain(self.weather.sampled())
                 .enumerate()
                 .map(|(i, buffer)| (format!("cloud buffer {i}"), buffer.size())),
         );

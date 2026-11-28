@@ -10,10 +10,9 @@ fn cloud_near_light(world: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
                     distance: f32, transmission: f32) -> GroundLight {
     let point = world - vec3(cloud.drift.x, 0.0, cloud.drift.y);
     let footprint = max(14.0, distance / f32(cloud.active_extent.y));
-    let column = cloud_column(point);
+    let column = cloud_coarse_column(point, footprint);
     let placed = cloud_coarse_placed(point, footprint);
-    let sigma = cloud_eroded_density(column.x, point, footprint, cloud.physical.x,
-        column.w, cloud.density_profile.x) + placed.x;
+    let sigma = column.x + placed.x;
     if sigma <= 0.0 { return GroundLight(0.0, 0.0, vec3(0.0), 1.0); }
     let ground = cloud_layer_ground_path(world);
     // Read the layer on the cloud band's height grid. The surface-relative

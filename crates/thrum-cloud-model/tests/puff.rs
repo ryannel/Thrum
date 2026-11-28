@@ -1,6 +1,6 @@
-//! Behaviour of the opt-in puff form through the game's public query.
+//! Behaviour of the puff form through the game's public query.
 use crate::support::{close, parameters};
-use thrum_cloud_model::{Column, Density, Field, Parameters, Profile, PuffProfile, State, Type};
+use thrum_cloud_model::{Column, Density, Field, Parameters, Profile, State, Type};
 
 const BASE: f64 = 700.0;
 const PITCH: f64 = 1300.0;
@@ -24,20 +24,15 @@ fn model_with_fade(deck: f64, varying_type: bool, fade: f64) -> Field {
         deck,
         profile: [0.2, 0.3],
     };
-    Field::new_puff(
+    Field::new(
         7,
-        PuffProfile {
-            weather: Profile {
-                pitch: PITCH,
-                period: 1600.0,
-                turret_pitch: 340.0,
-                turret_least: 0.18,
-                turret_fade: 0.12,
-                detail_mean: 0.5,
-                erosion: 0.3,
-            },
-            fade,
-            erosion: 0.85,
+        Profile {
+            pitch: PITCH,
+            period: 1600.0,
+            detail_mean: 0.5,
+            erosion: 0.3,
+            puff_fade: fade,
+            puff_erosion: 0.85,
         },
         vec![
             Type {
@@ -527,13 +522,12 @@ fn puff_cluster_cache_distinguishes_fade_lengths() {
     assert_eq!(small.query(sample, &state), expected);
 }
 
-fn review_field(puff: bool, depth: [f64; 2]) -> Field {
+fn review_field(depth: [f64; 2]) -> Field {
     // Local constants for the recorded fair and broken weather witnesses.
     let weather = Profile {
         pitch: 4600.0,
-        turret_pitch: 1300.0,
-        turret_least: 0.22,
-        turret_fade: 0.12,
+        puff_fade: 300.0,
+        puff_erosion: 0.85,
         period: 1800.0,
         detail_mean: 0.5,
         erosion: 0.61,
@@ -564,31 +558,16 @@ fn review_field(puff: bool, depth: [f64; 2]) -> Field {
             profile: [0.25, 0.47],
         },
     ];
-    if puff {
-        Field::new_puff(
-            39,
-            PuffProfile {
-                weather,
-                fade: 300.0,
-                erosion: 0.85,
-            },
-            types,
-        )
-    } else {
-        Field::new(39, weather, types)
-    }
-    .expect("valid weather witness field")
+    Field::new(39, weather, types).expect("valid weather witness field")
 }
 
 #[test]
-fn broken_deck_keeps_its_gap_and_bank_under_either_form() {
+fn broken_deck_keeps_its_gap_and_bank_under_the_puff_form() {
     const GAP: [f64; 2] = [-6400.0, -5600.0];
     const BANK: [f64; 2] = [-5600.0, -5600.0];
-    const TOLERANCE: f64 = 1e-12;
     let weather = parameters(0.726, 0.42);
     let state = at(0.0, weather);
-    let puff = review_field(true, [1450.0, 3800.0]);
-    let turret = review_field(false, [1450.0, 3800.0]);
+    let puff = review_field([1450.0, 3800.0]);
     let gap_y = 1600.0 + 332.8;
     let uneroded = density(&puff, &state, GAP, gap_y, Density::Uneroded);
     assert!(uneroded > 0.0);
@@ -598,7 +577,6 @@ fn broken_deck_keeps_its_gap_and_bank_under_either_form() {
         let deck = puff.procedural_column(air, 0.0, weather, 0.0);
         assert!(deck.coverage > 0.0);
         assert_eq!(puff.query(point(air, 0.0), &state), deck);
-        assert_eq!(turret.query(point(air, 0.0), &state), deck);
         // Forty intervals span the entire ~740 m deck at both witnesses.
         let spacing = (deck.top - deck.base) / 40.0;
         assert!(spacing <= 25.0);
@@ -608,11 +586,6 @@ fn broken_deck_keeps_its_gap_and_bank_under_either_form() {
             for i in 0..=40 {
                 let y = deck.base + f64::from(i) * spacing;
                 let actual = density(&puff, &state, air, y, fidelity);
-                close(
-                    actual,
-                    density(&turret, &state, air, y, fidelity),
-                    TOLERANCE,
-                );
                 peak = peak.max(actual);
             }
             if air == BANK {
@@ -625,7 +598,7 @@ fn broken_deck_keeps_its_gap_and_bank_under_either_form() {
 
 #[test]
 fn cluster_extent_caps_the_public_column_and_density() {
-    let field = review_field(true, [1600.0, 1600.0]);
+    let field = review_field([1600.0, 1600.0]);
     let cell = field.cell(-5, -5, 0);
     let state = at(cell.birth + 0.5 * cell.life, parameters(0.5, 1.0));
     let air = [-20_939.81, -19_242.98];

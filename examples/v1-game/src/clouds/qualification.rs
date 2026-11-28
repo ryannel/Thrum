@@ -130,7 +130,10 @@ fn weather_error(
     const LIMITS: [f64; 6] = [0.000_01, 0.0016, 0.000_009, 0.000_01, 0.21, 3.5e-6];
     let size = profile.size as usize;
     let count = size * size * profile.texels.len();
-    if pixels.iter().any(|texture| texture.len() != count * 16)
+    if pixels
+        .iter()
+        .zip([1, 3, 1])
+        .any(|(texture, layers)| texture.len() != count * 16 * layers)
         || frame.origins.len() != profile.texels.len()
         || frame.rows.len() != profile.texels.len()
         || frame.rows.iter().any(|rows| rows.len() != size)
@@ -152,12 +155,13 @@ fn weather_error(
                     origin[0] + (f64::from(x) + 0.5) * texel,
                     origin[1] + (f64::from(y) + 0.5) * texel,
                 ];
-                let expected = field.procedural_column(
+                let parts = field.procedural_parts(
                     air,
                     stamp.time,
                     stamp.parameters,
                     stamp.procedural_share,
                 );
+                let expected = parts.column;
                 let reference = [
                     expected.base,
                     expected.top,
@@ -205,6 +209,23 @@ fn weather_error(
                     if !actual.is_finite() || (actual - fade).abs() > 1e-5 {
                         return Err(format!(
                             "weather level {level} texel {x},{y} tick {}: vertical fade mismatch",
+                            stamp.tick
+                        ));
+                    }
+                }
+                for (channel, (expected, limit)) in [
+                    (parts.deck_thickness, LIMITS[1] * scales[1]),
+                    (parts.deck_coverage, LIMITS[2]),
+                    (parts.heaped_top, LIMITS[1] * scales[1]),
+                    (parts.heaped_optical_depth, LIMITS[5] * scales[5]),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let actual = f64::from(f32::from_bits(word(&optical[count + at], channel)));
+                    if (actual - expected).abs() > limit || !actual.is_finite() {
+                        return Err(format!(
+                            "weather level {level} texel {x},{y} tick {} procedural channel {channel}: {actual} vs {expected}",
                             stamp.tick
                         ));
                     }

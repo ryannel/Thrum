@@ -8,15 +8,19 @@ mod shade;
 mod shapes;
 mod sun_path;
 mod weather;
+mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
-pub use shade::CloudSubmission;
+pub use shade::{CloudSubmission, VolumeSubmission};
 pub use shade::{Shade, ShadeConfig, WeatherInput, WeatherPublisher};
 pub use shapes::{ShapesConfig, ShapesReport};
 pub use sun_path::{SunLevel, SunPath, SunProfile};
 pub use weather::{RowStamp, WeatherMap, WeatherProfile};
+pub use weather_volume::{
+    WeatherVolume, WeatherVolumeKeys, WeatherVolumeProfile, WeatherVolumeVoxel,
+};
 
 /// A rejected GPU product configuration.
 #[derive(Debug)]

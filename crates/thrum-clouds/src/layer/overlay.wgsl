@@ -68,9 +68,9 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
             var source = vec3(0.0);
             if in_cloud {
                 let footprint = max(step * 0.5, at / f32(size.y));
-                let column = cloud_column(point);
+                let column = cloud_coarse_column(point, footprint);
                 let placed = cloud_placed(point, footprint);
-                let upper_sigma = cloud_eroded_density(column.x, point, footprint, cloud.physical.x, column.w, cloud.density_profile.x) + placed.x;
+                let upper_sigma = column.x + placed.x;
                 if upper_sigma > 0.0 {
                     let vertical = column.yz + placed.yz;
                     let depths = cloud_sun_depths(world, point.y);

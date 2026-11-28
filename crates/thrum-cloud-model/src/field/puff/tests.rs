@@ -9,9 +9,8 @@ fn cluster_extent_fits_each_mature_cell() {
     let weather = Profile {
         pitch: 4600.0,
         period: 1800.0,
-        turret_pitch: 1300.0,
-        turret_least: 0.22,
-        turret_fade: 0.12,
+        puff_fade: 300.0,
+        puff_erosion: 0.85,
         detail_mean: 0.5,
         erosion: 0.61,
     };

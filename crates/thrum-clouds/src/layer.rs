@@ -111,6 +111,8 @@ pub(crate) struct Uniform {
     field_overlay: u32,
     inverse_raster: [[f32; 4]; 4],
     previous_raster: [[f32; 4]; 4],
+    volume: [f32; 4],
+    puff_noise: [f32; 4],
 }
 
 #[derive(Clone, Copy)]
@@ -434,11 +436,7 @@ impl Layer {
             trace_stride: self.trace_stride,
             active_extent,
         });
-        let mut heights = if per_pixel_stops && parameters.coverage == 0.0 && shapes.is_none() {
-            [0.0; 2]
-        } else {
-            weather.height_range()
-        };
+        let mut heights = weather.height_range();
         if let Some(shapes) = shapes {
             heights = shapes.heights(state, kind, model.pitch, heights);
         }
@@ -503,6 +501,13 @@ impl Layer {
             field_overlay: field_overlay as u32,
             inverse_raster: inverse_raster.to_cols_array_2d(),
             previous_raster,
+            volume: [
+                (anchor[0] - weather.volume.anchor[0]) as f32,
+                (anchor[1] - weather.volume.anchor[1]) as f32,
+                model.puff_erosion as f32,
+                0.0,
+            ],
+            puff_noise: crate::noise::puff_noise(anchor),
         };
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));

@@ -33,7 +33,9 @@ fn validate_uniform_layout(source: &str) {
             physical,
             erosion,
             bank_noise,
-            rows
+            rows,
+            volume,
+            puff_noise
         )],
     );
 }

@@ -5,4 +5,5 @@ struct CloudParams {
     per_pixel_stops:u32, pad:u32,
     active_extent:vec2<u32>, sample_cap:u32, field_overlay:u32,
     inverse_raster:mat4x4<f32>, previous_raster:mat4x4<f32>,
+    volume:vec4<f32>, puff_noise:vec4<f32>,
 }

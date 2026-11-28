@@ -120,7 +120,7 @@ pub(super) fn run(
         };
         let left = f64::from(floor_map[region]);
         let bottom = f64::from(floor_map[region + 1]);
-        // The cleared turrets sharpen the factor over a texel. Resolve the
+        // The cleared puffs sharpen the factor over a texel. Resolve the
         // same border interval with finer probes before comparing halvings.
         let rows: Vec<_> = (0..=1024)
             .map(|i| {

@@ -45,9 +45,8 @@ fn world_probes_and_sight_line_keep_surface_and_air_in_their_own_frames() {
         SEED,
         Profile {
             pitch: 3_000.0,
-            turret_pitch: 800.0,
-            turret_least: 0.2,
-            turret_fade: 0.12,
+            puff_fade: 100.0,
+            puff_erosion: 0.85,
             period: 1800.0,
             detail_mean: 0.5,
             erosion: 0.0,

@@ -171,6 +171,7 @@ impl Layer {
             ),
             binding::uniform(8, wgpu::ShaderStages::COMPUTE, 96),
         ];
+        trace_entries.extend(crate::WeatherVolume::read_layout(20, 21));
         if ground.is_some() {
             trace_entries.extend(GroundField::layout(FIRST));
             trace_entries.extend(LightTable::layout());
@@ -223,6 +224,7 @@ impl Layer {
                 resource: wgpu::BindingResource::Sampler(&sun.shape_noise.sampler),
             },
         ]);
+        entries.extend(weather.volume.read_entries(20, 21));
         if let Some((field, phases, band, _)) = ground {
             entries.extend(field.entries(FIRST));
             entries.extend(phases.entries(band));
@@ -706,7 +708,11 @@ pub(crate) fn density_and_light_source(group: u32) -> String {
          @group({group}) @binding(2) var optical: texture_2d_array<f32>;
          @group({group}) @binding(9) var<storage, read> cloud_phase: array<f32>;
          @group({group}) @binding(10) var<storage, read> cloud_ambient: array<vec4<f32>>;
-         {}\n{}",
+         @group({group}) @binding(20) var<storage, read> weather_profiles: array<u32>;
+         @group({group}) @binding(21) var<storage, read> weather_volume: WeatherVolumeView;
+         {}\n{}\n{}\n{}",
+        include_str!("../weather_volume/read.wgsl"),
+        include_str!("../weather_volume/density.wgsl"),
         include_str!("column.wgsl"),
         include_str!("source_light.wgsl"),
     )

@@ -70,18 +70,21 @@ fn ground_integrals_range_and_cell_quadrature() {
         1e-12,
     );
     assert_eq!(a.fidelity, Fidelity::Exact);
-    let mut cells = support::state(0.8, 0.0);
-    cells.step(1, 720.0).expect("cells age");
+    let mut cells = support::state(1.0, 0.0);
+    let cell = field.cell(0, 0, 0);
+    cells
+        .step(1, cell.birth + 0.5 * cell.life)
+        .expect("mature cell");
     let w = Weather {
         field: &field,
         surface: None,
         ground: None,
     };
-    // This diagonal intersects the deeper turret at weather time 720 s.
-    let from = [-1000.0, 700.0, 500.0];
-    let to = [1000.0, 1100.0, 500.0];
+    let [x, z] = cell.centre;
+    let from = [x - 200.0, 710.0, z];
+    let to = [x + 200.0, 1100.0, z];
     // Test-owned trapezoid quadrature, rather than the model's midpoint rule.
-    let length = 2000.0_f64.hypot(400.0);
+    let length = 400.0_f64.hypot(390.0);
     let mut own = 0.0;
     for i in 0..=20_000 {
         let t = f64::from(i) / 20_000.0;

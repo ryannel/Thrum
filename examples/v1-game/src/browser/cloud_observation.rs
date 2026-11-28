@@ -67,6 +67,7 @@ async fn inspect(
     )
     .await
     .map_err(|error| error.to_string())?;
+    let volume = volume_error(&frame, &config).await?;
     let ground = if let Some(previous) = previous {
         let limits = config.sun.levels.map(|level| level.maximum_age);
         let ages = row_ages(&frame, &frame.sun_rows, &limits, config.sun.size)?;
@@ -110,7 +111,64 @@ async fn inspect(
         "weather_time": frame.state.time(), "weather_max_errors": weather.largest,
         "weather_normalized_errors": weather.normalized,
         "weather_texels": weather.counts, "weather_rows": weather_ages, "ground": ground,
-        "visible_trace_texels": visible_texels,
+        "visible_trace_texels": visible_texels, "weather_volume": volume,
+    }))
+}
+
+async fn volume_error(
+    frame: &CloudSubmission,
+    config: &thrum_clouds::ShadeConfig,
+) -> Result<serde_json::Value, String> {
+    let field = thrum_cloud_model::Field::new(config.seed, config.model, config.types.clone())
+        .map_err(|error| error.to_string())?;
+    let bytes = crate::effect::qualification::read_buffer_bytes(
+        &frame.device,
+        &frame.queue,
+        &frame.volume.profiles,
+    )
+    .await?;
+    let pitch = frame.volume.extent[0] as usize;
+    let height = frame.volume.extent[1] as usize;
+    let mut largest = 0.0_f64;
+    let mut occupied = 0;
+    for &(keeper, key, voxel) in &frame.volume.probes {
+        let keys = frame.volume.keys[keeper];
+        let stamp = keys.stamps[usize::from(keys.newer_key == key as usize)];
+        let [x, z, layer] = voxel.texel.map(|value| value as usize);
+        let offset = 4 * (x + pitch * (z + height * layer)) + voxel.lane as usize;
+        let actual = f64::from(
+            *bytes
+                .get(offset)
+                .ok_or("incomplete weather volume readback")?,
+        ) / 255.0;
+        let expected = field.heaped_profile(
+            voxel.centre,
+            stamp.time,
+            stamp.parameters,
+            stamp.procedural_share,
+        );
+        let error = (actual - expected).abs();
+        if error > 0.5 / 255.0 + 0.000_05 {
+            return Err(format!(
+                "weather volume part {keeper} at {:?} for tick {}: {actual} vs {expected}",
+                voxel.centre, stamp.tick
+            ));
+        }
+        largest = largest.max(error);
+        occupied += usize::from(expected > 0.0);
+    }
+    let ticks: Vec<_> = frame
+        .volume
+        .keys
+        .iter()
+        .map(|part| part.stamps.map(|stamp| stamp.tick))
+        .collect();
+    if ticks.iter().any(|&[a, b]| a > b || b > frame.state.tick()) {
+        return Err("weather volume key stamped outside the submitted timeline".into());
+    }
+    Ok(serde_json::json!({
+        "shown_tick": frame.volume.shown, "key_ticks": ticks,
+        "samples": frame.volume.probes.len(), "occupied": occupied, "max_error": largest,
     }))
 }
 

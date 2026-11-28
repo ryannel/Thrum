@@ -416,19 +416,53 @@ def validate(record,scene='shade'):
         if scene == 'low-sun':
             validate_low_sun(record)
         return
-    if len(record['runs']) != 4:
-        raise ValueError('required paired Shade arms missing')
+    off, *shade = record['runs']
+    if (off.get('selection') != 'off' or off.get('resources')
+            or len(shade) != 3 or sorted(row.get('weather_speed', 0) for row in shade) != [1, 8, 60]
+            or any(row.get('selection') != 'shade' for row in shade)):
+        raise ValueError('expected an absent arm and Shade at 1x, 8x and 60x')
     for row in record['runs']:
-        for key in ['whole_frame_gpu_ns', 'pass_gpu_ns', 'resources', 'maximum_sun_refill_ns', 'extent', 'capture']:
-            if key not in row:
-                raise ValueError(f'arm lacks {key}')
-        if row['capture'] or row['extent'] != [2560, 1440] or row['whole_frame_gpu_ns'] <= 0:
+        if row['capture'] or row['extent'] != [2560, 1440] or not positive(row['whole_frame_gpu_ns']):
             raise ValueError('invalid measurement')
         if row['selection'] == 'shade':
-            if len([k for k in row['pass_gpu_ns'] if 'cloud ' in k]) != 6 or not row['resources']:
-                raise ValueError('missing named cloud passes or resources')
-        if row['whole_frame_gpu_ns'] > 1e9 / 120 and not record['investigation']:
-            raise ValueError('refresh tripwire lacks investigation')
+            passes = named_passes(row)
+            inventory = dict(row['resources'])
+            required = {'cloud weather map', 'cloud weather volume', 'cloud Sun path near',
+                        'cloud Sun path middle', 'cloud Sun path far', 'cloud ground field',
+                        'cloud far transmittance'}
+            if (any(not positive(passes.get(name)) for name in required)
+                    or not positive(inventory.get('cloud weather volume'))
+                    or not positive(row.get('maximum_weather_volume_fill_ns'))
+                    or not positive(row.get('maximum_sun_refill_ns'))):
+                raise ValueError('missing cloud pass timing, volume bytes or largest fill')
+    if record['investigation'] != investigate_shade(record['runs']):
+        raise ValueError('each Shade refresh tripwire needs its measured investigation')
+
+
+def investigate_shade(rows):
+    notes = {}
+    refresh = 1e9 / 120
+    off = rows[0]
+    for row in rows:
+        frame = row['whole_frame_gpu_ns']
+        speed = row['weather_speed']
+        if frame > refresh:
+            passes = sorted(named_passes(row).items(), key=lambda item: -item[1])[:3]
+            leaders = ', '.join(f'{name} {value / 1e6:.3f} ms' for name, value in passes)
+            notes[f'{row["selection"]} {speed}x frame'] = (
+                f'{frame / 1e6:.3f} ms versus {off["whole_frame_gpu_ns"] / 1e6:.3f} ms without clouds. '
+                f'Largest pass intervals under shared load: {leaders}.')
+        for name, field in [('weather volume', 'maximum_weather_volume_fill_ns'),
+                            ('Sun path', 'maximum_sun_refill_ns')]:
+            value = row.get(field, 0)
+            if row['selection'] == 'shade' and value > refresh:
+                passes = named_passes(row)
+                mean = passes['cloud weather volume'] if name == 'weather volume' else sum(
+                    interval for label, interval in passes.items() if label.startswith('cloud Sun path '))
+                notes[f'{speed}x {name} fill'] = (
+                    f'Largest fill {value / 1e6:.3f} ms compared with {mean / 1e6:.3f} ms mean named pass time. '
+                    'The maximum includes frames with concurrent updates. The record carries the committed speed.')
+    return notes
 
 
 def positive(value):
@@ -1494,6 +1528,9 @@ def main():
                   'estimates': 'CLOUDS DESIGN cost account: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms; profiles and resource bytes recorded separately.'}
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             record['estimates'] = FIRST_FRAME_ESTIMATES
+        if args.scene == 'shade':
+            record['investigation'] = investigate_shade(rows)
+            validate(record, 'shade')
         if args.scene == 'decks':
             record['deck_tripwires'] = deck_tripwires(rows)
             record['investigation'] = investigate_decks(rows, record['deck_tripwires'])
@@ -1526,7 +1563,13 @@ def main():
             return
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             validate(dict(record, runs=rows), args.scene)
-        if args.scene in ('low-sun', 'placed'):
+        if args.scene == 'shade':
+            fresh = dict(record, runs=rows, investigation=investigate_shade(rows))
+            validate(fresh, 'shade')
+            fresh['commit'] = run(['git', 'rev-parse', 'HEAD'])
+            fresh['load'] = {'before': before, 'after': os.getloadavg()}
+            print(json.dumps(fresh))
+        elif args.scene in ('low-sun', 'placed'):
             print(json.dumps({'commit': run(['git', 'rev-parse', 'HEAD']),
                               'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows}))
         else:

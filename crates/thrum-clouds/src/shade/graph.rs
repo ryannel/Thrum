@@ -60,7 +60,7 @@ pub(super) fn declaration(
             S::Imported { initialized: true },
         ));
     }
-    for b in gpu.weather.axes() {
+    for b in gpu.weather.axes().iter().chain(gpu.weather.sampled()) {
         resources.push((
             D::Buffer {
                 bytes: b.size(),
@@ -78,12 +78,25 @@ pub(super) fn declaration(
         view: None,
         history: None,
     };
-    let mut weather: Vec<_> = (0..3).map(|i| access(i, 0..4, A::StorageWrite)).collect();
+    let mut weather: Vec<_> = (0..3)
+        .map(|i| {
+            access(
+                i,
+                0..u64::from(textures[i].depth_or_array_layers()),
+                A::StorageWrite,
+            )
+        })
+        .collect();
     for i in 0..4 {
         weather.push(access(
             8 + i,
             0..gpu.weather.uniforms()[i].size(),
             A::UniformRead,
+        ));
+        weather.push(access(
+            20 + i,
+            0..gpu.weather.sampled()[i].size(),
+            A::StorageRead,
         ));
         weather.push(access(
             16 + i,
@@ -391,4 +404,96 @@ pub(super) fn ground_bytes(
     .into_iter()
     .map(|(name, bytes)| (name.into(), bytes))
     .collect()
+}
+
+pub(super) fn insert_weather_volume(
+    graph: &mut EffectGraph,
+    volume: &crate::WeatherVolume,
+    epoch: u64,
+) {
+    let profiles = volume.profiles();
+    let product = graph.resources.len();
+    graph.resources.push((
+        D::Buffer {
+            bytes: profiles.size(),
+            usage: profiles.usage(),
+        },
+        S::Persistent {
+            owner: 107,
+            epoch,
+            initialized: false,
+        },
+    ));
+    let mut accesses = vec![EffectAccess {
+        resource: product,
+        range: 0..profiles.size(),
+        kind: A::StorageWrite,
+        view: None,
+        history: None,
+    }];
+    for buffer in volume.fill_buffers() {
+        let resource = graph.resources.len();
+        graph.resources.push((
+            D::Buffer {
+                bytes: buffer.size(),
+                usage: buffer.usage(),
+            },
+            S::Imported { initialized: true },
+        ));
+        accesses.push(EffectAccess {
+            resource,
+            range: 0..buffer.size(),
+            kind: A::StorageRead,
+            history: None,
+            view: None,
+        });
+    }
+    let data = volume.view_data();
+    let view = graph.resources.len();
+    graph.resources.push((
+        D::Buffer {
+            bytes: data.size(),
+            usage: data.usage(),
+        },
+        S::Imported { initialized: true },
+    ));
+    let readers = [
+        EffectAccess {
+            resource: product,
+            range: 0..profiles.size(),
+            kind: A::StorageRead,
+            view: None,
+            history: None,
+        },
+        EffectAccess {
+            resource: view,
+            range: 0..data.size(),
+            kind: A::StorageRead,
+            view: None,
+            history: None,
+        },
+    ];
+    for pass in &mut graph.passes {
+        if crate::sun_path::PATH_PASSES.contains(&pass.name.as_str())
+            || pass.name == "cloud sky overlay"
+            || (pass.name == crate::ground::medium::PASS
+                && pass.accesses.iter().any(|access| access.resource == 0))
+        {
+            pass.accesses.extend(readers.iter().cloned());
+        }
+    }
+    for pass in &mut graph.after_opaque {
+        if pass.name == crate::layer::TRACE {
+            pass.accesses.extend(readers.iter().cloned());
+        }
+    }
+    graph.passes.insert(
+        1,
+        EffectPass {
+            name: crate::weather_volume::PASS.into(),
+            cadence: EffectCadence::TimeSliced,
+            async_eligible: true,
+            accesses,
+        },
+    );
 }

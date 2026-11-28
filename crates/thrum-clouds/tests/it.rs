@@ -6,7 +6,9 @@ mod scene_fixture;
 mod shadow_scene;
 mod support;
 
+mod between_centres_gpu;
 mod portable_limits_gpu;
 mod shadow_only_gpu;
 mod sun_path_gpu;
 mod transport_gpu;
+mod weather_volume_gpu;

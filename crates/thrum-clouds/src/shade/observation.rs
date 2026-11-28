@@ -3,7 +3,23 @@
 use std::sync::Arc;
 
 use super::{Mailbox, Prepared, WeatherInput};
-use crate::{RowStamp, sun_path::ground_reference::GroundReference};
+use crate::{
+    RowStamp, WeatherVolumeKeys, WeatherVolumeVoxel, sun_path::ground_reference::GroundReference,
+};
+
+/// Submitted packed profiles and independently addressable model witnesses.
+pub struct VolumeSubmission {
+    /// GPU volume, with both keys for all parts and levels.
+    pub profiles: wgpu::Buffer,
+    /// Width, depth and packed layers of the atlas.
+    pub extent: [u32; 3],
+    /// Tick shown by every part.
+    pub shown: u64,
+    /// Key states and current blending weight per part.
+    pub keys: Vec<WeatherVolumeKeys>,
+    /// A set of interior and apron positions for both keys of each level.
+    pub probes: Vec<(usize, u32, WeatherVolumeVoxel)>,
+}
 
 /// One submitted weather map and the Sun paths used to compose its ground field.
 /// Copy the products on the supplied queue before the next render callback.
@@ -22,6 +38,8 @@ pub struct CloudSubmission {
     pub weather_origins: Vec<[f64; 2]>,
     /// Source of every weather row.
     pub weather_rows: Vec<Vec<RowStamp>>,
+    /// Weather volume at each part's recorded key states.
+    pub volume: VolumeSubmission,
     /// Three retained optical-depth paths, near to far.
     pub sun: [wgpu::Texture; 3],
     /// Source of every Sun-path row.
@@ -85,6 +103,36 @@ impl Mailbox {
                     })
                     .clone()
             });
+            let volume = &gpu.weather.volume;
+            let Some((shown, keys)) = volume.keys() else {
+                return;
+            };
+            let mut probes = Vec::new();
+            for keeper in 0..keys.len() {
+                let mut level = 0;
+                while let Some([nx, ny, nz]) = volume.part_extent(level, keeper) {
+                    for key in 0..2 {
+                        for z in [0, nz / 4, nz / 2, 3 * nz / 4, nz - 1] {
+                            for x in [0, nx / 4, nx / 2, 3 * nx / 4, nx - 1] {
+                                for y in 0..ny {
+                                    if let Some(voxel) = volume.voxel(level, keeper, key, [x, y, z])
+                                    {
+                                        probes.push((keeper, key, voxel));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    level += 1;
+                }
+            }
+            let volume = VolumeSubmission {
+                profiles: volume.profiles().clone(),
+                extent: volume.packed_extent(),
+                shown,
+                keys,
+                probes,
+            };
             self.observation.latest = Some(CloudSubmission {
                 device: gpu.device.clone(),
                 queue: gpu.queue.clone(),
@@ -93,6 +141,7 @@ impl Mailbox {
                 weather: gpu.weather.textures().clone(),
                 weather_origins: gpu.weather.origins().to_vec(),
                 weather_rows: gpu.weather.row_stamps().to_vec(),
+                volume,
                 sun: gpu.sun.products().clone(),
                 sun_rows: gpu.sun.row_stamps().clone(),
                 ground: gpu.sun.ground().clone(),

@@ -25,6 +25,8 @@ const STEP: Duration = Duration::from_millis(100);
 fn config() -> ShadeConfig {
     let mut config = placed_fixture::weather_config();
     config.model.erosion = 0.08;
+    config.model.puff_erosion = 0.08;
+    config.volume.voxels = vec![10.0, 20.0];
     config.types[0].deck = 1.0;
     config.types[0].base = 100.0;
     config.types[0].depth = [130.0, 160.0];
@@ -118,9 +120,7 @@ pub(super) fn check_broken_bank() {
     let mut config = config();
     config.seed = 39;
     config.model.pitch = 4600.0;
-    config.model.turret_pitch = 1300.0;
-    config.model.turret_least = 0.22;
-    config.model.turret_fade = 0.12;
+    config.model.puff_fade = 300.0;
     config.model.erosion = 0.61;
     config.types = vec![
         Type {

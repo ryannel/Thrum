@@ -20,6 +20,17 @@ pub(crate) fn bank_noise(origin: [f64; 2], deck: f64) -> [f32; 4] {
     ]
 }
 
+#[expect(clippy::cast_possible_truncation, reason = "wrapped noise phases")]
+pub(crate) fn puff_noise(origin: [f64; 2]) -> [f32; 4] {
+    let phase = |axis: f64, scale: f64| (axis * scale / SHAPE_PERIOD).rem_euclid(1.0) as f32;
+    [
+        phase(origin[0], 1.45),
+        phase(origin[1], 1.45),
+        phase(origin[0], 1.45 * 4.3),
+        phase(origin[1], 1.45 * 4.3),
+    ]
+}
+
 #[derive(Clone)]
 pub(crate) struct Noise {
     texture: wgpu::Texture,
