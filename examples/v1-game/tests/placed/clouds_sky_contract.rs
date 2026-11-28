@@ -322,44 +322,54 @@ fn reactive_frame(
     frame
 }
 
+#[cfg(target_os = "macos")]
+fn reactive_fixture(
+    gpu: &Opened,
+    wind: [f64; 2],
+) -> (Host, wgpu::Texture, wgpu::TextureView, Parameters) {
+    let drawable = output_texture(&gpu.device, REACTIVE_EXTENT);
+    let view = drawable.create_view(&wgpu::TextureViewDescriptor::default());
+    let weather = Parameters {
+        wind,
+        time_scale: 60.0,
+        ..WeatherPreset::Fair.parameters()
+    };
+    let mut host = prepare(
+        gpu,
+        GameSetup {
+            clouds: CloudSelection::Ground(GroundWeather::Clear),
+            cloud_weather: weather,
+            reconstruction: v1_game::GameReconstruction::Taau,
+            display_overlay: thrum_render::synthetic::DisplayOverlay::TemporalInputs,
+            ..GameSetup::default()
+        },
+        REACTIVE_EXTENT,
+        &drawable,
+    );
+    host.set_scene_camera(
+        SceneCamera::perspective([0.0, 40.0, 0.0], [0.0, 1600.0, -3000.0], 0.9, 0.1, 4000.0)
+            .expect("cloud edges in sky"),
+    )
+    .expect("camera");
+    (host, drawable, view, weather)
+}
+
+#[cfg(target_os = "macos")]
+fn partial(frame: &ReactiveFrame, pixel: (u32, u32)) -> bool {
+    frame.sky(pixel) && (0.25..0.75).contains(&frame.transmittance(pixel))
+}
+
 #[test]
 #[cfg(target_os = "macos")]
-fn reactive_mask_distinguishes_held_reset_changing_and_drifting_clouds() {
+fn reactive_mask_distinguishes_held_reset_and_changing_clouds() {
     let Some(gpu) = open("Ground sky reactive coverage at the reconstructor") else {
         return;
     };
-    let drawable = output_texture(&gpu.device, REACTIVE_EXTENT);
-    let view = drawable.create_view(&wgpu::TextureViewDescriptor::default());
+    let (mut held, _drawable, view, held_parameters) = reactive_fixture(&gpu, [0.0; 2]);
     let output = SurfaceOutput {
         view: &view,
         extent: REACTIVE_EXTENT,
     };
-    let held_parameters = Parameters {
-        wind: [0.0; 2],
-        time_scale: 60.0,
-        ..WeatherPreset::Fair.parameters()
-    };
-    let prepare = |weather| {
-        let mut host = prepare(
-            &gpu,
-            GameSetup {
-                clouds: CloudSelection::Ground(GroundWeather::Clear),
-                cloud_weather: weather,
-                reconstruction: v1_game::GameReconstruction::Taau,
-                display_overlay: thrum_render::synthetic::DisplayOverlay::TemporalInputs,
-                ..GameSetup::default()
-            },
-            REACTIVE_EXTENT,
-            &drawable,
-        );
-        host.set_scene_camera(
-            SceneCamera::perspective([0.0, 40.0, 0.0], [0.0, 1600.0, -3000.0], 0.9, 0.1, 4000.0)
-                .expect("cloud edges in sky"),
-        )
-        .expect("camera");
-        host
-    };
-    let mut held = prepare(held_parameters);
     let opaque_frames =
         [0, 17, 34, 51, 68].map(|time| reactive_frame(&gpu, &mut held, &output, time));
     let opaque = ReactiveFrame::pixels()
@@ -383,8 +393,6 @@ fn reactive_mask_distinguishes_held_reset_changing_and_drifting_clouds() {
         .expect("reset only the layer");
     let reset = reactive_frame(&gpu, &mut held, &output, 85);
     assert!(!reset.history);
-    let partial =
-        |frame: &ReactiveFrame, p| frame.sky(p) && (0.25..0.75).contains(&frame.transmittance(p));
     let pixel = ReactiveFrame::pixels()
         .find(|&p| partial(&reset, p))
         .expect("partial cloud after layer reset");
@@ -427,11 +435,19 @@ fn reactive_mask_distinguishes_held_reset_changing_and_drifting_clouds() {
         changed,
         "a partial stationary cloud must write opacity times the transmittance change"
     );
+}
 
-    let mut wind = prepare(Parameters {
-        wind: [40.0, 0.0],
-        ..held_parameters
-    });
+#[test]
+#[cfg(target_os = "macos")]
+fn reactive_mask_tracks_the_drifting_cloud_history() {
+    let Some(gpu) = open("Ground sky reactive coverage with moving weather") else {
+        return;
+    };
+    let (mut wind, _drawable, view, _) = reactive_fixture(&gpu, [40.0, 0.0]);
+    let output = SurfaceOutput {
+        view: &view,
+        extent: REACTIVE_EXTENT,
+    };
     let mut prior = reactive_frame(&gpu, &mut wind, &output, 0);
     let mut followed_wind = false;
     for time in (17..=170).step_by(17) {
