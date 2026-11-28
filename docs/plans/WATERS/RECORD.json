@@ -3729,21 +3729,21 @@
       }
     },
     "WP26": {
-      "definitions": "5f949974b0911e53ed60c2af52b009153cbdc024f9c29905ddbc485204fae530",
+      "definitions": "05bd24de8c30429dc91fa40611f3593d3333eb5985efa44614fb81979e81876a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP26 is Blocked after three Metal looks failed WP26.7 on the same cue (joined caustic net on the sunlit hull and ",
-        "at": "2026-11-28T18:13:34Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-11-28T18:22:14Z"
       }
     },
     "WP27": {
-      "definitions": "0d762677f7cf0cbc140934b93d77848a19af56be4f7abd495f6f82cd57d6d92a",
+      "definitions": "c3621651cad69d73c465d4586ffd2b5645bf978e4198dfb12f64b97dded57a78",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP26 is Blocked after three Metal looks failed WP26.7 on the same cue (joined caustic net on the sunlit hull and ",
-        "at": "2026-11-28T18:13:34Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-11-28T18:22:14Z"
       },
       "ends_stretch": true
     }
@@ -4004,11 +4004,15 @@
     {
       "task": "WATERS WP26 is Blocked after three Metal looks failed WP26.7 on the same cue (joined caustic net on the sunlit hull and sunk float, separate shallow sunbeams, darker water beside the keel). Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md and its linked study and looks first.\n\nThe lead's decision, within the approved scope: three failed experiments on one cue is the point to stop iterating on looks. Settle the next approach once, from evidence and current state-of-the-art real-time practice (shipped high-end games and recent papers or talks on caustics on arbitrary receivers and underwater shafts), not from tuning the existing field again. First plan the cheap diagnostic the handoff proposes (the hull and float's own sampled points at two finer resolutions, same camera, time and Sun) so the choice rests on whether the fault is resolution or topology. Then write one approach into the design with a bounded number of attempts.\n\nIf no approach can be justified within the design's six bounds and the 67%/120 Hz cost bar (the look-3 shaft pass already cost about twice WP16's), trim the receiver caustic net out of WP26 into a later spike work package, and close WP26 on what the evidence supports, with its items stated so a reviewer can judge them. The bar is plausible shipped-game look at speed; references diagnose, they don't gate. Keep one authority for each rule and change nothing outside WATERS's plan and design. The builder's uncommitted module-log entry for the three looks is in .claude/worktrees/waters/docs/plans/WATERS/LOG.md; carry its substance into the plan's log if you need it.",
       "at": "2026-11-28T18:13:34Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-28T18:22:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T18:13:34Z"
+    "at": "2026-11-28T18:22:14Z"
   },
   "design_history": [
     {
