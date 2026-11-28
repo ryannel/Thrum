@@ -1270,19 +1270,19 @@ So the takes that decide are made in one sitting with the other builders paused,
   frame slots occupied, no drawable acquired, or a present call that came late or shared its interval. A take
   that misses only because the display link sent a callback late or not at all is the host's. It is kept,
   listed and made again.
-- **The step chosen is the largest that holds, and every larger step is ruled out.** While steps are tried,
-  the launch setting forces the step and the record says so. One take that misses an interval for a cause in
-  the frame, on either route, rules its step out, by the definition above. For every step larger than the one
+- **The step chosen is the largest that holds, and every larger step is ruled out.** Selection takes use the
+  WP4 handoff candidate with WP17's frame-rate change. The launch setting forces the step and the record says
+  so. One frame-side miss on either route rules out that step. For every step larger than the one
   chosen, the sitting's record holds such a take: 100%, 85% and 75% when 67% is chosen, and none when 100% is.
   A miss at one larger step says nothing of the others, because the governor chooses its own render scale and
   tier at each output scale, and the planner's fit, made at the governor's floor, puts those runs in no order.
   A larger step whose takes miss only for the host is tried again until it holds or misses for the frame.
-- **The closing takes.** With the registry's value set to the chosen step and no launch setting at all, two
-  takes on each route serve every interval. These four are what D17.2 judges, and they are made in the sitting
-  on the build that merges.
-- **Every take of the sitting is kept** and listed with its route, its step, whether a setting forced it, the
-  host's load, the governor's trace and each missed interval's cause, so two that hold are not two chosen from
-  many without that being seen.
+- **The closing takes.** Set the registry to the chosen step and rebuild if its value changed. On that release,
+  with no launch setting, two takes on each route serve every interval. These four takes must match the source
+  revision and executable hash of the release containing the promoted value that merges.
+- **Every take of the sitting is kept** with the source revision and executable hash it actually ran, its
+  route, its step, whether a setting forced the scale or rate, the host's load, the governor's trace and each
+  missed interval's cause.
 - **67% is the minimum eligible output scale.** If all eligible steps miss for a frame-side cause, keep WP17
   open. Return both routes' receipts and the residual frame cost to the lead for further optimization.
 
@@ -1318,11 +1318,11 @@ each pass's GPU time, the timed span against 8.33 ms, the governor's render scal
 load. It sets no budget. A timing is taken while other builders work
 ([the settings](../../../ORCHESTRATE.md#targets)), and from the sitting until WP17 is Ready for Review they
 are paused, so the record is made before the sitting, from witness takes on the integrated WP4 candidate
-with WP17's rate change. For each step the sitting may
-promote, 67% to 100%, the builder keeps one take on each route made while builders worked, with its pass
-table. D17.5's record is the kept pair at the step the sitting then promotes. Its check reads those takes and
-makes none, so it gives the same answer whenever it runs, the sitting included. The launch setting forced the
-step in those takes, since the registry still held 100%, and the record says so.
+with WP17's rate change. Record that pre-sitting release's source revision and executable SHA-256 when it is
+built. For each eligible step (100%, 85%, 75% and 67%), force the step and retain one take per route with its
+build identity and pass table. D17.5's offline check reads the pair at the promoted step and compares each
+take's revision and hash with the pre-sitting build record. Substituting an older valley or exit witness
+fails the check even when its step and measurements are valid.
 
 **The V1 exit.** The exit is reached through its milestones, and this one is reached at WP17, so the exit rests
 on WP17 as it rests on WP11. `SHOWCASE` judges the exit's motion at the same bar, "smooth at the display's full

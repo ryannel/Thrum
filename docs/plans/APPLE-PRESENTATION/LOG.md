@@ -834,3 +834,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   [The runs](../../../.orchestrate/evidence/GATE-TIME/WP16-plan/README.md)
 
 - 2026-11-29 The owner confirmed the 67% floor after the second sitting. WP17's next sitting uses the integrated candidate from `V1-FRAME-COST:WP4`. [Failed sitting and handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
+
+- 2026-11-29 Design review, Must Fix 1. D17.2 and the sitting rules now identify every selection take by the
+  WP4 candidate it ran with WP17's rate change. All takes retain their actual revision and executable hash.
+  The four unforced closing takes must match the release that merges with the selected registry value.
+- 2026-11-29 Design review, Must Fix 2. D17.5 and the cost record now anchor both witnesses to the revision
+  and executable SHA-256 recorded when the pre-sitting release was built. The offline check must reject an
+  older witness on either route even when its scale and measurements qualify.
