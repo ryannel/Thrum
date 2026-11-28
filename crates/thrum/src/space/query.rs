@@ -479,15 +479,6 @@ impl<'t> Space2d<'t> {
         find_body(&self.view.motion.start, entity)
             .or_else(|| find_body(&self.view.motion.births, entity))
     }
-
-    /// Count layer grid builds since the space's current cell size was installed.
-    /// ```
-    /// use thrum::prelude::*;
-    /// fn grid_builds(space: Space2d) -> u64 { space.index_builds() }
-    /// ```
-    pub fn index_builds(&self) -> u64 {
-        self.view.current.builds
-    }
 }
 
 /// An entity's path between its tick start and its location at rule entry.

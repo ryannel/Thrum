@@ -46,6 +46,10 @@ It compiles only `thrum-core`; app packages, native activity/UI, devices and lif
 `THRUM_PYTHON` can select the Python executable. Build products use `target/`, or an explicitly
 owned `CARGO_TARGET_DIR`. `cargo clean` affects that build directory; inspect ownership before cleanup.
 
+From an engine checkout, run `python3 scripts/game_rules.py /path/to/game` to check an external game's
+portable rule sources. The command builds the rules in isolation and reports a conflicting root declaration
+or a profile violation at its source line.
+
 ## Change the smallest complete interaction
 
 Start from [the vision and scope document](docs/plans/VISION.md), your module in [the module list](docs/plans/ARCHITECTURE.md), the owning specification and affected contracts.
