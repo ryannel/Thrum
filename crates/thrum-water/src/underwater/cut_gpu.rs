@@ -208,12 +208,24 @@ impl Cut {
         let expanded = [lo.map(|v| v - horizontal), hi.map(|v| v + horizontal)];
         self.cells.extend(mesh.cells(expanded, anchor, hollows));
         let count = u32::try_from(self.cells.len()).expect("bounded lens cells");
-        queue.write_buffer(&self.buffers.output, 0, bytemuck::bytes_of(&0u32));
+        queue.write_buffer(&self.buffers.output, 0, bytemuck::bytes_of(&[0u32; 2]));
         if count > 0 {
+            // Leave room for rounding in the GPU's near-plane unprojection.
+            let lowest = plane.lowest as f32;
+            let wet_floor = if lowest.is_finite() {
+                lowest - (lowest.abs() * (32.0 * f32::EPSILON)).max(0.001)
+            } else {
+                f32::NEG_INFINITY
+            };
             queue.write_buffer(
                 &self.buffers.input,
                 0,
-                bytemuck::bytes_of(&[count, count.div_ceil(COVER).min(256) * COVER, 0, 0]),
+                bytemuck::bytes_of(&[
+                    count,
+                    count.div_ceil(COVER).min(256) * COVER,
+                    wet_floor.to_bits(),
+                    0,
+                ]),
             );
             queue.write_buffer(
                 &self.buffers.input,

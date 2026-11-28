@@ -1005,8 +1005,15 @@ fn surface_pipelines(
         } else {
             include_str!("caustics/no_shafts.wgsl").into()
         };
+        // A raster triangle's maximum is at a vertex. An analytic river
+        // refinement can raise the cut between vertices.
+        let ceiling = format!(
+            "const SHAFTS_USE_LENS_CEILING: bool = {};\n",
+            shafts && !has_rivers
+        );
         module(
             source
+                + &ceiling
                 + include_str!("underwater/cut_gpu.wgsl")
                 + sheet
                 + include_str!("underwater.wgsl")

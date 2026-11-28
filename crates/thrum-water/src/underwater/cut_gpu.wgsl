@@ -7,19 +7,21 @@ struct LensFace {
     river: vec4<f32>,
 }
 struct LensWork {
-    count: vec4<u32>,
+    count: vec2<u32>,
+    wet_floor: f32,
+    padding: u32,
     bounds: vec4<f32>,
     cells: array<vec4<u32>>,
 }
 struct LensWrite {
     count: atomic<u32>,
-    padding0: u32,
+    may_be_wet: atomic<u32>,
     padding: vec2<u32>,
     faces: array<LensFace>,
 }
 struct LensRead {
     count: u32,
-    padding0: u32,
+    may_be_wet: u32,
     padding: vec2<u32>,
     faces: array<LensFace>,
 }
@@ -49,6 +51,10 @@ fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {
     let hi = max(a.world.xz, max(b.world.xz, c.world.xz));
     let pad = max(max(abs(lo), abs(hi)), vec2(1.0)) * 0.000001;
     if any(hi + pad < lens_work.bounds.xy) || any(lo - pad > lens_work.bounds.zw) { return; }
+    if SHAFTS_USE_LENS_CEILING &&
+        max(a.world.y, max(b.world.y, c.world.y)) >= lens_work.wet_floor {
+        atomicOr(&lens_write.may_be_wet, 1u);
+    }
     let index = atomicAdd(&lens_write.count, 1u);
     if index < arrayLength(&lens_write.faces) {
         lens_write.faces[index] = lens_face(a, b, c);

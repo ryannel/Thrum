@@ -25,14 +25,23 @@ fn shaft_range(uv: vec2<f32>, camera: vec3<f32>, ray: vec3<f32>, level: f32) -> 
     return reach;
 }
 
+fn store_dry_shaft(pixel: vec2<u32>) {
+    textureStore(shaft_output, vec2<i32>(pixel), vec4(0.0, 0.0, 0.0, -1.0));
+}
+
 @compute @workgroup_size(8, 8)
 fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
     let extent = shaft_extent(textureDimensions(shaft_output));
     if any(slot.xy >= extent) { return; }
+    if SHAFTS_USE_LENS_CEILING && lens_faces.may_be_wet == 0u &&
+        lens_faces.count <= arrayLength(&lens_faces.faces) {
+        store_dry_shaft(slot.xy);
+        return;
+    }
     let uv = (vec2<f32>(slot.xy) + 0.5) / vec2<f32>(extent);
     let eye = read_lens(uv);
     if eye.signed_depth <= 0.0 {
-        textureStore(shaft_output, vec2<i32>(slot.xy), vec4(0.0, 0.0, 0.0, -1.0));
+        store_dry_shaft(slot.xy);
         return;
     }
     let camera = view.camera_xyz_time.xyz;
