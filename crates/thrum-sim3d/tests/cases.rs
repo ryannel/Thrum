@@ -485,6 +485,12 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
         });
     }
     oblique_ray_endpoints(&mut cases, turned_axis);
+    grazing_sphere_rays(&mut cases);
+    axial_ray_endpoints(&mut cases);
+    cases
+}
+
+fn grazing_sphere_rays(cases: &mut Vec<RayCase>) {
     let grazing_start = v(-6, 4, 0);
     let grazing_motion = -grazing_start * n(2);
     let center = v(2, 3, 6);
@@ -511,8 +517,6 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
             expected,
         });
     }
-    axial_ray_endpoints(&mut cases);
-    cases
 }
 
 fn rounded_triangle_rays(frame: Frame, cases: &mut Vec<RayCase>) {
