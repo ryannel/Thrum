@@ -305,6 +305,10 @@ fn failed_layer_rebuild_does_not_leak_positions_into_a_retry() -> Result {
     #[derive(Resource, Default)]
     struct Move(Option<(Entity, Entity)>);
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are lent by value"
+    )]
     fn edit(mut edits: Entities<'_>, request: Res<'_, Move>) {
         if let Some((actor, prop)) = request.0 {
             edits.insert(actor, Transform2d::at(6, 0));

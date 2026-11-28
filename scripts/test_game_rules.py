@@ -190,6 +190,17 @@ fn length() -> Seconds { seconds(1) }
                              + sketch.replace("rules::score", "(rules::score, outside)"))
         self.step()
 
+    def test_inline_rules_in_a_binary_target(self):
+        self.root.unlink()
+        self.rules.unlink()
+        main = self.source / "main.rs"
+        source = 'mod rules { ' + SCORE + '}\n' + BODY + '\nfn main() {}\n'
+        main.write_text(source.replace(DECLARATION, ""))
+        self.check_source("rules::score", ".add(rules_module!(crate::rules))")
+        main.write_text(source)
+        self.check_source()
+        self.step()
+
     def source_free_inline(self, checked):
         declared = DECLARATION if checked else ""
         self.root.write_text(

@@ -61,6 +61,10 @@ fn expiry_respawn_lands_before_the_next_expiry_rule() -> Result {
         players.respawn(Player::FIRST);
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are lent by value"
+    )]
     fn observe(
         players: Players<'_>,
         events: Events<'_, CharacterSpawned>,
@@ -104,6 +108,6 @@ fn expiry_respawn_lands_before_the_next_expiry_rule() -> Result {
     assert_eq!(game.character(Player::FIRST)?, replacement);
     assert_eq!(game.events::<CharacterSpawned>().len(), 1);
     game.step()?;
-    assert!(game.events::<CharacterSpawned>().is_empty());
+    assert_eq!(game.events::<CharacterSpawned>(), []);
     Ok(())
 }

@@ -122,38 +122,65 @@ def target(package):
     raise ValueError("a game needs a library or binary Cargo target")
 
 
-def declared_rules_path(package, workspace):
-    """Read the declaration on the Game returned by the normal library target."""
-    kind, name, root = target(package)
-    if kind != "lib":
-        raise ValueError(f"{root}: expose pub fn game() -> Game in a library target so the rules check can call it.")
-    directory = Path(package["manifest_path"]).parent
+def build_artifacts(directory, selection):
     try:
         messages = sdk_surface.cargo(
-            ["rustc", "--locked", "--offline", "--lib", "--crate-type", "rlib",
-             "--message-format=json-render-diagnostics"], directory)
+            ["rustc", "--locked", "--offline", "--message-format=json", *selection], directory)
     except subprocess.CalledProcessError as error:
         messages = [json.loads(line) for line in error.stdout.splitlines()]
         diagnostics = "".join(message["message"]["rendered"] or "" for message in messages
                               if message["reason"] == "compiler-message")
         raise ValueError(diagnostics or str(error)) from error
-    artifacts = [json.loads(line) for line in messages.splitlines()]
-    library, = (
-        Path(filename)
-        for artifact in artifacts
-        if artifact["reason"] == "compiler-artifact" and artifact["package_id"] == package["id"]
-        and artifact["target"]["name"] == name
-        for filename in artifact["filenames"] if filename.endswith(".rlib")
-    )
-    probe = workspace / ("rules-entry.exe" if os.name == "nt" else "rules-entry")
-    link_paths = {f"dependency={library.parent / 'deps'}", f"dependency={library.parent}"}
+    return [json.loads(line) for line in messages.splitlines()]
+
+
+def rlib(artifact):
+    return next((Path(filename) for filename in artifact["filenames"] if filename.endswith(".rlib")), None)
+
+
+def binary_as_library(package, target_artifact, libraries, deps, link_args, workspace):
+    """Expose game() from a one-file binary without running main or enabling cfg(test)."""
+    selected = target_artifact["target"]
+    name = selected["name"].replace("-", "_")
+    path = workspace / f"lib{name}.rlib"
+    command = [os.environ.get("RUSTC", "rustc"), "--crate-type=rlib", "--crate-name", name,
+               "--edition", selected["edition"], "-o", str(path), *link_args]
+    for dep in deps:
+        if dep["pkg"] in libraries and any(kind["kind"] is None for kind in dep["dep_kinds"]):
+            command.extend(["--extern", f'{dep["name"]}={libraries[dep["pkg"]]}'])
+    for feature in target_artifact["features"]:
+        command.extend(["--cfg", f"feature={json.dumps(feature)}"])
+    directory = Path(package["manifest_path"]).parent
+    build_env = dict(os.environ, CARGO_MANIFEST_DIR=str(directory), CARGO_CRATE_NAME=name,
+                     CARGO_BIN_NAME=selected["name"], CARGO_PKG_NAME=package["name"],
+                     CARGO_PKG_VERSION=package["version"])
+    subprocess.run([*command, selected["src_path"]], cwd=directory, env=build_env, check=True)
+    return path
+
+
+def declared_rules_path(package, deps, workspace):
+    """Read the declaration on the Game returned by the normal game target."""
+    kind, name, _ = target(package)
+    directory = Path(package["manifest_path"]).parent
+    selection = ["--lib", "--crate-type", "rlib"] if kind == "lib" else ["--bin", name]
+    artifacts = build_artifacts(directory, selection)
+    targets = [artifact for artifact in artifacts if artifact["reason"] == "compiler-artifact"]
+    entry, = (artifact for artifact in targets
+              if artifact["package_id"] == package["id"] and artifact["target"]["name"] == name
+              and (kind in artifact["target"]["kind"]
+                   or (kind == "lib" and "rlib" in artifact["target"]["kind"])))
+    libraries = {artifact["package_id"]: path for artifact in targets if (path := rlib(artifact))}
+    link_paths = {f"dependency={path.parent}" for path in libraries.values()}
+    if entry_library := rlib(entry):
+        link_paths.add(f"dependency={entry_library.parent / 'deps'}")
     for artifact in artifacts:
         if artifact["reason"] == "build-script-executed":
             link_paths.update(artifact["linked_paths"])
+    link_args = [option for path in sorted(link_paths) for option in ("-L", path)]
+    library = entry_library or binary_as_library(package, entry, libraries, deps, link_args, workspace)
+    probe = workspace / ("rules-entry.exe" if os.name == "nt" else "rules-entry")
     command = [os.environ.get("RUSTC", "rustc"), "--edition=2024",
-               "--extern", f"checked_game={library}", "-o", str(probe)]
-    for path in sorted(link_paths):
-        command.extend(["-L", path])
+               "--extern", f"checked_game={library}", "-o", str(probe), *link_args]
     subprocess.run(
         [*command, "-"], cwd=directory, check=True, text=True,
         input='''fn main() {
@@ -286,7 +313,7 @@ def checked_rules(directory, workspace):
     if dependency is None and root_module(source) is not None:
         # Report reserved root names even if game() delegates to that item.
         Rules(package, source_path, {}).check_root_name()
-    declared = declared_rules_path(package, workspace)
+    declared = declared_rules_path(package, deps, workspace)
     if not declared:
         if dependency:
             functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))
