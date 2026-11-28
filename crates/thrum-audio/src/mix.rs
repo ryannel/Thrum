@@ -293,6 +293,8 @@ impl Mix {
     fn change_state(&mut self, change: StateChange) {
         match change {
             StateChange::Emitter(index, new, range_exit) => {
+                // Before the first resumed frame, a displaced emitter never sounded
+                // in this epoch. The output ramp already covers the new occupant.
                 self.emitter(index, new, range_exit, self.resume.value == 0.0);
             }
             StateChange::Listener(listener) => {

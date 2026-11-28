@@ -56,6 +56,9 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
         output.stand_in_route(false);
         assert_eq!(output.service(), Err(OutputError::Unavailable));
         assert_eq!(output.state(), (OutputState::WithoutDevice, 1));
+        let mut silent = [1.0; 2];
+        output.stand_in_pull(&mut silent);
+        exact(silent, [0.0; 2]);
     }
     let lost = handle.record();
     assert_eq!((lost.epoch, lost.frames, lost.pulling), (1, 256, false));
@@ -98,5 +101,15 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
     assert_eq!(recovered.current_track, Some(new_track));
     assert_eq!(recovered.voices, 1);
     assert_eq!(recovered.epoch, 1);
+
+    // The replacement has a live music stream as well as the restored emitter.
+    handle.set_volumes(Volumes::default());
+    handle.update();
+    let mut both = [[0.0; 2]; 256];
+    output.stand_in_pull(both.as_flattened_mut());
+    assert!(
+        both.iter()
+            .any(|frame| frame[0].to_bits() != pcm(4096).to_bits())
+    );
     assert_eq!(outcomes(&mut handle), []);
 }
