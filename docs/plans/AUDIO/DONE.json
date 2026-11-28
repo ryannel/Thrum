@@ -176,7 +176,7 @@
     {
       "id": "WP2",
       "name": "A .wav or .ogg is cooked into a sound or a music track, and music plays from its compressed form, loops from its loop point and cross-fades",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A cook as strict as the engine's other product kinds: a bad source is named and refused, and a bad product never reaches a frame. Music as a shipped game plays it: it starts at once, loops without a seam and changes without a hole. The decoder is held to the codec's specification, bit for bit against its reference. No reference game is named, because no item here is judged by ear or by eye: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
