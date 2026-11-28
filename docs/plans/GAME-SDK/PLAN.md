@@ -56,7 +56,7 @@ Every package under `examples/crowd-sdk` names `thrum` and no other engine crate
 [WP8's guard](DESIGN.md#1-a-game-one-crate-one-package-one-value) will cover it. For WP2.10 you write
 `scripts/test_game_rules.py`, on scratch games outside the checkout as `scripts/test_game_gate.py` makes one.
 
-WP12 uses the contact tolerance measured in WP2.12. Publish it with the [2D contact rules](DESIGN.md#7-space-and-the-level).
+WP12 uses the same [2D contact tolerance](DESIGN.md#7-space-and-the-level) that WP2.12 checks at the start and at the reported hit.
 
 ## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window
 

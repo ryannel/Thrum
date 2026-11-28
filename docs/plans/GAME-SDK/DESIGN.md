@@ -407,7 +407,10 @@ Each invariant here is a mechanism a builder builds as written
 - **A checked game declares its rules module at the game entry point**, where it constructs the `Game`.
   Add `.add(rules_module!(crate::rules))` to the `Game::new(..)` chain. The macro resolves the Rust path
   at compile time, and the game carries the module's identity into startup. For a separate rules package,
-  use its crate path, for example `.add(rules_module!(swarm_rules))`. The rules check can pass only after
+  use its crate path as seen by the game. At build time the declaration follows that direct dependency
+  in Cargo's resolved graph to its package and carries the library target's Rust crate name into the
+  program. Startup compares that defining crate name with the crate segment of each registered function's
+  defining path. The declaration retains the game's spelling for diagnostics. The rules check can pass only after
   checking the sources of the declared module against the profile. If a marked dependency and the
   declaration select different sources, the checker must check the declared sources or report the disagreement
   before recording a pass.
@@ -502,8 +505,9 @@ Each invariant here is a mechanism a builder builds as written
   `Game::multiplayer` and `play_recording` refuse it in a test. The error names the functions that change
   the world and shows the declaration to add to the `Game::new(..)` chain. For rules in the game's local
   module, it shows `.add(rules_module!(crate::rules))`. For rules in a marked dependency, it uses that
-  dependency's Rust crate path as the game sees it. For example, a game registering `arena_rules::score`
-  gets `.add(rules_module!(arena_rules))`. In either layout, adding the displayed line is the whole repair
+  dependency's Rust crate path as the game sees it. For example, a game that names the `arena-rules`
+  dependency `combat` and registers `combat::score` gets `.add(rules_module!(combat))`. Startup recognizes
+  the function's defining path `arena_rules::score`. In either layout, adding the displayed line is the whole repair
   when the rules are already in place. For rules at the top level of the game, the error also shows how
   to move them into `mod rules { .. }` and gives the local declaration.
 - A game that outgrows one package may move the module to a package of its own, whose manifest says
@@ -1235,13 +1239,13 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   4.00000048 apart when squared, either side of the 4 that contact asks for. So wherever this design says a
   mover's shape *touches* a thing, or *touches it and does not overlap it*, it means this: **the gap between
   the two shapes, or the depth of one inside the other, is no more than the contact tolerance.**
-  - **The tolerance is one stated value of the rule set**, the same on every machine and in the reference,
-    and small beside anything a game measures. In 2D it is a fixed fraction, a power of two, of the largest
-    coordinate or size of the two shapes, and of one unit where those are smaller, so it grows with the
-    numbers as their rounding does. WP2's builder measures what its proof's cases leave and sets the
-    fraction no smaller than that and no larger than 2⁻¹⁶. The sweep and move tests this module adds to
-    `thrum-sim2d` hold it as that crate's public constant, so the SDK and the crate under it mean one
-    thing by a contact. In 3D it is
+  - **In 2D the tolerance is evaluated where the separation is measured.** Multiply
+    `thrum-sim2d`'s public factor 2⁻²⁰ by the largest of one unit, either shape's size (radius for a
+    circle) and the absolute world coordinates of both shapes at those positions. Classify initial
+    touching and penetration at the two starting positions. For a hit along the path, use the reported
+    `mover_position` and the struck shape's position at the reported `fraction`, interpolated in the
+    profile's numbers if it moved. A rule checking separation after applying `normal * depth` uses the
+    corrected position and the struck shape's position at that same fraction. In 3D the tolerance is
     [`SIM-3D`](../SIM-3D/DESIGN.md#2-shapes-and-the-pair-tests)'s contact tolerance, a public constant, which
     its own sweeps already keep: the place one reports is clear of what was struck and within the tolerance
     of it.
@@ -2228,7 +2232,9 @@ Tally<T>:     count(choice) -> u32;  leading() -> Option<T>, the choice opened f
 Space2d:      touching(entity), within(point, radius), in_rect(rect), nearest(point) -> Found;
               ray(from, to), sweep_circle(from, to, radius), motion_of(entity).sweep() -> Swept;
               motion_of(entity).delta() -> Vec2;  move_shape(from, &shape, step) -> Move2d;  at_tick_start() -> Space2d
-              Contact tolerance: 2⁻²⁰ of the largest starting coordinate magnitude, shape size or one unit.
+              Contact tolerance: 2⁻²⁰ × max(1 unit, both shape sizes, absolute world coordinates of both shapes).
+              Use starting positions for initial depth, mover_position and the struck shape at fraction for a later hit,
+              and the corrected mover position when checking separation after applying normal × depth. Circle size is radius.
               Coincident circles use positive y for the contact normal.
 Found:        .on(layers) .except(entity) .within(r), then first(), any(), count() or iterate: each Near
 Near:         entity,  position,  distance
@@ -4961,8 +4967,6 @@ keeps reading as what is true.
 - **How a followed move's path reaches the end of its tick** ([risk 19](#risks)): what a transform carries
   and where the legs and their times are kept. WP12's builder chooses, and says in the log what an entity
   pays whose path is one straight leg over the whole tick.
-- **The fraction that is the 2D contact tolerance.** WP2's builder measures it on WP2.12's cases and sets
-  it, a power of two no larger than 2⁻¹⁶, and the reference says it.
 - **Which fixed direction is the normal where no way out is the shallowest.** WP2's builder chooses, and the
   reference says it.
 - **How a terrain's height image is laid out, and how fine its cells are.** WP16's builder chooses, over what

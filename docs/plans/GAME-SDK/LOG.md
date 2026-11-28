@@ -887,3 +887,11 @@
   the time and allocation thresholds. A process sample shows the most rule-dispatch samples in
   projectile sweeps. [WP2 evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md),
   [cost investigation](../../../.orchestrate/evidence/GAME-SDK/WP2/WP2.8-investigation.md).
+
+- 2026-11-28 Design review, Must Fix 1. Section 1 resolves the game's Cargo dependency name to the
+  defining library target at build time and keeps the local name in diagnostics. WP2.10 now uses
+  `combat::score` from `arena-rules` and checks that adding the suggested `.add(rules_module!(combat))`
+  alone passes the rules check and starts the checked game.
+- 2026-11-28 Design review, Must Fix 2. Section 7 and R3 scale the existing 2⁻²⁰ factor at the two
+  positions where separation is read. WP2.12 checks initial contact at the starts and the radius-0.05
+  catch-up at the reported fraction, using both world positions there. WP12 inherits that rule for moves.
