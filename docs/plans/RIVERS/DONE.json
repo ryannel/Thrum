@@ -615,8 +615,8 @@
     {
       "id": "WP6",
       "name": "A waterfall pours over its lip in a smooth tongue, breaks into white strands as it gathers speed and plunges into its pool, which boils, foams and sends out rings",
-      "status": "ready_for_review",
-      "failed_reviews": 0,
+      "status": "in_progress",
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [],
@@ -629,10 +629,10 @@
           "ask": "Is the sheet's pass before the water's gather, so that the pool's surface reads it as it reads the land?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-side/falls-gpu.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -642,8 +642,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-side/frame-contract.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -654,28 +654,28 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.3.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.4",
           "statement": "At its lowest and middle gauges the fall reads as falling water. At the lip it is a smooth tongue that shows the rock behind it, at the lowest, the middle and the highest gauge; it whitens down its length and breaks into strands that stretch as they gather speed, with gaps where it is thin; at the lowest gauge it is a few strands and at the middle gauge a fuller fall of them. No pattern slides at one speed, nothing tiles or repeats, and it does not read as a card. Below the lip at the highest gauge the fall draws, and its look there is WP11's and decides nothing here.",
           "inspect": "`realtime` sequences of the fall from 2 m and 5 m in front, from beside it, from behind it and from 60 m and 200 m off, at the gauge's lowest and middle, at noon, with stills cropped at native size of the lip, the middle and the foot; and one `realtime` sequence from 2 m in front at the gauge's highest, at noon, with a still of the lip cropped at native size. 1. At the lip the water is a smooth tongue and the rock behind shows through it, at the lowest, the middle and the highest gauge. 2. Down its length the fall whitens and breaks into strands, with gaps where it is thin. 3. Followed through a sequence, a streak stretches and moves faster near the foot than near the lip, and no pattern slides at one speed. 4. At the lowest gauge the fall is a few strands; at the middle gauge it is fuller, and still strands with gaps. 5. Nothing tiles or repeats across the fall, and from no view does it read as a card. Points 2 to 5 are judged at the lowest and middle gauges. At the highest gauge only the lip is judged, by point 1: a curtain below it, or strands that end hard, is WP11's cue.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-side/fall-inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.5",
           "statement": "The pool answers the fall: a white boil at the foot, pale water spreading from it, foam drawn off downstream in streaks, and rings that cross the pool and die at its banks. The fall on screen shows in the pool's calmer water. The pool lies against the rock at the foot of the cliff, behind the falling water and to each side of it, with a waterline like any bank's, whether the fall runs or the lip is dry. At the middle gauge there is no hard line where the sheet meets the pool. How the falling water ends at the pool at the highest gauge is WP11's and decides nothing here.",
           "inspect": "`realtime` sequences of the plunge pool from its bank at 2 m, looking along the foot of the cliff, and from 15 m above, with the interaction windows on the pool, at the gauge's middle and highest; one as the gauge falls to a dry lip and the pool calms. 1. A white boil stands at the foot of the fall and pale water spreads from it. 2. Foam is drawn off downstream in streaks. 3. Rings leave the foot, cross the pool and die at its banks. 4. The fall on screen shows in the pool's calmer water. 5. The pool lies against the rock at the foot of the cliff, behind the falling water and to each side of it, with a waterline like any bank's. 6. As the gauge falls to a dry lip the pool calms and keeps that waterline. 7. At the middle gauge no hard line shows where the sheet meets the pool. At the highest gauge judge points 1 to 5 only: the ends of the falling water there, and any line they draw above or through the boil, are WP11.3's cue and do not decide this item.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-side/pool-inspection.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.6",
@@ -685,8 +685,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.6.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.7",
@@ -696,8 +696,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.7.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.8",
@@ -707,8 +707,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/fall-cost.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.10",
@@ -719,8 +719,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/advected-parcels/checks/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.11",
@@ -730,8 +730,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.11.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.12",
@@ -740,10 +740,10 @@
           "ask": "Does preparation decide a drowned fall for a sea, a basin and a reach alike by one comparison of the lip's bed with the highest level the map itself gives at the foot over the whole of the declared ranges, the stages and gauges between their ends included, and not by a rule written for one kind of receiver or by the levels at the ends of the ranges alone?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.12.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
         },
         {
           "id": "WP6.13",
@@ -752,8 +752,45 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-platform.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+        }
+      ],
+      "findings": [
+        {
+          "name": "Preparation accepts a drowned fall between two recorded foot positions",
+          "item": "WP6.12",
+          "repeat": false
+        },
+        {
+          "name": "Translucent parts of the sheet are absent from the water gather",
+          "item": "WP6.1",
+          "different": "The previous defect allocated carriage storage with falls disabled on a uniform river. That case is fixed. This defect affects the order of visible sheet draws with falls enabled.",
+          "repeat": false
+        },
+        {
+          "name": "The clear crest reads as a flat strip at the lowest running gauge",
+          "item": "WP6.4",
+          "repeat": false
+        },
+        {
+          "name": "Middle-gauge strands show hard-edged patches from the side",
+          "item": "WP6.4",
+          "different": "The previous isolated marks have joined into strands. Several connected strands now show abrupt, straight-edged shading patches within their lengths.",
+          "repeat": false
+        },
+        {
+          "name": "Downstream foam changes abruptly across a straight line in the plunge pool",
+          "item": "WP6.5",
+          "different": "The fall now reflects in calmer water. This finding is about foam streaks several metres downstream in the running pool.",
+          "repeat": false
+        },
+        {
+          "name": "The no-falls shader and storage promise includes the variable-current ladder",
+          "item": "WP6.1",
+          "different": "The uniform no-falls case from the previous review now matches its control. This is the separate case of a fall-free river whose current varies across a region.",
+          "planner": "WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.",
+          "repeat": false
         }
       ]
     },

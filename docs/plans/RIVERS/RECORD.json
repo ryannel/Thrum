@@ -1050,7 +1050,7 @@
         {
           "verdict": "fail",
           "commit": "7174664491797b83b94b8b00945ab7dfe091bec8",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review-1.md",
           "items": {
             "WP6.1": "fail",
             "WP6.2": "fail",
@@ -1113,6 +1113,79 @@
             "turns": 1
           },
           "at": "2026-11-28T06:27:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "27ee05f928a0607c445c82a1e9697919598e2a0a",
+          "review": ".orchestrate/evidence/RIVERS/WP6-review.md",
+          "items": {
+            "WP6.1": "fail",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "fail",
+            "WP6.5": "fail",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.10": "pass",
+            "WP6.11": "pass",
+            "WP6.12": "fail",
+            "WP6.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "Preparation accepts a drowned fall between two recorded foot positions",
+              "item": "WP6.12",
+              "repeat": false
+            },
+            {
+              "name": "Translucent parts of the sheet are absent from the water gather",
+              "item": "WP6.1",
+              "different": "The previous defect allocated carriage storage with falls disabled on a uniform river. That case is fixed. This defect affects the order of visible sheet draws with falls enabled.",
+              "repeat": false
+            },
+            {
+              "name": "The clear crest reads as a flat strip at the lowest running gauge",
+              "item": "WP6.4",
+              "repeat": false
+            },
+            {
+              "name": "Middle-gauge strands show hard-edged patches from the side",
+              "item": "WP6.4",
+              "different": "The previous isolated marks have joined into strands. Several connected strands now show abrupt, straight-edged shading patches within their lengths.",
+              "repeat": false
+            },
+            {
+              "name": "Downstream foam changes abruptly across a straight line in the plunge pool",
+              "item": "WP6.5",
+              "different": "The fall now reflects in calmer water. This finding is about foam streaks several metres downstream in the running pool.",
+              "repeat": false
+            },
+            {
+              "name": "The no-falls shader and storage promise includes the variable-current ladder",
+              "item": "WP6.1",
+              "different": "The uniform no-falls case from the previous review now matches its control. This is the separate case of a fall-free river whose current varies across a region.",
+              "planner": "WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails four of its twelve items. Map preparation accepts a fall that drowns halfway between two valid gauge samples, and the water gather misses the translucent parts of the sheet. The lowest running crest still looks flat, the middle-gauge strands have visible hard-edged patches, and downstream foam changes abruptly across the high-gauge pool.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 304220,
+            "cached": 11384064,
+            "output": 30004,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:36:23Z"
         }
       ],
       "authorised": {
