@@ -24,14 +24,16 @@ def run(*cmd, env=None, capture=False):
     return result.stdout.strip() if capture else None
 
 
-def read_rust_artifacts(target):
-    args = ["cargo", "build", "--offline", "--locked", "--release", "--lib",
+def read_rust_artifacts(target, cargo, rustc):
+    args = [cargo, "build", "--offline", "--locked", "--release", "--lib",
             "-p", "thrum-audio", "--target", target, "--message-format=json-render-diagnostics"]
     env = os.environ | {
         "CARGO_TARGET_DIR": str(SCRATCH / "cargo"),
+        "RUSTC": str(rustc),
         "RUSTC_WRAPPER": "",
+        "RUSTC_WORKSPACE_WRAPPER": "",
     }
-    output = run("rustup", "run", "stable", *args, capture=True, env=env)
+    output = run(*args, capture=True, env=env)
     names = {"thrum_audio", "thrum_audio_format", "objc2_core_audio"}
     artifacts = {}
     deps = set()
@@ -51,8 +53,12 @@ def read_rust_artifacts(target):
 
 
 def compile_probe(target, destination, crate_type):
-    args = read_rust_artifacts(target)
-    run("rustup", "run", "stable", "rustc", SOURCES / "probe.rs", "--edition=2024",
+    # Cargo otherwise resolves rustc from PATH, which can select Homebrew's
+    # compiler even when rustup selected Cargo from the stable toolchain.
+    rustc = Path(run("rustup", "which", "--toolchain", "stable", "rustc", capture=True))
+    cargo = rustc.with_name("cargo")
+    args = read_rust_artifacts(target, cargo, rustc)
+    run(rustc, SOURCES / "probe.rs", "--edition=2024",
         "--target", target, "--crate-type", crate_type, "-C", "opt-level=3", *args,
         "-o", destination, env=os.environ | {"THRUM_ROOT": str(ROOT)})
 
