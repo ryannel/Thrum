@@ -606,7 +606,7 @@
         {
           "verdict": "fail",
           "commit": "7b36f67fb9ecacd04e73c613a7b265e8031562dc",
-          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review-3.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "pass",
@@ -650,6 +650,35 @@
             "turns": 1
           },
           "at": "2026-11-28T15:35:44Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "4dfde7ad82e8621cc14c057c83dd9f2239fe1660",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "items": {
+            "WP11.1": "pass",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.5": "pass"
+          },
+          "summary": "All five WP11 items pass. A headless game on the M3 Max retained a 3D prefab's authored rotation and scale, attached a separate entity to its named socket, and reproduced the same world digest after detaching it, retiring the owner, rewinding and replaying. All three Must Fix cases from the latest review are resolved on this checkout.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 142704,
+            "cached": 3793408,
+            "output": 11602,
+            "turns": 1
+          },
+          "at": "2026-11-28T16:54:45Z"
         }
       ],
       "authorised": {
@@ -688,6 +717,13 @@
           "output": 48636,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "4dfde7ad82e8621cc14c057c83dd9f2239fe1660",
+        "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+        "checked": "7bef9b578e5be7997dcd396089c66b94ac527ca9",
+        "at": "2026-11-28T16:54:45Z"
       }
     }
   },

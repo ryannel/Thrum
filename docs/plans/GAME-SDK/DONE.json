@@ -111,7 +111,7 @@
     {
       "id": "WP11",
       "name": "A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Reuse as plain as Unity's prefab variants and Godot's scenes, in Rust with no editor: a variant is a base and a difference, and a child is one line. The reference for how game code reads is the design's worked examples E and G, which the owner approves.",
       "items": [
         {
@@ -126,7 +126,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP11/round4-items.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
         {
@@ -166,7 +166,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP11/round4.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md"
         },
         {
@@ -186,26 +186,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Point placement resets the prefab's authored turn and scale",
-          "item": "WP11.1",
-          "different": "The lost fields come from the definition before a point is set. The previous runtime finding discarded overrides applied after placement.",
-          "repeat": false
-        },
-        {
-          "name": "A required component supplied after placement is rejected",
-          "item": "WP11.1",
-          "repeat": true
-        },
-        {
-          "name": "Family reads copy every live slot into rule scratch",
-          "item": "WP11.4",
-          "different": "This copies entity IDs and slots during parameter preparation, including on empty-component roots. The previous findings concerned snapshots on transform writes and comparisons in ordinary query iteration.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP2",
