@@ -880,7 +880,7 @@
     {
       "id": "WP17",
       "name": "A busy Mac can verify a merge when fast tests time out on their first attempt",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A quiet merge enforces ten seconds per test. Under overlapping CPU and Metal work, the whole-workspace merge check can recover timeouts and finish within its configured deadline.",
       "items": [
         {
@@ -889,8 +889,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)' && python3 scripts/shape_rules.py check --rule limit-exempt",
           "ask": "Trace the configured launcher and fallback into the package, whole-workspace and draw-probe paths. In the four fixture runs, do the actual dispatched profile and the production runner's stop determine which scripted result reaches the production verdict? Verify one dispatch per case, B's stop time or completion and the merge verdict in each row. For each extension, check the other worker's run identity and observation time in B's first ten seconds. Check that the runner's own workers, an unavailable observation and overlap confined to A cannot extend B. Do the help and test tiers describe the two limits?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP17/record.md#mac-merge-timeout-policy",
           "verdict": "",
           "review": ""
         },
@@ -899,8 +899,8 @@
           "statement": "On WP17's xtask candidate under overlapping Metal and CPU load, one configured merge check selects the whole workspace, spends at least 227 seconds executing its serial retries and exits zero within 1,800 seconds end to end. The five incident cases pass under comparable load, with at least one real timeout recovered above ten and within thirty seconds. A same-candidate focused replay may supply a case or that recovery. On a matching quiet warm selection the clean first pass preserves coverage and concurrency without another invocation or wait. Record: the timed merge, any focused replay and the quiet before/after timings.",
           "ask": "From the candidate, merge base and selection output, verify that the timed configured command ran WP17's whole-workspace selection. In that invocation, sum the reported serial case durations, check the retry count and concurrent CPU and Metal work through the queue, and compare launcher-to-exit wall time and status with the deadline. Trace the five named passes and the over-ten-second recovery to the timed command or a same-candidate production replay under comparable load, including both attempts and the other worker's identity and observation time during the recovered retry's first ten seconds. Do the quiet warm runs show matching selections and parallelism, first-pass completion and no added wait in their invocation counts and step timings?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP17/record.md#mac-metal-qualification",
           "verdict": "",
           "review": ""
         }

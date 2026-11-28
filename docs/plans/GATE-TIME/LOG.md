@@ -156,3 +156,9 @@
   dispatch that resumes one second later. B reaches its pass or assertion at fifteen under load and stops
   at ten in the quiet replay. Each outcome follows the dispatched profile and the runner's stop. WP17.2
   checks the timestamp of the qualifying observation in the planned Mac qualification.
+- 2026-11-28 WP17. The Mac merge retries each stopped case once, allowing up to thirty seconds only after
+  observing another test run during that retry's first ten seconds. The live deadline fixture and
+  limit-exempt guard passed. The warm Mac Metal merge check passed in 1,626.645 s with 124 exact retries
+  and 977.413 s of serial test execution. All five incident cases passed. The 16-case quiet comparison
+  used one parallel invocation per arm. The cold deadline miss and the corrected comparison setup are
+  recorded with the [WP17 evidence](../../../.orchestrate/evidence/GATE-TIME/WP17/record.md).
