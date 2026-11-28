@@ -895,3 +895,14 @@
 - 2026-11-28 Design review, Must Fix 2. Section 7 and R3 scale the existing 2⁻²⁰ factor at the two
   positions where separation is read. WP2.12 checks initial contact at the starts and the radius-0.05
   catch-up at the reported fraction, using both world positions there. WP12 inherits that rule for moves.
+
+- 2026-11-28 Final design review, Must Fix 1. Section 1 and WP2.10 keep the one-line declaration for
+  `combat`. If the separate rules library and the game target have the same Rust crate name, the
+  source check and a direct Cargo test build identify both targets and give the target-name repair.
+  A scratch Cargo library test printed `arena_rules::score` for both functions. Setting the game’s
+  `[lib]` name to `arena_game` changed only the local function’s path to `arena_game::score`.
+- 2026-11-28 Final design review, Must Fix 2. Section 7, R3 and WP2.12 bound the error at a later hit
+  using the world positions and the combined distance travelled across one binary32 fraction interval.
+  Initial depth uses the starting geometry. At both fractions bracketing first contact, the catch-up
+  error was at most 0.00000153 against a bound of 0.00006260. With the queried circle stationary at
+  the origin and the other arriving from −64, it was at most 0.00000229 against 0.00006485.

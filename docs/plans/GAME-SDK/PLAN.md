@@ -29,6 +29,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: a phase's length is fixed before its enter functions run, so a `lasts` function cannot read what they set up.
 - Assumption: a scene resumed from a save carries on its phase's clock and nothing else. The scene's own time, `Tick::in_scene()`, starts again, and a game that wants it kept saves it.
 - Assumption: at a game's crate root only the module is named `rules`. The check refuses anything else of that name.
+- Assumption: a separate rules library must have a Rust crate name distinct from the other targets linked into the game. The author can keep the dependency alias when renaming a conflicting game target.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
 
 ## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done

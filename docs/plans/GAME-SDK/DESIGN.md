@@ -407,13 +407,20 @@ Each invariant here is a mechanism a builder builds as written
 - **A checked game declares its rules module at the game entry point**, where it constructs the `Game`.
   Add `.add(rules_module!(crate::rules))` to the `Game::new(..)` chain. The macro resolves the Rust path
   at compile time, and the game carries the module's identity into startup. For a separate rules package,
-  use its crate path as seen by the game. At build time the declaration follows that direct dependency
-  in Cargo's resolved graph to its package and carries the library target's Rust crate name into the
-  program. Startup compares that defining crate name with the crate segment of each registered function's
-  defining path. The declaration retains the game's spelling for diagnostics. The rules check can pass only after
-  checking the sources of the declared module against the profile. If a marked dependency and the
-  declaration select different sources, the checker must check the declared sources or report the disagreement
-  before recording a pass.
+  use its crate path as seen by the game. The declaration resolves that Cargo dependency to its package
+  ID and library target in Cargo's resolved graph. The function's defining path identifies that library
+  only if its Rust crate name is unique among the targets linked into the game, including the game target
+  itself. For separate-package rules, the source checker and the compiler expanding the declaration each
+  verify uniqueness against the resolved targets for that build. If two targets share the rules library's
+  crate name, the source check records no pass and the declaration gives a build error, including for a
+  plain Cargo test. The diagnostic names both packages and targets and asks for a distinct target
+  name. For example, the game library can set `name = "arena_game"` in its manifest's `[lib]` table
+  and keep its dependency alias.
+  With a unique target, the declaration carries its Rust crate name into startup for comparison with
+  each registered function's defining path, and keeps the game's spelling for diagnostics.
+  The rules check can pass only after checking the declared module's sources against the profile. If a
+  marked dependency and the declaration select different sources, the checker must check the declared
+  sources or report the disagreement before recording a pass.
   With the declaration, `test()` checks each world-changing function against that module before the first
   tick, even if every registered function comes from elsewhere. Without it, the game is a sketch.
   Function paths establish where a registered function belongs. Only the declaration chooses the module,
@@ -507,8 +514,9 @@ Each invariant here is a mechanism a builder builds as written
   module, it shows `.add(rules_module!(crate::rules))`. For rules in a marked dependency, it uses that
   dependency's Rust crate path as the game sees it. For example, a game that names the `arena-rules`
   dependency `combat` and registers `combat::score` gets `.add(rules_module!(combat))`. Startup recognizes
-  the function's defining path `arena_rules::score`. In either layout, adding the displayed line is the whole repair
-  when the rules are already in place. For rules at the top level of the game, the error also shows how
+  the function's defining path `arena_rules::score` once the build has established the target's name is
+  unique. Adding the displayed line is the whole repair when the rules are already in place and their
+  target is unambiguous. For rules at the top level of the game, the error also shows how
   to move them into `mod rules { .. }` and gives the local declaration.
 - A game that outgrows one package may move the module to a package of its own, whose manifest says
   `[package.metadata.thrum] rules = true`. The portable profile and startup registration checks apply to
@@ -1239,13 +1247,22 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   4.00000048 apart when squared, either side of the 4 that contact asks for. So wherever this design says a
   mover's shape *touches* a thing, or *touches it and does not overlap it*, it means this: **the gap between
   the two shapes, or the depth of one inside the other, is no more than the contact tolerance.**
-  - **In 2D the tolerance is evaluated where the separation is measured.** Multiply
-    `thrum-sim2d`'s public factor 2⁻²⁰ by the largest of one unit, either shape's size (radius for a
-    circle) and the absolute world coordinates of both shapes at those positions. Classify initial
-    touching and penetration at the two starting positions. For a hit along the path, use the reported
-    `mover_position` and the struck shape's position at the reported `fraction`, interpolated in the
-    profile's numbers if it moved. A rule checking separation after applying `normal * depth` uses the
-    corrected position and the struck shape's position at that same fraction. In 3D the tolerance is
+  - **In 2D initial contact uses only the starting geometry.** The tolerance is `thrum-sim2d`'s
+    public factor 2⁻²⁰ times the largest of one unit, either shape's size (radius for a circle) and
+    the absolute world coordinates of both shapes. Use their starting positions to classify touching
+    and penetration. When a rule applies the initial `normal * depth`, check separation with the same
+    formula at the corrected mover position and the struck shape's starting position.
+  - **For a hit met on the way, the allowed separation error is `2⁻²⁰ × S + D`.** Measure the gap or
+    penetration at the reported `mover_position` against the struck shape interpolated at the same
+    binary32 tick fraction. `S` is the largest of one unit, both sizes, the absolute coordinates there and the
+    absolute coordinates at the start of each interpolated leg, since interpolation can cancel a large
+    starting coordinate. `D` allows for rounding the time of first contact. From the reported fraction
+    to its preceding binary32 neighbour in [0, 1], sum the distances the two shapes travel along their
+    specified paths over that interval, using the leg endpoints and times. Do the same toward the
+    following neighbour and take the larger sum (a missing side contributes zero). A stationary shape
+    contributes zero. On straight whole-tick paths each distance is the path length times the fraction
+    interval. This allowance concerns the reported position at first contact.
+  - In 3D the tolerance is
     [`SIM-3D`](../SIM-3D/DESIGN.md#2-shapes-and-the-pair-tests)'s contact tolerance, a public constant, which
     its own sweeps already keep: the place one reports is clear of what was struck and within the tolerance
     of it.
@@ -2232,9 +2249,11 @@ Tally<T>:     count(choice) -> u32;  leading() -> Option<T>, the choice opened f
 Space2d:      touching(entity), within(point, radius), in_rect(rect), nearest(point) -> Found;
               ray(from, to), sweep_circle(from, to, radius), motion_of(entity).sweep() -> Swept;
               motion_of(entity).delta() -> Vec2;  move_shape(from, &shape, step) -> Move2d;  at_tick_start() -> Space2d
-              Contact tolerance: 2⁻²⁰ × max(1 unit, both shape sizes, absolute world coordinates of both shapes).
-              Use starting positions for initial depth, mover_position and the struck shape at fraction for a later hit,
-              and the corrected mover position when checking separation after applying normal × depth. Circle size is radius.
+              Initial contact: 2⁻²⁰ × max(1 unit, both sizes, absolute starting coordinates). Circle size is radius.
+              After applying initial normal × depth, use the corrected mover coordinates in the same formula.
+              Later hit: 2⁻²⁰ × S + D (section 7). S = max(1 unit, both sizes, absolute coordinates of both shapes
+              at fraction and at their respective leg starts).
+              D is the larger combined path distance travelled to either adjacent binary32 tick fraction in [0, 1].
               Coincident circles use positive y for the contact normal.
 Found:        .on(layers) .except(entity) .within(r), then first(), any(), count() or iterate: each Near
 Near:         entity,  position,  distance
