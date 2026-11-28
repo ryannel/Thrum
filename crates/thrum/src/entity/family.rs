@@ -6,13 +6,16 @@ use std::{
 
 use thrum_core::{
     profile::{Digest, StateEncode},
-    sim::WorldRead,
+    sim::RuleRows,
 };
 
 use crate::{
-    Component, Data, Entity, Error, Result, Transform2d, Transform3d,
+    Data, Entity, Error, Result, Transform2d, Transform3d,
     data::{DataReader, DataWriter, InvalidData, schema_id},
-    rule::params::{Param, ParameterList, ReadContext, ReadOnly},
+    rule::{
+        access::ColumnLoan,
+        params::{Param, ParameterList, ReadContext, ReadOnly},
+    },
     runtime::Requests,
     transform::Transform,
 };
@@ -96,6 +99,9 @@ pub(crate) struct Tree {
     children: BTreeMap<Entity, Arc<Vec<Entity>>>,
     parts: BTreeMap<Entity, BTreeMap<Part, Entity>>,
     disabled: BTreeSet<Entity>,
+    // Derived from explicit disables and the ancestry. Used for query visibility,
+    // while only the authoritative edges and explicit flags enter the digest.
+    hidden: BTreeSet<Entity>,
 }
 
 impl Tree {
@@ -122,7 +128,19 @@ impl Tree {
     }
 
     pub(crate) fn has_disabled(&self) -> bool {
-        !self.disabled.is_empty()
+        !self.hidden.is_empty()
+    }
+
+    pub(crate) fn has_attachments(&self) -> bool {
+        !self.parents.is_empty()
+    }
+
+    pub(crate) fn hidden_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.hidden.iter().copied()
+    }
+
+    pub(crate) fn attached_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.parents.keys().copied()
     }
 
     pub(crate) fn explicitly_disabled(&self, entity: Entity) -> bool {
@@ -130,15 +148,25 @@ impl Tree {
     }
 
     pub(crate) fn is_disabled(&self, entity: Entity) -> bool {
-        if self.disabled.is_empty() {
-            return false;
+        self.hidden.contains(&entity)
+    }
+
+    pub(crate) fn refresh_visibility(&mut self, entities: &[Entity]) {
+        if self.disabled.is_empty() && self.hidden.is_empty() {
+            return;
         }
-        for ancestor in std::iter::successors(Some(entity), |&entity| self.parent(entity)) {
-            if self.disabled.contains(&ancestor) {
-                return true;
+        // The caller visits every affected subtree in parent-before-child order.
+        for &entity in entities {
+            let hidden = self.explicitly_disabled(entity)
+                || self
+                    .parent(entity)
+                    .is_some_and(|parent| self.is_disabled(parent));
+            if hidden {
+                self.hidden.insert(entity);
+            } else {
+                self.hidden.remove(&entity);
             }
         }
-        false
     }
 
     pub(crate) fn attach(&mut self, child: Entity, parent: Entity, part: Option<Part>) -> Result {
@@ -185,6 +213,7 @@ impl Tree {
     pub(crate) fn retire(&mut self, entity: Entity) {
         self.detach(entity);
         self.disabled.remove(&entity);
+        self.hidden.remove(&entity);
     }
 
     pub(crate) fn disable(&mut self, entity: Entity, disabled: bool) {
@@ -251,9 +280,7 @@ static EMPTY_TREE: std::sync::LazyLock<Arc<Tree>> = std::sync::LazyLock::new(Arc
 /// ```
 pub struct FamilyRows {
     pub(super) tree: Arc<Tree>,
-    live: Vec<Entity>,
-    two: Vec<(Entity, Transform2d)>,
-    three: Vec<(Entity, Transform3d)>,
+    live: Vec<(Entity, u32)>,
     requests: Arc<Mutex<Requests>>,
 }
 
@@ -262,8 +289,6 @@ impl Default for FamilyRows {
         Self {
             tree: Arc::clone(&EMPTY_TREE),
             live: Vec::new(),
-            two: Vec::new(),
-            three: Vec::new(),
             requests: Arc::default(),
         }
     }
@@ -271,14 +296,15 @@ impl Default for FamilyRows {
 
 impl FamilyRows {
     pub(super) fn read(&mut self, context: &ReadContext<'_>) {
-        let world = context.world.expect("preparing family view");
         self.tree = Arc::clone(&context.candidate.state.tree);
         self.requests = Arc::clone(&context.candidate.requests);
         self.live.clear();
-        self.live
-            .extend(context.entities.iter().map(|&(entity, _)| entity));
-        gather(&mut self.two, world, context);
-        gather(&mut self.three, world, context);
+        self.live.extend(
+            context
+                .entities
+                .iter()
+                .map(|&(entity, handle)| (entity, handle.slot)),
+        );
     }
 
     pub(super) fn release(&mut self) {
@@ -289,42 +315,79 @@ impl FamilyRows {
         self.live.len()
     }
 
-    pub(super) fn has_retired_ancestor(&self, entity: Entity, retiring: &[Entity]) -> bool {
-        std::iter::successors(self.tree.parent(entity), |&entity| self.tree.parent(entity))
-            .any(|ancestor| retiring.contains(&ancestor))
+    fn slot(&self, entity: Entity) -> Option<u32> {
+        let index = self.live.binary_search_by_key(&entity, |row| row.0).ok()?;
+        Some(self.live[index].1)
     }
 
-    pub(super) fn local<T: Component>(&self, entity: Entity) -> Option<T> {
-        get(&self.two, entity)
-            .and_then(|value| crate::prefab::Pose::Two(value).get())
-            .or_else(|| {
-                get(&self.three, entity).and_then(|value| crate::prefab::Pose::Three(value).get())
-            })
+    pub(super) fn alive(&self, entity: Entity) -> bool {
+        self.slot(entity).is_some()
     }
 
-    pub(super) fn view(&self) -> Family<'_> {
-        Family(self)
+    pub(super) fn part(&self, parent: Entity, part: Part) -> Entity {
+        if let Some(&entity) = self
+            .tree
+            .parts
+            .get(&parent)
+            .and_then(|parts| parts.get(&part))
+        {
+            return entity;
+        }
+        self.requests
+            .lock()
+            .expect("rule requests")
+            .error
+            .get_or_insert_with(|| {
+                Error::refused(
+                    "T0309",
+                    format!("part {part:?} of {parent:?}"),
+                    "the entity has no such part",
+                    "Define the part with PrefabDef::part or use a part the prefab declares.",
+                )
+            });
+        parent
     }
 }
 
-fn gather<T: Component>(
-    rows: &mut Vec<(Entity, T)>,
-    world: &WorldRead<'_>,
-    context: &ReadContext<'_>,
-) {
-    rows.clear();
-    if let Some(permit) = context.bindings.try_read::<T>() {
-        let column = world.column(permit).expect("family transform column");
-        rows.extend(context.entities.iter().filter_map(|&(entity, handle)| {
-            column.at_slot(handle.slot).map(|value| (entity, value.0))
-        }));
-    }
+pub(super) struct FamilyTransforms {
+    rows: RuleRows,
+    two: ColumnLoan<Transform2d>,
+    three: ColumnLoan<Transform3d>,
 }
 
-fn get<T: Copy>(rows: &[(Entity, T)], entity: Entity) -> Option<T> {
-    rows.binary_search_by_key(&entity, |row| row.0)
-        .ok()
-        .map(|index| rows[index].1)
+impl FamilyTransforms {
+    pub(super) fn bind(context: &ReadContext<'_>) -> Self {
+        let loans = context.loans.expect("lending family transforms");
+        Self {
+            rows: loans.rows.expect("lending family row directory"),
+            two: loans.column(),
+            three: loans.column(),
+        }
+    }
+
+    pub(super) fn world2d(&self, rows: &FamilyRows, entity: Entity) -> Transform2d {
+        rows.tree.world(entity, |entity| {
+            self.physical(rows, entity)
+                .and_then(|row| self.two.at_entry(row))
+        })
+    }
+
+    pub(super) fn world3d(&self, rows: &FamilyRows, entity: Entity) -> Transform3d {
+        rows.tree.world(entity, |entity| {
+            self.physical(rows, entity)
+                .and_then(|row| self.three.at_entry(row))
+        })
+    }
+
+    #[expect(
+        unsafe_code,
+        reason = "resolve live slots in the rule's fixed directory"
+    )]
+    fn physical(&self, family: &FamilyRows, entity: Entity) -> Option<usize> {
+        let slot = family.slot(entity)?;
+        // SAFETY: The family and directory come from the same live callback.
+        Some(unsafe { self.rows.physical_row(slot) })
+    }
 }
 
 /// Read the hierarchy and transforms as they stood when the rule began.
@@ -332,7 +395,7 @@ fn get<T: Copy>(rows: &[(Entity, T)], entity: Entity) -> Option<T> {
 /// use thrum::prelude::*;
 /// fn living(family: Family, entity: Entity) -> bool { family.alive(entity) }
 /// ```
-pub struct Family<'a>(&'a FamilyRows);
+pub struct Family<'a>(&'a FamilyRows, FamilyTransforms);
 
 impl Family<'_> {
     /// Whether the entity was alive when the rule began.
@@ -341,7 +404,7 @@ impl Family<'_> {
     /// fn living(family: Family, entity: Entity) -> bool { family.alive(entity) }
     /// ```
     pub fn alive(&self, entity: Entity) -> bool {
-        self.0.live.binary_search(&entity).is_ok()
+        self.0.alive(entity)
     }
 
     /// The entity's parent, if attached.
@@ -371,29 +434,7 @@ impl Family<'_> {
     /// fn socket(family: Family, root: Entity) -> Entity { family.part(root, Part::new("back")) }
     /// ```
     pub fn part(&self, parent: Entity, part: Part) -> Entity {
-        if let Some(&entity) = self
-            .0
-            .tree
-            .parts
-            .get(&parent)
-            .and_then(|parts| parts.get(&part))
-        {
-            return entity;
-        }
-        self.0
-            .requests
-            .lock()
-            .expect("rule requests")
-            .error
-            .get_or_insert_with(|| {
-                Error::refused(
-                    "T0309",
-                    format!("part {part:?} of {parent:?}"),
-                    "the entity has no such part",
-                    "Define the part with PrefabDef::part or use a part the prefab declares.",
-                )
-            });
-        parent
+        self.0.part(parent, part)
     }
 
     /// Compose the 2D transform through its parents.
@@ -402,7 +443,7 @@ impl Family<'_> {
     /// fn place(family: Family, entity: Entity) -> Vec2 { family.world2d(entity).position }
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
-        self.0.tree.world(entity, |entity| get(&self.0.two, entity))
+        self.1.world2d(self.0, entity)
     }
 
     /// Compose the 3D transform through its parents.
@@ -411,9 +452,7 @@ impl Family<'_> {
     /// fn place(family: Family, entity: Entity) -> Vec3 { family.world3d(entity).position }
     /// ```
     pub fn world3d(&self, entity: Entity) -> Transform3d {
-        self.0
-            .tree
-            .world(entity, |entity| get(&self.0.three, entity))
+        self.1.world3d(self.0, entity)
     }
 }
 
@@ -432,8 +471,8 @@ unsafe impl Param for Family<'_> {
         Ok(())
     }
 
-    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
-        state.view()
+    fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
+        Family(state, FamilyTransforms::bind(context))
     }
 
     fn journal(state: &mut Self::State, _: &mut crate::rule::params::Context<'_, '_>) -> Result {

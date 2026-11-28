@@ -1824,7 +1824,7 @@ impl<G: TickGame> GameRuntime<G> {
 }
 
 mod rule_storage;
-pub use rule_storage::{RuleColumn, RuleStorage};
+pub use rule_storage::{RuleColumn, RuleRows, RuleStorage};
 
 /// Checked immutable access to committed game components.
 pub struct WorldRead<'a> {

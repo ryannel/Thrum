@@ -109,7 +109,7 @@ bundle!((A 0), (A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3), (A 0, B 1, C 2
 /// #[derive(Component)] struct Health(u32);
 /// fn start(mut entities: Entities) { entities.spawn((Health(2),)); }
 /// ```
-pub struct Entities<'t>(&'t mut Changes);
+pub struct Entities<'t>(&'t mut Changes, family::FamilyTransforms);
 
 impl Entities<'_> {
     /// Reserve a new entity handle and stage the tuple that it will carry.
@@ -146,15 +146,13 @@ impl Entities<'_> {
     /// # Panics
     /// Only if the structural edit pool is poisoned.
     pub fn despawn(&mut self, entity: Entity) -> bool {
-        if !self.0.knows(entity) || self.0.despawns.contains(&entity) {
+        if !self.0.knows(entity) || self.0.retiring(entity) {
             return false;
         }
-        if self.0.family.has_retired_ancestor(entity, &self.0.despawns) {
-            return false;
-        }
+        self.0.reserve_for_retired_births(entity);
         self.0.despawns.push(entity);
         if !self.0.family.tree.empty() || !self.0.family_edits.is_empty() {
-            self.0.family_edits.push(FamilyEdit::Retire(entity));
+            self.0.queue_family(FamilyEdit::Retire(entity));
         }
         true
     }
@@ -210,9 +208,40 @@ pub struct Changes {
     despawns: Vec<Entity>,
     sets: Vec<(Entity, Box<dyn QueuedComponent>)>,
     pool: Arc<Mutex<EditPool>>,
+    world_capacity: usize,
+    prefab_capacity: Option<usize>,
 }
 
 impl Changes {
+    fn prepare_prefab_buffers(&mut self) {
+        if self.prefabs.is_empty() {
+            return;
+        }
+        let capacity = self.world_capacity;
+        let mut pool = self.pool.lock().expect("structural edit pool");
+        let buffers = pool.prefab_buffers.take().unwrap_or_else(|| PrefabBuffers {
+            births: Vec::with_capacity(capacity),
+            edits: Vec::with_capacity(capacity.saturating_mul(3)),
+        });
+        self.spawns = buffers.births;
+        self.family_edits = buffers.edits;
+        self.prefab_capacity = Some(capacity);
+    }
+
+    pub(crate) fn return_prefab_buffers(&mut self) {
+        if self.prefab_capacity.take().is_some() {
+            self.reset();
+            let buffers = PrefabBuffers {
+                births: std::mem::take(&mut self.spawns),
+                edits: std::mem::take(&mut self.family_edits),
+            };
+            self.pool
+                .lock()
+                .expect("structural edit pool")
+                .prefab_buffers = Some(buffers);
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
         if !self.spawns.is_empty() || !self.sets.is_empty() {
             let mut pool = self.pool.lock().expect("structural edit pool");
@@ -230,11 +259,17 @@ impl Changes {
     }
 
     fn contains(&self, entity: Entity) -> bool {
-        self.family.view().alive(entity)
+        self.family.alive(entity)
     }
 
     fn knows(&self, entity: Entity) -> bool {
-        self.contains(entity) || self.spawns.iter().any(|(id, _)| *id == entity)
+        self.contains(entity) || self.birth_index(entity).is_some()
+    }
+
+    fn birth_index(&self, entity: Entity) -> Option<usize> {
+        self.spawns
+            .binary_search_by_key(&entity, |birth| birth.0)
+            .ok()
     }
 
     fn reserve(&mut self) -> Entity {
@@ -248,6 +283,7 @@ impl Changes {
         spawn: &dyn SpawnValue,
         parent: Option<Entity>,
     ) -> Result {
+        self.check_birth_room()?;
         let spec = spawn.prefab().expect("prefab spawn");
         let prepared = self.prefabs.spawn(spec)?;
         let overridden = self.apply_spawn_patches(entity, spawn, Some(&prepared))?;
@@ -256,17 +292,18 @@ impl Changes {
             Some(&prepared),
             Placement {
                 parent: parent.or(spec.parent),
-                pose: spec.pose,
+                pose: spec.placement(),
                 disabled: spec.disabled,
                 overridden,
                 ..Placement::default()
             },
-        );
+        )?;
         spawn.children(&mut |child| {
             let id = self.reserve();
             if child.prefab().is_some() {
                 self.spawn_prefab(id, child, Some(entity))
             } else {
+                self.check_birth_room()?;
                 let overridden = self.apply_spawn_patches(id, child, None)?;
                 self.stage_prepared(
                     id,
@@ -276,8 +313,7 @@ impl Changes {
                         overridden,
                         ..Placement::default()
                     },
-                );
-                Ok(())
+                )
             }
         })
     }
@@ -311,7 +347,8 @@ impl Changes {
         entity: Entity,
         prepared: Option<&Arc<Prepared>>,
         placement: Placement,
-    ) {
+    ) -> Result {
+        self.check_birth_room()?;
         self.spawns.push((
             entity,
             Birth {
@@ -325,7 +362,7 @@ impl Changes {
             },
         ));
         if let Some(parent) = placement.parent {
-            self.family_edits.push(FamilyEdit::Move(
+            self.queue_family_birth(FamilyEdit::Move(
                 entity,
                 Some(parent),
                 Reparent::Local,
@@ -333,7 +370,7 @@ impl Changes {
             ));
         }
         if placement.disabled {
-            self.family_edits.push(FamilyEdit::Disable(entity, true));
+            self.queue_family_birth(FamilyEdit::Disable(entity, true));
         }
         if let Some(prepared) = prepared {
             for child in &prepared.children {
@@ -348,9 +385,10 @@ impl Changes {
                         defined_child: true,
                         ..Placement::default()
                     },
-                );
+                )?;
             }
         }
+        Ok(())
     }
 
     fn set<T: Component>(&mut self, entity: Entity, change: ComponentChange<T>) {
@@ -369,6 +407,107 @@ impl Changes {
                 .component(change);
             self.sets.push((entity, change));
         }
+    }
+
+    fn queue_family(&mut self, edit: FamilyEdit) {
+        if let Some(limit) = self.prefab_capacity {
+            let remaining_births = limit.saturating_sub(self.spawns.len());
+            let needed = remaining_births.saturating_mul(2).saturating_add(
+                usize::from(self.family_edits.is_empty() && self.family.tree.empty())
+                    .saturating_mul(self.despawns.len())
+                    .saturating_add(1),
+            );
+            self.family_edits.reserve(needed);
+        }
+        self.queue_family_birth(edit);
+    }
+
+    fn queue_family_birth(&mut self, edit: FamilyEdit) {
+        // Flat rules need no second retirement queue. If one starts using
+        // the tree, put its preceding retirements back in structural order.
+        if self.family_edits.is_empty() && self.family.tree.empty() {
+            self.family_edits
+                .extend(self.despawns.iter().copied().map(FamilyEdit::Retire));
+        }
+        self.family_edits.push(edit);
+    }
+
+    fn check_birth_room(&self) -> Result {
+        if self
+            .prefab_capacity
+            .is_some_and(|limit| self.spawns.len() >= limit)
+        {
+            return Err(capacity_error("prefab spawn"));
+        }
+        Ok(())
+    }
+
+    fn reserve_for_retired_births(&mut self, entity: Entity) {
+        let Some(limit) = self.prefab_capacity else {
+            return;
+        };
+        let retired = if self.family.tree.empty() && self.family_edits.is_empty() {
+            usize::from(self.birth_index(entity).is_some())
+        } else {
+            self.spawns
+                .iter()
+                .filter(|(birth, _)| {
+                    !self.retiring(*birth)
+                        && (*birth == entity
+                            || self.has_ancestor(*birth, |parent| parent == entity))
+                })
+                .count()
+        };
+        if retired != 0 {
+            // A reserved life can be retired and its capacity reused in the
+            // same rule. Extend scratch on retirement, before another spawn.
+            let limit = limit.saturating_add(retired);
+            self.prefab_capacity = Some(limit);
+            self.spawns.reserve(limit.saturating_sub(self.spawns.len()));
+            self.family_edits.reserve(
+                limit
+                    .saturating_sub(self.spawns.len())
+                    .saturating_mul(2)
+                    .saturating_add(self.despawns.len())
+                    .saturating_add(1),
+            );
+            self.staging
+                .lock()
+                .expect("prefab spawn staging")
+                .reserve(limit);
+        }
+    }
+
+    fn retiring(&self, entity: Entity) -> bool {
+        if self.despawns.is_empty() {
+            return false;
+        }
+        if self.despawns.contains(&entity) {
+            return true;
+        }
+        self.has_ancestor(entity, |parent| self.despawns.contains(&parent))
+    }
+
+    fn has_ancestor(&self, mut entity: Entity, mut matches: impl FnMut(Entity) -> bool) -> bool {
+        // A staged cycle will be refused at the barrier. The hop budget
+        // keeps this synchronous answer bounded in that invalid batch.
+        for _ in 0..self.family.len() + self.spawns.len() {
+            let parent = self
+                .family_edits
+                .iter()
+                .rev()
+                .find_map(|edit| match *edit {
+                    FamilyEdit::Move(child, parent, ..) if child == entity => Some(parent),
+                    _ => None,
+                })
+                .unwrap_or_else(|| self.family.tree.parent(entity));
+            let Some(parent) = parent else { break };
+            if matches(parent) {
+                return true;
+            }
+            entity = parent;
+        }
+        false
     }
 
     fn check(&self, world: &WorldRead<'_>, columns: &[Column], rule: &str) -> Result {
@@ -398,12 +537,7 @@ impl Changes {
             .filter(|id| world.handle(id.stable()).is_some())
             .count();
         if world.capacity() - self.family.len() + real_despawns < self.spawns.len() {
-            return Err(Error::refused(
-                "T0302",
-                rule,
-                "spawn exceeds the world's entity capacity",
-                "Increase Game::max_entities(..) or despawn an entity first.",
-            ));
+            return Err(capacity_error(rule));
         }
         Ok(())
     }
@@ -454,6 +588,15 @@ impl Changes {
                 .push(change);
         }
     }
+}
+
+fn capacity_error(rule: &str) -> Error {
+    Error::refused(
+        "T0302",
+        rule,
+        "spawn exceeds the world's entity capacity",
+        "Increase Game::max_entities(..) or despawn an entity first.",
+    )
 }
 
 pub(crate) trait QueuedComponent: Send + Sync {
@@ -529,24 +672,33 @@ unsafe impl Param for Entities<'_> {
         state.next_entity = context.candidate.state.next_entity;
         state.reset();
         state.pool = Arc::clone(&context.candidate.edit_pool);
+        state.world_capacity = context
+            .world
+            .expect("preparing structural edits")
+            .capacity();
         Ok(())
     }
-    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Entities<'t> {
-        Entities(state)
+    fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Entities<'t> {
+        state.prepare_prefab_buffers();
+        Entities(state, family::FamilyTransforms::bind(context))
     }
-    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+    fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
         state.family.release();
+        // Return the structural scratch even if a query journal or the rule
+        // itself refuses. The barrier will only apply it on a successful rule.
+        std::mem::swap(context.changes, state);
         Ok(())
     }
 
-    fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+    fn write(_: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        let state = &mut *context.changes;
         if let Some(error) = state.error.take() {
             return Err(error);
         }
-        state.apply_family(context.candidate)?;
-        state.check(&context.world.read(), context.columns, context.name)?;
+        let world = context.world.read();
+        state.apply_family(context.candidate, &world, context.bindings)?;
+        state.check(&world, context.columns, context.name)?;
         context.candidate.state.next_entity = state.next_entity;
-        std::mem::swap(context.changes, state);
         Ok(())
     }
 }
@@ -555,6 +707,12 @@ unsafe impl Param for Entities<'_> {
 pub(crate) struct EditPool {
     pub(crate) births: Vec<Box<dyn SpawnValue>>,
     pub(crate) components: Vec<Box<dyn QueuedComponent>>,
+    prefab_buffers: Option<PrefabBuffers>,
+}
+
+struct PrefabBuffers {
+    births: Vec<(Entity, Birth)>,
+    edits: Vec<FamilyEdit>,
 }
 
 impl EditPool {
@@ -737,6 +895,7 @@ enum Reparent {
     At(Pose),
 }
 
+#[derive(Clone, Copy)]
 enum FamilyEdit {
     Move(Entity, Option<Entity>, Reparent, Option<Part>),
     Disable(Entity, bool),
@@ -744,14 +903,19 @@ enum FamilyEdit {
 }
 
 impl Changes {
-    fn apply_family(&mut self, candidate: &mut Candidate) -> Result {
+    fn apply_family(
+        &mut self,
+        candidate: &mut Candidate,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
+    ) -> Result {
         if self.family_edits.is_empty() {
             self.cancel_births();
             return Ok(());
         }
         let tree = Arc::make_mut(&mut candidate.state.tree);
-        let mut edits = std::mem::take(&mut self.family_edits);
-        for edit in edits.drain(..) {
+        for index in 0..self.family_edits.len() {
+            let edit = self.family_edits[index];
             match edit {
                 FamilyEdit::Move(child, parent, how, part) => {
                     for entity in [Some(child), parent].into_iter().flatten() {
@@ -766,8 +930,22 @@ impl Changes {
                     }
                     match how {
                         Reparent::World => {
-                            self.preserve_in::<Transform2d>(tree, child, parent, Pose::Two)?;
-                            self.preserve_in::<Transform3d>(tree, child, parent, Pose::Three)?;
+                            self.preserve_in::<Transform2d>(
+                                tree,
+                                child,
+                                parent,
+                                Pose::Two,
+                                world,
+                                bindings,
+                            )?;
+                            self.preserve_in::<Transform3d>(
+                                tree,
+                                child,
+                                parent,
+                                Pose::Three,
+                                world,
+                                bindings,
+                            )?;
                         }
                         Reparent::At(pose) => self.place(child, pose),
                         Reparent::Local => {}
@@ -777,12 +955,12 @@ impl Changes {
                     } else {
                         tree.detach(child);
                     }
-                    mark_family(tree, child, &mut candidate.changed_entities);
+                    mark_changed_family(tree, child, &mut candidate.changed_entities);
                 }
                 FamilyEdit::Disable(entity, disabled) => {
                     if !self.family_retired.contains(&entity) {
                         tree.disable(entity, disabled);
-                        mark_family(tree, entity, &mut candidate.changed_entities);
+                        mark_changed_family(tree, entity, &mut candidate.changed_entities);
                     }
                 }
                 FamilyEdit::Retire(entity) => {
@@ -795,7 +973,7 @@ impl Changes {
             }
         }
 
-        self.family_edits = edits;
+        self.family_edits.clear();
         self.despawns.append(&mut self.family_retired);
         self.despawns.sort_unstable();
         self.despawns.dedup();
@@ -824,27 +1002,25 @@ impl Changes {
         child: Entity,
         parent: Option<Entity>,
         pose: impl FnOnce(T) -> Pose,
+        world: &WorldRead<'_>,
+        bindings: &Bindings,
     ) -> Result {
         let local = |entity| {
-            self.sets
-                .iter()
-                .find_map(|(id, change)| {
-                    (*id == entity)
-                        .then(|| {
-                            change
-                                .value()
-                                .and_then(|value| value.downcast_ref::<Stored<T>>())
-                                .map(|value| value.0)
-                        })
-                        .flatten()
-                })
-                .or_else(|| {
-                    self.spawns
-                        .iter()
-                        .find(|(id, _)| *id == entity)
-                        .and_then(|(_, birth)| birth.get::<T>(&self.staging))
-                })
-                .or_else(|| self.family.local::<T>(entity))
+            if let Some(index) = self.birth_index(entity) {
+                return self.spawns[index].1.get::<T>(&self.staging);
+            }
+            if let Some((_, change)) = self.sets.iter().find(|(id, change)| {
+                *id == entity && change.column().type_id == Column::of::<T>().type_id
+            }) {
+                return change
+                    .value()
+                    .and_then(|value| value.downcast_ref::<Stored<T>>())
+                    .map(|value| value.0);
+            }
+            let handle = world.handle(entity.stable())?;
+            world
+                .with(bindings.read::<T>(), handle, |value| value.0)
+                .ok()
         };
         let has_transform = |start| {
             std::iter::successors(start, |&entity| tree.parent(entity))
@@ -852,8 +1028,13 @@ impl Changes {
         };
         let store_transform = has_transform(Some(child)) || has_transform(parent);
         let before = tree.world(child, local);
-        let parent = parent.map_or(T::ORIGIN, |entity| tree.world(entity, local));
-        let local = preserve(parent, before, child)?;
+        let parent_pose = parent.map_or(T::ORIGIN, |entity| tree.world(entity, local));
+        let local = preserve(
+            parent_pose,
+            before,
+            child,
+            parent.or_else(|| tree.parent(child)),
+        )?;
         if store_transform {
             self.place(child, pose(local));
         }
@@ -861,7 +1042,8 @@ impl Changes {
     }
 
     fn place(&mut self, entity: Entity, pose: Pose) {
-        if let Some((_, birth)) = self.spawns.iter_mut().find(|(id, _)| *id == entity) {
+        if let Some(index) = self.birth_index(entity) {
+            let birth = &mut self.spawns[index].1;
             match pose {
                 Pose::Two(value) => birth.two = Some(value),
                 Pose::Three(value) => birth.three = Some(value),
@@ -885,6 +1067,12 @@ fn mark_family(tree: &family::Tree, entity: Entity, output: &mut Vec<Entity>) {
     }
 }
 
+fn mark_changed_family(tree: &mut family::Tree, entity: Entity, output: &mut Vec<Entity>) {
+    let start = output.len();
+    mark_family(tree, entity, output);
+    tree.refresh_visibility(&output[start..]);
+}
+
 impl Entities<'_> {
     /// Read the hierarchy as it stood when this rule started.
     /// ```
@@ -892,7 +1080,7 @@ impl Entities<'_> {
     /// fn is_root(entities: Entities, entity: Entity) -> bool { entities.parent(entity).is_none() }
     /// ```
     pub fn parent(&self, child: Entity) -> Option<Entity> {
-        self.0.family.view().parent(child)
+        self.0.family.tree.parent(child)
     }
 
     /// Read direct children in attachment order.
@@ -913,7 +1101,7 @@ impl Entities<'_> {
     /// fn socket(entities: Entities, parent: Entity) -> Entity { entities.part(parent, Part::new("back")) }
     /// ```
     pub fn part(&self, parent: Entity, part: Part) -> Entity {
-        self.0.family.view().part(parent, part)
+        self.0.family.part(parent, part)
     }
 
     /// Read an entity's composed 2D transform.
@@ -922,7 +1110,7 @@ impl Entities<'_> {
     /// fn place(entities: Entities, entity: Entity) -> Vec2 { entities.world2d(entity).position }
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
-        self.0.family.view().world2d(entity)
+        self.1.world2d(&self.0.family, entity)
     }
 
     /// Read an entity's composed 3D transform.
@@ -931,7 +1119,7 @@ impl Entities<'_> {
     /// fn place(entities: Entities, entity: Entity) -> Vec3 { entities.world3d(entity).position }
     /// ```
     pub fn world3d(&self, entity: Entity) -> Transform3d {
-        self.0.family.view().world3d(entity)
+        self.1.world3d(&self.0.family, entity)
     }
 
     /// Choose the parent and placement of an attachment.
@@ -999,8 +1187,7 @@ impl Changes {
         if current == disabled || !self.knows(entity) || self.despawns.contains(&entity) {
             return false;
         }
-        self.family_edits
-            .push(FamilyEdit::Disable(entity, disabled));
+        self.queue_family(FamilyEdit::Disable(entity, disabled));
         true
     }
 }
@@ -1063,8 +1250,7 @@ impl Reparenting<'_> {
 
     fn stage(self, how: Reparent) {
         self.edits
-            .family_edits
-            .push(FamilyEdit::Move(self.child, self.parent, how, None));
+            .queue_family(FamilyEdit::Move(self.child, self.parent, how, None));
     }
 }
 

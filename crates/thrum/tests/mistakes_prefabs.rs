@@ -136,6 +136,53 @@ fn prefab_components_are_checked_against_rule_parameters_at_startup() {
     );
 }
 
+#[test]
+fn startup_overlap_includes_disabled_ancestors() {
+    let output = rustc(
+        r#"
+        use thrum::prelude::*;
+        #[derive(Component)] struct Charge(u32);
+        prefabs! {
+            const RELIC: Prefab = "relic";
+            const PACK: Prefab = "pack";
+            const KEEPER: Prefab = "keeper";
+        }
+        #[derive(Params)]
+        struct SharedCharge<'a> {
+            writer: Query<'a, &'a mut Charge, Disabled>,
+            reader: Query<'a, &'a Charge, Disabled>,
+        }
+        fn conflicting(_: SharedCharge) {}
+        fn main() {
+            let game = Game::new("authored disabling")
+                .prefab(RELIC, (Charge(1),))
+                .prefab(PACK, PrefabDef::new(()).child(RELIC.at_local(1, 0)))
+                .prefab(KEEPER, PrefabDef::new(()).child(PACK.at_local(0, 0).disabled()))
+                .scene(|scene: &mut Scene| scene.rules(conflicting));
+            println!("{}", game.test().err().expect("inherited overlap must refuse at startup"));
+        }
+        "#,
+        true,
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_text(
+        &String::from_utf8_lossy(&output.stdout),
+        &[
+            "T0303",
+            "conflicting",
+            "writer",
+            "reader",
+            "Charge",
+            "prefab relic",
+            "disjoint",
+        ],
+    );
+}
+
 #[derive(Resource, Default)]
 struct Pair(Option<(Entity, Entity)>);
 
@@ -206,6 +253,12 @@ fn invalid_family_edits_leave_the_tick_and_places_unchanged() -> Result {
         let local = game.get::<Transform2d>(child)?;
         let error = game.step().expect_err(kind);
         assert_text(&error.to_string(), &required);
+        if matches!(kind, "zero" | "tiny" | "residual") {
+            assert_text(
+                &error.to_string(),
+                &[&format!("child {child:?}"), &format!("parent {parent:?}")],
+            );
+        }
         assert_eq!(game.digest(), before);
         assert!(game.get::<Transform2d>(child)?.same_encoding(&local));
         game.run(move |family: Family<'_>| {

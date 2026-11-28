@@ -221,6 +221,7 @@ impl<N> Prefab<N> {
             spec: SpawnSpec {
                 declaration: self.declaration,
                 pose: None,
+                pending_pose: false,
                 parent: None,
                 disabled: false,
             },
@@ -474,6 +475,13 @@ impl From<Transform3d> for Pose {
 }
 
 impl Pose {
+    fn field(self, apply: impl FnOnce(&dyn Field) -> Result) -> Result {
+        match self {
+            Self::Two(value) => apply(&Stored(value)),
+            Self::Three(value) => apply(&Stored(value)),
+        }
+    }
+
     pub(crate) fn column(self) -> Column {
         match self {
             Self::Two(_) => Column::of::<Transform2d>(),
@@ -502,9 +510,16 @@ impl Pose {
 
 pub(crate) struct SpawnSpec {
     declaration: &'static Declaration,
-    pub(crate) pose: Option<Pose>,
+    pose: Option<Pose>,
+    pending_pose: bool,
     pub(crate) parent: Option<Entity>,
     pub(crate) disabled: bool,
+}
+
+impl SpawnSpec {
+    pub(crate) fn placement(&self) -> Option<Pose> {
+        self.pose.filter(|_| self.pending_pose)
+    }
 }
 
 /// A spawn made from a prefab, with the components supplied by its caller.
@@ -536,6 +551,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn set_place(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.at_point(vec3(2, 0, 3)) }
     /// ```
     pub fn at_point(mut self, point: impl Into<Place>) -> Self {
+        self.spec.pending_pose = true;
         self.spec.pose = Some(match point.into() {
             Place::Two(position) => Pose::Two(Transform2d {
                 position,
@@ -566,6 +582,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn turn(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.turned(Angle::degrees(90)) }
     /// ```
     pub fn turned(mut self, angle: Angle) -> Self {
+        self.spec.pending_pose = true;
         self.spec.pose = Some(match self.spec.pose {
             Some(Pose::Three(pose)) => Pose::Three(pose.turned_y(angle)),
             Some(Pose::Two(pose)) => Pose::Two(pose.turned(angle)),
@@ -580,6 +597,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn enlarge(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.scaled(2) }
     /// ```
     pub fn scaled(mut self, scale: impl Into<Num>) -> Self {
+        self.spec.pending_pose = true;
         self.spec.pose = Some(match self.spec.pose {
             Some(Pose::Three(pose)) => Pose::Three(pose.scaled(scale)),
             Some(Pose::Two(pose)) => Pose::Two(pose.scaled(scale)),
@@ -634,11 +652,13 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
         self.add(OwnChild(spawn))
     }
 
-    fn add<E: Decorations>(self, edit: E) -> PrefabSpawn<N, I, impl SpawnEdits> {
+    fn add<E: Decorations>(mut self, edit: E) -> PrefabSpawn<N, I, impl SpawnEdits> {
+        let pose = self.spec.placement();
+        self.spec.pending_pose = false;
         PrefabSpawn {
             spec: self.spec,
             input: self.input,
-            additions: Then(self.additions, edit),
+            additions: Then(self.additions, pose, edit),
             need: self.need,
         }
     }
@@ -719,7 +739,7 @@ pub(crate) trait Decorations: Send + Sync + 'static {
 }
 
 impl Decorations for () {}
-struct Then<P, E>(P, E);
+struct Then<P, E>(P, Option<Pose>, E);
 struct Set<T>(T);
 struct Tweak<T, F> {
     apply: F,
@@ -730,12 +750,15 @@ struct OwnChild<S>(S);
 impl<P: Decorations, E: Decorations> Decorations for Then<P, E> {
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
         self.0.patch(builder)?;
-        self.1.patch(builder)
+        if let Some(pose) = self.1 {
+            pose.field(|field| builder.set(field))?;
+        }
+        self.2.patch(builder)
     }
 
     fn children(&self, add: &mut dyn FnMut(&dyn SpawnValue) -> Result) -> Result {
         self.0.children(add)?;
-        self.1.children(add)
+        self.2.children(add)
     }
 }
 
@@ -968,10 +991,15 @@ impl Prepared {
     }
 
     pub(crate) fn check_access(&self, name: &str, signature: &Signature) -> Result {
+        self.check_access_in(name, signature, false)
+    }
+
+    fn check_access_in(&self, name: &str, signature: &Signature, inherited: bool) -> Result {
+        let disabled = inherited || self.disabled;
         signature.validate_projection(
             name,
             || format!("prefab {}", self.name),
-            self.disabled,
+            disabled,
             |key| {
                 self.fields.iter().any(|field| field.column().key == key)
                     || self.required.iter().any(|column| column.key == key)
@@ -979,7 +1007,7 @@ impl Prepared {
             },
         )?;
         for child in &self.children {
-            child.value.check_access(name, signature)?;
+            child.value.check_access_in(name, signature, disabled)?;
         }
         Ok(())
     }
@@ -1023,7 +1051,7 @@ impl Prepared {
     fn apply(&mut self, spawn: &dyn SpawnValue, spec: &SpawnSpec) -> Result {
         spawn.fields(&mut |field| self.set(field.copy_field().into()));
         spawn.patch(self)?;
-        match spec.pose {
+        match spec.placement() {
             Some(Pose::Two(value)) => self.set(Arc::new(Stored(value))),
             Some(Pose::Three(value)) => self.set(Arc::new(Stored(value))),
             None => {}

@@ -486,12 +486,17 @@ pub(crate) fn preserve<T: Transform>(
     parent: T,
     before: T,
     child: crate::Entity,
+    attachment: Option<crate::Entity>,
 ) -> crate::Result<T> {
+    let subject = || match attachment {
+        Some(parent) => format!("child {child:?}, parent {parent:?}"),
+        None => format!("child {child:?} detaching to the world"),
+    };
     let scale = Num(parent.scale().0.abs());
     if !(Num::ratio(1, 10_000)..=Num::from(10_000)).contains(&scale) {
         return Err(crate::Error::refused(
             "T0311",
-            format!("{child:?}"),
+            subject(),
             format!(
                 "keep_world parent scale {} is outside 1/10,000 to 10,000",
                 scale.float()
@@ -515,7 +520,7 @@ pub(crate) fn preserve<T: Transform>(
         };
         Err(crate::Error::refused(
             "T0312",
-            format!("{child:?}"),
+            subject(),
             format!(
                 "keep_world residual {error} exceeds bound {}",
                 bound.float()

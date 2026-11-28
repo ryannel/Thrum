@@ -28,6 +28,21 @@ pub struct RuleColumn<T> {
     marker: PhantomData<T>,
 }
 
+/// The fixed mapping from logical slots to physical rows during a rule.
+#[derive(Clone, Copy)]
+pub struct RuleRows {
+    rows_by_slot: Option<NonNull<usize>>,
+    len: usize,
+}
+
+// SAFETY: The token is inert without its unsafe lookup. During a valid loan
+// the directory is immutable and every worker may read it.
+#[expect(unsafe_code, reason = "inert, transaction-scoped directory address")]
+unsafe impl Send for RuleRows {}
+// SAFETY: As for Send. Lookups never write to the directory.
+#[expect(unsafe_code, reason = "inert, transaction-scoped directory address")]
+unsafe impl Sync for RuleRows {}
+
 impl RuleStorage {
     /// Bind this address to its registered type.
     ///
@@ -40,6 +55,32 @@ impl RuleStorage {
             storage: self,
             marker: PhantomData,
         }
+    }
+}
+
+impl RuleRows {
+    /// Resolve the physical row of a logical slot in this rule's fixed layout.
+    ///
+    /// # Safety
+    ///
+    /// The loan must be live in its originating callback, before any further
+    /// world access. The slot must belong to that world.
+    ///
+    /// # Panics
+    ///
+    /// The slot is outside the registered column.
+    #[expect(
+        unsafe_code,
+        reason = "read the fixed directory of a scoped column loan"
+    )]
+    pub unsafe fn physical_row(self, slot: u32) -> usize {
+        let slot = slot as usize;
+        assert!(slot < self.len);
+        self.rows_by_slot.map_or(slot, |rows| {
+            // SAFETY: The live callback keeps the fixed-length directory
+            // unchanged, and the slot is within its capacity.
+            unsafe { *rows.as_ptr().wrapping_add(slot) }
+        })
     }
 }
 
@@ -120,6 +161,17 @@ impl<T> RuleColumn<T> {
 }
 
 impl WorldTxn<'_> {
+    /// Prepare the logical-to-physical row mapping for scoped rule lookups.
+    pub fn rule_rows(&self) -> RuleRows {
+        RuleRows {
+            rows_by_slot: self
+                .world
+                .directory()
+                .map(|directory| NonNull::from(directory.rows_by_slot()).cast()),
+            len: self.world.capacity(),
+        }
+    }
+
     /// Prepare a raw column address under a checked permit. Rule callbacks use
     /// read permits to bind projections and independently require a write
     /// permit for each exclusive projection.

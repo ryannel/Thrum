@@ -1,15 +1,15 @@
-use std::{marker::PhantomData, slice, sync::Arc};
+use std::{collections::HashMap, iter::Peekable, marker::PhantomData, slice, sync::Arc};
 
 use thrum_core::{
     Handle,
     profile::StateEncode,
-    sim::{ColumnRead, Executor, RuleColumn, WorldRead},
+    sim::{ColumnRead, Executor, WorldRead},
 };
 
 use crate::{Component, Entity, Error, Result, data::Stored, entity::family::Tree};
 
 use super::{
-    access::{AccessColumn, Bindings, Column, Loans, Parameter, Projection},
+    access::{AccessColumn, Bindings, Column, ColumnLoan, Loans, Parameter, Projection},
     params::{Context, Param, ParameterList, ReadContext, ReadOnly},
 };
 
@@ -53,6 +53,7 @@ pub struct WithDisabled;
 /// ```
 pub struct Query<'a, D: QueryData, F: Filter = ()> {
     rows: &'a mut [Row<D::Owned>],
+    child_rows: &'a HashMap<Entity, usize>,
     tree: Arc<Tree>,
     columns: D::Columns,
     executor: Executor,
@@ -99,32 +100,14 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     )]
     pub fn under(&mut self, parent: Entity) -> impl Iterator<Item = D::Item<'_>> + '_ {
         let rows = self.rows.as_mut_ptr();
-        let len = self.rows.len();
+        let child_rows = self.child_rows;
         let columns = &self.columns;
         self.tree.children(parent).iter().filter_map(move |&child| {
-            // Search entity IDs without touching the row data. The iterator
-            // may still hold loans from previously yielded children.
-            let mut low = 0;
-            let mut high = len;
-            while low < high {
-                let middle = low + (high - low) / 2;
-                let row = rows.wrapping_add(middle);
-                // SAFETY: middle is within the slice, and entity is separate
-                // from the data field loaned by the iterator.
-                match unsafe { (*row).entity }.cmp(&child) {
-                    std::cmp::Ordering::Less => low = middle + 1,
-                    std::cmp::Ordering::Greater => high = middle,
-                    std::cmp::Ordering::Equal => {
-                        // SAFETY: This is a matching live row within the slice.
-                        let physical = unsafe { (*row).physical };
-                        // SAFETY: A parent's children are unique. The mutable
-                        // query borrow prevents other access to this field.
-                        let data = unsafe { &mut (*row).data };
-                        return Some(D::item(columns, child, physical, data));
-                    }
-                }
-            }
-            None
+            let row = rows.wrapping_add(*child_rows.get(&child)?);
+            // SAFETY: The index was built from these rows. The parent's child
+            // list is unique, so earlier items cannot borrow this row.
+            let row = unsafe { &mut *row };
+            Some(D::item(columns, child, row.physical, &mut row.data))
         })
     }
 
@@ -496,18 +479,12 @@ impl sealed::Filter for () {
 // against the live component set, with no conflicting access across parameters.
 // Query iteration lends at most one write to a row, and the rule owns the loan
 // scope until it has journaled all touched rows.
-#[expect(
-    unsafe_code,
-    reason = "mutate a row admitted exclusively by the scoped query projection"
-)]
 fn write_component<'a, T: Component>(
-    column: &RuleColumn<Stored<T>>,
+    column: &ColumnLoan<T>,
     row: usize,
     prior: &'a mut Option<T>,
 ) -> Option<&'a mut T> {
-    // SAFETY: The row belongs exclusively to this projection. The preimage is
-    // journaled after every invocation, including a panicking rule.
-    unsafe { column.write(row, prior, |stored| stored.0) }.map(|stored| &mut stored.0)
+    column.write(row, prior)
 }
 
 #[expect(
@@ -555,7 +532,7 @@ macro_rules! component_data {
         impl<T: Component> sealed::Data for $($projection)* {
             type Owned = $owned;
             type Presence<'a> = ColumnRead<'a, Stored<T>>;
-            type Columns = RuleColumn<Stored<T>>;
+            type Columns = ColumnLoan<T>;
 
             fn describe(projection: &mut Projection) {
                 projection.access.push(AccessColumn { column: Column::of::<T>(), write: $write, required: $required });
@@ -601,14 +578,14 @@ component_data!([Option<&mut T>]; true; false; Option<T>; Option<&'a T>; Option<
     unsafe_code,
     reason = "read stays inside the rule's admitted projection"
 )]
-fn read_optional<'a, T: Component>(column: &RuleColumn<Stored<T>>, row: usize) -> Option<&'a T> {
+fn read_optional<'a, T: Component>(column: &ColumnLoan<T>, row: usize) -> Option<&'a T> {
     // SAFETY: Only the rule's prepared QueryData can use this helper, and only
     // for a row admitted for this projection and the lifetime of that query.
-    let result = unsafe { column.read(row) };
+    let result = unsafe { column.column.read(row) };
     result.map(|stored| &stored.0)
 }
 
-fn read_required<'a, T: Component>(column: &RuleColumn<Stored<T>>, row: usize) -> &'a T {
+fn read_required<'a, T: Component>(column: &ColumnLoan<T>, row: usize) -> &'a T {
     read_optional(column, row).expect("matched component")
 }
 
@@ -713,11 +690,15 @@ pub(crate) struct Row<T> {
 #[doc(hidden)]
 pub struct Rows<T> {
     rows: Vec<Row<T>>,
+    child_rows: HashMap<Entity, usize>,
 }
 
 impl<T> Default for Rows<T> {
     fn default() -> Self {
-        Self { rows: Vec::new() }
+        Self {
+            rows: Vec::new(),
+            child_rows: HashMap::new(),
+        }
     }
 }
 
@@ -731,22 +712,35 @@ fn describe<D: QueryData, F: Filter>(name: &str, list: &mut ParameterList) {
     list.0.0.push(Parameter::Query(name.to_owned(), projection));
 }
 
-fn read_rows<D: QueryData, F: Filter>(rows: &mut Rows<D::Owned>, context: &ReadContext<'_>) {
+fn read_rows<D: QueryData, F: Filter>(
+    rows: &mut Rows<D::Owned>,
+    context: &ReadContext<'_>,
+    index_children: bool,
+) {
     rows.rows.clear();
+    rows.child_rows.clear();
     let world = context.world.expect("preparing query matches");
     let columns = D::presence(world, context.bindings);
     let filters = F::bind(world, context.bindings);
     let tree = &context.candidate.state.tree;
     let visibility = F::VISIBILITY.unwrap_or(1);
-    let check_disabled = tree.has_disabled();
-    if !check_disabled && visibility & 1 == 0 {
+    let has_hidden = tree.has_disabled();
+    if !has_hidden && visibility & 1 == 0 {
         return;
     }
+    let check_disabled = has_hidden && visibility != 3;
+    let index_children = index_children && tree.has_attachments();
+    let mut hidden = tree.hidden_entities().peekable();
+    let mut attached = tree.attached_entities().peekable();
     for &(entity, handle) in context.entities {
         if F::matches(&filters, handle.slot)
             && D::matches(&columns, handle.slot)
-            && (!check_disabled || visible(tree, entity, visibility))
+            && (!check_disabled
+                || visibility & if admits(&mut hidden, entity) { 2 } else { 1 } != 0)
         {
+            if index_children && admits(&mut attached, entity) {
+                rows.child_rows.insert(entity, rows.rows.len());
+            }
             rows.rows.push(Row {
                 entity,
                 handle,
@@ -755,6 +749,19 @@ fn read_rows<D: QueryData, F: Filter>(rows: &mut Rows<D::Owned>, context: &ReadC
             });
         }
     }
+}
+
+fn admits(entities: &mut Peekable<impl Iterator<Item = Entity>>, entity: Entity) -> bool {
+    while let Some(&next) = entities.peek() {
+        match next.cmp(&entity) {
+            std::cmp::Ordering::Less => {
+                entities.next();
+            }
+            std::cmp::Ordering::Equal => return true,
+            std::cmp::Ordering::Greater => break,
+        }
+    }
+    false
 }
 
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
@@ -766,12 +773,13 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Query<'_, D, F> {
         describe::<D, F>(name, list);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        read_rows::<D, F>(state, context);
+        read_rows::<D, F>(state, context, true);
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, context: &ReadContext<'_>) -> Self::Item<'t> {
         Query {
             rows: &mut state.rows,
+            child_rows: &state.child_rows,
             tree: Arc::clone(&context.candidate.state.tree),
             columns: <D::For<'t> as sealed::Data>::bind(
                 context.loans.expect("lending query columns"),
@@ -794,7 +802,7 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Single<'_, D, F> {
         describe::<D, F>(name, list);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        read_rows::<D, F>(state, context);
+        read_rows::<D, F>(state, context, false);
         if state.rows.len() != 1 {
             return Err(Error::refused(
                 "T0304",
@@ -834,7 +842,7 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Option<Single<'_, D, F>
         describe::<D, F>(name, list);
     }
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
-        read_rows::<D, F>(state, context);
+        read_rows::<D, F>(state, context, false);
         if state.rows.len() > 1 {
             return Err(Error::refused(
                 "T0304",
@@ -880,14 +888,20 @@ pub(crate) fn matching<F: Filter>(
 ) -> Vec<Entity> {
     let mut projection = Projection::default();
     F::describe(&mut projection);
+    let visibility = F::VISIBILITY.unwrap_or(1);
+    let check_disabled = tree.has_disabled() && visibility != 3;
+    let mut hidden = tree.hidden_entities().peekable();
     entities
         .iter()
         .filter_map(|&(entity, handle)| {
-            (visible(tree, entity, F::VISIBILITY.unwrap_or(1))
-                && projection
-                    .present
-                    .iter()
-                    .all(|column| world.has_component(handle, column.key))
+            ((if check_disabled {
+                visibility & if admits(&mut hidden, entity) { 2 } else { 1 } != 0
+            } else {
+                visibility & 1 != 0
+            }) && projection
+                .present
+                .iter()
+                .all(|column| world.has_component(handle, column.key))
                 && projection
                     .absent
                     .iter()
@@ -895,8 +909,4 @@ pub(crate) fn matching<F: Filter>(
             .then_some(entity)
         })
         .collect()
-}
-
-fn visible(tree: &Tree, entity: Entity, visibility: u8) -> bool {
-    visibility == 3 || visibility & if tree.is_disabled(entity) { 2 } else { 1 } != 0
 }

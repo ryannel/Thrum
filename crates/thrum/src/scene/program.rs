@@ -239,7 +239,9 @@ impl Program {
         // The SDK's own structural columns are available to manual rules.
         add(Column::of::<Transform2d>());
         add(Column::of::<Transform3d>());
-        add(Column::of::<Origin>());
+        if !prefabs.is_empty() {
+            add(Column::of::<Origin>());
+        }
         for prefab in prefabs.entries() {
             prefab.columns(&mut add);
             for scene in &scenes {
@@ -434,7 +436,7 @@ impl Program {
         };
         let result = catch_unwind(AssertUnwindSafe(|| invocation.call(&mut context, &parts)));
         call.candidate.entities = entities;
-        match result {
+        let result = (|| match result {
             Ok(Ok(output)) => {
                 if let Some(error) = call
                     .candidate
@@ -471,7 +473,9 @@ impl Program {
                     "Correct the rule and retry the tick.",
                 ))
             }
-        }
+        })();
+        scratch.return_prefab_buffers();
+        result
     }
 
     fn rule(

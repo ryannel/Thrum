@@ -102,13 +102,18 @@ fn optional_query_items_and_intersected_visibility() -> Result {
 #[test]
 fn under_yields_distinct_mutable_rows_in_attachment_order() -> Result {
     let mut game = Game::new("attachment order")
-        .max_entities(4)
+        .max_entities(128)
         .component::<A>()
         .scene(|_: &mut Scene| {})
         .test()?;
     let parent = game.spawn(())?;
     let earlier = game.spawn((A(1),))?;
     let later = game.spawn((A(2),))?;
+    game.run(|mut entities: Entities<'_>| {
+        for _ in 0..96 {
+            entities.spawn((A(3),));
+        }
+    })?;
     game.run(move |mut entities: Entities<'_>| {
         entities
             .attach(later)
@@ -129,5 +134,50 @@ fn under_yields_distinct_mutable_rows_in_attachment_order() -> Result {
     })?;
     assert_eq!(game.get::<A>(earlier)?, A(2));
     assert_eq!(game.get::<A>(later)?, A(1));
+    assert!(
+        game.find::<With<A>>()[2..]
+            .iter()
+            .all(|&root| game.get::<A>(root).is_ok_and(|value| value == A(3)))
+    );
     Ok(())
+}
+
+#[test]
+fn spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch() {
+    let output = rustc(
+        r#"
+        use thrum::prelude::*;
+        prefabs! { const RELIC: Prefab = "relic"; }
+        fn main() -> Result {
+            let mut game = Game::new("retired parent")
+                .prefab(RELIC, ())
+                .scene(|_: &mut Scene| {})
+                .test()?;
+            let parent = game.spawn(())?;
+            let before = game.digest();
+            let error = game.run(move |mut entities: Entities| {
+                assert!(entities.despawn(parent));
+                entities.spawn(RELIC.at_local(1, 0).under(parent));
+            }).expect_err("the retired parent cannot take a child");
+            let message = error.to_string();
+            assert_eq!(error.code(), "T0313");
+            assert!(message.contains(&format!("{parent:?}")));
+            assert!(message.contains("live or reserved entity"));
+            assert_eq!(game.digest(), before);
+            assert!(game.alive(parent));
+            let child = game.spawn(RELIC.at_local(1, 0).under(parent))?;
+            assert!(game.alive(child));
+            game.despawn(parent)?;
+            assert!(!game.alive(child));
+            assert_eq!(game.run(move |mut all: Query<Entity>| all.under(parent).count())?, 0);
+            Ok(())
+        }
+        "#,
+        true,
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

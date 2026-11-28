@@ -820,3 +820,8 @@
 - WP11 SDK-surface follow-up. Every new public item has a runnable example. The `prefabs!` example runs
   as a standalone doctest so its declarations stay in that linked game. Prefab registration uses SDK
   constructors and a private declaration list, keeping the link-time registration types off the public API.
+- 2026-11-28 WP11 review fixes. The rule barrier resolves keep-world edits against the transforms that
+  commit, applies retirement in structural order, and refuses attachments to retired lives. Prefab
+  placement participates in ordered overrides, and startup checks account for inherited disabling.
+  The Mac guards exercise both transform dimensions, diagnostics and rollback, ordered retirement,
+  direct ownership lookups, and full-capacity prefab bursts. [Review repair proofs](../../../.orchestrate/evidence/GAME-SDK/WP11/review-repair.md)

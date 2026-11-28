@@ -122,6 +122,10 @@ impl DenseDirectory {
         self.slot_to_row[slot]
     }
 
+    pub(super) fn rows_by_slot(&self) -> &[usize] {
+        &self.slot_to_row
+    }
+
     pub(super) fn slot_at(&self, row: usize) -> usize {
         self.row_to_slot[row]
     }

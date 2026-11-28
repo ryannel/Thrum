@@ -15,6 +15,7 @@ pub(crate) trait StagedColumn: Send + Sync {
         writer: &mut EntityWriter<'_>,
     ) -> std::result::Result<(), RegisteredWorldError>;
     fn clear(&mut self);
+    fn reserve(&mut self, capacity: usize);
 }
 
 pub(crate) struct Values<T>(Vec<(Entity, T)>);
@@ -63,6 +64,10 @@ impl<T: Data> StagedColumn for Values<T> {
     fn clear(&mut self) {
         self.0.clear();
     }
+
+    fn reserve(&mut self, capacity: usize) {
+        self.0.reserve(capacity.saturating_sub(self.0.len()));
+    }
 }
 
 #[derive(Default)]
@@ -94,6 +99,12 @@ impl Staging {
         for index in self.touched.drain(..) {
             self.columns[index].clear();
             self.used[index] = false;
+        }
+    }
+
+    pub(crate) fn reserve(&mut self, capacity: usize) {
+        for column in &mut self.columns {
+            column.reserve(capacity);
         }
     }
 

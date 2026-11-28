@@ -9,7 +9,7 @@
     "implementation": "The SDK resolves linked prefab declarations and variants before play. Structural edits land between rules. The tentative world carries hierarchy and disable state through commit and rewind, with prefab origin stored on spawned entities.",
     "correctness": "Windowless Mac tests cover startup and tick refusals, bounded preserve-world reparenting, prefab and query behavior, and digest equality after rewind and replay.",
     "visuals": "No visual proof is required for this work package.",
-    "device": "The Mac proof uses CPU-only rules. An allocation counter covers repeated plain and customized prefab spawns after warming the structural queue.",
+    "device": "The M3 Max proof uses CPU-only rules. A spawn-call allocation counter covers the first customized spawn, a burst with disabled children up to world capacity, and reuse after cancelling a reserved spawn.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP11/index.md"
   },
   "game_ui": {

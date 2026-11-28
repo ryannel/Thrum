@@ -221,7 +221,7 @@ macro_rules! functions {
                 let name = type_name::<F>();
                 let stream = list.0.random_parameter().map_or(0, |_| stream(name));
                 let loan_types = list.0.loan_types();
-                let mut loans = Loans::default();
+                let mut loans = Loans::new(&list.0);
                 let mut state: ($($parameter::State,)*) = Default::default();
                 Invocation {
                     name,

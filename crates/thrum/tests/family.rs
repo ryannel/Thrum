@@ -1,5 +1,81 @@
 use thrum::prelude::*;
 
+#[derive(Resource, Default)]
+struct Carry(Option<(Entity, Entity)>);
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn move_parent_and_attach(
+    ids: Res<'_, Carry>,
+    mut poses: Query<'_, (&mut Transform2d, &mut Transform3d)>,
+    mut entities: Entities<'_>,
+    family: Family<'_>,
+) {
+    let (parent, child) = ids.0.expect("fixture provides the parent and child");
+    let before2 = family.world2d(parent);
+    let before3 = family.world3d(parent);
+    let (two, three) = poses.get_mut(parent).expect("fixture provides both poses");
+    two.position.x = Num::from(20);
+    three.position.x = Num::from(20);
+    assert_eq!(entities.world2d(parent), before2);
+    assert_eq!(family.world3d(parent), before3);
+    assert_ne!(two.position.x, before2.position.x);
+    assert_ne!(three.position.x, before3.position.x);
+    entities.attach(child).to(parent).keep_world();
+}
+
+#[test]
+fn keep_world_uses_the_parent_pose_that_commits() -> Result {
+    let mut game = Game::new("moving parent")
+        .resource(Carry::default())
+        .scene(|scene: &mut Scene| scene.rules(move_parent_and_attach))
+        .test()?;
+    let quarter = Angle::degrees(90);
+    let parent = game.spawn((
+        Transform2d::at(10, 0).turned(quarter).scaled(2),
+        Transform3d::at(10, 0, 0).turned_y(quarter).scaled(2),
+    ))?;
+    let child2 = Transform2d::at(2, 4);
+    let child3 = Transform3d::at(2, 4, 6);
+    let child = game.spawn((child2, child3))?;
+    game.run(move |mut ids: ResMut<'_, Carry>| ids.0 = Some((parent, child)))?;
+    game.step()?;
+    let digest = game.digest();
+    game.run(move |family: Family<'_>| {
+        assert_eq!(family.parent(child), Some(parent));
+        assert_eq!(family.world2d(parent).position.x, Num::from(20));
+        assert_eq!(family.world3d(parent).position.x, Num::from(20));
+        assert!(family.world2d(child).same_encoding(&child2));
+        assert!(family.world3d(child).same_encoding(&child3));
+    })?;
+    game.rewind(1)?;
+    game.step()?;
+    assert_eq!(game.digest(), digest);
+    Ok(())
+}
+
+#[test]
+fn detaching_before_retirement_keeps_the_child_eligible_for_despawn() -> Result {
+    let mut game = Game::new("ordered retirement")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let parent = game.spawn(())?;
+    let child = game.spawn((Transform2d::at(2, 3),))?;
+    game.run(move |mut entities: Entities<'_>| {
+        entities.attach(child).to(parent).keep_world();
+    })?;
+    game.run(move |mut entities: Entities<'_>| {
+        entities.detach(child).keep_world();
+        assert!(entities.despawn(parent));
+        assert!(entities.despawn(child));
+        assert!(!entities.despawn(child));
+    })?;
+    assert!(!game.alive(parent) && !game.alive(child));
+    Ok(())
+}
+
 #[derive(Component)]
 struct PickUp(Timer);
 
