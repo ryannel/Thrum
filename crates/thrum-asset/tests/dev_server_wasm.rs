@@ -45,6 +45,7 @@ async fn loads_a_publication_then_long_polls_the_next_one() {
             ProductKind::Font => {
                 thrum_asset::FontProduct::open(bytes).expect("font");
             }
+            ProductKind::Sound | ProductKind::Music => panic!("unexpected audio in demo"),
             ProductKind::SpriteSheet => {
                 thrum_asset::SheetProduct::open(bytes).expect("sprite sheet");
             }

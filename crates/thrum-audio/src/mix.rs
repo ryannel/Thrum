@@ -1,3 +1,4 @@
+pub(crate) mod music;
 pub(crate) mod snapshot;
 mod voice;
 
@@ -10,8 +11,10 @@ use crate::{
     record::Transport,
     samples::{Bank, Lease},
     spatial,
+    tracks::Tracks,
 };
 
+use music::{Music, MusicChange};
 use voice::{Envelope, Voice, range_ramp_frames};
 
 pub(crate) enum Command {
@@ -24,6 +27,7 @@ pub(crate) enum StateChange {
     Emitter(usize, Option<EmitterVoice>, Option<u64>),
     Listener(Listener),
     Volumes(Volumes),
+    Music(MusicChange),
 }
 
 pub(crate) struct EmitterVoice {
@@ -105,6 +109,7 @@ pub struct Mix {
     shots: VoiceSlots,
     emitters: VoiceSlots,
     tails: Vec<Voice>,
+    music: Music,
     started: Vec<Outcome>,
     state_reader: Option<snapshot::Subscriber>,
     state_floor: Option<u64>,
@@ -128,10 +133,12 @@ impl Mix {
         commands: Consumer<Command>,
         transport: Arc<Transport>,
         bank: Arc<Bank>,
+        tracks: Arc<Tracks>,
         state_reader: snapshot::Subscriber,
     ) -> Self {
         Self {
             config,
+            music: Music::new(tracks),
             shots: VoiceSlots::new(config.one_shots),
             emitters: VoiceSlots::new(config.emitters),
             tails: Vec::with_capacity(tail_capacity(config).expect("configuration was validated")),
@@ -214,7 +221,8 @@ impl Mix {
         self.record
     }
 
-    pub(crate) fn rebuilt(&mut self, mut record: Record) {
+    pub(crate) fn rebuilt(&mut self, previous: &mut Self, mut record: Record) {
+        std::mem::swap(&mut self.music, &mut previous.music);
         record.voices = 0;
         self.record = record;
         self.resume.restart(self.config.ramp_frames);
@@ -226,6 +234,7 @@ impl Mix {
         } else {
             0
         };
+        self.music.publish(&mut self.record);
         self.transport.stats.publish(&self.record);
     }
 
@@ -294,6 +303,7 @@ impl Mix {
                 }
             }
             StateChange::Volumes(volumes) => self.volumes = volumes,
+            StateChange::Music(change) => self.music.change(change),
         }
     }
 
@@ -307,6 +317,9 @@ impl Mix {
             self.listener = snapshot.listener;
             self.volumes = snapshot.volumes;
             self.current = snapshot.volumes;
+            if let Some(change) = snapshot.music {
+                self.music.change(change);
+            }
             // An emitter may have been reassigned while stopped. Move retained voices by
             // identity before applying the snapshot so their loop positions follow them.
             for (index, emitter) in snapshot.emitters.iter().enumerate() {
@@ -522,7 +535,13 @@ impl Mix {
         self.tails
             .retain_mut(|voice| voice.render(self.config, &mut frame) && !voice.tail_done());
         let scale = (self.current.effects * self.current.master) * self.resume.value;
-        let scaled = frame.map(|sample| sample * scale);
+        let mut scaled = frame.map(|sample| sample * scale);
+        if let Some(music) = self.music.render() {
+            let scale = (self.current.music * self.current.master) * self.resume.value;
+            for (output, sample) in scaled.iter_mut().zip(music) {
+                *output += sample * scale;
+            }
+        }
         self.record.clipped_frames += u64::from(scaled.iter().any(|s| s.abs() >= self.config.knee));
         *output = scaled.map(|sample| clip(sample, self.config.knee));
         self.glide_volumes();

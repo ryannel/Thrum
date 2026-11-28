@@ -8,3 +8,8 @@ mod edit_to_visible;
 mod hostile_products;
 mod preview_saves;
 mod serve_and_watch;
+mod sound_codec;
+mod sound_hostile;
+mod sound_source;
+mod sound_store;
+mod sound_support;

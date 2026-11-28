@@ -12,18 +12,53 @@ struct Module {
     reference: Option<ReferenceRun>,
     full: Option<FullPool>,
     output: [f32; 8192],
+    products: [u8; 16_384],
+    lengths: [usize; 4],
 }
 
 thread_local! {
     static MODULE: RefCell<Module> = const { RefCell::new(Module {
         reference: None, full: None, output: [0.0; 8192],
+        products: [0; 16_384], lengths: [0; 4],
     }) };
+}
+
+impl Module {
+    fn inputs(&self) -> [&[u8]; 4] {
+        let mut bytes = self.products.as_slice();
+        self.lengths.map(|len| {
+            let (product, remaining) = bytes.split_at(len);
+            bytes = remaining;
+            product
+        })
+    }
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_product_buffer() -> *mut u8 {
+    MODULE.with_borrow_mut(|m| m.products.as_mut_ptr())
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_product_lengths(a: usize, b: usize, c: usize, d: usize) -> bool {
+    MODULE.with_borrow_mut(|m| {
+        let lengths = [a, b, c, d];
+        if lengths.into_iter().fold(0_usize, usize::saturating_add) > m.products.len() {
+            return false;
+        }
+        m.lengths = lengths;
+        true
+    })
 }
 
 // SAFETY: Each export has an audio-specific name unique to this module.
 #[unsafe(no_mangle)]
 extern "C" fn audio_reference_prepare() {
-    MODULE.with_borrow_mut(|m| m.reference = Some(ReferenceRun::default()));
+    MODULE.with_borrow_mut(|m| {
+        m.reference = Some(ReferenceRun::new(m.inputs()).expect("valid reference products"))
+    });
 }
 
 // SAFETY: Each export has an audio-specific name unique to this module.
@@ -46,7 +81,10 @@ extern "C" fn audio_output_samples() -> *const f32 {
 // SAFETY: Each export has an audio-specific name unique to this module.
 #[unsafe(no_mangle)]
 extern "C" fn audio_cost_prepare() {
-    MODULE.with_borrow_mut(|m| m.full = Some(FullPool::new().expect("valid cost scene")));
+    MODULE.with_borrow_mut(|m| {
+        let [_, first, second, third] = m.inputs();
+        m.full = Some(FullPool::with_tracks([first, second, third]).expect("valid cost scene"));
+    });
 }
 
 // SAFETY: Each export has an audio-specific name unique to this module.

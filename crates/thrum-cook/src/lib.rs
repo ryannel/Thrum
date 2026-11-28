@@ -9,6 +9,7 @@
 
 mod error;
 pub use error::{OriginError, TextureEncodeError, TripwireError};
+mod audio;
 mod cas;
 mod cooker;
 pub mod demo;
@@ -26,6 +27,7 @@ mod write;
 
 use std::fmt;
 
+pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
 pub use cooker::{CookConfig, CookReport, Cooker};
 pub use server::{AllowedOrigins, DevServer, Publications};
@@ -55,6 +57,8 @@ pub enum CookError {
     TextureEncode(TextureEncodeError),
     /// A cooked product failed runtime validation.
     Product(thrum_asset::AssetError),
+    /// An audio product failed runtime validation.
+    AudioProduct(thrum_asset::audio::AudioProductError),
     /// The filesystem watcher failed.
     Watch(notify::Error),
     /// The filesystem event stream ended; restart the watcher.
@@ -82,6 +86,7 @@ impl fmt::Display for CookError {
             Self::ImageImport(source) => write!(f, "source image import failed: {source}"),
             Self::TextureEncode(source) => write!(f, "texture encode failed: {source}"),
             Self::Product(error) => write!(f, "cooked product refused: {error}"),
+            Self::AudioProduct(error) => write!(f, "cooked product refused: {error}"),
             Self::Watch(reason) => write!(f, "watcher failed: {reason}"),
             Self::WatchDisconnected => {
                 f.write_str("watcher event stream disconnected; restart the watcher")
@@ -96,6 +101,7 @@ impl std::error::Error for CookError {
         match self {
             Self::Io(error) => Some(error),
             Self::Product(error) => Some(error),
+            Self::AudioProduct(error) => Some(error),
             Self::Watch(error) => Some(error),
             Self::MeshImport { source, .. } => Some(source),
             Self::ImageImport(error) => Some(error),
@@ -114,5 +120,11 @@ impl From<std::io::Error> for CookError {
 impl From<thrum_asset::AssetError> for CookError {
     fn from(error: thrum_asset::AssetError) -> Self {
         Self::Product(error)
+    }
+}
+
+impl From<thrum_asset::audio::AudioProductError> for CookError {
+    fn from(error: thrum_asset::audio::AudioProductError) -> Self {
+        Self::AudioProduct(error)
     }
 }

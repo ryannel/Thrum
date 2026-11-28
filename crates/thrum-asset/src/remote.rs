@@ -221,6 +221,8 @@ fn kind_index(kind: ProductKind) -> usize {
         ProductKind::Volume => 2,
         ProductKind::SpriteSheet => 3,
         ProductKind::Font => 4,
+        ProductKind::Sound => 5,
+        ProductKind::Music => 6,
     }
 }
 

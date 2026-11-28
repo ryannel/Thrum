@@ -1,9 +1,12 @@
 use std::{num::NonZeroUsize, sync::Arc};
 
 use crate::{
-    Config, Fate, Handle, Listener, Mix, Outcome, Place, Play, PlayNumber, SoundId, VoiceSettings,
-    Volumes,
-    mix::{Command, EmitterVoice, StateChange},
+    Config, Error, Fate, Handle, Listener, Mix, MusicId, Outcome, Place, Play, PlayNumber, SoundId,
+    VoiceSettings, Volumes,
+    mix::{
+        Command, EmitterVoice, StateChange,
+        music::{MusicChange, Request},
+    },
 };
 
 const LENGTH: usize = 8193;
@@ -56,6 +59,13 @@ const STEPS: &[(usize, Step)] = &[
     ),
     (1200, Step::End(1)),
     (1501, Step::Play(1, settings(1.0, 0.5, None), None)),
+    (2021, Step::Play(3, settings(0.5, 1.0, None), None)),
+    (2250, Step::Emitter(0, 3, settings(0.5, 1.0, None), false)),
+    (3000, Step::End(0)),
+    (3030, Step::Music(Some(0), 256)),
+    (5600, Step::Music(Some(1), 777)),
+    (5989, Step::Music(Some(2), 1337)),
+    (7700, Step::Music(None, 320)),
 ];
 
 const fn at(x: f32, y: f32) -> Place {
@@ -81,13 +91,15 @@ enum Step {
     Stop(u64),
     Listener(Listener),
     Volumes(Volumes),
+    Music(Option<usize>, u32),
 }
 
 /// The frame-addressed reference script. Set it up before pulling and use arbitrary buffer sizes.
 pub struct ReferenceRun {
     mix: Mix,
     handle: Handle,
-    sounds: [SoundId; 3],
+    sounds: [SoundId; 4],
+    tracks: [MusicId; 3],
     frame: usize,
     next: usize,
     number: u64,
@@ -95,12 +107,25 @@ pub struct ReferenceRun {
 
 impl Default for ReferenceRun {
     fn default() -> Self {
+        Self::new(super::REFERENCE_PRODUCTS).expect("valid retained reference products")
+    }
+}
+
+impl ReferenceRun {
+    /// Prepares the frame script with a cooked sound and three cooked music tracks.
+    ///
+    /// # Errors
+    /// Returns a format or audio setup error.
+    ///
+    /// # Panics
+    /// The reference's fixed PCM fixtures do not fit in their sample type.
+    pub fn new([effect, first, second, third]: [&[u8]; 4]) -> Result<Self, Error> {
         let config = Config {
             one_shots: 2,
             emitters: 2,
             ..Config::default()
         };
-        let (mut handle, mut mix) = Handle::new(config).expect("valid reference configuration");
+        let (mut handle, mut mix) = Handle::new(config)?;
         let mono: Arc<[i16]> = (0_i32..509)
             .map(|i| i16::try_from(i * 83 % 12_001 - 6_000).expect("bounded mono sample"))
             .collect();
@@ -116,23 +141,28 @@ impl Default for ReferenceRun {
             .map(|i| if i % 23 < 11 { 32767 } else { -32768 })
             .collect();
         let sounds = [
-            handle.add_sound(mono, 1).expect("reference mono"),
-            handle.add_sound(stereo, 2).expect("reference stereo"),
-            handle.add_sound(full, 1).expect("reference full scale"),
+            handle.add_sound(mono, 1)?,
+            handle.add_sound(stereo, 2)?,
+            handle.add_sound(full, 1)?,
+            handle.add_cooked_sound(effect)?,
+        ];
+        let tracks = [
+            handle.add_music(first)?,
+            handle.add_music(second)?,
+            handle.add_music(third)?,
         ];
         mix.start_pulling();
-        Self {
+        Ok(Self {
             mix,
             handle,
             sounds,
+            tracks,
             frame: 0,
             next: 0,
             number: 0,
-        }
+        })
     }
-}
 
-impl ReferenceRun {
     /// Remaining stereo frames.
     pub fn remaining(&self) -> usize {
         LENGTH - self.frame
@@ -203,6 +233,16 @@ impl ReferenceRun {
             Step::Stop(number) => Command::Stop(PlayNumber(number)),
             Step::Listener(listener) => Command::State(0, StateChange::Listener(listener)),
             Step::Volumes(volumes) => Command::State(0, StateChange::Volumes(volumes)),
+            Step::Music(track, frames) => Command::State(
+                0,
+                StateChange::Music(MusicChange {
+                    request: Request {
+                        track: track.map(|track| self.tracks[track]),
+                        frames,
+                    },
+                    number: self.next as u64 + 1,
+                }),
+            ),
         };
         self.mix.apply(command);
     }

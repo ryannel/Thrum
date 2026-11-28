@@ -17,6 +17,14 @@
 #[cfg(target_endian = "big")]
 compile_error!("Thrum cooked products are little-endian");
 
+#[cfg(feature = "audio-products")]
+/// Typed views and codec layout for cooked sound and music.
+pub mod audio {
+    pub use thrum_audio_format::{
+        AudioProductError, MusicLayout, MusicProduct, SAMPLE_RATE, SoundProduct, music_header, qoa,
+        sound_header,
+    };
+}
 mod bytes;
 mod container;
 mod error;

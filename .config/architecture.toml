@@ -12,7 +12,11 @@ allowed_workspace_dependencies = ["thrum-render"]
 
 [packages.thrum-audio]
 manifest = "crates/thrum-audio/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-audio-format", "thrum-test-support"]
+
+[packages.thrum-audio-format]
+manifest = "crates/thrum-audio-format/Cargo.toml"
+allowed_workspace_dependencies = []
 
 [packages.thrum-core]
 manifest = "crates/thrum-core/Cargo.toml"
@@ -143,7 +147,7 @@ allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-contr
 [packages.thrum-asset]
 manifest = "crates/thrum-asset/Cargo.toml"
 # Runtime half of G5: shipping games read cooked products through this package only.
-allowed_workspace_dependencies = []
+allowed_workspace_dependencies = ["thrum-audio-format"]
 
 [packages.thrum-asset-gpu]
 manifest = "crates/thrum-asset-gpu/Cargo.toml"
@@ -557,3 +561,15 @@ requirement = "=2.0.119"
 license = "MIT OR Apache-2.0"
 purpose = "Parse and generate the game SDK's deterministic world-data and parameter derives"
 target_cost = "Host-only procedural macro dependency, with no game runtime cost"
+
+[external_dependencies.lewton]
+requirement = "=0.10.2"
+license = "MIT OR Apache-2.0"
+purpose = "Decode Vorbis source packets"
+target_cost = "Authoring-only audio cooker"
+
+[external_dependencies.ogg]
+requirement = "=0.8.0"
+license = "BSD-3-Clause"
+purpose = "Validate and read Ogg source packets"
+target_cost = "Authoring-only audio cooker"

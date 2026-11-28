@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
+import { join } from 'node:path';
 
-const [, , path, mode, pullSize] = process.argv;
+const [, , path, fixtures, mode, pullSize] = process.argv;
 const module = await WebAssembly.compile(await readFile(path));
 const imports = WebAssembly.Module.imports(module);
 if (imports.length !== 0) {
@@ -9,6 +10,18 @@ if (imports.length !== 0) {
 }
 
 const exports = (await WebAssembly.instantiate(module)).exports;
+const products = await Promise.all(
+    ['effect.sound', 'track-a.music', 'track-b.music', 'track-c.music']
+        .map(name => readFile(join(fixtures, name))),
+);
+if (!exports.audio_product_lengths(...products.map(bytes => bytes.length))) {
+    throw new Error('cooked audio products exceed the module proof buffer');
+}
+let pointer = exports.audio_product_buffer();
+for (const bytes of products) {
+    new Uint8Array(exports.memory.buffer, pointer, bytes.length).set(bytes);
+    pointer += bytes.length;
+}
 if (mode === 'costs') {
     exports.audio_cost_prepare();
     const start = performance.now();

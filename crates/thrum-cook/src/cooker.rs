@@ -12,7 +12,7 @@ use crate::cas::{Cas, Durability};
 use crate::stat_cache::{ScanCounts, StatCache};
 use crate::texture::Quality;
 use crate::write::ContainerWriter;
-use crate::{CookError, font, mesh, sheet, texture};
+use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, texture};
 
 /// Version of every cooker's output; bump to invalidate all cached actions.
 /// 3: mirrored glTF nodes keep front-face winding and outward normals.
@@ -111,6 +111,7 @@ enum PreparedSource {
     Volume(texture::VolumeMips),
     Sheet(sheet::PreparedSheet),
     Font(Vec<u8>),
+    Audio(Vec<u8>),
 }
 
 /// Incremental cooker owning one store.
@@ -644,7 +645,7 @@ impl Cooker {
                 ));
                 continue;
             };
-            let (path, hash, kind, linear) = (*path, **hash, *kind, *linear);
+            let (path, hash, mut kind, linear) = (*path, **hash, *kind, *linear);
             let mut inputs = vec![(path.clone(), hash)];
             if let Some(parent) = path.parent() {
                 if kind == ProductKind::SpriteSheet
@@ -657,6 +658,13 @@ impl Cooker {
                     && let Some(input_hash) = files.get(input)
                 {
                     inputs.push((input.clone(), *input_hash));
+                }
+            }
+            if kind == ProductKind::Sound {
+                let sidecar = path.with_extension("music.json");
+                if let Some(hash) = files.get(&sidecar) {
+                    kind = ProductKind::Music;
+                    inputs.push((sidecar, *hash));
                 }
             }
             if kind == ProductKind::Mesh {
@@ -681,7 +689,10 @@ impl Cooker {
                     }
                 }
             }
-            let profiles = if matches!(kind, ProductKind::Mesh | ProductKind::Font) {
+            let profiles = if matches!(
+                kind,
+                ProductKind::Mesh | ProductKind::Font | ProductKind::Sound | ProductKind::Music
+            ) {
                 vec![Profile::Portable]
             } else {
                 self.config.profiles.clone()
@@ -825,6 +836,18 @@ impl Cooker {
             ProductKind::Volume => {
                 texture::prepare_volume(&read_verified()?).map(PreparedSource::Volume)
             }
+            ProductKind::Sound | ProductKind::Music => {
+                let mode = if let Some((sidecar, hash)) = job.inputs.get(1) {
+                    let bytes = std::fs::read(self.config.source.join(sidecar))?;
+                    if ContentHash::of(&bytes) != *hash {
+                        return Err(changed());
+                    }
+                    audio::music_settings(sidecar, &bytes)?
+                } else {
+                    AudioKind::Sound
+                };
+                cook_audio(&job.inputs[0].0, &read_verified()?, mode).map(PreparedSource::Audio)
+            }
             ProductKind::SpriteSheet | ProductKind::Font => {
                 let description = read_verified()?;
                 let images = job.inputs[1..].iter().map(|(path, hash)| {
@@ -846,7 +869,9 @@ impl Cooker {
     fn run(&self, job: &Job, prepared: &PreparedSource) -> Result<Product, CookError> {
         let encoded;
         let bytes = match prepared {
-            PreparedSource::Mesh(bytes) | PreparedSource::Font(bytes) => bytes.as_slice(),
+            PreparedSource::Mesh(bytes)
+            | PreparedSource::Font(bytes)
+            | PreparedSource::Audio(bytes) => bytes.as_slice(),
             PreparedSource::Texture(texture) => {
                 encoded = texture.encode(job.profile, self.config.quality)?;
                 &encoded
@@ -912,9 +937,13 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
         "gltf" | "glb" => ProductKind::Mesh,
         "png" | "jpg" | "jpeg" => ProductKind::Texture,
         "tvol" => ProductKind::Volume,
+        "wav" | "ogg" => ProductKind::Sound,
         _ => return None,
     };
     let stem = path.with_extension("");
+    if kind == ProductKind::Sound {
+        return Some((logical_name(&stem), kind, false));
+    }
     let (stem, linear) = match stem.extension() {
         Some(infix) if infix == "linear" => (stem.with_extension(""), true),
         _ => (stem, false),
@@ -940,6 +969,9 @@ fn action_key(
     hasher.update(b"thrum-cook action\0");
     hasher.update(&COOKER_VERSION.to_le_bytes());
     hasher.update(ENCODERS.as_bytes());
+    if matches!(kind, ProductKind::Sound | ProductKind::Music) {
+        hasher.update(audio::ACTION_VERSION);
+    }
     hasher.update(&[
         kind.code(),
         profile.code(),
@@ -956,17 +988,23 @@ fn action_key(
 }
 
 fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
-    let bytes = thrum_asset::ProductBytes::copy_from(bytes);
+    let owned = || thrum_asset::ProductBytes::copy_from(bytes);
     match kind {
-        ProductKind::Mesh => thrum_asset::MeshProduct::open(bytes)?.validate_references()?,
+        ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
         ProductKind::SpriteSheet => {
-            thrum_asset::SheetProduct::open(bytes)?;
+            thrum_asset::SheetProduct::open(owned())?;
         }
         ProductKind::Font => {
-            thrum_asset::FontProduct::open(bytes)?;
+            thrum_asset::FontProduct::open(owned())?;
+        }
+        ProductKind::Sound => {
+            thrum_asset::audio::SoundProduct::open(bytes)?;
+        }
+        ProductKind::Music => {
+            thrum_asset::audio::MusicProduct::open(bytes)?;
         }
         ProductKind::Texture | ProductKind::Volume => {
-            let texture = thrum_asset::Ktx2::open(bytes)?;
+            let texture = thrum_asset::Ktx2::open(owned())?;
             if texture.is_3d() != (kind == ProductKind::Volume) || texture.array_layers() > 1 {
                 return Err(CookError::Source(
                     "texture dimension does not match product kind".into(),

@@ -4,6 +4,7 @@ mod mix;
 mod record;
 mod samples;
 mod spatial;
+mod tracks;
 mod types;
 
 pub mod diagnostics;
@@ -14,9 +15,8 @@ mod module;
 pub use handle::Handle;
 pub use mix::Mix;
 pub use types::{
-    Config, EmitterId, Error, Fate, Listener, Outcome, Place, Play, PlayNumber, Record, SoundId,
-    VoiceSettings, Volumes,
+    Config, EmitterId, Error, Fate, Listener, MusicId, Outcome, Place, Play, PlayNumber, Record,
+    SoundId, VoiceSettings, Volumes,
 };
 
-/// Stereo frames generated per second.
-pub const SAMPLE_RATE: u32 = 48_000;
+pub use thrum_audio_format::SAMPLE_RATE;

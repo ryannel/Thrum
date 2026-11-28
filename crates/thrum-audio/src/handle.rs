@@ -6,14 +6,20 @@ use std::{
 };
 
 use rtrb::{Producer, RingBuffer};
+use thrum_audio_format::{MusicLayout, MusicProduct, SoundProduct};
 
 use crate::{
-    Config, EmitterId, Error, Fate, Listener, Mix, Outcome, Play, PlayNumber, Record, SoundId,
-    VoiceSettings, Volumes,
-    mix::{Command, EmitterVoice, StateChange, snapshot, tail_capacity},
+    Config, EmitterId, Error, Fate, Listener, Mix, MusicId, Outcome, Play, PlayNumber, Record,
+    SoundId, VoiceSettings, Volumes,
+    mix::{
+        Command, EmitterVoice, StateChange,
+        music::{MusicChange, Request},
+        snapshot, tail_capacity,
+    },
     record::{Outcomes, Transport},
     samples::{Clip, Samples},
     spatial,
+    tracks::{Track, Tracks, Transfer},
 };
 
 use emitters::Emitters;
@@ -32,6 +38,10 @@ pub struct Handle {
     volumes: Volumes,
     listener_dirty: bool,
     volumes_dirty: bool,
+    tracks: Arc<Tracks>,
+    track_progress: Vec<u32>,
+    music: Option<MusicChange>,
+    music_dirty: bool,
     emitters: Emitters,
     sent: Vec<SentEmitter>,
     blocked_state: Option<usize>,
@@ -77,6 +87,7 @@ impl Handle {
             return Err(Error::Config);
         }
         let samples = Samples::new(bank_capacity);
+        let tracks = Arc::new(Tracks::new(config.sounds));
         let (commands, receiver) = RingBuffer::new(config.commands);
         let transport = Arc::new(Transport::new(config.outcomes, 0));
         let (state_writer, state_reader) = snapshot::channel(config.emitters);
@@ -85,6 +96,7 @@ impl Handle {
             receiver,
             Arc::clone(&transport),
             samples.bank(),
+            Arc::clone(&tracks),
             state_reader,
         );
         Ok((
@@ -101,6 +113,10 @@ impl Handle {
                 volumes: Volumes::default(),
                 listener_dirty: false,
                 volumes_dirty: false,
+                tracks,
+                track_progress: Vec::with_capacity(config.sounds),
+                music: None,
+                music_dirty: false,
                 emitters: Emitters::new(config.emitters),
                 sent: vec![SentEmitter::default(); config.emitters],
                 blocked_state: None,
@@ -121,7 +137,18 @@ impl Handle {
     /// # Errors
     /// Returns a typed validation error or [Error::SoundTableFull].
     pub fn add_sound(&mut self, samples: Arc<[i16]>, channels: u8) -> Result<SoundId, Error> {
-        let clip = Clip::new(samples, channels)?;
+        self.insert_sound(Clip::new(samples, channels)?)
+    }
+
+    /// Registers the PCM from a validated sound product.
+    ///
+    /// # Errors
+    /// Returns a product validation error or [Error::SoundTableFull].
+    pub fn add_cooked_sound(&mut self, product: &[u8]) -> Result<SoundId, Error> {
+        self.insert_sound(Clip::cooked(&SoundProduct::open(product)?))
+    }
+
+    fn insert_sound(&mut self, clip: Clip) -> Result<SoundId, Error> {
         let slot = self
             .sounds
             .iter()
@@ -143,7 +170,18 @@ impl Handle {
         samples: Arc<[i16]>,
         channels: u8,
     ) -> Result<(), Error> {
-        let clip = Clip::new(samples, channels)?;
+        self.replace_clip(sound, Clip::new(samples, channels)?)
+    }
+
+    /// Replaces a sound with a cooked product. Active voices keep their original samples.
+    ///
+    /// # Errors
+    /// Returns a product validation error or [Error::UnknownSound].
+    pub fn replace_cooked_sound(&mut self, sound: SoundId, product: &[u8]) -> Result<(), Error> {
+        self.replace_clip(sound, Clip::cooked(&SoundProduct::open(product)?))
+    }
+
+    fn replace_clip(&mut self, sound: SoundId, clip: Clip) -> Result<(), Error> {
         let index = self.sound_index(sound).ok_or(Error::UnknownSound)?;
         let replacement = (sound, self.samples.add(clip));
         let (_, retired) = self.sounds[index]
@@ -321,6 +359,92 @@ impl Handle {
         }
     }
 
+    /// Registers a complete cooked track without decoding it into memory.
+    ///
+    /// # Errors
+    /// Returns a product validation error or [Error::MusicTableFull].
+    pub fn add_music(&mut self, product: &[u8]) -> Result<MusicId, Error> {
+        if self.track_progress.len() == self.config.sounds {
+            return Err(Error::MusicTableFull);
+        }
+        let layout = MusicProduct::open(product)?.layout();
+        self.insert_track(
+            Track::Complete {
+                layout,
+                bytes: product.into(),
+            },
+            0,
+        )
+    }
+
+    /// Starts an ordered transfer of a cooked track. The first piece must contain its
+    /// complete product and QOA file headers. Its PCM becomes available by codec slice.
+    ///
+    /// # Errors
+    /// Returns a format or storage error, or [Error::MusicTableFull].
+    pub fn begin_music(&mut self, first_piece: &[u8]) -> Result<MusicId, Error> {
+        if self.track_progress.len() == self.config.sounds {
+            return Err(Error::MusicTableFull);
+        }
+        let layout = MusicLayout::open(first_piece)?;
+        let mut next = 0;
+        layout.validate_prefix(first_piece, next)?;
+        let transfer = Transfer::new(layout)?;
+        transfer.append(first_piece, &mut next)?;
+        self.insert_track(Track::Arriving(transfer), next)
+    }
+
+    /// Appends the next bytes of a track opened by [Self::begin_music].
+    ///
+    /// # Errors
+    /// Returns an unknown track, complete track, or product format error. A rejected
+    /// piece leaves the published prefix and append position unchanged.
+    pub fn append_music(&mut self, track: MusicId, piece: &[u8]) -> Result<(), Error> {
+        let stored = self.tracks.get(track).ok_or(Error::UnknownMusic)?;
+        let Track::Arriving(transfer) = stored else {
+            return Err(Error::CompleteMusic);
+        };
+        transfer.append(piece, &mut self.track_progress[track.index()])?;
+        Ok(())
+    }
+
+    fn insert_track(&mut self, track: Track, next: u32) -> Result<MusicId, Error> {
+        let id = MusicId(self.track_progress.len());
+        self.tracks.insert(id, track)?;
+        self.track_progress.push(next);
+        Ok(id)
+    }
+
+    /// Sets the current music track, or fades to silence. Fade times are in seconds and
+    /// are rounded to frames, with a minimum of one ramp.
+    ///
+    /// # Errors
+    /// Returns [Error::UnknownMusic] for an unregistered track or [Error::FadeTime].
+    pub fn say_music(&mut self, track: Option<MusicId>, fade_seconds: f64) -> Result<(), Error> {
+        if track.is_some_and(|id| self.tracks.get(id).is_none()) {
+            return Err(Error::UnknownMusic);
+        }
+        let frames = (fade_seconds * f64::from(crate::SAMPLE_RATE)).round();
+        if !fade_seconds.is_finite() || fade_seconds < 0.0 || frames > f64::from(u32::MAX) {
+            return Err(Error::FadeTime);
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "rounded frame count was validated"
+        )]
+        let frames = (frames as u32).max(self.config.ramp_frames);
+        let change = MusicChange {
+            request: Request { track, frames },
+            number: self.music.map_or(1, |previous| previous.number + 1),
+        };
+        self.music = Some(change);
+        self.music_dirty = true;
+        self.publish_state();
+        self.try_control(2, StateChange::Music(change));
+        Ok(())
+    }
+
     /// Sets the three linear volumes. Values outside 0 to 1 are clamped.
     pub fn set_volumes(&mut self, mut volumes: Volumes) {
         if ![volumes.master, volumes.music, volumes.effects]
@@ -395,6 +519,7 @@ impl Handle {
         let snapshot = self.state_writer.back_mut();
         snapshot.listener = self.listener;
         snapshot.volumes = self.volumes;
+        snapshot.music = self.music;
         snapshot.revision = self.state_revision;
         for (index, voice) in snapshot.emitters.iter_mut().enumerate() {
             *voice = Self::emitter_voice(&self.emitters, &self.sounds, &self.samples, index);
@@ -413,13 +538,13 @@ impl Handle {
             return;
         }
         if self.send_state(change) {
-            if state == 0 {
-                self.listener_dirty = false;
-            } else {
-                self.volumes_dirty = false;
+            match state {
+                0 => self.listener_dirty = false,
+                1 => self.volumes_dirty = false,
+                _ => self.music_dirty = false,
             }
             if self.blocked_state.is_some() {
-                self.blocked_state = Some((state + 1) % (self.sent.len() + 2));
+                self.blocked_state = Some((state + 1) % (self.sent.len() + 3));
             }
         } else if self.transport.state().1 {
             self.blocked_state = Some(state);
@@ -431,7 +556,7 @@ impl Handle {
         if !pulling {
             return;
         }
-        let count = self.sent.len() + 2;
+        let count = self.sent.len() + 3;
         // Continue where the last full queue stopped, even when a setter supplied new state.
         for offset in 0..count {
             let state = (self.blocked_state.unwrap_or(0) + offset) % count;
@@ -444,8 +569,13 @@ impl Handle {
                     self.volumes_dirty = !self.send_state(StateChange::Volumes(self.volumes));
                     !self.volumes_dirty
                 }
-                0 | 1 => true,
-                _ => self.flush_emitter(state - 2, epoch),
+                2 if self.music_dirty => {
+                    let change = self.music.expect("dirty music has a request");
+                    self.music_dirty = !self.send_state(StateChange::Music(change));
+                    !self.music_dirty
+                }
+                0..=2 => true,
+                _ => self.flush_emitter(state - 3, epoch),
             };
             if !applied {
                 self.blocked_state = Some(state);
@@ -506,14 +636,16 @@ impl Handle {
             receiver,
             Arc::clone(&self.transport),
             self.samples.bank(),
+            Arc::clone(&self.tracks),
             state_reader,
         );
-        replacement.rebuilt(record);
+        replacement.rebuilt(mix, record);
         self.emitters
             .update(self.listener, self.config.emitter_margin);
         self.publish_state();
         self.listener_dirty = false;
         self.volumes_dirty = false;
+        self.music_dirty = false;
         self.blocked_state = None;
         for (index, sent) in self.sent.iter_mut().enumerate() {
             *sent = SentEmitter {

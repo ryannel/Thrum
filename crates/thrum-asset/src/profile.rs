@@ -11,6 +11,10 @@ pub enum ProductKind {
     SpriteSheet,
     /// Font metrics and the pixel sheet for each cooked scale.
     Font,
+    /// Interleaved 48 kHz PCM for sound effects.
+    Sound,
+    /// Compressed 48 kHz music.
+    Music,
 }
 
 impl ProductKind {
@@ -22,6 +26,8 @@ impl ProductKind {
             Self::Volume => 3,
             Self::SpriteSheet => 4,
             Self::Font => 5,
+            Self::Sound => 6,
+            Self::Music => 7,
         }
     }
 
@@ -33,6 +39,8 @@ impl ProductKind {
             3 => Some(Self::Volume),
             4 => Some(Self::SpriteSheet),
             5 => Some(Self::Font),
+            6 => Some(Self::Sound),
+            7 => Some(Self::Music),
             _ => None,
         }
     }

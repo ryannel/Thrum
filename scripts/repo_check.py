@@ -19,7 +19,9 @@ import sim2d_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-IOS_FORBIDDEN_RUNTIME_PACKAGES = {
+# WAV parsing and resampling are implemented inside the already forbidden thrum-cook.
+AUDIO_SOURCE_PACKAGES = {"lewton", "ogg"}
+IOS_FORBIDDEN_RUNTIME_PACKAGES = AUDIO_SOURCE_PACKAGES | {
     "thrum-cook", "thrum-source", "rusqlite", "libsqlite3-sys",
     # G5 authoring closure: importers, encoders and the watcher never ship.
     "meshopt", "intel_tex_2", "astcenc-rs", "gltf", "notify",
@@ -132,6 +134,8 @@ def check_packages(root, metadata, policy):
             else:
                 dependency = dep["name"]
                 used_external.add(dependency)
+                if dependency in AUDIO_SOURCE_PACKAGES and name != "thrum-cook":
+                    errors.append(f"authoring-only audio dependency: {name} -> {dependency}")
                 declared = external.get(dependency)
                 if declared is None:
                     errors.append(f"unregistered external dependency: {name} -> {dependency}")

@@ -8,6 +8,7 @@ autotests = false
 description = "Deterministic 48 kHz stereo mix and game-side audio handle"
 
 [dependencies]
+thrum-audio-format = { path = "../thrum-audio-format" }
 rtrb = { version = "=0.4.1", default-features = false }
 
 [dev-dependencies]

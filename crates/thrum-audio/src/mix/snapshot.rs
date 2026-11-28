@@ -8,13 +8,14 @@ use std::{
 
 use crate::{Listener, Volumes};
 
-use super::EmitterVoice;
+use super::{EmitterVoice, music::MusicChange};
 
 /// One reusable copy of the desired state. One-shots never enter this mailbox.
 pub(crate) struct Snapshot {
     pub(crate) revision: u64,
     pub(crate) listener: Listener,
     pub(crate) volumes: Volumes,
+    pub(crate) music: Option<MusicChange>,
     pub(crate) emitters: Box<[Option<EmitterVoice>]>,
 }
 
@@ -24,6 +25,7 @@ impl Snapshot {
             revision: 0,
             listener: Listener::default(),
             volumes: Volumes::default(),
+            music: None,
             emitters: (0..emitters).map(|_| None).collect(),
         }
     }

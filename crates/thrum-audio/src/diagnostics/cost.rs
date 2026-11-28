@@ -6,7 +6,7 @@ const PITCH: f32 = 1.07;
 const PULL: usize = 128;
 const SECONDS: usize = 60;
 
-/// One minute with every default voice slot occupied by a placed, pitched sound.
+/// One minute with the full placed, pitched voice pool and three fading music streams.
 pub struct FullPool {
     handle: Handle,
     mix: Mix,
@@ -22,6 +22,18 @@ impl FullPool {
     /// # Panics
     /// The scene did not fill the voice pool.
     pub fn new() -> Result<Self, Error> {
+        let [_, first, second, third] = super::REFERENCE_PRODUCTS;
+        Self::with_tracks([first, second, third])
+    }
+
+    /// Prepares the full-pool timing scene with the three cooked tracks supplied by the caller.
+    ///
+    /// # Errors
+    /// Returns a format or audio setup error.
+    ///
+    /// # Panics
+    /// The scene did not fill the voice pool or start three streams.
+    pub fn with_tracks([first, second, third]: [&[u8]; 3]) -> Result<Self, Error> {
         let config = Config::default();
         let (mut handle, mut mix) = Handle::new(config)?;
         let rate = SAMPLE_RATE as usize;
@@ -32,6 +44,11 @@ impl FullPool {
             })
             .collect::<Arc<[i16]>>();
         let sound = handle.add_sound(pcm, 1)?;
+        let tracks = [
+            handle.add_music(first)?,
+            handle.add_music(second)?,
+            handle.add_music(third)?,
+        ];
         mix.start_pulling();
         let settings = VoiceSettings {
             pitch: PITCH,
@@ -52,8 +69,16 @@ impl FullPool {
         }
         handle.update();
         let mut output = [0.0; PULL * 2];
+        handle.say_music(Some(tracks[0]), 0.0)?;
+        mix.pull(&mut output);
+        handle.say_music(Some(tracks[1]), 2.0)?;
+        for _ in 0..4 {
+            mix.pull(&mut output);
+        }
+        handle.say_music(Some(tracks[2]), 62.0)?;
         mix.pull(&mut output);
         assert_eq!(handle.record().voices, config.one_shots + config.emitters);
+        assert_eq!(handle.record().music_streams, 3);
         Ok(Self {
             handle,
             mix,
@@ -81,6 +106,7 @@ impl FullPool {
             self.handle.record().voices,
             config.one_shots + config.emitters
         );
+        assert_eq!(self.handle.record().music_streams, 3);
         witness
     }
 }

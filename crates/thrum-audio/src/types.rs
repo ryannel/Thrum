@@ -11,7 +11,7 @@ pub struct Config {
     pub commands: usize,
     /// Most recent outcomes kept between reads.
     pub outcomes: usize,
-    /// Simultaneously registered sounds.
+    /// Capacity of each of the sound and music tables.
     pub sounds: usize,
     /// Length of a fade in or out, in frames.
     pub ramp_frames: u32,
@@ -58,6 +58,16 @@ pub enum Error {
     EmitterSettings,
     /// A mix from a different handle was supplied.
     ForeignMix,
+    /// The music table is full.
+    MusicTableFull,
+    /// The requested track is not registered.
+    UnknownMusic,
+    /// The track was already registered complete.
+    CompleteMusic,
+    /// A music fade must be finite, nonnegative and fit in the frame counter.
+    FadeTime,
+    /// A cooked sound or music product failed validation.
+    Product(thrum_audio_format::AudioProductError),
 }
 
 impl fmt::Display for Error {
@@ -71,11 +81,39 @@ impl fmt::Display for Error {
             Self::UnknownSound => "sound identity is not registered",
             Self::EmitterSettings => "invalid emitter settings",
             Self::ForeignMix => "mix belongs to a different handle",
+            Self::MusicTableFull => "mix music table is full",
+            Self::UnknownMusic => "music identity is not registered",
+            Self::CompleteMusic => "the music track was supplied complete",
+            Self::FadeTime => "music fade must be finite, nonnegative and fit in the frame counter",
+            Self::Product(error) => return error.fmt(f),
         })
     }
 }
 
-impl error::Error for Error {}
+impl error::Error for Error {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+        match self {
+            Self::Product(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<thrum_audio_format::AudioProductError> for Error {
+    fn from(error: thrum_audio_format::AudioProductError) -> Self {
+        Self::Product(error)
+    }
+}
+
+/// An identity returned by the music track table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MusicId(pub(crate) usize);
+
+impl MusicId {
+    pub(crate) fn index(self) -> usize {
+        self.0
+    }
+}
 
 /// An identity returned by the sound table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -272,6 +310,14 @@ pub struct Record {
     pub epoch: u64,
     /// Whether a pull can render frames.
     pub pulling: bool,
+    /// Music streams with active slots, including tracks fading out.
+    pub music_streams: usize,
+    /// Current music track, when one is fading in or plays steadily.
+    pub current_track: Option<MusicId>,
+    /// Next frame of the current track, with its loop applied.
+    pub music_position: Option<u32>,
+    /// Output frames in which one or more music streams lacked compressed data.
+    pub music_underrun_frames: u64,
     pub(crate) fates: [u64; 8],
 }
 

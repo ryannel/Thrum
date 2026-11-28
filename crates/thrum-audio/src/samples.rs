@@ -9,12 +9,25 @@ use std::{
 use crate::Error;
 
 pub(crate) struct Clip {
-    samples: Arc<[i16]>,
+    samples: Pcm,
     pub(crate) frames: u32,
     pub(crate) channels: u8,
 }
 
+enum Pcm {
+    Owned(Arc<[i16]>),
+    Cooked(Box<[u8]>),
+}
+
 impl Clip {
+    pub(crate) fn cooked(sound: &thrum_audio_format::SoundProduct<'_>) -> Self {
+        Self {
+            channels: sound.channels(),
+            frames: sound.frames(),
+            samples: Pcm::Cooked(sound.pcm().into()),
+        }
+    }
+
     pub(crate) fn new(samples: Arc<[i16]>, channels: u8) -> Result<Self, Error> {
         if !(1..=2).contains(&channels) {
             return Err(Error::Channels);
@@ -28,7 +41,7 @@ impl Clip {
         }
         let frames = u32::try_from(samples.len() / channels_count).map_err(|_| Error::Frames)?;
         Ok(Self {
-            samples,
+            samples: Pcm::Owned(samples),
             frames,
             channels,
         })
@@ -36,8 +49,12 @@ impl Clip {
 
     pub(crate) fn sample(&self, frame: u32, channel: usize) -> f32 {
         let channels = usize::from(self.channels);
-        f32::from(self.samples[frame as usize * channels + channel.min(channels - 1)])
-            * (1.0 / 32_768.0)
+        let index = frame as usize * channels + channel.min(channels - 1);
+        let sample = match &self.samples {
+            Pcm::Owned(samples) => samples[index],
+            Pcm::Cooked(pcm) => i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]]),
+        };
+        f32::from(sample) * (1.0 / 32_768.0)
     }
 }
 

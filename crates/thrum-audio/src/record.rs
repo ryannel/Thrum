@@ -113,7 +113,8 @@ impl Outcomes {
     }
 }
 
-const METRICS: usize = 6 + Fate::ALL.len();
+const STATE_METRICS: usize = 10;
+const METRICS: usize = STATE_METRICS + Fate::ALL.len();
 
 #[derive(Default)]
 pub(crate) struct Stats {
@@ -131,6 +132,10 @@ impl Stats {
             record.interrupted_voices,
             record.clipped_frames,
             record.frames,
+            record.music_streams as u64,
+            record.current_track.map_or(0, |id| id.index() as u64 + 1),
+            u64::from(record.music_position.unwrap_or(0)),
+            record.music_underrun_frames,
         ];
         for (cell, value) in self
             .values
@@ -158,7 +163,14 @@ impl Stats {
             interrupted_voices: values[3],
             clipped_frames: values[4],
             frames: values[5],
-            fates: std::array::from_fn(|i| values[6 + i]),
+            music_streams: usize::try_from(values[6]).expect("published from usize"),
+            current_track: values[7]
+                .checked_sub(1)
+                .map(|id| crate::MusicId(usize::try_from(id).expect("published from usize"))),
+            music_position: (values[7] > 0)
+                .then(|| u32::try_from(values[8]).expect("published from u32")),
+            music_underrun_frames: values[9],
+            fates: std::array::from_fn(|i| values[STATE_METRICS + i]),
             ..Record::default()
         })
     }

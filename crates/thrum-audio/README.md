@@ -19,9 +19,24 @@ It requires the workspace Rust toolchain with `wasm32-unknown-unknown` installed
 and Node. The command prints the artifact path, SHA-256, import list and digest for each pull size.
 The artifact is `target/wasm32-unknown-unknown/release/thrum_audio.wasm`.
 
-The module exports `audio_reference_prepare`, `audio_reference_pull` and
-`audio_output_samples` for the frame-addressed proof. A pull returns the number of frames
-written. Read twice that many consecutive float32 samples from the byte offset returned by
-`audio_output_samples` before the next pull. `python3 scripts/audio.py costs` records the
-same full-pool workload natively and under Node, along with a 10,000-emitter native update.
+For the frame-addressed proof, the host writes one sound and three tracks to
+`audio_product_buffer` in that order, then passes their four lengths to `audio_product_lengths`.
+Together the fixtures can occupy up to 16,384 bytes. Call `audio_reference_prepare`, then
+`audio_reference_pull` for each block. A pull returns the number of frames written. Read twice
+that many consecutive float32 samples from `audio_output_samples` before the next pull.
+`python3 scripts/audio.py costs` records the full voice pool and three fading music streams
+natively and under Node, a 10,000-emitter native update and measured cooker costs.
 Both commands run against memory buffers in silence.
+
+## Cooked sound and music
+
+The cooker publishes `.wav` and Ogg Vorbis sources as portable sound products under their source
+path without the extension. A source with an adjacent `<stem>.music.json` file becomes a music
+product. Use `{}` to play through once or set `"loop_seconds"` to a nonnegative time that rounds to
+a frame within the track.
+
+Use `Handle::add_cooked_sound` or `Handle::add_music` with the bytes read from the asset store.
+`Handle::say_music` selects a track or fades to silence. While three streams are active, a further
+selection waits and only the most recent selection is kept. `Record` exposes the active stream
+count, current track, next frame and output frames affected by missing data. `begin_music` and
+`append_music` support an ordered transfer of compressed bytes.

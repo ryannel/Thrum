@@ -30,7 +30,9 @@ harfrust = "=0.16.0"
 skrifa = "=0.50.0"
 unicode-normalization = "=0.1.26"
 zeno = "=0.3.3"
-thrum-asset = { path = "../thrum-asset" }
+lewton = "=0.10.2"
+ogg = "=0.8.0"
+thrum-asset = { path = "../thrum-asset", features = ["audio-products"] }
 
 [dev-dependencies]
 thrum-asset-gpu = { path = "../thrum-asset-gpu" }
