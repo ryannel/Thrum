@@ -821,6 +821,7 @@ fn filament(
     root: f32,
     width_scale: f32,
 ) {
+    let departure = sample(0.0).velocity_along[3];
     let section = |fraction: f64| {
         let mut vertex = sample(fraction);
         let [ax, distance, az, _] = vertex.across_fraction;
@@ -845,6 +846,7 @@ fn filament(
             strand_centre(vertex, fraction, &sample, map) + outward * lift * (radius + 0.038 * tip);
         let age = vertex.world_time[3];
         vertex.across_fraction[1] = -2.0 - distance;
+        vertex.edge_receiver[3] = departure;
         let tongue = radius + root * (1.0 - lift);
         std::array::from_fn::<_, STRAND_SIDES, _>(|index| {
             let turn = index as f32 / STRAND_SIDES as f32;

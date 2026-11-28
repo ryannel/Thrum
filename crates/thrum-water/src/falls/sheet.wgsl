@@ -236,7 +236,7 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
         foam = fall_foam(position.xz);
     }
     let world = vec4(position, world_time.w);
-    let strand_lip = select(velocity_along.w, edge_receiver.w, closed_strand);
+    let strand_lip = select(velocity_along.w, edge_receiver.w, closed_strand || is_filament);
     return SheetVertex(view.view_proj * vec4(world.xyz, 1.0), world, velocity_along, discharge,
         across_fraction, edge, vec3(receiving_motion, position.y - receiving_level, edge_receiver.z),
         foam, strand_motion, u32(closed_strand), strand_normal, strand_lip, strand_strength);
@@ -487,7 +487,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let churn = foam * translucence * (0.60 + 0.72 * smoothstep(-0.44, 0.32, grain));
     let glint = pow(max(dot(reflect(-light, face), look), 0.0), 160.0) * 0.055 * direct;
     let glass = mirror * (0.18 + 0.82 * fresnel) + glint * below_tongue;
-    let trickle_tongue = select(0.0, 0.44 * (1.0 - below_tongue), is_filament);
+    let trickle_tongue = select(0.0, 0.32 * (1.0 - below_tongue), is_filament);
     let clear_light = mix(glass, diffuse * 0.22, trickle_tongue);
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let aerial = environment_aerial(point, uv);
