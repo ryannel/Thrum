@@ -27,6 +27,10 @@ fn the_refracted_shadow_agrees_outside_the_window() {
 
 // Keep the three camera positions separate so the workspace gate can time each one.
 #[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stderr,
+    reason = "retain measured shadow stations in the proof log"
+)]
 fn check_refracted_shadow(offset: f32) {
     use support::optics::{EXTENT, Panel, Rig, attach, camera, water_configured};
     use thrum_render::{atmosphere::AtmosphereFrame, synthetic::FrameLighting};
@@ -40,7 +44,7 @@ fn check_refracted_shadow(offset: f32) {
     let angle = 20.0_f32.to_radians();
     let direction = [angle.cos(), angle.sin(), 0.0];
     let light = FrameLighting::Atmosphere(
-        AtmosphereFrame::new(direction, 80_000.0, [1.0; 3], 1.0, 1).unwrap(),
+        AtmosphereFrame::new(direction, 80_000.0, [1.0; 3], 1.0, 1).expect("low Sun lighting"),
     );
     let view_at = |x| camera([x, -5.75, offset], [x, -6.0, 0.0], 0.65, 1.0);
     let bed = Panel {
@@ -82,8 +86,10 @@ fn check_refracted_shadow(offset: f32) {
         attach(&mut rig, water);
         rig.host
             .set_quality_knob("water.caustic_cell_scale", 3)
-            .unwrap();
-        rig.host.set_quality_knob("water.caustic_rungs", 5).unwrap();
+            .expect("caustic cell scale knob");
+        rig.host
+            .set_quality_knob("water.caustic_rungs", 5)
+            .expect("caustic rungs knob");
         STATIONS.map(|x| {
             rig.host.source_mut().view = view_at(x);
             if let Some(image) = witness.texture() {
