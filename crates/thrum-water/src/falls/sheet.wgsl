@@ -397,9 +397,11 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
         smoothstep(0.51, 0.90, input.across_fraction.w));
     let wet_cover = strand_cover * contact_cover * passing_cover;
     // The dense sheet reaches the body on its path; light scatters before
-    // the geometric edge. Detached strands have a broken contact silhouette.
+    // the geometric edge. The clear film at the root has partial coverage
+    // so the receiving surface can show through it from behind.
     let boundary = select(select(0.0, 1.0, foot > 0.35), contact_cover, is_filament);
-    let presence = strand_cover * boundary * passing_cover;
+    let root_coverage = select(1.0, mix(0.38, 1.0, smoothstep(0.07, 0.33, fraction)), is_filament);
+    let presence = strand_cover * boundary * passing_cover * root_coverage;
     if wet_cover < 0.015 {
         discard;
     }

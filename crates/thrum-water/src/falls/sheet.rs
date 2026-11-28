@@ -670,7 +670,30 @@ fn falling_filaments<I: Iterator<Item = f64>>(
                 * (jitter + 0.49 * (11.7 * seed + fraction as f32 * 5.1).sin());
             section_vertex(strip(fraction), (station + shift).clamp(0.025, 0.975))
         };
-        filament(vertices, sample, stations(), map, root, width);
+        filament(vertices, sample, stations(), map, root, width, -1.0);
+        if !trickle && lane % 2 == 0 {
+            let departure = 0.22 + 0.17 * f64::from(jitter.abs());
+            let branch = |fraction: f64| {
+                let mut point = sample(fraction);
+                let opening = ((fraction - departure) / 0.47).clamp(0.0, 1.0) as f32;
+                let opening = opening * opening * (3.0 - 2.0 * opening);
+                let across = Vec3::new(point.across_fraction[0], 0.0, point.across_fraction[2]);
+                let flow = Vec3::from_slice(&point.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
+                let split = opening * (across * (0.24 * jitter) + flow.normalize_or_zero() * 0.09);
+                let position = Vec3::from_slice(&point.world_time) + split;
+                point.world_time = position.extend(point.world_time[3]).to_array();
+                point
+            };
+            filament(
+                vertices,
+                branch,
+                stations().filter(|station| *station > departure),
+                map,
+                0.0,
+                0.50 * width,
+                departure,
+            );
+        }
         let path = [0.06, 0.55, 0.98].map(|fraction| {
             let mut point = sample(fraction);
             let position = strand_centre(point, fraction, &sample, map);
@@ -821,6 +844,7 @@ fn filament(
     map: &Map,
     root: f32,
     width_scale: f32,
+    start: f64,
 ) {
     let departure = sample(0.0).velocity_along[3];
     let section = |fraction: f64| {
@@ -839,8 +863,14 @@ fn filament(
         let throat = tip.max(0.16).sqrt();
         let edge = vertex.velocity_along[3];
         let swell = 0.86 + 0.13 * (edge * 6.21 + fraction as f32 * 9.35).sin();
-        let radius =
-            width_scale * swell * (1.65 * vertex.discharge[3].sqrt()).clamp(0.045, 0.118) * throat;
+        let growth = ((fraction - start) / 0.20).clamp(0.0, 1.0) as f32;
+        let radius = width_scale
+            * swell
+            * (1.65 * vertex.discharge[3].sqrt()).clamp(0.045, 0.118)
+            * throat
+            * growth
+            * growth
+            * (3.0 - 2.0 * growth);
         let leave_lip = ((fraction as f32 + 0.11) / 0.38).clamp(0.0, 1.0);
         let lift = leave_lip * leave_lip * (3.0 - 2.0 * leave_lip);
         let centre =
@@ -859,7 +889,7 @@ fn filament(
             vertex
         })
     };
-    let mut top = section(-1.0);
+    let mut top = section(start);
     for station in stations {
         let bottom = section(station);
         for (i, &first) in top.iter().enumerate() {
