@@ -191,7 +191,7 @@
     {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "SIM-2D:WP3",
         "GAME-SPLIT:WP1"
@@ -394,17 +394,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "Should checked games declare their rules module at compile time, or should `test()` treat a game that registers no function from its rules module as a sketch?",
-        "work": {
-          "commit": "efaac8c7b0b5d482c8696c85a0caa424d457966b",
-          "branch": "build/game-sdk",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/GAME-SDK/WP2-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP12",
