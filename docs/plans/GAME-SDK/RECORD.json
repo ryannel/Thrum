@@ -1,27 +1,14 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "0162651a0aa02ad1296616057c9aa5fccc3dbd26",
-    "hash": "4d25150760848df9891e6f54bdb7ff554a400e4c5ffee694402b673eae5884c0",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 51829,
-      "cached": 517120,
-      "output": 5167,
-      "turns": 1
-    },
-    "at": "2026-11-28T20:23:45Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "89903414acfc50ebb1b7244f4f5a961ddfcfb41204635b423a6bec13052166ca",
+    "after": [
+      ".orchestrate/evidence/GAME-SDK/design-review-15.md",
+      ".orchestrate/evidence/GAME-SDK/design-review.md"
+    ],
+    "at": "2026-11-28T20:29:34Z"
   },
   "work_packages": {
     "WP1": {
@@ -444,12 +431,12 @@
       }
     },
     "WP2": {
-      "definitions": "4dc7aeeb553a26babc703a47e1437ea33f3e447f1be7a2086c8c3350f128cacf",
+      "definitions": "0980c1d8a2cc7ca76003ca1de02f08918eab6ac745db55bd18cfef5da591236d",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-11-28T20:21:14Z"
+        "at": "2026-11-28T20:29:34Z"
       }
     },
     "WP11": {
@@ -850,11 +837,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-28T20:21:14Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-28T20:29:34Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T20:21:14Z"
+    "at": "2026-11-28T20:29:34Z"
   },
   "design_history": [
     {
@@ -1278,6 +1269,29 @@
         "turns": 1
       },
       "at": "2026-11-28T20:18:22Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
+      "commit": "0162651a0aa02ad1296616057c9aa5fccc3dbd26",
+      "hash": "4d25150760848df9891e6f54bdb7ff554a400e4c5ffee694402b673eae5884c0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 51829,
+        "cached": 517120,
+        "output": 5167,
+        "turns": 1
+      },
+      "at": "2026-11-28T20:23:45Z"
     }
   ]
 }
