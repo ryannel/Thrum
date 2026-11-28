@@ -412,7 +412,7 @@ pub(super) fn new(
             device,
             mailbox,
             previous_interaction.unwrap_or_default(),
-            map_gpu.as_ref().is_some_and(MapGpu::has_rivers),
+            map_gpu.as_ref().is_some_and(MapGpu::has_rivers) && map_gpu::varying_river_current(map),
         )
     });
     let query = if let Some(mailbox) = mailbox {

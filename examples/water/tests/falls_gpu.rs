@@ -18,7 +18,7 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
         45_f32.to_radians(), 160.0 / 112.0, 0.1, 30_000.0).expect("sheet lens");
     let matrix = Mat4::from_cols_array_2d(&projection.view_proj_columns());
     let start = |enabled| {
-        let fall::Scene { game, report, map, .. } = fall::scene(1.0, enabled, false, camera);
+        let fall::Scene { game, report, map, .. } = fall::scene(1.0, enabled, !enabled, camera);
         let game = game.with_display_overlay(DisplayOverlay::TemporalInputs);
         (Fixture::from_game(&gpu, extent, game, report), map)
     };
@@ -80,11 +80,20 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
     for tick in 10..=12 {
         fixture.frame_without_timings((fall::STEP * tick).as_secs_f64());
     }
-    let thin = fixture.witness().iter().zip(&raised)
+    let trickle = fixture.witness();
+    let thin = trickle.iter().zip(&raised)
         .filter(|(trickle, flood)| flood[0] > 0.28 && trickle[1] < flood[1] - 0.001)
         .count();
     eprintln!("Metal flood pixels that open into gaps at the lowest running sample {thin}");
     assert!(thin > 40, "the trickle leaves gaps in the flood's sheet");
+    let row = |time| pixel(matrix.project_point3(path(time)), extent)[1] * extent[0] as usize;
+    let moving_strands = &trickle[row(0.27)..row(0.64)];
+    let moves = |sample: &[f32; 4]| sample[0] > 0.035 && (-12.0..-0.2).contains(&sample[3]);
+    let withdrawn_depth = moving_strands.iter().filter(|sample| moves(sample) && sample[1] < 0.001).count();
+    let written_depth = moving_strands.iter().filter(|sample| moves(sample) && sample[1] > 0.015).count();
+    eprintln!("Metal moving trickle pixels between the lip and pool, with background depth={withdrawn_depth}, with sheet depth={written_depth}");
+    assert!(withdrawn_depth > 10, "the visible translucent strands must write their own motion");
+    assert!(written_depth > 10, "the same flow must write depth at its covered cores");
     fixture.host.world_mut().pause();
     let time = fixture.host.world().source().tick;
     fixture.frame_without_timings(2.0);
@@ -100,6 +109,64 @@ fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {
     assert!(graph.pass_names().all(|name| !name.ends_with("waterfall sheet")));
     assert!(off.host.quality_knobs().iter().all(|entry| entry.name != knob.name));
     assert!(off.report.lock().expect("resources").resources.iter().all(|(name, _)| !name.contains("waterfall")));
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_uniform_sampled_chart_uses_the_single_current_resources() {
+    use std::sync::{Arc, Mutex};
+    use support::Fixture;
+    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_water_model::{Bed, Body, BodyKind, Chart, ChartSamples, FlowSample, Gauge, Map, River, Stage};
+
+    let Some(gpu) = thrum_test_support::gpu("uniform river opt-out", Some(wgpu::Backend::Metal)) else { return; };
+    let prepare = |speed, sampled| {
+        let footprint = (0..36).map(|i| (1..5).contains(&(i % 6)) && (1..5).contains(&(i / 6))).collect::<Vec<_>>();
+        let levels = footprint.iter().map(|&wet| if wet { 0.0 } else { -0.05 }).collect::<Vec<_>>();
+        let currents = footprint.iter().map(|&wet| if wet { [speed, 0.0] } else { [0.0; 2] }).collect::<Vec<_>>();
+        let bed = footprint.iter().map(|&wet| if wet { -0.25 } else { 0.4 }).collect();
+        let chart = Chart { currents: currents.clone(), levels: levels.clone(), footprint, ends: Vec::new() };
+        let stage = Stage { min: 0.0, max: 0.0, value: 0.0 };
+        let mut map = Map::prepare(
+            Bed::new([-2.5; 2], 1.0, [6; 2], bed).expect("uniform bed"),
+            vec![Body { name: "Uniform test chart".into(), kind: BodyKind::Chart(chart), level: 0.0, stage, fetch: 100.0, gains: [0.0; 4] }],
+            thrum_water_model::Profile { margin_height: 0.05, swash_ratio: 0.7 },
+        ).expect("uniform chart");
+        if sampled {
+            let sample = FlowSample { levels, currents, loss: vec![0.0; 36], gains: vec![[0.0; 2]; 36] };
+            map.add_river(River {
+                name: "Uniform test river".into(),
+                gauge: Gauge::Stage(stage),
+                gauges: vec![0.0, 1.0],
+                charts: vec![ChartSamples { body: 0, samples: vec![sample.clone(), sample], wetting: vec![vec![None; 36]] }],
+            }).expect("sampled chart");
+        }
+        let spectrum = thrum_sea_model::Spectrum {
+            long: Vec::new(), tail_slope_variance: 0.0,
+            cascades: [160.0, 37.0, 9.0].map(|m| thrum_sea_model::Cascade::new(m, &[]).expect("rest spectrum")),
+        };
+        let water = thrum_water::Water::mapped(
+            Arc::new(Mutex::new(map)), spectrum,
+            thrum_water::Profile { interaction: Some(Default::default()), ..Default::default() },
+        ).expect("water with interaction and no falls");
+        let report = water.report();
+        let game = SkyGame::new(Controls::new(), Camera::look_at([0.0, 4.0, -0.5], [0.0; 3], 48.0), |_, _| {})
+            .with_ground(None)
+            .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
+        let mut fixture = Fixture::from_game(&gpu, [12, 8], game, report);
+        fixture.frame_without_timings(0.0);
+        let resources = fixture.report.lock().expect("resources").resources.iter()
+            .filter(|(name, _)| name.starts_with("interaction")).cloned().collect::<Vec<_>>();
+        assert!(fixture.host.scene_graph().expect("graph").pass_names().all(|name| !name.ends_with("waterfall sheet")));
+        resources
+    };
+    for speed in [0.0, 0.65] {
+        let ordinary = prepare(speed, false);
+        let sampled = prepare(speed, true);
+        eprintln!("Metal uniform chart, {speed} m/s, interaction resources {sampled:?}");
+        assert!(!ordinary.is_empty());
+        assert_eq!(sampled, ordinary);
+    }
 }
 }
 

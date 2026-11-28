@@ -261,6 +261,74 @@ pub(super) fn sampled_river(map: &Map, body: usize) -> bool {
     })
 }
 
+/// Choose the carriage shader for charts that can have different currents
+/// in the same interaction window at a supported gauge.
+pub(super) fn varying_river_current(map: &Map) -> bool {
+    let bed = map.bed().heights();
+    (0..BODY_LIMIT).any(|body| {
+        let Some(declaration) = map.body(body) else {
+            return false;
+        };
+        let BodyKind::Chart(chart) = &declaration.kind else {
+            return false;
+        };
+        if !sampled_river(map, body) {
+            return false;
+        }
+        let (river, chart_index) = map.river_of(body).expect("sampled chart");
+        let authored = &map.river(river).expect("sampled river").charts[chart_index];
+        let mut first_join_current = None;
+        let joins = || chart.ends.iter().filter(|end| !end.is_brink());
+        let joined = joins().next().is_some();
+        for (index, sample) in authored.samples.iter().enumerate() {
+            let mut currents = sample
+                .currents
+                .iter()
+                .copied()
+                .zip(&sample.levels)
+                .zip(bed.iter().zip(&chart.footprint))
+                .filter_map(|((current, level), (ground, inside))| {
+                    (*inside && level > ground).then_some(current)
+                });
+            if let Some(current) = currents.next() {
+                if currents.any(|other| other != current)
+                    || joined && *first_join_current.get_or_insert(current) != current
+                {
+                    return true;
+                }
+            }
+            if let Some(lower) = index.checked_sub(1) {
+                if authored.wetting[lower]
+                    .iter()
+                    .zip(&sample.currents)
+                    .any(|(wetting, current)| wetting.is_some() && *current != [0.0; 2])
+                {
+                    return true;
+                }
+            }
+        }
+        let Some(current) = first_join_current else {
+            return false;
+        };
+        joins().any(|end| {
+            let receiver = map.body(end.body).expect("prepared chart end");
+            let BodyKind::Chart(chart) = &receiver.kind else {
+                return current != [0.0; 2];
+            };
+            let differs = |currents: &[[f64; 2]]| {
+                currents
+                    .iter()
+                    .zip(&chart.footprint)
+                    .any(|(other, inside)| *inside && *other != current)
+            };
+            differs(&chart.currents)
+                || river_samples(map, end.body)
+                    .iter()
+                    .any(|sample| differs(&sample.currents))
+        })
+    })
+}
+
 pub(super) fn river_receivers(map: &Map) -> [bool; BODY_LIMIT] {
     let mut receivers = [false; BODY_LIMIT];
     for (body, declaration) in

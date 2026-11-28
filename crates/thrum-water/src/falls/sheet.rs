@@ -169,16 +169,13 @@ impl Sheet {
             })
         });
         let pipelines = [
-            ("sheet_solid", true, true),
-            ("sheet_thin", false, false),
-            ("packet_shade", false, true),
+            ("sheet_solid", true),
+            ("sheet_thin", false),
+            ("packet_shade", false),
         ]
-        .map(|(entry, depth, motion)| {
+        .map(|(entry, depth)| {
             let mut targets = targets.clone();
             targets[0].as_mut().expect("colour").blend = Some(wgpu::BlendState::ALPHA_BLENDING);
-            if !motion {
-                targets[1].as_mut().expect("motion").write_mask = wgpu::ColorWrites::empty();
-            }
             let maximum = wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
                 dst_factor: wgpu::BlendFactor::One,
@@ -512,10 +509,12 @@ fn mesh(
                     vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
                     let forward =
                         Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
-                    let roll = (fraction as f32 / 0.19).clamp(0.0, 1.0);
+                    let along = vertex.velocity_along[3];
+                    let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
+                    let roll = (fraction as f32 / (0.20 * opening)).clamp(0.0, 1.0);
                     let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + 0.016 * Vec3::Y
-                        + 0.15 * roll * roll * forward.normalize_or_zero();
+                        + (0.015 + 0.075 * 4.0 * roll * (1.0 - roll)) * Vec3::Y
+                        + 0.32 * roll * roll * opening * forward.normalize_or_zero();
                     // This part of a trickle is still a film on the brink.
                     // Follow the rendered bed where the stored path crosses it.
                     if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
@@ -661,7 +660,11 @@ fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STR
         let split = separation * separation * (3.0 - 2.0 * separation);
         let film = centre.discharge[2];
         let tearing = 0.20 + 0.80 * (1.0 - film);
-        let narrowed = half_width * (1.0 - split * tearing * (0.10 + 0.34 * fold));
+        let detached = ((fraction - 0.18 - 0.18 * fold) / 0.53).clamp(0.0, 1.0);
+        let detached = detached * detached * (3.0 - 2.0 * detached);
+        let narrow = split * tearing * (0.10 + 0.34 * fold);
+        let slender = detached * (0.29 + 0.39 * fold);
+        let narrowed = half_width * (1.0 - (narrow + (slender - narrow) * spread));
         let velocity = Vec3::from_slice(&centre.velocity_along);
         let normal = Vec3::new(ax, 0.0, az).cross(velocity).normalize_or_zero();
         let outward = normal
@@ -757,7 +760,9 @@ fn filament(
         };
         let tip = 1.0 - fraction.clamp(0.0, 1.0) as f32;
         let throat = tip.max(0.16).sqrt();
-        let radius = (1.15 * vertex.discharge[3].sqrt()).clamp(0.028, 0.098) * throat;
+        let edge = vertex.velocity_along[3];
+        let swell = 0.86 + 0.13 * (edge * 6.21 + fraction as f32 * 9.35).sin();
+        let radius = swell * (1.65 * vertex.discharge[3].sqrt()).clamp(0.040, 0.123) * throat;
         let world = Vec3::from_slice(&vertex.world_time);
         let before = Vec3::from_slice(&sample((fraction - 0.09).max(0.0)).world_time);
         let after = Vec3::from_slice(&sample((fraction + 0.09).clamp(0.0, 1.0)).world_time);
