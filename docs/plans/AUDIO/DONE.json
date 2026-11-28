@@ -310,7 +310,7 @@
     {
       "id": "WP3",
       "name": "A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The Mac and simulator deliver WP2's reference mix bit for bit at the audio unit's channel buffers. An ordinary game's play reaches those buffers and C11's interruption policy holds across a stop. The simulator proves function.",
       "items": [
         {
@@ -328,8 +328,8 @@
           "statement": "The Mac output's owner suspends and resumes it. A queued, unapplied play gets interrupted once in its original epoch. A sounding one-shot counts as cut and contributes no resumed frames. During suspension the clock stands still and a new play gets nothing pulling. Match outcomes by returned play number, event identity, tick and epoch. The first resumed pull uses the incremented epoch. Continuing loop and music samples resume at their stopped positions with current settings and rise from silence over one ramp. In a separate run, tap a sounding loop, defer its volume change against a full queue, suspend and end it. Trace these events in order: pulling restarts, the handle submits a silent one-frame play, the first resumed update runs, then the first resumed pull renders. The silent play's returned number gets started in the new epoch. With these two sources the tap is zero in both channels from the first resumed frame through the ramp and the following pull, and the ended loop's voice is free. Record: Mac state and call order, frame counts, numbered outcomes, voice count and tap.",
           "check": "python3 .orchestrate/evidence/AUDIO/WP3/check.py mac-lifecycle",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795902719492976000/probe.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -341,7 +341,7 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795902732540808000/probe.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
         {
@@ -349,8 +349,8 @@
           "statement": "With an unavailable Apple output, opening returns a typed error. The handle remains usable, updates return, and a play gets nothing pulling. Losing a running device closes its epoch once. When a working output opens again, it restores the current emitter and music, and a one-shot pending at device loss expires under its old play number. Guard: device-free tests exercising the adapter's failed-open, device-loss and recovery paths through the audio integration suite.",
           "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_open::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/resume-output-open.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -365,23 +365,19 @@
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "The Mac resumes a loop at a stale master volume",
+          "name": "Empty emitter slots crowd out the first resumed play",
           "item": "WP3.2",
+          "different": "The earlier failure concerned a stale master gain after restart. The gain is now correct. Retransmitting empty emitter slots consumes queue space and prevents the new play from starting.",
           "repeat": false
         },
         {
-          "name": "Remote I/O resumes a loop at a stale master volume on foreground",
-          "item": "WP3.3",
-          "repeat": false
-        },
-        {
-          "name": "Explicit open reports success after iOS media services are lost",
+          "name": "Mac open reports success with a pending device loss",
           "item": "WP3.4",
-          "different": "The previous finding concerned the Mac device-free guard bypassing the owner. That guard now exercises the owner. This failure is the production iOS open result while media services are known to be unavailable.",
+          "different": "The earlier failure concerned iOS after media-services loss. That explicit open now returns Unavailable. Mac open skips a pending route notification and can publish or retain Running while the route is unavailable.",
           "repeat": false
         }
       ]

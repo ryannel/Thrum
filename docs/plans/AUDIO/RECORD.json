@@ -561,7 +561,7 @@
         {
           "verdict": "fail",
           "commit": "cd1a2bd74bea73e9feb76ee6e77a80a6ba0aa553",
-          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review-2.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "fail",
@@ -604,6 +604,49 @@
             "turns": 1
           },
           "at": "2026-11-28T21:46:15Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a8c967759cadf69bbda28499e0084c62768d8377",
+          "review": ".orchestrate/evidence/AUDIO/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "fail",
+            "WP3.3": "pass",
+            "WP3.4": "fail",
+            "WP3.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Empty emitter slots crowd out the first resumed play",
+              "item": "WP3.2",
+              "different": "The earlier failure concerned a stale master gain after restart. The gain is now correct. Retransmitting empty emitter slots consumes queue space and prevents the new play from starting.",
+              "repeat": false
+            },
+            {
+              "name": "Mac open reports success with a pending device loss",
+              "item": "WP3.4",
+              "different": "The earlier failure concerned iOS after media-services loss. That explicit open now returns Unavailable. Mac open skips a pending route notification and can publish or retain Running while the route is unavailable.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails two items. On the Mac, restoring already-empty emitter slots can consume the command queue and drop the first play after restart, and an explicit open can report success while a device-loss notification is pending. Both Apple units delivered the exact stereo signal and WP2 digest, and all three Must Fix findings from the latest review are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 121886,
+            "cached": 3261440,
+            "output": 13087,
+            "turns": 1
+          },
+          "at": "2026-11-28T22:31:59Z"
         }
       ],
       "authorised": {
