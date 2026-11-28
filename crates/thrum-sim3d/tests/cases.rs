@@ -392,6 +392,8 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
     if frame.offset == STOP {
         wide_point_rays(&mut cases);
         shallow_sphere_endpoints(&mut cases);
+        cases.extend(capsule_wall_rays());
+        tilted_capsule_endpoints(&mut cases);
     }
     rounded_triangle_rays(frame, &mut cases);
     line_target_endpoints(&mut cases);
@@ -517,6 +519,91 @@ fn grazing_sphere_rays(cases: &mut Vec<RayCase>) {
             expected,
         });
     }
+}
+
+pub(crate) fn capsule_wall_rays() -> [RayCase; 2] {
+    let radial = v(4, -3, 0);
+    let motion = v(3, 4, 0) * n(2000) - radial / n(32);
+    let start = radial - motion / n(2);
+    let wall_time = ratio(1, 2) - n(2) / motion.x;
+    [
+        RayCase {
+            id: "long-tilted-capsule-entry".into(),
+            start,
+            motion,
+            struck: capsule([v(-3000, -4000, 0), v(3000, 4000, 0)], n(5)),
+            expected: Some((ratio(1, 2), radial, radial / n(5), n(0))),
+        },
+        RayCase {
+            id: "long-tilted-capsule-nearer-wall".into(),
+            start,
+            motion,
+            struck: triangle([v(2, -64, -64), v(2, 64, -64), v(2, 0, 64)]),
+            expected: Some((wall_time, start + motion * wall_time, -FORWARD, n(0))),
+        },
+    ]
+}
+
+fn tilted_capsule_endpoints(cases: &mut Vec<RayCase>) {
+    let start = Vector3::new(ratio(-1183, 4), ratio(-6451, 16), n(0));
+    let normal = v(4, -3, 0) / n(5);
+    let a = v(-3000, -4000, 0);
+    let b = -a;
+    for (order, ends) in [("ab", [a, b]), ("ba", [b, a])] {
+        // The near side lies at 4x - 3y = 25. The first two motions
+        // reach it at 5120/5119 and 51200/51201 respectively.
+        for (label, motion, fraction) in [
+            (
+                "short",
+                Vector3::new(ratio(2_455_061, 8192), ratio(6_555_361, 16_384), n(0)),
+                None,
+            ),
+            (
+                "entered",
+                Vector3::new(ratio(9_822_405, 32_768), ratio(13_113_607, 32_768), n(0)),
+                Some(ratio(51_200, 51_201)),
+            ),
+            (
+                "flush",
+                Vector3::new(ratio(1199, 4), ratio(6403, 16), n(0)),
+                Some(n(1)),
+            ),
+        ] {
+            cases.push(RayCase {
+                id: format!("tilted-capsule-endpoint-{order}-{label}"),
+                start,
+                motion,
+                struck: capsule(ends, n(5)),
+                expected: fraction
+                    .map(|fraction| (fraction, start + motion * fraction, normal, n(0))),
+            });
+        }
+        for (label, d, meets) in [
+            ("within", ratio(1, 128), true),
+            ("limit", ratio(1, 64), true),
+            ("beyond", ratio(1, 32), false),
+        ] {
+            let start = v(36, -3, 0) + x(d);
+            let motion = v(-32, 0, 0);
+            cases.push(RayCase {
+                id: format!("tilted-capsule-endpoint-{order}-{label}"),
+                start,
+                motion,
+                struck: capsule(ends, n(5)),
+                expected: meets.then_some((n(1), start + motion, normal, n(0))),
+            });
+        }
+    }
+    let point = v(3, 4, 0) / n(256);
+    let motion = v(8192, -16384, 0);
+    let fraction = ratio(11, 16);
+    cases.push(RayCase {
+        id: "small-capsule-long-ray-normal".into(),
+        start: point - motion * fraction,
+        motion,
+        struck: capsule([v(0, 0, -2), v(0, 0, 2)], ratio(5, 256)),
+        expected: Some((fraction, point, point / ratio(5, 256), n(0))),
+    });
 }
 
 fn rounded_triangle_rays(frame: Frame, cases: &mut Vec<RayCase>) {

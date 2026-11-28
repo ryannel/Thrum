@@ -1,6 +1,13 @@
 use thrum_sim3d::{SweepGap, ray};
 
-use crate::cases::{frames, n, ratio, ray_cases};
+use crate::cases::{capsule_wall_rays, frames, n, ratio, ray_cases};
+
+#[test]
+fn wall_is_reached_before_a_shallow_capsule() {
+    let [capsule, wall] =
+        capsule_wall_rays().map(|case| ray(case.start, case.motion, case.struck).unwrap().unwrap());
+    assert!(wall.fraction < capsule.fraction, "{wall:?} {capsule:?}");
+}
 
 #[test]
 fn hand_worked_rays() {

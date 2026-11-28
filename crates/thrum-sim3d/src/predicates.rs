@@ -9,6 +9,12 @@ pub(crate) fn sum<const N: usize>(values: [Number; N]) -> Number {
 }
 
 fn sum_terms(values: &[Number], partials: &mut [Number]) -> Number {
+    accumulate(values, partials)
+        .iter()
+        .fold(Number::ZERO, |total, part| total + *part)
+}
+
+fn accumulate<'a>(values: &[Number], partials: &'a mut [Number]) -> &'a [Number] {
     let mut count = 0;
     for &value in values {
         if value == Number::ZERO {
@@ -27,9 +33,17 @@ fn sum_terms(values: &[Number], partials: &mut [Number]) -> Number {
         partials[next] = high;
         count = next + 1;
     }
-    partials[..count]
-        .iter()
-        .fold(Number::ZERO, |total, part| total + *part)
+    &partials[..count]
+}
+
+fn sum_parts(values: &[Number], partials: &mut [Number]) -> (Number, Number) {
+    let Some((&head, tail)) = accumulate(values, partials).split_last() else {
+        return (Number::ZERO, Number::ZERO);
+    };
+    two_sum(
+        head,
+        tail.iter().fold(Number::ZERO, |total, part| total + *part),
+    )
 }
 
 pub(crate) fn two_sum(a: Number, b: Number) -> (Number, Number) {
@@ -106,30 +120,19 @@ fn square_terms(head: Number, tail: Number) -> [Number; 6] {
 /// unnormalised cross-section. Squaring after dividing by the edge length
 /// can move a point exactly on a turned cylinder's wall off the surface.
 pub(crate) fn cylinder_gap(offset: Vector3, edge: Vector3, radius: Number) -> Number {
-    cylinder_gap_between(offset, Vector3::ZERO, edge, radius)
-}
-
-pub(crate) fn cylinder_gap_between(
-    offset: Vector3,
-    point: Vector3,
-    edge: Vector3,
-    radius: Number,
-) -> Number {
     let mut terms = [Number::ZERO; 36];
-    for (index, (a, a_origin, b, c, c_origin, d, component)) in [
-        (offset.y, point.y, edge.z, offset.z, point.z, edge.y, edge.x),
-        (offset.z, point.z, edge.x, offset.x, point.x, edge.z, edge.y),
-        (offset.x, point.x, edge.y, offset.y, point.y, edge.x, edge.z),
+    for (index, (a, b, c, d, component)) in [
+        (offset.y, edge.z, offset.z, edge.y, edge.x),
+        (offset.z, edge.x, offset.x, edge.z, edge.y),
+        (offset.x, edge.y, offset.y, edge.x, edge.z),
     ]
     .into_iter()
     .enumerate()
     {
-        let (a, a_tail) = two_sum(a, -a_origin);
-        let (c, c_tail) = two_sum(c, -c_origin);
         let (left, left_tail) = product(a, b);
         let (right, right_tail) = product(c, d);
         let (head, rounding) = two_sum(left, -right);
-        let tail = sum([rounding, left_tail, -right_tail, a_tail * b, -c_tail * d]);
+        let tail = sum([rounding, left_tail, -right_tail]);
         let (edge_radius, edge_tail) = product(component, radius);
         terms[index * 12..index * 12 + 6].copy_from_slice(&square_terms(head, tail));
         terms[index * 12 + 6..index * 12 + 12]
@@ -177,6 +180,80 @@ pub(crate) fn cross(a: Vector3, b: Vector3) -> Vector3 {
         difference_of_products(a.z, b.x, a.x, b.z),
         difference_of_products(a.x, b.y, a.y, b.x),
     )
+}
+
+/// Cross product with subtraction and multiplication residuals carried into
+/// the result. A cast uses the two words when its line is nearly axial.
+pub(crate) fn cross_parts<const N: usize>(
+    offsets: [Vector3; N],
+    [edge, edge_tail]: [Vector3; 2],
+) -> [Vector3; 2] {
+    let component = |axis: usize| {
+        let mut values = [[[Number::ZERO; 4]; 2]; N];
+        for (row, offset) in values.iter_mut().zip(offsets) {
+            for (terms, edge) in row.iter_mut().zip([edge, edge_tail]) {
+                let (a, b, c, d) = match axis {
+                    0 => (offset.y, edge.z, offset.z, edge.y),
+                    1 => (offset.z, edge.x, offset.x, edge.z),
+                    _ => (offset.x, edge.y, offset.y, edge.x),
+                };
+                let (left, left_tail) = product(a, b);
+                let (right, right_tail) = product(c, d);
+                *terms = [left, -right, left_tail, -right_tail];
+            }
+        }
+        sum_parts(
+            values.as_flattened().as_flattened(),
+            [[[Number::ZERO; 4]; 2]; N]
+                .as_flattened_mut()
+                .as_flattened_mut(),
+        )
+    };
+    let (x, x_tail) = component(0);
+    let (y, y_tail) = component(1);
+    let (z, z_tail) = component(2);
+    [Vector3::new(x, y, z), Vector3::new(x_tail, y_tail, z_tail)]
+}
+
+pub(crate) fn dot_parts([a, a_tail]: [Vector3; 2], [b, b_tail]: [Vector3; 2]) -> Number {
+    sum([dot_sum(a, [b, b_tail]), dot_sum(a_tail, [b, b_tail])])
+}
+
+pub(crate) fn scale_parts([head, tail]: [Vector3; 2], scale: Number) -> [Vector3; 2] {
+    let component = |head, tail| {
+        let (large, small) = product(head, scale);
+        two_sum(large, sum([small, tail * scale]))
+    };
+    let (x, x_tail) = component(head.x, tail.x);
+    let (y, y_tail) = component(head.y, tail.y);
+    let (z, z_tail) = component(head.z, tail.z);
+    [Vector3::new(x, y, z), Vector3::new(x_tail, y_tail, z_tail)]
+}
+
+/// Squared lengths are combined before rounding their small difference.
+pub(crate) fn radial_gap(offset: [Vector3; 2], radius: [Vector3; 2], rate: [Vector3; 2]) -> Number {
+    let (offset, offset_tail) = length_squared_parts(offset);
+    let (radius, radius_tail) = length_squared_parts(radius);
+    let (rate, rate_tail) = length_squared_parts(rate);
+    let (limit, limit_tail) = product(radius, rate);
+    sum([
+        offset,
+        offset_tail,
+        -limit,
+        -limit_tail,
+        -(radius * rate_tail),
+        -(radius_tail * rate),
+        -(radius_tail * rate_tail),
+    ])
+}
+
+fn length_squared_parts([head, tail]: [Vector3; 2]) -> (Number, Number) {
+    let values = [
+        square_terms(head.x, tail.x),
+        square_terms(head.y, tail.y),
+        square_terms(head.z, tail.z),
+    ];
+    sum_parts(values.as_flattened(), &mut [Number::ZERO; 18])
 }
 
 // Rescale a small direction by powers of two before multiplying. Direction

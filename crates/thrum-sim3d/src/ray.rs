@@ -2,15 +2,17 @@ use thrum_core::profile::Number;
 
 use crate::{
     QueryError, Shape, SweepGap, Vector3,
-    hull::{Hull, Vertex, box_axes, closest_on_segment},
+    hull::{Hull, Vertex, box_axes},
     n,
     pair::pair,
     predicates::{
-        conditioned, conditioned_parts, cross, cylinder_gap, cylinder_gap_between, determinant_sum,
-        dot_sum, squared_gap, squared_gap_with_terms,
+        conditioned, conditioned_parts, cross, cylinder_gap, determinant_sum, dot_sum, squared_gap,
+        squared_gap_with_terms,
     },
     shape::validate_point,
 };
+
+mod capsule;
 
 /// First contact of a ray with a shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -85,6 +87,10 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
                 normal,
             )
         }
+        Shape::Capsule {
+            ends: [a, b],
+            radius,
+        } if a != b => capsule::cast([a, b], radius, start, motion, direction),
         Shape::Cuboid { center, half_edges } => {
             let mut edges = half_edges.into_iter().filter(|&edge| edge != Vector3::ZERO);
             match (edges.next(), edges.next()) {
@@ -338,11 +344,9 @@ fn solid_hit(
 ) -> Option<(Number, Vector3)> {
     let radius = shape.radius();
     match (start, end, shape) {
-        (Hull::Point(center), Hull::Point(end_center), _) => {
+        (Hull::Point(center), Hull::Point(end_center), _)
+        | (Hull::Segment([center, _]), Hull::Segment([end_center, _]), _) => {
             finite_sphere(center, end_center, radius, motion, motion.length())
-        }
-        (Hull::Segment(ends), Hull::Segment(end_offsets), Shape::Capsule { ends: [a, b], .. }) => {
-            capsule(ends, end_offsets, b - a, radius, motion, direction)
         }
         (
             Hull::Box { center, half_edges },
@@ -413,77 +417,6 @@ fn sphere(center: Vector3, radius: Number, motion: Vector3) -> Option<(Number, V
             .unit()
             .unwrap_or(-direction),
     )
-}
-
-fn capsule(
-    ends: [Vector3; 2],
-    end_offsets: [Vector3; 2],
-    edge: Vector3,
-    radius: Number,
-    motion: Vector3,
-    direction: Vector3,
-) -> Option<(Number, Vector3)> {
-    let [a, b] = ends;
-    let [end_a, end_b] = end_offsets;
-    let Some(axis) = edge.unit() else {
-        return finite_sphere(a, end_a, radius, motion, motion.length());
-    };
-    let mut hit = [(a, end_a), (b, end_b)]
-        .into_iter()
-        .filter_map(|(center, end)| finite_sphere(center, end, radius, motion, motion.length()))
-        .min_by(|first, second| first.0.partial_cmp(&second.0).expect("finite times"));
-    let line = conditioned(motion);
-    let edge_direction = conditioned(edge);
-    let transverse = cross(line, edge_direction);
-    if transverse != Vector3::ZERO {
-        let edge_length = edge_direction.length();
-        let center = cross(a, edge_direction) / edge_length;
-        let speed = transverse.length() / (line.length() * edge_length);
-        let toward = dot_sum(transverse, [cross(end_a, edge_direction)]);
-        let fraction = if toward >= Number::ZERO {
-            let gap = cylinder_gap(end_a, edge_direction, radius);
-            if gap > Number::ZERO {
-                return hit;
-            }
-            (gap == Number::ZERO).then_some(Number::ONE)
-        } else {
-            None
-        };
-        let fraction = fraction.or_else(|| {
-            let section_motion = speed * motion.length();
-            let section_line = transverse.unit()?;
-            let along = center.dot(section_line);
-            let across = cross(section_line, center).length();
-            let closest = motion * (along / section_motion);
-            let time = if (radius - across).abs() < radius / n(1024)
-                && closest.max_component() <= n(4 * crate::DOMAIN_BOUND)
-            {
-                // Subtract the closest ray point in the original frame.
-                // Rounding the projected centre first can hide the chord.
-                let chord_squared = -cylinder_gap_between(a, closest, edge_direction, radius);
-                if chord_squared < Number::ZERO {
-                    return None;
-                }
-                along - chord_squared.sqrt() / edge_length
-            } else {
-                sphere(center, radius, transverse)?.0
-            };
-            (time >= Number::ZERO).then_some((time / section_motion).min(Number::ONE))
-        });
-        if let Some(fraction) = fraction {
-            let point = motion * fraction;
-            let along = (point - a).dot(axis);
-            if along >= Number::ZERO
-                && along <= edge.length()
-                && hit.is_none_or(|(previous, _)| fraction < previous)
-            {
-                let nearest = closest_on_segment(ends, point);
-                let normal = (point - nearest).unit().unwrap_or(-direction);
-                hit = Some((fraction, normal));
-            }
-        }
-    }
-    hit
 }
 
 fn cuboid(
