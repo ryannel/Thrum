@@ -17,7 +17,6 @@ const FIELD: u32 = 29;
 const SAMPLER: u32 = 30;
 const MAPPING: u32 = 31;
 const COLUMNS: u32 = 32;
-const SHADOW_SAMPLER: u32 = 33;
 const CAPACITY: [u32; 2] = [1280, 720];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -27,6 +26,7 @@ pub struct ShaftTap(pub(crate) Arc<Mutex<Option<wgpu::Texture>>>);
 
 impl ShaftTap {
     /// The generation's reduced signed RGB radiance and path length in alpha.
+    /// Dry lens texels have zero radiance and an alpha of minus one.
     /// # Panics
     /// Panics if the diagnostic tap's lock was poisoned.
     #[must_use]
@@ -77,7 +77,7 @@ impl Image {
 }
 
 pub(crate) struct Shafts {
-    image: Image,
+    texture: wgpu::Texture,
     pipeline: wgpu::ComputePipeline,
     inputs: wgpu::BindGroup,
 }
@@ -95,52 +95,70 @@ impl Shafts {
     }
 
     pub(crate) fn texture(&self) -> &wgpu::Texture {
-        &self.image.texture
+        &self.texture
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        u64::from(self.image.texture.width()) * u64::from(self.image.texture.height()) * 8
+        u64::from(self.texture.width()) * u64::from(self.texture.height()) * 8
     }
 
     pub(crate) fn new(
         surface: &SceneSurface<'_>,
         shader: &wgpu::ShaderModule,
-        image: Image,
+        image: &Image,
         environment: &EnvironmentProducts,
         optics: &wgpu::Buffer,
-        water: &wgpu::Buffer,
+        (water_layout, water_bindings): (
+            &[wgpu::BindGroupLayoutEntry],
+            &[wgpu::BindGroupEntry<'_>],
+        ),
         field: &thrum_render::sun_path::SunPathTarget,
     ) -> Self {
         let device = surface.device;
         let stage = wgpu::ShaderStages::COMPUTE;
+        let mut entries: Vec<_> = water_layout
+            .iter()
+            .filter(|entry| {
+                crate::underwater::cut_gpu::vertex_field(entry)
+                    || entry.binding == crate::underwater::cut_gpu::OUTPUT
+            })
+            .map(|entry| wgpu::BindGroupLayoutEntry {
+                visibility: stage,
+                ..*entry
+            })
+            .collect();
+        let mut bindings: Vec<_> = water_bindings
+            .iter()
+            .filter(|entry| entries.iter().any(|layout| layout.binding == entry.binding))
+            .cloned()
+            .collect();
+        entries.extend([
+            crate::optics::uniform(stage),
+            binding::storage_texture(
+                OUTPUT,
+                stage,
+                wgpu::StorageTextureAccess::WriteOnly,
+                FORMAT,
+                wgpu::TextureViewDimension::D2,
+            ),
+            binding::texture(
+                FIELD,
+                stage,
+                wgpu::TextureSampleType::Float { filterable: true },
+                wgpu::TextureViewDimension::D2Array,
+            ),
+            binding::sampler(SAMPLER, stage, wgpu::SamplerBindingType::Filtering),
+            binding::uniform(MAPPING, stage, field.mapping.size()),
+            binding::texture(
+                COLUMNS,
+                stage,
+                wgpu::TextureSampleType::Float { filterable: false },
+                wgpu::TextureViewDimension::D2,
+            ),
+        ]);
         let output = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(PASS),
-            entries: &[
-                binding::uniform(0, stage, water.size()),
-                crate::optics::uniform(stage),
-                binding::storage_texture(
-                    OUTPUT,
-                    stage,
-                    wgpu::StorageTextureAccess::WriteOnly,
-                    FORMAT,
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::texture(
-                    FIELD,
-                    stage,
-                    wgpu::TextureSampleType::Float { filterable: true },
-                    wgpu::TextureViewDimension::D2Array,
-                ),
-                binding::sampler(SAMPLER, stage, wgpu::SamplerBindingType::Filtering),
-                binding::uniform(MAPPING, stage, field.mapping.size()),
-                binding::texture(
-                    COLUMNS,
-                    stage,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    wgpu::TextureViewDimension::D2,
-                ),
-                binding::sampler(SHADOW_SAMPLER, stage, wgpu::SamplerBindingType::Comparison),
-            ],
+            entries: &entries,
         });
         let field_view = field.field.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -156,31 +174,24 @@ impl Shafts {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
+        bindings.extend([
+            crate::optics::entry(optics),
+            texture(OUTPUT, &image.view),
+            texture(FIELD, &field_view),
+            texture(COLUMNS, &column_view),
+            wgpu::BindGroupEntry {
+                binding: SAMPLER,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: MAPPING,
+                resource: field.mapping.as_entire_binding(),
+            },
+        ]);
         let inputs = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(PASS),
             layout: &output,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: water.as_entire_binding(),
-                },
-                crate::optics::entry(optics),
-                texture(OUTPUT, &image.view),
-                texture(FIELD, &field_view),
-                texture(COLUMNS, &column_view),
-                wgpu::BindGroupEntry {
-                    binding: SHADOW_SAMPLER,
-                    resource: wgpu::BindingResource::Sampler(field.shadow_sampler()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: SAMPLER,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: MAPPING,
-                    resource: field.mapping.as_entire_binding(),
-                },
-            ],
+            entries: &bindings,
         });
         let sampled = Self::declaration().input_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -202,7 +213,7 @@ impl Shafts {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         });
         Self {
-            image,
+            texture: image.texture.clone(),
             pipeline,
             inputs,
         }
@@ -225,10 +236,11 @@ impl Shafts {
         &self,
         graph: &mut EffectGraph,
         field: [EffectAccess; 2],
+        lens: &[EffectAccess],
     ) -> EffectAccess {
         let resource = graph.resources.len();
         graph.resources.push((
-            ResourceDescriptor::of_texture(&self.image.texture),
+            ResourceDescriptor::of_texture(&self.texture),
             ResourceScope::Persistent {
                 owner: 0x7368_6166,
                 epoch: 0,
@@ -244,6 +256,7 @@ impl Shafts {
         };
         let mut pass = Self::declaration();
         pass.accesses.extend(field);
+        pass.accesses.extend_from_slice(lens);
         pass.accesses.push(EffectAccess {
             kind: AccessKind::StorageWrite,
             ..read.clone()

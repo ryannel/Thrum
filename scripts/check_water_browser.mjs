@@ -234,6 +234,18 @@ const underLightObserver = `
     device.queue.submit([encoder.finish()]);
     await buffer.mapAsync(GPUMapMode.READ);
     const words=new Uint16Array(buffer.getMappedRange());
+    let dry=0, wet=0, dryWithRadiance=0;
+    if(label==='underwater Sun shafts'){
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const offset=y*stride/2+x*4;
+        if(half(words[offset+3])===-1){
+          dry++;
+          dryWithRadiance+=Number([0,1,2].some(channel=>half(words[offset+channel])!==0));
+        }else{
+          wet++;
+        }
+      }
+    }
     const values=Array.from({length:layers},(_,layer)=>{
       const field=new Float32Array(width*height);
       for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -245,7 +257,8 @@ const underLightObserver = `
     if(label==='underwater Sun shafts'){
       const field=values[0];
       return {negative:field.filter(x=>x<0).length,positive:field.filter(x=>x>0).length,
-        peak:field.reduce((a,b)=>Math.max(a,Math.abs(b)),0), center:field[Math.floor(height/2)*width+Math.floor(width/2)]};
+        peak:field.reduce((a,b)=>Math.max(a,Math.abs(b)),0), center:field[Math.floor(height/2)*width+Math.floor(width/2)],
+        dry,wet,dryWithRadiance};
     }
     const difference=(a,b)=>a.reduce((n,x,i)=>n+Math.abs(x-b[i]),0)/a.length;
     let temporal=null;
@@ -1121,6 +1134,16 @@ try {
       `caustics must conserve light on each trade rung: ${JSON.stringify(moved.rungs)}`);
     assert(initial.depthDifference>0.01&&moved.temporal.some(d=>d>0.01),'trade ladder must change over depth and time');
     assert(tradeMarch.positive>0&&tradeMarch.negative>0,'a rippled view must retain both signs of scattered light');
+    assert(tradeMarch.wet===160*90,'the submerged trade control must march over the full lens');
+    const beach='?dive=trade&location=swash';
+    await sample('beach-dry-shafts',beach,{'camera.depth':-2,'camera.pitch':-73,'camera.bearing':90,'camera.fov':105,'sun.elevation':60});
+    const dryBeach=await shafts();
+    assert(dryBeach.dry===160*90&&dryBeach.dryWithRadiance===0,'the admitted dry beach must write zero march results');
+    await sample('beach-split-shafts',beach,{'camera.depth':0,'camera.pitch':0,'camera.bearing':90,'camera.fov':105,'sun.elevation':60});
+    const splitBeach=await shafts();
+    assert(splitBeach.dry>0&&splitBeach.wet>0&&splitBeach.dryWithRadiance===0&&splitBeach.peak>0,
+      'the split beach must keep dry lanes clear and retain a signed march on the wet side');
+    result.under_light.lensMarch={dryBeach,splitBeach,wetSea:tradeMarch};
     await sample('lake-low-sun','?dive=breeze&location=lake',{'camera.depth':1,'camera.pitch':65,'sun.elevation':15});
     result.under_light.lakeMarch=await shafts();
     const stations=[-9,-8.5,-8,-7.5,-7,-6.5,-6,-5.5,-5,-4.5,-4,-17];

@@ -316,7 +316,8 @@ impl Prepared {
             surface.accesses.push(read);
         }
         if let Some((shafts, field)) = self.shafts.as_ref().zip(caustic_field) {
-            surface.accesses.push(shafts.declare(&mut graph, field));
+            let read = shafts.declare(&mut graph, field, &surface.accesses);
+            surface.accesses.push(read);
         }
         graph.after_opaque.push(surface);
         graph
@@ -639,6 +640,7 @@ pub(super) fn new(
         .zip(pipelines.lens_shader.as_ref())
         .map(|(buffers, shader)| Cut::new(surface, shader, buffers.clone(), &entries, &bindings));
     let shafts = shaft_image
+        .as_ref()
         .zip(pipelines.lens_shader.as_ref())
         .zip(gather.as_ref())
         .zip(surface.sun_path)
@@ -649,7 +651,7 @@ pub(super) fn new(
                 image,
                 &environment,
                 gather.buffer(),
-                &parameters,
+                (&entries, &bindings),
                 field,
             )
         });

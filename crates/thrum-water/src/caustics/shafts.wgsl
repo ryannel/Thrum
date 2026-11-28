@@ -4,7 +4,6 @@
 @group(3) @binding(30) var shaft_sampler: sampler;
 @group(3) @binding(31) var<uniform> shaft_mapping: ShaftMapping;
 @group(3) @binding(32) var shaft_columns: texture_2d<f32>;
-@group(3) @binding(33) var shaft_shadow_sampler: sampler_comparison;
 
 struct ShaftMapping {
     window: vec4<f32>,
@@ -31,13 +30,18 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
     let extent = shaft_extent(textureDimensions(shaft_output));
     if any(slot.xy >= extent) { return; }
     let uv = (vec2<f32>(slot.xy) + 0.5) / vec2<f32>(extent);
+    let eye = read_lens(uv);
+    if eye.signed_depth <= 0.0 {
+        textureStore(shaft_output, vec2<i32>(slot.xy), vec4(0.0, 0.0, 0.0, -1.0));
+        return;
+    }
     let camera = view.camera_xyz_time.xyz;
     let window = shaft_mapping.window;
     let bounds = shaft_mapping.column_bounds;
     let outside = shaft_mapping.outside_column;
     let column = caustic_column(camera.xz, bounds, outside, shaft_columns);
     let level = select(water.level_dt_reset.x, column.x, column.w > 0.0);
-    let ray = normalize(lens_point(uv) - camera);
+    let ray = normalize(eye.point - camera);
     let reach = shaft_range(uv, camera, ray, level);
     // Downward paths can enter the mean water plane in front of a split lens.
     // March only the submerged interval, including as the entry approaches 0.
@@ -70,7 +74,7 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
             if column.w == 0.0 || depth <= 0.0 { continue; }
             let exit = water_sun_exit(point, column.x, sun);
             let focused = caustic_field_at(exit.xz, depth, footprint, shaft_mapping.window, shaft_field, shaft_sampler, shaft_mapping.quality.y);
-            let visibility = point_sun_visibility(exit, shaft_shadow_sampler);
+            let visibility = point_sun_visibility(exit);
             let transmission = exp(-beam.loss * depth - optics.extinction_sight.xyz * t);
             result += transmission * (focused * visibility - 1.0);
         }
@@ -91,6 +95,7 @@ fn shaft_join(uv: vec2<f32>, reach: f32) -> vec3<f32> {
         let offset = vec2<i32>(i32(index & 1u), i32(index >> 1u));
         let at = clamp(first + offset, vec2(0), vec2<i32>(extent) - 1);
         let value = textureLoad(shaft_image, at, 0);
+        if value.a < 0.0 { continue; }
         let weight_xy = mix(1.0 - blend, blend, vec2<f32>(offset));
         let weight = weight_xy.x * weight_xy.y / (1.0 + 16.0 * abs(value.a - reach));
         result += value.rgb * weight;

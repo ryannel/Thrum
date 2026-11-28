@@ -391,7 +391,7 @@ impl SceneSurface<'_> {
         self.environment_products_impl(self.cloud, true, true)
     }
 
-    /// Sun visibility at a world point from the Sun-path scene's cascades and
+    /// Sun visibility at a mean water exit from the Sun-path scene's cascades and
     /// height layer. Append this operation to a late pipeline's shader. Its
     /// resources are in the executor's bound view group. Without scene shadows
     /// the operation returns one.
@@ -408,7 +408,7 @@ impl SceneSurface<'_> {
                 crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"),
             )
         } else {
-            "fn point_sun_visibility(_point: vec3<f32>, _filtered: sampler_comparison) -> f32 { return 1.0; }"
+            "fn point_sun_visibility(_point: vec3<f32>) -> f32 { return 1.0; }"
         }
     }
 

@@ -66,6 +66,10 @@ impl Buffers {
     }
 }
 
+pub(crate) fn vertex_field(entry: &wgpu::BindGroupLayoutEntry) -> bool {
+    entry.visibility.contains(wgpu::ShaderStages::VERTEX) || [MESH, INPUT].contains(&entry.binding)
+}
+
 pub(crate) struct Cut {
     buffers: Buffers,
     field: wgpu::BindGroup,
@@ -103,10 +107,7 @@ impl Cut {
         let stages = wgpu::ShaderStages::COMPUTE;
         let field_entries: Vec<_> = entries
             .iter()
-            .filter(|entry| {
-                entry.visibility.contains(wgpu::ShaderStages::VERTEX)
-                    || [MESH, INPUT].contains(&entry.binding)
-            })
+            .filter(|entry| vertex_field(entry))
             .map(|entry| wgpu::BindGroupLayoutEntry {
                 visibility: stages,
                 ..*entry
