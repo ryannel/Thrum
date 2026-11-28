@@ -59,3 +59,9 @@
   transverse endpoint and allowed oblique overrun still hit. All 14,638 retained vectors
   match on Mac development and release, Chrome Wasm, and the iPhone simulator.
   [Regression replay and target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/triangle-parallel/README.md).
+- 2026-11-28 WP1 retains local subtraction residuals for triangle planes and point-target rays.
+  The reviewed parallel and zero-area triangles miss in every cyclic order. Point targets
+  admit forward entries within 1/64 unit of the endpoint. The solid allowance follows
+  the supplied motion, updating only the normal components in 36 existing vectors.
+  All 14,857 vectors match on Mac development and release, Chrome Wasm, and the iPhone simulator.
+  [Review replay and target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/profile-ray/README.md).
