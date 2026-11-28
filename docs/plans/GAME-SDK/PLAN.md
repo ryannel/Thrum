@@ -4,8 +4,6 @@ A developer or an agent builds a 2D, a 3D or an online game in plain Rust agains
 [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk)
 
-**The owner approved [the design](DESIGN.md#decisions) on 27 November 2026, so builders start with WP1.**
-
 Read [the game at a glance](DESIGN.md#the-game-at-a-glance), [the core](DESIGN.md#the-core),
 [the reference](DESIGN.md#the-reference), [the worked examples](DESIGN.md#worked-examples),
 [what a builder may change](DESIGN.md#what-a-builder-may-change)
@@ -33,39 +31,13 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: at a game's crate root only the module is named `rules`. The check refuses anything else of that name.
 - Assumption: a test, and a program Cargo built alone, are held to that name only when the check next runs.
 
-## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window
+## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done
 
-Start with WP1.1, the item most likely to overturn the design. `thrum-core` resolves structural edits when
-a tick ends, in `sim/transaction.rs` and `sim/runtime.rs`, and the barrier after each registered system is
-an addition under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-game-sdk). If it cannot be built so, end
-`BLOCKED`.
+[review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
 
-[The headless subset](DESIGN.md#what-wp1-compiles) is all WP1 compiles. What a game writes today is
-`examples/crowd-2d/src/rules.rs`; the SDK generates all of it over `thrum-core`'s `RegisteredSystem::direct`
-and `GameRuntime`.
+## WP11 A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play: done
 
-The derive crate is a new package: register it and `thrum` in `.config/architecture.toml`. New tests go in
-`thrum`'s one test target, `it`. `scripts/sdk_surface.py` is yours to write, and it joins `./dev check` in this
-landing.
-
-The work on `build/game-sdk` stands. Build these two contracts from the design, not from the review
-findings one at a time ([log](LOG.md#design-review-of-28-november)):
-
-- **[A rule's identity is its function's name](DESIGN.md#3-rules-and-the-tick).** Take out every other
-  source of a random stream, `RuleStreams` with its `TypeId` and `DefaultHasher` included.
-- **[A phase's clock is two counts of whole ticks](DESIGN.md#4-scenes-phases-time-and-pause)**, set before
-  the phase's enter functions run, where `scene/program.rs` installs the length after them today.
-
-Keep what WP1.4, WP1.5 and WP1.7 rest on.
-
-## WP11 A game names a reusable thing, spawns it and variants of it, attaches one thing to another and takes a thing out of play
-
-Start WP11.3 with the `prefabs!` block that nothing in the game's description names: it shows whether
-[the program's list of blocks](DESIGN.md#2-the-world-entities-components-resources-and-prefabs) works
-([risk 10](DESIGN.md#risks)).
-
-WP11.5 is round 4's ownership: a spawn's own `.child`, `Query::under`, and the query additions that go with
-disabling. Keep which prefab an entity came from as world state here, because WP13's kept entities read it.
+[review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
 ## WP2 A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does
 
@@ -84,13 +56,29 @@ Every package under `examples/crowd-sdk` names `thrum` and no other engine crate
 [WP8's guard](DESIGN.md#1-a-game-one-crate-one-package-one-value) will cover it. For WP2.10 you write
 `scripts/test_game_rules.py`, on scratch games outside the checkout as `scripts/test_game_gate.py` makes one.
 
-WP2.11 and WP2.12 are round 4's: `CharacterSpawned`, `PerPlayer::departed` and what a `Hit` says of its mover,
-with [the three ways a path meets a thing](DESIGN.md#7-space-and-the-level). WP2.12 also sets the 2D contact
-tolerance: measure what its cases leave, set the fraction as that section says, and write it in the reference.
+WP12 uses the contact tolerance measured in WP2.12. Publish it with the [2D contact rules](DESIGN.md#7-space-and-the-level).
 
 ## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window
 
+Start with the transform-size and path-storage record in WP12.1 while choosing how `follow` carries
+leg times. [Section 7](DESIGN.md#7-space-and-the-level) owns the path and recipe semantics.
+WP2 supplies the layer index and contact tolerance. Fixed collision extends `thrum-sim2d` under
+[ruling 1](../ARCHITECTURE.md#seam-rulings-for-game-sdk). Use the level's sheet name as data here.
+WP3 supplies the catalog and the first picture of that sheet.
+The `skylark` game owns example D's rules and their ordinary tests. WP3 adds its screen to the
+same game. The SDK's integration tests use small games of their own.
+
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
+
+Try the bare Cargo build in WP3.1 first. [Section 1](DESIGN.md#1-a-game-one-crate-one-package-one-value)
+defines the digest that WP5 will reuse. `cargo play` can call WP2's rules check, but an editor that
+runs Cargo alone still has to recognise the rules compiled into its binary.
+
+The Mac, browser and offscreen entry points share [HOST's game contract](../HOST/DESIGN.md).
+[The existing sheet guide](../../SPRITE-SHEETS.md) describes the cooked products the SDK's catalog
+feeds. The device records exercise those entry points through [T2 capture](../T2-CAPTURE/DESIGN.md).
+Keep the record drivers named in the item checks with the module's evidence. WP4 introduces the
+settings panel, WP6 adds the games' interface, and WP13 adds file recording and replay.
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 

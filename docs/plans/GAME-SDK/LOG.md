@@ -842,3 +842,8 @@
   structural edits can update its buffer. The Mac prefab-free probe measures zero directory-sized
   allocations for either parameter or the control at 32, 128 and 256 roots.
   [Proofs and source inspection](../../../.orchestrate/evidence/GAME-SDK/WP11/round4.md)
+
+- 2026-11-28 WP1 and WP11 passed review. WP1 established rule order at the tick barrier, named random
+  streams and the phase clock. WP11 established prefab registration, placement and the prefab identity
+  WP13 reads when it saves an entity. [WP1 review](../../../.orchestrate/evidence/GAME-SDK/WP1-review.md)
+  · [WP11 review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)

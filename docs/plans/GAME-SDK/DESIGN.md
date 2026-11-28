@@ -4425,7 +4425,7 @@ measurement or a collapse:
 ## The work packages
 
 Nineteen, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
-the items of the first three. Numbers are names, not the order: WP3, WP5, WP6 and WP7 keep the numbers other
+the items of each package as it is planned. Numbers are names, not the order: WP3, WP5, WP6 and WP7 keep the numbers other
 modules already wait on. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
