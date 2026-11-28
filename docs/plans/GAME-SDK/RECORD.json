@@ -530,7 +530,7 @@
         {
           "verdict": "fail",
           "commit": "706fd16f696da252ffb4fda97f17dfea09ae5a7d",
-          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review-2.md",
           "items": {
             "WP11.1": "fail",
             "WP11.2": "fail",
@@ -602,6 +602,54 @@
             "turns": 1
           },
           "at": "2026-11-28T14:24:10Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7b36f67fb9ecacd04e73c613a7b265e8031562dc",
+          "review": ".orchestrate/evidence/GAME-SDK/WP11-review.md",
+          "items": {
+            "WP11.1": "fail",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "fail",
+            "WP11.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Point placement resets the prefab's authored turn and scale",
+              "item": "WP11.1",
+              "different": "The lost fields come from the definition before a point is set. The previous runtime finding discarded overrides applied after placement.",
+              "repeat": false
+            },
+            {
+              "name": "A required component supplied after placement is rejected",
+              "item": "WP11.1",
+              "repeat": true
+            },
+            {
+              "name": "Family reads copy every live slot into rule scratch",
+              "item": "WP11.4",
+              "different": "This copies entity IDs and slots during parameter preparation, including on empty-component roots. The previous findings concerned snapshots on transform writes and comparisons in ordinary query iteration.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP11 fails WP11.1 and WP11.4. Placing a prefab at a point loses its authored turn and scale, a spawn can supply its required component and still fail to compile, and preparing a family view copies every independent root. The other three items pass, including ordered attachment, transactional refusals and ownership after rewind and replay.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 137561,
+            "cached": 3208064,
+            "output": 11532,
+            "turns": 1
+          },
+          "at": "2026-11-28T15:35:44Z"
         }
       ],
       "authorised": {
