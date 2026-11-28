@@ -1,4 +1,5 @@
 use super::{Falls, Segment, active};
+use crate::optics::BodyBounds;
 use crate::{foam::Foam, interaction::Interaction};
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec2, DVec3, Vec3, Vec4};
@@ -49,6 +50,7 @@ pub(crate) struct Sheet {
     pipelines: [wgpu::RenderPipeline; 3],
     vertices: Vec<Vertex>,
     packets: Vec<Vertex>,
+    reflectors: Vec<BodyBounds>,
     packet_start: u32,
     key: Option<([u64; 2], u32)>,
     levels: Vec<u64>,
@@ -224,6 +226,7 @@ impl Sheet {
             pipelines,
             vertices: Vec::new(),
             packets: Vec::new(),
+            reflectors: Vec::new(),
             packet_start: 0,
             key: None,
             levels: Vec::new(),
@@ -260,7 +263,9 @@ impl Sheet {
             std::mem::swap(&mut self.levels, &mut self.next_levels);
             self.vertices.clear();
             self.packets.clear();
+            self.reflectors.clear();
             for segments in active(&falls.records, map, falls.profile.sheet) {
+                let first = self.vertices.len();
                 mesh(
                     &mut self.vertices,
                     &mut self.packets,
@@ -269,6 +274,19 @@ impl Sheet {
                     f64::from(spacing) * 0.001,
                     falls.profile.sheet,
                 );
+                let points = self.vertices[first..]
+                    .iter()
+                    .filter(|vertex| vertex.across_fraction[1] != -1.0)
+                    .map(|vertex| Vec3::from_slice(&vertex.world_time));
+                let (low, high) = points.fold(
+                    (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+                    |(low, high), point| (low.min(point), high.max(point)),
+                );
+                let drift = Vec3::new(0.22, 0.42, 0.22);
+                self.reflectors.extend(BodyBounds::new(
+                    (low - drift).to_array(),
+                    (high + drift).to_array(),
+                ));
             }
             self.packet_start =
                 u32::try_from(self.vertices.len()).expect("prepared sheet vertices");
@@ -294,6 +312,10 @@ impl Sheet {
                 ],
             }),
         );
+    }
+
+    pub(crate) fn reflectors(&self) -> &[BodyBounds] {
+        &self.reflectors
     }
 
     pub(crate) fn draw(
@@ -502,7 +524,8 @@ fn mesh(
         let foot = strip(1.0);
         if half.discharge[2] < 0.53 {
             let tongue = |fraction| {
-                strip(fraction).map(|mut vertex| {
+                let mut section = strip(fraction);
+                for (column, vertex) in section.iter_mut().enumerate() {
                     // Joined paths share one film. Feather only where it
                     // meets the rock at the actual outer edge of the lip.
                     let edge = vertex.edge_receiver[0] * (1.0 - vertex.edge_receiver[3]);
@@ -511,10 +534,13 @@ fn mesh(
                         Vec3::from_slice(&vertex.velocity_along) * Vec3::new(1.0, 0.0, 1.0);
                     let along = vertex.velocity_along[3];
                     let opening = 0.91 + 0.15 * (3.41 * along).sin() + 0.11 * (7.91 * along).cos();
-                    let roll = (fraction as f32 / (0.20 * opening)).clamp(0.0, 1.0);
+                    let centre = f32::from(column == 1);
+                    vertex.edge_receiver[2] = centre * opening;
+                    let roll = ((fraction as f32 + 0.09) / (0.31 * opening)).clamp(0.0, 1.0);
+                    let (out, down) = (roll * std::f32::consts::FRAC_PI_2).sin_cos();
                     let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + (0.015 + 0.075 * 4.0 * roll * (1.0 - roll)) * Vec3::Y
-                        + 0.32 * roll * roll * opening * forward.normalize_or_zero();
+                        + (0.018 + 0.09 * centre * down * out) * Vec3::Y
+                        + out * (0.075 + 0.29 * centre) * opening * forward.normalize_or_zero();
                     // This part of a trickle is still a film on the brink.
                     // Follow the rendered bed where the stored path crosses it.
                     if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
@@ -522,8 +548,8 @@ fn mesh(
                         lifted.y = lifted.y.max(rock as f32 + 0.022);
                     }
                     vertex.world_time = lifted.extend(vertex.world_time[3]).to_array();
-                    vertex
-                })
+                }
+                section
             };
             let mut top = tongue(-1.0);
             for fraction in (1..=20).map(|row| -1.0 + f64::from(row) / 16.0) {
@@ -535,7 +561,7 @@ fn mesh(
             fall_packets(
                 packets,
                 [at(0.09, 1), at(0.49, 1), at(0.98, 1)],
-                0.029,
+                0.040,
                 0.85,
             );
         } else {
@@ -586,7 +612,7 @@ fn fall_packets(
     let end_point = Vec3::from_slice(&end.world_time);
     let forward = ((end_point - p0) * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
     let seed = start.velocity_along[3];
-    let spread = cover * (0.31 + 0.18 * (seed * 38.17).sin());
+    let spread = cover * (0.11 + 0.12 * (seed * 38.17).sin());
     let pm = Vec3::from_slice(&middle.world_time) + forward * spread;
     let p1 = end_point + forward * (0.55 * spread);
     let duration = (end.world_time[3] - start.world_time[3]).max(0.001);

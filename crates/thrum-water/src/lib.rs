@@ -956,7 +956,10 @@ impl SceneContribution for Water {
                 &p.queue,
                 frame,
                 self.mapped.then_some(displayed_map),
-                &self.opaque,
+                (
+                    &self.opaque,
+                    p.sheet.as_ref().map_or(&[], falls::Sheet::reflectors),
+                ),
                 row.level,
                 self.offshore_displacement,
                 self.mirror_roughness.with_foam(p.foam.is_some()),

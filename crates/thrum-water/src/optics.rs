@@ -302,7 +302,7 @@ impl Gather {
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
         map: Option<&Map>,
-        opaque: &OpticsBodies,
+        (opaque, falls): (&OpticsBodies, &[BodyBounds]),
         water_level: f64,
         displacement: [f32; 2],
         roughness: MirrorRoughness,
@@ -311,11 +311,23 @@ impl Gather {
         shaft_extent: [u32; 2],
     ) {
         let boxes = opaque.0.lock().expect("water optics bodies");
+        let mut reflectors = [BodyBounds::zeroed(); BODY_CAPACITY];
+        let bounds = if !self.surface {
+            &[][..]
+        } else if falls.is_empty() {
+            boxes.as_slice()
+        } else {
+            let count = boxes.len().min(BODY_CAPACITY);
+            reflectors[..count].copy_from_slice(&boxes[..count]);
+            let added = falls.len().min(BODY_CAPACITY - count);
+            reflectors[count..count + added].copy_from_slice(&falls[..added]);
+            &reflectors[..count + added]
+        };
         let mut inputs = self.fields.inputs(
             self.profile,
             frame,
             map.filter(|_| self.surface),
-            if self.surface { &boxes } else { &[] },
+            bounds,
             water_level,
             displacement,
             roughness,

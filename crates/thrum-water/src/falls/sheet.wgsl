@@ -125,19 +125,25 @@ fn falling_packet_vertex(origin: vec4<f32>, linear: vec4<f32>, curve: vec4<f32>,
     let centre = origin.xyz + path_time * (linear.xyz + path_time * curve.xyz);
     let old = origin.xyz + previous * (linear.xyz + previous * curve.xyz);
     let velocity = (linear.xyz + 2.0 * path_time * curve.xyz) / origin.w;
+    let old_velocity = (linear.xyz + 2.0 * previous * curve.xyz) / origin.w;
     let along = normalize(velocity + vec3(1e-6, 0.0, 0.0));
+    let old_along = normalize(old_velocity + vec3(1e-6, 0.0, 0.0));
     let look = normalize(view.camera_xyz_time.xyz - centre);
     let projected_axis = cross(along, look);
     let side = normalize(projected_axis + vec3(1e-6, 0.0, 0.0));
     let footprint = mix(0.32, 1.0, smoothstep(0.12, 0.80, length(projected_axis)));
     let width = curve.w * mix(0.37, 0.89, random);
-    let streak_length = length(velocity) * mix(0.058, 0.109, noise_hash(event + vec2(17.0, 0.0)));
-    let point = centre + side * (corners.x * width) + along * (corners.z * streak_length);
+    let duration = mix(0.063, 0.125, noise_hash(event + vec2(17.0, 0.0)));
+    let streak_length = length(velocity) * duration;
+    let old_length = length(old_velocity) * duration;
+    let sideways = side * (corners.x * width);
+    let point = centre + sideways + along * (corners.z * streak_length);
+    let old_point = old + sideways + old_along * (corners.z * old_length);
     let life = smoothstep(0.0, 0.15, path_time) * (1.0 - smoothstep(0.73, 1.0, path_time));
     let world = vec4(point, path_time);
     return SheetVertex(view.view_proj * vec4(point, 1.0), world, vec4(velocity, seed),
         vec4(cover * life * footprint, random, 0.0, 0.0), corners, 0.0, vec3(0.0), vec2(0.0),
-        centre - old, 0u, vec3(0.0), 0.0, 0.0);
+        point - old_point, 0u, vec3(0.0), 0.0, 0.0);
 }
 
 fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<f32>,
@@ -276,16 +282,19 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
     let reflection = environment_reflection(reflect(-look, up), 0.18, facing).radiance;
     let diffuse = environment_diffuse(vec3(0.0, 1.0, 0.0));
     let fraction = input.across_fraction.w;
-    let roll = smoothstep(-0.17, 0.05, fraction) * (1.0 - smoothstep(0.13, 0.25, fraction));
+    let outlet = smoothstep(0.02, 0.86, input.receiving.z);
+    let roll = smoothstep(-0.15, 0.02, fraction)
+        * (1.0 - smoothstep(0.07 + 0.077 * outlet, 0.23, fraction));
     let crest_curve = normal.y * normal.y;
-    let clear = mix(diffuse * 0.15, reflection, 0.34 + 0.44 * grazing)
-        + roll * (0.24 + 0.76 * crest_curve) * diffuse * vec3(0.19, 0.23, 0.23);
+    let clear = mix(diffuse * 0.19, reflection, 0.38 + 0.31 * grazing)
+        + roll * (0.21 + 0.79 * crest_curve) * diffuse * vec3(0.31, 0.35, 0.35);
     let rim = input.edge * input.edge;
     let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
     let wet = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction)
-        * (1.0 - smoothstep(-0.02, (0.24 - 0.11 * rim) * opening, fraction));
+        * (1.0 - smoothstep(-0.05 + 0.13 * outlet, (0.17 + 0.065 * outlet - 0.08 * rim) * opening, fraction));
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
-    let alpha = (0.09 + 0.12 * grazing + 0.26 * roll * (0.32 + 0.68 * crest_curve)) * wet * edge;
+    let alpha = (0.055 + 0.08 * grazing
+        + 0.37 * roll * (0.32 + 0.68 * crest_curve) * (0.31 + 0.69 * outlet)) * wet * edge;
     if alpha < 0.012 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();
@@ -299,7 +308,7 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>, normal: vec3<f32>) -> FallO
     let radius = dot(body, body);
     let profile = exp(-3.2 * radius) * (1.0 - smoothstep(0.52, 1.0, radius));
     let grain = 0.63 + 0.37 * sheet_noise(corner, 2.0, vec2(3.0, 2.4), vec2(input.discharge.y * 19.0, 0.0));
-    let alpha = 0.48 * input.discharge.x * profile * grain;
+    let alpha = 0.68 * input.discharge.x * profile * grain;
     if alpha < 0.016 { discard; }
     let point = input.world_time.xyz;
     let up = vec3(0.0, 1.0, 0.0);
@@ -373,7 +382,9 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let dispersed = smoothstep(0.11, 0.59, fraction);
     let air_breaks = smoothstep(0.39, 0.80, 0.65 * parcel + 0.22 * fine + 0.13 * droplets);
     let wet_pockets = max(packet, air_breaks * (0.42 + 0.58 * chord));
-    let middle_cover = mix(1.0, 0.44 + 0.56 * wet_pockets, dispersed * mixed_air);
+    let mid_chord = smoothstep(0.04, 0.86, abs(filament_chord));
+    let mid_feather = mix(1.0, 0.04 + 0.96 * mid_chord, mixed_air * dispersed);
+    let middle_cover = mix(1.0, 0.40 + 0.60 * wet_pockets, dispersed * mixed_air) * mid_feather;
     let filament_cover = mix(0.52, 0.98, smoothstep(0.05, 0.59, packet + 0.13 * pulse))
         * smoothstep(0.04, 0.70, filament_chord);
     let passing_cover = select(middle_cover, filament_cover, is_filament);
@@ -479,7 +490,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let round_light = 0.14 * chord;
     let bead_light = 0.20 * smoothstep(0.42, 0.78, droplets);
     let diffuse_streaks = 0.11 * coarse + 0.13 * fine + 0.12 * grain + bead_light;
-    let packet_light = aerated * (0.26 + round_light + diffuse_streaks + 0.78 * packet)
+    let packet_light = aerated * (0.24 + round_light + diffuse_streaks + 0.94 * packet)
         * mix(0.64, 0.95, smoothstep(0.13, 0.48, fraction));
     let filament_light = mix(clear_light, aerated * (0.60 + 0.26 * pulse + 0.45 * packet), white);
     let body_light = select(mix(clear_light, broken_light, white), filament_light, is_filament);

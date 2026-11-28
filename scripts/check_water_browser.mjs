@@ -289,31 +289,37 @@ const fallObserver = `
   let fallSamples, watchFall=false;
   globalThis.__watchFall=()=>{watchFall=true;};
   GPUCommandEncoder.prototype.beginRenderPass=function(desc){
-    const pass=render.call(this,desc);
-    if(!desc.label?.endsWith('waterfall sheet'))return pass;
+    if(!desc.label?.endsWith('waterfall sheet'))return render.call(this,desc);
     __fallDraws++;
-    if(!watchFall)return pass;
+    if(!watchFall)return render.call(this,desc);
     watchFall=false;
+    const device=__devices.at(-1);
+    const copy=(view,bytes,aspect)=>{
+      const source=fallViews.get(view);
+      const stride=Math.ceil(source.width*bytes/256)*256;
+      const buffer=device.createBuffer({size:stride*source.height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      this.copyTextureToBuffer({texture:source,aspect},
+        {buffer,bytesPerRow:stride},[source.width,source.height]);
+      return {buffer,stride};
+    };
+    const depth=desc.depthStencilAttachment.view;
+    const background=copy(depth,4,'depth-only');
+    const pass=render.call(this,desc);
     const end=pass.end.bind(pass);
     pass.end=()=>{
       end();
-      const device=__devices.at(-1);
-      const targets=[desc.colorAttachments[1].view,desc.colorAttachments[2].view,desc.depthStencilAttachment.view];
-      fallSamples=targets.map((view,index)=>{
-        const source=fallViews.get(view);
-        const bytes=index===1?1:4;
-        const stride=Math.ceil(source.width*bytes/256)*256;
-        const buffer=device.createBuffer({size:stride*source.height,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-        this.copyTextureToBuffer({texture:source,aspect:index===2?'depth-only':'all'},
-          {buffer,bytesPerRow:stride},[source.width,source.height]);
-        return {buffer,stride};
-      });
+      fallSamples=[
+        copy(desc.colorAttachments[1].view,4,'all'),
+        copy(desc.colorAttachments[2].view,1,'all'),
+        copy(depth,4,'depth-only'),
+        background
+      ];
     };
     return pass;
   };
   globalThis.__fallInputs=async(width,height)=>{
     if(!fallSamples)throw Error('waterfall frame attachments were not seen');
-    const [m,r,d]=await Promise.all(fallSamples.map(async({buffer,stride})=>{
+    const [m,r,d,b]=await Promise.all(fallSamples.map(async({buffer,stride})=>{
       await buffer.mapAsync(GPUMapMode.READ);
       const view=new DataView(buffer.getMappedRange().slice(0));
       buffer.unmap();buffer.destroy();
@@ -331,6 +337,9 @@ const fallObserver = `
         const movement=-half(m.view.getUint16(y*m.stride+4*x+2,true));
         if(coverage<45||movement<=.03||movement>40)continue;
         const depth=d.view.getFloat32(y*d.stride+4*x,true);
+        // Contact spray writes its own motion but leaves the opaque depth.
+        // The two speed stations use moving fragments on the sheet itself.
+        if(depth<=b.view.getFloat32(y*b.stride+4*x,true))continue;
         minDepth=Math.min(depth,minDepth);maxDepth=Math.max(depth,maxDepth);
         count++;sum+=movement;
       }

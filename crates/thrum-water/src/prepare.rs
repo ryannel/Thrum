@@ -1176,12 +1176,8 @@ fn shader_source(
             }
             + include_str!("surface_composite.wgsl"),
         match optics {
-            ShaderOptics::Surface if falls.is_some() => std::borrow::Cow::Owned(
-                OPTICAL_PATHS.replace("fn trace_scene(", "fn trace_scene_base(")
-                    + include_str!("falls/reflection.wgsl"),
-            ),
-            ShaderOptics::Surface | ShaderOptics::Film => std::borrow::Cow::Borrowed(OPTICAL_PATHS),
-            ShaderOptics::Disabled => std::borrow::Cow::Borrowed(include_str!("optics/disabled.wgsl")),
+            ShaderOptics::Surface | ShaderOptics::Film => OPTICAL_PATHS,
+            ShaderOptics::Disabled => include_str!("optics/disabled.wgsl"),
         },
         map.map_or_else(
             || include_str!("open_surface.wgsl").to_owned(),
