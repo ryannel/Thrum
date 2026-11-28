@@ -166,6 +166,8 @@ fi
         config.parent.mkdir()
         config.write_text("[profile.dev]\ndebug = true\n")
         self.assert_check(self.run_check(), 0, "dev= test=line-tables-only")
+        (self.root / "Cargo.toml").write_text('[profile.test]\ndebug = "full"\n')
+        self.assert_check(self.run_check(), 0, f"check cwd={self.root}", "dev= test=\n")
 
     def test_caller_inputs_take_fallback(self):
         self.assert_check(self.run_check(), 0, "cold")

@@ -140,7 +140,7 @@ def verification_environment(root, env):
     profiles = {"dev", "test"}
     cargo_home = root / env.get("CARGO_HOME", str(Path.home() / ".cargo"))
     try:
-        configs = [cargo_home / "config", cargo_home / "config.toml",
+        configs = [root / "Cargo.toml", cargo_home / "config", cargo_home / "config.toml",
                    *(root / name for name in CARGO_CONFIG), *inherited_config(root, CARGO_CONFIG)]
     except OSError:
         return env
@@ -175,8 +175,8 @@ def check_local_cargo_config(root):
     directory = root / ".cargo"
     if directory.is_symlink():
         raise Unavailable("checkout-local Cargo configuration symlink")
-    for name in ("config", "config.toml"):
-        path = directory / name
+    for name in CARGO_CONFIG:
+        path = root / name
         if path.is_symlink():
             raise Unavailable("checkout-local Cargo configuration symlink")
         try:
@@ -267,8 +267,8 @@ def build_directories(checkout):
     paths = [checkout / "target", *sorted(checkout.glob(PROFILE_CONTROLS.strip("/")))]
     for path in paths:
         real_directory(path)
-        if not path.resolve().is_relative_to(checkout):
-            raise Unavailable(f"build directory leaves the cache checkout: {path}")
+        if path.resolve() != checkout.resolve() / path.relative_to(checkout):
+            raise Unavailable(f"build directory is redirected: {path}")
     return [path for path in paths if path.exists()]
 
 
