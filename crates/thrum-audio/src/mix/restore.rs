@@ -50,16 +50,18 @@ impl Restore {
         }
         let scratch = &mut self.scratch[..self.entries.len()];
         // Fixed-width radix passes bound matching work independently of the identities'
-        // values or the size of the emitter pool. Existing entries precede new ones in ties
-        // only when their old slot was encountered first, so check the index tag.
+        // values or the size of the emitter pool.
         for shift in (0..64).step_by(16) {
             partition(&self.entries, scratch, shift);
             partition(scratch, &mut self.entries, shift + 8);
         }
         self.destination.fill(slots);
-        for [a, b] in self.entries.array_windows() {
-            if a.identity == b.identity {
-                let (old, new) = if a.index < slots { (a, b) } else { (b, a) };
+        for group in self.entries.chunk_by(|a, b| a.identity == b.identity) {
+            // Backpressure can leave a reassignment only partly applied. Match at most
+            // one retained slot per identity and discard any stale copy during restore.
+            if let Some(old) = group.iter().find(|entry| entry.index < slots)
+                && let Some(new) = group.iter().find(|entry| entry.index >= slots)
+            {
                 self.destination[old.index] = new.index - slots;
             }
         }
@@ -91,5 +93,42 @@ fn partition(source: &[Entry], target: &mut [Entry], shift: u32) {
         let at = &mut offsets[digit(entry)];
         target[*at] = entry;
         *at += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Config, Handle, Listener, Mix, VoiceSettings};
+
+    #[test]
+    fn reorder_moves_one_voice_when_a_partial_reassignment_left_two_copies() {
+        let (mut handle, _) = Handle::new(Config::default()).expect("valid audio connection");
+        let sound = handle.add_sound(vec![2048].into(), 1).expect("valid sound");
+        let make_voice = |identity| {
+            Mix::new_emitter(
+                identity,
+                sound,
+                handle.diagnostic_samples(sound),
+                VoiceSettings::default(),
+                Listener::default(),
+            )
+        };
+        let mut voices = [Some(make_voice(1)), Some(make_voice(1)), None];
+        let requested = [
+            None,
+            None,
+            Some(EmitterVoice {
+                identity: 1,
+                sound,
+                settings: VoiceSettings::default(),
+                held: false,
+                samples: handle.diagnostic_samples(sound),
+            }),
+        ];
+        Restore::new(3).reorder(&mut voices, &requested);
+        assert!(voices[0].is_none());
+        assert_eq!(voices[1].as_ref().and_then(|voice| voice.emitter), Some(1));
+        assert_eq!(voices[2].as_ref().and_then(|voice| voice.emitter), Some(1));
     }
 }
