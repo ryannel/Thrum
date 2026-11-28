@@ -591,29 +591,23 @@ fn crest_roll(
         let section = strip(fraction);
         std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
             let width_fraction = column as f32 / TONGUE_COLUMNS as f32;
-            let outlet = if trickle {
-                let centre = 0.5 + 0.14 * (31.7 * seed).sin();
-                let width =
-                    (0.36 + 0.07 * (19.3 * seed).cos()).min(0.97 * centre.min(1.0 - centre));
-                centre + width * (2.0 * width_fraction - 1.0)
-            } else {
-                width_fraction
-            };
-            let mut vertex = section_vertex(section, outlet);
+            let mut vertex = section_vertex(section, width_fraction);
             // Joined paths share one film. Feather only where it
             // meets the rock at the actual outer edge of the lip.
             let taper = |end: Vertex, distance: f32| {
                 (1.0 - end.edge_receiver[3]) * (1.0 - 3.6 * distance).max(0.0)
             };
-            let edge = if trickle {
-                (2.0 * width_fraction - 1.0).abs()
-            } else {
-                taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction)
-            };
+            let edge = taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction);
             vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
             let along = vertex.velocity_along[3];
             vertex.edge_receiver[2] =
                 0.48 + 0.14 * (0.83 * along).cos() + 0.13 * (2.23 * along).sin();
+            if trickle {
+                let centre = 0.5 + 0.14 * (31.7 * seed).sin();
+                let opening = (1.0 - ((width_fraction - centre) / 0.43).abs()).max(0.0);
+                let opening = opening * opening * (3.0 - 2.0 * opening);
+                vertex.edge_receiver[2] = -(0.14 + 0.80 * opening);
+            }
             let mut lifted =
                 Vec3::from_slice(&vertex.world_time) + trickle_roll(vertex, fraction as f32);
             // This part of a trickle is still a film on the brink.
@@ -626,7 +620,8 @@ fn crest_roll(
         })
     };
     let mut top = tongue(-1.0);
-    for fraction in (1..=20).map(|row| -1.0 + f64::from(row) / 16.0) {
+    let stations = if trickle { 22 } else { 20 };
+    for fraction in (1..=stations).map(|row| -1.0 + f64::from(row) / 16.0) {
         let bottom = tongue(fraction);
         for column in 0..TONGUE_COLUMNS {
             vertices.extend([

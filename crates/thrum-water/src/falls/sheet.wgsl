@@ -243,8 +243,11 @@ fn splash_shade(input: SheetVertex) -> FallOutput {
 
 fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let fraction = input.across_fraction.w;
+    let trickle = input.receiving.z < 0.0;
+    let outlet = abs(input.receiving.z);
     let flow = normalize(input.velocity_along.xyz * vec3(1.0, 0.0, 1.0) + vec3(1e-7, 0.0, 0.0));
-    let bend = 1.5707963 * smoothstep(-0.18, 0.24, fraction);
+    let bend_end = select(0.24, mix(0.10, 0.26, outlet), trickle);
+    let bend = 1.5707963 * smoothstep(-0.18, bend_end, fraction);
     // The reconstructed normal follows the same bend across the whole
     // wetted lip. Facet normals would put creases on the transparent roll.
     let normal = vec3(0.0, 1.0, 0.0) * cos(bend) + flow * sin(bend);
@@ -254,23 +257,30 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let reflection = environment_reflection(reflect(-look, up), 0.12, facing).radiance;
     let diffuse = environment_diffuse(vec3(0.0, 1.0, 0.0));
     let near = 1.0 - smoothstep(14.0, 46.0, distance(input.world_time.xyz, view.camera_xyz_time.xyz));
-    let outlet = mix(0.22, smoothstep(0.02, 0.86, input.receiving.z), near);
+    let opening_weight = mix(0.22, smoothstep(0.02, 0.86, outlet), near);
     let roll = smoothstep(-0.15, 0.02, fraction)
-        * (1.0 - smoothstep(0.07 + 0.077 * outlet, 0.23, fraction));
+        * (1.0 - smoothstep(0.07 + 0.077 * opening_weight, 0.23, fraction));
     let turn = abs(normal.y);
     let crest_curve = mix(0.52,
         smoothstep(0.10, 0.52, turn) * (1.0 - smoothstep(0.68, 0.98, turn)), near);
     let reflected = mix(reflection, vec3(dot(reflection, vec3(0.2126, 0.7152, 0.0722))), 0.43);
-    let clear = mix(diffuse * 0.19, reflected, 0.38 + 0.31 * grazing)
+    let glass = mix(diffuse * 0.19, reflected, 0.38 + 0.31 * grazing)
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
+    let trickle_glass = mix(diffuse * 0.25, reflected, 0.30 + 0.55 * grazing)
+        + 0.55 * roll * crest_curve * diffuse;
+    let clear = select(glass, trickle_glass, trickle);
     let rim = input.edge * input.edge;
     let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
-    let wet = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction)
-        * (1.0 - smoothstep(-0.05 + 0.13 * outlet, (0.17 + 0.065 * outlet - 0.08 * rim) * opening, fraction));
+    let wet_start = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction);
+    let end = select((0.17 + 0.065 * opening_weight - 0.08 * rim) * opening,
+        mix(0.10, 0.31, outlet) * opening, trickle);
+    let wet = wet_start * (1.0 - smoothstep(-0.05 + 0.13 * opening_weight, end, fraction));
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
-    let alpha = (0.040 + 0.055 * grazing
-        + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * outlet))
-        * wet * edge * mix(0.48, 1.0, near);
+    let coat = 0.040 + 0.055 * grazing
+        + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * opening_weight);
+    let trickle_coat = (0.046 + 0.13 * grazing + 0.49 * roll * crest_curve)
+        * (0.39 + 0.61 * outlet);
+    let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near);
     if alpha < 0.004 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();
