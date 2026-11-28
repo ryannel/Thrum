@@ -85,3 +85,10 @@
   sound and music. On Mac, opening a store from the old resampler published the same product
   hashes as a fresh cook, and reopening it again reused both products.
   [Store upgrade proof](../../../.orchestrate/evidence/AUDIO/WP2/review-3-store.log).
+- 2026-11-28 WP3 added the default Apple output unit on Mac, Remote I/O with an Ambient session on iOS,
+  and the silenced output tap. The first resumed pull now reconciles the latest emitter and music
+  snapshot before applying queued commands. The ended emitter stays silent throughout the resumed ramp.
+- 2026-11-28 The Mac and iPhone simulator gave the retained `7c8d60131770561f` reference digest and exact
+  game-handle stereo samples. Both held the clock during suspension and resumed the continuous sources
+  in the new epoch. The Mac also passed the full-queue ended-emitter case and the device-free loss and
+  recovery guard. [WP3 evidence](../../../.orchestrate/evidence/AUDIO/WP3/README.md)
