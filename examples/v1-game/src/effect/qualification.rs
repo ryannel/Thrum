@@ -222,7 +222,7 @@ pub(crate) async fn read_texture_layers(
     Ok(values)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "proving", target_arch = "wasm32"))]
 pub(crate) async fn read_buffer_bytes(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
