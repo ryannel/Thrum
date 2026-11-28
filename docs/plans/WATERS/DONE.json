@@ -1990,7 +1990,7 @@
     {
       "id": "WP26",
       "name": "The restored WP16 underwater light is verified on Metal and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Use the accepted WP16.6 and WP16.7 submissions as the visual reference for moving receiver light, shafts and near-surface glow. Judge the four Metal studies against their registered comparisons. The rejected volume recordings document the limits of that attempt.",
       "items": [
