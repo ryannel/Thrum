@@ -368,7 +368,7 @@
         {
           "verdict": "fail",
           "commit": "2d121c35b87df8700b24a7674cb227268c7b6a10",
-          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review-7.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -405,6 +405,51 @@
             "turns": 1
           },
           "at": "2026-11-28T18:30:16Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0cd335750e359e5f3f136ef57b5ee4f4eb99e89d",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass",
+            "WP1.8": "pass",
+            "WP1.9": "pass",
+            "WP1.10": "pass",
+            "WP1.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "A shallow capsule ray reports the capsule before a nearer wall",
+              "repeat": false
+            },
+            {
+              "name": "Finite rays misclassify entry at a tilted capsule side",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on two public ray queries. A tilted capsule can appear in front of a nearer wall, and a finite ray can hit its cylindrical side beyond the endpoint allowance or miss an entry it actually reaches. All eleven named proofs pass, and the previous sub-unit sphere finding is resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 322239,
+            "cached": 7336576,
+            "output": 45888,
+            "turns": 1
+          },
+          "at": "2026-11-28T20:50:35Z"
         }
       ],
       "authorised": {
