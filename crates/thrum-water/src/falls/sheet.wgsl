@@ -223,9 +223,9 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let glass = mix(diffuse * 0.19, reflected, 0.38 + 0.31 * grazing)
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
     let root = smoothstep(0.16, 0.87, outlet);
-    let rim_light = mix(reflected, vec3(dot(reflected, vec3(0.2126, 0.7152, 0.0722))), 0.74);
-    let trickle_glass = mix(diffuse * 0.25, rim_light, 0.14 + 0.22 * grazing)
-        + (0.10 + 1.0 * root) * roll * crest_curve * diffuse;
+    let rim_light = vec3(dot(reflected, vec3(0.2126, 0.7152, 0.0722)));
+    let trickle_glass = mix(diffuse * vec3(0.42, 0.46, 0.44), rim_light, 0.12 + 0.18 * grazing)
+        + 0.38 * root * roll * crest_curve * diffuse;
     var clear = select(glass, trickle_glass, trickle);
     if trickle && near > 0.0 {
         let sun = environment_sun_direction();
@@ -236,15 +236,14 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
     let rim = input.edge * input.edge;
     let lip = input.velocity_along.w;
     let opening = 0.91 + 0.15 * sin(3.41 * lip) + 0.11 * cos(7.91 * lip);
-    let wet_start = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction);
+    let wet_start = smoothstep(-1.0 + 0.34 * rim, select(-0.26, -0.52, trickle) + 0.24 * rim, fraction);
     let end = select((0.17 + 0.065 * opening_weight - 0.08 * rim) * opening,
-        mix(0.10, 0.31, outlet) * opening, trickle);
+        mix(0.10, 0.40, outlet) * opening, trickle);
     let wet = wet_start * (1.0 - smoothstep(-0.05 + 0.13 * opening_weight, end, fraction));
     let edge = 1.0 - smoothstep(0.22, 1.0, input.edge);
     let coat = 0.040 + 0.055 * grazing
         + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * opening_weight);
-    let trickle_coat = (0.027 + 0.09 * grazing) * (0.28 + 0.72 * root)
-        + 0.62 * roll * crest_curve * root;
+    let trickle_coat = 0.015 + (0.25 + 0.12 * grazing + 0.21 * roll * crest_curve) * root;
     let from_bank = smoothstep(0.02, 0.45, dot(look, flow));
     let grounding = select(0.006, mix(0.055, 0.012, from_bank), trickle);
     let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near)
@@ -401,7 +400,10 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
     let streak_cover = mix(1.0, mix(0.48, 1.0, pulse),
         breakup * smoothstep(0.20, 0.72, input.across_fraction.w));
-    let glass_alpha = min(mix(0.46, 0.88, below_tongue), fresnel + 0.07 + 1.7 * input.discharge.w + 0.35 * breakout);
+    let clear_outlet = is_filament && input.discharge.z < 0.53;
+    let outlet_film = select(0.0, 0.34 * (1.0 - smoothstep(0.03, 0.33, fraction)), clear_outlet);
+    let glass_alpha = min(mix(select(0.46, 0.58, clear_outlet), 0.88, below_tongue),
+        fresnel + 0.07 + 1.7 * input.discharge.w + 0.35 * breakout + outlet_film);
     let trickle_film = select(1.0, mix(0.70, 1.0, smoothstep(-0.09, 0.19, fraction)), is_filament);
     let film_opacity = (clear * glass_alpha + white * (0.90 + 0.18 * grain)) * streak_cover;
     let glass_cover = film_opacity * strand_cover * mix(0.62, 1.0, seam) * contact_cover * trickle_film;
@@ -422,7 +424,8 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let glint = pow(max(dot(reflect(-light, face), look), 0.0), 160.0) * 0.055 * direct;
     let glass = mirror * (0.18 + 0.82 * fresnel) + glint * below_tongue;
     let trickle_tongue = select(0.0, 0.32 * (1.0 - below_tongue), is_filament);
-    let clear_light = mix(glass, diffuse * 0.22, trickle_tongue);
+    let clear_light = mix(mix(glass, diffuse * 0.22, trickle_tongue),
+        diffuse * vec3(0.53, 0.57, 0.55), outlet_film);
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let aerial = environment_aerial(point, uv);
     let mixing = select(smoothstep(0.72, 0.99, input.across_fraction.w),
