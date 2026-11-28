@@ -356,7 +356,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: two functions that take `Random` may not share a name. The game is refused when it starts, and one is renamed. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, and are not counted. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a draw is the same in every build by one version of the compiler, and may differ under another version. ([plan](GAME-SDK/PLAN.md))
-- GAME-SDK assumes: a game with a `rules` module refuses a function pointer as a rule. A sketch and a test's `game.run` take one. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: a checked game refuses a function pointer as a rule. A sketch and a test's `game.run` take one. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a phase's length is fixed before its enter functions run, so a `lasts` function cannot read what they set up. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: a scene resumed from a save carries on its phase's clock and nothing else. The scene's own time, `Tick::in_scene()`, starts again, and a game that wants it kept saves it. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: at a game's crate root only the module is named `rules`. The check refuses anything else of that name. ([plan](GAME-SDK/PLAN.md))
