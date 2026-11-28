@@ -410,6 +410,9 @@ impl Shallows {
                     |sample| sampled_level(sample.row.level),
                 );
             packed.bodies[index] = record;
+            if record.min[3] > 0.0 {
+                packed.shaft_extent[2] |= 1u32 << index;
+            }
             packed.sources[index] = [source.low.x, source.low.y, source.high.x, source.high.y];
             packed.reach_slope_scene[3] =
                 f32::from(u8::try_from(index + 1).expect("bounded body count"));

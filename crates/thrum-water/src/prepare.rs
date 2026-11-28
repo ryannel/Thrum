@@ -1270,7 +1270,19 @@ fn fall_optical_paths() -> String {
             "((registered && (side == 0.0 || in_box(candidate.point, body)))",
             "((registered && ((body.low.w == 0.0 && (side == 0.0 || in_box(candidate.point, body))) || (body.low.w > 0.0 && trace_source(candidate, origin, body, true, side))))",
         )
-        + "\nfn source_matches(hit: GatherHit, body: OpticsBody) -> bool {\n    return body.low.w == 0.0 || textureLoad(gathered_radiance, hit.pixel, 0).a > 0.018;\n}\n"
+        .replace(
+            "let hit = trace(origin, ray, interval, body, true, vec2(0.0), side);",
+            "var hit = trace(origin, ray, interval, body, true, vec2(0.0), side);\n        if body.low.w > 0.0 && side == 0.0 && hit.distance <= 0.0 { hit = nearby_fall(origin, ray, interval, body); }",
+        )
+        .replace(
+            "if (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {",
+            "if (mask & GATHER_BODY_MASK) != 0u && (slope_weight > 0.0 || (mask & optics.shaft_extent.z) != 0u) {",
+        )
+        .replace(
+            "let weight = reflected.edge * slope_weight * reach_weight(along, reach);",
+            "let slope = select(slope_weight, max(slope_weight, smoothstep(0.70, 0.98, n.y)), fall_coverage(reflected) > 0.018);\n        let weight = reflected.edge * slope * reach_weight(along, reach);",
+        )
+        + include_str!("falls/reflect.wgsl")
 }
 
 fn lend_shore_support(source: &str) -> String {

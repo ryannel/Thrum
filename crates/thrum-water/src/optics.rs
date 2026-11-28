@@ -187,6 +187,8 @@ struct Inputs {
     reach_slope_scene: [f32; 4],
     dispatch: [u32; 4],
     film_sources: [u32; 4],
+    // The first pair is the shaft image extent. The third word marks fall
+    // sources in the shared opaque-box admission mask.
     shaft_extent: [u32; 4],
     inverse_raster_view_proj: [[f32; 4]; 4],
     mask: [[[u32; 4]; GRID_WIDTH / 4]; GRID_HEIGHT],
@@ -348,7 +350,7 @@ impl Gather {
             roughness,
             film,
         );
-        inputs.shaft_extent = [shaft_extent[0], shaft_extent[1], 0, 0];
+        inputs.shaft_extent[..2].copy_from_slice(&shaft_extent);
         self.under = underwater_admitted;
         if self.under {
             inputs.dispatch = [0, 0, frame.render_extent[0], frame.render_extent[1]];
