@@ -71,12 +71,13 @@
   4. WP4.4 rejects Chrome worklet setup and checks the caller's typed error, continued updates and the new play's fate. A working opening on the same handle must render the retained loop and music.
   5. WP4.6 and WP4.7 trace the documented Mac and Chrome launches to the audible mode at adapter open. Their automated control runs select silenced mode. The owner judges sound in GAME-SDK WP19.
 - 2026-11-28 Final WP3 and WP4 design review, Must Fix 1. Mechanism 12 and WP4.2 now compare the Chrome handle's submitted pitch of 1.0625 and voice limit of 4 with the values the production mix uses for that play number. Rounding the pitch to 1 or reducing the limit to 1 fails its own comparison. WP1.1 and WP1.3 already test interpolation and voice admission in the buffer.
-- 2026-11-28 WP2 review repair. The WAV cooker reads 24 valid bits in a packed or 32-bit
-  extensible PCM container. The repository guard checks the normal shipping closures for Mac,
-  Wasm, iOS device and iOS simulator. The Mac source suite matched the cooked bytes for both
-  container widths and channel counts. The clean closure check passed, and a Mac-only cooker
-  dependency in a scratch manifest produced errors for the cooker and both audio importers.
-  Remote publications resolve sound and music with portable defaults or explicit preferences.
-  Nonfinite fade requests count a bad value and leave the current track playing.
+- 2026-11-28 WP2 review repair. The cook reads left-aligned 24-bit PCM in 32-bit containers.
+  The Mac, Wasm and iOS shipping guards caught a Mac-only cooker dependency in a scratch manifest.
+  Remote publications resolve audio products, and nonfinite fades count the bad value and keep the track playing.
   [WAV proof](../../../.orchestrate/evidence/AUDIO/WP2/wp2.1-review-repair.log) and
   [closure proof](../../../.orchestrate/evidence/AUDIO/WP2/wp2.7-review-repair.log).
+- 2026-11-28 WP2 second review repair. The cook uses Hound to decode WAV and Rubato to resample.
+  Mono and stereo produce identical cooked PCM for packed and wider containers at each supported
+  integer precision. The shipping guard caught the new cooker dependencies in its Mac negative control.
+  [Cooker proof](../../../.orchestrate/evidence/AUDIO/WP2/review-2-final-cooker.log) and
+  [closure proof](../../../.orchestrate/evidence/AUDIO/WP2/review-2-shipping.log).

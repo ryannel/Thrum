@@ -370,7 +370,7 @@ class RepositoryChecks(unittest.TestCase):
                 target = command[command.index("--target") + 1]
                 self.assertEqual(command[command.index("--edges") + 1], "normal")
                 packages = [package, *{
-                    mac: ("thrum-cook", "lewton", "ogg"),
+                    mac: ("thrum-cook", "hound", "lewton", "ogg", "rubato"),
                     ios: ("thrum-source", "rusqlite", "libsqlite3-sys"),
                 }.get(target, ())]
                 return repo_check.subprocess.CompletedProcess(
@@ -382,7 +382,7 @@ class RepositoryChecks(unittest.TestCase):
             self.assertEqual(run.call_count, 4)
         self.assertEqual(errors, [
             *(f"v1-game on {mac} includes authoring package: {name}"
-              for name in ("lewton", "ogg", "thrum-cook")),
+              for name in ("hound", "lewton", "ogg", "rubato", "thrum-cook")),
             *(f"v1-game-ios on {ios} includes authoring package: {name}"
               for name in ("libsqlite3-sys", "rusqlite", "thrum-source")),
         ])

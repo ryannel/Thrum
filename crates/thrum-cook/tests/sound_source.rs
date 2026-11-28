@@ -25,46 +25,117 @@ fn integer_48k_mono_and_stereo_round_trip_exactly() {
 }
 
 #[test]
-fn extensible_24_bit_pcm_cooks_identically_in_packed_and_padded_containers() {
+fn extensible_8_bit_pcm_cooks_identically_in_packed_and_padded_containers() {
     for channels in [1, 2] {
-        let samples = tone(TARGET, 4_800, &[1000, 440][..usize::from(channels)]);
-        let wav = wav(&samples, channels, TARGET, 1, 24);
-        let expected = product("packed.wav", &wav, AudioKind::Sound);
-        let (packed_samples, trailing) = wav[44..].as_chunks::<3>();
-        assert_eq!(trailing, b"");
-        for width in [3_u16, 4] {
-            let payload: Vec<u8> = packed_samples
-                .iter()
-                .flat_map(|&[low, middle, high]| {
-                    [0, low, middle, high]
-                        .into_iter()
-                        .skip(4 - usize::from(width))
-                })
-                .collect();
-            let size = u32::try_from(payload.len()).expect("short WAV fixture");
-            let align = channels * width;
-            let mut source = wav[..36].to_vec();
-            source[4..8].copy_from_slice(&(60 + size).to_le_bytes());
-            source[16..20].copy_from_slice(&40_u32.to_le_bytes());
-            source[20..22].copy_from_slice(&0xfffe_u16.to_le_bytes());
-            source[28..32].copy_from_slice(&(TARGET * u32::from(align)).to_le_bytes());
-            source[32..34].copy_from_slice(&align.to_le_bytes());
-            source[34..36].copy_from_slice(&(width * 8).to_le_bytes());
-            source.extend(22_u16.to_le_bytes());
-            source.extend(24_u16.to_le_bytes());
-            source.extend(0_u32.to_le_bytes());
-            source.extend([
-                1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71,
-            ]);
-            source.extend(b"data");
-            source.extend(size.to_le_bytes());
-            source.extend(payload);
+        let samples = [0.0, -32_768.0, 32_512.0, 256.0, -256.0, 16_384.0];
+        let packed = wav(&samples, channels, TARGET, 1, 8);
+        let expected = product("packed.wav", &packed, AudioKind::Sound);
+        for width in 1..=4 {
+            let source = extensible_pcm(&packed, 8, width);
             assert_eq!(
                 product("extensible.wav", &source, AudioKind::Sound),
                 expected,
                 "{channels} channels, {width} bytes per sample"
             );
         }
+    }
+}
+
+#[test]
+fn extensible_16_bit_pcm_round_trips_at_every_container_width() {
+    let frames = [i16::MIN, -16_384, -1, 0, 1, 16_384, i16::MAX];
+    for channels in [1_u16, 2] {
+        let samples: Vec<f64> = (0..frames.len())
+            .flat_map(|frame| {
+                [frames[frame], frames[(frame + 3) % frames.len()]]
+                    .into_iter()
+                    .take(usize::from(channels))
+                    .map(f64::from)
+            })
+            .collect();
+        let packed = wav(&samples, channels, TARGET, 1, 16);
+        let expected = product("packed.wav", &packed, AudioKind::Sound);
+        assert_eq!(
+            SoundProduct::open(&expected).expect("sound product").pcm(),
+            &packed[44..]
+        );
+        for width in 2..=4 {
+            let source = extensible_pcm(&packed, 16, width);
+            assert_eq!(
+                product("extensible.wav", &source, AudioKind::Sound),
+                expected,
+                "{channels} channels, {width} bytes per sample"
+            );
+        }
+    }
+}
+
+#[test]
+fn extensible_24_bit_pcm_cooks_identically_in_packed_and_padded_containers() {
+    for channels in [1, 2] {
+        let samples = tone(TARGET, 4_800, &[1000, 440][..usize::from(channels)]);
+        let packed = wav(&samples, channels, TARGET, 1, 24);
+        let expected = product("packed.wav", &packed, AudioKind::Sound);
+        for width in [3, 4] {
+            let source = extensible_pcm(&packed, 24, width);
+            assert_eq!(
+                product("extensible.wav", &source, AudioKind::Sound),
+                expected,
+                "{channels} channels, {width} bytes per sample"
+            );
+        }
+    }
+}
+
+fn extensible_pcm(packed: &[u8], valid_bits: u16, width: u16) -> Vec<u8> {
+    let packed_width = usize::from(valid_bits / 8);
+    let channels = u16::from_le_bytes([packed[22], packed[23]]);
+    let align = channels * width;
+    let data_len = u32::from_le_bytes(packed[40..44].try_into().expect("data length"));
+    // An 8-bit container is unsigned. Wider integer containers are signed.
+    let sign_bias = if valid_bits == 8 && width > 1 {
+        0x80
+    } else {
+        0
+    };
+    let payload: Vec<u8> = packed[44..][..data_len as usize]
+        .chunks_exact(packed_width)
+        .flat_map(|sample| {
+            std::iter::repeat_n(0, usize::from(width) - packed_width)
+                .chain(sample.iter().map(|byte| byte ^ sign_bias))
+        })
+        .collect();
+    let size = u32::try_from(payload.len()).expect("short WAV fixture");
+    let mut source = packed[..36].to_vec();
+    source[4..8].copy_from_slice(&(60 + size + size % 2).to_le_bytes());
+    source[16..20].copy_from_slice(&40_u32.to_le_bytes());
+    source[20..22].copy_from_slice(&0xfffe_u16.to_le_bytes());
+    source[28..32].copy_from_slice(&(TARGET * u32::from(align)).to_le_bytes());
+    source[32..34].copy_from_slice(&align.to_le_bytes());
+    source[34..36].copy_from_slice(&(width * 8).to_le_bytes());
+    source.extend(22_u16.to_le_bytes());
+    source.extend(valid_bits.to_le_bytes());
+    source.extend(0_u32.to_le_bytes());
+    source.extend([
+        1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71,
+    ]);
+    source.extend(b"data");
+    source.extend(size.to_le_bytes());
+    source.extend(payload);
+    if size % 2 != 0 {
+        source.push(0);
+    }
+    source
+}
+
+#[test]
+fn short_sources_keep_their_rounded_duration_after_resampling() {
+    for (rate, output_frames) in [(22_050, 7), (44_100, 3), (96_000, 2)] {
+        let source = wav(&[2000.0; 3], 1, rate, 1, 16);
+        let bytes = product("short.wav", &source, AudioKind::Sound);
+        let sound = SoundProduct::open(&bytes).expect("sound product");
+        assert_eq!(sound.frames(), output_frames);
+        assert!(sound.samples().any(|sample| sample != 0));
     }
 }
 
@@ -173,6 +244,8 @@ fn resampling_rejects_images_and_aliases_and_keeps_isolated_channels() {
 #[test]
 fn bad_sources_name_file_and_cause() {
     let wav_source = pcm_wav(1, 42);
+    let mut integer_32 = extensible_pcm(&wav_source, 16, 4);
+    integer_32[38..40].copy_from_slice(&32_u16.to_le_bytes());
     let ogg_source = include_bytes!("fixtures/audio/tone-44100-1.ogg");
     let mut other = PacketWriter::new(Cursor::new(Vec::new()));
     other
@@ -188,6 +261,7 @@ fn bad_sources_name_file_and_cause() {
         ("triple.wav", "channels", wav(&[0.0; 3], 3, TARGET, 1, 16)),
         ("empty.wav", "no frames", pcm_wav(1, 0)),
         ("nonpcm.wav", "PCM", wav(&[0.0], 1, TARGET, 7, 8)),
+        ("integer-32.wav", "PCM", integer_32),
         (
             "truncated.wav",
             "truncated WAV",

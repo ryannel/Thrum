@@ -1,3 +1,7 @@
+use std::io::Read;
+
+use hound::{SampleFormat, WavReader};
+
 use super::{Source, checked_channels};
 
 pub(super) fn read(bytes: &[u8]) -> Result<Source, String> {
@@ -27,7 +31,8 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, String> {
             _ => {}
         }
     }
-    let format = Format::parse(format.ok_or("missing WAV format chunk")?)?;
+    let format_bytes = format.ok_or("missing WAV format chunk")?;
+    let format = Format::parse(format_bytes)?;
     let data = data.ok_or("missing WAV data chunk")?;
     let width = usize::from(format.bits / 8);
     if !data
@@ -36,10 +41,24 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, String> {
     {
         return Err("WAV data ends in an incomplete PCM frame".into());
     }
-    let samples = data
-        .chunks_exact(width)
-        .map(|sample| format.sample(sample))
-        .collect();
+    let header = format.decoder_header(format_bytes, data.len())?;
+    let reader =
+        WavReader::new(header.as_slice().chain(data)).map_err(|error| error.to_string())?;
+    let samples = match reader.spec().sample_format {
+        SampleFormat::Int => {
+            let padding = format.bits - format.valid_bits;
+            let scale = 2_f64.powi(i32::from(format.valid_bits) - 1);
+            reader
+                .into_samples::<i32>()
+                .map(|sample| sample.map(|value| f64::from(value >> padding) / scale))
+                .collect::<Result<_, _>>()
+        }
+        SampleFormat::Float => reader
+            .into_samples::<f32>()
+            .map(|sample| sample.map(f64::from))
+            .collect(),
+    }
+    .map_err(|error| error.to_string())?;
     Ok(Source {
         channels: format.channels,
         rate: format.rate,
@@ -50,8 +69,9 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, String> {
 struct Format {
     channels: u8,
     rate: u32,
-    encoding: u16,
     bits: u16,
+    valid_bits: u16,
+    extensible: bool,
 }
 
 impl Format {
@@ -62,11 +82,14 @@ impl Format {
         let rate = u32_at(head, 4);
         let bits = u16_at(head, 14);
         let mut valid_bits = bits;
-        if encoding == 0xfffe {
+        let extensible = encoding == 0xfffe;
+        if extensible {
             let ext = bytes
                 .first_chunk::<40>()
                 .ok_or("truncated extensible WAV format")?;
-            if u16_at(ext, 16) != 22
+            let extension = usize::from(u16_at(ext, 16));
+            if extension < 22
+                || bytes.len() < 18 + extension
                 || ext[26..] != [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71]
             {
                 return Err("unsupported extensible WAV PCM format".into());
@@ -74,10 +97,16 @@ impl Format {
             encoding = u16_at(ext, 24);
             valid_bits = u16_at(ext, 18);
         }
-        if !matches!(
-            (encoding, valid_bits, bits),
-            (1, 8, 8) | (1, 16, 16) | (1, 24, 24 | 32) | (3, 32, 32)
-        ) {
+        let supported = match encoding {
+            1 => {
+                matches!(valid_bits, 8 | 16 | 24)
+                    && matches!(bits, 8 | 16 | 24 | 32)
+                    && valid_bits <= bits
+            }
+            3 => bits == 32 && valid_bits == 32,
+            _ => false,
+        };
+        if !supported {
             return Err("WAV must contain 8-, 16-, 24-bit integer or 32-bit float PCM".into());
         }
         let align = bits / 8 * u16::from(channels);
@@ -90,22 +119,34 @@ impl Format {
         Ok(Self {
             channels,
             rate,
-            encoding,
             bits,
+            valid_bits,
+            extensible,
         })
     }
 
-    fn sample(&self, bytes: &[u8]) -> f64 {
-        match (self.encoding, self.bits) {
-            (_, 8) => (f64::from(bytes[0]) - 128.0) / 128.0,
-            (_, 16) => f64::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32_768.0,
-            (1, _) => {
-                // Extensible PCM left-aligns its valid bits in the container.
-                let &[low, middle, high] = bytes.last_chunk::<3>().expect("24-bit PCM sample");
-                f64::from(i32::from_le_bytes([0, low, middle, high])) / 2_147_483_648.0
-            }
-            _ => f64::from(f32::from_bits(u32_at(bytes, 0))),
+    fn decoder_header(&self, format: &[u8], data_len: usize) -> Result<Vec<u8>, String> {
+        // Give Hound only the validated format and data chunks. Decode padded PCM as whole
+        // containers so we can remove low padding from the left-aligned samples ourselves.
+        let format_len = if self.extensible { 40_u32 } else { 16_u32 };
+        let data_len = u32::try_from(data_len).map_err(|_| "WAV data is too large")?;
+        let riff_len = data_len
+            .checked_add(20 + format_len)
+            .ok_or("WAV data is too large")?;
+        let mut header = Vec::with_capacity(28 + format_len as usize);
+        header.extend(b"RIFF");
+        header.extend(riff_len.to_le_bytes());
+        header.extend(b"WAVEfmt ");
+        header.extend(format_len.to_le_bytes());
+        let start = header.len();
+        header.extend(&format[..format_len as usize]);
+        if self.extensible {
+            header[start + 16..start + 18].copy_from_slice(&22_u16.to_le_bytes());
+            header[start + 18..start + 20].copy_from_slice(&self.bits.to_le_bytes());
         }
+        header.extend(b"data");
+        header.extend(data_len.to_le_bytes());
+        Ok(header)
     }
 }
 

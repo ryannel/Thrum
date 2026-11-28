@@ -26,10 +26,13 @@ serial to 1701. [libvorbis notice](https://github.com/xiph/vorbis/blob/v1.3.7/CO
 [libogg notice](https://github.com/xiph/ogg/blob/v1.3.6/COPYING)
 
 The cooker alone depends directly on Lewton 0.10.2 (MIT or Apache-2.0) and the Rust Ogg crate 0.8.0
-(BSD-3-Clause). They read Vorbis packets and validate Ogg page checksums during authoring. The WAV
-parser, Blackman-windowed sinc resampler and QOA encoder are part of `thrum-cook`.
+(BSD-3-Clause) for Vorbis packets and Ogg checksums. Hound 3.5.1 (Apache-2.0) decodes WAV samples
+after the cooker validates the RIFF structure. Rubato 0.16.2 (MIT) supplies the band-limited
+Blackman-Harris windowed sinc converter. The QOA encoder is part of `thrum-cook`.
 [Lewton 0.10.2](https://docs.rs/crate/lewton/0.10.2/source/Cargo.toml),
-[Ogg 0.8.0](https://docs.rs/crate/ogg/0.8.0/source/Cargo.toml)
+[Ogg 0.8.0](https://docs.rs/crate/ogg/0.8.0/source/Cargo.toml),
+[Hound 3.5.1](https://docs.rs/crate/hound/3.5.1/source/Cargo.toml),
+[Rubato 0.16.2](https://docs.rs/crate/rubato/0.16.2/source/Cargo.toml)
 
 ## Fixture commands
 

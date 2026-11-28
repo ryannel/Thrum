@@ -19,8 +19,7 @@ import sim2d_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-# WAV parsing and resampling are implemented inside the already forbidden thrum-cook.
-AUDIO_SOURCE_PACKAGES = {"lewton", "ogg"}
+AUDIO_SOURCE_PACKAGES = {"hound", "lewton", "ogg", "rubato"}
 RUNTIME_FORBIDDEN_AUTHORING_PACKAGES = AUDIO_SOURCE_PACKAGES | {
     "thrum-cook", "thrum-source", "rusqlite", "libsqlite3-sys",
     # G5 authoring closure: importers, encoders and the watcher never ship.

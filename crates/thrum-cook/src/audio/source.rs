@@ -1,7 +1,9 @@
 mod vorbis;
 mod wav;
 
-use std::f64::consts::PI;
+use rubato::{
+    Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
+};
 
 use super::SAMPLE_RATE;
 
@@ -48,52 +50,58 @@ pub(super) fn at_output_rate(source: Source) -> Result<Vec<i16>, String> {
     let capacity = (length as usize)
         .checked_mul(width)
         .ok_or("too many 48 kHz samples")?;
+    resample(&samples, rate, width, capacity)
+}
+
+fn resample(
+    samples: &[f64],
+    rate: u32,
+    channels: usize,
+    capacity: usize,
+) -> Result<Vec<i16>, String> {
+    let ratio = f64::from(SAMPLE_RATE) / f64::from(rate);
+    // Bound the scratch chunk on either side of the converter, including when upsampling.
+    let input_frames =
+        usize::try_from((1024 * u64::from(rate) / u64::from(SAMPLE_RATE)).clamp(1, 1024))
+            .expect("chunk is at most 1024 frames");
+    let mut converter = SincFixedIn::new(
+        ratio,
+        1.0,
+        SincInterpolationParameters {
+            sinc_len: 128,
+            f_cutoff: 0.95,
+            oversampling_factor: 128,
+            interpolation: SincInterpolationType::Linear,
+            window: WindowFunction::BlackmanHarris,
+        },
+        input_frames,
+        channels,
+    )
+    .map_err(|error| error.to_string())?;
+    let mut input = converter.input_buffer_allocate(true);
+    let mut converted = converter.output_buffer_allocate(true);
     let mut output = Vec::with_capacity(capacity);
-    let ratio = f64::from(rate) / f64::from(SAMPLE_RATE);
-    // A centered 96-lobe Blackman window. Downsampling widens the window in input
-    // samples so that the cutoff follows the output Nyquist limit instead of folding.
-    let cutoff = ratio.recip().min(1.0);
-    let radius = 48.0 / cutoff;
-    for frame in 0..length {
-        let center = f64::from(frame) * ratio;
-        // Clamped to real source indices. Values are integral and nonnegative.
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "integral source indices clipped to the source"
-        )]
-        let first = (center - radius).ceil().max(0.0) as usize;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "integral source indices clipped to the source"
-        )]
-        let end = ((center + radius).floor() as usize)
-            .saturating_add(1)
-            .min(samples.len() / width);
-        let mut total = [0.0; 2];
-        let mut weight_sum = 0.0;
-        for index in first..end {
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "source frame indices are far below f64 integer precision"
-            )]
-            let delta = index as f64 - center;
-            let angle = PI * delta / radius;
-            let window = 0.42 + 0.5 * angle.cos() + 0.08 * (2.0 * angle).cos();
-            let x = PI * delta * cutoff;
-            let sinc = if x == 0.0 { 1.0 } else { x.sin() / x };
-            let weight = window * sinc;
-            weight_sum += weight;
-            for (sum, sample) in total.iter_mut().zip(&samples[index * width..][..width]) {
-                *sum += sample * weight;
+    let mut chunks = samples.chunks(input_frames * channels);
+    while output.len() < capacity {
+        // SincFixedIn starts emitting at the beginning of the source once it has
+        // enough lookahead. Pad and flush the end to obtain the rounded duration.
+        let chunk = chunks.next().unwrap_or_default();
+        for (channel, buffer) in input.iter_mut().enumerate() {
+            for (slot, sample) in buffer
+                .iter_mut()
+                .zip(chunk.iter().skip(channel).step_by(channels))
+            {
+                *slot = *sample;
             }
+            buffer[chunk.len() / channels..].fill(0.0);
         }
-        output.extend(
-            total[..width]
-                .iter()
-                .map(|value| quantize(value / weight_sum)),
-        );
+        let (_, written) = converter
+            .process_into_buffer(&input, &mut converted, None)
+            .map_err(|error| error.to_string())?;
+        let end = written.min((capacity - output.len()) / channels);
+        for frame in 0..end {
+            output.extend(converted.iter().map(|channel| quantize(channel[frame])));
+        }
     }
     Ok(output)
 }

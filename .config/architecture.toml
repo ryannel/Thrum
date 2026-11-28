@@ -562,6 +562,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Parse and generate the game SDK's deterministic world-data and parameter derives"
 target_cost = "Host-only procedural macro dependency, with no game runtime cost"
 
+[external_dependencies.hound]
+requirement = "=3.5.1"
+license = "Apache-2.0"
+purpose = "Decode WAV PCM source samples"
+target_cost = "Authoring-only audio cooker"
+
 [external_dependencies.lewton]
 requirement = "=0.10.2"
 license = "MIT OR Apache-2.0"
@@ -573,3 +579,9 @@ requirement = "=0.8.0"
 license = "BSD-3-Clause"
 purpose = "Validate and read Ogg source packets"
 target_cost = "Authoring-only audio cooker"
+
+[external_dependencies.rubato]
+requirement = "=0.16.2"
+license = "MIT"
+purpose = "Band-limited sample-rate conversion with a sinc filter"
+target_cost = "Authoring-only audio cooker, with FFT support disabled"

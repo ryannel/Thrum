@@ -189,8 +189,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/review-2-final-cooker.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         },
@@ -285,7 +285,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.7-review-repair.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/review-2-shipping.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         },
@@ -299,7 +299,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP2/provenance-audit.md",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/review-2-provenance.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP2-review.md"
         }
