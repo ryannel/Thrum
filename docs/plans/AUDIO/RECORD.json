@@ -394,7 +394,7 @@
         {
           "verdict": "fail",
           "commit": "c8d33520de373fd48e91daaccb9e4e68bc97253d",
-          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review-3.md",
           "items": {
             "WP2.1": "pass",
             "WP2.2": "pass",
@@ -429,6 +429,38 @@
             "turns": 1
           },
           "at": "2026-11-28T18:17:20Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "23163c6a98f9f2de11d4a5c125d77e9761dc713e",
+          "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass"
+          },
+          "summary": "All eight AUDIO WP2 items pass. Upgrading a published store rebuilt both sound and music with the current resampler, produced the same bytes as a fresh cook, and reused them on the next run. The native mix and the Node stand-in also reproduced the retained digest at all three pull sizes I tried.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 123281,
+            "cached": 3062144,
+            "output": 9128,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:57:19Z"
         }
       ],
       "authorised": {
@@ -465,6 +497,13 @@
           "output": 17715,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "23163c6a98f9f2de11d4a5c125d77e9761dc713e",
+        "review": ".orchestrate/evidence/AUDIO/WP2-review.md",
+        "checked": "00835d7dc62b79a82968a3ce5de4d3c635853970",
+        "at": "2026-11-28T18:57:19Z"
       }
     },
     "WP3": {
