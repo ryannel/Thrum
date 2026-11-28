@@ -1990,7 +1990,7 @@
     {
       "id": "WP26",
       "name": "The Sun's net joins on the lake and sea beds, the hull and the float, sunbeams stand in shallow water and the water beside the keel is dark, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "Light under water as in the shallows of Subnautica and under the hull in Sea of Thieves. On the lake's and the sea's beds, on a hull's side and on a sunk object, seen from under water: a net of sunlight whose bright lines join and enclose darker cells, moving with the waves, wider and softer on a deeper bed, with none in a calm or a shadow. Looking up toward the Sun from one to three metres down: separate beams with darker water between them, which sweep as the waves pass and lean with the Sun, made by the waves that are drawn and absent in a calm. Beside a hull: water in its shadow that is darker than the lit water next to it. The study of WP26.1, WP26.6, WP26.8 and WP26.9 records what those two games and two released from 2022 on show from such views. The references show what each cue should look like, and the lists in the items decide.",
       "items": [
@@ -2097,7 +2097,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP26.7 needs a planner decision on the next approach for producing a joined caustic net on the hull and float.",
+        "work": {
+          "commit": "8087d18018d6fcdb8cf7098490b6518e4865fc88",
+          "branch": "build/waters",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP26-handoff.md"
+      }
     },
     {
       "id": "WP20",
