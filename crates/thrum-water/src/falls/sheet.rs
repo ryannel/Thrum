@@ -882,19 +882,25 @@ fn filament(
     width_scale: f32,
     start: f64,
 ) {
-    let departure = sample(0.0).velocity_along[3];
+    let launch = sample(0.0);
+    let departure = launch.velocity_along[3];
+    let [x, _, z, _] = launch.across_fraction;
+    let across = Vec3::new(x, 0.0, z);
+    let falling = Vec3::from_slice(&sample(0.32).velocity_along);
+    let forward = Vec3::new(launch.velocity_along[0], 0.10, launch.velocity_along[2]);
+    // Keep the ring's winding fixed through the whole stream. Choosing its
+    // side from each local tangent can turn a section inside out.
+    let orientation = if across.cross(falling).dot(forward) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
     let section = |fraction: f64| {
         let mut vertex = sample(fraction);
         let [ax, distance, az, _] = vertex.across_fraction;
-        let across = Vec3::new(ax, 0.0, az);
+        let across = orientation * Vec3::new(ax, 0.0, az);
         let velocity = Vec3::from_slice(&vertex.velocity_along);
-        let normal = across.cross(velocity).normalize_or_zero();
-        let reference = Vec3::new(velocity.x, 0.10, velocity.z);
-        let outward = if normal.dot(reference) >= 0.0 {
-            normal
-        } else {
-            -normal
-        };
+        let outward = across.cross(velocity).normalize_or_zero();
         let tip = 1.0 - fraction.clamp(0.0, 1.0) as f32;
         let throat = tip.max(0.16).sqrt();
         let edge = vertex.velocity_along[3];
@@ -912,7 +918,7 @@ fn filament(
         let centre =
             strand_centre(vertex, fraction, &sample, map) + outward * lift * (radius + 0.038 * tip);
         let age = vertex.world_time[3];
-        vertex.across_fraction[1] = -2.0 - distance;
+        vertex.across_fraction = [across.x, -2.0 - distance, across.z, fraction as f32];
         vertex.edge_receiver[3] = departure;
         let tongue = radius + root * (1.0 - lift);
         std::array::from_fn::<_, STRAND_SIDES, _>(|index| {

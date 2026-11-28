@@ -136,9 +136,7 @@ fn falling_packet_vertex(origin: vec4<f32>, linear: vec4<f32>, curve: vec4<f32>,
 fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<f32>,
     side: f32) -> vec3<f32> {
     let across = vec3(across_fraction.x, 0.0, across_fraction.z);
-    let normal = normalize(cross(across, velocity_along.xyz) + vec3(1e-6, 0.0, 0.0));
-    let forward = vec3(velocity_along.x, 0.10, velocity_along.z);
-    let outward = select(-normal, normal, dot(normal, forward) >= 0.0);
+    let outward = normalize(cross(across, velocity_along.xyz) + vec3(1e-6, 0.0, 0.0));
     let angle = side * 1.5707963;
     let radial = across * cos(angle) + outward * sin(angle);
     let pulse = sheet_noise(vec2(velocity_along.w, birth), FALL_LOOP,
@@ -168,9 +166,7 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
     var strand_normal = vec3(0.0);
     if is_filament {
         let tangent = normalize(velocity_along.xyz);
-        let normal = normalize(cross(axis, tangent));
-        let flow = velocity_along.xyz * vec3(1.0, 0.0, 1.0);
-        let outward = select(-normal, normal, dot(normal, flow + vec3(0.0, 0.10, 0.0)) >= 0.0);
+        let outward = normalize(cross(axis, tangent));
         let turn = edge_receiver.x * (6.2831853 / 4.0);
         strand_normal = axis * cos(turn) + outward * sin(turn);
     }
@@ -289,8 +285,10 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         + 0.42 * roll * (0.28 + 0.72 * crest_curve) * (0.35 + 0.65 * opening_weight);
     let trickle_coat = (0.046 + 0.13 * grazing + 0.49 * roll * crest_curve)
         * (0.39 + 0.61 * outlet);
+    let from_bank = smoothstep(0.02, 0.45, dot(look, flow));
+    let grounding = select(0.006, mix(0.055, 0.012, from_bank), trickle);
     let alpha = select(coat, trickle_coat, trickle) * wet * edge * mix(0.48, 1.0, near)
-        * receiving_fade(input, 0.006);
+        * receiving_fade(input, grounding);
     if alpha < 0.004 { discard; }
     let air = environment_aerial(input.world_time.xyz, input.clip.xy * view_aux.viewport_inv_viewport.zw);
     let colour = (clear * air.transmission + air.scatter) * environment_storage_scale();
@@ -427,7 +425,7 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // A strand viewed along its axis occupies less of the projected film.
     // Its remaining optical coverage is drawn over the water behind it.
     let projected_width = length(cross(look, tangent));
-    let downstream = normalize(tangent * vec3(1.0, 0.0, 1.0) + vec3(1e-6, 0.0, 0.0));
+    let downstream = normalize(vec3(across.y, 0.0, -across.x));
     let through_to_pool = smoothstep(0.06, 0.28, -dot(look, downstream))
         * smoothstep(0.05, 0.26, look.y);
     let pool_overlap = select(1.0, 1.0 - 0.69 * through_to_pool, input.receiving.z > 0.5);

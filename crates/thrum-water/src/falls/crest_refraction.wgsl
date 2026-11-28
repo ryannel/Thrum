@@ -15,7 +15,10 @@ fn crest_transmission(point: vec3<f32>, look: vec3<f32>, normal: vec3<f32>,
         || !optics_source(pixel) { return vec4(0.0); }
     let depth = textureLoad(crest_distance, pixel, 0).x;
     let travel = length(point - view.camera_xyz_time.xyz);
-    if depth < travel - 0.05 || depth > travel + 1.4 { return vec4(0.0); }
+    let behind = smoothstep(travel - 0.05, travel + 0.02, depth);
+    let nearby = 1.0 - smoothstep(travel + 0.6, travel + 1.4, depth);
+    let confidence = behind * nearby;
+    if confidence <= 0.0 { return vec4(0.0); }
     let light = textureLoad(crest_radiance, pixel, 0).rgb / environment_storage_scale();
-    return vec4(light, 1.0);
+    return vec4(light, confidence);
 }
