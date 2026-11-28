@@ -184,7 +184,10 @@ impl Mix {
             after_snapshot();
             // Accept commands only after claiming the stopped snapshot. Later game changes
             // go through the command FIFO, even while the owner is restoring that snapshot.
-            if self.transport.try_start(self.record.epoch) {
+            if self
+                .transport
+                .try_start(self.record.epoch, reader.current().revision)
+            {
                 break;
             }
         }

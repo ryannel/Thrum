@@ -36,14 +36,12 @@ pub struct Handle {
     last_queued_play: Option<Outcome>,
     listener: Listener,
     volumes: Volumes,
-    listener_dirty: bool,
-    volumes_dirty: bool,
+    pending_controls: [u64; 3],
     tracks: Arc<Tracks>,
     track_progress: Vec<u32>,
     music: Option<MusicChange>,
-    music_dirty: bool,
     emitters: Emitters,
-    sent: Vec<SentEmitter>,
+    emitter_state: Vec<EmitterState>,
     blocked_state: Option<usize>,
     state_writer: snapshot::Publisher,
     state_revision: u64,
@@ -54,10 +52,19 @@ pub struct Handle {
     mix_record: Cell<Record>,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct SentEmitter {
-    value: Option<(EmitterId, u64)>,
+    value: EmitterVersion,
     epoch: u64,
+}
+
+type EmitterVersion = Option<(EmitterId, u64)>;
+
+#[derive(Clone, Copy, Default)]
+struct EmitterState {
+    sent: Option<SentEmitter>,
+    published: EmitterVersion,
+    changed_at: u64,
 }
 
 impl Handle {
@@ -111,14 +118,12 @@ impl Handle {
                 last_queued_play: None,
                 listener: Listener::default(),
                 volumes: Volumes::default(),
-                listener_dirty: false,
-                volumes_dirty: false,
+                pending_controls: [0; 3],
                 tracks,
                 track_progress: Vec::with_capacity(config.sounds),
                 music: None,
-                music_dirty: false,
                 emitters: Emitters::new(config.emitters),
-                sent: vec![SentEmitter::default(); config.emitters],
+                emitter_state: vec![EmitterState::default(); config.emitters],
                 blocked_state: None,
                 state_writer,
                 state_revision: 0,
@@ -350,7 +355,6 @@ impl Handle {
     pub fn set_listener(&mut self, listener: Listener) {
         if let Some(listener) = spatial::normalized(listener) {
             self.listener = listener;
-            self.listener_dirty = true;
             self.publish_state();
             self.try_control(0, StateChange::Listener(listener));
         } else {
@@ -450,7 +454,6 @@ impl Handle {
             number: self.music.map_or(1, |previous| previous.number + 1),
         };
         self.music = Some(change);
-        self.music_dirty = true;
         self.publish_state();
         self.try_control(2, StateChange::Music(change));
         Ok(())
@@ -470,7 +473,6 @@ impl Handle {
         volumes.music = self.clamp(volumes.music, 0.0, 1.0);
         volumes.effects = self.clamp(volumes.effects, 0.0, 1.0);
         self.volumes = volumes;
-        self.volumes_dirty = true;
         self.publish_state();
         self.try_control(1, StateChange::Volumes(volumes));
     }
@@ -533,6 +535,15 @@ impl Handle {
         snapshot.music = self.music;
         snapshot.revision = self.state_revision;
         for (index, voice) in snapshot.emitters.iter_mut().enumerate() {
+            let state = &mut self.emitter_state[index];
+            let version = self
+                .emitters
+                .get_slot(index)
+                .map(|entry| (entry.identity, entry.revision));
+            if version != state.published {
+                state.published = version;
+                state.changed_at = self.state_revision;
+            }
             *voice = Self::emitter_voice(&self.emitters, &self.sounds, &self.samples, index);
         }
         self.state_writer.publish();
@@ -545,19 +556,25 @@ impl Handle {
     }
 
     fn try_control(&mut self, state: usize, change: StateChange) {
+        let (epoch, _) = self.transport.state();
+        if self
+            .transport
+            .restored_revision(epoch)
+            .is_some_and(|restored| self.state_revision <= restored)
+        {
+            self.pending_controls[state] = 0;
+            return;
+        }
+        self.pending_controls[state] = self.state_revision;
         // A frame's immediate listener or volume write must leave room for a state
         // that was already blocked in the previous update.
         if self.blocked_state.is_some_and(|blocked| blocked != state) {
             return;
         }
         if self.send_state(change) {
-            match state {
-                0 => self.listener_dirty = false,
-                1 => self.volumes_dirty = false,
-                _ => self.music_dirty = false,
-            }
+            self.pending_controls[state] = 0;
             if self.blocked_state.is_some() {
-                self.blocked_state = Some((state + 1) % (self.sent.len() + 3));
+                self.blocked_state = Some((state + 1) % (self.emitter_state.len() + 3));
             }
         } else if self.transport.state().1 {
             self.blocked_state = Some(state);
@@ -565,30 +582,26 @@ impl Handle {
     }
 
     fn flush_state(&mut self) {
-        let (epoch, pulling) = self.transport.state();
-        if !pulling {
+        let (epoch, _) = self.transport.state();
+        let Some(restored) = self.transport.restored_revision(epoch) else {
             return;
+        };
+        let count = self.emitter_state.len() + 3;
+        for pending in &mut self.pending_controls {
+            if *pending <= restored {
+                *pending = 0;
+            }
         }
-        let count = self.sent.len() + 3;
         // Continue where the last full queue stopped, even when a setter supplied new state.
         for offset in 0..count {
             let state = (self.blocked_state.unwrap_or(0) + offset) % count;
             let applied = match state {
-                0 if self.listener_dirty => {
-                    self.listener_dirty = !self.send_state(StateChange::Listener(self.listener));
-                    !self.listener_dirty
-                }
-                1 if self.volumes_dirty => {
-                    self.volumes_dirty = !self.send_state(StateChange::Volumes(self.volumes));
-                    !self.volumes_dirty
-                }
-                2 if self.music_dirty => {
-                    let change = self.music.expect("dirty music has a request");
-                    self.music_dirty = !self.send_state(StateChange::Music(change));
-                    !self.music_dirty
-                }
-                0..=2 => true,
-                _ => self.flush_emitter(state - 3, epoch),
+                0 => self.flush_control(state, StateChange::Listener(self.listener)),
+                1 => self.flush_control(state, StateChange::Volumes(self.volumes)),
+                2 => self
+                    .music
+                    .is_none_or(|change| self.flush_control(state, StateChange::Music(change))),
+                _ => self.flush_emitter(state - 3, epoch, restored),
             };
             if !applied {
                 self.blocked_state = Some(state);
@@ -598,19 +611,39 @@ impl Handle {
         self.blocked_state = None;
     }
 
-    fn flush_emitter(&mut self, index: usize, epoch: u64) -> bool {
-        let current = self
-            .emitters
-            .get_slot(index)
-            .map(|e| (e.identity, e.revision));
-        let sent = self.sent[index];
-        // Resume can restore a different slot than the last command reached. Republish every
-        // slot once in the new epoch, including empty ones that may need to end a restored voice.
-        if sent.epoch == epoch && current == sent.value {
+    fn flush_control(&mut self, state: usize, change: StateChange) -> bool {
+        if self.pending_controls[state] == 0 {
+            return true;
+        }
+        if !self.send_state(change) {
+            return false;
+        }
+        self.pending_controls[state] = 0;
+        true
+    }
+
+    fn flush_emitter(&mut self, index: usize, epoch: u64, restored: u64) -> bool {
+        let EmitterState {
+            sent,
+            published: current,
+            changed_at,
+        } = self.emitter_state[index];
+        let current_epoch = sent.filter(|sent| sent.epoch == epoch);
+        if let Some(sent) = current_epoch {
+            if current == sent.value {
+                return true;
+            }
+        } else if changed_at <= restored {
+            // The snapshot already installed this slot, including any removal.
+            self.emitters.range_exits[index] = None;
+            self.emitter_state[index].sent = Some(SentEmitter {
+                value: current,
+                epoch,
+            });
             return true;
         }
         let range_exit = sent
-            .value
+            .and_then(|sent| sent.value)
             .map(|(id, _)| id)
             .into_iter()
             .chain(self.emitters.range_exits[index])
@@ -622,10 +655,10 @@ impl Handle {
             return false;
         }
         self.emitters.range_exits[index] = None;
-        self.sent[index] = SentEmitter {
+        self.emitter_state[index].sent = Some(SentEmitter {
             value: current,
             epoch,
-        };
+        });
         true
     }
 
@@ -656,19 +689,8 @@ impl Handle {
         self.emitters
             .update(self.listener, self.config.emitter_margin);
         self.publish_state();
-        self.listener_dirty = false;
-        self.volumes_dirty = false;
-        self.music_dirty = false;
+        self.pending_controls = [0; 3];
         self.blocked_state = None;
-        for (index, sent) in self.sent.iter_mut().enumerate() {
-            *sent = SentEmitter {
-                value: self
-                    .emitters
-                    .get_slot(index)
-                    .map(|e| (e.identity, e.revision)),
-                epoch: record.epoch,
-            };
-        }
         *mix = replacement;
         self.samples.collect();
         Ok(())

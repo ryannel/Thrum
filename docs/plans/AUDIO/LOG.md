@@ -103,3 +103,6 @@
   and later commands keep FIFO order. Explicit Apple open now returns a typed error when the device
   remains unavailable. The deterministic race guard, both Apple output taps, the Mac recovery guard,
   and the simulator's media-services loss and reset passed. [Restart and failed-open evidence](../../../.orchestrate/evidence/AUDIO/WP3/resume-review-repair.md)
+- 2026-11-28 WP3 uses the revision restored at restart to retire redundant deferred controls and
+  emitter commands. Mac resume processes pending route notifications before admitting or retaining pulls.
+  [Apple target evidence](../../../.orchestrate/evidence/AUDIO/WP3/route-and-queue-repair.md)

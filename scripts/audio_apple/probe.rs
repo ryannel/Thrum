@@ -402,10 +402,10 @@ impl Lifecycle {
 }
 
 #[cfg(target_os = "macos")]
-fn deferred(log: &mut Log) {
+fn deferred(log: &mut Log, commands: usize, emitters: usize) {
     let config = Config {
-        commands: 2,
-        emitters: 1,
+        commands,
+        emitters,
         ..Config::default()
     };
     let (mut output, mut handle) = device(config);
@@ -422,12 +422,13 @@ fn deferred(log: &mut Log) {
         tick: Some(44),
         ..Play::new(silent, 99)
     };
-    let pending = [handle.play(play), handle.play(play)];
+    let pending: Vec<_> = (0..commands).map(|_| handle.play(play)).collect();
     handle.set_emitter(emitter, SETTINGS);
     handle.update();
+    handle.set_volumes(VOLUMES);
     assert_eq!(handle.record().queue_high_water, config.commands);
     log.note(format_args!(
-        "sounding loop, queue full and volume update deferred: {:?}",
+        "{commands} command slots, {emitters} emitter slots: sounding loop, queue full and volume updates deferred: {:?}",
         handle.record()
     ));
     output.suspend().unwrap();
@@ -456,7 +457,7 @@ fn deferred(log: &mut Log) {
     assert_eq!(handle.record().voices, 0);
     assert!(!handle.emitter_voiced(emitter));
     let outcomes = collect(&mut handle);
-    assert_eq!(outcomes.len(), 3);
+    assert_eq!(outcomes.len(), commands + 1);
     for expired in pending {
         assert!(outcomes.contains(&outcome(expired, play, 0, Fate::Interrupted)));
     }
@@ -465,7 +466,7 @@ fn deferred(log: &mut Log) {
         "resumed voice count {}; outcomes {outcomes:?}",
         handle.record().voices
     ));
-    log.tap("deferred", &tap);
+    log.tap(&format!("deferred-{commands}-{emitters}"), &tap);
 }
 
 #[cfg(target_os = "macos")]
@@ -523,7 +524,9 @@ fn main() {
         lifecycle.suspend(&mut log);
         std::thread::sleep(Duration::from_millis(100));
         lifecycle.resume(&mut log);
-        deferred(&mut log);
+        for (commands, emitters) in [(1, 1), (2, 1), (8, 16)] {
+            deferred(&mut log, commands, emitters);
+        }
         listener_order(&mut log);
     }
     log.note("PASS");

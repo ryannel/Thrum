@@ -332,7 +332,6 @@ impl AppleOutput {
     /// Returns a native activation or start error.
     pub fn resume(&mut self) -> Result<(), OutputError> {
         self.owner_suspended = false;
-        #[cfg(target_os = "ios")]
         self.service()?;
         self.resume_if_allowed()
     }

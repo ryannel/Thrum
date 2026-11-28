@@ -9,6 +9,7 @@ const EPOCH_SHIFT: u32 = 2;
 pub(crate) struct Transport {
     // An owner starting an epoch uses the snapshot bit to detect a competing publication.
     state: AtomicU64,
+    restored_revision: AtomicU64,
     closed: AtomicBool,
     last_drained_play: AtomicU64,
     pub(crate) serial: AtomicU64,
@@ -20,6 +21,7 @@ impl Transport {
     pub(crate) fn new(outcomes: usize, epoch: u64) -> Self {
         Self {
             state: AtomicU64::new(epoch << EPOCH_SHIFT),
+            restored_revision: AtomicU64::new(0),
             closed: AtomicBool::new(false),
             last_drained_play: AtomicU64::new(0),
             serial: AtomicU64::new(0),
@@ -41,11 +43,18 @@ impl Transport {
         self.state.fetch_and(!SNAPSHOT_PUBLISHED, SeqCst);
     }
 
-    pub(crate) fn try_start(&self, epoch: u64) -> bool {
+    pub(crate) fn try_start(&self, epoch: u64, revision: u64) -> bool {
+        self.restored_revision.store(revision, SeqCst);
         let stopped = epoch << EPOCH_SHIFT;
         self.state
             .compare_exchange(stopped, stopped | RUNNING, SeqCst, SeqCst)
             .is_ok()
+    }
+
+    pub(crate) fn restored_revision(&self, epoch: u64) -> Option<u64> {
+        let revision = self.restored_revision.load(SeqCst);
+        // A later restart may have replaced the revision after the producer read the epoch.
+        (self.state() == (epoch, true)).then_some(revision)
     }
 
     pub(crate) fn stop(&self, epoch: u64) {
