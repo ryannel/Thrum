@@ -615,10 +615,10 @@
     {
       "id": "WP6",
       "name": "A waterfall pours over its lip in a smooth tongue, breaks into white strands as it gathers speed and plunges into its pool, which boils, foams and sends out rings",
-      "status": "in_progress",
-      "failed_reviews": 1,
+      "status": "not_started",
+      "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 0,
+      "diagnoses": 1,
       "depends_on": [],
       "quality_bar": "A waterfall as in Horizon Forbidden West, without its mist: falling water that speeds up and stretches as it drops, glassy at the lip and white below, a trickle as a few strands and a middling flow as a fuller fall of them, and a pool that answers it with foam, pale water and rings. The lip is glassy at every gauge. Below the lip, the heavy fall at the highest gauge is WP11's.",
       "items": [
@@ -631,8 +631,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.2",
@@ -640,10 +640,10 @@
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-side/frame-contract.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.3",
@@ -652,10 +652,10 @@
           "ask": "Do the rings and births stop when the lip is dry, and not merely fade?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.3.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.4",
@@ -664,8 +664,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.5",
@@ -674,8 +674,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.6",
@@ -683,10 +683,10 @@
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.6.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.7",
@@ -694,10 +694,10 @@
           "check": "node scripts/check_water_browser.mjs --case fall",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.7.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.8",
@@ -705,10 +705,10 @@
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/fall-cost.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.10",
@@ -717,10 +717,10 @@
           "ask": "Does the Metal run record both five-second tests with falls omitted? Are both ring sets raised at once in one region, and does the test show one mean current, plain or weighted, failing both centres there? Is the surviving ring raised where the step's own weights are split between carriage currents, on the straight stretch and on the bend, and would a step that damps blended cells to nothing fail it?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/advected-parcels/checks/README.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.11",
@@ -728,10 +728,10 @@
           "check": "cargo test --locked --offline -p water-scene --test current_ladder_gpu && cargo test --locked --offline -p thrum-water --test interaction_gpu",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/joined-roll/checks/WP6.11.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.12",
@@ -742,57 +742,21 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.13",
           "statement": "The water-scene river_gpu test target type-checks for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc. Guard: the existing main-branch cross-target check covers both targets.",
           "check": "bash scripts/check_cross_target.sh",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RIVERS/WP6/cross-target/portable-map-platform.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "findings": [
-        {
-          "name": "Preparation accepts a drowned fall between two recorded foot positions",
-          "item": "WP6.12",
-          "repeat": false
-        },
-        {
-          "name": "Translucent parts of the sheet are absent from the water gather",
-          "item": "WP6.1",
-          "different": "The previous defect allocated carriage storage with falls disabled on a uniform river. That case is fixed. This defect affects the order of visible sheet draws with falls enabled.",
-          "repeat": false
-        },
-        {
-          "name": "The clear crest reads as a flat strip at the lowest running gauge",
-          "item": "WP6.4",
-          "repeat": false
-        },
-        {
-          "name": "Middle-gauge strands show hard-edged patches from the side",
-          "item": "WP6.4",
-          "different": "The previous isolated marks have joined into strands. Several connected strands now show abrupt, straight-edged shading patches within their lengths.",
-          "repeat": false
-        },
-        {
-          "name": "Downstream foam changes abruptly across a straight line in the plunge pool",
-          "item": "WP6.5",
-          "different": "The fall now reflects in calmer water. This finding is about foam streaks several metres downstream in the running pool.",
-          "repeat": false
-        },
-        {
-          "name": "The no-falls shader and storage promise includes the variable-current ladder",
-          "item": "WP6.1",
-          "different": "The uniform no-falls case from the previous review now matches its control. This is the separate case of a fall-free river whose current varies across a region.",
-          "planner": "WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.",
-          "repeat": false
-        }
-      ]
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP11",

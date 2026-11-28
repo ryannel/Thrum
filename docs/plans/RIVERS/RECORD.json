@@ -1045,7 +1045,7 @@
       }
     },
     "WP6": {
-      "definitions": "f3c2c6ffec6d30143c5463beb73612c08219db7e8ed0c6d96c6db96c13466f82",
+      "definitions": "dcd232d82cca927d5e7f96c4a270e7fb244758b35b8df6ffbba269c08ffb219c",
       "reviews": [
         {
           "verdict": "fail",
@@ -1190,8 +1190,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch check cross-target (bash scripts/check_cross_target.sh: Linux and Windows type-check of the tests) has f",
-        "at": "2026-11-28T13:29:22Z"
+        "task": "Diagnose RIVERS WP6. Its last review found something only a planner can settle: The no-falls shader and storage promise ",
+        "at": "2026-11-28T19:03:17Z"
       },
       "human_feedback": [
         {
@@ -1200,37 +1200,7 @@
           "items": [],
           "at": "2026-11-27T20:49:45Z"
         }
-      ],
-      "ready_for_review": {
-        "commit": "e967d683aa0f4cb344754515f42a52663917f19c",
-        "checked": "e967d683aa0f4cb344754515f42a52663917f19c",
-        "at": "2026-11-28T18:18:39Z",
-        "reused": [
-          "WP6.2",
-          "WP6.6"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 1828654,
-          "cached": 334339968,
-          "output": 396998,
-          "turns": 4
-        },
-        "session_usage": {
-          "input": 4231888,
-          "cached": 624795392,
-          "output": 933744,
-          "turns": 10
-        }
-      }
+      ]
     },
     "WP7": {
       "definitions": "1e13bf39a02c9e2d2a7853662d53f4b40494c61f2e06c32cc6868b5dd8dbf627",
@@ -1589,11 +1559,15 @@
     {
       "task": "The main-branch check cross-target (bash scripts/check_cross_target.sh: Linux and Windows type-check of the tests) has failed since RIVERS WP6 commit cf08e98fb (Use registered fixtures and explicit map shader variants). examples/water/tests/river_proof/map.rs:60 calls crate::support::map_probe, but examples/water/tests/river_gpu.rs declares mod support only under cfg(target_os = \"macos\"), so water-scene's test river_gpu doesn't compile on x86_64-unknown-linux-gnu or x86_64-pc-windows-msvc. Add the fix to RIVERS WP6 (the work package in progress) as an item whose check runs scripts/check_cross_target.sh, so the builder lands it with WP6.",
       "at": "2026-11-28T13:29:22Z"
+    },
+    {
+      "task": "Diagnose RIVERS WP6. Its last review found something only a planner can settle: The no-falls shader and storage promise includes the variable-current ladder (WP6.1): WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.. Its reviews, oldest first: .orchestrate/evidence/RIVERS/WP6-review.md. What failed in each review: review 1 (2026-11-28): Preparation accepts a drowned fall between two recorded foot positions (WP6.12), new; Translucent parts of the sheet are absent from the water gather (WP6.1), new; The clear crest reads as a flat strip at the lowest running gauge (WP6.4), new; Middle-gauge strands show hard-edged patches from the side (WP6.4), new; Downstream foam changes abruptly across a straight line in the plunge pool (WP6.5), new; The no-falls shader and storage promise includes the variable-current ladder (WP6.1), new. A plan you keep ends with `KEEP RIVERS WP6: ...`.",
+      "at": "2026-11-28T19:03:17Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T13:29:22Z"
+    "at": "2026-11-28T19:03:17Z"
   },
   "design_history": [
     {
