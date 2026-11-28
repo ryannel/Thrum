@@ -9,7 +9,11 @@ use thrum_test_support::{CountingAllocator, allocations};
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
-fn measured<T>(name: &str, mut operation: impl FnMut() -> T) {
+fn measured<T>(
+    reported: &mut Vec<&'static str>,
+    name: &'static str,
+    mut operation: impl FnMut() -> T,
+) {
     std::hint::black_box(operation());
     let (result, report) = allocations::count(operation);
     std::hint::black_box(result);
@@ -19,6 +23,7 @@ fn measured<T>(name: &str, mut operation: impl FnMut() -> T) {
         report.count,
     )
     .expect("allocation report");
+    reported.push(name);
 }
 
 fn v(x: i32, y: i32, z: i32) -> Vector3 {
@@ -49,7 +54,10 @@ fn warmed_calls_at_ten_thousand() {
         })
         .collect();
     let mut index = ColliderIndex::default();
-    measured("build", || index.build(&colliders).expect("valid build"));
+    let mut reported = Vec::new();
+    measured(&mut reported, "build", || {
+        index.build(&colliders).expect("valid build");
+    });
 
     let center = v(8, 12, 112);
     let sphere = Shape::Sphere {
@@ -74,26 +82,26 @@ fn warmed_calls_at_ten_thousand() {
             },
         ),
     ] {
-        measured(name, || {
+        measured(&mut reported, name, || {
             index
                 .overlap(shape, None, &mut neighbors)
                 .expect("valid overlap")
         });
     }
-    measured("nearest k", || {
+    measured(&mut reported, "nearest k", || {
         index
             .nearest(center, Number::from_i32(6), 4, None, &mut neighbors)
             .expect("valid nearest")
     });
     let motion = v(0, 0, 8);
     let mut rays = Vec::new();
-    measured("ray", || {
+    measured(&mut reported, "ray", || {
         index
             .ray(center, motion, RayMode::All, None, &mut rays)
             .expect("valid ray")
     });
     let mut sweeps = Vec::new();
-    measured("sweep", || {
+    measured(&mut reported, "sweep", || {
         index
             .sweep(
                 sphere,
@@ -105,4 +113,19 @@ fn warmed_calls_at_ten_thousand() {
             )
             .expect("valid sweep")
     });
+
+    for required in [
+        "build",
+        "sphere overlap",
+        "capsule overlap",
+        "cuboid overlap",
+        "nearest k",
+        "ray",
+        "sweep",
+    ] {
+        assert!(
+            reported.contains(&required),
+            "missing allocation report for {required}"
+        );
+    }
 }

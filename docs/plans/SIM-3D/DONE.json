@@ -281,8 +281,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP2/allocations-review-fix.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-3D/WP2-review.md"
         },

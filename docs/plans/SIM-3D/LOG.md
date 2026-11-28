@@ -89,3 +89,8 @@
   193 boxes and 27 pair tests. All seven warmed operations allocated zero times. Mac development and release
   and Chrome Wasm reproduced all 15,547 vectors, including 48 new index rows with deep initial contacts.
   [Target proofs and source inspection](../../../.orchestrate/evidence/SIM-3D/WP2/README.md).
+- 2026-11-29 WP2.5 checks that the Mac allocation test reported each of the seven warmed operations.
+  All seven reported zero allocations. Removing the sphere overlap or renaming any operation failed
+  with the missing name. A deliberate ray allocation was reported and the test passed.
+  [Mac allocation check](../../../.orchestrate/evidence/SIM-3D/WP2/allocations-review-fix.log) ·
+  [Mac controls](../../../.orchestrate/evidence/SIM-3D/WP2/allocation-controls.log).
