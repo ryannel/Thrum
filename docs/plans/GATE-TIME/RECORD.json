@@ -1393,12 +1393,12 @@
       }
     },
     "WP17": {
-      "definitions": "25dbd658a89c881ec14c14a563d2e1a67496d4eca14ff368a6611b8a00101e8c",
+      "definitions": "a1edc98d43c9eccc5799485d4dac9af19f4ec49365c60e697a682a4f78c7f592",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-11-28T12:31:03Z"
+        "at": "2026-11-28T12:34:53Z"
       }
     }
   },
@@ -1478,11 +1478,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T12:31:03Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-28T12:34:53Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T12:31:03Z"
+    "at": "2026-11-28T12:34:53Z"
   },
   "design_history": [
     {
