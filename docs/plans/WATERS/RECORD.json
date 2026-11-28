@@ -1,17 +1,27 @@
 {
   "module": "WATERS",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
-    "hash": "2b601a2f4bea6737d66ef7209611d38f500baefa3e8b0c4bc597290671dfe956",
-    "after": [
-      ".orchestrate/evidence/WATERS/design-review-43.md",
-      ".orchestrate/evidence/WATERS/design-review.md"
-    ],
-    "at": "2026-11-28T00:23:32Z",
-    "items_owed": [
-      "WP27"
-    ]
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/WATERS/design-review.md",
+    "commit": "47d16f6f2c9693b0939951359ea84ad4781c0da5",
+    "hash": "e0f72828eae4144726efaa2c979c81d7799f965f48d1321b33677101166008f5",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 128318,
+      "cached": 2569728,
+      "output": 9256,
+      "turns": 1
+    },
+    "at": "2026-11-28T18:18:56Z"
   },
   "work_packages": {
     "WP1": {
@@ -5076,7 +5086,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/WATERS/design-review.md",
+      "review": ".orchestrate/evidence/WATERS/design-review-44.md",
       "commit": "b2ecef8bf2bf63ea5189572a181f40ca405bbaec",
       "hash": "b7a658075f50f18f0ef653907e2b8c38ec7a0e814b346380d67a0c048e48841a",
       "by": "review",
@@ -5096,6 +5106,19 @@
         "turns": 1
       },
       "at": "2026-11-27T23:23:11Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "2b601a2f4bea6737d66ef7209611d38f500baefa3e8b0c4bc597290671dfe956",
+      "after": [
+        ".orchestrate/evidence/WATERS/design-review-43.md",
+        ".orchestrate/evidence/WATERS/design-review.md"
+      ],
+      "at": "2026-11-28T00:23:32Z",
+      "items_owed": [
+        "WP27"
+      ]
     }
   ]
 }
