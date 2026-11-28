@@ -2126,3 +2126,13 @@
   separately. Their station samples and centre-alignment assertions
   pass within the existing limit.
   [Metal station checks](../../../.orchestrate/evidence/WATERS/WP16/shore-review/metal-shadow-final.log).
+
+## WP16 shadow cascade and waterfall integration
+
+- 2026-11-28 The shared refracted comparison uses the new Sun cascade
+  selection and blend. The shafts sample the gather after the waterfall
+  draw when the sheet is present.
+- The Metal and Chrome shore retakes keep the far beach free of diagonal
+  bands. The caster stations and Chrome dry, split and submerged shaft
+  controls pass. A targeted Metal frame exercised both effects together.
+  [Integration evidence](../../../.orchestrate/evidence/WATERS/WP16/integration/README.md).
