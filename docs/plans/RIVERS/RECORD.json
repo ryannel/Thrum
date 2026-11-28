@@ -1,14 +1,27 @@
 {
   "module": "RIVERS",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
-    "hash": "18ab6572e9ef96a0cd9cf085b2dbc249a31275d084f838bc059160da5a92f849",
-    "after": [
-      ".orchestrate/evidence/RIVERS/design-review-17.md",
-      ".orchestrate/evidence/RIVERS/design-review.md"
-    ],
-    "at": "2026-11-28T01:50:07Z"
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/RIVERS/design-review.md",
+    "commit": "8a836e7d6275a2507831d2f91e0c3f287cb6a82b",
+    "hash": "d500b8a1e6e83671e163a3d512b1322d65fd0adfcddac00c83b9865f716008f7",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 86600,
+      "cached": 1516160,
+      "output": 5489,
+      "turns": 1
+    },
+    "at": "2026-11-28T19:06:54Z"
   },
   "work_packages": {
     "WP1": {
@@ -1995,7 +2008,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/RIVERS/design-review.md",
+      "review": ".orchestrate/evidence/RIVERS/design-review-18.md",
       "commit": "e2a1f4cc57dea3fc17d1db8fe928157030426ad1",
       "hash": "2fc8380d3d171a4252480757ba257f18196c6f2fd1cc39c00e30c2282f554dac",
       "by": "review",
@@ -2015,6 +2028,16 @@
         "turns": 1
       },
       "at": "2026-11-28T01:25:27Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "18ab6572e9ef96a0cd9cf085b2dbc249a31275d084f838bc059160da5a92f849",
+      "after": [
+        ".orchestrate/evidence/RIVERS/design-review-17.md",
+        ".orchestrate/evidence/RIVERS/design-review.md"
+      ],
+      "at": "2026-11-28T01:50:07Z"
     }
   ],
   "decisions": [
