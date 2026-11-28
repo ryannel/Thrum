@@ -1407,7 +1407,34 @@
     },
     "WP17": {
       "definitions": "9e1cc6f48c0bffbdff494c58f2cf21c07cbc08f738ab534b01e1b32b4eb36920",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "5f4498530b80a6f62adc83735b6936ac9cd0bd2f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP17-review.md",
+          "items": {
+            "WP17.1": "pass",
+            "WP17.2": "pass"
+          },
+          "summary": "WP17 passes. The Mac merge's serial pass now runs each timed-out case once through a wrapper that stops it at ten seconds, or at thirty only after it observes another Nextest run's test process in the retry's first ten seconds. I reproduced every fixture row with real cargo-nextest 0.9.150 and real `ps` observation. The timed whole-workspace `THRUM_MERGE_VERIFY=1 ./dev check` on the WP17 candidate exited 0 in 1,626.6 s, with 977.4 s of serial retries under CPU and Metal load. No Must Fix found; four Suggestions follow.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 121990,
+            "cached": 3330212,
+            "output": 32297,
+            "cost_usd": 2.287582,
+            "turns": 1
+          },
+          "at": "2026-11-28T15:07:01Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
@@ -1438,6 +1465,13 @@
           "output": 98122,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5f4498530b80a6f62adc83735b6936ac9cd0bd2f",
+        "review": ".orchestrate/evidence/GATE-TIME/WP17-review.md",
+        "checked": "e8d40741fea55b0d18ca9054b9afb33dde4b0881",
+        "at": "2026-11-28T15:07:01Z"
       }
     }
   },

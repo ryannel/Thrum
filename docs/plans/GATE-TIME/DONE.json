@@ -880,7 +880,7 @@
     {
       "id": "WP17",
       "name": "A busy Mac can verify a merge when fast tests time out on their first attempt",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A quiet merge enforces ten seconds per test. Under overlapping CPU and Metal work, the whole-workspace merge check can recover timeouts and finish within its configured deadline.",
       "items": [
         {
@@ -891,8 +891,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP17/record.md#mac-merge-timeout-policy",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP17-review.md"
         },
         {
           "id": "WP17.2",
@@ -901,8 +901,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP17/record.md#mac-metal-qualification",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP17-review.md"
         }
       ],
       "failed_reviews": 0,
