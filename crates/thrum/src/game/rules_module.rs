@@ -33,6 +33,10 @@ impl RulesModule {
     }
 
     /// Construct a dependency declaration after resolving its library target.
+    ///
+    /// ```
+    /// let _module = thrum::RulesModule::dependency("combat", "arena_rules");
+    /// ```
     #[doc(hidden)]
     pub const fn dependency(path: &'static str, defining_crate: &'static str) -> Self {
         Self {
