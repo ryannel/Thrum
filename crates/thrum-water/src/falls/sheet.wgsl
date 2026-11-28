@@ -10,10 +10,9 @@ struct SheetVertex {
     @location(5) receiving: vec3<f32>,
     @location(6) foam: vec2<f32>,
     @location(7) strand_motion: vec3<f32>,
-    @location(8) @interpolate(flat) closed_strand: u32,
+    @location(8) @interpolate(flat) wet_tongue: u32,
     @location(9) strand_normal: vec3<f32>,
     @location(10) @interpolate(flat) strand_lip: f32,
-    @location(11) @interpolate(flat) strand_strength: f32,
 }
 
 fn sheet_age(age: f32) -> f32 { return age - floor(age / FALL_LOOP) * FALL_LOOP; }
@@ -46,18 +45,6 @@ fn sheet_fold(lip: f32, birth: f32, across: vec2<f32>) -> vec3<f32> {
 // Thinner sheets separate below the tongue before breaking into filaments.
 fn strand_breakup(thickness: f32) -> f32 {
     return 1.0 - smoothstep(1.75, 2.48, thickness / FALL_TEAR);
-}
-
-fn strand_offset(parcel: f32, lane: f32, fraction: f32, width_offset: f32,
-    width_axis: vec3<f32>, outward: vec3<f32>) -> vec3<f32> {
-    let opening = smoothstep(0.22 + 0.32 * lane, 0.76, fraction);
-    let width = mix(0.28, 0.93, 0.59 * lane + 0.41 * parcel);
-    let horizontal = width_axis * (0.11 * (parcel - 0.5) - width * width_offset);
-    // Let adjacent strands use different depths once they leave the tongue.
-    // The offset remains small where their contacts enter the plunge.
-    let spread = mix(0.02, 0.31, lane * lane) + 0.11 * (parcel - 0.5);
-    let depth = outward * spread * (1.0 - 0.65 * smoothstep(0.70, 1.0, fraction));
-    return opening * (horizontal + depth);
 }
 
 fn splash_vertex(world_time: vec4<f32>, velocity_along: vec4<f32>, discharge: vec4<f32>,
@@ -106,7 +93,7 @@ fn splash_vertex(world_time: vec4<f32>, velocity_along: vec4<f32>, discharge: ve
         last_height + 4.0 * loft * last_phase * (1.0 - last_phase), 0.0);
     return SheetVertex(view.view_proj * vec4(point, 1.0), world, velocity_along,
         vec4(random, kick, strength, select(0.0, 1.0, impact)),
-        vec4(corner.x, -1.0, corner.y, phase), 0.0, vec3(0.0), foam, centre - last_centre, 0u, vec3(0.0), 0.0, 0.0);
+        vec4(corner.x, -1.0, corner.y, phase), 0.0, vec3(0.0), foam, centre - last_centre, 0u, vec3(0.0), 0.0);
 }
 
 fn falling_packet_vertex(origin: vec4<f32>, linear: vec4<f32>, curve: vec4<f32>,
@@ -143,7 +130,7 @@ fn falling_packet_vertex(origin: vec4<f32>, linear: vec4<f32>, curve: vec4<f32>,
     let world = vec4(point, path_time);
     return SheetVertex(view.view_proj * vec4(point, 1.0), world, vec4(velocity, seed),
         vec4(cover * life * footprint, random, 0.0, 0.0), corners, 0.0, vec3(0.0), vec2(0.0),
-        point - old_point, 0u, vec3(0.0), 0.0, 0.0);
+        point - old_point, 0u, vec3(0.0), 0.0);
 }
 
 fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<f32>,
@@ -175,19 +162,11 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
     }
     let birth = sheet_age(sheet_clock.x - world_time.w);
     let is_filament = across_fraction.y <= -2.0;
-    let closed_strand = edge_receiver.x >= FALL_STRAND_EDGE;
-    let wet_tongue = edge_receiver.x >= FALL_TONGUE_EDGE && !closed_strand;
+    let wet_tongue = edge_receiver.x >= FALL_TONGUE_EDGE;
     let axis = vec3(across_fraction.x, 0.0, across_fraction.z);
-    let section = max(0.0, edge_receiver.x - FALL_STRAND_EDGE);
-    let angle = floor(section) * (6.2831853 / FALL_STRAND_SIDES);
-    let strand_strength = select(fract(section) * 2.0, -1.0, wet_tongue);
-    let round_edge = select(edge_receiver.x, abs(cos(angle)), closed_strand);
-    let edge = select(round_edge, 4.0 * (edge_receiver.x - FALL_TONGUE_EDGE), wet_tongue);
+    let edge = select(edge_receiver.x, 4.0 * (edge_receiver.x - FALL_TONGUE_EDGE), wet_tongue);
     var strand_normal = vec3(0.0);
-    if closed_strand {
-        let normal = vec3(axis.z, 0.0, -axis.x);
-        strand_normal = axis * cos(angle) + normal * sin(angle);
-    } else if is_filament {
+    if is_filament {
         let tangent = normalize(velocity_along.xyz);
         let normal = normalize(cross(axis, tangent));
         let flow = velocity_along.xyz * vec3(1.0, 0.0, 1.0);
@@ -195,7 +174,7 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
         let turn = edge_receiver.x * (6.2831853 / 4.0);
         strand_normal = axis * cos(turn) + outward * sin(turn);
     }
-    let fold_scale = select(select(1.0, 0.24, closed_strand), 0.18, is_filament);
+    let fold_scale = select(1.0, 0.18, is_filament);
     let weight = fold_weight(across_fraction.w) * fold_scale;
     let fold = sheet_fold(velocity_along.w, birth, across_fraction.xz) * weight;
     var position = world_time.xyz + fold;
@@ -205,19 +184,6 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
         var last_station = across_fraction;
         last_station.w -= length(velocity_along.xyz) * sheet_clock.y / max(0.001, -across_fraction.y - 2.0);
         let previous = strand_swelling(birth, velocity_along, last_station, edge);
-        position += current;
-        strand_motion = current - previous;
-    }
-    let breakup = strand_breakup(discharge.w);
-    if closed_strand && breakup > 0.0 && across_fraction.w > 0.21 {
-        let parcel = sheet_noise(vec2(edge_receiver.w, birth), FALL_LOOP, vec2(3.5, 3.6), vec2(9.0, 0.0));
-        let lane = noise_hash(vec2(edge_receiver.w * 34.63, 18.0));
-        let face = vec3(-axis.z, 0.0, axis.x);
-        let outward = select(-face, face, dot(face, velocity_along.xyz) >= 0.0);
-        let offset = velocity_along.w - edge_receiver.w;
-        let last_fraction = across_fraction.w - length(velocity_along.xyz) * sheet_clock.y / across_fraction.y;
-        let current = breakup * strand_offset(parcel, lane, across_fraction.w, offset, axis, outward);
-        let previous = breakup * strand_offset(parcel, lane, last_fraction, offset, axis, outward);
         position += current;
         strand_motion = current - previous;
     }
@@ -236,10 +202,10 @@ fn strand_swelling(birth: f32, velocity_along: vec4<f32>, across_fraction: vec4<
         foam = fall_foam(position.xz);
     }
     let world = vec4(position, world_time.w);
-    let strand_lip = select(velocity_along.w, edge_receiver.w, closed_strand || is_filament);
+    let strand_lip = select(velocity_along.w, edge_receiver.w, is_filament);
     return SheetVertex(view.view_proj * vec4(world.xyz, 1.0), world, velocity_along, discharge,
         across_fraction, edge, vec3(receiving_motion, position.y - receiving_level, edge_receiver.z),
-        foam, strand_motion, u32(closed_strand), strand_normal, strand_lip, strand_strength);
+        foam, strand_motion, u32(wet_tongue), strand_normal, strand_lip);
 }
 
 struct FallOutput {
@@ -330,7 +296,7 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         fall_motion(point, input.strand_motion), alpha);
 }
 
-fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
+fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     let point = input.world_time.xyz;
     let look = normalize(view.camera_xyz_time.xyz - point);
     let lip = input.velocity_along.w;
@@ -346,12 +312,11 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let rank = 0.28 * coarse + 0.10 * fine + 0.62 * grouped;
     let pixel = max(length(dpdx(xy)), length(dpdy(xy)));
     let geometry_normal = normalize(cross(dpdx(point), dpdy(point)));
-    if input.closed_strand != 0u && !front { discard; }
     if input.across_fraction.y < 0.0 && input.across_fraction.y > -1.5 {
         if solid { discard; }
         return splash_shade(input);
     }
-    if input.strand_strength < 0.0 {
+    if input.wet_tongue != 0u {
         if solid { discard; }
         return tongue_shade(input, look);
     }
@@ -363,10 +328,8 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let geometric = select(-geometry_normal, geometry_normal, dot(geometry_normal, normal) > 0.0);
     let fraction = input.across_fraction.w;
     let geometry_weight = 0.38 * smoothstep(0.34, 0.76, fraction);
-    let sheet_normal = mix(normal, geometric, select(geometry_weight, 0.0, input.closed_strand != 0u));
-    // At the root the strand's section is still flat and shares the tongue's normal.
-    let rounding_in = select(0.0, smoothstep(FALL_STRAND_ROLL, 0.77, fraction), input.closed_strand != 0u);
-    let contour = normalize(mix(sheet_normal, input.strand_normal, select(rounding_in, 1.0, is_filament)));
+    let sheet_normal = mix(normal, geometric, geometry_weight);
+    let contour = normalize(select(sheet_normal, input.strand_normal, is_filament));
     var face = select(-contour, contour, dot(contour, look) >= 0.0);
     let breakout = input.discharge.y;
     let breakup = select(strand_breakup(input.discharge.w), 0.0, is_filament);
@@ -374,41 +337,27 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let broken = smoothstep(rank - 0.24 - width, rank + 0.09 + width, breakout);
     let parcel = sheet_noise(vec2(lip, birth), FALL_LOOP, vec2(2.1, 5.25), vec2(117.0, 0.0));
     let pulse = smoothstep(0.40, 0.72, 0.86 * parcel + 0.14 * fine);
-    let rounded = input.closed_strand != 0u;
     let packet_skew = mix(-0.15, 0.15, noise_hash(vec2(input.strand_lip * 23.3, 79.0)));
     let packet_birth = birth + (lip - input.strand_lip) * packet_skew + (fine - 0.5) * 0.018;
-    let packet_core = select(1.0, 1.0 - smoothstep(0.17, 0.93, input.edge), rounded);
-    let packet = aeration_packet(input.strand_lip, packet_birth) * packet_core;
-    let mixed_air = smoothstep(0.10, 0.33, fraction) * smoothstep(0.0, 0.55, input.strand_strength);
+    let packet = aeration_packet(input.strand_lip, packet_birth);
     let radial = normalize(input.strand_normal - tangent * dot(input.strand_normal, tangent)
         + vec3(1e-7, 0.0, 0.0));
     let view_across = normalize(look - tangent * dot(look, tangent) + vec3(1e-7, 0.0, 0.0));
     let filament_chord = dot(radial, view_across);
     if is_filament && filament_chord <= 0.0 { discard; }
-    let chord = smoothstep(0.02, 0.83, abs(dot(radial, view_across)));
-    let droplets = sheet_noise(vec2(lip, birth), FALL_LOOP, vec2(42.0, 13.6), vec2(91.0, 0.0));
-    // Break the travelling water into connected narrow trails with variable
-    // density, allowing surrounding rock to show between them.
-    let dispersed = smoothstep(0.11, 0.59, fraction);
-    let air_breaks = smoothstep(0.39, 0.80, 0.65 * parcel + 0.22 * fine + 0.13 * droplets);
-    let wet_pockets = max(packet, air_breaks * (0.42 + 0.58 * chord));
-    let mid_chord = smoothstep(0.04, 0.86, abs(filament_chord));
-    let mid_feather = mix(1.0, 0.04 + 0.96 * mid_chord, mixed_air * dispersed);
-    let middle_cover = mix(1.0, 0.40 + 0.60 * wet_pockets, dispersed * mixed_air) * mid_feather;
     let flute = dot(radial, cross(tangent, view_across));
     let fibre = sheet_noise(vec2(2.3 * flute + 1.7 * input.strand_lip, birth),
         FALL_LOOP, vec2(4.1, 5.4), vec2(14.0, 0.0));
     let filament_cover = mix(0.52, 0.98, smoothstep(0.05, 0.59, packet + 0.13 * pulse))
         * smoothstep(0.04, mix(0.62, 0.96, fibre * below_tongue), filament_chord);
-    let passing_cover = select(middle_cover, filament_cover, is_filament);
+    let passing_cover = select(1.0, filament_cover, is_filament);
     let filament_white = smoothstep(0.06, 0.58, fraction)
         * mix(0.85, 1.0, 0.78 * packet + 0.22 * pulse);
     let streak_white = smoothstep(0.42, 0.89, input.across_fraction.w)
         * smoothstep(0.23, 0.78, 0.65 * coarse + 0.35 * fine);
     let parcel_foam = breakup * below_tongue * (0.12 + 0.53 * pulse);
     let base_white = max(mix(pow(breakout, 1.18), broken, 0.74), 0.63 * streak_white);
-    let rolled = select(0.0, breakup * smoothstep(0.20, 0.42, fraction), input.closed_strand != 0u);
-    let sheet_white = max(max(base_white, parcel_foam), rolled * mix(0.79, 0.99, pulse));
+    let sheet_white = max(base_white, parcel_foam);
     let white = select(sheet_white * below_tongue, filament_white, is_filament);
     let clear = 1.0 - white;
     // Preserve the long strands of a small discharge when the trail widens
@@ -449,7 +398,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let wet_cover = strand_cover * contact_cover * passing_cover;
     // The dense sheet reaches the body on its path; light scatters before
     // the geometric edge. Detached strands have a broken contact silhouette.
-    let boundary = select(select(0.0, 1.0, foot > 0.35), contact_cover, rounded || is_filament);
+    let boundary = select(select(0.0, 1.0, foot > 0.35), contact_cover, is_filament);
     let presence = strand_cover * boundary * passing_cover;
     if wet_cover < 0.015 {
         discard;
@@ -470,11 +419,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let trickle_film = select(1.0, mix(0.70, 1.0, smoothstep(-0.09, 0.19, fraction)), is_filament);
     let film_opacity = (clear * glass_alpha + white * (0.90 + 0.18 * grain)) * streak_cover;
     let glass_cover = film_opacity * strand_cover * mix(0.62, 1.0, seam) * contact_cover * trickle_film;
-    let breaking = smoothstep(0.47, 0.90, fraction)
-        * (1.0 - smoothstep(0.28, 0.73, 0.40 * fine + 0.39 * coarse + 0.21 * droplets));
-    let pool_fade = 1.0 - 0.50 * smoothstep(0.72 + 0.12 * fine, 0.99, fraction);
-    let aerated_cover = 0.71 * contact_cover * mix(0.24, 1.0, chord) * (1.0 - 0.47 * breaking) * pool_fade;
-    let opacity = mix(glass_cover, aerated_cover, mixed_air) * passing_cover;
+    let opacity = glass_cover * passing_cover;
     // Water coverage alone determines the depth cut. Optical opacity
     // describes the light of the water that occupies that coverage.
     let writes_depth = presence > 0.5;
@@ -499,16 +444,10 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let aerated = (environment_diffuse(vec3(0.0, 1.0, 0.0)) + direct * max(0.0, light.y))
         * vec3(0.84, 0.90, 0.89) / 3.14159265;
     let parcel_light = mix(0.16, 1.38, pulse);
-    let broken_light = mix(churn, aerated * parcel_light, max(rolled, breakup * below_tongue));
-    let round_light = 0.14 * chord;
-    let bead_light = 0.20 * smoothstep(0.42, 0.78, droplets);
-    let diffuse_streaks = 0.11 * coarse + 0.13 * fine + 0.12 * grain + bead_light;
-    let packet_light = aerated * (0.24 + round_light + diffuse_streaks + 0.94 * packet)
-        * mix(0.64, 0.95, smoothstep(0.13, 0.48, fraction));
+    let broken_light = mix(churn, aerated * parcel_light, breakup * below_tongue);
     let filament_light = mix(clear_light,
         aerated * (0.42 + 0.26 * fibre + 0.18 * pulse + 0.45 * packet), white);
-    let body_light = select(mix(clear_light, broken_light, white), filament_light, is_filament);
-    let sheet_colour = mix(body_light, packet_light, mixed_air);
+    let sheet_colour = select(mix(clear_light, broken_light, white), filament_light, is_filament);
     let spray_light = mix(sheet_colour, aerated,
         mixing * (1.0 - thinness) * mix(0.32 + 0.58 * contact_foam + 0.10 * fine, 0.93, breakup));
     let colour = (spray_light * aerial.transmission + aerial.scatter) * environment_storage_scale();
@@ -516,15 +455,15 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let last_fraction = input.across_fraction.w - length(input.velocity_along.xyz) * sheet_clock.y
         / max(0.001, path_distance);
     let fold_delta = (fold_weight(input.across_fraction.w) - fold_weight(last_fraction))
-        * select(select(1.0, 0.24, input.closed_strand != 0u), 0.18, is_filament);
+        * select(1.0, 0.18, is_filament);
     let displacement = input.velocity_along.xyz * sheet_clock.y
         + fold_delta * sheet_fold(lip, birth, across) + input.strand_motion + vec3(0.0, input.receiving.x, 0.0);
     return FallOutput(vec4(colour, opacity), fall_motion(point, displacement), white * wet_cover * streak_cover);
 }
 
-@fragment fn sheet_thin(input: SheetVertex, @builtin(front_facing) front: bool) -> FallOutput {
-    return sheet_shade(input, false, front);
+@fragment fn sheet_thin(input: SheetVertex) -> FallOutput {
+    return sheet_shade(input, false);
 }
-@fragment fn sheet_solid(input: SheetVertex, @builtin(front_facing) front: bool) -> FallOutput {
-    return sheet_shade(input, true, front);
+@fragment fn sheet_solid(input: SheetVertex) -> FallOutput {
+    return sheet_shade(input, true);
 }

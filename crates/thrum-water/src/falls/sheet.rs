@@ -19,11 +19,9 @@ const SPLASHES_PER_SEGMENT: usize = 24;
 const RIBBONS_PER_SEGMENT: usize = 6;
 const STRANDS_PER_SEGMENT: usize = 8;
 const STRAND_SIDES: usize = 8;
-const STRAND_EDGE: f32 = 4.0;
 const TONGUE_EDGE: f32 = 3.625;
 const TONGUE_COLUMNS: usize = 12;
 const PACKET_SLOTS: usize = 4;
-const STRAND_ROLL_START: f32 = 0.18;
 const VERTICES_PER_SEGMENT: usize =
     STRANDS_PER_SEGMENT * 6 * (STRAND_SIDES * (ROWS + 3) + PACKET_SLOTS) + 6 * SPLASHES_PER_SEGMENT;
 const ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
@@ -151,7 +149,7 @@ impl Sheet {
                 + "fn fall_foam(point: vec2<f32>) -> vec2<f32> { return foam_at(point, vec4(0.0)).stocks.xy; }",
         );
         let source = format!(
-            "{library}\n{}\nconst FALL_LOOP: f32 = {:?};\nconst FALL_CONTACT_DROPS: f32 = {}.0;\nconst FALL_TEAR: f32 = {:?};\nconst FALL_STRAND_EDGE: f32 = {STRAND_EDGE:?};\nconst FALL_TONGUE_EDGE: f32 = {TONGUE_EDGE:?};\nconst FALL_STRAND_SIDES: f32 = {STRAND_SIDES}.0;\nconst FALL_STRAND_ROLL: f32 = {STRAND_ROLL_START:?};\nfn fall_cloud(point: vec3<f32>) -> f32 {{ return {cloud}; }}\n{}\n{stocks}\n{}\n{}",
+            "{library}\n{}\nconst FALL_LOOP: f32 = {:?};\nconst FALL_CONTACT_DROPS: f32 = {}.0;\nconst FALL_TEAR: f32 = {:?};\nconst FALL_TONGUE_EDGE: f32 = {TONGUE_EDGE:?};\nfn fall_cloud(point: vec3<f32>) -> f32 {{ return {cloud}; }}\n{}\n{stocks}\n{}\n{}",
             crate::VIEW_RECORDS,
             thrum_sea_model::LOOP_SECONDS,
             SPLASHES_PER_SEGMENT / 2,
@@ -562,11 +560,10 @@ fn mesh(
                 trickle,
             );
         } else {
-            let count = RIBBONS_PER_SEGMENT;
-            let mut top = ribbons(strip(-1.0), spread, count);
+            let mut top = ribbons(strip(-1.0));
             for fraction in stations() {
-                let bottom = ribbons(strip(fraction), spread, count);
-                for (a, b) in top.into_iter().zip(bottom).take(count) {
+                let bottom = ribbons(strip(fraction));
+                for (a, b) in top.into_iter().zip(bottom) {
                     stitch(vertices, a, b);
                 }
                 top = bottom;
@@ -744,33 +741,16 @@ fn section_vertex(section: [Vertex; 3], distance: f32) -> Vertex {
 }
 
 #[expect(clippy::cast_precision_loss, reason = "ribbon indices are bounded")]
-fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STRANDS_PER_SEGMENT] {
+fn ribbons(section: [Vertex; 3]) -> [[Vertex; 3]; RIBBONS_PER_SEGMENT] {
     let at = |distance: f32| {
         let mut vertex = section_vertex(section, distance);
         vertex.edge_receiver[0] = 0.0;
         vertex.edge_receiver[3] = 0.0;
         vertex
     };
-    let step = 1.0 / count as f32;
-    let division = |index: usize| {
-        let equal = index as f32 * step;
-        if index == 0 || index == count {
-            return equal;
-        }
-        let lip = at(equal).velocity_along[3];
-        equal + spread * step * 0.39 * (lip * 43.7).sin()
-    };
+    let half_width = 0.5 / RIBBONS_PER_SEGMENT as f32;
     std::array::from_fn(|index| {
-        if index >= count {
-            return section;
-        }
-        let (middle, half_width) = if spread > 0.0 {
-            let (left, right) = (division(index), division(index + 1));
-            (f32::midpoint(left, right), 0.5 * (right - left))
-        } else {
-            let half_width = 0.5 * step;
-            ((2.0 * index as f32 + 1.0) * half_width, half_width)
-        };
+        let middle = (2.0 * index as f32 + 1.0) * half_width;
         let centre = at(middle);
         let [ax, _, az, fraction] = centre.across_fraction;
         let along = centre.velocity_along[3];
@@ -779,11 +759,7 @@ fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STR
         let split = separation * separation * (3.0 - 2.0 * separation);
         let film = centre.discharge[2];
         let tearing = 0.20 + 0.80 * (1.0 - film);
-        let detached = ((fraction - 0.18 - 0.18 * fold) / 0.53).clamp(0.0, 1.0);
-        let detached = detached * detached * (3.0 - 2.0 * detached);
-        let narrow = split * tearing * (0.10 + 0.34 * fold);
-        let slender = detached * (0.29 + 0.39 * fold);
-        let narrowed = half_width * (1.0 - (narrow + (slender - narrow) * spread));
+        let narrowed = half_width * (1.0 - split * tearing * (0.10 + 0.34 * fold));
         let velocity = Vec3::from_slice(&centre.velocity_along);
         let normal = Vec3::new(ax, 0.0, az).cross(velocity).normalize_or_zero();
         let outward = normal
@@ -792,8 +768,7 @@ fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STR
             } else {
                 -1.0
             };
-        let depth =
-            (0.034 + 0.24 * fold) * (1.0 - spread) * split * (1.0 - fraction).max(0.0).sqrt();
+        let depth = (0.034 + 0.24 * fold) * split * (1.0 - fraction).max(0.0).sqrt();
         [-1.0_f32, 0.0, 1.0].map(|edge| {
             let mut vertex = at(edge.mul_add(narrowed, middle));
             let position =
