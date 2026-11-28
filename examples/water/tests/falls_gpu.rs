@@ -148,7 +148,10 @@ fn a_uniform_sampled_chart_uses_the_single_current_resources() {
         };
         let water = thrum_water::Water::mapped(
             Arc::new(Mutex::new(map)), spectrum,
-            thrum_water::Profile { interaction: Some(Default::default()), ..Default::default() },
+            thrum_water::Profile {
+                interaction: Some(thrum_water::interaction::Limits::default()),
+                ..Default::default()
+            },
         ).expect("water with interaction and no falls");
         let report = water.report();
         let game = SkyGame::new(Controls::new(), Camera::look_at([0.0, 4.0, -0.5], [0.0; 3], 48.0), |_, _| {})
@@ -165,7 +168,7 @@ fn a_uniform_sampled_chart_uses_the_single_current_resources() {
         let ordinary = prepare(speed, false);
         let sampled = prepare(speed, true);
         eprintln!("Metal uniform chart, {speed} m/s, interaction resources {sampled:?}");
-        assert!(!ordinary.is_empty());
+        assert_ne!(ordinary, []);
         assert_eq!(sampled, ordinary);
     }
 }
