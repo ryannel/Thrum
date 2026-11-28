@@ -29,3 +29,10 @@ path = "tests/it.rs"
 name = "sim3d-run"
 path = "src/main.rs"
 test = false
+
+[dev-dependencies]
+thrum-test-support = { path = "../../crates/thrum-test-support" }
+
+[[test]]
+name = "allocations"
+path = "tests/allocations.rs"

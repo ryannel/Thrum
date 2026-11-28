@@ -16,20 +16,13 @@ pub(crate) fn append_hand_worked(output: &mut String) {
             "overlap" => Query::Overlap(input.shape(), input.shape()),
             "depth" => Query::Depth(input.shape(), input.shape()),
             "ray" => Query::Ray(input.vector(), input.vector(), input.shape()),
-            "sweep" => {
-                let gap = match input.token() {
-                    "full" => SweepGap::Tolerance,
-                    "half" => SweepGap::HalfTolerance,
-                    other => panic!("unknown sweep gap {other}"),
-                };
-                Query::Sweep(
-                    gap,
-                    input.shape(),
-                    input.vector(),
-                    input.shape(),
-                    input.vector(),
-                )
-            }
+            "sweep" => Query::Sweep(
+                input.gap(),
+                input.shape(),
+                input.vector(),
+                input.shape(),
+                input.vector(),
+            ),
             other => panic!("unknown collision query {other}"),
         };
         assert!(input.0.next().is_none(), "trailing input: {row}");
@@ -37,14 +30,22 @@ pub(crate) fn append_hand_worked(output: &mut String) {
     }
 }
 
-struct Inputs<'a>(SplitAsciiWhitespace<'a>);
+pub(crate) struct Inputs<'a>(pub(crate) SplitAsciiWhitespace<'a>);
 
 impl<'a> Inputs<'a> {
-    fn token(&mut self) -> &'a str {
+    pub(crate) fn token(&mut self) -> &'a str {
         self.0.next().expect("complete fixture row")
     }
 
-    fn number(&mut self) -> Number {
+    pub(crate) fn gap(&mut self) -> SweepGap {
+        match self.token() {
+            "full" => SweepGap::Tolerance,
+            "half" => SweepGap::HalfTolerance,
+            other => panic!("unknown sweep gap {other}"),
+        }
+    }
+
+    pub(crate) fn number(&mut self) -> Number {
         let bits = u32::from_str_radix(self.token(), 16).expect("hexadecimal binary32 word");
         let encoded_exponent = i32::try_from((bits >> 23) & 0xff).expect("eight exponent bits");
         assert!(encoded_exponent < 255, "fixture number must be finite");
@@ -66,11 +67,11 @@ impl<'a> Inputs<'a> {
         if bits >> 31 == 0 { number } else { -number }
     }
 
-    fn vector(&mut self) -> Vector3 {
+    pub(crate) fn vector(&mut self) -> Vector3 {
         Vector3::new(self.number(), self.number(), self.number())
     }
 
-    fn shape(&mut self) -> Shape {
+    pub(crate) fn shape(&mut self) -> Shape {
         match self.token() {
             "sphere" => Shape::Sphere {
                 center: self.vector(),

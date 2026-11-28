@@ -75,15 +75,27 @@ pub fn sweep_two(
 ) -> Result<Option<SweepHit>, QueryError> {
     mover.validate()?;
     struck.validate()?;
+    validate_motions(mover, motion, Some((struck, struck_motion)), gap)?;
+    Ok(sweep_validated(mover, motion, struck, struck_motion, gap))
+}
+
+pub(crate) fn validate_motions(
+    mover: Shape,
+    motion: Vector3,
+    struck: Option<(Shape, Vector3)>,
+    gap: SweepGap,
+) -> Result<(), QueryError> {
     if matches!(mover, Shape::Triangle { .. }) {
         return Err(QueryError::TriangleMover);
     }
+    let struck_motion = struck.map_or(Vector3::ZERO, |(_, motion)| motion);
     if !motion.is_finite() || !struck_motion.is_finite() {
         return Err(QueryError::NonFinite);
     }
     mover.validate_motion_end(motion)?;
-    struck.validate_motion_end(struck_motion)?;
-    let relative_motion = motion - struck_motion;
+    if let Some((shape, displacement)) = struck {
+        shape.validate_motion_end(displacement)?;
+    }
     if gap == SweepGap::HalfTolerance
         && [
             (motion, Vector3::ZERO),
@@ -96,15 +108,25 @@ pub fn sweep_two(
         return Err(QueryError::HalfGapMotionTooLong);
     }
 
+    Ok(())
+}
+
+pub(crate) fn sweep_validated(
+    mover: Shape,
+    motion: Vector3,
+    struck: Shape,
+    struck_motion: Vector3,
+    gap: SweepGap,
+) -> Option<SweepHit> {
     let search = Search {
         mover,
         motion,
         struck,
         struck_motion,
-        relative_motion,
+        relative_motion: motion - struck_motion,
         gap: gap.units(),
     };
-    Ok(search.find())
+    search.find()
 }
 
 fn exceeds_half_gap_limit(first: Vector3, second: Vector3) -> bool {

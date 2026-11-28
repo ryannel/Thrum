@@ -216,3 +216,51 @@ fn shape(row: &mut String, shape: Shape) {
         }
     }
 }
+
+#[test]
+fn index_inputs() {
+    use crate::index_cases::{CORNER, Crowd, Probe};
+    let mut rows = String::new();
+    for (frame, point) in [
+        ("origin", Vector3::ZERO),
+        ("corner", v(CORNER, CORNER, CORNER)),
+    ] {
+        for collider in Crowd::Mixed.colliders(500, point) {
+            let slot = collider.slot;
+            write!(rows, "input index/{frame}/collider-{slot} collider {slot}")
+                .expect("writing to a String");
+            shape(&mut rows, collider.shape);
+            rows.push('\n');
+        }
+        let probe = Probe::crowd(point);
+        write!(rows, "input index/{frame}/nearest nearest 4").expect("writing to a String");
+        vector(&mut rows, point);
+        number(&mut rows, probe.radius);
+        rows.push('\n');
+        for mode in ["all", "first"] {
+            write!(rows, "input index/{frame}/ray-{mode} ray {mode}").expect("writing to a String");
+            vector(&mut rows, point);
+            vector(&mut rows, probe.motion);
+            rows.push('\n');
+        }
+        for (kind, name) in (0..3).zip(["sphere", "capsule", "cuboid"]) {
+            write!(rows, "input index/{frame}/overlap-{name} overlap")
+                .expect("writing to a String");
+            shape(&mut rows, probe.shape(kind));
+            rows.push('\n');
+            for gap in GAPS.map(gap_name) {
+                for mode in ["all", "first", "first-along-path"] {
+                    write!(
+                        rows,
+                        "input index/{frame}/sweep-{name}-{gap}-{mode} sweep {gap} {mode}"
+                    )
+                    .expect("writing to a String");
+                    shape(&mut rows, probe.shape(kind));
+                    vector(&mut rows, probe.motion);
+                    rows.push('\n');
+                }
+            }
+        }
+    }
+    print!("{rows}");
+}

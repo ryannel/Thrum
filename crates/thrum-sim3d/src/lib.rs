@@ -1,13 +1,18 @@
-//! Collision pair tests in the portable rules profile.
+//! Collision pair tests and collider queries in the portable rules profile.
 
 mod hull;
+mod index;
 mod pair;
 mod predicates;
 mod ray;
 mod shape;
 mod sweep;
+mod tree;
 mod vector;
 
+pub use index::{
+    BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,
+};
 pub use pair::{Penetration, depth, distance, overlap};
 pub use ray::{RayHit, ray};
 pub use shape::{DOMAIN_BOUND, QueryError, Shape};

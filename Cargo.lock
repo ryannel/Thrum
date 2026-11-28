@@ -3115,6 +3115,7 @@ dependencies = [
  "serde_json",
  "thrum-core",
  "thrum-sim3d",
+ "thrum-test-support",
  "wasm-bindgen",
 ]
 

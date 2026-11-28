@@ -35,6 +35,11 @@ pub struct RayHit {
 /// Returns the input fault for an invalid shape, start or motion.
 pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHit>, QueryError> {
     shape.validate()?;
+    validate_ray(start, motion)?;
+    Ok(ray_validated(start, motion, shape))
+}
+
+pub(crate) fn validate_ray(start: Vector3, motion: Vector3) -> Result<(), QueryError> {
     validate_point(start)?;
     if !motion.is_finite() {
         return Err(QueryError::NonFinite);
@@ -43,21 +48,26 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
         center: start,
         radius: Number::ZERO,
     };
-    point.validate_motion_end(motion)?;
+    point.validate_motion_end(motion)
+}
+
+pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Option<RayHit> {
+    let point = Shape::Sphere {
+        center: start,
+        radius: Number::ZERO,
+    };
     if !matches!(shape, Shape::Triangle { .. }) {
         let contact = pair(point, shape);
         if contact.gap == Number::ZERO {
-            return Ok(Some(RayHit {
+            return Some(RayHit {
                 fraction: Number::ZERO,
                 point: start,
                 normal: contact.normal,
                 depth: contact.depth,
-            }));
+            });
         }
     }
-    let Some(direction) = motion.unit() else {
-        return Ok(None);
-    };
+    let direction = motion.unit()?;
     let contact = match shape {
         Shape::Triangle { corners } => triangle(corners, start, motion),
         Shape::Sphere { center, radius } if radius == Number::ZERO => {
@@ -124,12 +134,12 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
         }
         _ => cast_solid(shape, start, motion, direction),
     };
-    Ok(contact.map(|(fraction, normal)| RayHit {
+    contact.map(|(fraction, normal)| RayHit {
         fraction,
         point: start + motion * fraction,
         normal,
         depth: Number::ZERO,
-    }))
+    })
 }
 
 fn cast_solid(

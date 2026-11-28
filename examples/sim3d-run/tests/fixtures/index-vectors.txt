@@ -1,0 +1,48 @@
+index/origin/nearest nearest 0 40400000
+index/origin/ray-all ray 0 00000000 00000000 00000000 00000000 bf13cd3a 3f13cd3a bf13cd3a 42191261
+index/origin/ray-first ray 0 00000000 00000000 00000000 00000000 bf13cd3a 3f13cd3a bf13cd3a 42191261
+index/origin/overlap-sphere overlap 0 40400000
+index/origin/sweep-sphere-full-all sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/sweep-sphere-full-first sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/sweep-sphere-full-first-along-path sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/sweep-sphere-half-all sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/sweep-sphere-half-first sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/sweep-sphere-half-first-along-path sweep 0 00000000 c1b0c088 41b0c088 c1b0c088 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/origin/overlap-capsule overlap 0 40400000
+index/origin/sweep-capsule-full-all sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/sweep-capsule-full-first sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/sweep-capsule-full-first-along-path sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/sweep-capsule-half-all sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/sweep-capsule-half-first sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/sweep-capsule-half-first-along-path sweep 0 00000000 c1da4630 bf800000 c1da4630 bf3504f3 00000000 bf3504f3 422257d8
+index/origin/overlap-cuboid overlap 0 40400000
+index/origin/sweep-cuboid-full-all sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/origin/sweep-cuboid-full-first sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/origin/sweep-cuboid-full-first-along-path sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/origin/sweep-cuboid-half-all sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/origin/sweep-cuboid-half-first sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/origin/sweep-cuboid-half-first-along-path sweep 0 00000000 3f800000 bf800000 c21c0000 00000000 00000000 bf800000 42240000
+index/corner/nearest nearest 0 40400000
+index/corner/ray-all ray 0 00000000 46ff9000 46ff9000 46ff9000 bf13cd3a 3f13cd3a bf13cd3a 42191261
+index/corner/ray-first ray 0 00000000 46ff9000 46ff9000 46ff9000 bf13cd3a 3f13cd3a bf13cd3a 42191261
+index/corner/overlap-sphere overlap 0 40400000
+index/corner/sweep-sphere-full-all sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/sweep-sphere-full-first sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/sweep-sphere-full-first-along-path sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/sweep-sphere-half-all sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/sweep-sphere-half-first sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/sweep-sphere-half-first-along-path sweep 0 00000000 46ff63d0 46ffbc30 46ff63d0 bf13cd3a 3f13cd3a bf13cd3a 42211261
+index/corner/overlap-capsule overlap 0 40400000
+index/corner/sweep-capsule-full-all sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/sweep-capsule-full-first sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/sweep-capsule-full-first-along-path sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/sweep-capsule-half-all sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/sweep-capsule-half-first sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/sweep-capsule-half-first-along-path sweep 0 00000000 46ff596e 46ff8e00 46ff596e bf3504f3 00000000 bf3504f3 422257d8
+index/corner/overlap-cuboid overlap 0 40400000
+index/corner/sweep-cuboid-full-all sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000
+index/corner/sweep-cuboid-full-first sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000
+index/corner/sweep-cuboid-full-first-along-path sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000
+index/corner/sweep-cuboid-half-all sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000
+index/corner/sweep-cuboid-half-first sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000
+index/corner/sweep-cuboid-half-first-along-path sweep 0 00000000 46ff9200 46ff8e00 46ff4200 00000000 00000000 bf800000 42240000

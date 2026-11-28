@@ -18,6 +18,8 @@ SCRATCH = ROOT / "tmp/sim3d"
 FIXTURES = ROOT / "examples/sim3d-run/tests/fixtures"
 INPUTS = FIXTURES / "pair-inputs.txt"
 RETAINED = FIXTURES / "pair-vectors.txt"
+INDEX_INPUTS = FIXTURES / "index-inputs.txt"
+INDEX_RETAINED = FIXTURES / "index-vectors.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
@@ -29,14 +31,14 @@ def cargo_environment():
     return env
 
 
-def render_hand_worked_inputs():
+def render_inputs(test):
     log = subprocess.check_output(
         [*CARGO, "test", "--locked", "--offline", "-p", "thrum-sim3d", "--test", "it",
-         "conformance::hand_worked_inputs", "--", "--exact", "--nocapture"],
+         f"conformance::{test}", "--", "--exact", "--nocapture"],
         cwd=ROOT, text=True, env=cargo_environment())
     rows = [line.removeprefix("input ") for line in log.splitlines() if line.startswith("input ")]
     if not rows or len({row.split(" ", 1)[0] for row in rows}) != len(rows):
-        raise ValueError("hand-worked test input IDs must be nonempty and unique")
+        raise ValueError(f"{test} input IDs must be nonempty and unique")
     return "\n".join(rows) + "\n"
 
 
@@ -87,21 +89,28 @@ def compare(expected, actual):
 
 
 def retain():
-    INPUTS.write_text(render_hand_worked_inputs())
+    INPUTS.write_text(render_inputs("hand_worked_inputs"))
+    INDEX_INPUTS.write_text(render_inputs("index_inputs"))
     artifact = build("mac-metal", "release")
     retained = command([artifact])
-    if not retained:
-        raise ValueError("Mac release returned no vectors")
-    RETAINED.write_text(retained)
-    return {"source": identity(), "inputs_sha256": digest(INPUTS), "artifact_sha256": digest(artifact),
-            "reference_sha256": digest(RETAINED), "vectors": len(retained.splitlines())}
+    rows = retained.splitlines(keepends=True)
+    split = next((i for i, row in enumerate(rows) if row.startswith("index/")), len(rows))
+    if split == 0 or split == len(rows):
+        raise ValueError("Mac release must return both pair and index vectors")
+    RETAINED.write_text("".join(rows[:split]))
+    INDEX_RETAINED.write_text("".join(rows[split:]))
+    return {"source": identity(), "inputs_sha256": digest(INPUTS),
+            "index_inputs_sha256": digest(INDEX_INPUTS), "artifact_sha256": digest(artifact),
+            "reference_sha256": digest(RETAINED), "index_reference_sha256": digest(INDEX_RETAINED),
+            "vectors": len(rows), "index_vectors": len(rows) - split}
 
 
 def vectors(target, reference):
     source = identity()
-    expected = reference.read_text()
+    expected = reference.read_text() + INDEX_RETAINED.read_text()
     if target == "mac-metal":
-        compare(INPUTS.read_text(), render_hand_worked_inputs())
+        compare(INPUTS.read_text(), render_inputs("hand_worked_inputs"))
+        compare(INDEX_INPUTS.read_text(), render_inputs("index_inputs"))
     profiles = ["release", "debug"] if target == "mac-metal" else ["release"]
     report = []
     SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -114,7 +123,8 @@ def vectors(target, reference):
                            "vector_count": len(actual.splitlines()), "artifact_sha256": digest(artifact),
                            "actual_sha256": hashlib.sha256(actual.encode()).hexdigest(), **details})
     return {"source": source, "inputs_sha256": digest(INPUTS),
-            "reference_sha256": digest(reference), "runs": report}
+            "index_inputs_sha256": digest(INDEX_INPUTS), "reference_sha256": digest(reference),
+            "index_reference_sha256": digest(INDEX_RETAINED), "runs": report}
 
 
 def main():

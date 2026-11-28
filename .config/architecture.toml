@@ -41,7 +41,7 @@ allowed_workspace_dependencies = ["thrum-core"]
 
 [packages.sim3d-run]
 manifest = "examples/sim3d-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-support"]
 
 [packages.crowd-2d]
 manifest = "examples/crowd-2d/Cargo.toml"
