@@ -1,5 +1,21 @@
 //! A fall's clearance over the full range of the receiving map row.
-use crate::{Below, BodyKind, Fall, FallSamples, Gauge, Map, Stage, WaterError};
+use crate::{Below, BodyKind, End, Fall, FallSamples, Gauge, Map, Stage, WaterError};
+
+#[derive(Clone, Copy)]
+struct Clearance {
+    foot: [f64; 2],
+    lip: f64,
+}
+
+impl Clearance {
+    fn between(self, next: Self, weight: f64) -> Self {
+        let mix = |a, b| a * (1.0 - weight) + b * weight;
+        Self {
+            foot: std::array::from_fn(|axis| mix(self.foot[axis], next.foot[axis])),
+            lip: mix(self.lip, next.lip),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 enum Control {
@@ -22,12 +38,21 @@ impl Control {
 }
 
 impl Map {
-    /// Refuse any recorded fall whose receiving water can reach the lip.
+    /// Refuse falls whose receiving water can reach the lip, including
+    /// where the foot moves between recorded gauge samples.
     /// # Errors
     /// Names a drowned fall or a missing receiving body or path.
     pub fn validate_falls(&self, samples: &FallSamples) -> Result<(), WaterError> {
-        for fall in samples.records() {
+        for fall in samples.record_sets().flatten() {
             self.validate_fall(fall)?;
+        }
+        let mut map = self.clone();
+        for (lower, upper) in samples.record_sets().zip(samples.record_sets().skip(1)) {
+            for a in lower {
+                if let Some(b) = upper.iter().find(|fall| fall.name == a.name) {
+                    map.validate_foot_sweeps(a, b)?;
+                }
+            }
         }
         Ok(())
     }
@@ -41,19 +66,79 @@ impl Map {
             let (Some(lip), Some(foot)) = (segment.path.first(), segment.path.last()) else {
                 return Err(WaterError::new(&fall.name, "fall has no path"));
             };
-            let (Below::Body(name) | Below::Reach(name)) = &segment.below;
-            let Some(receiver) = map.bodies.iter().position(|b| b.name == *name) else {
-                return Err(WaterError::new(&fall.name, "fall receiver is missing"));
+            let point = Clearance {
+                foot: foot.place,
+                lip: lip.height,
             };
-            let mut controls = Vec::new();
-            map.fall_controls(receiver, true, &mut controls);
-            controls.sort_unstable();
-            controls.dedup();
-            if !map.clears_lip(receiver, foot.place, lip.height, &controls) {
-                return Err(WaterError::new(
-                    &fall.name,
-                    "receiving water can drown the fall",
-                ));
+            map.validate_clearance(&fall.name, &segment.below, [point; 2])?;
+        }
+        Ok(())
+    }
+
+    fn validate_foot_sweeps(&mut self, a: &Fall, b: &Fall) -> Result<(), WaterError> {
+        for lower in &a.segments {
+            let Some(upper) = b.segments.iter().find(|s| s.id == lower.id) else {
+                continue;
+            };
+            // Records were checked above. Shared segments mix both path
+            // endpoints linearly and switch receiver halfway through.
+            let endpoints = [lower, upper].map(|s| Clearance {
+                foot: s.path.last().expect("checked path").place,
+                lip: s.path[0].height,
+            });
+            let [start, end] = endpoints;
+            if start.foot.map(f64::to_bits) == end.foot.map(f64::to_bits)
+                && lower.below == upper.below
+            {
+                continue;
+            }
+            if lower.below == upper.below {
+                self.validate_clearance(&a.name, &lower.below, endpoints)?;
+            } else {
+                let middle = start.between(end, 0.5);
+                self.validate_clearance(&a.name, &lower.below, [start, middle])?;
+                self.validate_clearance(&a.name, &upper.below, [middle, end])?;
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_clearance(
+        &mut self,
+        fall: &str,
+        below: &Below,
+        [start, end]: [Clearance; 2],
+    ) -> Result<(), WaterError> {
+        let (Below::Body(name) | Below::Reach(name)) = below;
+        let receiver = self
+            .bodies
+            .iter()
+            .position(|b| b.name == *name)
+            .ok_or_else(|| WaterError::new(fall, "fall receiver is missing"))?;
+        let mut controls = Vec::new();
+        self.fall_controls(receiver, true, &mut controls);
+        controls.sort_unstable();
+        controls.dedup();
+        // Bound one bilinear cell at a time. A high interior lattice
+        // sample can be invisible at both ends and at the sweep midpoint.
+        let mut stations = vec![0.0, 1.0];
+        let (origin, spacing, size) = self.bed.lattice();
+        for axis in 0..2 {
+            let travel = end.foot[axis] - start.foot[axis];
+            if travel.abs() > 0.0 {
+                for i in 0..size[axis] {
+                    let at = (origin[axis] + i as f64 * spacing - start.foot[axis]) / travel;
+                    if 0.0 < at && at < 1.0 {
+                        stations.push(at);
+                    }
+                }
+            }
+        }
+        stations.sort_unstable_by(f64::total_cmp);
+        for pair in stations.windows(2) {
+            let span = [start.between(end, pair[0]), start.between(end, pair[1])];
+            if !self.clears_lip(receiver, span, &controls) {
+                return Err(WaterError::new(fall, "receiving water can drown the fall"));
             }
         }
         Ok(())
@@ -79,11 +164,10 @@ impl Map {
     fn clears_lip(
         &mut self,
         receiver: usize,
-        place: [f64; 2],
-        lip: f64,
+        [a, b]: [Clearance; 2],
         controls: &[Control],
     ) -> bool {
-        if self.fall_row_bounds(receiver, place)[1] < lip {
+        if self.fall_row_bounds(receiver, [a.foot, b.foot])[1] < a.lip.min(b.lip) {
             return true;
         }
         let mut widest = None;
@@ -96,8 +180,23 @@ impl Map {
                 width = stage.max - stage.min;
             }
         }
-        if self.row(receiver, place).level >= lip {
+        let middle = a.between(b, 0.5);
+        if [a, middle, b]
+            .into_iter()
+            .any(|point| self.row(receiver, point.foot).level >= point.lip)
+        {
             return false;
+        }
+        let travel = (b.foot[0] - a.foot[0]).hypot(b.foot[1] - a.foot[1]);
+        let spatial = travel.max((b.lip - a.lip).abs());
+        if spatial > 0.0 && spatial >= width {
+            let halves_contract = [a, b].into_iter().all(|point| {
+                point.foot.map(f64::to_bits) != middle.foot.map(f64::to_bits)
+                    || point.lip.to_bits() != middle.lip.to_bits()
+            });
+            return halves_contract
+                && self.clears_lip(receiver, [a, middle], controls)
+                && self.clears_lip(receiver, [middle, b], controls);
         }
         let Some(split) = widest else {
             return true;
@@ -109,16 +208,21 @@ impl Map {
             return false;
         }
         split.stage(self).max = original.value;
-        let lower = self.clears_lip(receiver, place, lip, controls);
+        let lower = self.clears_lip(receiver, [a, b], controls);
         split.stage(self).min = original.value;
         split.stage(self).max = original.max;
-        let upper = lower && self.clears_lip(receiver, place, lip, controls);
+        let upper = lower && self.clears_lip(receiver, [a, b], controls);
         *split.stage(self) = original;
         upper
     }
 
-    fn fall_row_bounds(&self, body: usize, place: [f64; 2]) -> [f64; 2] {
-        let own = self.chart_level_range(body, place);
+    fn fall_row_bounds(&self, body: usize, feet: [[f64; 2]; 2]) -> [f64; 2] {
+        let [a, b] = feet;
+        let own = [a, [a[0], b[1]], [b[0], a[1]], b]
+            .into_iter()
+            .map(|place| self.chart_level_range(body, place))
+            .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
+            .expect("corners of a foot sweep");
         let BodyKind::Chart(chart) = &self.bodies[body].kind else {
             return own;
         };
@@ -126,11 +230,8 @@ impl Map {
         let mut total = [1.0, 1.0];
         let mut exact = [f64::INFINITY, f64::NEG_INFINITY];
         for end in chart.ends.iter().filter(|end| !end.is_brink()) {
-            let other = self.fall_row_bounds(end.body, place);
-            // For a mouth the weight grows as the other body rises relative
-            // to the chart. The spatial join has constant weight at this point.
-            let min = self.join_weight(end, place, own[1], other[0]);
-            let max = self.join_weight(end, place, own[0], other[1]);
+            let other = self.fall_row_bounds(end.body, feet);
+            let [min, max] = self.fall_join_bounds(end, feet, own, other);
             if max >= 1.0 {
                 exact = [exact[0].min(other[0]), exact[1].max(other[1])];
             }
@@ -155,5 +256,22 @@ impl Map {
             total[1] += max / (1.0 - max);
         }
         [row[0].min(exact[0]), row[1].max(exact[1])]
+    }
+
+    fn fall_join_bounds(
+        &self,
+        end: &End,
+        [a, b]: [[f64; 2]; 2],
+        own: [f64; 2],
+        other: [f64; 2],
+    ) -> [f64; 2] {
+        let middle = [a[0].midpoint(b[0]), a[1].midpoint(b[1])];
+        // Distance to the join segment is 1-Lipschitz. The spatial
+        // smoothstep has a maximum slope of 1.5 over its unit interval.
+        let variation = 0.75 * (b[0] - a[0]).hypot(b[1] - a[1]) / end.length;
+        [
+            (self.join_weight(end, middle, own[1], other[0]) - variation).max(0.0),
+            (self.join_weight(end, middle, own[0], other[1]) + variation).min(1.0),
+        ]
     }
 }

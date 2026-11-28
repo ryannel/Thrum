@@ -88,10 +88,9 @@ impl FallSamples {
         falls_at(&self.lowest, &self.upper, &self.gauges, gauge)
     }
 
-    pub(crate) fn records(&self) -> impl Iterator<Item = &Fall> {
-        self.lowest
-            .iter()
-            .chain(self.upper.iter().flat_map(|sample| &sample.falls))
+    pub(crate) fn record_sets(&self) -> impl Iterator<Item = &[Fall]> {
+        std::iter::once(self.lowest.as_slice())
+            .chain(self.upper.iter().map(|sample| sample.falls.as_slice()))
     }
 }
 

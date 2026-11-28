@@ -3,7 +3,7 @@ mod setup;
 
 use thrum_water_model::{
     Below, BodyKind, ChartSamples, Fall, FallSegment, FlowSample, Gauge, Map, PathPoint, River,
-    Stage,
+    RiverFile, Stage, UpperSample,
 };
 
 #[test]
@@ -130,6 +130,64 @@ fn the_receiving_reachs_middle_gauge_sample_can_drown_a_fall() {
         close(map.sample(foot).expect("receiving row").row.level, level);
     }
     verdict(&map, &fall, true);
+}
+
+#[test]
+fn a_moving_foot_can_find_high_water_between_gauge_samples() {
+    for far_foot in [5.0, 9.0] {
+        for (level, drowned) in [(3.52, true), (3.49, false)] {
+            let heights = setup::bed_heights(1, 3.5);
+            let upper = setup::upper_chart(&heights, 3.57);
+            let mut chart = setup::chart(
+                |x, z| (3..=10).contains(&x) && (2..=4).contains(&z),
+                3.48,
+                vec![],
+            );
+            for (i, height) in chart.levels.iter_mut().enumerate() {
+                if i % setup::SIZE[0] == 4 {
+                    *height = level;
+                }
+            }
+            let receiver = setup::body("Plunge pool", BodyKind::Chart(chart), 0.0, 0.0);
+            let map = setup::prepare(heights, vec![upper, receiver]);
+            let start = fall(3.5, 1, false);
+            let mut end = start.clone();
+            let foot = &mut end.segments[0].path[1];
+            foot.place[0] = far_foot;
+            foot.distance = (far_foot - f64::from(setup::LIP)).hypot(4.2);
+            let samples = RiverFile {
+                key: [0; 32],
+                reaches: vec![],
+                gauge_level: 0.0,
+                falls: vec![start],
+                upper: vec![UpperSample {
+                    gauge_level: 1.0,
+                    falls: vec![end],
+                    lip_wetting: vec![],
+                }],
+            }
+            .fall_samples();
+            for gauge in [0.0, 1.0] {
+                map.validate_fall(&samples.at(gauge)[0])
+                    .expect("sampled foot clears");
+            }
+            let high_water_gauge = (4.0 - 3.0) / (far_foot - 3.0);
+            let witness = &samples.at(high_water_gauge)[0];
+            let at = witness.segments[0].path[1].place;
+            close(
+                map.sample(at).expect("water at the moving foot").row.level,
+                level,
+            );
+            verdict(&map, witness, drowned);
+            match map.validate_falls(&samples) {
+                Err(error) if drowned => {
+                    assert_eq!(error.name, "Test overfall");
+                    assert_eq!(error.reason, "receiving water can drown the fall");
+                }
+                result => assert_eq!(result.is_err(), drowned, "{result:?}"),
+            }
+        }
+    }
 }
 
 fn unjoined(basin: bool, rise: f64) -> (Map, usize) {
