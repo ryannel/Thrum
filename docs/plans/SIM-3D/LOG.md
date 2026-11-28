@@ -48,3 +48,9 @@
 - 2026-11-28 Revised [WP1.3’s finite endpoint cases](DESIGN.md#wp1-boundary-cases) after design review.
   The oblique sphere’s short control now ends at (127/128,1,4) and requires a miss. Its surface clearance
   is 1/128 unit, while first entry takes another 0.036013 units along the ray, beyond the 1/64 allowance.
+- 2026-11-28 WP1 proves the revised boundary cases in all nine frames. Ray overruns are measured along
+  the ray in an endpoint-local frame. Triangle vertices retain their rounding residuals, and face
+  projections retain the signed plane displacement for the sweep normal. The Mac measurement kept
+  the 1/64-unit tolerance after all 1,277 rows passed. Mac development and release, Chrome Wasm,
+  and the iPhone simulator matched all 14,593 retained vectors.
+  [Revised proofs](../../../.orchestrate/evidence/SIM-3D/WP1/boundary-revision/README.md).
