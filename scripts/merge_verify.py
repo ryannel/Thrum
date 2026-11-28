@@ -22,6 +22,7 @@ WARM_HEADROOM = 2 * GIB
 MAIN = "refs/remotes/origin/main"
 COMMAND = ("./dev", "check")
 PROFILE_CONTROLS = "/tmp/sim2d/profile-controls/*/target/"
+CARGO_CONFIG = (".cargo/config", ".cargo/config.toml")
 RUSTFMT_CONFIG = (".rustfmt.toml", "rustfmt.toml")
 CLIPPY_CONFIG = (".clippy.toml", "clippy.toml")
 
@@ -134,6 +135,37 @@ def inherited_config(root, names):
     return found
 
 
+def verification_environment(root, env):
+    """Default configured checks to line tables, including caller-local checks."""
+    profiles = {"dev", "test"}
+    cargo_home = root / env.get("CARGO_HOME", str(Path.home() / ".cargo"))
+    try:
+        configs = [cargo_home / "config", cargo_home / "config.toml",
+                   *(root / name for name in CARGO_CONFIG), *inherited_config(root, CARGO_CONFIG)]
+    except OSError:
+        return env
+    for path in configs:
+        try:
+            with path.open("rb") as file:
+                config = tomllib.load(file)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except (OSError, ValueError):
+            return env
+        # Let Cargo resolve includes and report invalid configuration itself.
+        overrides = config.get("profile", {})
+        if "include" in config or not isinstance(overrides, dict):
+            return env
+        for profile in tuple(profiles):
+            settings = overrides.get(profile, {})
+            if not isinstance(settings, dict) or "debug" in settings:
+                profiles.discard(profile)
+    result = env.copy()
+    for profile in sorted(profiles):
+        result.setdefault(f"CARGO_PROFILE_{profile.upper()}_DEBUG", "line-tables-only")
+    return result
+
+
 def check_local_cargo_config(root):
     # Cargo resolves paths in these files relative to the checkout. An
     # otherwise clean tree can still supply a tool from an ignored directory.
@@ -187,7 +219,7 @@ def prepare_checkout(root, checkout, common, commit, lease):
     # Tracked configuration inside the checkout is checked with the other
     # inputs. Both trees must also see the same configuration above them.
     for tool, names in (
-        ("Cargo", (".cargo/config", ".cargo/config.toml")),
+        ("Cargo", CARGO_CONFIG),
         ("rustfmt", RUSTFMT_CONFIG),
         ("Clippy", CLIPPY_CONFIG),
     ):
@@ -260,13 +292,65 @@ def reset(checkout, reason):
         shutil.rmtree(path)
 
 
+def trim(checkout, retained):
+    """Reclaim optional outputs before the common host build, under the lease."""
+    target = checkout / "target"
+    debug = target / "debug"
+    deps = debug / "deps"
+    controls = [path for path in build_directories(checkout) if path != target]
+    # Incremental is off for verification. The merge check has no example runs.
+    # Keep the host/Wasm lints and standalone 2D build products when those
+    # expendable outputs suffice.
+    real_directory(debug)
+    real_directory(deps)
+    groups = [debug / "incremental", debug / "examples", *controls]
+    # Cargo checks that each executable declared by its fingerprint exists.
+    # Preserve link inputs (including dylibs) and remove old executables
+    # together with their debug bundles if the other groups did not suffice.
+    binaries = sorted(
+        (path for path in deps.glob("*") if not path.is_symlink()
+         and not path.suffix and path.is_file() and path.stat().st_mode & 0o111),
+        key=lambda path: (path.stat().st_mtime_ns, path.name),
+    )
+    groups.extend(binaries)
+    groups.extend([target / "wasm32-unknown-unknown", target])
+    for path in groups:
+        if retained <= CAP:
+            break
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+            bundle = path.with_suffix(".dSYM")
+            if bundle.is_symlink():
+                bundle.unlink()
+            elif bundle.is_dir():
+                shutil.rmtree(bundle)
+        elif path.is_dir():
+            shutil.rmtree(path)
+        else:
+            continue
+        retained = retained_bytes(checkout)
+    return retained
+
+
+def enforce_retention(cache, checkout, retained, free):
+    if free < FREE_FLOOR:
+        reset(checkout, f"free-space floor, built={retained} bytes, available={free} bytes")
+        return space(cache, checkout)
+    if retained > CAP:
+        built = retained
+        retained = trim(checkout, retained)
+        free = shutil.disk_usage(cache).free
+        say(f"trimmed built={built} bytes to retained={retained} bytes, available={free} bytes")
+    return retained, free
+
+
 def required_free_space(retained):
     return FREE_FLOOR + max(WARM_HEADROOM, COLD_HEADROOM - retained)
 
 
 def admit_space(cache, checkout):
-    retained, free = space(cache, checkout)
-    if retained > CAP or free < required_free_space(retained):
+    retained, free = enforce_retention(cache, checkout, *space(cache, checkout))
+    if free < required_free_space(retained) and retained:
         reset(checkout, f"admission, retained={retained} bytes, available={free} bytes")
         retained, free = space(cache, checkout)
     if free < required_free_space(retained):
@@ -277,10 +361,7 @@ def admit_space(cache, checkout):
 def finish(cache, checkout, incomplete, lease):
     try:
         clean_checkout(checkout, lease)
-        retained, free = space(cache, checkout)
-        if retained > CAP or free < FREE_FLOOR:
-            reset(checkout, f"retention, built={retained} bytes, available={free} bytes")
-            retained, free = space(cache, checkout)
+        retained, free = enforce_retention(cache, checkout, *space(cache, checkout))
         say(f"retained={retained} bytes, available={free} bytes")
         incomplete.unlink()
     except (Unavailable, OSError, subprocess.CalledProcessError, ValueError) as error:
@@ -322,7 +403,8 @@ def cached_check(root, env):
             f"retained={retained} bytes, available={free} bytes")
         # The check inherits the lease. If the helper is interrupted, the
         # next caller still cannot clean up while the check is running.
-        child = subprocess.Popen(COMMAND, cwd=checkout, env=env, pass_fds=lease_fds)
+        child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(root, env),
+                                 pass_fds=lease_fds)
         try:
             status = child.wait()
         except OSError as error:
@@ -342,7 +424,7 @@ def check():
         return cached_check(root, env)
     except (Unavailable, OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
         say(f"ordinary check in {root} ({error})")
-    os.execve(COMMAND[0], COMMAND, env)
+    os.execve(COMMAND[0], COMMAND, verification_environment(root, env))
 
 
 def main(command=None):

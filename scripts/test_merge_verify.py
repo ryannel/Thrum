@@ -56,10 +56,23 @@ class MergeVerification(unittest.TestCase):
 set -eu
 echo "check cwd=$PWD"
 printf 'check RUSTFLAGS=%s\n' "${RUSTFLAGS-}"
+printf 'check profile debug dev=%s test=%s\n' "${CARGO_PROFILE_DEV_DEBUG-}" "${CARGO_PROFILE_TEST_DEBUG-}"
 test "$1" = check
 mkdir -p target/nextest
 echo artifact > target/artifact
 touch target/nextest/run-report
+if test -n "${FIXTURE_PRODUCTS-}"; then
+  mkdir -p target/debug/deps
+  if test -f target/debug/deps/libcommon.rlib; then
+    echo "reused common artifact from $(cat target/debug/deps/libcommon.rlib)"
+  else
+    cat input > target/debug/deps/libcommon.rlib
+  fi
+  if test "$FIXTURE_PRODUCTS" = full; then
+    mkdir -p target/debug/incremental
+    dd if=/dev/zero of=target/debug/incremental/oversized bs=1024 count=2048 2>/dev/null
+  fi
+fi
 if test -n "${FIXTURE_READY-}"; then
   : > "$FIXTURE_READY"
   while ! test -f "$FIXTURE_RELEASE"; do sleep 0.03; done
@@ -88,6 +101,7 @@ fi
     def run_check(self, *, root=None, **env):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                   " v.FREE_FLOOR = v.COLD_HEADROOM = v.WARM_HEADROOM = 0;"
+                  " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));"
                   " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
         return subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
@@ -110,6 +124,48 @@ fi
         self.assertTrue((self.target / "artifact").is_file())
         self.assertFalse((self.target / "nextest/run-report").exists())
         self.assertFalse((self.root / "target").exists())
+        (self.root / "input").write_text("fail\n")
+        self.assert_check(self.run_check(), 37, "staged, unstaged or untracked caller changes",
+                          f"check cwd={self.root}", "local or committed assertion failed")
+
+    def test_retains_common_build_products(self):
+        cap = 512 * 1024
+        self.assert_check(self.run_check(FIXTURE_CAP=str(cap), FIXTURE_PRODUCTS="full"),
+                          0, "cold", "trimmed built=")
+        self.assertLessEqual(verify.retained_bytes(self.checkout), cap)
+        self.assertFalse((self.target / "debug/incremental/oversized").exists())
+        common = self.target / "debug/deps/libcommon.rlib"
+        self.assertEqual("pass\n", common.read_text())
+
+        (self.root / "input").write_text("next\n")
+        self.git("commit", "--quiet", "-am", "a different candidate")
+        next_commit = self.git("rev-parse", "HEAD")
+        with (self.cache / "lock").open("r+b") as lease:
+            fcntl.flock(lease, fcntl.LOCK_EX)
+            self.assert_check(self.run_check(FIXTURE_CAP="0", FIXTURE_PRODUCTS="small"),
+                              0, "busy", f"check cwd={self.root}")
+            self.assertEqual("pass\n", common.read_text())
+        self.assert_check(self.run_check(FIXTURE_CAP=str(cap), FIXTURE_PRODUCTS="small"), 0,
+                          f"warm candidate={next_commit}", "reused common artifact from pass")
+
+        with (self.cache / "lock").open("r+b") as lease:
+            fcntl.flock(lease, fcntl.LOCK_EX)
+            with patch.object(verify.shutil, "disk_usage") as disk_usage:
+                disk_usage.return_value.free = verify.FREE_FLOOR - 1
+                with self.assertRaisesRegex(verify.Unavailable, "low free space"):
+                    verify.admit_space(self.cache, self.checkout)
+        self.assertFalse(self.target.exists())
+        self.assertEqual("next\n", (self.root / "target/debug/deps/libcommon.rlib").read_text())
+
+    def test_verification_debug_defaults_keep_caller_overrides(self):
+        self.assert_check(self.run_check(), 0, "dev=line-tables-only test=line-tables-only")
+        self.assert_check(self.run_check(RUSTFLAGS="-Cdebuginfo=1", CARGO_PROFILE_TEST_DEBUG="2"),
+                          0, f"check cwd={self.root}", "check RUSTFLAGS=-Cdebuginfo=1",
+                          "dev=line-tables-only test=2")
+        config = Path(self.env["HOME"]) / ".cargo/config.toml"
+        config.parent.mkdir()
+        config.write_text("[profile.dev]\ndebug = true\n")
+        self.assert_check(self.run_check(), 0, "dev= test=line-tables-only")
 
     def test_caller_inputs_take_fallback(self):
         self.assert_check(self.run_check(), 0, "cold")

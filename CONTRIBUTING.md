@@ -125,12 +125,14 @@ one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge
 normal `target/` there. The cache holds an exclusive lease through the check and cleanup, with one candidate
 at a time. Every check reruns its guards and selected tests. Cargo decides which builds are fresh.
 
-Admission reserves space for the build above a 30 GB free-space floor. Maintenance discards the cache's own
-Cargo artifacts after an interrupted run, when retention exceeds 8 GiB, or when free space is under pressure.
-The command logs the candidate, merge base, disk accounting and the reason for a reset or fallback. A busy
-cache, insufficient space, local changes or different checkout inputs send verification to the caller's
-worktree. Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain
-`./dev check` and scheduled main-branch checks use their existing build directories.
+Admission reserves space for the build above a 30 GB free-space floor. When the cache exceeds 8 GiB, cleanup
+first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
+disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
+the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
+inputs send verification to the caller's worktree. Both routes default the dev and test profiles to line-table
+debug information, which preserves source locations and leaves explicit caller debug settings in force.
+Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain `./dev check` and
+scheduled main-branch checks keep their usual build directories and profiles.
 
 **Retained Mac merge verification.** The configured launcher streams the check output to orchestrate and to the
 shared `.orchestrate/evidence/GATE-TIME/merge-verification/` archive. The archive keeps compressed stdout and stderr,
