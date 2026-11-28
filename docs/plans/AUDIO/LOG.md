@@ -92,3 +92,10 @@
   game-handle stereo samples. Both held the clock during suspension and resumed the continuous sources
   in the new epoch. The Mac also passed the full-queue ended-emitter case and the device-free loss and
   recovery guard. [WP3 evidence](../../../.orchestrate/evidence/AUDIO/WP3/README.md)
+- 2026-11-28 WP3 review repair restored stopped state before admitting the next epoch's commands and
+  replaced the scan per retained emitter with fixed-width identity matching. The first Mac pull preserved
+  listener and play order. A two-emitter reassignment kept both loop phases.
+- 2026-11-28 The iPhone simulator held its pull clock through a UIKit foreground event during an
+  interruption and a session reset followed by an interruption begin. The device-free Mac tests now drive
+  the output owner's own open, loss service and reopen. Both Apple tap checks retained the reference
+  digest and all four automated WP3 checks passed. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP3/review-repair.md)

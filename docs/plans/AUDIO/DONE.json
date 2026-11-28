@@ -319,7 +319,7 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP3/check.py mac-output",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-output/1795893238465361000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-output/1795899612119580000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -329,7 +329,7 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP3/check.py mac-lifecycle",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795893240826711000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/mac-lifecycle/1795899613568530000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -340,7 +340,7 @@
           "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795893242673529000/probe.log",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/simulator/1795899614917976000/probe.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -349,8 +349,8 @@
           "statement": "With an unavailable Apple output, opening returns a typed error. The handle remains usable, updates return, and a play gets nothing pulling. Losing a running device closes its epoch once. When a working output opens again, it restores the current emitter and music, and a one-shot pending at device loss expires under its old play number. Guard: device-free tests exercising the adapter's failed-open, device-loss and recovery paths through the audio integration suite.",
           "check": "cargo nextest run --locked --offline -p thrum-audio --test it -E 'test(/^output_open::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/review-repair-output-open.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         },
@@ -359,8 +359,8 @@
           "statement": "The Apple adapters share the ordinary mix and keep the device callback independent of frame progress. A silenced opening exercises the same channel writes as an audible opening.",
           "ask": "Trace the two audio-unit render callbacks through the channel write, tap and return. Do they pull the shared mix, copy the device's filled channels into storage reserved at open and only then zero those channels in silenced mode? Can either callback wait, allocate, free or do I/O, or a frame call wait for it? Does the Mac follow the system's default output and leave its nominal rate alone? Where do loss of the device and closing the unit stop pulls and advance the epoch before a replacement can pull? On iOS, does the ambient audio session route interruption and recovery through the output epoch used by suspend and resume?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP3/review-repair.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP3-review.md"
         }
