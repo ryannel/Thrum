@@ -2568,7 +2568,7 @@
       "id": "P3",
       "sim3d": {
         "implementation": "SIM-3D WP1 implements pair distance, overlap, depth, ray and one- or two-motion sweeps for the planned shape pairs in the rules profile.",
-        "correctness": "Hand-worked cases pass at the origin and eight corners, including edge-on triangle misses and point-target endpoint limits. The measured contact tolerance is 1/64 unit. All 14,857 retained vectors match bit for bit across the exercised builds, with a one-bit mutation detected. Evidence: .orchestrate/evidence/SIM-3D/WP1/profile-ray/README.md.",
+        "correctness": "Hand-worked cases cover shallow sphere and capsule entries, the inclusive oblique ray allowance, tilted segment crossings and edge-on triangle misses. The measured contact tolerance is 1/64 unit. All 15,070 retained vectors match bit for bit across the exercised builds, with a one-bit mutation detected. Evidence: .orchestrate/evidence/SIM-3D/WP1/shallow-entry/README.md.",
         "visual": "The collision pair tests run headless.",
         "device": "Mac development and release, Chrome Wasm release and iPhone 18 Pro simulator release. Simulator evidence covers function.",
         "performance": "The instrumented Mac sweep cases used up to 27 gap samples. Query and move timings are scheduled for SIM-3D WP5."

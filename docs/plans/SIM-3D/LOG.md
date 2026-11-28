@@ -65,3 +65,9 @@
   the supplied motion, updating only the normal components in 36 existing vectors.
   All 14,857 vectors match on Mac development and release, Chrome Wasm, and the iPhone simulator.
   [Review replay and target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/profile-ray/README.md).
+- 2026-11-28 WP1 resolves shallow sphere and capsule-side ray entries, including the
+  inclusive cutoff on oblique rays. Zero-radius capsules and collapsed cuboids use a
+  compensated segment intersection. The Mac review replay passes in development and release.
+  Mac development and release, Chrome Wasm and iPhone simulator function reproduce all
+  15,070 retained answers. The 27 revised answers are clamped sphere normals and optional
+  grazes in nine frames. [Target proofs](../../../.orchestrate/evidence/SIM-3D/WP1/shallow-entry/README.md).
