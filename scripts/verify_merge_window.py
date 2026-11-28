@@ -90,7 +90,7 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
     unkeyed = [row for row in timed if row["command"] == command and row["exit"] == 0
                and not log_time(row) and row["started_s"] < high
                and (not lock or row["started_s"] + row["seconds"] >= lock["got_s"] - 0.1)]
-    if len(matching) == 1:
+    if len(applicable) == 1 and len(matching) == 1:
         run, proof = matching[0], "retained memo spanning verification"
     elif (len(passes) == 1 and not applicable and not unkeyed
           and (push.get("reflog_write_s") or log_time(passes[0]) < push["pushed_s"])):

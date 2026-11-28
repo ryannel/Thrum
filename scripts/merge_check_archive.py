@@ -386,6 +386,7 @@ def collect_pushes(common, archive, earliest_s):
     path = archive / "pushes.json"
     captured = [row for row in read_json(path, []) if row["pushed_s"] >= earliest_s]
     seen = {(row["previous"], row["commit"], row["pushed_s"]) for row in captured}
+    added_keys = set()
     for row in read_pushes(common):
         identity = (row["previous"], row["commit"], row["pushed_s"])
         if identity in seen or row["pushed_s"] < earliest_s:
@@ -398,8 +399,9 @@ def collect_pushes(common, archive, earliest_s):
                    subjects=git(common, "log", "--reverse", "--format=%H %s", f"{old}..{new}").splitlines())
         captured.append(row)
         seen.add(identity)
+        added_keys.add(row["checkout_key"][:24])
     write_json(path, captured)
-    return {row["checkout_key"][:24] for row in captured}
+    return added_keys
 
 
 def observe_memos(checks, archive, keys, observed_s, *, flush=False):
@@ -471,7 +473,7 @@ class Collector:
         self.pending = {}
         self.tails = {name: LedgerTail(self.state / f"{name}.jsonl")
                       for name in ("check-runs", "merges", "locks")}
-        self.memo_keys = {log_key(read_json(path)["row"]) for path in archive.glob("*/ledger.json")}
+        self.memo_watch = {}
         self.timed = read_json(archive / "timed.json", [])
         self.next_prune = 0
 
@@ -515,19 +517,28 @@ class Collector:
                 stamp = log_time(row)
                 if stamp is not None and stamp >= now - 120:
                     self.pending[row["stdout"]] = row
-                    self.memo_keys.add(log_key(row))
+                    self.memo_watch[log_key(row)] = now + 120
             self.timed = [row for row in self.timed if row["started_s"] >= earliest_s - 3600]
             write_json(self.archive / "timed.json", self.timed)
         for name, row in list(self.pending.items()):
-            if bind(self.archive, row) or log_time(row) < now - 120:
+            if log_time(row) < now - 120:
+                del self.pending[name]
+                continue
+            try:
+                if bind(self.archive, row):
+                    del self.pending[name]
+            except (OSError, ValueError) as error:
+                report(error)
                 del self.pending[name]
         # Observe memo-only pushes even when no command has run for their key.
         # A later memo can never extend a previous version's observation.
         reflog = self.common / "logs" / MAIN
         new_push = self.changed_since_poll(reflog)
         if new_push:
-            self.memo_keys.update(collect_pushes(self.common, self.archive, earliest_s))
-        observe_memos(self.state / "checks", self.archive, self.memo_keys, now, flush=new_push)
+            for key in collect_pushes(self.common, self.archive, earliest_s):
+                self.memo_watch[key] = now + 120
+        self.memo_watch = {key: until for key, until in self.memo_watch.items() if until >= now}
+        observe_memos(self.state / "checks", self.archive, self.memo_watch.keys(), now, flush=new_push)
         self.collect_ledger("merges", "done_s", earliest_s)
         self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
         if now >= self.next_prune:
