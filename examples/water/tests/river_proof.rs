@@ -1,3 +1,4 @@
+#[cfg(target_os = "macos")]
 mod map;
 #[cfg(target_os = "macos")]
 pub(crate) mod mixed_hollows;
