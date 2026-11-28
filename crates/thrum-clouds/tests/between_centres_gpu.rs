@@ -1,7 +1,9 @@
 //! Submit the weather products and integrate the shader's far column form.
 use std::time::Duration;
-use thrum_cloud_model::{Field, Parameters, Profile, State, Type};
-use thrum_clouds::{WeatherMap, WeatherProfile, WeatherVolumeProfile};
+use thrum_cloud_model::{Density, Field, Parameters, Profile, State, Type};
+use thrum_clouds::{
+    ShadeConfig, SunLevel, SunProfile, WeatherMap, WeatherProfile, WeatherVolumeProfile,
+};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 use thrum_test_support::readback::Readback;
 
@@ -367,15 +369,7 @@ fn heaped_column_preserves_the_overhang_inside_and_the_optical_depth_past_the_vo
     state
         .step(1, cell.birth + 0.5 * cell.life)
         .expect("mature heaped cell");
-    let sample = |p| {
-        field.density(
-            p,
-            &state,
-            thrum_cloud_model::Density::Uneroded,
-            |_| None,
-            0.0,
-        )
-    };
+    let sample = |p| field.density(p, &state, Density::Uneroded, |_| None, 0.0);
     let mut witness = None;
     for row in 60..128 {
         for col in 70..135 {
@@ -478,7 +472,6 @@ fn heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear() {
     ) else {
         return;
     };
-    use thrum_clouds::{ShadeConfig, SunLevel, SunProfile};
     let model = Profile {
         pitch: 1300.0,
         period: 1600.0,
@@ -591,7 +584,7 @@ fn heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear() {
 #[expect(clippy::cast_possible_truncation, reason = "small fixture positions")]
 async fn submitted_depths(
     gpu: &thrum_test_support::Opened,
-    config: &thrum_clouds::ShadeConfig,
+    config: &ShadeConfig,
     state: &std::sync::Arc<State>,
     point: [f64; 2],
 ) -> (f64, f64) {
@@ -781,18 +774,18 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
         .expect("mature cloud");
     let camera = [1075.0, 1075.0];
     fill_map(&device, &queue, &mut map, &state, camera, 1);
-    advance_map(&device, &queue, &mut map, &mut state, camera, 17);
+    advance_map(&device, &queue, &mut map, &mut state, camera, 21);
     state
         .set_target(Parameters {
             kind: 0.0,
             ..state.parameters()
         })
         .expect("layered preset");
-    advance_map(&device, &queue, &mut map, &mut state, camera, 27);
+    advance_map(&device, &queue, &mut map, &mut state, camera, 31);
     let (_, parts) = map.volume().keys().expect("two keys of each part");
-    let keeper = 0;
+    let keeper = 1;
     let part = parts[keeper];
-    assert_eq!(part.stamps.map(|stamp| stamp.tick), [17, 25]);
+    assert_eq!(part.stamps.map(|stamp| stamp.tick), [21, 29]);
     assert!((0.25..=0.5).contains(&part.weight));
     let weight = f64::from(part.weight);
     let older = part.stamps[0];
@@ -829,7 +822,12 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
     let wrong = extinction * ((1.0 - weight) * old).powf(0.6);
     let tolerance = 0.00025;
     let lower = [crown[0], 722.0, crown[2]];
-    let map_stamp = map.row_stamps()[0][((lower[2] - map.origins()[0][1]) / 25.0).floor() as usize];
+    let map_row = (0..map.profile().size)
+        .position(|row| {
+            (lower[2] - (map.origins()[0][1] + (f64::from(row) + 0.5) * 25.0)).abs() < 1e-9
+        })
+        .expect("deck point lies at a map texel centre");
+    let map_stamp = map.row_stamps()[0][map_row];
     let expected_deck = field.procedural_parts(
         [lower[0], lower[2]],
         map_stamp.time,
@@ -879,9 +877,9 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
         })
         .sum();
     assert!(tau <= sum + 0.12, "{tau} exceeds {sum} + 0.12");
-    advance_map(&device, &queue, &mut map, &mut state, camera, 33);
+    advance_map(&device, &queue, &mut map, &mut state, camera, 37);
     let (_, keys) = map.volume().keys().expect("advanced keys");
-    assert_eq!(keys[keeper].stamps.map(|stamp| stamp.tick), [25, 33]);
+    assert_eq!(keys[keeper].stamps.map(|stamp| stamp.tick), [29, 37]);
     assert_eq!(draw(&site, &queue, &map, camera, [at(crown)]), [0.0]);
 }
 
@@ -896,5 +894,121 @@ fn advance_map(
     for tick in state.tick() + 1..=through {
         state.step(tick, 1.0 / 60.0).expect("next weather tick");
         fill_map(device, queue, map, state, camera, 1);
+    }
+}
+
+#[test]
+fn heaped_column_keeps_the_gap_between_a_shallow_deck_and_a_puff() {
+    let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
+        "a settled deck beneath a puff",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let site = DeviceSite::untracked(device.clone());
+    let model = Profile {
+        pitch: 1300.0,
+        period: 1600.0,
+        detail_mean: 0.5,
+        erosion: 0.0,
+        puff_fade: 100.0,
+        puff_erosion: 0.0,
+    };
+    let heaped = Type {
+        base: 700.0,
+        depth: [260.0, 950.0],
+        liquid_water: 0.0003,
+        droplet_radius: 9e-6,
+        deck: 0.0,
+        profile: [0.2, 0.3],
+    };
+    let types = vec![
+        Type {
+            deck: 0.08,
+            depth: [90.0, 140.0],
+            ..heaped
+        },
+        heaped,
+    ];
+    let field = Field::new(7, model, types.clone()).expect("model");
+    let mut map = WeatherMap::new_with_volume(
+        &site,
+        7,
+        model,
+        types,
+        WeatherProfile {
+            size: 32,
+            texels: vec![10.0, 60.0, 400.0, 1600.0],
+            maximum_age: 0.5,
+        },
+        WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![10.0, 20.0],
+            parts: [2, 1],
+            key_interval: 2,
+        },
+    )
+    .expect("weather map and weather volume");
+    let mut state = State::new(
+        Parameters {
+            coverage: 1.0,
+            kind: 0.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        1.0,
+        0,
+    )
+    .expect("mixed weather state");
+    let cell = field.cell(0, 0, 0);
+    state
+        .step(1, cell.birth + 0.5 * cell.life)
+        .expect("mature weather");
+    let evaluate = |point| field.density(point, &state, Density::Uneroded, |_| None, 0.0);
+    let mut witness = None;
+    'clouds: for row in 65..120 {
+        for col in 85..130 {
+            let x = (f64::from(col) + 0.5) * 10.0;
+            let z = (f64::from(row) + 0.5) * 10.0;
+            let lower = [x, 705.0, z];
+            let parts = field.procedural_parts([x, z], state.time(), state.parameters(), 1.0);
+            if evaluate(lower) <= 0.001
+                || field.heaped_profile(lower, state.time(), state.parameters(), 1.0) != 0.0
+            {
+                continue;
+            }
+            let mut gap = None;
+            for y in 2..50 {
+                let p = [x, 705.0 + 10.0 * f64::from(y), z];
+                let q = evaluate(p);
+                if q == 0.0 && p[1] > parts.column.base + parts.deck_thickness + 10.0 {
+                    gap = Some(p);
+                } else if q > 0.001
+                    && let Some(gap) = gap
+                {
+                    witness = Some(([x, z], [lower, gap, p]));
+                    break 'clouds;
+                }
+            }
+        }
+    }
+    let (camera, positions) =
+        witness.expect("a shallow deck, clear gap and heaped crown in one column");
+    fill_map(&device, &queue, &mut map, &state, camera, 1);
+    let probes = positions.map(|origin| Probe {
+        origin,
+        step: 1.0,
+        count: 1,
+    });
+    let expected = positions.map(evaluate);
+    let drawn = draw(&site, &queue, &map, camera, probes);
+    assert_eq!(drawn[1], 0.0, "the deck must stop at its own top");
+    for i in [0, 2] {
+        assert!(
+            (drawn[i] - expected[i]).abs() <= 0.0003,
+            "{drawn:?} vs {expected:?}"
+        );
     }
 }

@@ -1,16 +1,16 @@
 {
-  "commit": "6653038eb730377c452864a32f4d3fd659ed6023",
+  "commit": "bbdaa43586009a37f6b9f22d9c7715caaae9b4b6",
   "dirty": false,
   "load": {
     "before": [
-      7.3271484375,
-      10.0009765625,
-      10.50830078125
+      40.42333984375,
+      33.01806640625,
+      23.34130859375
     ],
     "after": [
-      6.8154296875,
-      9.802734375,
-      10.431640625
+      17.99951171875,
+      34.0146484375,
+      27.35546875
     ]
   },
   "machine": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
@@ -19,86 +19,273 @@
     {
       "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
       "capture": false,
+      "day_clouds": null,
+      "day_samples": null,
       "extent": [
         2560,
         1440
       ],
+      "first_submission": {
+        "pass_gpu_ns": {
+          "atmosphere DFG integration": 182833.0,
+          "atmosphere aerial perspective": 119541.0,
+          "atmosphere diffuse irradiance": 254041.0,
+          "atmosphere ground irradiance": 214250.0,
+          "atmosphere multiple scattering": 1364125.0,
+          "atmosphere reflection mip 0": 22417.0,
+          "atmosphere reflection mip 1": 151417.0,
+          "atmosphere reflection mip 2": 193208.0,
+          "atmosphere reflection mip 3": 95500.0,
+          "atmosphere reflection mip 4": 91333.0,
+          "atmosphere reflection mip 5": 85167.0,
+          "atmosphere reflection mip 6": 80167.0,
+          "atmosphere sky view": 131333.0,
+          "atmosphere transmittance": 24417.0,
+          "camera visibility": 28083.0,
+          "contribution compute": 11542.0,
+          "synthetic Sun air shadow heights": 214625.0,
+          "synthetic Sun cascade 0 outline 1": 64250.0,
+          "synthetic Sun cascade 0 outline 2": 65458.0,
+          "synthetic Sun cascade 0 outline 3": 64208.0,
+          "synthetic Sun cascade 1 outline 1": 60292.0,
+          "synthetic Sun cascade 1 outline 2": 65875.0,
+          "synthetic Sun cascade 1 outline 3": 67500.0,
+          "synthetic Sun cascade 2": 70542.0,
+          "synthetic Sun cascade 2 outline 1": 64000.0,
+          "synthetic Sun cascade 2 outline 2": 70584.0,
+          "synthetic Sun cascade 2 outline 3": 65209.0,
+          "synthetic Sun cascade 3": 69542.0,
+          "synthetic Sun cascade 4": 70208.0,
+          "synthetic Sun cascade 5": 69500.0,
+          "synthetic Sun cascade 6": 66458.0,
+          "synthetic Sun cascade 7": 68542.0,
+          "synthetic Sun cascade 8": 70000.0,
+          "synthetic Sun cascade 9": 69083.0,
+          "synthetic Sun horizon heights": 89166.0,
+          "synthetic Sun shadow far": 69375.0,
+          "synthetic Sun shadow near": 65833.0,
+          "synthetic cluster build": 5875.0,
+          "synthetic exposure resolve": 6083.0,
+          "synthetic forward opaque": 5019792.0,
+          "synthetic tone encode": 5057792.0,
+          "synthetic transform history": 11750.0,
+          "temporal exposure texture": 2536667.0
+        },
+        "whole_frame_gpu_ns": 17267583.0
+      },
       "frames": 80,
       "maximum_sun_refill_ns": 0.0,
+      "maximum_weather_volume_fill_ns": 0.0,
+      "minimum_volume_instances": null,
       "pass_gpu_ns": {
-        "atmosphere aerial perspective": 91500.5,
-        "atmosphere diffuse irradiance": 247326.075,
-        "atmosphere reflection mip 0": 44525.0,
-        "atmosphere reflection mip 1": 151960.5125,
-        "atmosphere reflection mip 2": 192117.1625,
-        "atmosphere reflection mip 3": 96685.9875,
-        "atmosphere reflection mip 4": 91545.35,
-        "atmosphere reflection mip 5": 87321.3875,
-        "atmosphere reflection mip 6": 81158.8,
-        "atmosphere sky view": 65657.8375,
-        "camera visibility": 19128.0875,
-        "contribution compute": 11189.125,
-        "synthetic Sun air shadow heights": 219748.925,
-        "synthetic Sun horizon heights": 57985.3625,
-        "synthetic Sun shadow far": 48293.225,
-        "synthetic Sun shadow near": 48560.975,
-        "synthetic cluster build": 44117.6875,
-        "synthetic exposure resolve": 4702.525,
-        "synthetic forward opaque": 2064501.55,
-        "synthetic tone encode": 2130501.525,
-        "synthetic transform history": 25056.6625,
-        "temporal exposure texture": 548391.7
+        "atmosphere aerial perspective": 124861.9125,
+        "atmosphere diffuse irradiance": 265775.55,
+        "atmosphere reflection mip 0": 23674.875,
+        "atmosphere reflection mip 1": 179648.95,
+        "atmosphere reflection mip 2": 202152.6625,
+        "atmosphere reflection mip 3": 99994.825,
+        "atmosphere reflection mip 4": 95692.725,
+        "atmosphere reflection mip 5": 98303.6375,
+        "atmosphere reflection mip 6": 88148.9625,
+        "atmosphere sky view": 106700.0125,
+        "camera visibility": 41064.675,
+        "contribution compute": 13551.6,
+        "synthetic Sun air shadow heights": 224257.25,
+        "synthetic Sun cascade 0 outline 1": 78505.1375,
+        "synthetic Sun cascade 0 outline 2": 110153.6625,
+        "synthetic Sun cascade 0 outline 3": 95515.6375,
+        "synthetic Sun cascade 1 outline 1": 104174.0,
+        "synthetic Sun cascade 1 outline 2": 107109.8875,
+        "synthetic Sun cascade 1 outline 3": 115405.2,
+        "synthetic Sun cascade 2": 80482.2375,
+        "synthetic Sun cascade 2 outline 1": 110109.875,
+        "synthetic Sun cascade 2 outline 2": 103147.9,
+        "synthetic Sun cascade 2 outline 3": 106946.8625,
+        "synthetic Sun cascade 3": 73514.5625,
+        "synthetic Sun cascade 4": 79450.925,
+        "synthetic Sun cascade 5": 95515.1625,
+        "synthetic Sun cascade 6": 86602.15,
+        "synthetic Sun cascade 7": 119712.0125,
+        "synthetic Sun cascade 8": 85302.1125,
+        "synthetic Sun cascade 9": 77090.05,
+        "synthetic Sun horizon heights": 97941.7,
+        "synthetic Sun shadow far": 84721.3875,
+        "synthetic Sun shadow near": 74457.7875,
+        "synthetic cluster build": 13736.9625,
+        "synthetic exposure resolve": 8684.875,
+        "synthetic forward opaque": 4114557.8375,
+        "synthetic tone encode": 3434104.6625,
+        "synthetic transform history": 23896.7875,
+        "temporal exposure texture": 449046.3625
       },
+      "quality": [
+        {
+          "name": "atmosphere.aerial cadence",
+          "value": 1
+        },
+        {
+          "name": "atmosphere.chart cadence",
+          "value": 1
+        }
+      ],
+      "ray_statistics": null,
       "resources": [],
-      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 40, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 43, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 52, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 40, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 43, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 52, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 40, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 43, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 52, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 40, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 43, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 52, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 40, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 43, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 52, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 40, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 43, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 52, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 40, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 43, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 52, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 24, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 31, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 40, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 41, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 42, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 43, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 51, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 52, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost",
+      "setup_pass_peaks_ns": {},
+      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 59, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 71, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 59, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 71, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 59, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 62, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 71, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 59, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 62, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 71, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 59, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 71, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 59, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 71, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 59, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 62, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 71, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 26, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 50, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 59, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 60, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 61, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 62, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 70, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 71, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost",
       "view": [
         0.0,
         244.92266845703125,
         16.0
       ],
-      "whole_frame_gpu_ns": 6371975.9625,
+      "view_angles": null,
+      "view_volume_grid": null,
+      "whole_frame_gpu_ns": 11493713.375,
       "selection": "off",
       "weather_speed": 1
     },
     {
       "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
       "capture": false,
+      "day_clouds": null,
+      "day_samples": null,
       "extent": [
         2560,
         1440
       ],
-      "frames": 80,
-      "maximum_sun_refill_ns": 2737834.0,
-      "pass_gpu_ns": {
-        "atmosphere aerial perspective": 290179.1375,
-        "atmosphere diffuse irradiance": 251592.7,
-        "atmosphere reflection mip 0": 69142.6375,
-        "atmosphere reflection mip 1": 151853.1625,
-        "atmosphere reflection mip 2": 291907.275,
-        "atmosphere reflection mip 3": 124494.8125,
-        "atmosphere reflection mip 4": 165004.125,
-        "atmosphere reflection mip 5": 128932.8125,
-        "atmosphere reflection mip 6": 86710.9625,
-        "atmosphere sky view": 65722.9,
-        "camera visibility": 214842.2,
-        "contribution compute": 11091.1,
-        "effect 0: effect 1: cloud weather map": 43422.3875,
-        "effect 1: effect 1: cloud Sun path near": 561909.2875,
-        "effect 2: effect 1: cloud Sun path middle": 514816.075,
-        "effect 3: effect 1: cloud Sun path far": 310960.9,
-        "effect 4: effect 1: cloud ground field": 44195.4125,
-        "effect 5: effect 1: cloud far transmittance": 92090.5375,
-        "synthetic Sun air shadow heights": 458085.9125,
-        "synthetic Sun horizon heights": 59607.6875,
-        "synthetic Sun shadow far": 53754.2,
-        "synthetic Sun shadow near": 72912.975,
-        "synthetic cluster build": 4835.975,
-        "synthetic exposure resolve": 3860.3875,
-        "synthetic forward opaque": 2130391.1375,
-        "synthetic tone encode": 1960393.2375,
-        "synthetic transform history": 110385.4375,
-        "temporal exposure texture": 1943975.0625
+      "first_submission": {
+        "pass_gpu_ns": {
+          "atmosphere DFG integration": 1249125.0,
+          "atmosphere aerial perspective": 114208.0,
+          "atmosphere diffuse irradiance": 249625.0,
+          "atmosphere ground irradiance": 196500.0,
+          "atmosphere multiple scattering": 1396958.0,
+          "atmosphere reflection mip 0": 23125.0,
+          "atmosphere reflection mip 1": 198875.0,
+          "atmosphere reflection mip 2": 190791.0,
+          "atmosphere reflection mip 3": 94375.0,
+          "atmosphere reflection mip 4": 91541.0,
+          "atmosphere reflection mip 5": 85000.0,
+          "atmosphere reflection mip 6": 79958.0,
+          "atmosphere sky view": 115125.0,
+          "atmosphere transmittance": 22875.0,
+          "camera visibility": 24917.0,
+          "contribution compute": 11250.0,
+          "effect 0: effect 1: cloud weather map": 187833.0,
+          "effect 1: effect 1: cloud weather volume": 3154458.0,
+          "effect 2: effect 1: cloud Sun path near": 10045916.0,
+          "effect 3: effect 1: cloud Sun path middle": 15260958.0,
+          "effect 4: effect 1: cloud Sun path far": 7955042.0,
+          "effect 5: effect 1: cloud ground field": 50625.0,
+          "effect 6: effect 1: cloud far transmittance": 102500.0,
+          "synthetic Sun air shadow heights": 184250.0,
+          "synthetic Sun cascade 0 outline 1": 70875.0,
+          "synthetic Sun cascade 0 outline 2": 65917.0,
+          "synthetic Sun cascade 0 outline 3": 60333.0,
+          "synthetic Sun cascade 1 outline 1": 67500.0,
+          "synthetic Sun cascade 1 outline 2": 66000.0,
+          "synthetic Sun cascade 1 outline 3": 64084.0,
+          "synthetic Sun cascade 2": 64625.0,
+          "synthetic Sun cascade 2 outline 1": 69583.0,
+          "synthetic Sun cascade 2 outline 2": 66709.0,
+          "synthetic Sun cascade 2 outline 3": 69083.0,
+          "synthetic Sun cascade 3": 74833.0,
+          "synthetic Sun cascade 4": 63958.0,
+          "synthetic Sun cascade 5": 69583.0,
+          "synthetic Sun cascade 6": 63541.0,
+          "synthetic Sun cascade 7": 70167.0,
+          "synthetic Sun cascade 8": 69583.0,
+          "synthetic Sun cascade 9": 70917.0,
+          "synthetic Sun horizon heights": 75167.0,
+          "synthetic Sun shadow far": 69375.0,
+          "synthetic Sun shadow near": 69916.0,
+          "synthetic cluster build": 5584.0,
+          "synthetic exposure resolve": 5416.0,
+          "synthetic forward opaque": 4092667.0,
+          "synthetic tone encode": 3251042.0,
+          "synthetic transform history": 9875.0,
+          "temporal exposure texture": 29375.0
+        },
+        "whole_frame_gpu_ns": 49841538.0
       },
+      "frames": 80,
+      "maximum_sun_refill_ns": 48054292.0,
+      "maximum_weather_volume_fill_ns": 3154458.0,
+      "minimum_volume_instances": null,
+      "pass_gpu_ns": {
+        "atmosphere aerial perspective": 136900.025,
+        "atmosphere diffuse irradiance": 260218.6625,
+        "atmosphere reflection mip 0": 62289.075,
+        "atmosphere reflection mip 1": 184397.35,
+        "atmosphere reflection mip 2": 217082.7875,
+        "atmosphere reflection mip 3": 106143.3125,
+        "atmosphere reflection mip 4": 100942.7625,
+        "atmosphere reflection mip 5": 93388.6125,
+        "atmosphere reflection mip 6": 102789.075,
+        "atmosphere sky view": 112644.2625,
+        "camera visibility": 84336.4375,
+        "contribution compute": 28809.425,
+        "effect 0: effect 1: cloud weather map": 93620.75949367089,
+        "effect 1: effect 1: cloud weather volume": 159869.77215189874,
+        "effect 2: effect 1: cloud Sun path near": 5460488.974683545,
+        "effect 3: effect 1: cloud Sun path middle": 7088942.012658228,
+        "effect 4: effect 1: cloud Sun path far": 5375344.455696203,
+        "effect 5: effect 1: cloud ground field": 117009.0,
+        "effect 6: effect 1: cloud far transmittance": 130767.93670886075,
+        "synthetic Sun air shadow heights": 413792.675,
+        "synthetic Sun cascade 0 outline 1": 310440.1,
+        "synthetic Sun cascade 0 outline 2": 351785.925,
+        "synthetic Sun cascade 0 outline 3": 350719.1625,
+        "synthetic Sun cascade 1 outline 1": 492800.5375,
+        "synthetic Sun cascade 1 outline 2": 431598.375,
+        "synthetic Sun cascade 1 outline 3": 220981.2875,
+        "synthetic Sun cascade 2": 592802.6375,
+        "synthetic Sun cascade 2 outline 1": 260655.725,
+        "synthetic Sun cascade 2 outline 2": 274204.65,
+        "synthetic Sun cascade 2 outline 3": 261258.925,
+        "synthetic Sun cascade 3": 497203.5625,
+        "synthetic Sun cascade 4": 305336.3875,
+        "synthetic Sun cascade 5": 460577.1375,
+        "synthetic Sun cascade 6": 328523.95,
+        "synthetic Sun cascade 7": 408553.65,
+        "synthetic Sun cascade 8": 229772.3625,
+        "synthetic Sun cascade 9": 242607.875,
+        "synthetic Sun horizon heights": 244584.3875,
+        "synthetic Sun shadow far": 486801.5875,
+        "synthetic Sun shadow near": 952303.1,
+        "synthetic cluster build": 38002.6125,
+        "synthetic exposure resolve": 15476.125,
+        "synthetic forward opaque": 4514055.15,
+        "synthetic tone encode": 3665506.7375,
+        "synthetic transform history": 96453.6,
+        "temporal exposure texture": 774025.525
+      },
+      "quality": [
+        {
+          "name": "1/cloud weather map cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud near Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud middle Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud far Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "atmosphere.aerial cadence",
+          "value": 1
+        },
+        {
+          "name": "atmosphere.chart cadence",
+          "value": 1
+        }
+      ],
+      "ray_statistics": null,
       "resources": [
         [
           "cloud texture 0 Rgba32Float",
@@ -106,7 +293,7 @@
         ],
         [
           "cloud texture 1 Rgba32Float",
-          4194304
+          12582912
         ],
         [
           "cloud texture 2 Rgba32Uint",
@@ -114,122 +301,261 @@
         ],
         [
           "cloud texture 3 Rgba16Float",
-          6291456
+          12582912
         ],
         [
           "cloud texture 4 Rgba16Float",
-          4194304
+          16777216
         ],
         [
           "cloud texture 5 Rgba16Float",
-          2097152
+          16777216
         ],
         [
           "cloud texture 6 Rgba16Float",
           8388608
         ],
         [
+          "cloud weather volume",
+          63458496
+        ],
+        [
+          "cloud weather volume fill inputs",
+          67122304
+        ],
+        [
+          "cloud weather volume view",
+          624
+        ],
+        [
+          "cloud shape noise",
+          9586980
+        ],
+        [
           "cloud buffer 0",
-          112
+          48
         ],
         [
           "cloud buffer 1",
-          112
+          48
         ],
         [
           "cloud buffer 2",
-          112
+          48
         ],
         [
           "cloud buffer 3",
-          112
+          48
         ],
         [
           "cloud buffer 4",
-          160
+          192
         ],
         [
           "cloud buffer 5",
-          160
+          192
         ],
         [
           "cloud buffer 6",
-          160
+          192
         ],
         [
           "cloud buffer 7",
-          160
+          192
         ],
         [
           "cloud buffer 8",
-          4096
+          2048
         ],
         [
           "cloud buffer 9",
-          4096
+          2048
         ],
         [
           "cloud buffer 10",
-          4096
+          2048
         ],
         [
           "cloud buffer 11",
-          4096
+          2048
         ],
         [
           "cloud buffer 12",
           96
+        ],
+        [
+          "cloud buffer 13",
+          4194304
+        ],
+        [
+          "cloud buffer 14",
+          4194304
+        ],
+        [
+          "cloud buffer 15",
+          4194304
+        ],
+        [
+          "cloud buffer 16",
+          4194304
         ]
       ],
-      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost",
+      "setup_pass_peaks_ns": {},
+      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost",
       "view": [
         0.0,
         244.92266845703125,
         16.0
       ],
-      "whole_frame_gpu_ns": 10217070.4375,
+      "view_angles": null,
+      "view_volume_grid": null,
+      "whole_frame_gpu_ns": 36906482.9125,
       "selection": "shade",
       "weather_speed": 1
     },
     {
       "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
       "capture": false,
+      "day_clouds": null,
+      "day_samples": null,
       "extent": [
         2560,
         1440
       ],
-      "frames": 80,
-      "maximum_sun_refill_ns": 2147624.0,
-      "pass_gpu_ns": {
-        "atmosphere aerial perspective": 248141.6625,
-        "atmosphere diffuse irradiance": 248851.0625,
-        "atmosphere reflection mip 0": 327310.975,
-        "atmosphere reflection mip 1": 179283.3375,
-        "atmosphere reflection mip 2": 269434.45,
-        "atmosphere reflection mip 3": 113535.4125,
-        "atmosphere reflection mip 4": 114245.9125,
-        "atmosphere reflection mip 5": 175336.975,
-        "atmosphere reflection mip 6": 92874.55,
-        "atmosphere sky view": 65886.45,
-        "camera visibility": 285291.6625,
-        "contribution compute": 11644.3375,
-        "effect 0: effect 1: cloud weather map": 109523.4625,
-        "effect 1: effect 1: cloud Sun path near": 794474.5,
-        "effect 2: effect 1: cloud Sun path middle": 657751.4875,
-        "effect 3: effect 1: cloud Sun path far": 308489.575,
-        "effect 4: effect 1: cloud ground field": 44285.4,
-        "effect 5: effect 1: cloud far transmittance": 93576.5,
-        "synthetic Sun air shadow heights": 523819.2375,
-        "synthetic Sun horizon heights": 87478.1375,
-        "synthetic Sun shadow far": 200390.1375,
-        "synthetic Sun shadow near": 117710.9375,
-        "synthetic cluster build": 6627.5875,
-        "synthetic exposure resolve": 3895.2875,
-        "synthetic forward opaque": 2175907.75,
-        "synthetic tone encode": 2033370.775,
-        "synthetic transform history": 550082.3125,
-        "temporal exposure texture": 1994426.6375
+      "first_submission": {
+        "pass_gpu_ns": {
+          "atmosphere DFG integration": 193750.0,
+          "atmosphere aerial perspective": 114291.0,
+          "atmosphere diffuse irradiance": 259042.0,
+          "atmosphere ground irradiance": 136542.0,
+          "atmosphere multiple scattering": 943542.0,
+          "atmosphere reflection mip 0": 19000.0,
+          "atmosphere reflection mip 1": 117625.0,
+          "atmosphere reflection mip 2": 203625.0,
+          "atmosphere reflection mip 3": 101083.0,
+          "atmosphere reflection mip 4": 97667.0,
+          "atmosphere reflection mip 5": 86750.0,
+          "atmosphere reflection mip 6": 93458.0,
+          "atmosphere sky view": 71000.0,
+          "atmosphere transmittance": 27042.0,
+          "camera visibility": 266958.0,
+          "contribution compute": 13958.0,
+          "effect 0: effect 1: cloud weather map": 200000.0,
+          "effect 1: effect 1: cloud weather volume": 2871541.0,
+          "effect 2: effect 1: cloud Sun path near": 5240916.0,
+          "effect 3: effect 1: cloud Sun path middle": 8884666.0,
+          "effect 4: effect 1: cloud Sun path far": 9469542.0,
+          "effect 5: effect 1: cloud ground field": 458416.0,
+          "effect 6: effect 1: cloud far transmittance": 229458.0,
+          "synthetic Sun air shadow heights": 1043167.0,
+          "synthetic Sun cascade 0 outline 1": 585166.0,
+          "synthetic Sun cascade 0 outline 2": 2945209.0,
+          "synthetic Sun cascade 0 outline 3": 404042.0,
+          "synthetic Sun cascade 1 outline 1": 857167.0,
+          "synthetic Sun cascade 1 outline 2": 832083.0,
+          "synthetic Sun cascade 1 outline 3": 835833.0,
+          "synthetic Sun cascade 2": 1658583.0,
+          "synthetic Sun cascade 2 outline 1": 790542.0,
+          "synthetic Sun cascade 2 outline 2": 751125.0,
+          "synthetic Sun cascade 2 outline 3": 250458.0,
+          "synthetic Sun cascade 3": 158792.0,
+          "synthetic Sun cascade 4": 117250.0,
+          "synthetic Sun cascade 5": 79834.0,
+          "synthetic Sun cascade 6": 70708.0,
+          "synthetic Sun cascade 7": 64333.0,
+          "synthetic Sun cascade 8": 2121667.0,
+          "synthetic Sun cascade 9": 897667.0,
+          "synthetic Sun horizon heights": 198417.0,
+          "synthetic Sun shadow far": 139084.0,
+          "synthetic Sun shadow near": 69916.0,
+          "synthetic cluster build": 648833.0,
+          "synthetic exposure resolve": 4917.0,
+          "synthetic forward opaque": 6859875.0,
+          "synthetic tone encode": 5693416.0,
+          "synthetic transform history": 94750.0,
+          "temporal exposure texture": 5407542.0
+        },
+        "whole_frame_gpu_ns": 63680248.0
       },
+      "frames": 80,
+      "maximum_sun_refill_ns": 52669625.0,
+      "maximum_weather_volume_fill_ns": 5432292.0,
+      "minimum_volume_instances": null,
+      "pass_gpu_ns": {
+        "atmosphere aerial perspective": 223228.1125,
+        "atmosphere diffuse irradiance": 317555.175,
+        "atmosphere reflection mip 0": 91628.125,
+        "atmosphere reflection mip 1": 172462.5,
+        "atmosphere reflection mip 2": 310484.875,
+        "atmosphere reflection mip 3": 223703.15,
+        "atmosphere reflection mip 4": 133470.45,
+        "atmosphere reflection mip 5": 196853.1125,
+        "atmosphere reflection mip 6": 114639.05,
+        "atmosphere sky view": 159599.9625,
+        "camera visibility": 115368.7875,
+        "contribution compute": 183280.6875,
+        "effect 0: effect 1: cloud weather map": 192221.625,
+        "effect 1: effect 1: cloud weather volume": 406112.22222222225,
+        "effect 2: effect 1: cloud Sun path near": 8631947.375,
+        "effect 3: effect 1: cloud Sun path middle": 10008331.041666666,
+        "effect 4: effect 1: cloud Sun path far": 6556890.083333333,
+        "effect 5: effect 1: cloud ground field": 189305.51388888888,
+        "effect 6: effect 1: cloud far transmittance": 130123.83333333333,
+        "synthetic Sun air shadow heights": 720528.5625,
+        "synthetic Sun cascade 0 outline 1": 493083.8125,
+        "synthetic Sun cascade 0 outline 2": 542398.925,
+        "synthetic Sun cascade 0 outline 3": 506697.3125,
+        "synthetic Sun cascade 1 outline 1": 537079.125,
+        "synthetic Sun cascade 1 outline 2": 416081.775,
+        "synthetic Sun cascade 1 outline 3": 492835.8875,
+        "synthetic Sun cascade 2": 377659.4,
+        "synthetic Sun cascade 2 outline 1": 510384.375,
+        "synthetic Sun cascade 2 outline 2": 471403.7,
+        "synthetic Sun cascade 2 outline 3": 406772.9875,
+        "synthetic Sun cascade 3": 421755.7,
+        "synthetic Sun cascade 4": 331899.0125,
+        "synthetic Sun cascade 5": 419652.1,
+        "synthetic Sun cascade 6": 437329.675,
+        "synthetic Sun cascade 7": 461952.15,
+        "synthetic Sun cascade 8": 464677.5625,
+        "synthetic Sun cascade 9": 457315.6625,
+        "synthetic Sun horizon heights": 550779.7,
+        "synthetic Sun shadow far": 479548.4625,
+        "synthetic Sun shadow near": 1092584.975,
+        "synthetic cluster build": 64047.925,
+        "synthetic exposure resolve": 25993.2625,
+        "synthetic forward opaque": 5719060.9,
+        "synthetic tone encode": 4803419.75,
+        "synthetic transform history": 194405.175,
+        "temporal exposure texture": 1053627.1125
+      },
+      "quality": [
+        {
+          "name": "1/cloud weather map cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud near Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud middle Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud far Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "atmosphere.aerial cadence",
+          "value": 1
+        },
+        {
+          "name": "atmosphere.chart cadence",
+          "value": 1
+        }
+      ],
+      "ray_statistics": null,
       "resources": [
         [
           "cloud texture 0 Rgba32Float",
@@ -237,7 +563,7 @@
         ],
         [
           "cloud texture 1 Rgba32Float",
-          4194304
+          12582912
         ],
         [
           "cloud texture 2 Rgba32Uint",
@@ -245,122 +571,261 @@
         ],
         [
           "cloud texture 3 Rgba16Float",
-          6291456
+          12582912
         ],
         [
           "cloud texture 4 Rgba16Float",
-          4194304
+          16777216
         ],
         [
           "cloud texture 5 Rgba16Float",
-          2097152
+          16777216
         ],
         [
           "cloud texture 6 Rgba16Float",
           8388608
         ],
         [
+          "cloud weather volume",
+          63458496
+        ],
+        [
+          "cloud weather volume fill inputs",
+          67122304
+        ],
+        [
+          "cloud weather volume view",
+          624
+        ],
+        [
+          "cloud shape noise",
+          9586980
+        ],
+        [
           "cloud buffer 0",
-          112
+          48
         ],
         [
           "cloud buffer 1",
-          112
+          48
         ],
         [
           "cloud buffer 2",
-          112
+          48
         ],
         [
           "cloud buffer 3",
-          112
+          48
         ],
         [
           "cloud buffer 4",
-          160
+          192
         ],
         [
           "cloud buffer 5",
-          160
+          192
         ],
         [
           "cloud buffer 6",
-          160
+          192
         ],
         [
           "cloud buffer 7",
-          160
+          192
         ],
         [
           "cloud buffer 8",
-          4096
+          2048
         ],
         [
           "cloud buffer 9",
-          4096
+          2048
         ],
         [
           "cloud buffer 10",
-          4096
+          2048
         ],
         [
           "cloud buffer 11",
-          4096
+          2048
         ],
         [
           "cloud buffer 12",
           96
+        ],
+        [
+          "cloud buffer 13",
+          4194304
+        ],
+        [
+          "cloud buffer 14",
+          4194304
+        ],
+        [
+          "cloud buffer 15",
+          4194304
+        ],
+        [
+          "cloud buffer 16",
+          4194304
         ]
       ],
-      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost",
+      "setup_pass_peaks_ns": {},
+      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost",
       "view": [
         0.0,
         244.92266845703125,
         16.0
       ],
-      "whole_frame_gpu_ns": 11833646.5125,
+      "view_angles": null,
+      "view_volume_grid": null,
+      "whole_frame_gpu_ns": 48198687.5,
       "selection": "shade",
       "weather_speed": 8
     },
     {
       "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
       "capture": false,
+      "day_clouds": null,
+      "day_samples": null,
       "extent": [
         2560,
         1440
       ],
-      "frames": 80,
-      "maximum_sun_refill_ns": 2352208.0,
-      "pass_gpu_ns": {
-        "atmosphere aerial perspective": 108445.3375,
-        "atmosphere diffuse irradiance": 249514.55,
-        "atmosphere reflection mip 0": 110813.6,
-        "atmosphere reflection mip 1": 569519.2375,
-        "atmosphere reflection mip 2": 294022.375,
-        "atmosphere reflection mip 3": 116627.575,
-        "atmosphere reflection mip 4": 122165.65,
-        "atmosphere reflection mip 5": 275545.8125,
-        "atmosphere reflection mip 6": 90753.65,
-        "atmosphere sky view": 65905.6875,
-        "camera visibility": 383670.8125,
-        "contribution compute": 11352.575,
-        "effect 0: effect 1: cloud weather map": 229401.05,
-        "effect 1: effect 1: cloud Sun path near": 795728.6125,
-        "effect 2: effect 1: cloud Sun path middle": 729783.4,
-        "effect 3: effect 1: cloud Sun path far": 472705.2125,
-        "effect 4: effect 1: cloud ground field": 44304.1625,
-        "effect 5: effect 1: cloud far transmittance": 94434.925,
-        "synthetic Sun air shadow heights": 584715.6875,
-        "synthetic Sun horizon heights": 162980.7625,
-        "synthetic Sun shadow far": 116618.2375,
-        "synthetic Sun shadow near": 53571.9125,
-        "synthetic cluster build": 21735.95,
-        "synthetic exposure resolve": 3905.7375,
-        "synthetic forward opaque": 2221061.0,
-        "synthetic tone encode": 2072411.45,
-        "synthetic transform history": 682029.675,
-        "temporal exposure texture": 2063552.1
+      "first_submission": {
+        "pass_gpu_ns": {
+          "atmosphere DFG integration": 619084.0,
+          "atmosphere aerial perspective": 110333.0,
+          "atmosphere diffuse irradiance": 249000.0,
+          "atmosphere ground irradiance": 125041.0,
+          "atmosphere multiple scattering": 1160708.0,
+          "atmosphere reflection mip 0": 17917.0,
+          "atmosphere reflection mip 1": 108042.0,
+          "atmosphere reflection mip 2": 190125.0,
+          "atmosphere reflection mip 3": 105458.0,
+          "atmosphere reflection mip 4": 101459.0,
+          "atmosphere reflection mip 5": 104166.0,
+          "atmosphere reflection mip 6": 84583.0,
+          "atmosphere sky view": 65500.0,
+          "atmosphere transmittance": 19125.0,
+          "camera visibility": 24125.0,
+          "contribution compute": 54208.0,
+          "effect 0: effect 1: cloud weather map": 200958.0,
+          "effect 1: effect 1: cloud weather volume": 4940375.0,
+          "effect 2: effect 1: cloud Sun path near": 6877708.0,
+          "effect 3: effect 1: cloud Sun path middle": 10169792.0,
+          "effect 4: effect 1: cloud Sun path far": 6166500.0,
+          "effect 5: effect 1: cloud ground field": 45167.0,
+          "effect 6: effect 1: cloud far transmittance": 104875.0,
+          "synthetic Sun air shadow heights": 176875.0,
+          "synthetic Sun cascade 0 outline 1": 61541.0,
+          "synthetic Sun cascade 0 outline 2": 65167.0,
+          "synthetic Sun cascade 0 outline 3": 64000.0,
+          "synthetic Sun cascade 1 outline 1": 60334.0,
+          "synthetic Sun cascade 1 outline 2": 66375.0,
+          "synthetic Sun cascade 1 outline 3": 64042.0,
+          "synthetic Sun cascade 2": 933084.0,
+          "synthetic Sun cascade 2 outline 1": 60500.0,
+          "synthetic Sun cascade 2 outline 2": 136083.0,
+          "synthetic Sun cascade 2 outline 3": 135875.0,
+          "synthetic Sun cascade 3": 109292.0,
+          "synthetic Sun cascade 4": 69541.0,
+          "synthetic Sun cascade 5": 70125.0,
+          "synthetic Sun cascade 6": 66000.0,
+          "synthetic Sun cascade 7": 67042.0,
+          "synthetic Sun cascade 8": 67791.0,
+          "synthetic Sun cascade 9": 70208.0,
+          "synthetic Sun horizon heights": 77458.0,
+          "synthetic Sun shadow far": 66208.0,
+          "synthetic Sun shadow near": 71875.0,
+          "synthetic cluster build": 4917.0,
+          "synthetic exposure resolve": 9625.0,
+          "synthetic forward opaque": 4374292.0,
+          "synthetic tone encode": 4089375.0,
+          "synthetic transform history": 137250.0,
+          "temporal exposure texture": 2462875.0
+        },
+        "whole_frame_gpu_ns": 45281999.0
       },
+      "frames": 80,
+      "maximum_sun_refill_ns": 57309624.0,
+      "maximum_weather_volume_fill_ns": 4940375.0,
+      "minimum_volume_instances": null,
+      "pass_gpu_ns": {
+        "atmosphere aerial perspective": 117486.4875,
+        "atmosphere diffuse irradiance": 251190.0125,
+        "atmosphere reflection mip 0": 89483.8625,
+        "atmosphere reflection mip 1": 182276.6125,
+        "atmosphere reflection mip 2": 298667.2125,
+        "atmosphere reflection mip 3": 97189.025,
+        "atmosphere reflection mip 4": 92575.5125,
+        "atmosphere reflection mip 5": 87975.0125,
+        "atmosphere reflection mip 6": 81177.65,
+        "atmosphere sky view": 108309.875,
+        "camera visibility": 43065.65,
+        "contribution compute": 11578.1375,
+        "effect 0: effect 1: cloud weather map": 164759.97183098592,
+        "effect 1: effect 1: cloud weather volume": 1022867.338028169,
+        "effect 2: effect 1: cloud Sun path near": 9413276.42253521,
+        "effect 3: effect 1: cloud Sun path middle": 14872404.352112677,
+        "effect 4: effect 1: cloud Sun path far": 10438627.309859155,
+        "effect 5: effect 1: cloud ground field": 50605.01408450704,
+        "effect 6: effect 1: cloud far transmittance": 102302.19718309859,
+        "synthetic Sun air shadow heights": 214305.775,
+        "synthetic Sun cascade 0 outline 1": 213261.4375,
+        "synthetic Sun cascade 0 outline 2": 169127.0125,
+        "synthetic Sun cascade 0 outline 3": 168364.15,
+        "synthetic Sun cascade 1 outline 1": 210498.9375,
+        "synthetic Sun cascade 1 outline 2": 233002.1125,
+        "synthetic Sun cascade 1 outline 3": 113371.3375,
+        "synthetic Sun cascade 2": 663802.1125,
+        "synthetic Sun cascade 2 outline 1": 92840.0375,
+        "synthetic Sun cascade 2 outline 2": 98923.85,
+        "synthetic Sun cascade 2 outline 3": 98243.675,
+        "synthetic Sun cascade 3": 591244.8125,
+        "synthetic Sun cascade 4": 578222.4125,
+        "synthetic Sun cascade 5": 556083.875,
+        "synthetic Sun cascade 6": 549191.1625,
+        "synthetic Sun cascade 7": 576478.6625,
+        "synthetic Sun cascade 8": 478889.075,
+        "synthetic Sun cascade 9": 289853.2,
+        "synthetic Sun horizon heights": 99129.7125,
+        "synthetic Sun shadow far": 811936.95,
+        "synthetic Sun shadow near": 841790.6375,
+        "synthetic cluster build": 17091.125,
+        "synthetic exposure resolve": 8682.875,
+        "synthetic forward opaque": 4042216.05,
+        "synthetic tone encode": 3070954.725,
+        "synthetic transform history": 198722.85,
+        "temporal exposure texture": 440058.375
+      },
+      "quality": [
+        {
+          "name": "1/cloud weather map cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud near Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud middle Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "1/cloud far Sun path cadence",
+          "value": 100
+        },
+        {
+          "name": "atmosphere.aerial cadence",
+          "value": 1
+        },
+        {
+          "name": "atmosphere.chart cadence",
+          "value": 1
+        }
+      ],
+      "ray_statistics": null,
       "resources": [
         [
           "cloud texture 0 Rgba32Float",
@@ -368,7 +833,7 @@
         ],
         [
           "cloud texture 1 Rgba32Float",
-          4194304
+          12582912
         ],
         [
           "cloud texture 2 Rgba32Uint",
@@ -376,91 +841,127 @@
         ],
         [
           "cloud texture 3 Rgba16Float",
-          6291456
+          12582912
         ],
         [
           "cloud texture 4 Rgba16Float",
-          4194304
+          16777216
         ],
         [
           "cloud texture 5 Rgba16Float",
-          2097152
+          16777216
         ],
         [
           "cloud texture 6 Rgba16Float",
           8388608
         ],
         [
+          "cloud weather volume",
+          63458496
+        ],
+        [
+          "cloud weather volume fill inputs",
+          67122304
+        ],
+        [
+          "cloud weather volume view",
+          624
+        ],
+        [
+          "cloud shape noise",
+          9586980
+        ],
+        [
           "cloud buffer 0",
-          112
+          48
         ],
         [
           "cloud buffer 1",
-          112
+          48
         ],
         [
           "cloud buffer 2",
-          112
+          48
         ],
         [
           "cloud buffer 3",
-          112
+          48
         ],
         [
           "cloud buffer 4",
-          160
+          192
         ],
         [
           "cloud buffer 5",
-          160
+          192
         ],
         [
           "cloud buffer 6",
-          160
+          192
         ],
         [
           "cloud buffer 7",
-          160
+          192
         ],
         [
           "cloud buffer 8",
-          4096
+          2048
         ],
         [
           "cloud buffer 9",
-          4096
+          2048
         ],
         [
           "cloud buffer 10",
-          4096
+          2048
         ],
         [
           "cloud buffer 11",
-          4096
+          2048
         ],
         [
           "cloud buffer 12",
           96
+        ],
+        [
+          "cloud buffer 13",
+          4194304
+        ],
+        [
+          "cloud buffer 14",
+          4194304
+        ],
+        [
+          "cloud buffer 15",
+          4194304
+        ],
+        [
+          "cloud buffer 16",
+          4194304
         ]
       ],
-      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 74, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 46, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 53, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 62, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 63, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 64, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 65, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 73, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 74, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 92094466) fallback-only bytes=0; retained generations accounted by FrameHost",
+      "setup_pass_peaks_ns": {},
+      "storage": "slot=0\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost\nslot=1\nday capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=eligible usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=eligible usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nday capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=false role=output resource=ResourceId { index: 104, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 59, owner: () } reason=transient descriptor requires one layer and mip usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=auxiliary resource=ResourceId { index: 83, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=depth resource=ResourceId { index: 92, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=scene resource=ResourceId { index: 93, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=motion resource=ResourceId { index: 94, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=reactive resource=ResourceId { index: 95, owner: () } reason=later attachment use usage=TextureUsages(RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=resolved exposure resource=ResourceId { index: 103, owner: () } reason=explicit store usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nstars capture=true role=output resource=ResourceId { index: 104, owner: () } reason=sampled/copied/native/storage input usage=TextureUsages(COPY_SRC | TEXTURE_BINDING | RENDER_ATTACHMENT) metal=Some(\"Private\")\nunique textures/nominal bytes=(8, 415055874) fallback-only bytes=0; retained generations accounted by FrameHost",
       "view": [
         0.0,
         244.92266845703125,
         16.0
       ],
-      "whole_frame_gpu_ns": 12747276.7375,
+      "view_angles": null,
+      "view_volume_grid": null,
+      "whole_frame_gpu_ns": 48894809.8,
       "selection": "shade",
       "weather_speed": 60
     }
   ],
   "investigation": {
-    "whole_frame_refresh": "All three shade arms exceed the 8.333 ms interval at 120 Hz: 10.217, 11.834 and 12.747 ms, versus the paired absent arm's 6.372 ms. Named pass measurements isolate cloud work rather than attributing the entire difference to it. These are sums of measured GPU pass durations, with capture off, while other builders share the machine; they are not presented cadence or qualified performance. The record retains the load before and after each paired campaign.",
-    "sun_pass_estimate": "At 1x the three Sun passes total about 1.388 ms, above the design's unmeasured 0.1-0.2 ms estimate. The implemented profile stores 48/32/16 heights but integrates at <=40 m of path. At the noon direction this needs roughly 2/3/5 quadrature substeps per height interval, about 2.7 times the originally estimated density work on a full refill. True-Sun changes and anchor changes also request full refills; the maximum measured refill is 2.738 ms. Finer quadrature does not cure weather-grid reconstruction error, which is retained in M2-conformance.md. Coherent sampling, cadence and native kernel tuning remain work for the planned performance phase, without silently reducing fidelity here.",
-    "mean_reduction": "The preliminary 64-lane reduction measured about 0.308-0.336 ms at the same 256-square outer product. Increasing the portable workgroup to 256 lanes reduces each lane's serial texture loop from 1024 reads to 256. This record measures 0.092-0.094 ms; the independent mean-transmittance oracle still passes under default limits. The source, look and host load also changed between records, so this is an observed component improvement, not a qualified whole-frame speedup.",
-    "memory_estimate": "Actual texture payload is 32 MiB: 12 MiB weather (two RGBA32Float fields and one RGBA32Uint identity field), 12 MiB packed RGBA16Float Sun heights, and 8 MiB ground atlas. The 4 MiB weather and 2 MiB ground estimates did not account for these concrete formats and the integer conformance field. The f32 columns support the measured millimetre-level height conformance; RGBA16Float is a portable filterable storage format. Buffer payload is separately enumerated, including 16 KiB of integer/local-fraction axes uploaded only on anchor changes. No trace, layer, detail-noise volume or overlay is present. Driver/pipeline allocation overhead is outside payload counts.",
-    "scaling": "Weather pass means grow from 0.043 to 0.110 to 0.229 ms as speed rises 1x/8x/60x. The Sun pass sums grow from about 1.388 to 1.760 to 1.999 ms, while refresh work saturates at a full refill. This is sublinear in the admitted update work, not an unexplained superlinear collapse. This is the first comparable record for this look; no prior retained same-look pass regresses by 25 percent.",
-    "follow_up": "CLOUDS M12 records and tunes the integrated scene on both recipes; its attended panel sitting owns presented cadence. The observed refresh excess, weather/ground payload excess and Sun-pass excess remain explicit follow-ups there. No timing threshold is used to claim M2 correctness or visual quality. The M2 realtime captures judge visible motion separately."
+    "off 1x frame": "11.494 ms versus 11.494 ms without clouds. Largest pass intervals under shared load: synthetic forward opaque 4.115 ms, synthetic tone encode 3.434 ms, temporal exposure texture 0.449 ms.",
+    "shade 1x frame": "36.906 ms versus 11.494 ms without clouds. Largest pass intervals under shared load: cloud Sun path middle 7.089 ms, cloud Sun path near 5.460 ms, cloud Sun path far 5.375 ms.",
+    "1x Sun path fill": "Largest fill 48.054 ms compared with 17.925 ms mean named pass time. The maximum includes frames with concurrent updates. The record carries the committed speed.",
+    "shade 8x frame": "48.199 ms versus 11.494 ms without clouds. Largest pass intervals under shared load: cloud Sun path middle 10.008 ms, cloud Sun path near 8.632 ms, cloud Sun path far 6.557 ms.",
+    "8x Sun path fill": "Largest fill 52.670 ms compared with 25.197 ms mean named pass time. The maximum includes frames with concurrent updates. The record carries the committed speed.",
+    "shade 60x frame": "48.895 ms versus 11.494 ms without clouds. Largest pass intervals under shared load: cloud Sun path middle 14.872 ms, cloud Sun path far 10.439 ms, cloud Sun path near 9.413 ms.",
+    "60x Sun path fill": "Largest fill 57.310 ms compared with 34.724 ms mean named pass time. The maximum includes frames with concurrent updates. The record carries the committed speed."
   },
   "estimates": "CLOUDS DESIGN cost account: weather <0.1 ms, Sun 0.1\u20130.2 ms, ground <0.05 ms; profiles and resource bytes recorded separately."
 }

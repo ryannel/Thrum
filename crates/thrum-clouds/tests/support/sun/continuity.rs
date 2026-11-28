@@ -5,8 +5,9 @@ use thrum_clouds::{SunLevel, SunPath, SunProfile, WeatherMap};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 use thrum_test_support::readback::{Mip, Readback};
 
-const STEPS: u32 = 2048;
+const STEPS: u32 = 4096;
 const BATCH: u32 = 16;
+const SIZE: u32 = 16;
 
 pub(super) fn run(
     device: &wgpu::Device,
@@ -19,21 +20,21 @@ pub(super) fn run(
         site,
         weather,
         SunProfile {
-            size: 32,
-            ground_size: 64,
+            size: SIZE,
+            ground_size: 2 * SIZE,
             levels: [
                 SunLevel {
-                    texel: 80.0,
+                    texel: 160.0,
                     slices: 48,
                     maximum_age: 0.5,
                 },
                 SunLevel {
-                    texel: 320.0,
+                    texel: 640.0,
                     slices: 32,
                     maximum_age: 0.5,
                 },
                 SunLevel {
-                    texel: 1600.0,
+                    texel: 3200.0,
                     slices: 16,
                     maximum_age: 0.5,
                 },
@@ -320,8 +321,9 @@ fn factor_with_edge(m: &[f32; 24], pixels: &[f32], point: [f64; 3], abrupt: bool
 )]
 fn atlas(pixels: &[f32], point: [f64; 2], region: [f64; 3], tile: [usize; 2]) -> f64 {
     let q: [f64; 2] = std::array::from_fn(|i| {
-        ((point[i] - region[i]) / region[2]).clamp(1.0 / 64.0, 1.0 - 1.0 / 64.0) * 32.0
-            + f64::from(u32::try_from(tile[i]).expect("tile")) * 32.0
+        let side = f64::from(SIZE);
+        ((point[i] - region[i]) / region[2]).clamp(0.5 / side, 1.0 - 0.5 / side) * side
+            + f64::from(u32::try_from(tile[i]).expect("tile")) * side
             - 0.5
     });
     let lo = q.map(|v| v.floor() as usize);
@@ -329,7 +331,7 @@ fn atlas(pixels: &[f32], point: [f64; 2], region: [f64; 3], tile: [usize; 2]) ->
     let mut result = 0.0;
     for y in 0..2 {
         for x in 0..2 {
-            result += f64::from(pixels[((lo[1] + y) * 64 + lo[0] + x) * 4])
+            result += f64::from(pixels[((lo[1] + y) * (2 * SIZE as usize) + lo[0] + x) * 4])
                 * if x == 0 { 1.0 - f[0] } else { f[0] }
                 * if y == 0 { 1.0 - f[1] } else { f[1] };
         }

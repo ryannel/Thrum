@@ -455,11 +455,8 @@ impl WeatherVolume {
                     self.bottom as f32,
                 ]
                 .map(f32::to_bits);
-                let wrap = |value: i32| {
-                    #[expect(clippy::cast_sign_loss, reason = "the wrapped origin is nonnegative")]
-                    let wrapped = i64::from(value).rem_euclid(i64::from(self.profile.size)) as u32;
-                    wrapped
-                };
+                let wrap =
+                    |value: i32| i64::from(value).rem_euclid(i64::from(self.profile.size)) as u32;
                 self.view_words[2 + 2 * index] = [
                     wrap(origin[0]),
                     wrap(origin[1]),
@@ -593,6 +590,11 @@ impl WeatherVolume {
                 centre(1, z, depth),
             ],
         })
+    }
+
+    /// Number of ticks omitted by bounded advances of submitted frames.
+    pub fn dropped_ticks(&self) -> u64 {
+        self.schedule.dropped_ticks()
     }
 
     /// Most recently submitted shown tick and part keys.

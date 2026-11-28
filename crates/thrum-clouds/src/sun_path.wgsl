@@ -42,10 +42,14 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
         if slice>0u {
             // Stored height nodes are not integration steps. At low Sun their
             // ray intervals are long enough to skip whole shape-noise lobes.
-            let steps=u32(ceil(dh/(p.direction.y*40.0)));
-            let sub=dh/f32(steps);
-            for(var j=0u;j<steps;j++) {
-                let height=p.physical.y-(f32(slice-1u)*dh+(f32(j)+0.5)*sub);
+            // Fixed ray-length steps and a fractional tail keep the integral
+            // continuous as a change of solar angle adds or removes a step.
+            let spacing = p.direction.y * 40.0;
+            let steps = u32(ceil(dh / spacing));
+            for (var j = 0u; j < steps; j++) {
+                let start = f32(j) * spacing;
+                let sub = max(0.0, min(spacing, dh - start));
+                let height = p.physical.y - (f32(slice - 1u) * dh + start + 0.5 * sub);
                 let offset=p.direction.xz*(height-p.physical.x)/p.direction.y;
                 tau+=density(vec3<f32>(xy.x+offset.x,height,xy.y+offset.y))*sub/p.direction.y;
                 tau += placed_sun_depth(vec3(xy.x + offset.x, height, xy.y + offset.y), sub);

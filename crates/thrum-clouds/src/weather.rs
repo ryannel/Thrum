@@ -107,7 +107,14 @@ impl WeatherMap {
             self.types
                 .iter()
                 .map(|t| t.base + t.depth[1])
-                .fold(f64::NEG_INFINITY, f64::max),
+                .fold(f64::NEG_INFINITY, f64::max)
+                .max(
+                    self.types
+                        .iter()
+                        .map(|t| t.base)
+                        .fold(f64::NEG_INFINITY, f64::max)
+                        + self.types[self.types.len() - 1].depth[1],
+                ),
         ]
     }
     pub(crate) fn model_profile(&self) -> Profile {
@@ -588,14 +595,8 @@ fn layers(profile: &WeatherProfile) -> u32 {
 fn sample(value: thrum_cloud_model::ProceduralColumn, kind: Type) -> SampledColumn {
     let column = value.column;
     SampledColumn {
-        field: [column.base, column.top, column.coverage, column.kind].map(|v| v as f32),
-        optical: [
-            column.age,
-            column.optical_depth,
-            column.profile[0],
-            column.profile[1],
-        ]
-        .map(|v| v as f32),
+        field: [column.base, column.coverage, column.kind, column.age].map(|v| v as f32),
+        optical: [column.profile[0] as f32, column.profile[1] as f32, 0.0, 0.0],
         material: [kind.extinction() as f32, kind.deck as f32, 0.0, 0.0],
         procedural: [
             value.deck_thickness,

@@ -342,7 +342,7 @@ impl Field {
         let eroding = !matches!(fidelity, Density::Uneroded);
         let heaped = self.heaped_profile(point, state.time(), parameters, state.procedural_share());
         let heaped_density = if heaped > 0.0 && eroding && self.profile.puff_erosion > 0.0 {
-            let threshold = self.puff_threshold(point, fidelity, self.profile.puff_erosion);
+            let threshold = self.heaped_threshold(point, fidelity);
             firm((heaped - threshold) / (1.0 - threshold))
         } else {
             firm(heaped)
@@ -398,6 +398,15 @@ impl Field {
                     .fold(0.0, f64::max)
             },
         )
+    }
+
+    /// Fraction of a heaped profile removed by erosion at an air-frame point.
+    pub fn heaped_threshold(&self, point: [f64; 3], fidelity: Density) -> f64 {
+        if matches!(fidelity, Density::Uneroded) || self.profile.puff_erosion == 0.0 {
+            0.0
+        } else {
+            self.puff_threshold(point, fidelity, self.profile.puff_erosion)
+        }
     }
 
     fn puff_threshold(&self, point: [f64; 3], fidelity: Density, erosion: f64) -> f64 {

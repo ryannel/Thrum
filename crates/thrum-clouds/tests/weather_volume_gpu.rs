@@ -60,7 +60,7 @@ fn submit(
     (runs, readback.wait(device, submission))
 }
 
-fn compare(field: &Field, volume: &WeatherVolume, bytes: &[u8]) -> [usize; 4] {
+pub(super) fn compare(field: &Field, volume: &WeatherVolume, bytes: &[u8]) -> [usize; 4] {
     let (_, parts) = volume.keys().expect("submitted volume");
     let width = volume.packed_extent()[0] as usize;
     let height = volume.packed_extent()[1] as usize;
@@ -190,6 +190,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             after[1].stamps.map(|stamp| stamp.tick),
             [before[1].stamps[1].tick, 11]
         );
+        let dropped = volume.dropped_ticks();
         for tick in 12..=17 {
             state
                 .step(
@@ -206,6 +207,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
         assert!(runs);
         compare(&field, &volume, &bytes);
         let (shown, parts) = volume.keys().expect("keys");
+        assert_eq!(volume.dropped_ticks(), dropped + 2);
         assert_eq!(shown, 13);
         assert!(
             parts
@@ -399,4 +401,263 @@ fn probe() {{
     let readback = Readback::buffer(device, &mut encoder, &output, ..);
     let bytes = readback.wait(device, queue.submit([encoder.finish()]));
     f64::from(f32::from_le_bytes(bytes.try_into().expect("density")))
+}
+
+#[test]
+fn heaped_column_keeps_the_other_parts_new_key_out_of_the_face_filter() {
+    let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
+        "heaped part face",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else {
+        return;
+    };
+    let site = DeviceSite::untracked(device.clone());
+    let (profile, types) = model();
+    let field = Field::new(7, profile, types.clone()).expect("model");
+    let mut volume = WeatherVolume::new(
+        &site,
+        7,
+        profile,
+        types.clone(),
+        WeatherVolumeProfile {
+            size: 12,
+            voxels: vec![50.0, 100.0],
+            parts: [2, 1],
+            key_interval: 8,
+        },
+    )
+    .expect("two parts");
+    let mut state = State::new(
+        Parameters {
+            kind: 1.0,
+            coverage: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        0.06,
+        0,
+    )
+    .expect("state");
+    let cell = field.cell(0, 0, 0);
+    state
+        .step(1, cell.birth + 0.5 * cell.life)
+        .expect("mature cell");
+    for tick in 1..=27 {
+        if tick > 1 {
+            state.step(tick, 1.0 / 60.0).expect("established weather");
+        }
+        submit(&mut volume, &device, &queue, &state, CAMERA_AIR);
+        if tick == 25 {
+            state
+                .set_target(Parameters {
+                    coverage: 0.0,
+                    ..state.parameters()
+                })
+                .expect("ramp to clear");
+        }
+    }
+    let solve = |p, stamp: thrum_clouds::RowStamp| {
+        field.heaped_profile(p, stamp.time, stamp.parameters, stamp.procedural_share)
+    };
+    let [nx, ny, nz] = volume.part_extent(0, 0).expect("first part");
+    let stamps = volume.keys().expect("submitted keys").1[0].stamps;
+    let mut edge = None;
+    let fraction = 0.49;
+    for z in 1..nz - 1 {
+        for y in 0..ny {
+            let a = volume
+                .voxel(0, 0, 0, [nx - 2, y, z])
+                .expect("interior")
+                .centre;
+            let b = volume.voxel(0, 0, 0, [nx - 1, y, z]).expect("apron").centre;
+            if (b[0] - a[0] - 50.0).abs() > f64::EPSILON || (a[2] - CAMERA_AIR[1]).abs() > 125.0 {
+                continue;
+            }
+            let profiles = stamps.map(|stamp| [solve(a, stamp), solve(b, stamp)]);
+            if profiles
+                .iter()
+                .all(|[a, b]| *a >= 0.25 && *b >= 0.25 && (a - b).abs() >= 0.1)
+            {
+                edge = Some((a, b));
+            }
+        }
+    }
+    let (a, b) = edge.expect("puff centred on both sides of a staggered part face");
+    let sample = [a[0] + fraction * (b[0] - a[0]), a[1], a[2]];
+    let extinction = types[0].extinction();
+    let tolerance = 0.00025;
+    for tick in 28..=30 {
+        state.step(tick, 1.0 / 60.0).expect("ramp tick");
+        submit(&mut volume, &device, &queue, &state, CAMERA_AIR);
+        let (_, parts) = volume.keys().expect("submitted keys");
+        let keeper = parts[0];
+        let neighbour = parts[1];
+        assert_ne!(
+            keeper.stamps.map(|stamp| stamp.tick),
+            neighbour.stamps.map(|stamp| stamp.tick)
+        );
+        let w = f64::from(keeper.weight);
+        let blend = |[a, b]: [f64; 2]| extinction * ((1.0 - w) * a.powf(0.6) + w * b.powf(0.6));
+        let values = keeper
+            .stamps
+            .map(|stamp| [solve(a, stamp), solve(b, stamp)]);
+        let expected = blend(values.map(|[a, b]| a * (1.0 - fraction) + b * fraction));
+        let actual = read_density(&volume, &site, &queue, sample);
+        assert!(
+            (actual - expected).abs() < tolerance,
+            "tick {tick}: {actual} vs {expected}"
+        );
+        if tick == 29 {
+            assert_eq!(neighbour.stamps[1].tick, tick);
+            assert_eq!(solve(b, neighbour.stamps[1]), 0.0);
+            assert!(w >= 0.5);
+            let wrong_clamp = blend(values.map(|[a, _]| a));
+            let wrong_neighbour = blend(std::array::from_fn(|i| {
+                values[i][0] * (1.0 - fraction) + solve(b, neighbour.stamps[i]) * fraction
+            }));
+            assert!((actual - wrong_clamp).abs() > tolerance);
+            assert!((actual - wrong_neighbour).abs() > tolerance);
+        }
+    }
+}
+
+#[test]
+fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
+    let Some(thrum_test_support::Opened {
+        gpu, device, queue, ..
+    }) = thrum_test_support::open(
+        "weather volume resets",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+    else {
+        return;
+    };
+    let (profile, types) = model();
+    let field = Field::new(7, profile, types.clone()).expect("weather field");
+    let new_volume = |device: &wgpu::Device| {
+        WeatherVolume::new(
+            &DeviceSite::untracked(device.clone()),
+            7,
+            profile,
+            types.clone(),
+            WeatherVolumeProfile {
+                size: 12,
+                voxels: vec![50.0, 100.0],
+                parts: [2, 1],
+                key_interval: 4,
+            },
+        )
+        .expect("two-part weather volume")
+    };
+    let mut volume = new_volume(&device);
+    let mut start = State::new(
+        Parameters {
+            kind: 1.0,
+            coverage: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        0.15,
+        0,
+    )
+    .expect("state");
+    let cell = field.cell(0, 0, 0);
+    start
+        .step(1, cell.birth + 0.5 * cell.life)
+        .expect("mature cloud");
+    let future = verify_reset_interval(&field, &mut volume, &device, &queue, start.clone());
+    // A backward tick resets even though generation, epoch and timeline did not change.
+    let mut future = future;
+    future
+        .step(future.tick() + 1, 1.0 / 60.0)
+        .expect("forward endpoint");
+    drop(verify_reset_interval(
+        &field,
+        &mut volume,
+        &device,
+        &queue,
+        start.clone(),
+    ));
+    // A cut at a forward endpoint invalidates both previously retained keys.
+    volume.invalidate();
+    drop(verify_reset_interval(
+        &field,
+        &mut volume,
+        &device,
+        &queue,
+        future,
+    ));
+    // A replacement adapter creates its own buffers before the first draw.
+    let (device, queue) = gpu.fresh_adapter().device(
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    );
+    drop(verify_reset_interval(
+        &field,
+        &mut new_volume(&device),
+        &device,
+        &queue,
+        start,
+    ));
+}
+
+fn verify_reset_interval(
+    field: &Field,
+    volume: &mut WeatherVolume,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    mut state: State,
+) -> State {
+    let site = DeviceSite::untracked(device.clone());
+    let reset = state.tick();
+    let (runs, bytes) = submit(volume, device, queue, &state, CAMERA_AIR);
+    assert!(runs);
+    compare(field, volume, &bytes);
+    let (shown, parts) = volume.keys().expect("seeded parts");
+    assert_eq!(shown, reset);
+    assert!(
+        parts
+            .iter()
+            .all(|part| part.stamps.map(|stamp| stamp.tick) == [reset; 2])
+    );
+    let first = state.parameters();
+    state
+        .set_target(Parameters {
+            coverage: 0.45,
+            ..first
+        })
+        .expect("changing weather");
+    let probe = |volume: &WeatherVolume, keeper: usize| {
+        let [nx, _, nz] = volume.part_extent(0, keeper).expect("fine dimensions");
+        volume
+            .voxel(0, keeper, 0, [nx / 2, 2, nz / 2])
+            .expect("interior voxel")
+            .centre
+    };
+    for tick in reset + 1..=reset + 5 {
+        state.step(tick, 1.0 / 60.0).expect("tick after reset");
+        submit(volume, device, queue, &state, CAMERA_AIR);
+        let (shown, parts) = volume.keys().expect("retained reset keys");
+        assert_eq!(shown, reset.max(tick.saturating_sub(4)));
+        for (keeper, part) in parts.iter().enumerate() {
+            if tick <= reset + 4 {
+                assert_eq!(part.weight, 0.0);
+            }
+            let p = probe(volume, keeper);
+            let w = f64::from(part.weight);
+            let expected = part.stamps.map(|stamp| {
+                field
+                    .heaped_profile(p, stamp.time, stamp.parameters, stamp.procedural_share)
+                    .powf(0.6)
+                    * 0.05
+            });
+            let actual = read_density(volume, &site, queue, p);
+            assert!((actual - (expected[0] * (1.0 - w) + expected[1] * w)).abs() < 0.0005);
+        }
+    }
+    state
 }

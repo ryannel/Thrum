@@ -25,17 +25,18 @@ fn replay(@builtin(global_invocation_id) id: vec3<u32>) {
     let bottom = p.physical.x;
     let top = p.physical.y;
     let spacing = (top - bottom) / f32(p.rows.z - 1u);
-    let subdivisions = u32(ceil(spacing / (40.0 * p.direction.y)));
-    let step = spacing / f32(subdivisions);
+    let ray_step = 40.0 * p.direction.y;
+    let subdivisions = u32(ceil(spacing / ray_step));
     let count = (p.rows.z - 1u) * subdivisions;
     var integral = 0.0;
     for (var i = count; i > 0u; i--) {
         let sample_index = i - 1u;
-        let offset = f32(sample_index / subdivisions) * spacing
-            + (f32(sample_index % subdivisions) + 0.5) * step;
+        let start = f32(sample_index % subdivisions) * ray_step;
+        let step = max(0.0, min(ray_step, spacing - start));
+        let offset = f32(sample_index / subdivisions) * spacing + start + 0.5 * step;
         let height = top - offset;
         let point = column + p.direction.xz * (height - bottom) / p.direction.y;
-        integral += extinction_at(vec3(point.x, height, point.y));
+        integral += extinction_at(vec3(point.x, height, point.y)) * step / p.direction.y;
     }
-    textureStore(expected, vec2<i32>(id.xy), vec4(min(65504.0, integral * step / p.direction.y)));
+    textureStore(expected, vec2<i32>(id.xy), vec4(min(65504.0, integral)));
 }

@@ -42,8 +42,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let value = sampled[id.x + id.y * p.rows.z];
     let q = vec2<i32>(i32(id.x), i32(row));
     let layer = i32(p.rows.w);
-    textureStore(columns, q, layer, value.field);
-    textureStore(optical, q, layer, value.optical);
+    let fades = value.optical.xy;
+    let deck_depth = value.procedural.x;
+    let deck_tau = deck_depth * value.procedural.y * value.material.x * (1.0 - 0.5 * (fades.x + fades.y));
+    let top = max(value.field.x + deck_depth, value.procedural.z);
+    textureStore(columns, q, layer, vec4(value.field.x, top, value.field.yz));
+    textureStore(optical, q, layer, vec4(value.field.w, deck_tau + value.procedural.w, fades));
     textureStore(optical, q, layer + i32(p.generation.y), value.procedural);
     textureStore(optical, q, layer + 2 * i32(p.generation.y), value.material);
     let generation = p.integers.z - u32(p.generation.x < hash(site.x, site.y, 0u, 1u));

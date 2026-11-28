@@ -25,6 +25,8 @@ const SHADER: &str = concat!(
     "\n",
     include_str!("weather_volume/density.wgsl"),
     "\n",
+    include_str!("weather_volume/threshold.wgsl"),
+    "\n",
     include_str!("erosion.wgsl")
 );
 
@@ -36,6 +38,8 @@ const GROUND_REFERENCE_SHADER: &str = concat!(
     include_str!("weather_volume/read.wgsl"),
     "\n",
     include_str!("weather_volume/density.wgsl"),
+    "\n",
+    include_str!("weather_volume/threshold.wgsl"),
     "\n",
     include_str!("erosion.wgsl")
 );

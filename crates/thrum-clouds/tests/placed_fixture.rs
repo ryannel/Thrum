@@ -199,7 +199,7 @@ impl Fixture {
                 }),
             },
             sun,
-            1,
+            self.state.tick(),
             &view,
             false,
         )

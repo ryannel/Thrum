@@ -9,7 +9,7 @@ const CAMERA: [f64; 2] = [-602.75, -729.75];
 
 fn weather_profile() -> WeatherProfile {
     WeatherProfile {
-        size: 96,
+        size: 48,
         texels: vec![20.0, 80.0, 320.0, 1600.0],
         maximum_age: 0.5,
     }
@@ -48,8 +48,7 @@ fn data() -> (Profile, Vec<Type>) {
 
 #[expect(
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "test compares the hash's deliberate low-word integer addressing and bounded floor coordinates"
+    reason = "bounded floor coordinates in the fixture"
 )]
 pub(super) fn conformance(test: &str, portable: bool) {
     let Some(thrum_test_support::Opened {
@@ -67,20 +66,8 @@ pub(super) fn conformance(test: &str, portable: bool) {
         let site = DeviceSite::untracked(device.clone());
         let (profile, types) = data();
         let field = Field::new(7, profile, types.clone()).expect("fixture");
-        let mut map = WeatherMap::new_with_volume(
-            &site,
-            7,
-            profile,
-            types,
-            weather_profile(),
-            WeatherVolumeProfile {
-                size: 96,
-                voxels: vec![12.5, 25.0],
-                parts: [2, 1],
-                key_interval: 2,
-            },
-        )
-        .expect("map");
+        let mut map =
+            WeatherMap::new(&site, 7, profile, types.clone(), weather_profile()).expect("map");
         assert!(map.profile().texels[3] > profile.puff_fade * 4.0);
         map.rebuild(1, 1);
         let mut state = State::new(
@@ -200,41 +187,7 @@ pub(super) fn conformance(test: &str, portable: bool) {
                                 "nonzero cell age"
                             );
                         }
-                        let indices = air.map(|p| (p / profile.pitch).floor() as i64);
-                        assert_eq!(words(2, 0), indices[0] as u32);
-                        assert_eq!(words(2, 1), indices[1] as u32);
-                        let h = hash(indices[0] as u32, indices[1] as u32, 0, 1, 7);
-                        let generation = (stamp.time / profile.period
-                            - f64::from(h) / 4_294_967_296.0)
-                            .floor() as i64;
-                        assert_eq!(
-                            words(2, 2),
-                            generation as u32,
-                            "generation integer identity"
-                        );
-                        for di in -1..=1 {
-                            for dj in -1..=1 {
-                                let h = hash(
-                                    (indices[0] + di) as u32,
-                                    (indices[1] + dj) as u32,
-                                    0,
-                                    1,
-                                    7,
-                                );
-                                let reference = (stamp.time / profile.period
-                                    - f64::from(h) / 4_294_967_296.0)
-                                    .floor() as i64;
-                                let bit = ((di + 1) * 3 + dj + 1) as u32;
-                                let actual = (stamp.time / profile.period).floor() as i64
-                                    - i64::from((words(2, 3) >> bit) & 1);
-                                assert_eq!(actual, reference, "neighbour generation identity");
-                                assert_eq!(
-                                    actual - 1,
-                                    reference - 1,
-                                    "previous generation identity"
-                                );
-                            }
-                        }
+                        compare_identity(air, stamp.time, profile, &outputs[2][at..at + 4]);
                     }
                 }
             }
@@ -273,10 +226,66 @@ pub(super) fn conformance(test: &str, portable: bool) {
                 && largest[5] <= 3.5e-6,
             "measured weather conformance: {largest:?}"
         );
-        sun::run(
-            &device, &queue, &site, &field, &mut map, &mut state, portable,
+        check_sun(
+            &device,
+            &queue,
+            &site,
+            &field,
+            (profile, types),
+            &mut state,
+            portable,
         );
     });
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the hash uses the low words of signed floor coordinates"
+)]
+fn compare_identity(air: [f64; 2], time: f64, profile: Profile, words: &[u32]) {
+    let indices = air.map(|p| (p / profile.pitch).floor() as i64);
+    assert_eq!(words[0], indices[0] as u32);
+    assert_eq!(words[1], indices[1] as u32);
+    let h = hash(indices[0] as u32, indices[1] as u32, 0, 1, 7);
+    let generation = (time / profile.period - f64::from(h) / 4_294_967_296.0).floor() as i64;
+    assert_eq!(words[2], generation as u32, "generation integer identity");
+    for di in -1..=1 {
+        for dj in -1..=1 {
+            let h = hash((indices[0] + di) as u32, (indices[1] + dj) as u32, 0, 1, 7);
+            let reference = (time / profile.period - f64::from(h) / 4_294_967_296.0).floor() as i64;
+            let bit = ((di + 1) * 3 + dj + 1) as u32;
+            let actual = (time / profile.period).floor() as i64 - i64::from((words[3] >> bit) & 1);
+            assert_eq!(actual, reference, "neighbour generation identity");
+            assert_eq!(actual - 1, reference - 1, "previous generation identity");
+        }
+    }
+}
+
+fn check_sun(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    site: &DeviceSite,
+    field: &Field,
+    (profile, types): (Profile, Vec<Type>),
+    state: &mut State,
+    portable: bool,
+) {
+    let mut weather = WeatherMap::new_with_volume(
+        site,
+        7,
+        profile,
+        types,
+        weather_profile(),
+        WeatherVolumeProfile {
+            size: 1024,
+            voxels: vec![12.5, 25.0],
+            parts: [5, 6],
+            key_interval: 30,
+        },
+    )
+    .expect("puff-resolving Sun fixture");
+    sun::run(device, queue, site, field, &mut weather, state, portable);
 }
 
 fn compare_procedural(

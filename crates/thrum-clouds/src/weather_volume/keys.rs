@@ -113,6 +113,10 @@ impl Schedule {
         }
     }
 
+    pub(super) fn dropped_ticks(&self) -> u64 {
+        self.clock.dropped_ticks()
+    }
+
     pub(super) fn committed(&self) -> Option<(u64, &[PartKeys])> {
         self.submitted
             .as_ref()
