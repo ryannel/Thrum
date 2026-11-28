@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 from merge_check_archive import COMMAND, ROUTINE_AGE, digest, prune, write_json
-from verify_merge_window import LIMIT
+from verify_merge_window import LIMIT, summarize
 
 
 def make_complete(directory, *, reused=False, over=0):
@@ -93,6 +93,20 @@ def make_fixtures(parent):
 
 
 class MergeWindow(unittest.TestCase):
+    def test_cache_summary_uses_launcher_output(self):
+        stdout = (
+            "merge verification cache: warm candidate=fixture\n"
+            "==> selection\nselected: the test binaries of 1 packages\n"
+            "==> script suites\nmerge verification cache: reset (fixture output)\n"
+            "./dev check step times (wall):\n  2.0 s  tests\n"
+            "merge verification cache: retained=12 bytes\n"
+        )
+        self.assertEqual(
+            ["merge verification cache: warm candidate=fixture",
+             "merge verification cache: retained=12 bytes"],
+            summarize(stdout, "")["cache"],
+        )
+
     def test_audit(self):
         with tempfile.TemporaryDirectory() as scratch:
             directory = Path(scratch)

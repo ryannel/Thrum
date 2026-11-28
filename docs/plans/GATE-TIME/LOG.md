@@ -177,3 +177,9 @@
 - 2026-11-28 Design review, Must Fix 3. WP21.2 compares retries against the measured WP20 pair. A positive
   baseline must improve in count and seconds. A zero baseline must stay at zero. Both require the same
   cases to pass and a shorter time from first dispatch to last exit.
+- 2026-11-28 WP18 archives each configured Mac merge check and binds the retained streams to its orchestrate
+  timed row. The WATERS overlap replay recovered the 377.7 s invocation for both pushes and left the reuse
+  unresolved when its memo evidence was removed. The configured `thrum-audio` check passed in 570.8 s on the
+  busy-cache fallback and reconciled after ordinary log rotation. The four window fixtures passed their expected
+  verdicts. WP5 will measure the post-activation population.
+  [Mac evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/record.md)

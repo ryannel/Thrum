@@ -951,8 +951,8 @@
           "statement": "The retained record for a real configured Rust check reconciles with the orchestrate ledger after ordinary output rotation. The window reader passes a complete qualifying fixture, detects a missing early record, counts a reused invocation once, and refuses a window with six above 300 s despite a passing median. Record: Mac archive, ledger reconciliation and replayable window fixtures.",
           "ask": "Can you reproduce the real check's identity, cache decision, selection, build, run, load, exit and ledger wall time with ordinary output hidden? Run the window reader on the four fixtures. Does it distinguish an incomplete window, a measured miss and a passing window, and leave the evidence pinned through WP5 review?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP18/record.md#real-configured-rust-check",
           "verdict": "",
           "review": ""
         }

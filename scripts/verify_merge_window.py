@@ -21,10 +21,13 @@ def summarize(stdout, stderr):
     nextest = stderr.split("Nextest run ID", 1)
     builds = re.findall(r"Finished `test` profile \[[^\]]*\] target\(s\) in (?:(\d+)m )?([\d.]+)s",
                         nextest[0]) if len(nextest) == 2 else []
+    admission, selection_start, runner = stdout.partition("==> selection\n")
+    closing = runner.rpartition("\n./dev check step times (wall):")[2] if phases and selection_start else ""
     return {
         "selection": selection[1] if selection else None,
-        "selection_context": stdout.partition("==> selection\n")[2].partition("\n==> ")[0].splitlines(),
-        "cache": [line for line in stdout.splitlines() if line.startswith("merge verification cache:")],
+        "selection_context": runner.partition("\n==> ")[0].splitlines(),
+        "cache": [line for line in (admission + closing).splitlines()
+                  if line.startswith("merge verification cache:")],
         "step_seconds": {name: float(seconds) for seconds, name in
                          re.findall(r"^ +([\d.]+) s  (.+)$", phases[1], re.M)} if phases else {},
         "test_build_seconds": int(builds[-1][0] or 0) * 60 + float(builds[-1][1]) if builds else None,
