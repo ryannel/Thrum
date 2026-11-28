@@ -57,7 +57,7 @@ pub(crate) struct Sheet {
     next_levels: Vec<u64>,
 }
 
-pub(crate) fn declaration(translucent: bool) -> AfterOpaquePass {
+pub(crate) fn declaration(translucent: bool, gather: bool) -> AfterOpaquePass {
     AfterOpaquePass {
         name: if translucent { TRANSLUCENCY } else { PASS }.into(),
         kind: AfterOpaqueKind::Render,
@@ -66,7 +66,11 @@ pub(crate) fn declaration(translucent: bool) -> AfterOpaquePass {
         depth: false,
         write_depth: true,
         refraction: false,
-        images: AfterOpaqueImages::None,
+        images: if translucent && gather {
+            crate::optics::sampled(1)
+        } else {
+            AfterOpaqueImages::None
+        },
     }
 }
 
@@ -78,6 +82,7 @@ impl Sheet {
         falls: &Falls,
         interaction: Option<&Interaction>,
         foam: Option<&Foam>,
+        gather: Option<&crate::optics::Gather>,
     ) -> Result<Self, String> {
         let device = surface.device;
         let capacity = falls
@@ -103,7 +108,7 @@ impl Sheet {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let drawing = declaration(false).input_layout(device);
+        let drawing = declaration(false, false).input_layout(device);
         let mut layout_entries = vec![binding::uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT, 0)];
         let mut group_entries = vec![wgpu::BindGroupEntry {
             binding: 0,
@@ -120,6 +125,10 @@ impl Sheet {
             }));
             group_entries.extend(stocks.sample_entries());
         }
+        if let Some(gather) = gather {
+            layout_entries.push(crate::optics::uniform(wgpu::ShaderStages::FRAGMENT));
+            group_entries.push(crate::optics::entry(gather.buffer()));
+        }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(PASS),
             entries: &layout_entries,
@@ -129,16 +138,19 @@ impl Sheet {
             layout: &layout,
             entries: &group_entries,
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some(PASS),
-            bind_group_layouts: &[
-                Some(surface.view_layout),
-                Some(&drawing),
-                Some(&environment.layout),
-                Some(&layout),
-            ],
-            immediate_size: 0,
-        });
+        let make_layout = |drawing: &wgpu::BindGroupLayout| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(PASS),
+                bind_group_layouts: &[
+                    Some(surface.view_layout),
+                    Some(drawing),
+                    Some(&environment.layout),
+                    Some(&layout),
+                ],
+                immediate_size: 0,
+            })
+        };
+        let pipeline_layout = make_layout(&drawing);
         let cloud = if surface.sun_optical_depth {
             "cloud_factor(point)"
         } else {
@@ -159,9 +171,24 @@ impl Sheet {
             include_str!("../foam/noise.wgsl"),
             concat!(include_str!("pattern.wgsl"), include_str!("sheet.wgsl"))
         );
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(PASS),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
+        let make_shader = |source: String| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(PASS),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            })
+        };
+        let shader = make_shader(source.clone() + include_str!("crest_environment.wgsl"));
+        let refracting = gather.map(|_| {
+            let drawing = declaration(true, true).input_layout(device);
+            let layout = make_layout(&drawing);
+            let shader = make_shader(
+                source
+                    + concat!(
+                        include_str!("../optics/regions.wgsl"),
+                        include_str!("crest_refraction.wgsl")
+                    ),
+            );
+            (layout, shader)
         });
         let targets = surface.color_formats.map(|format| {
             Some(wgpu::ColorTargetState {
@@ -176,6 +203,10 @@ impl Sheet {
             ("packet_shade", false),
         ]
         .map(|(entry, depth)| {
+            let (pipeline_layout, shader) = match (&refracting, depth) {
+                (Some((layout, shader)), false) => (layout, shader),
+                _ => (&pipeline_layout, &shader),
+            };
             let mut targets = targets.clone();
             // RGB carries the usual composited scene. The gather reads the
             // remaining opaque alpha as the waterfall's source confidence.
@@ -202,9 +233,9 @@ impl Sheet {
             });
             device.render(&wgpu::RenderPipelineDescriptor {
                 label: Some(PASS),
-                layout: Some(&pipeline_layout),
+                layout: Some(pipeline_layout),
                 vertex: wgpu::VertexState {
-                    module: &shader,
+                    module: shader,
                     entry_point: Some("sheet_vertex"),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     buffers: &[Some(wgpu::VertexBufferLayout {
@@ -223,7 +254,7 @@ impl Sheet {
                 }),
                 multisample: wgpu::MultisampleState::default(),
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader,
+                    module: shader,
                     entry_point: Some(entry),
                     compilation_options: wgpu::PipelineCompilationOptions::default(),
                     targets: &targets,

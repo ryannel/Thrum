@@ -268,7 +268,11 @@ fn tongue_shade(input: SheetVertex, look: vec3<f32>) -> FallOutput {
         + roll * (0.19 + 0.81 * crest_curve) * diffuse * vec3(0.41, 0.46, 0.46);
     let trickle_glass = mix(diffuse * 0.25, reflected, 0.30 + 0.55 * grazing)
         + 0.55 * roll * crest_curve * diffuse;
-    let clear = select(glass, trickle_glass, trickle);
+    var clear = select(glass, trickle_glass, trickle);
+    if trickle && near > 0.0 {
+        let background = crest_transmission(input.world_time.xyz, look, up, outlet);
+        clear = mix(clear, background.rgb, background.a * near * (0.76 - 0.42 * grazing));
+    }
     let rim = input.edge * input.edge;
     let opening = 0.91 + 0.15 * sin(3.41 * input.strand_lip) + 0.11 * cos(7.91 * input.strand_lip);
     let wet_start = smoothstep(-1.0 + 0.34 * rim, -0.26 + 0.24 * rim, fraction);

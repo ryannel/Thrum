@@ -274,10 +274,10 @@ impl Prepared {
             .zip(caustic_reads.as_ref())
             .and_then(|(caustics, reads)| caustics.declare(&mut graph, reads));
         let sheet_translucency = self.sheet.as_ref().map(|_| {
-            let mut sheet = falls::declaration(false);
+            let mut sheet = falls::declaration(false, false);
             sheet.accesses.extend(wake);
             sheet.accesses.extend(foam_read);
-            let mut translucent = falls::declaration(true);
+            let mut translucent = falls::declaration(true, self.gather.is_some());
             translucent.accesses.clone_from(&sheet.accesses);
             graph.after_opaque.push(sheet);
             translucent
@@ -562,6 +562,7 @@ pub(super) fn new(
                 config,
                 interaction.as_ref(),
                 foam.as_ref(),
+                gather.as_ref(),
             )
         })
         .transpose()?;
