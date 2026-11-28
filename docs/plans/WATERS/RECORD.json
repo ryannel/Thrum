@@ -2877,7 +2877,7 @@
         {
           "verdict": "fail",
           "commit": "9a7873d2a05dbffb84296323d0701d98247ef0d6",
-          "review": ".orchestrate/evidence/WATERS/WP16-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP16-review-2.md",
           "items": {
             "WP16.1": "pass",
             "WP16.2": "pass",
@@ -2921,6 +2921,48 @@
             "turns": 1
           },
           "at": "2026-11-28T03:25:33Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "206d20a91548cd74590b6fcb164a6192ebf24078",
+          "review": ".orchestrate/evidence/WATERS/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass",
+            "WP16.4": "pass",
+            "WP16.14": "pass",
+            "WP16.5": "pass",
+            "WP16.6": "pass",
+            "WP16.7": "pass",
+            "WP16.8": "pass",
+            "WP16.9": "pass",
+            "WP16.10": "pass",
+            "WP16.11": "pass",
+            "WP16.12": "pass"
+          },
+          "findings": [
+            {
+              "name": "A resident cooked foam pattern invalidates the water bind group with shafts enabled",
+              "repeat": false
+            }
+          ],
+          "summary": "WP16 fails on one new integration defect. All 12 listed items pass, including the repaired beach shadows, but Metal rejects the water bind group when a cooked foam pattern becomes resident in a scene with underwater shafts enabled. Both Must Fix findings from the preceding review are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 236575,
+            "cached": 13457280,
+            "output": 33169,
+            "turns": 1
+          },
+          "at": "2026-11-28T15:21:17Z"
         }
       ],
       "authorised": {
