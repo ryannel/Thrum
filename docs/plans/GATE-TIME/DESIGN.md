@@ -830,17 +830,24 @@ Keep the parallel selection, groups and ten-second first attempt for package, wh
 merge passes, including the configured launcher and its fallback. After the parallel invocation exits, retry
 only its timed-out binary/test pairs, once, on one test thread with the same build, features and GPU requirement.
 
-Choose the serial profile when a retry queue exists. Use the ten-second default unless the runner observes a
-live test worker belonging to a separate test run on this Mac. That observation admits WP14's 30-second profile
-for the queue. A pass in more than ten and at most thirty seconds counts only if a worker from a separate run
-was observed executing a test during **that case's retry interval**. Record the worker's run identity and the
-time of the observation with the verdict. The gate's own processes, an idle launcher and an earlier observation
-from a different case cannot establish overlap. If overlap cannot be established, ten seconds decides the
-verdict. A clean first pass finishes without querying other processes, taking a lock or starting another run.
+Drain the queue one exact case at a time. Immediately before dispatching each retry, check whether a worker
+from another run is executing a test on this Mac. Give that case WP14's 30-second nextest profile if the
+worker is active, and the ten-second default otherwise. Observe overlap during the retry as well. A pass
+above ten and at most thirty seconds recovers only with a separate worker's run identity and an observation
+time inside that case's execution interval. The gate's own workers, an idle launcher, a compiler and a
+sample from a previous case cannot supply that evidence. A clean first pass finishes without querying other
+processes, taking a lock or starting another run.
 
-For example, a test that always takes fifteen seconds alone times out twice on a quiet Mac and fails the merge.
-With verified overlap, a fresh fifteen-second pass recovers the timeout. Report both durations, the applicable
-limit and the verdict for each case. An assertion on either attempt (including one beside a recovered timeout),
+The fast fixture queues two timeouts, A then B, while another merge is compiling. A starts with the ten-second
+limit and passes within it. The other merge starts executing tests during A and continues throughout B.
+B therefore gets thirty seconds on its only retry. Its fresh pass at fifteen seconds recovers the timeout
+and the merge check passes.
+Replay the same queue and case durations with no other worker executing tests. B now stops at ten seconds and
+the merge fails. The fixture advances simulated time and applies the limit selected by the production runner
+to the simulated execution.
+
+Report both attempt durations, the applicable limit and the verdict for each case. An assertion on either
+attempt (including one beside a recovered timeout),
 a repeated timeout, an over-limit or missing result, or a runner error fails the check. WP5 still measures
 whole-check cost on ordinary landings.
 

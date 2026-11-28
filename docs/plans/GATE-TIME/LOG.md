@@ -145,3 +145,6 @@
   queue must spend at least 227 seconds running serial tests, the smaller incident's 227.671 seconds
   rounded down. Focused replay may still prove an individual case or recovery. The suggested update to
   seam ruling 14 and the shared runner row is deferred to the project planner because the row serves other modules.
+- 2026-11-28 WP17 final design review, Must Fix 1. Mechanism 17 selects the timeout before each serial retry.
+  WP17.1 exercises a worker that starts testing during A and remains active throughout B. B's single retry
+  completes at fifteen seconds under load and stops at ten in the quiet replay. WP17.2 retains the Mac runs.
