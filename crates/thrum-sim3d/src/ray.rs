@@ -6,7 +6,8 @@ use crate::{
     n,
     pair::pair,
     predicates::{
-        conditioned, conditioned_parts, cross, cylinder_gap, determinant_sum, dot_sum, squared_gap,
+        conditioned, conditioned_parts, cross, cylinder_gap, cylinder_gap_between, determinant_sum,
+        dot_sum, squared_gap,
     },
     shape::validate_point,
 };
@@ -64,14 +65,58 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
             ends: [a, b],
             radius,
         } if a == b && radius == Number::ZERO => point_hit(a, start, motion, direction),
-        Shape::Cuboid { center, half_edges } if half_edges == [Vector3::ZERO; 3] => {
-            point_hit(center, start, motion, direction)
+        Shape::Capsule {
+            ends: [a, b],
+            radius,
+        } if radius == Number::ZERO => {
+            let edge = Vertex::relative(b, a).parts();
+            let normal = cross(conditioned(motion), conditioned(edge[0]))
+                .cross(conditioned(edge[0]))
+                .unit()
+                .unwrap_or(-direction);
+            segment_hit(
+                [a, b].map(|end| {
+                    let [head, tail] = Vertex::relative(end, start).parts();
+                    [head, tail, Vector3::ZERO]
+                }),
+                edge,
+                motion,
+                direction,
+                normal,
+            )
         }
-        _ => {
-            let end = Hull::at_ray_end(shape, start, motion);
-            solid_hit(shape, Hull::new(shape, start), end, motion, direction)
-                .or_else(|| solid_overrun(shape, end, motion, direction))
+        Shape::Cuboid { center, half_edges } => {
+            let mut edges = half_edges.into_iter().filter(|&edge| edge != Vector3::ZERO);
+            match (edges.next(), edges.next()) {
+                (None, _) => point_hit(center, start, motion, direction),
+                (Some(edge), None) => {
+                    let [center, tail] = Vertex::relative(center, start).parts();
+                    let normal = box_axes(half_edges)
+                        .into_iter()
+                        .skip(1)
+                        .find_map(|axis| {
+                            let speed = dot_sum(axis.direction, [motion]);
+                            (speed != Number::ZERO).then(|| {
+                                if speed > Number::ZERO {
+                                    -axis.direction
+                                } else {
+                                    axis.direction
+                                }
+                            })
+                        })
+                        .unwrap_or(-direction);
+                    segment_hit(
+                        [[center, tail, -edge], [center, tail, edge]],
+                        [edge, Vector3::ZERO],
+                        motion,
+                        direction,
+                        normal,
+                    )
+                }
+                _ => cast_solid(shape, start, motion, direction),
+            }
         }
+        _ => cast_solid(shape, start, motion, direction),
     };
     Ok(contact.map(|(fraction, normal)| RayHit {
         fraction,
@@ -79,6 +124,17 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
         normal,
         depth: Number::ZERO,
     }))
+}
+
+fn cast_solid(
+    shape: Shape,
+    start: Vector3,
+    motion: Vector3,
+    direction: Vector3,
+) -> Option<(Number, Vector3)> {
+    let end = Hull::at_ray_end(shape, start, motion);
+    solid_hit(shape, Hull::new(shape, start), end, motion, direction)
+        .or_else(|| solid_overrun(shape, end, motion, direction))
 }
 
 fn point_hit(
@@ -98,33 +154,114 @@ fn point_hit(
     }
     // Once collinearity is known, use the dominant coordinate for the time
     // and for the signed overrun. Subtraction tails still matter at the end.
-    let axis = Vector3::AXES.into_iter().max_by(|a, b| {
-        motion
-            .dot(*a)
-            .abs()
-            .partial_cmp(&motion.dot(*b).abs())
-            .expect("finite motion")
-    })?;
-    let axis = if motion.dot(axis) < Number::ZERO {
+    let axis = dominant_axis(motion);
+    let [head, tail] = offset;
+    point_travel([head, tail, Vector3::ZERO], motion, direction, axis)
+        .map(|fraction| (fraction, -direction))
+}
+
+fn dominant_axis(motion: Vector3) -> Vector3 {
+    let axis = Vector3::AXES
+        .into_iter()
+        .max_by(|a, b| {
+            motion
+                .dot(*a)
+                .abs()
+                .partial_cmp(&motion.dot(*b).abs())
+                .expect("finite motion")
+        })
+        .expect("three axes");
+    if motion.dot(axis) < Number::ZERO {
         -axis
     } else {
         axis
-    };
-    let [distance, tail] = offset;
-    let projected = dot_sum(axis, [distance, tail]);
+    }
+}
+
+fn point_travel(
+    [head, tail, extent]: [Vector3; 3],
+    motion: Vector3,
+    direction: Vector3,
+    axis: Vector3,
+) -> Option<Number> {
+    let projected = dot_sum(axis, [head, tail, extent]);
     if projected < Number::ZERO {
         return None;
     }
-    let remaining = dot_sum(axis, [distance, tail, -motion]);
+    let remaining = dot_sum(axis, [head, tail, extent, -motion]);
     if remaining > SweepGap::Tolerance.units() * direction.dot(axis) {
+        return None;
+    }
+    Some(if remaining >= Number::ZERO {
+        Number::ONE
+    } else {
+        (projected / motion.dot(axis)).min(Number::ONE)
+    })
+}
+
+fn segment_hit(
+    ends: [[Vector3; 3]; 2],
+    edge: [Vector3; 2],
+    motion: Vector3,
+    direction: Vector3,
+    normal: Vector3,
+) -> Option<(Number, Vector3)> {
+    let line = conditioned(motion);
+    let edge = conditioned_parts(edge);
+    let ray = [line, Vector3::ZERO];
+    let (axis, rate) = Vector3::AXES
+        .map(|axis| (axis, determinant_sum(ray, edge, [axis])))
+        .into_iter()
+        .max_by(|a, b| {
+            a.1.abs()
+                .partial_cmp(&b.1.abs())
+                .expect("finite determinants")
+        })?;
+    let [a, b] = ends;
+    if rate == Number::ZERO {
+        // A parallel ray hits only if it shares the segment's line.
+        if Vector3::AXES
+            .into_iter()
+            .any(|axis| determinant_sum(ray, [axis, Vector3::ZERO], a) != Number::ZERO)
+        {
+            return None;
+        }
+        let axis = dominant_axis(motion);
+        return [a, b]
+            .into_iter()
+            .filter_map(|end| point_travel(end, motion, direction, axis))
+            .min_by(|a, b| a.partial_cmp(b).expect("finite fractions"))
+            .map(|fraction| (fraction, -direction));
+    }
+    // Intersect the two lines in their most transverse coordinate plane.
+    // In that plane the segment endpoints must straddle the ray, and in
+    // three dimensions the lines must be coplanar.
+    let axis = [
+        if rate > Number::ZERO { axis } else { -axis },
+        Vector3::ZERO,
+    ];
+    if determinant_sum(ray, edge, a) != Number::ZERO
+        || determinant_sum(ray, axis, a) < Number::ZERO
+        || determinant_sum(ray, axis, b) > Number::ZERO
+    {
+        return None;
+    }
+    let travel = determinant_sum(edge, axis, a);
+    if travel < Number::ZERO {
+        return None;
+    }
+    let [head, tail, extent] = a;
+    let remaining = determinant_sum(edge, axis, [head, tail, extent, -motion]);
+    if remaining > rate.abs() / line.length() * SweepGap::Tolerance.units() {
         return None;
     }
     let fraction = if remaining >= Number::ZERO {
         Number::ONE
     } else {
-        (projected / motion.dot(axis)).min(Number::ONE)
+        let motion_scale = motion.max_component() / line.max_component();
+        (travel / (rate.abs() * motion_scale)).min(Number::ONE)
     };
-    Some((fraction, -direction))
+    Some((fraction, normal))
 }
 
 fn solid_overrun(
@@ -140,8 +277,8 @@ fn solid_overrun(
         _ => None,
     };
     if let Some(center) = sphere_center {
-        let (distance, normal) = sphere(center, shape.radius(), motion)?;
-        return (distance <= tolerance).then_some((Number::ONE, normal));
+        return sphere_overrun(center, shape.radius(), motion, direction)
+            .map(|normal| (Number::ONE, normal));
     }
     // Cover the allowance in the endpoint frame with a power-of-two copy of
     // the input motion. Normalising the displacement would change its line.
@@ -155,6 +292,36 @@ fn solid_overrun(
     let span = line * scale;
     let (fraction, normal) = solid_hit(shape, end, end.translated(-span), span, direction)?;
     (fraction * length <= tolerance).then_some((Number::ONE, normal))
+}
+
+fn sphere_overrun(
+    center: Vector3,
+    radius: Number,
+    motion: Vector3,
+    direction: Vector3,
+) -> Option<Vector3> {
+    let tolerance = SweepGap::Tolerance.units();
+    let line = conditioned(motion);
+    let length = line.length();
+    let along = dot_sum(line, [center]);
+    if along < Number::ZERO {
+        return None;
+    }
+    // If closest approach is past the allowance, the ray is still
+    // approaching at the cutoff. Test the signed sphere equation there
+    // before a rounded chord or distance can change the classification.
+    if along > tolerance * length
+        && squared_gap(direction * tolerance, center, radius) > Number::ZERO
+    {
+        return None;
+    }
+    let chord_squared = -cylinder_gap(center, line, radius);
+    if chord_squared < Number::ZERO {
+        return None;
+    }
+    let half_chord = chord_squared.sqrt() / length;
+    let perpendicular = cross(line, center) / length;
+    (-direction * half_chord + direction.cross(perpendicular)).unit()
 }
 
 fn solid_hit(
@@ -213,12 +380,27 @@ fn sphere(center: Vector3, radius: Number, motion: Vector3) -> Option<(Number, V
     // Keep the supplied direction for the parallel test. Rounding it to a
     // unit vector first can make a ray miss an exactly collinear point.
     let motion = conditioned(motion);
-    let perpendicular = cross(motion, center) / motion.length();
+    let length = motion.length();
+    let perpendicular = cross(motion, center) / length;
     let across = perpendicular.length();
-    if projected < Number::ZERO || across > radius {
+    if projected < Number::ZERO {
         return None;
     }
-    let offset = ((radius - across) * (radius + across)).sqrt();
+    // Near tangency a rounded perpendicular length can erase a crossing
+    // or move its entry by much more than the length's own roundoff.
+    let difference = radius - across;
+    let offset = if difference.abs() < radius / n(1024) {
+        let chord_squared = -cylinder_gap(center, motion, radius);
+        if chord_squared < Number::ZERO {
+            return None;
+        }
+        chord_squared.sqrt() / length
+    } else {
+        if difference < Number::ZERO {
+            return None;
+        }
+        (difference * (radius + across)).sqrt()
+    };
     let time = projected - offset;
     positive_hit(
         time,
@@ -263,8 +445,25 @@ fn capsule(
             None
         };
         let fraction = fraction.or_else(|| {
-            let (when, _) = sphere(center, radius, transverse)?;
-            Some((when / (speed * motion.length())).min(Number::ONE))
+            let section_motion = speed * motion.length();
+            let section_line = transverse.unit()?;
+            let along = center.dot(section_line);
+            let across = cross(section_line, center).length();
+            let closest = motion * (along / section_motion);
+            let time = if (radius - across).abs() < radius / n(1024)
+                && closest.max_component() <= n(4 * crate::DOMAIN_BOUND)
+            {
+                // Subtract the closest ray point in the original frame.
+                // Rounding the projected centre first can hide the chord.
+                let chord_squared = -cylinder_gap_between(a, closest, edge_direction, radius);
+                if chord_squared < Number::ZERO {
+                    return None;
+                }
+                along - chord_squared.sqrt() / edge_length
+            } else {
+                sphere(center, radius, transverse)?.0
+            };
+            (time >= Number::ZERO).then_some((time / section_motion).min(Number::ONE))
         });
         if let Some(fraction) = fraction {
             let point = motion * fraction;
@@ -273,14 +472,8 @@ fn capsule(
                 && along <= edge.length()
                 && hit.is_none_or(|(previous, _)| fraction < previous)
             {
-                let normal = if radius == Number::ZERO {
-                    // A line has no radial displacement at contact. Use the
-                    // incoming direction in the plane perpendicular to it.
-                    transverse.cross(axis).unit().unwrap_or(-direction)
-                } else {
-                    let nearest = closest_on_segment(ends, point);
-                    (point - nearest).unit().unwrap_or(-direction)
-                };
+                let nearest = closest_on_segment(ends, point);
+                let normal = (point - nearest).unit().unwrap_or(-direction);
                 hit = Some((fraction, normal));
             }
         }

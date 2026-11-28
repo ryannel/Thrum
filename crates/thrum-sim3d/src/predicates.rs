@@ -98,19 +98,30 @@ fn square_terms(head: Number, tail: Number) -> [Number; 6] {
 /// unnormalised cross-section. Squaring after dividing by the edge length
 /// can move a point exactly on a turned cylinder's wall off the surface.
 pub(crate) fn cylinder_gap(offset: Vector3, edge: Vector3, radius: Number) -> Number {
+    cylinder_gap_between(offset, Vector3::ZERO, edge, radius)
+}
+
+pub(crate) fn cylinder_gap_between(
+    offset: Vector3,
+    point: Vector3,
+    edge: Vector3,
+    radius: Number,
+) -> Number {
     let mut terms = [Number::ZERO; 36];
-    for (index, (a, b, c, d, component)) in [
-        (offset.y, edge.z, offset.z, edge.y, edge.x),
-        (offset.z, edge.x, offset.x, edge.z, edge.y),
-        (offset.x, edge.y, offset.y, edge.x, edge.z),
+    for (index, (a, a_origin, b, c, c_origin, d, component)) in [
+        (offset.y, point.y, edge.z, offset.z, point.z, edge.y, edge.x),
+        (offset.z, point.z, edge.x, offset.x, point.x, edge.z, edge.y),
+        (offset.x, point.x, edge.y, offset.y, point.y, edge.x, edge.z),
     ]
     .into_iter()
     .enumerate()
     {
+        let (a, a_tail) = two_sum(a, -a_origin);
+        let (c, c_tail) = two_sum(c, -c_origin);
         let (left, left_tail) = product(a, b);
         let (right, right_tail) = product(c, d);
         let (head, rounding) = two_sum(left, -right);
-        let tail = sum([rounding, left_tail, -right_tail]);
+        let tail = sum([rounding, left_tail, -right_tail, a_tail * b, -c_tail * d]);
         let (edge_radius, edge_tail) = product(component, radius);
         terms[index * 12..index * 12 + 6].copy_from_slice(&square_terms(head, tail));
         terms[index * 12 + 6..index * 12 + 12]

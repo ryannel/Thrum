@@ -391,9 +391,11 @@ pub(crate) fn ray_cases(frame: Frame) -> Vec<RayCase> {
     }
     if frame.offset == STOP {
         wide_point_rays(&mut cases);
+        shallow_sphere_endpoints(&mut cases);
     }
     rounded_triangle_rays(frame, &mut cases);
     line_target_endpoints(&mut cases);
+    tilted_segment_rays(&mut cases);
     for sign in [-1, 1] {
         let start = x(n(2 * sign));
         cases.push(RayCase {
@@ -602,6 +604,90 @@ fn line_target_endpoints(cases: &mut Vec<RayCase>) {
                 expected: meets.then_some((n(1), start + motion, normal, n(0))),
             });
         }
+    }
+}
+
+fn shallow_sphere_endpoints(cases: &mut Vec<RayCase>) {
+    let radius = n(3569);
+    let normal = v(-24, -3568, -81) / radius;
+    // 3569² - 3568² - 81² = 24², so the first entry is at x = d.
+    for (label, d, fraction) in [
+        ("before", ratio(-1, 32), Some(ratio(1023, 1024))),
+        ("flush", n(0), Some(n(1))),
+        ("inside-allowance", ratio(1, 128), Some(n(1))),
+        ("at-allowance", ratio(1, 64), Some(n(1))),
+        ("outside-allowance", ratio(1, 32), None),
+    ] {
+        let center = v(24, 3568, 81) + x(d);
+        let axis = v(0, 81, -3568);
+        for (kind, struck) in [
+            ("sphere", sphere(center, radius)),
+            ("capsule", capsule([center; 2], radius)),
+            (
+                "capsule-side",
+                capsule([center - axis, center + axis], radius),
+            ),
+        ] {
+            cases.push(RayCase {
+                id: format!("{kind}-shallow-endpoint-{label}"),
+                start: v(-32, 0, 0),
+                motion: v(32, 0, 0),
+                struck,
+                expected: fraction.map(|fraction| (fraction, x(d.min(n(0))), normal, n(0))),
+            });
+        }
+    }
+}
+
+fn tilted_segment_rays(cases: &mut Vec<RayCase>) {
+    let edge = v(1, 2, 3);
+    let travel = v(4, 3, -1);
+    let crossing = edge / n(2);
+    let start = crossing - travel;
+    for (kind, struck, normal) in [
+        (
+            "capsule",
+            capsule([-edge, edge], n(0)),
+            v(-7, -4, 5) / n(90).sqrt(),
+        ),
+        (
+            "cuboid",
+            box_at(STOP, [edge, STOP, STOP]),
+            v(0, -3, 2) / n(13).sqrt(),
+        ),
+    ] {
+        for (label, motion, fraction) in [
+            ("continued", travel * n(2), Some(ratio(1, 2))),
+            ("flush", travel, Some(n(1))),
+            ("within", travel * ratio(1023, 1024), Some(n(1))),
+            ("beyond", travel * ratio(1016, 1024), None),
+            ("away", -travel, None),
+        ] {
+            cases.push(RayCase {
+                id: format!("{kind}-tilted-line-{label}"),
+                start,
+                motion,
+                struck,
+                expected: fraction
+                    .map(|fraction| (fraction, start + motion * fraction, normal, n(0))),
+            });
+        }
+        for (label, shift) in [("skew", v(0, 0, 1) / n(512)), ("past-segment", edge)] {
+            cases.push(RayCase {
+                id: format!("{kind}-tilted-line-{label}"),
+                start: start + shift,
+                motion: travel * n(2),
+                struck,
+                expected: None,
+            });
+        }
+        cases.push(RayCase {
+            id: format!("{kind}-tilted-line-collinear"),
+            start: edge * n(-2),
+            motion: edge * n(2),
+            struck,
+            expected: Some((ratio(1, 2), -edge, -edge / edge.length(), n(0))),
+        });
     }
 }
 
