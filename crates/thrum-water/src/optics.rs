@@ -276,19 +276,13 @@ impl Gather {
             ],
             immediate_size: 0,
         });
-        let gather = include_str!("optics/gather.wgsl");
-        let gather = if falls {
-            std::borrow::Cow::Owned(gather.replace(
-                "vec4(min(radiance, vec3(65504.0)), 0.0)",
-                "vec4(min(radiance, vec3(65504.0)), select(0.0, 1.0 - textureLoad(opaque_colour, address, 0).a, distance > 0.0))",
-            ))
+        let (gather, entry_point) = if falls {
+            (include_str!("falls/gather.wgsl"), "gather_falls")
         } else {
-            std::borrow::Cow::Borrowed(gather)
+            (include_str!("optics/gather.wgsl"), "gather")
         };
-        let source = library.to_owned()
-            + super::VIEW_RECORDS
-            + include_str!("optics/regions.wgsl")
-            + &gather;
+        let source =
+            library.to_owned() + super::VIEW_RECORDS + include_str!("optics/regions.wgsl") + gather;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -297,7 +291,7 @@ impl Gather {
             label: Some(PASS),
             layout: Some(&layout),
             module: &shader,
-            entry_point: Some("gather"),
+            entry_point: Some(entry_point),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });

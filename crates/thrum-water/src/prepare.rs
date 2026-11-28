@@ -1176,9 +1176,9 @@ fn shader_source(
             }
             + include_str!("surface_composite.wgsl"),
         match optics {
-            ShaderOptics::Surface if falls.is_some() => std::borrow::Cow::Owned(fall_optical_paths()),
-            ShaderOptics::Surface | ShaderOptics::Film => std::borrow::Cow::Borrowed(OPTICAL_PATHS),
-            ShaderOptics::Disabled => std::borrow::Cow::Borrowed(include_str!("optics/disabled.wgsl")),
+            ShaderOptics::Surface if falls.is_some() => FALL_OPTICAL_PATHS,
+            ShaderOptics::Surface | ShaderOptics::Film => OPTICAL_PATHS,
+            ShaderOptics::Disabled => include_str!("optics/disabled.wgsl"),
         },
         map.map_or_else(
             || include_str!("open_surface.wgsl").to_owned(),
@@ -1247,47 +1247,30 @@ fn sampled_textures(source: &str, entry: &str) -> usize {
         .count()
 }
 
+// Keep the shared optics stages in order so the ordinary source is
+// byte-for-byte identical to the existing shader.
 const OPTICAL_PATHS: &str = concat!(
     include_str!("optics/regions.wgsl"),
-    include_str!("optics/paths.wgsl")
+    include_str!("optics/paths.wgsl"),
+    "\n",
+    include_str!("optics/trace.wgsl"),
+    "\n",
+    include_str!("optics/reflection.wgsl"),
+    "\n",
+    include_str!("optics/surface_paths.wgsl"),
 );
 
-fn fall_optical_paths() -> String {
-    OPTICAL_PATHS
-        .replace(
-            "let air_body = registered && side > 0.0;",
-            "let air_body = registered && (side > 0.0 || (side == 0.0 && body.low.w > 0.0));",
-        )
-        .replace(
-            "&& in_box(hit.point, optics.bodies[index])",
-            "&& in_box(hit.point, optics.bodies[index]) && source_matches(hit, optics.bodies[index])",
-        )
-        .replace(
-            "return in_box(hit.point, body) && (side == 0.0 || side * (hit.point.y - origin.y) > 0.0);",
-            "if body.low.w > 0.0 { return side == 0.0 && hit.point.y > origin.y + 0.045 && in_box(hit.point, body) && source_matches(hit, body); }\n        return in_box(hit.point, body) && (side == 0.0 || side * (hit.point.y - origin.y) > 0.0);",
-        )
-        .replace(
-            "((registered && (side == 0.0 || in_box(candidate.point, body)))",
-            "((registered && ((body.low.w == 0.0 && (side == 0.0 || in_box(candidate.point, body))) || (body.low.w > 0.0 && trace_source(candidate, origin, body, true, side))))",
-        )
-        .replace(
-            "let hit = trace(origin, ray, interval, body, true, vec2(0.0), side);",
-            "var hit = trace(origin, ray, interval, body, true, vec2(0.0), side);\n        if body.low.w > 0.0 && side == 0.0 && hit.distance <= 0.0 { hit = nearby_fall(origin, ray, interval, body); }",
-        )
-        .replace(
-            "if (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {",
-            "if (mask & GATHER_BODY_MASK) != 0u && (slope_weight > 0.0 || (mask & optics.shaft_extent.z) != 0u) {",
-        )
-        .replace(
-            "let weight = reflected.edge * slope_weight * reach_weight(along, reach);",
-            "let slope = select(slope_weight, max(slope_weight, smoothstep(0.70, 0.98, n.y)), fall_coverage(reflected) > 0.018);\n        let weight = reflected.edge * slope * reach_weight(along, reach);",
-        )
-        .replace(
-            "var edge_depth = depth;",
-            "outgoing = resolve_level_fall(outgoing, world, v, n, reach, mask, fresnel, reflected);\n    var edge_depth = depth;",
-        )
-        + include_str!("falls/reflect.wgsl")
-}
+const FALL_OPTICAL_PATHS: &str = concat!(
+    include_str!("optics/regions.wgsl"),
+    include_str!("optics/paths.wgsl"),
+    "\n",
+    include_str!("falls/trace.wgsl"),
+    "\n",
+    include_str!("optics/reflection.wgsl"),
+    "\n",
+    include_str!("falls/surface_paths.wgsl"),
+    include_str!("falls/reflect.wgsl"),
+);
 
 fn lend_shore_support(source: &str) -> String {
     const SUPPORT: &str = "let reach = 0.175 * row.swash;
