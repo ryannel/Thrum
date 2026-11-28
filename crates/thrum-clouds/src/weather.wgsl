@@ -223,7 +223,8 @@ fn heap_at(column: vec2<f32>, range: vec2<u32>, deck: vec2<f32>) -> vec4<f32> {
         }
     }
     var area = 0.0;
-    var remainder = 0.0;
+    var subtotal = 0.0;
+    var terms = 0u;
     while height < top {
         var end = top;
         var profile = 0.0;
@@ -246,14 +247,19 @@ fn heap_at(column: vec2<f32>, range: vec2<u32>, deck: vec2<f32>) -> vec4<f32> {
             profile = max(profile, event.profile);
         }
         if profile > 0.0 {
-            let addition = excess(height, end, firm(profile), deck) - remainder;
-            let sum = area + addition;
-            remainder = (sum - area) - addition;
-            area = sum;
+            subtotal += excess(height, end, firm(profile), deck);
+            terms += 1u;
+            if terms == 16u {
+                // Sum short groups first so a tall, densely overlapping
+                // column does not round every contribution at full depth.
+                area += subtotal;
+                subtotal = 0.0;
+                terms = 0u;
+            }
         }
         height = end;
     }
-    return vec4(top, coverage, age, area * p.material.z);
+    return vec4(top, coverage, age, (area + subtotal) * p.material.z);
 }
 
 @compute @workgroup_size(8, 8)

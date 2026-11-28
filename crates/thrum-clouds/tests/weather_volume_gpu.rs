@@ -455,7 +455,7 @@ fn probe() {{
     let readback = Readback::buffer(device, &mut encoder, &output, ..);
     let bytes = readback.wait(device, queue.submit([encoder.finish()]));
     let (values, remainder) = bytes.as_chunks::<4>();
-    assert_eq!(remainder, []);
+    assert_eq!(remainder, [0u8; 0]);
     std::array::from_fn(|i| f64::from(f32::from_le_bytes(values[i])))
 }
 
