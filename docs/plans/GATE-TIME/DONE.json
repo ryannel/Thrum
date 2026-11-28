@@ -933,7 +933,7 @@
     {
       "id": "WP5",
       "name": "The post-rollout record shows a five-minute median for Rust landings",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -962,7 +962,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP5.1 needs a revised plan that addresses the timing miss and specifies how to prove the window given the missing logs.",
+        "work": {
+          "commit": "b88cff4af8872f637d9fb00a4fc3e6fab8c6a6b5",
+          "branch": "build/gate-time-wp5-resume",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP5-handoff.md"
+      }
     }
   ]
 }
