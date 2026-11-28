@@ -18,6 +18,11 @@ void probe_reset(void) {
         object:AVAudioSession.sharedInstance];
 }
 
+void probe_media_services_lost(void) {
+    [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionMediaServicesWereLostNotification
+        object:AVAudioSession.sharedInstance];
+}
+
 @interface ProbeScene : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;
 @end

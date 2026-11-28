@@ -536,6 +536,8 @@ impl Handle {
             *voice = Self::emitter_voice(&self.emitters, &self.sounds, &self.samples, index);
         }
         self.state_writer.publish();
+        // Signal after publishing, before deciding whether state needs a running-epoch command.
+        self.transport.snapshot_published();
     }
 
     fn send_state(&mut self, change: StateChange) -> bool {

@@ -2,8 +2,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 
 use crate::{Fate, Outcome, PlayNumber, Record};
 
+const RUNNING: u64 = 1;
+const SNAPSHOT_PUBLISHED: u64 = 2;
+const EPOCH_SHIFT: u32 = 2;
+
 pub(crate) struct Transport {
-    // Low bit is running. The upper bits are the epoch.
+    // An owner starting an epoch uses the snapshot bit to detect a competing publication.
     state: AtomicU64,
     closed: AtomicBool,
     last_drained_play: AtomicU64,
@@ -15,7 +19,7 @@ pub(crate) struct Transport {
 impl Transport {
     pub(crate) fn new(outcomes: usize, epoch: u64) -> Self {
         Self {
-            state: AtomicU64::new(epoch << 1),
+            state: AtomicU64::new(epoch << EPOCH_SHIFT),
             closed: AtomicBool::new(false),
             last_drained_play: AtomicU64::new(0),
             serial: AtomicU64::new(0),
@@ -26,11 +30,27 @@ impl Transport {
 
     pub(crate) fn state(&self) -> (u64, bool) {
         let state = self.state.load(SeqCst);
-        (state >> 1, state & 1 != 0)
+        (state >> EPOCH_SHIFT, state & RUNNING != 0)
     }
 
-    pub(crate) fn set_state(&self, epoch: u64, running: bool) {
-        self.state.store((epoch << 1) | u64::from(running), SeqCst);
+    pub(crate) fn snapshot_published(&self) {
+        self.state.fetch_or(SNAPSHOT_PUBLISHED, SeqCst);
+    }
+
+    pub(crate) fn begin_start(&self) {
+        self.state.fetch_and(!SNAPSHOT_PUBLISHED, SeqCst);
+    }
+
+    pub(crate) fn try_start(&self, epoch: u64) -> bool {
+        let stopped = epoch << EPOCH_SHIFT;
+        self.state
+            .compare_exchange(stopped, stopped | RUNNING, SeqCst, SeqCst)
+            .is_ok()
+    }
+
+    pub(crate) fn stop(&self, epoch: u64) {
+        // Preserve synchronization with snapshot publications across the epoch boundary.
+        self.state.swap(epoch << EPOCH_SHIFT, SeqCst);
     }
 
     pub(crate) fn close(&self, last_drained_play: u64) {

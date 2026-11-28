@@ -166,13 +166,31 @@ impl Mix {
 
     /// Permits pulls. After an interruption or rebuild, output ramps up from silence.
     pub fn start_pulling(&mut self) {
+        self.start_pulling_after_snapshot(|| {});
+    }
+
+    fn start_pulling_after_snapshot(&mut self, mut after_snapshot: impl FnMut()) {
         if self.record.pulling {
             return;
         }
-        // Restore stopped state before the handle can submit commands in the new epoch.
-        self.restore_state();
+        let mut reader = self
+            .state_reader
+            .take()
+            .expect("mix owns its snapshot subscriber");
+        let mut changed = false;
+        loop {
+            self.transport.begin_start();
+            changed |= reader.refresh();
+            after_snapshot();
+            // Accept commands only after claiming the stopped snapshot. Later game changes
+            // go through the command FIFO, even while the owner is restoring that snapshot.
+            if self.transport.try_start(self.record.epoch) {
+                break;
+            }
+        }
+        self.restore_state(changed.then(|| reader.current()));
+        self.state_reader = Some(reader);
         self.record.pulling = true;
-        self.transport.set_state(self.record.epoch, true);
     }
 
     /// Stops rendering and advances the epoch if pulling had started.
@@ -182,7 +200,7 @@ impl Mix {
         }
         self.record.pulling = false;
         self.record.epoch += 1;
-        self.transport.set_state(self.record.epoch, false);
+        self.transport.stop(self.record.epoch);
         while let Some(voice) = self.shots.pop() {
             if let Some(outcome) = voice.pending {
                 self.finish(outcome, Fate::Interrupted);
@@ -218,7 +236,7 @@ impl Mix {
             self.stop_pulling();
         } else {
             self.record.epoch += 1;
-            self.transport.set_state(self.record.epoch, false);
+            self.transport.stop(self.record.epoch);
             self.apply_waiting();
         }
         self.retired = true;
@@ -313,12 +331,8 @@ impl Mix {
         }
     }
 
-    fn restore_state(&mut self) {
-        let mut reader = self
-            .state_reader
-            .take()
-            .expect("mix owns its snapshot subscriber");
-        if let Some(snapshot) = reader.latest() {
+    fn restore_state(&mut self, snapshot: Option<&mut snapshot::Snapshot>) {
+        if let Some(snapshot) = snapshot {
             self.state_floor = Some(snapshot.revision);
             self.listener = snapshot.listener;
             self.volumes = snapshot.volumes;
@@ -376,7 +390,6 @@ impl Mix {
                 }
             }
         }
-        self.state_reader = Some(reader);
     }
 
     fn finish(&mut self, mut outcome: Outcome, fate: Fate) {
@@ -632,4 +645,74 @@ fn clip(sample: f32, knee: f32) -> f32 {
     (knee + width * (excess / (width + excess)))
         .min(f32::from_bits(1.0f32.to_bits() - 1))
         .copysign(sample)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Handle, Place};
+
+    #[test]
+    fn resume_includes_state_published_after_the_first_snapshot_read() {
+        let config = Config {
+            ramp_frames: 8,
+            ..Config::default()
+        };
+        let (mut handle, mut mix) = Handle::new(config).unwrap();
+        let sound = handle.add_sound(vec![8192; 32].into(), 1).unwrap();
+        handle
+            .start_emitter(sound, VoiceSettings::default())
+            .unwrap();
+        handle.update();
+        mix.start_pulling();
+        mix.pull(&mut [0.0; 16]);
+        mix.stop_pulling();
+        handle.update();
+
+        let mut first_read = true;
+        mix.start_pulling_after_snapshot(|| {
+            if std::mem::take(&mut first_read) {
+                handle.set_listener(Listener {
+                    position: [20.0, 0.0, 0.0],
+                    ..Listener::default()
+                });
+                handle.set_volumes(Volumes {
+                    master: 0.5,
+                    ..Volumes::default()
+                });
+                assert!(!handle.record().pulling);
+            }
+        });
+        let number = handle.play(Play {
+            tick: Some(17),
+            settings: VoiceSettings {
+                place: Some(Place {
+                    position: [0.0; 3],
+                    radius: 2.0,
+                }),
+                ..VoiceSettings::default()
+            },
+            ..Play::new(sound, 77)
+        });
+        // This later listener write must stay behind the play in the command queue.
+        handle.set_listener(Listener::default());
+        let mut frames = [[0.0; 2]; 12];
+        mix.pull(frames.as_flattened_mut());
+        for (index, frame) in frames.into_iter().enumerate() {
+            let gain = index.min(8) as f32 / 8.0;
+            assert_eq!(frame.map(f32::to_bits), [f32::to_bits(gain * 0.125); 2]);
+        }
+        let mut outcomes = Vec::new();
+        handle.read_outcomes(|outcome| outcomes.push(outcome));
+        assert_eq!(
+            outcomes,
+            [Outcome {
+                number,
+                event: 77,
+                tick: Some(17),
+                epoch: 1,
+                fate: Fate::OutOfRange,
+            }]
+        );
+    }
 }

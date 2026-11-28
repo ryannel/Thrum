@@ -206,7 +206,11 @@ impl AppleOutput {
     /// # Errors
     /// Returns the typed setup error. The device remains unavailable for a later retry.
     pub fn open(&mut self) -> Result<(), OutputError> {
-        self.resume()
+        self.resume()?;
+        if self.state == OutputState::WithoutDevice {
+            return Err(OutputError::Unavailable);
+        }
+        Ok(())
     }
 
     fn open_device(&mut self) -> Result<(), OutputError> {
@@ -322,6 +326,7 @@ impl AppleOutput {
     }
 
     /// Resumes from the stopped positions using the current game state.
+    /// On iOS, a system interruption or media-services loss can defer the restart.
     ///
     /// # Errors
     /// Returns a native activation or start error.

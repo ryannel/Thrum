@@ -2,6 +2,8 @@ use std::{
     fs::File,
     io::{BufWriter, Write},
     path::{Path, PathBuf},
+    sync::Barrier,
+    thread,
     time::{Duration, Instant},
 };
 use thrum_audio::{
@@ -266,8 +268,15 @@ struct Lifecycle {
 }
 
 impl Lifecycle {
+    fn config() -> Config {
+        Config {
+            glide_step: 1.0,
+            ..Config::default()
+        }
+    }
+
     fn before(log: &mut Log) -> Self {
-        let (output, mut handle) = device(Config::default());
+        let (output, mut handle) = device(Self::config());
         let (emitter, play) = initial(&mut handle);
         render(&output, 2);
         let number = handle.play(play);
@@ -330,7 +339,36 @@ impl Lifecycle {
     fn resume(&mut self, log: &mut Log) {
         assert_eq!(self.handle.record().frames, self.stopped.frames);
         assert_eq!(self.output.captured_pulls(), self.pulls);
-        self.output.resume().unwrap();
+        let start = Barrier::new(2);
+        let writes = thread::scope(|scope| {
+            let handle = &mut self.handle;
+            let game = scope.spawn(|| {
+                // Complete one write while stopped, then race further writes against restart.
+                handle.set_volumes(Volumes {
+                    master: 0.25,
+                    ..VOLUMES
+                });
+                start.wait();
+                let mut writes = 1;
+                while !handle.record().pulling {
+                    handle.set_volumes(Volumes {
+                        master: if writes % 2 == 0 { 0.25 } else { 0.75 },
+                        ..VOLUMES
+                    });
+                    writes += 1;
+                    thread::yield_now();
+                }
+                writes
+            });
+            start.wait();
+            self.output.resume().unwrap();
+            game.join().unwrap()
+        });
+        let volumes = self.handle.volumes();
+        log.note(format_args!(
+            "game wrote volumes {writes} times across restart, final master {}",
+            volumes.master
+        ));
         assert_eq!(self.output.state(), (OutputState::Running, 1));
         render(&self.output, 4);
         let tap = self.output.tap().unwrap();
@@ -340,14 +378,14 @@ impl Lifecycle {
         let resumed = &tap.samples[first * 2..];
         zeros(&resumed[..2]);
         assert!(resumed[2..].iter().any(|&s| s != 0.0));
-        let (mut handle, mut oracle) = Handle::new(Config::default()).unwrap();
+        let (mut handle, mut oracle) = Handle::new(Self::config()).unwrap();
         let (emitter, _) = initial(&mut handle);
         oracle.start_pulling();
         oracle.pull(&mut vec![0.0; first * 2]);
         assert_eq!(handle.record().music_position, self.stopped.music_position);
         oracle.stop_pulling();
         handle.set_emitter(emitter, SETTINGS);
-        handle.set_volumes(VOLUMES);
+        handle.set_volumes(volumes);
         handle.update();
         oracle.start_pulling();
         let mut expected = vec![0.0; resumed.len()];
@@ -498,6 +536,7 @@ mod ios {
         cell::RefCell,
         ffi::{CStr, c_char},
     };
+    use thrum_audio::output::OutputError;
 
     enum Test {
         Lifecycle(Lifecycle),
@@ -511,6 +550,7 @@ mod ios {
     unsafe extern "C" {
         fn probe_interruption(ended: i32);
         fn probe_reset();
+        fn probe_media_services_lost();
     }
 
     fn begin(log: &mut Log) -> Test {
@@ -579,6 +619,63 @@ mod ios {
         assert_eq!(output.state(), (OutputState::Running, 3));
     }
 
+    fn verify_media_services(log: &mut Log) {
+        let (mut output, mut handle) = device(Config {
+            ramp_frames: 8,
+            ..Config::default()
+        });
+        let sound = handle.add_sound(vec![8192; 32].into(), 1).unwrap();
+        handle
+            .start_emitter(sound, VoiceSettings::default())
+            .unwrap();
+        handle.update();
+        render(&output, 1);
+        let stopped = handle.record().frames;
+        let play = Play {
+            tick: Some(73),
+            ..Play::new(sound, 91)
+        };
+        let pending = handle.play(play);
+        unsafe { probe_media_services_lost() };
+        output.service().unwrap();
+        assert_eq!(output.open(), Err(OutputError::Unavailable));
+        unsafe { probe_media_services_lost() };
+        assert_eq!(output.open(), Err(OutputError::Unavailable));
+        output.resume().unwrap();
+        assert_eq!(output.state(), (OutputState::WithoutDevice, 1));
+        assert!(matches!(output.info(), Err(OutputError::Unavailable)));
+        assert_eq!(handle.record().frames, stopped);
+        handle.set_volumes(Volumes {
+            master: 0.5,
+            ..Volumes::default()
+        });
+        handle.update();
+        let absent = handle.play(play);
+        let outcomes = collect(&mut handle);
+        assert_eq!(outcomes.len(), 2);
+        assert!(outcomes.contains(&outcome(pending, play, 0, Fate::Interrupted)));
+        assert!(outcomes.contains(&outcome(absent, play, 1, Fate::NothingPulling)));
+        log.note(format_args!(
+            "media services lost, open returned Unavailable twice, resume deferred at frame {stopped}; {outcomes:?}"
+        ));
+
+        unsafe { probe_reset() };
+        output.service().unwrap();
+        assert_eq!(output.state(), (OutputState::Running, 1));
+        render(&output, 1);
+        let tap = output.tap().unwrap();
+        assert_eq!(tap.pulls[1].epoch, 1);
+        assert_eq!(tap.pulls[1].first_frame as u64, stopped);
+        let resumed = &tap.samples[tap.pulls[1].first_frame * 2..];
+        let expected = (0..resumed.len() / 2)
+            .flat_map(|frame| [frame.min(8) as f32 / 64.0; 2])
+            .collect::<Vec<_>>();
+        assert_bits(resumed, &expected);
+        assert_eq!(handle.record().voices, 1);
+        log.note("media services reset reopened epoch 1 and restored the loop at current volume");
+        log.tap("media-services", &tap);
+    }
+
     #[unsafe(no_mangle)]
     unsafe extern "C" fn audio_start(path: *const c_char) {
         let path = unsafe { CStr::from_ptr(path) }.to_str().unwrap();
@@ -624,6 +721,7 @@ mod ios {
                     }
                     Test::Interrupted(output, handle, stopped) => {
                         verify_interrupted(&mut log, output, handle, stopped);
+                        verify_media_services(&mut log);
                         log.note("PASS");
                     }
                 }

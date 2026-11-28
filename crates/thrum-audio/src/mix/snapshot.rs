@@ -92,14 +92,18 @@ impl Publisher {
 }
 
 impl Subscriber {
-    #[expect(unsafe_code, reason = "only the subscriber owns the acquired snapshot")]
-    pub(crate) fn latest(&mut self) -> Option<&mut Snapshot> {
+    pub(crate) fn refresh(&mut self) -> bool {
         if self.mailbox.middle.load(Ordering::Acquire) & DIRTY == 0 {
-            return None;
+            return false;
         }
         self.front = self.mailbox.middle.swap(self.front, Ordering::AcqRel) & !DIRTY;
+        true
+    }
+
+    #[expect(unsafe_code, reason = "only the subscriber owns the acquired snapshot")]
+    pub(crate) fn current(&mut self) -> &mut Snapshot {
         // SAFETY: After the exchange only the subscriber owns front. A new publish uses one
-        // of the two other slots. The borrow ends before another call can exchange this slot.
-        Some(unsafe { &mut *self.mailbox.slots[self.front].get() })
+        // of the two other slots. The borrow ends before refresh can exchange this slot.
+        unsafe { &mut *self.mailbox.slots[self.front].get() }
     }
 }
