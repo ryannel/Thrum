@@ -728,9 +728,9 @@ features and exact test identity. Apply this to the workspace pass and the draw-
 rerun requires a passing result for that exact case. Assertion failures, repeat timeouts, missing results and
 runner errors still fail the check. The report gives the case, both times and the verdict, and calls out reruns
 that passed above ten seconds so they remain visible for speed work. At WP14, `./dev check` still used ten
-seconds for both attempts, even when its selection ran the whole workspace. WP17 uses the longer profile for
-merge retries when another test run overlaps them. The fast-test target, the empty exemption list and the guard
-counts stay as in WP12 and WP13.
+seconds for both attempts, even when its selection ran the whole workspace. WP17 allows up to thirty seconds
+for a merge retry when the runner observes another run executing tests during that retry's first ten seconds.
+The fast-test target, the empty exemption list and the guard counts stay as in WP12 and WP13.
 
 Allowing more time on the workspace rerun covers both CPU scheduling and GPU contention and costs extra wall time
 only for a test that already stopped. A test that now takes more than ten seconds can pass `check-all` within the
@@ -830,23 +830,30 @@ Keep the parallel selection, groups and ten-second first attempt for package, wh
 merge passes, including the configured launcher and its fallback. After the parallel invocation exits, retry
 only its timed-out binary/test pairs, once, on one test thread with the same build, features and GPU requirement.
 
-Drain the queue one exact case at a time. Immediately before dispatching each retry, check whether a worker
-from another run is executing a test on this Mac. Give that case WP14's 30-second nextest profile if the
-worker is active, and the ten-second default otherwise. Observe overlap during the retry as well. A pass
-above ten and at most thirty seconds recovers only with a separate worker's run identity and an observation
-time inside that case's execution interval. The gate's own workers, an idle launcher, a compiler and a
-sample from a previous case cannot supply that evidence. A clean first pass finishes without querying other
-processes, taking a lock or starting another run.
+Drain the queue one exact case at a time. Measure the retry from the start of test execution. Stop a case
+still running at ten seconds unless the runner has observed a worker from another run executing a test on
+this Mac during those first ten seconds. Record the worker's run identity and observation time. That
+observation allows the same attempt to continue up to thirty seconds total, even if the worker started
+after dispatch or has since finished. Each retry begins with a fresh observation window. The gate's own
+workers, an idle launcher, a compiler and observations from earlier cases do not qualify. A clean first
+pass finishes without querying other processes, taking a lock or starting another run.
 
-The fast fixture gives the production runner two first-attempt timeouts, A then B. Both replays use the same
-simulated time to completion for each retry (two seconds for A, fifteen for B). For each exact-case command the
-runner dispatches, the fixture takes the cutoff from that command's nextest profile and advances the clock to
-completion or timeout, whichever comes first. The resulting case record feeds the production merge verdict.
+The dispatched command must allow the live deadline to take effect. For example, the runner can launch the
+exact case with WP14's thirty-second profile and stop the running test at ten seconds if it has observed
+no overlap. A pass at the applicable deadline counts. The builder chooses how to enforce the stop.
 
-| Other run during the serial queue | A's only retry | B's only retry | Merge verdict |
+The fast fixture supplies two first-attempt timeouts, A then B. At the execution boundary it supplies a
+clock, the other worker's activity and a script for each test. A passes at two seconds. B would finish at
+fifteen in every row. Advance each dispatched command until its scripted result, its actual profile cutoff
+or the production runner's stop takes effect. Send that result through the production merge verdict. Each
+row dispatches A and B once each.
+
+| Other worker's activity | A's retry | B's retry | Merge verdict |
 |---|---|---|---|
-| Compiling at queue creation and A's dispatch. Starts executing tests one second into A and continues throughout B. | Ten-second profile, passes at two | Thirty-second profile, passes at fifteen with overlap recorded during B | Pass |
-| No other run executes tests | Ten-second profile, passes at two | Ten-second profile, stops at ten | Fail |
+| Compiles until one second into A, then runs tests throughout B | Pass at two | Pass at fifteen | Pass |
+| Runs tests when the queue forms, finishes one just before B is dispatched, resumes one second into B's execution | Pass at two | Pass at fifteen | Pass |
+| As above, with B scripted to fail an assertion at fifteen | Pass at two | Assertion at fifteen | Fail |
+| No other run executes tests | Pass at two | Stop at ten | Fail |
 
 Report both attempt durations, the applicable limit and the verdict for each case. An assertion on either
 attempt (including one beside a recovered timeout),
@@ -873,8 +880,8 @@ the retry count to vary. Save the selection reason, case count, retry count and 
 load through the queue, total wall time and exit status.
 
 Account for all five cases by binary and full name and show at least one real ten-second stop recovered above
-ten and within thirty seconds with the overlapping worker identified. A focused replay on the same candidate
-under comparable contention may supply an individual case or that recovery. Both attempts and the verdict
+ten and within thirty seconds. Identify the other worker observed during that retry's first ten seconds. A
+focused replay on the same candidate under comparable contention may supply an individual case or that recovery. Both attempts and the verdict
 must come from one invocation of the production merge runner. Only the timed whole-workspace invocation counts
 toward the queue and deadline. If it exhausts the deadline or the cap still loses a case, record the timings
 and contention for replanning.
@@ -882,7 +889,7 @@ and contention for replanning.
 For the quiet comparison use a matching Rust selection and warm builds before and after. Record load, coverage,
 nextest invocations, concurrency and test-step wall times. Verify each selected build finishes on its first
 pass at the same parallelism, with no new wait. Keep both trials in WP17 evidence. The recurring guard exercises the runner's
-command selection and verdict with fixture results and needs neither a GPU nor a real-time delay.
+dispatch, deadline enforcement and verdict with the simulated clock and needs neither a GPU nor a real-time delay.
 
 ## Cargo cache for merge verification
 
@@ -945,7 +952,7 @@ test command only after it passes this proof. WP5 measures the real rollout inde
 | A long test: marked `#[ignore]` with a reason that starts `long:`, in a binary the main-tier list names; the main-branch check `long-tests` runs it | Any module with a test that takes over about ten seconds and cannot be made fast. Its builder adds the binary to the list, with the fault the test leaves unguarded before a merge |
 | The main-tier list, `.config/long-tests.txt`: each long-test binary with its package and build, and each package with tests behind a Cargo feature, with those features, whole or by test binary. The docs check fails a test file or target that names a feature the list does not cover | Any module that adds a long test, or a test behind a Cargo feature in a package the list does not cover whole |
 | The merge selection: `./dev check` runs the tests of the packages a change can reach, by Cargo's graph and the path rules and declared edges of mechanism 4; `./dev check-all` runs the whole workspace | Every builder. A module that adds a folder outside a package gets the whole workspace on every change there until it adds a path rule. A module that adds a test reading another package's files at run time declares the edge in the same landing |
-| The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 keeps a ten-second merge retry verdict unless another test run overlaps the case, when a passing retry can take up to thirty seconds. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
+| The runner, from WP8: a test runs in a process of its own, beside tests of every other binary, with cargo-nextest installed. From WP13 a test is stopped at ten seconds and rerun once serially under the same limit. WP14 gives `./dev check-all` a 30-second serial retry and reports passes above ten seconds. WP17 stops a running merge retry at ten seconds unless another run is observed executing tests during the retry's first ten seconds, which allows that attempt up to thirty seconds total. `.config/nextest.toml` holds the groups of tests that take turns and the tests counted as heavy. From WP16 `./dev long-tests` runs the tests behind a Cargo feature the same way, a process to each test, under the profile `main-tier`, whose only limit is a hang guard of 120 seconds | Every module that writes a test. A test relies on no other test of its binary having run and on no static it shares with one. A test that needs a device to itself joins a group, and one that starts a thread pool is counted as heavy, in the same landing |
 | Two rules for a test written or changed from 21 November 2026, which [the test tiers](../../../ORCHESTRATE.md#test-tiers) state: it uses the smallest world that shows its behaviour, and it tests logic without a device, leaving a GPU test only what a device alone can show | Every module that writes a test, and every planner and reviewer |
 | The guard rules, from WP12: `limit-exempt`, `main-tier` and `test-binary`, each a count that can only fall. `main-tier` rises only through its version, in a landing that a done-when item asks for. `test-binary` counts the lines of `.config/unplanned-test-binaries.txt`, and fails a test target that is neither on that list nor named by a plan | Every builder: no new exemption from the limit, no main-tier test without an item that asks for it, and a new test in a test file that exists. A landing in any module that deletes, renames or folds a target on that list takes its line off the list, whatever files the module's plan gives it. Every planner: an item that adds a main-tier test says what only it can show; a binary a builder is to create is named by an item's check; and the last check naming a binary that exists is not dropped |
 | The check's closing lines, from WP8 and WP12: the time of each step, the ten slowest tests, the summed time of the tests and of the GPU tests. Reports, never a gate | The lead and every builder, and WP5's record |

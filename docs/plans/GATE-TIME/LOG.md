@@ -151,3 +151,8 @@
 - 2026-11-28 WP17 Must Fix 1, fixture proof. Mechanism 17 and WP17.1 fix A and B's simulated durations across
   both replays and derive each result from the dispatched command's profile. Reusing A's ten-second profile for
   B now produces a timeout in the loaded replay and fails the item even if the verdict code observes overlap.
+- 2026-11-28 WP17 design review, Must Fix 1. Mechanism 17 and WP17.1 let an observation during a running
+  retry extend that same attempt to thirty seconds total. The fixture now includes a worker idle at B's
+  dispatch that resumes one second later. B reaches its pass or assertion at fifteen under load and stops
+  at ten in the quiet replay. Each outcome follows the dispatched profile and the runner's stop. WP17.2
+  checks the timestamp of the qualifying observation in the planned Mac qualification.
