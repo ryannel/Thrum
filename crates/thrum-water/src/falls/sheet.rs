@@ -820,7 +820,7 @@ fn strand_centre(
     let before = Vec3::from_slice(&sample((fraction - 0.08).max(0.0)).world_time);
     let after = Vec3::from_slice(&sample((fraction + 0.08).clamp(0.0, 1.0)).world_time);
     let smoothing = (4.0 * fraction * (1.0 - fraction)).max(0.0) as f32;
-    let join = ((0.32 - fraction as f32) / 0.20).clamp(0.0, 1.0);
+    let join = ((0.96 - fraction as f32) / 0.83).clamp(0.0, 1.0);
     let join = join * join * (3.0 - 2.0 * join);
     let mut position = world.lerp((before + after) * 0.5, 0.46 * smoothing)
         + trickle_roll(vertex, fraction as f32) * join;

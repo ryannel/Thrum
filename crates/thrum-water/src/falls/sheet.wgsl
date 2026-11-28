@@ -441,9 +441,9 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let plunge_foot = mix(ribbon_foot, strand_foot, breakup);
     let meets_pool = input.receiving.z > 1.5;
     let foot = select(path_foot, plunge_foot, meets_pool);
-    let reach = 0.77 + 0.17 * noise_hash(vec2(36.0, input.strand_lip * 8.41));
-    let feathered_foot = 1.0 - smoothstep(reach - 0.14, reach + 0.14, fraction);
-    let contact_cover = foot * mix(1.0, feathered_foot, 0.84 * mixed_air)
+    let reach = 0.79 + 0.10 * noise_hash(vec2(36.0, input.strand_lip * 8.41));
+    let feathered_foot = 1.0 - smoothstep(reach - 0.07, reach + 0.10, fraction);
+    let contact_cover = foot * select(1.0, feathered_foot, is_filament)
         * mix(1.0, smoothstep(0.18, 0.71, tear + 0.54 * fine),
         smoothstep(0.51, 0.90, input.across_fraction.w));
     let wet_cover = strand_cover * contact_cover * passing_cover;
