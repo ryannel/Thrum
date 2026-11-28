@@ -404,7 +404,12 @@ fn sheet_shade(input: SheetVertex, solid: bool) -> FallOutput {
     // A strand viewed along its axis occupies less of the projected film.
     // Its remaining optical coverage is drawn over the water behind it.
     let projected_width = length(cross(look, tangent));
-    let projected_cover = select(1.0, smoothstep(0.52, 0.89, projected_width), is_filament);
+    let downstream = normalize(tangent * vec3(1.0, 0.0, 1.0) + vec3(1e-6, 0.0, 0.0));
+    let through_to_pool = smoothstep(0.06, 0.28, -dot(look, downstream))
+        * smoothstep(0.05, 0.26, look.y);
+    let pool_overlap = select(1.0, 1.0 - 0.69 * through_to_pool, input.receiving.z > 0.5);
+    let projected_cover = select(1.0,
+        smoothstep(0.52, 0.89, projected_width) * pool_overlap, is_filament);
     let presence = strand_cover * boundary * passing_cover * root_coverage * projected_cover;
     if wet_cover < 0.015 {
         discard;
