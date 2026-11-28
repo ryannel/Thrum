@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A rule asks whether two 3D shapes touch, where a ray meets one and where a moving one is stopped, and gets the same answer on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-2D:WP3"
       ],
@@ -194,17 +194,7 @@
         }
       ],
       "failed_reviews": 5,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "A shallow capsule ray reports the capsule before a nearer wall",
-          "repeat": false
-        },
-        {
-          "name": "Finite rays misclassify entry at a tilted capsule side",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP2",

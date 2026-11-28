@@ -409,7 +409,7 @@
         {
           "verdict": "fail",
           "commit": "0cd335750e359e5f3f136ef57b5ee4f4eb99e89d",
-          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review-8.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "pass",
@@ -450,6 +450,41 @@
             "turns": 1
           },
           "at": "2026-11-28T20:50:35Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "bb1642f323d8d837536487bd96248a6a2633224b",
+          "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass",
+            "WP1.6": "pass",
+            "WP1.7": "pass",
+            "WP1.8": "pass",
+            "WP1.9": "pass",
+            "WP1.10": "pass",
+            "WP1.11": "pass"
+          },
+          "summary": "WP1 passes all eleven items. The repaired ray query puts the nearer wall first and correctly classifies finite entries on a tilted capsule in both endpoint orders. All 15,499 retained answers agree bit for bit across Mac development and release, Chrome Wasm, and the iPhone simulator.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 101855,
+            "cached": 2145792,
+            "output": 9720,
+            "turns": 1
+          },
+          "at": "2026-11-28T21:17:53Z"
         }
       ],
       "authorised": {
@@ -494,6 +529,13 @@
           "output": 92364,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "bb1642f323d8d837536487bd96248a6a2633224b",
+        "review": ".orchestrate/evidence/SIM-3D/WP1-review.md",
+        "checked": "55b9abd98f827862a82755337c5395453abc0cc4",
+        "at": "2026-11-28T21:17:53Z"
       }
     },
     "WP2": {
