@@ -806,7 +806,7 @@
     {
       "id": "WP13",
       "name": "Sun shadows hold still as the Sun moves, start at the foot of what casts them, and thin out with distance with no line where they stop, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Sun shadows as in Red Dead Redemption 2's open country, this module's shadow reference since WP6, and as Horizon Forbidden West holds them while its time of day runs: edges that slide and never step, crawl or shimmer, shadows that start at the foot of what casts them, sharper at contact and softer with the blocker's distance, and small shadows that thin out with distance with no line where they stop. Judged in words from the running game against each item's list and beside the takes from before, never against a target image. Grounding is judged in sunlight: the darkening of contact in shade is WP14's, and a cube inside another shadow is not judged here.",
       "items": [
         {
@@ -817,7 +817,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/guard-band/layout-evidence.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
         {
@@ -887,9 +887,9 @@
           "statement": "The cost of the change is on record before and after, from takes paired in one session between the starting commit and the claimed one, order alternated, capture off, each with the host's load. There are three rows, all on the exit flythrough. The Mac's Apple recipe with MetalFX, EDR and the governor on, at full screen on the built-in display at the 67% output scale, with the output extent it resolved, whether a launch setting forced the scale or the frame rate, and the governor's render scale and drawn extent through each take. The Mac's portable recipe with the governor off, in a 1920 \u00d7 1080 window. Chrome, at the extent the record states. Each row gives the median and 95th percentile GPU time of every Sun cascade's pass, the caster height map, the air's shadow pass, the Sun's caster cull and the forward opaque pass; the sum of the Sun's work, with the caster cull in it; the draws and triangles each Sun pass issued; and the number of lists the caster cull prepared. Where the Sun's summed work, the caster cull alone or the forward pass is more than about a quarter over its time before, its investigation is beside it, naming each lever of the design's cost section that was tried and what it bought. The record ends with the hand-off to `APPLE-PRESENTATION` WP17. On the full-screen row it gives the whole frame's timed span at the median and the 95th percentile and the 120 Hz refresh intervals served and missed, before and after, and the commit of WP17's closing sitting, or that none has been taken. It states which of the design's three cases holds: the sitting is still to come; it predates this change and stands; or it predates this change and is to be taken again, in which case the builder's handoff asks the lead for it. No figure in the record decides this item. Record: paired pass timings in the working folder.",
           "ask": "Is the record in `.orchestrate/evidence/ATMOSPHERE/WP13/cost.md` paired on the two commits in one session, order alternated, capture off, with the host's load, for the two Mac rows and Chrome? Is the Apple row taken at full screen at the 67% output scale, with the resolved output extent and the governor's render scale and drawn extent through each take? Does every row time the Sun's caster cull and count it in the Sun's sum, with each Sun pass's draws and triangles beside the times? Where a figure is more than about a quarter over its time before, is the investigation there with the levers tried and what each bought? Does the record end with the hand-off to WP17, stating one of the three cases from the spans it gives, and where the sitting predates the change and the span rose, does the builder's handoff ask the lead for the sitting again? Does the record claim no budget?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-cost/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
         {
@@ -924,13 +924,13 @@
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Shifted near Sun maps lose part of the declared guard band",
-          "item": "WP13.1",
-          "different": "The previous finding concerned caster membership and is resolved. This receiver projects less than the declared minimum distance from the edge of a shifted map.",
+          "name": "The final cost pairs omit the original two-cascade renderer",
+          "item": "WP13.8",
+          "different": "The earlier cost findings concerned Chrome take order and an untried 16 m lever. Both were fixed. The final renderer is paired only with an intermediate nested-cascade build.",
           "repeat": false
         }
       ]

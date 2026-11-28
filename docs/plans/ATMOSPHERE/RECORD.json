@@ -1179,7 +1179,7 @@
         {
           "verdict": "fail",
           "commit": "620e5356617313e1b1b8155dfbb9c9c2ce93a1df",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review-2.md",
           "items": {
             "WP13.1": "fail",
             "WP13.2": "pass",
@@ -1218,6 +1218,49 @@
             "turns": 1
           },
           "at": "2026-11-28T15:13:40Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "33ee2dc9423efc92bba2cedf68fe052f63a87e52",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "pass",
+            "WP13.7": "pass",
+            "WP13.8": "fail",
+            "WP13.9": "pass",
+            "WP13.10": "pass",
+            "WP13.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "The final cost pairs omit the original two-cascade renderer",
+              "item": "WP13.8",
+              "different": "The earlier cost findings concerned Chrome take order and an untried 16 m lever. Both were fixed. The final renderer is paired only with an intermediate nested-cascade build.",
+              "repeat": false
+            }
+          ],
+          "summary": "Ten of eleven items pass. The corrected Sun maps preserve their 16-texel margin, and fresh Mac and Chrome captures show attached contact shadows, steady moving edges and a gradual loss of distant shadows. WP13.8 fails because none of the three cost rows pairs the original two-cascade renderer with the final guard-band renderer in one session.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 231405,
+            "cached": 12464896,
+            "output": 32019,
+            "turns": 1
+          },
+          "at": "2026-11-28T17:31:49Z"
         }
       ],
       "authorised": {
