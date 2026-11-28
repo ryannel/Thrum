@@ -398,8 +398,8 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let filament_cover = mix(0.52, 0.98, smoothstep(0.05, 0.59, packet + 0.13 * pulse))
         * smoothstep(0.04, 0.70, filament_chord);
     let passing_cover = select(middle_cover, filament_cover, is_filament);
-    let filament_white = smoothstep(0.06, 0.68, input.across_fraction.w)
-        * mix(0.70, 1.0, 0.78 * packet + 0.22 * pulse);
+    let filament_white = smoothstep(0.06, 0.58, fraction)
+        * mix(0.85, 1.0, 0.78 * packet + 0.22 * pulse);
     let streak_white = smoothstep(0.42, 0.89, input.across_fraction.w)
         * smoothstep(0.23, 0.78, 0.65 * coarse + 0.35 * fine);
     let parcel_foam = breakup * below_tongue * (0.12 + 0.53 * pulse);
@@ -419,8 +419,8 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let sheet_presence = smoothstep(threshold - width, threshold + width,
         input.discharge.z * (1.0 - 0.88 * thinness * taper));
     let pulses = mix(0.42, 1.0, smoothstep(0.26, 0.70, 0.7 * coarse + 0.3 * fine));
-    let strand_presence = smoothstep(0.0, 0.20, input.across_fraction.w)
-        * mix(1.0, pulses, smoothstep(0.16, 0.77, input.across_fraction.w));
+    let strand_presence = smoothstep(-0.70, -0.13, fraction)
+        * mix(1.0, pulses, smoothstep(0.16, 0.77, fraction));
     let ruptures = 1.0 - 0.62 * smoothstep(0.55, 1.0, input.discharge.z);
     let breaks_apart = ruptures * smoothstep(0.45, 0.92, input.across_fraction.w);
     let feather = 1.0 - breaks_apart * smoothstep(0.50 + 0.19 * fine, 1.0, input.edge);

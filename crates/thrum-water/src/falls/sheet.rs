@@ -545,7 +545,10 @@ fn mesh(
         };
         let half = strip(0.5)[1];
         let foot = strip(1.0);
-        if half.discharge[2] < 0.53 {
+        let trickle = half.discharge[2] < 0.53;
+        let thickness = f64::from(foot[1].discharge[3]) / sheet.tear;
+        let spread = ((2.48 - thickness) / 0.73).clamp(0.0, 1.0) as f32;
+        if !trickle && spread > 0.0 {
             let tongue = |fraction| {
                 let section = strip(fraction);
                 std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
@@ -589,42 +592,69 @@ fn mesh(
                 }
                 top = bottom;
             }
-            filament(vertices, |fraction| at(fraction, 1), stations());
-            let mut first = at(0.09, 1);
-            let start = Vec3::from_slice(&first.world_time) + trickle_roll(first, 0.09);
-            first.world_time = start.extend(first.world_time[3]).to_array();
-            fall_packets(packets, [first, at(0.49, 1), at(0.98, 1)], 0.040, 0.85);
+        }
+        if trickle || spread > 0.0 {
+            falling_filaments(
+                vertices,
+                packets,
+                map,
+                strip,
+                stations,
+                half.velocity_along[3],
+                trickle,
+            );
         } else {
-            let thickness = f64::from(foot[1].discharge[3]) / sheet.tear;
-            let spread = ((2.48 - thickness) / 0.73).clamp(0.0, 1.0) as f32;
-            let count = if spread > 0.0 {
-                STRANDS_PER_SEGMENT
-            } else {
-                RIBBONS_PER_SEGMENT
-            };
+            let count = RIBBONS_PER_SEGMENT;
             let mut top = ribbons(strip(-1.0), spread, count);
             for fraction in stations() {
                 let bottom = ribbons(strip(fraction), spread, count);
                 for (a, b) in top.into_iter().zip(bottom).take(count) {
-                    if spread > 0.0 {
-                        stitch_strand(vertices, a, b, spread);
-                    } else {
-                        stitch(vertices, a, b);
-                    }
+                    stitch(vertices, a, b);
                 }
                 top = bottom;
-            }
-            if spread > 0.0 {
-                let paths = [0.15, 0.53, 0.98].map(|t| ribbons(strip(t), spread, count));
-                for lane in 0..count {
-                    let radius = 0.044 + 0.032 * (lane as f32 * 12.316).sin().abs();
-                    fall_packets(packets, paths.map(|row| row[lane][1]), radius, spread);
-                }
             }
         }
         if segment.plunge.is_some() {
             splash(vertices, foot);
         }
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "the lanes are bounded and the mesh uses shader floats"
+)]
+fn falling_filaments<I: Iterator<Item = f64>>(
+    vertices: &mut Vec<Vertex>,
+    packets: &mut Vec<Vertex>,
+    map: &Map,
+    strip: impl Fn(f64) -> [Vertex; 3],
+    stations: impl Fn() -> I,
+    seed: f32,
+    trickle: bool,
+) {
+    let count = if trickle { 1 } else { 5 };
+    let spacing = 1.0 / count as f32;
+    for lane in 0..count {
+        let jitter = (31.7 * seed + 7.11 * lane as f32).sin();
+        let station = (lane as f32 + 0.5 + 0.28 * jitter) * spacing;
+        let width = 0.92 + 0.21 * (19.3 * seed + 13.1 * lane as f32).cos();
+        let root = if trickle { 0.27 * width } else { 0.12 * width };
+        let sample = |fraction: f64| {
+            let shift = fraction.max(0.0) as f32
+                * 0.095
+                * (jitter + 0.49 * (11.7 * seed + fraction as f32 * 5.1).sin());
+            section_vertex(strip(fraction), (station + shift).clamp(0.025, 0.975))
+        };
+        filament(vertices, sample, stations(), map, root, width);
+        let path = [0.06, 0.55, 0.98].map(|fraction| {
+            let mut point = sample(fraction);
+            let position = strand_centre(point, fraction, &sample, map);
+            point.world_time = position.extend(point.world_time[3]).to_array();
+            point
+        });
+        fall_packets(packets, path, 0.055 * width, 0.86);
     }
 }
 
@@ -750,53 +780,32 @@ fn ribbons(section: [Vertex; 3], spread: f32, count: usize) -> [[Vertex; 3]; STR
     })
 }
 
-fn stitch_strand(vertices: &mut Vec<Vertex>, top: [Vertex; 3], bottom: [Vertex; 3], spread: f32) {
-    let top = strand_section(top, spread);
-    let bottom = strand_section(bottom, spread);
-    for (side, &first) in top.iter().enumerate() {
-        let next = (side + 1) % STRAND_SIDES;
-        vertices.extend([
-            first,
-            top[next],
-            bottom[side],
-            top[next],
-            bottom[next],
-            bottom[side],
-        ]);
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "prepared positions fit GPU metres"
+)]
+fn strand_centre(
+    vertex: Vertex,
+    fraction: f64,
+    sample: &impl Fn(f64) -> Vertex,
+    map: &Map,
+) -> Vec3 {
+    let world = Vec3::from_slice(&vertex.world_time);
+    let before = Vec3::from_slice(&sample((fraction - 0.08).max(0.0)).world_time);
+    let after = Vec3::from_slice(&sample((fraction + 0.08).clamp(0.0, 1.0)).world_time);
+    let smoothing = (4.0 * fraction * (1.0 - fraction)).max(0.0) as f32;
+    let join = ((0.32 - fraction as f32) / 0.20).clamp(0.0, 1.0);
+    let join = join * join * (3.0 - 2.0 * join);
+    let mut position = world.lerp((before + after) * 0.5, 0.46 * smoothing)
+        + trickle_roll(vertex, fraction as f32) * join;
+    if fraction < 0.15
+        && let Some(rock) = map
+            .bed()
+            .height([f64::from(position.x), f64::from(position.z)])
+    {
+        position.y = position.y.max(rock as f32 + 0.035);
     }
-}
-
-#[expect(clippy::cast_precision_loss, reason = "the strand has eight sides")]
-fn strand_section([left, centre, right]: [Vertex; 3], spread: f32) -> [Vertex; STRAND_SIDES] {
-    let [ax, _, az, fraction] = centre.across_fraction;
-    let normal = Vec3::new(az, 0.0, -ax);
-    let width =
-        0.5 * Vec3::from_slice(&left.world_time).distance(Vec3::from_slice(&right.world_time));
-    // Keep one connected shell from crest to contact. It is flat until the
-    // strands have left the tongue, so there is no join across the falling face.
-    let amount = ((fraction - STRAND_ROLL_START) / 0.57).clamp(0.0, 1.0);
-    let roll = amount * amount * (3.0 - 2.0 * amount) * spread;
-    let interpolate = |a, b, t| Vec4::from_array(a).lerp(Vec4::from_array(b), t).to_array();
-    std::array::from_fn(|i| {
-        // The ellipse is symmetric. Keep the same winding when the path
-        // follows the rock or turns into free fall.
-        let index = (STRAND_SIDES - i) % STRAND_SIDES;
-        let angle = index as f32 / STRAND_SIDES as f32;
-        let (depth, width_phase) = (std::f32::consts::TAU * angle).sin_cos();
-        let side = if width_phase < 0.0 { left } else { right };
-        let across = width_phase.abs();
-        let mut vertex = centre;
-        vertex.world_time = interpolate(centre.world_time, side.world_time, across);
-        vertex.velocity_along = interpolate(centre.velocity_along, side.velocity_along, across);
-        vertex.discharge = interpolate(centre.discharge, side.discharge, across);
-        let point =
-            Vec3::from_slice(&vertex.world_time) + normal * depth * roll * (0.030 + width * 0.58);
-        vertex.world_time = point.extend(vertex.world_time[3]).to_array();
-        // Rounded sections store their side index and half their blend
-        // weight above the flat sheet and trickle edge values.
-        vertex.edge_receiver[0] = STRAND_EDGE + index as f32 + 0.5 * spread;
-        vertex
-    })
+    position
 }
 
 #[expect(
@@ -808,6 +817,9 @@ fn filament(
     vertices: &mut Vec<Vertex>,
     sample: impl Fn(f64) -> Vertex,
     stations: impl Iterator<Item = f64>,
+    map: &Map,
+    root: f32,
+    width_scale: f32,
 ) {
     let section = |fraction: f64| {
         let mut vertex = sample(fraction);
@@ -825,26 +837,21 @@ fn filament(
         let throat = tip.max(0.16).sqrt();
         let edge = vertex.velocity_along[3];
         let swell = 0.86 + 0.13 * (edge * 6.21 + fraction as f32 * 9.35).sin();
-        let radius = swell * (1.65 * vertex.discharge[3].sqrt()).clamp(0.040, 0.123) * throat;
-        let world = Vec3::from_slice(&vertex.world_time);
-        let before = Vec3::from_slice(&sample((fraction - 0.09).max(0.0)).world_time);
-        let after = Vec3::from_slice(&sample((fraction + 0.09).clamp(0.0, 1.0)).world_time);
-        let smoothing = (1.0 - 4.0 * (fraction - 0.5).powi(2)).max(0.0) as f32;
+        let radius =
+            width_scale * swell * (1.65 * vertex.discharge[3].sqrt()).clamp(0.045, 0.118) * throat;
         let leave_lip = ((fraction as f32 + 0.11) / 0.38).clamp(0.0, 1.0);
         let lift = leave_lip * leave_lip * (3.0 - 2.0 * leave_lip);
-        let join = ((0.36 - fraction as f32) / 0.25).clamp(0.0, 1.0);
-        let join = join * join * (3.0 - 2.0 * join);
-        let centre = world.lerp((before + after) * 0.5, 0.66 * smoothing)
-            + trickle_roll(vertex, fraction as f32) * join
-            + outward * lift * (radius + (0.03 + 0.05 * smoothing) * tip);
+        let centre =
+            strand_centre(vertex, fraction, &sample, map) + outward * lift * (radius + 0.038 * tip);
         let age = vertex.world_time[3];
         vertex.across_fraction[1] = -2.0 - distance;
-        let tongue = 1.0 + 0.47 * (1.0 - lift);
+        let tongue = radius + root * (1.0 - lift);
         std::array::from_fn::<_, STRAND_SIDES, _>(|index| {
             let turn = index as f32 / STRAND_SIDES as f32;
             let (depth, width) = (std::f32::consts::TAU * turn).sin_cos();
-            let section = across * (width * tongue) + outward * (depth * (0.12 + 0.88 * lift));
-            vertex.world_time = (centre + section * radius).extend(age).to_array();
+            let section =
+                across * (width * tongue) + outward * (depth * radius * (0.23 + 0.77 * lift));
+            vertex.world_time = (centre + section).extend(age).to_array();
             vertex.edge_receiver[0] = 4.0 * turn;
             vertex
         })
