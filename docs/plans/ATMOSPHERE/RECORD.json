@@ -1222,7 +1222,7 @@
         {
           "verdict": "fail",
           "commit": "33ee2dc9423efc92bba2cedf68fe052f63a87e52",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review-3.md",
           "items": {
             "WP13.1": "pass",
             "WP13.2": "pass",
@@ -1261,6 +1261,41 @@
             "turns": 1
           },
           "at": "2026-11-28T17:31:49Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a2b52ce2d0b142d4688e92bce9ca69feccf78f6d",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "pass",
+            "WP13.7": "pass",
+            "WP13.8": "pass",
+            "WP13.9": "pass",
+            "WP13.10": "pass",
+            "WP13.11": "pass"
+          },
+          "summary": "All eleven items pass. Fresh Mac and Chrome captures show steady Sun-shadow edges, contact at sunlit feet and a gradual loss of small shadows with distance. The new cost record directly pairs the original two-cascade renderer with the final guard-band renderer on all three targets, and both full-screen median GPU spans rose enough to require a new APPLE-PRESENTATION WP17 sitting.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 201135,
+            "cached": 7797888,
+            "output": 23526,
+            "turns": 1
+          },
+          "at": "2026-11-28T18:39:34Z"
         }
       ],
       "authorised": {
@@ -1293,6 +1328,13 @@
           "output": 60316,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a2b52ce2d0b142d4688e92bce9ca69feccf78f6d",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+        "checked": "29978e506ff29c00a5641ef430f61f0263603ccb",
+        "at": "2026-11-28T18:39:34Z"
       }
     },
     "WP14": {
