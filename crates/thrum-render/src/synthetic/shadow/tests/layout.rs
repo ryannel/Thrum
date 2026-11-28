@@ -446,8 +446,8 @@ fn rejects_width(expression: &str, width: f32, minimum: f32) -> bool {
 
 pub(super) fn review_cactus() -> Geometry {
     let mut geometry = Geometry::default();
-    // A 1,024 m inner span leaves 2,015 texels after the two guards and snap.
-    let texel = 1024.0 / 2015.0;
+    // A 1,024 m inner span leaves 2,014 texels after the two guards and centre allowance.
+    let texel = 1024.0 / 2014.0;
     let arm_offset = 0.04 + 0.30 * texel;
     geometry.box_at(Vec3::new(0.0, 0.4, 0.0), Vec3::new(0.375, 0.8, 0.375));
     geometry.box_at(
