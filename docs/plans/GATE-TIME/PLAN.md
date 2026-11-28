@@ -10,8 +10,8 @@ another module's: change nothing those tests assert about the engine. The work p
 
 ## Open for the user
 
-- Assumption: merge verification shares a single local Cargo cache across candidate worktrees on this Mac. It starts with an 8 GiB retention cap and honors the lead's 30 GB free-space floor. Cargo keeps the existing checks and test coverage. Test-profile debug-info tuning is available if the cache alone falls short in the paired trial.
-- Assumption: the five-minute goal is judged once on the first 20 qualifying Rust landings after rollout, allowing at most five over 300 seconds under the previous tail-count rule. This sample includes ordinary cold starts and fallbacks.
+- Assumption: WP19 starts at WP15’s 8 GiB cache cap. If the useful build still exceeds it after reducing debug information, WP19 may resize the cap to the measured working set while preserving the 30 GB free-space floor and transient headroom.
+- Assumption: WP5’s fresh window begins at the main push that activates the qualified WP21 runner. The first 20 eligible Rust landings then measure retention and all the speedups together. The 300 s median and at most five above 300 s still apply.
 - Assumption: the 30-second serial retry qualified for the workspace check is long enough for a merge under overlapping CPU and Metal work. WP17 tests that assumption against the 28 November failures. The merge runner enforces ten seconds on a quiet Mac and accepts a longer pass only with observed overlap from another test run during that retry.
 - Assumption: "the number of test binaries can only go down" counts the binaries no plan names, 43 of 275 today, because approved open items name 147 not yet written; WP11 takes the whole number from 263 to about 110. The other choice rewrites the 176 binary names in 17 modules' open items now, and freezes the whole number.
 - Assumption: the stepped hour, the foam's ten-minute moored run, the three field flythroughs and the shore-blend solve run whole on main after merges, like the gale. The other choice keeps a short run of any in every merge's check.
@@ -67,30 +67,35 @@ another module's: change nothing those tests assert about the engine. The work p
 ## WP15 Merge verification reuses a bounded local Cargo cache: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP15-review.md)
 
-## WP17 A busy Mac can verify a merge when fast tests time out on their first attempt
+## WP17 A busy Mac can verify a merge when fast tests time out on their first attempt: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP17-review.md)
 
-Build this from main before WP16. The caster assertion belongs to ATMOSPHERE and WP16 already has a saved
-implementation. Keep those changes on their branches. Use [the merge retry design](DESIGN.md#merge-timeouts-under-load)
-for the five repeat timeouts, the timed whole-workspace retry queue on WP17's candidate and the quiet
-comparison. Bring the runner help, profile comments and timeout guidance in the test tiers and contributor
-guide into line when the policy ships.
+## WP16 The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP16-review.md)
 
-## WP16 The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge
+## WP18 Merge check logs survive worktree cleanup and check-log rotation
 
-Build this before WP5: the main-branch check `long-tests` fails about every other run until it merges. Read
-[mechanism 16](DESIGN.md#feature-tests-in-processes-of-their-own) first.
-[The planner's record](../../../.orchestrate/evidence/GATE-TIME/WP16-plan/README.md) has the runs that show the
-fault and the trial of each feature line through cargo-nextest, with the two limits that proved too short under
-load. The settings line of the check does not change, so the lead has nothing to fast-forward for. Bring the
-comments of `.config/nextest.toml` and the `./dev long-tests` row of `CONTRIBUTING.md` into line with what the
-command now runs, with the time your own runs took.
+Capture from the configured entry through cache admission or fallback. Deliver the repeatable window reader as `.orchestrate/evidence/GATE-TIME/WP18/verify_window.py <window-directory>`. It checks provenance, ordered membership and both bounds, exits nonzero on gaps or a miss, and reports how many observations are still needed. Exercise it on a complete sample, a missing early log, a duplicate invocation and a six-over sample with a passing median.
 
-## WP5 The post-rollout record shows a five-minute median for Rust landings
+## WP19 Successive Rust landings reuse compiled artifacts within the Mac’s disk budget
 
-Start after WP15's activation push. Use `.git/orchestrate/checks` and the check-run ledger to assemble the fixed
-window in [the goal](DESIGN.md#the-goal). Keep both earlier samples from `.orchestrate/evidence/GATE-TIME/WP5/`
-and use the configured command at activation to match the new runs, including if reusing `landing_times.py`.
-Record the number still needed while the window fills, and use only ordinary landings. Send a completed sample
-that misses either bound back to planning with its cache, build and run timing breakdown. Update the timing in
-`CONTRIBUTING.md` to agree with the closing record. The test guide and `cross-target` instructions were verified
-at `039ac3b9f`. Reuse the WP5.2 evidence and check the guide against WP15's command before closing.
+Start with the full-to-small cache transition and the real caller fallbacks in the rollout audit. Measure retained useful artifacts, cold links and command wall time after a different commit. Keep guards, compiler diagnostics and the Mac’s free-space floor.
+
+## WP20 The required guards, script suites and lints take less of a landing’s wall time
+
+Measure the fixed costs on top of WP19. Qualify the chosen step schedule with builders working, including a narrow selection for which the test bodies cost almost nothing.
+
+## WP21 Overlapping Rust checks finish sooner with fewer serial retries
+
+Qualify first-pass capacity across overlapping runs and keep WP17’s timeout verdicts. Record the integrated three-transition trial before activation, then record the actual activation push and UTC timestamp for WP5.
+
+## WP5 The first 20 Rust landings after the speedups meet the five-minute target
+
+Use [the fixed window](DESIGN.md#the-goal) and [the loaded-check design](DESIGN.md#bringing-a-loaded-landing-toward-five-minutes).
+Resume the guide proof from `b88cff4af` on `build/gate-time-wp5-resume` and the
+[handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md). Keep WP5.2's evidence, check the guide
+against the shipped runner and update its timing from the new window. The WP15 audit closes as historical
+evidence with 17 inferred selections. No log recovery from that window is a prerequisite. Assemble
+`WP5/post-WP21` in the common evidence folder from the activation push forward. If fewer than 20 have landed,
+record the count and resume on new ordinary landings. Preserve and report any complete miss with its remaining
+costs. A missed threshold cannot close WP5.

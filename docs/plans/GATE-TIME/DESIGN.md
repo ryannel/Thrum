@@ -64,29 +64,36 @@ the engineering skill on writing a test, and the project settings three rules fo
 
 ## The goal
 
-**The median merge Rust check takes at most 300 seconds of wall clock on this Mac while builders work.** WP15
-lands [the build-cost reduction](#cargo-cache-for-merge-verification). WP5 judges its effect using the checks
-orchestrate saved for the first 20 ordinary Rust landings after rollout. WP7 and WP8 retain their earlier timing
-records. WP5 keeps both the thirty landings before `14a4a7c83` and the failed sample from `b69c9812f` as history.
+**The median merge Rust check takes at most 300 seconds on this Mac while builders work, with at most five of
+20 over 300 seconds.** This is a closing measurement across ordinary landings. Each individual merge keeps its
+correctness verdict. WP15's activation at `b527c1680` on 25 November is now a historical baseline. The first
+20 candidate runs had a 439.8 s median and 16 over 300 s. The ledger retained the durations, but only three
+selection and step summaries survived. Treat the 17 reconstructed selections as inferred. The thirty-landing
+trend and the failed 45-landing sample also stay in the record. [WP5 handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)
 
-At rollout, record the main-branch push that activates the WP15 test command and its timestamp. Start the sample
-strictly after that push. Match each later landing in push order to the successful invocation used to verify
-its tree, using the saved check and its run ledger. The invocation must have started after rollout and finished
-before the push. A batched push is one landing, and a retry or memo reuse of the same timed invocation supplies
-one observation. List untimed, plan-only and no-Rust landings separately with their reasons. A Rust landing is
-one whose check reports that it selected at least one Rust test binary. Count package selections, whole-workspace
-selections, cache misses and local fallbacks in order, including slow runs. Report a missing or legacy check for a
-Rust landing as a gap and resolve the provenance before judging the window. Use ordinary landings while the
-builders keep working. Replays, warm-up runs and landings made for the count supply no observations.
+**Fresh window.** WP17's production retry landed in the push to `e8d40741f` on 28 November at 14:48:59 UTC.
+WP16 subsequently landed the main-tier change. WP18 retains the check output, and WP19–WP21 change the work
+on the critical path. Fix the boundary in advance to the first main push containing the enabled WP21 runner
+and all three preceding changes. Record that push's full tip, UTC time and configured test command. Count the
+first 20 ordinary Rust landings strictly after that push whose verifying invocation started after activation.
+This measures the shipped changes under the usual builder load. The intervening post-WP17 runs are diagnostic.
 
-Judge the fixed 20 once. The median must be at most 300 seconds and at most five of the 20 may exceed 300 seconds.
-Five is the largest count with a one-sided fair-coin probability at or below the previous 1-in-32 rule at 20
-observations. Shared machine load can correlate the observations, so this is an acceptance rule for the observed
-window. The record gives each landing's subject and module, how many counted landings are GATE-TIME's, how many
-selected the whole workspace, and the available load and cache-mode data. Measure the entire command from the
-orchestrate run ledger, including cache setup, any cache lock wait and the launcher build. Also retain the check's
-step times and explain runs over ten minutes. An incomplete window waits for ordinary landings. A complete window
-that misses either bound goes back to planning with the time breakdown.
+Walk actual main pushes in order. Match the pushed non-plan tree and command to its successful pre-push
+verification and the unique invocation in the run ledger and WP18 archive. A Rust landing is one whose check
+reports a nonempty Rust binary selection. Include package and whole-workspace selections, cache hits, cold
+runs, busy or other fallbacks, and overlaps. A batch push is one landing. A memo or retry pointing to an
+already counted successful invocation supplies no second time. Retain failed attempts separately. Account for
+every plan-only, no-Rust, pre-activation and untimed push, with its reason. A missing or ambiguous verification
+of a potential Rust landing is a gap to resolve from the retained evidence. Later runs cannot fill that slot.
+
+Use the orchestrate ledger's elapsed time for the whole configured command, including launcher, admission,
+in-command waits and cleanup. Report external queue time separately. For each row give push, subject, module(s),
+selection, cache mode, step times, test build, first pass and retries, and measured load or overlap. Give the
+GATE-TIME and whole-workspace counts and explain each run over 600 s from its own logs. Keep the number still
+needed visible while ordinary builders work. Replays and manufactured landings are qualification only.
+At 20, average the two middle wall times and count times strictly above 300 s. Judge that window once. If it
+misses, preserve it as a miss and return the dominant remaining cost and a measured candidate remedy to planning.
+Only a subsequent shipped change can warrant another acceptance window.
 
 Two rules follow from the goal, and [the test tiers](../../../ORCHESTRATE.md#test-tiers) state both:
 
@@ -943,7 +950,118 @@ repeat is a useful diagnostic. For promotion, the three candidate-route checks h
 end to end and a lower median test build time than the matched cold checks. Record load, disk use, Cargo rebuilds,
 test build and run times, verdicts and executed coverage. If reuse falls short, WP15 may also tune the test profile's
 debug-info generation, preserving test assertions and diagnostics and repeating the paired proof. Switch the project
-test command only after it passes this proof. WP5 measures the real rollout independently of the replay.
+test command only after it passes this proof. The real WP15 rollout is recorded in [the historical audit](../../../.orchestrate/evidence/GATE-TIME/WP5/post-rollout-2026-11-28.md).
+
+## Bringing a loaded landing toward five minutes
+
+The 25 November audit's three documented fallbacks spent 127, 136 and 250 s building tests, then 25, 53 and
+54 s in their first Nextest passes. One caller had ignored checkout-local evidence and two had Git or Cargo
+output overrides. The earlier 45-run sample also spent a median 61.5 s in script suites. The 17 missing logs
+cannot establish how often each cost occurred. [Rollout audit](../../../.orchestrate/evidence/GATE-TIME/WP5/post-rollout-2026-11-28.md) · [Earlier timings](../../../.orchestrate/evidence/GATE-TIME/WP5/record.md)
+
+The configured-command logs on 28 November show different costs even on the same Mac. Keys below identify
+the check-run ledger entries together with candidate, duration and date. These diagnostic invocations include
+failures and supply no WP5 observations.
+
+| Candidate and check key | Wall | What the saved stdout and stderr show |
+|---|---:|---|
+| SIM-3D `d7dc60288`, `786e9c9f6eb4` | 1,395.1 s, pass | Two packages selected. Cargo built the workspace test artifacts in 1,036 s. Four binaries ran 14 cases in 0.271 s. The nominally warm cache started with 0.74 GB and discarded 11.64 GB at retention. Script suites took 123 s. |
+| GAME-SDK `8d5c07c88`, `d55debc15130` | 2,254.8 s, pass | An unclassified fixture path selected the whole workspace. The cold test build took 766 s, the first pass 538.8 s and seven serial retries 15.7 s. The 2D profile guard took 240.8 s, script suites 82.0 s, three Clippy steps 158.1 s and draw-probe 218.0 s, including its build. The cache discarded 12.53 GB with 58.34 GB free. |
+| CLOUDS `3504deee2`, `e234063d3ad2` | 2,772.8 s, fail | Cold test build 1,330 s, first pass 308.6 s and serial pass 51.5 s. The three lint steps alone took 494.6 s. |
+| WP17 qualification, loaded warm run | 1,626.6 s, pass | 124 first-attempt timeouts. The serial pass took 977.4 s. Both attempts and their verdicts are retained in the [qualification record](../../../.orchestrate/evidence/GATE-TIME/WP17/record.md). |
+
+A faster test body saves little on the SIM-3D check. More compiler workers do little for 124 serial retries.
+The following work packages address the build, the recurring cost before tests start, and competition for
+CPU and Metal. Run the comparisons on this Mac through the configured command with builders still working.
+For each pair keep the same candidate/base, selection, toolchain and starting artifact state in both arms,
+apart from the change being tested. Record actual concurrent builders and checks, load samples, command wall
+including waits, and the phase breakdown. Alternate the arm order across pairs. Keep failures and interrupted
+trials with their reasons. A report of phase times alone cannot promote a change.
+
+### WP18 Retain the output at verification time
+
+At the entry to the configured Mac check, give the invocation a unique identity and stream its stdout and
+stderr both to orchestrate and into the common working evidence folder, outside disposable worktrees,
+Cargo cache resets and the check-log sweep. Cover admission, fallback, the ordinary runner and its closing
+lines. Retain the candidate and base, checkout key, configured command, start/end, exit, cache decisions,
+selection, full step and Nextest output, timeout verdicts and samples of host load. Mark interrupted records
+incomplete. Publish completed records atomically, independently for simultaneous attempts on the same tree.
+Use the identity in the emitted output to bind the archived run to orchestrate's timed invocation and memo.
+Persist that association and the relevant push/ledger entries while available, including the original run on
+memo reuse. Orchestrate writes its ledger after the process exits, so the collector reconciles those entries
+afterward. It must also recover the association after routine log rotation, using durable invocation metadata.
+Ambiguity must be surfaced. Evidence collection preserves the command's exit status and reports a recording
+error explicitly.
+
+Keep compressed logs in the ignored GATE-TIME evidence store. Pin the activation and all candidate records
+through WP5 review, including exclusions needed to establish order. Bound routine storage outside the window,
+and release temporary captures after closeout under the repository storage policy. In a disposable common
+directory remove the ordinary check logs and one worktree after two overlapping invocations. Recover both
+records, distinguish a passing cached check from a failing fallback, match a reused pass once, and detect a
+truncated run. The production orchestrate installation requires no edits.
+
+### WP19 Keep build products useful across different candidates
+
+WP15’s all-or-nothing enforcement of the 8 GiB cap now repeatedly drops the entire workspace build. Keep useful, Cargo-validated artifacts across
+distinct ordinary candidate transitions. First reduce verification-only debug information to line tables where
+it cuts link work and retained bytes. Preserve source locations, assertions, overflow checks, workspace features,
+and incremental-off verification. Measure the working set for workspace tests, draw-probe, Clippy targets and
+2D control builds. Retain reusable dependencies and common profiles preferentially when all outputs will not
+fit. Start at 8 GiB. If the useful working set still exceeds that cap after reducing debug information,
+compare selective eviction with a finite cap sized to the measured working set. Choose the smaller measured
+setting that retains the build across candidates and respects the lead's 30 GB floor plus transient build
+headroom. Reclaim only idle, cache-owned output. Check actual artifact freshness on the next candidate. A few residual bytes labelled warm prove little.
+
+Trace a real local fallback to its exact ignored path or environment setting. For an equivalent clean
+candidate, prove the ordinary and shared checks read the same inputs before admitting it. If the path or
+override really affects the check, keep verification in the caller and reduce its build/link cost there.
+Demonstrate one of those improvements on the recorded fallback class. Preserve differing caller configuration,
+dirty inputs, selection and verdict.
+Keep mechanism 4's workspace feature resolution, build and lint coverage, and macOS executable checks.
+In particular, a plain Cargo package filter changes feature unification. This work needs no narrower test
+contract. Time two transitions from different preceding commits, one small selection such as SIM-3D and one
+whole workspace including draw-probe. Include the full-to-small transition that used to reset the cache.
+Prove lower median test-build and command wall times under comparable contention and show what Cargo reused.
+Retain a failing source change with a file/line diagnostic and its passing fix, plus the busy and low-space paths.
+
+### WP20 Reduce the fixed cost of a landing
+
+After WP19, measure the 2D profile guard, repository guards, script suites, host/Wasm/feature Clippy, doc
+tests and draw-probe separately on a narrow and a broad selection. Use the 2D controls' reusable Cargo
+products from WP19. Take independent guards and script suites off the serial Rust build path by running
+them beside it with bounded concurrency. Establish which commands write the same scratch, build or report
+directory before overlapping them. Serialize those writers. Keep one Cargo build against a target directory
+at a time and isolate suite output. Use the lower end-to-end setting under contention. A suite's diagnostic
+and failure must still reach the caller when another step passes. Stock coverage, including each required
+2D control, feature compilation, Wasm lint and the selected draw-probe pass, runs on every applicable merge.
+Prove shorter median whole-command time on matched narrow and broad selections and show the fixed-step
+critical path before and after. If overlap increases contention, make the dominant repeated setup cheaper
+within the same check runner and prove the same saving. Keep the owner modules' guards and assertions intact.
+
+### WP21 Share test capacity between overlapping merge checks
+
+Nextest's groups and thread counts apply within one invocation. Two simultaneous checks can each schedule
+a Mac's worth of work. Bound the aggregate first-pass test concurrency of participating merge checks on
+this Mac during their test phases. Share capacity fairly and give it back when a run exits or dies. Admit new work against one host-wide budget,
+including when a second check arrives after the first has started. A short wait for capacity belongs in
+both checks’ throughput comparison. Preserve the liveness of a test whose declared weight exceeds a run’s
+current share. Allow a lone run its usual parallelism. Include package, workspace and draw-probe selections on the cached and
+fallback routes. Respect per-test groups and heavy thread counts even at the smallest share. Start accounting
+before any wait. WP17's ten-second first attempt, one exact serial retry, live 10/30-second rule and hard
+failure on assertions still apply. Builders' other work and scheduled main checks continue on their usual
+schedule. No lock spans the whole merge command.
+
+Choose the capacity from paired overlapping checks with ordinary builders active (the incident load was
+about ten builders). Use one broad selection with GPU-heavy tests and one other real Rust selection, first
+under the old policy then under the new one with matched inputs and warm artifacts. Count actual first-pass
+timeouts and serial retry wall, and time both checks from dispatch through exit. Require fewer timeouts, less
+combined retry time and a shorter interval until both finish, counting capacity waits. A quiet control must
+keep its former concurrency and verdict. Verify recovery when a participant dies. Combine WP19–WP21 on three
+predeclared representative transitions (two package selections of different breadth and one whole workspace)
+under comparable builder load with overlapping checks. Count the ordinary cache admission or fallback on
+each transition, including at least one cold or fallback. Qualify the enabled route at a median of at most
+300 s for the three full command times. WP5 independently judges the production tail. If the trial misses, keep
+its timings and address the remaining dominant phase before activating the acceptance window.
 
 ## Interfaces
 
@@ -1001,7 +1119,11 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP15 | `dev` and its merge-verification helper and tests under `scripts/`, the check entry point and selection inputs in `tools/xtask/src/` if needed, the test-command line in `ORCHESTRATE.md`, the cache operation notes in `CONTRIBUTING.md`, and the test-profile debug-info setting in `Cargo.toml` only if the paired proof needs it | The landed WP14 check runner | `REPO-RULES` owns the check command. Its guards and callers keep their contracts. The lead coordinates the test-command cutover and verifier cleanup |
 | WP17 | Merge test runner, its help and tests in `tools/xtask/src/`, retry profile comments in `.config/nextest.toml`, timeout guidance in `ORCHESTRATE.md` and `CONTRIBUTING.md`, and qualification records in the working folder | The landed WP14 retry policy | Built before WP16, whose saved changes touch the same runner and profile file. The configured merge command and cache fallback both use the ordinary runner |
 | WP16 | The long-test command, its help text and its tests in `tools/xtask/src/`; the new profile and the comments that say which command runs what in `.config/nextest.toml`; the `./dev long-tests` row of the commands table in `CONTRIBUTING.md`. No test file | Nothing | `.config/nextest.toml` is a shared input, so this landing's own check runs the whole workspace. `REPO-RULES` owns the check command outside the test runner. WP5 edits the same table of `CONTRIBUTING.md`, after it |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP15 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP18 | Configured launcher and its Python fixture suite, a repository-owned retention/ledger reader and window evidence in the shared working folder | WP17 and WP16 landed | The WP5 collector and reviewer read the archive; orchestrate remains the wall-time authority |
+| WP19 | Merge cache helper and its tests, verification build profile and cache guidance in the contributor guide | WP18 | Shares the WP15 lease, measured retention cap and disk floor across singleton and batch checks |
+| WP20 | Check-step scheduling and its tests in xtask, plus verification-owned build/scratch setup | WP19 | Script suites and profile/lint guards retain their owners and candidate inputs |
+| WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP21 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 

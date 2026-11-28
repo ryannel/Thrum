@@ -167,3 +167,4 @@
   610 inventory entries and included the three native provider cases each time. The V1 game, both
   asset probes and clouds matched their complete inventories. The renderer runs took 24.420 to 38.316 s
   each within Nextest, excluding builds. [WP16 evidence](../../../.orchestrate/evidence/GATE-TIME/WP16/published/record.md)
+- 2026-11-28 WP5 replanned after the [handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md). The first WP15 window indicated 439.8 s median and 16 of 20 over 300 s, with 17 selections inferred after log rotation. WP18 retains the proving logs, WP19 keeps reusable build products, WP20 shortens the fixed check steps and WP21 reduces contention and serial retries. WP5 scores the first 20 ordinary Rust landings after WP21 activation at the original bounds. WP5.2 retains the guide proof on `b88cff4af`.

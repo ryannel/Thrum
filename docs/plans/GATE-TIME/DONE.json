@@ -931,8 +931,130 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP18",
+      "name": "Merge check logs survive worktree cleanup and check-log rotation",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "Two overlapping configured checks on one candidate retain distinct output, identity, selection, cache reason, phases and exit. After ordinary log rotation and worktree removal a consumer can trace a cached pass and a failing fallback to their own timed invocations, count a reused pass once, and identify an interrupted capture as incomplete. Guard: disposable check, ledger and push fixtures exercise the production writer and reader.",
+          "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retained_invocations",
+          "ask": "Does the fixture drive the configured entry and the same reader that WP5 will use, rotate both ordinary logs before the final audit, and check the distinct output and verdict against each invocation? Does interrupting one writer leave the other's record complete?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.2",
+          "statement": "The retained record for a real configured Rust check reconciles with the orchestrate ledger after ordinary output rotation. The window reader passes a complete qualifying fixture, detects a missing early record, counts a reused invocation once, and refuses a window with six above 300 s despite a passing median. Record: Mac archive, ledger reconciliation and replayable window fixtures.",
+          "ask": "Can you reproduce the real check's identity, cache decision, selection, build, run, load, exit and ledger wall time with ordinary output hidden? Run the window reader on the four fixtures. Does it distinguish an incomplete window, a measured miss and a passing window, and leave the evidence pinned through WP5 review?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP19",
+      "name": "Successive Rust landings reuse compiled artifacts within the Mac\u2019s disk budget",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "After a full build exceeds the configured retention cap, the next equivalent candidate can use surviving common Cargo artifacts within that finite cap. Low space still protects the 30 GB floor and a busy lease or differing caller input still yields the caller's own verdict. Guard: cache retention, admission and caller-equivalence fixtures.",
+          "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retains_common_build_products test_merge_verify.MergeVerification.test_candidate_verdict_and_isolated_outputs",
+          "ask": "Do the fixtures exercise production retention above the cap, show a reusable artifact actually reaches the next candidate, and protect an active checkout, the free-space floor and a local change that fails?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.2",
+          "statement": "On the two design transitions the enabled route reduces median test-build and whole-command time against WP18 under comparable load. The full-to-small transition reuses Cargo products. A recorded fallback class safely reuses the shared build or builds faster with its original caller inputs. Both arms execute the same tests and checks with the workspace features. A changed assertion fails at its source location and its fix passes. Record: paired Mac timings, inventories, Cargo freshness, artifact sizes and fallback diagnosis.",
+          "ask": "Do the two distinct candidate/base pairs start from matched predecessor builds, including the former full-cache reset? Recompute both medians from the retained commands and show which compiles or links were saved. Do the failure, fix, low-space and busy evidence preserve WP15's verdict and disk limits?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP20",
+      "name": "The required guards, script suites and lints take less of a landing\u2019s wall time",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "A narrow and a whole-workspace selection run their required guards, script suites, three lint groups, doc tests and applicable draw-probe pass. An independent suite failure and a Rust failure each return a failing check with the step's diagnostic. Concurrent steps keep exclusive scratch and reports separate. Guard: the check runner exercises both selections and both failure paths with small stand-in commands.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_check_step_schedule/)'",
+          "ask": "Does the fixture compare the dispatched steps to the required inventories and propagate a failure on either side, including when the other side succeeds? For the steps that overlap, do their actual scratch and report paths allow it?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "The WP20 runner shortens the median whole-command wall time of the matched narrow and broad selections against WP19 under ordinary builder load. Record: per-step intervals, inventories, exits and command timings for both selections and both routes.",
+          "ask": "From dispatch and completion times, which fixed step left the critical path or lost repeated setup? Do both arms run the same controls, suites, lints and selected tests? With waits and overlapping work counted once, is the new median lower?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP21",
+      "name": "Overlapping Rust checks finish sooner with fewer serial retries",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "Concurrent configured merge runs share first-pass capacity on the Mac. A lone run gets its usual parallelism, both contenders make progress, and the survivor recovers capacity when the other exits or dies. The WP17 timeout and assertion verdicts hold. Guard: bounded-runner fixtures for join, release and interrupted participants plus the existing live-deadline fixtures.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_test_capacity/)' && rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
+          "ask": "Do cached and fallback package, whole-workspace and draw-probe first passes use the same capacity rule? Do the fixtures exercise independent participants and preserve test group weights, per-case deadlines and failure reporting?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "On a loaded Mac, the matched pair of overlapping checks has fewer initial timeouts, less combined serial retry time and less time until both checks finish than on WP20. On a lone warm run the same cases pass at the existing concurrency. Record: paired runs, contender and load samples, waits, test identities, retries and verdicts.",
+          "ask": "Can you match the broad GPU-heavy and companion selections, artifact state and competing load across the two arms? Do measured timeouts, retry seconds and dispatch-to-last-exit time all fall with both checks green and all cases accounted for?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP21.3",
+          "statement": "The configured runner completes three predeclared distinct candidate transitions under the usual concurrent builder load at a median whole-command wall time of at most 300 seconds. Record: predeclared bases, candidates and starting cache states including a cold or fallback transition, two package selections and one whole workspace, with active builders, overlapping checks and full output.",
+          "ask": "Do the three runs cover the design's transitions with comparable production contention, distinct candidate trees and equivalent baseline coverage? Using command wall time including waits, does their median meet 300 s before the production acceptance window opens?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
-      "name": "The post-rollout record shows a five-minute median for Rust landings",
+      "name": "The first 20 Rust landings after the speedups meet the five-minute target",
       "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
@@ -944,13 +1066,14 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The record identifies the push and timestamp that activated WP15's test command on main. It gives, in push order, the first 20 subsequent ordinary landings verified by a saved run that started after activation and selected at least one Rust test binary. Each timed invocation contributes one observation, including batch, cold and fallback runs. The command's median wall time from the orchestrate run ledger is at most 300 seconds, with at most five observations over 300 seconds. The record gives each landing's identity, selection, wall and step times, cache mode and available load data. It lists exclusions and explains runs over ten minutes. It retains the thirty-landing trend, the failed pre-rollout sample and current times for one run each of long-tests and workspace-tests. The contributor guide's merge timing matches the closing record.",
-          "ask": "Starting at the WP15 activation push, trace the first 20 Rust landings to the commands and timed runs that proved their trees. Do the timestamps, checkout keys, and selection lines establish the window in push order, with batch or reused records counted once and cold and fallback runs included? Are all exclusions accounted for? Recompute the median and the count above 300 seconds from the run ledger. Do both pass the design's bounds, with the timing in the guide matching the record and each run over ten minutes explained by its saved output?",
+          "statement": "The first 20 ordinary Rust landings after the main push activating WP21 have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. Each row traces to its successful post-activation pre-push invocation, ledger wall time and retained WP18 output. The audit accounts for intervening pushes, batches, memo reuse, cold runs and fallbacks, load, selections and phase times, and explains every run over 600 s. It retains the three historical samples, current successful main-tier workspace-tests and long-tests timings, and matching contributor-guide timing. Record: fixed-window audit, original logs and reproducible calculation.",
+          "ask": "From the recorded activation push and UTC time, independently walk the main pushes to observation 20. Can each inclusion or exclusion be traced to a retained selection, tree, command and timed invocation or a documented non-candidate reason? Recompute the median and tail count. Do both bounds pass with cold and fallback runs included once and no unresolved gap? Can the retained output explain each run over 600 s, and does the guide report the observed times?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP21"
         },
         {
           "id": "WP5.2",
