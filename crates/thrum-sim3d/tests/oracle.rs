@@ -228,6 +228,26 @@ fn coincident() {
 
 #[test]
 fn mixed() {
+    let colliders = Crowd::Mixed.colliders(500, Vector3::ZERO);
+    let mut positions = std::collections::BTreeSet::new();
+    let mut kinds = [0; 3];
+    for collider in colliders {
+        let point = center(collider.shape);
+        positions.insert([point.x, point.y, point.z].map(Number::to_bits));
+        match collider.shape {
+            Shape::Sphere { .. } => kinds[0] += 1,
+            Shape::Capsule { .. } => kinds[1] += 1,
+            Shape::Cuboid { .. } => kinds[2] += 1,
+            Shape::Triangle { .. } => {
+                unreachable!("mixed collider fixture contains three solid shapes")
+            }
+        }
+    }
+    assert!(
+        positions.len() > 400,
+        "the keyed draws must vary between colliders"
+    );
+    assert!(kinds.into_iter().all(|count| count > 100));
     crowd(Crowd::Mixed);
 }
 

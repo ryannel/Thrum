@@ -49,7 +49,29 @@ fn retained_index_covers_both_frames_and_the_deep_start() {
         }
         assert_eq!(count, 24, "{frame}");
         assert!(deep_start, "missing deep starting contact in {frame}");
+        assert!(contact_count(frame, "ray-all") > 1);
+        assert_eq!(contact_count(frame, "ray-first"), 1);
+        for shape in ["sphere", "capsule", "cuboid"] {
+            for gap in ["full", "half"] {
+                let query = format!("sweep-{shape}-{gap}");
+                let all = contact_count(frame, &format!("{query}-all"));
+                let along = contact_count(frame, &format!("{query}-first-along-path"));
+                assert!(along > 1 && along < all, "{frame}{query}");
+                assert_eq!(contact_count(frame, &format!("{query}-first")), 1);
+            }
+        }
     }
+}
+
+fn contact_count(frame: &str, query: &str) -> usize {
+    let id = format!("{frame}{query} ");
+    let fields = INDEX
+        .lines()
+        .find_map(|row| row.strip_prefix(&id))
+        .expect("retained cast");
+    let words = fields.split_ascii_whitespace().skip(1).count();
+    assert_eq!(words % 9, 0, "{id}");
+    words / 9
 }
 
 fn change_first_word(retained: &str) -> (&str, String) {

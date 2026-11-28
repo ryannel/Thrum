@@ -70,12 +70,8 @@ struct Draws {
 
 impl Draws {
     fn below(&mut self, limit: u32) -> i32 {
-        let draw = random_u64(
-            SEED,
-            u64::from(self.slot),
-            u128::from(self.slot),
-            self.stream,
-        );
+        // Keep tick fixed. The profile XORs its low word with the entity's.
+        let draw = random_u64(SEED, 0, u128::from(self.slot), self.stream);
         self.stream += 1;
         i32::try_from(draw % u64::from(limit)).expect("small fixture range")
     }
