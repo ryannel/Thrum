@@ -806,7 +806,7 @@
     {
       "id": "WP13",
       "name": "Sun shadows hold still as the Sun moves, start at the foot of what casts them, and thin out with distance with no line where they stop, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Sun shadows as in Red Dead Redemption 2's open country, this module's shadow reference since WP6, and as Horizon Forbidden West holds them while its time of day runs: edges that slide and never step, crawl or shimmer, shadows that start at the foot of what casts them, sharper at contact and softer with the blocker's distance, and small shadows that thin out with distance with no line where they stop. Judged in words from the running game against each item's list and beside the takes from before, never against a target image. Grounding is judged in sunlight: the darkening of contact in shade is WP14's, and a cube inside another shadow is not judged here.",
       "items": [
         {
@@ -815,8 +815,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/sun_cascade_layout/)' --no-tests=fail",
           "ask": "Read the tests. Do they compare matrices from the production fit at different camera orientations, fields of view and positions, and call the production membership rule, the production cast width and the production bias terms, not a copy of any of them in the test? Is each shape's expected cast width worked out from the shape, and not taken from the engine's own answer? Would the membership case of design review 1 fail a rule that measured a caster by its bounds?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-cpu-production-rule.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
@@ -829,7 +829,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-retained-guards-v3.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
         {
@@ -839,7 +839,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-correctness.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
         {
@@ -889,7 +889,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-cost/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
         {
@@ -920,74 +920,17 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/review-maturity.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "The V1 ray caster proof expects ten volumes and receives eleven",
-          "repeat": false
-        },
-        {
-          "name": "Secondary contributions cull shifted drawings against the first drawing",
-          "repeat": false
-        },
-        {
-          "name": "The CPU membership guard never exercises production admission",
+          "name": "Shifted near Sun maps lose part of the declared guard band",
           "item": "WP13.1",
-          "repeat": false
-        },
-        {
-          "name": "The low-Sun radial reach fixture omits its secondary view",
-          "item": "WP13.2",
-          "repeat": false
-        },
-        {
-          "name": "The far-penumbra receiver is outside the finest cascade",
-          "item": "WP13.2",
-          "repeat": false
-        },
-        {
-          "name": "The selected Metal guard omits behind-camera and beyond-reach casters",
-          "item": "WP13.2",
-          "repeat": false
-        },
-        {
-          "name": "The no-history fixture cannot observe stale outer-cascade depth",
-          "item": "WP13.2",
-          "repeat": false
-        },
-        {
-          "name": "The distant pyramid fixture no longer requires a past-reach height shadow",
-          "item": "WP13.3",
-          "repeat": false
-        },
-        {
-          "name": "The last-cascade culling guard accepts culling in any cascade",
-          "item": "WP13.3",
-          "repeat": false
-        },
-        {
-          "name": "The usable Chrome timing pairs both run the before arm first",
-          "item": "WP13.8",
-          "repeat": false
-        },
-        {
-          "name": "The cost investigation skips reducing the number of four-drawing cascades",
-          "item": "WP13.8",
-          "repeat": false
-        },
-        {
-          "name": "The maturity ledger overstates caster admission and history coverage",
-          "item": "WP13.11",
-          "repeat": false
-        },
-        {
-          "name": "The full-screen p95 claim omits opposing paired results",
-          "item": "WP13.11",
+          "different": "The previous finding concerned caster membership and is resolved. This receiver projects less than the declared minimum distance from the edge of a shifted map.",
           "repeat": false
         }
       ]

@@ -1079,7 +1079,7 @@
         {
           "verdict": "fail",
           "commit": "01c3f28472c0950e8bbe9650347d0b46fd28e554",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review-1.md",
           "items": {
             "WP13.1": "fail",
             "WP13.2": "fail",
@@ -1175,6 +1175,49 @@
             "turns": 1
           },
           "at": "2026-11-28T06:15:33Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "620e5356617313e1b1b8155dfbb9c9c2ce93a1df",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md",
+          "items": {
+            "WP13.1": "fail",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass",
+            "WP13.5": "pass",
+            "WP13.6": "pass",
+            "WP13.7": "pass",
+            "WP13.8": "pass",
+            "WP13.9": "pass",
+            "WP13.10": "pass",
+            "WP13.11": "pass"
+          },
+          "findings": [
+            {
+              "name": "Shifted near Sun maps lose part of the declared guard band",
+              "item": "WP13.1",
+              "different": "The previous finding concerned caster membership and is resolved. This receiver projects less than the declared minimum distance from the edge of a shifted map.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP13 fails one of eleven items. The near Sun maps spend part of their declared 16-texel guard band on the shifts used to draw the shadow outline, and the layout test removes that shift before checking the margin. All 13 findings from the previous review are resolved, and the new Mac and Chrome takes meet their visual checklists.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 264933,
+            "cached": 11003520,
+            "output": 35620,
+            "turns": 1
+          },
+          "at": "2026-11-28T15:13:40Z"
         }
       ],
       "authorised": {
