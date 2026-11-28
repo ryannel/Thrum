@@ -176,7 +176,7 @@
     {
       "id": "WP2",
       "name": "A .wav or .ogg is cooked into a sound or a music track, and music plays from its compressed form, loops from its loop point and cross-fades",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A cook as strict as the engine's other product kinds: a bad source is named and refused, and a bad product never reaches a frame. Music as a shipped game plays it: it starts at once, loops without a seam and changes without a hole. The decoder is held to the codec's specification, bit for bit against its reference. No reference game is named, because no item here is judged by ear or by eye: how it sounds is the owner's to judge, in `GAME-SDK` WP19.",
       "items": [
         {
@@ -189,8 +189,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.1.log",
           "verdict": "",
           "review": ""
         },
@@ -204,8 +204,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.2.log",
           "verdict": "",
           "review": ""
         },
@@ -219,8 +219,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.3.log",
           "verdict": "",
           "review": ""
         },
@@ -234,8 +234,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.4.log",
           "verdict": "",
           "review": ""
         },
@@ -249,8 +249,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.5.log",
           "verdict": "",
           "review": ""
         },
@@ -265,8 +265,8 @@
             "Cargo.lock"
           ],
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/README.md",
           "verdict": "",
           "review": ""
         },
@@ -284,8 +284,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/wp2.7.log",
           "verdict": "",
           "review": ""
         },
@@ -298,8 +298,8 @@
             "docs/provenance/AUDIO.md"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP2/provenance-audit.md",
           "verdict": "",
           "review": ""
         }

@@ -55,3 +55,11 @@
   queue pressure. Node matched `cf7b0128f410d7db` at both pull sizes.
   [Target proof, cost and source audit](../../../.orchestrate/evidence/AUDIO/WP1/resume-repair/README.md)
 - 2026-11-28 Planned WP3 and WP4 against the approved device interfaces and WP1 reviews. The Mac and Chrome lifecycle runs carry the repeated ended-emitter case through the output tap. WP4 measures transfer bounds in headed Chrome and closes the engine work with the listening room. The owner's listening judgment stays in GAME-SDK WP19.
+- 2026-11-28 WP2 added WAV and Ogg Vorbis cooking, portable sound and QOA music products, and a
+  music mix with three stream slots. Each slot holds a decoder and loop cursor. The handle publishes
+  validated compressed slices as they arrive, and the cooker retains the prior product on a refused edit.
+  The cooker uses an adjacent `<stem>.music.json` sidecar with optional `loop_seconds`.
+- 2026-11-28 WP2 changed the reference digest from `cf7b0128f410d7db` to `7c8d60131770561f` by
+  adding a cooked effect play and loop, a looping track and interrupted cross-fades. The Mac buffer,
+  import-free module under Node, cooker, dependency and source checks passed.
+  [WP2 target evidence and costs](../../../.orchestrate/evidence/AUDIO/WP2/README.md)
