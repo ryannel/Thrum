@@ -5,8 +5,9 @@ use std::{
 };
 
 use thrum_core::sim::{
-    Access, AccessKey, AccessMode, ComponentRegistry, EditWriter, Executor, GameRuntime,
-    RegisteredSystem, Stage, StructuralPermit, SystemId, SystemSpec, WorldRead, WorldTxn,
+    Access, AccessKey, AccessMode, ComponentKey, ComponentRegistry, EditWriter, Executor,
+    GameRuntime, RegisteredSystem, Stage, StructuralPermit, SystemId, SystemSpec, WorldRead,
+    WorldTxn,
 };
 
 use crate::{
@@ -62,7 +63,7 @@ struct Slot {
 enum Step {
     Manual,
     Main(usize, Option<usize>, Rule),
-    Spawn(usize, usize, Landing, Arc<SpawnCallback>),
+    Spawn(usize, usize, Landing, Option<usize>, Arc<SpawnCallback>),
     Expire(usize, usize, Option<usize>),
     ExpiryRule(usize, usize, Rule),
     Choose,
@@ -84,7 +85,7 @@ impl Step {
             | Self::EnterScene(_, rule)
             | Self::EnterPhase(_, _, rule) => (Some(rule), None),
             Self::Length(_, _, Duration::Read(read)) => (None, Some((read.name, &read.signature))),
-            Self::Spawn(_, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
+            Self::Spawn(_, _, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
             _ => (None, None),
         };
         let base = rule.map(|rule| (rule.invoke.name, &rule.invoke.signature));
@@ -115,7 +116,7 @@ impl Step {
                 }
                 return names.register(read, origin);
             }
-            Self::Spawn(_, _, _, spawn) => return spawn.register(names, origin, module),
+            Self::Spawn(_, _, _, _, spawn) => return spawn.register(names, origin, module),
             _ => return Ok(()),
         };
         rule.invoke
@@ -185,13 +186,7 @@ impl Program {
         main: &mut Vec<Step>,
         enters: &mut Vec<Step>,
     ) -> Result<Vec<(Option<usize>, &'static str, Signature)>> {
-        let spawn_steps = |stage| {
-            spawn.into_iter().flat_map(move |spawn| {
-                (0..crate::player::SEAT_COUNT)
-                    .map(move |seat| Step::Spawn(scene, seat, stage, Arc::clone(spawn)))
-            })
-        };
-        main.extend(spawn_steps(Landing::Rules));
+        main.extend(Self::spawn_steps(scene, spawn, Landing::Rules, None));
         let mut controls: Vec<(Option<usize>, &'static str, Signature)> = Vec::new();
         for (phase, rule) in rules {
             if rule.control {
@@ -214,11 +209,28 @@ impl Program {
             let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
             main.push(Step::Main(scene, phase, rule));
             if changes_players {
-                main.extend(spawn_steps(Landing::Rules));
+                main.extend(Self::spawn_steps(scene, spawn, Landing::Rules, None));
             }
         }
-        enters.extend(spawn_steps(Landing::EnteringScene));
+        enters.extend(Self::spawn_steps(
+            scene,
+            spawn,
+            Landing::EnteringScene,
+            None,
+        ));
         Ok(controls)
+    }
+
+    fn spawn_steps(
+        scene: usize,
+        spawn: Option<&Arc<SpawnCallback>>,
+        stage: Landing,
+        expiry_phase: Option<usize>,
+    ) -> impl Iterator<Item = Step> + '_ {
+        spawn.into_iter().flat_map(move |spawn| {
+            (0..crate::player::SEAT_COUNT)
+                .map(move |seat| Step::Spawn(scene, seat, stage, expiry_phase, Arc::clone(spawn)))
+        })
     }
 
     pub(crate) fn compile(
@@ -252,10 +264,11 @@ impl Program {
                     .into_iter()
                     .map(|rule| Step::EnterScene(scene, rule)),
             );
+            let player_spawn = definition.player_spawn.as_ref();
             let controls = Self::schedule_players(
                 scene,
                 definition.label,
-                definition.player_spawn.as_ref(),
+                player_spawn,
                 definition.main,
                 &mut main,
                 &mut enters,
@@ -269,11 +282,18 @@ impl Program {
                     expiries.push(Step::Expire(scene, phase, next));
                 }
                 if let Some(Expiry::Run(rules)) = definition.expiry {
-                    expiries.extend(
-                        rules
-                            .into_iter()
-                            .map(|rule| Step::ExpiryRule(scene, phase, rule)),
-                    );
+                    for rule in rules {
+                        let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
+                        expiries.push(Step::ExpiryRule(scene, phase, rule));
+                        if changes_players {
+                            expiries.extend(Self::spawn_steps(
+                                scene,
+                                player_spawn,
+                                Landing::Rules,
+                                Some(phase),
+                            ));
+                        }
+                    }
                 }
                 phase_exits.extend(
                     definition
@@ -906,7 +926,7 @@ impl Program {
                     }
                 }
             }
-            Step::Spawn(when_scene, seat, stage, spawn) if *when_scene == scene => {
+            Step::Spawn(when_scene, seat, stage, expiry_phase, spawn) if *when_scene == scene => {
                 let active = if *stage == Landing::EnteringScene {
                     matches!(call.candidate.transition, Some(Transition::Scene(..)))
                 } else {
@@ -915,7 +935,11 @@ impl Program {
                         Operation::Tick
                     )
                 };
+                let on_expiry = expiry_phase.is_none()
+                    || (*expiry_phase == phase
+                        && call.candidate.state.phase_clock.remaining == Some(0));
                 if active
+                    && on_expiry
                     && let Some(occupant) = call.candidate.state.roster.occupant(*seat)
                     && occupant.spawn_pending
                     && !(call.candidate.state.away == crate::Away::Remove
@@ -1037,6 +1061,9 @@ impl Program {
                 call.candidate.state.phase_clock.remaining = Some(time.ticks(self.rate).max(1));
             }
             Step::Finish => {
+                if call.candidate.transition.is_some() {
+                    self.validate_roster_controls(call)?;
+                }
                 let held = call
                     .candidate
                     .requests
@@ -1084,20 +1111,55 @@ impl Program {
                     .iter()
                     .find(|seat| seat.character == Some(entity))
                 {
-                    for (phase, name, signature) in &scene.controls {
-                        if phase.is_none() || *phase == state.phase.or(scene.first_phase) {
-                            signature
-                                .validate_character(
-                                    name,
-                                    occupant.player,
-                                    entity,
-                                    tree.is_disabled(entity),
-                                    |key| world.has_component(handle, key),
-                                )
-                                .map_err(|error| rule_failure(name, tick, &error))?;
-                        }
-                    }
+                    self.validate_controls(
+                        state,
+                        occupant.player,
+                        entity,
+                        tree.is_disabled(entity),
+                        |key| world.has_component(handle, key),
+                        tick,
+                    )?;
                 }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_roster_controls(&self, call: &Call<'_, '_, '_>) -> Result {
+        let state = &call.candidate.state;
+        let world = call.world.read();
+        for occupant in state.roster.iter() {
+            if let Some(entity) = occupant.character
+                && let Some(handle) = world.handle(entity.stable())
+            {
+                self.validate_controls(
+                    state,
+                    occupant.player,
+                    entity,
+                    state.tree.is_disabled(entity),
+                    |key| world.has_component(handle, key),
+                    call.tick,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_controls(
+        &self,
+        state: &State,
+        player: crate::Player,
+        entity: crate::Entity,
+        disabled: bool,
+        present: impl Fn(ComponentKey) -> bool,
+        tick: u64,
+    ) -> Result {
+        let scene = &self.scenes[state.scene];
+        for (phase, name, signature) in &scene.controls {
+            if phase.is_none() || *phase == state.phase.or(scene.first_phase) {
+                signature
+                    .validate_character(name, player, entity, disabled, &present)
+                    .map_err(|error| rule_failure(name, tick, &error))?;
             }
         }
         Ok(())

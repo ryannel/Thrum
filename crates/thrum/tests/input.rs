@@ -421,3 +421,40 @@ fn an_away_seat_can_be_driven_as_a_bot_until_the_person_returns() -> Result {
     assert_eq!(game.get::<Transform2d>(entity)?.position, vec2(1, 0));
     Ok(())
 }
+
+#[test]
+fn composed_player_values_follow_joins_departures_and_seat_reuse() -> Result {
+    #[derive(Resource, Default)]
+    struct Tables(Option<([PerPlayer<u32>; 2],)>);
+
+    let mut game = Game::new("composed player values")
+        .resource(Tables(Some(
+            ([PerPlayer::default(), PerPlayer::default()],),
+        )))
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let first = game.join()?;
+    game.step()?;
+    game.run(move |mut tables: ResMut<'_, Tables>| {
+        for table in &mut tables.0.as_mut().unwrap().0 {
+            assert_eq!(table.get(Player::FIRST), Some(&0));
+            *table.get_mut(first).unwrap() = 31;
+        }
+    })?;
+
+    game.leave(first);
+    let second = game.join()?;
+    assert_eq!(first.index(), second.index());
+    game.step()?;
+    let tables = game.resource::<Tables>()?;
+    for table in &tables.0.as_ref().unwrap().0 {
+        assert_eq!(table.get(first), None);
+        assert_eq!(table.departed(first), Some(&31));
+        assert_eq!(table.get(second), Some(&0));
+    }
+    game.step()?;
+    for table in &game.resource::<Tables>()?.0.as_ref().unwrap().0 {
+        assert_eq!(table.departed(first), None);
+    }
+    Ok(())
+}

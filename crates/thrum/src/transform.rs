@@ -1,6 +1,8 @@
 use std::ops::{Add, Div, Mul, Sub};
 
-use thrum_core::profile::{StateEncode, Vector, normalize_turn, rotate_horizontal, rotate_vector};
+use thrum_core::profile::{
+    StateEncode, Vector, direction_turn, normalize_turn, rotate_horizontal, rotate_vector,
+};
 
 use crate::{Component, Data, Num, Vec2, num, vec2};
 
@@ -298,39 +300,10 @@ impl Angle {
     /// assert_eq!(Angle::of(vec2(0, 2)), Angle::degrees(90));
     /// ```
     pub fn of(direction: Vec2) -> Self {
-        let x = direction.x.abs();
-        let y = direction.y.abs();
-        if (x == 0) && (y == 0) {
-            return Self::ZERO;
-        }
-        let octant = |ratio: Num| {
-            // Range reduction keeps the argument of the arctangent series below 0.42.
-            const OCTANT: Num = num(0.125);
-            const REDUCE_AT: Num = num(0.414_213_57);
-            const INV_TAU: Num = num(0.159_154_94);
-            let (base, argument) = if ratio > REDUCE_AT {
-                (OCTANT, (ratio - 1) / (ratio + 1))
-            } else {
-                (Num::ZERO, ratio)
-            };
-            let square = argument * argument;
-            let mut series = Num::ZERO;
-            for term in [15, 13, 11, 9, 7, 5, 3, 1] {
-                series = Num::ONE / term - square * series;
-            }
-            base + argument * series * INV_TAU
-        };
-        let quadrant = if y <= x {
-            octant(y / x)
-        } else {
-            num(0.25) - octant(x / y)
-        };
-        let half = if direction.x < 0 {
-            num(0.5) - quadrant
-        } else {
-            quadrant
-        };
-        Self::turns(if direction.y < 0 { -half } else { half })
+        Self(Num(direction_turn(Vector {
+            x: direction.x.0,
+            y: direction.y.0,
+        })))
     }
 
     /// The anticlockwise turn from one xy direction to another.

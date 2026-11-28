@@ -325,3 +325,44 @@ fn an_insert_making_a_character_match_its_query_refuses_the_tick() -> Result {
     assert_eq!(game.digest(), before);
     Ok(())
 }
+
+#[test]
+fn activating_a_phase_revalidates_characters_for_its_control() -> Result {
+    #[derive(Phase)]
+    enum Stage {
+        Lobby,
+        Driving,
+    }
+
+    let mut game = Game::new("phase controls")
+        .scene(|scene: &mut Scene| {
+            scene.phases(Stage::Lobby);
+            scene.phase(Stage::Lobby).rules(insert_enemy);
+            scene
+                .players()
+                .spawn(spawn)
+                .control(filtered_control)
+                .during(Stage::Driving);
+        })
+        .test()?;
+    game.step()?;
+    let character = game.character(Player::FIRST)?;
+    let before = game.digest();
+    text(
+        &game.go_to_phase(Stage::Driving).unwrap_err(),
+        &[
+            "T0237",
+            "filtered_control",
+            "parameter 2",
+            "Transform2d",
+            "Player",
+            "Entity",
+            "query reaches",
+            "excludes",
+        ],
+    );
+    assert_eq!(game.digest(), before);
+    assert_eq!(game.character(Player::FIRST)?, character);
+    assert_eq!(game.get::<Transform2d>(character)?.position, Vec2::ZERO);
+    Ok(())
+}

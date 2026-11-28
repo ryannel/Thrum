@@ -112,6 +112,18 @@ impl Game {
     /// ```
     pub const DEFAULT_MAX_ENTITIES: u32 = 256;
 
+    /// Report the declaration on the returned game for the rules checker.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let game = Game::new("Sketch").scene(|_: &mut Scene| {});
+    /// assert_eq!(game.__declared_rules_path(), None);
+    /// ```
+    #[doc(hidden)]
+    pub fn __declared_rules_path(&self) -> Option<&'static str> {
+        self.description.rules_module.map(RulesModule::path)
+    }
+
     /// Describe a new game.
     /// ```
     /// use thrum::{Game, Scene};

@@ -153,6 +153,7 @@ pub struct Near {
 pub struct Found<'t> {
     space: Space2d<'t>,
     area: Option<Area>,
+    subject: Option<Entity>,
     centre: Vec2,
     radius: Option<Num>,
     filter: Filter,
@@ -279,7 +280,7 @@ impl Found<'_> {
     fn visit(&self, mut visitor: impl FnMut(Body)) {
         let Some(area) = &self.area else { return };
         let mut consider = |body: Body| {
-            if !self.filter.includes(body) {
+            if self.subject == Some(body.entity) || !self.filter.includes(body) {
                 return;
             }
             if let Area::Exact(shape) = area
@@ -303,9 +304,10 @@ impl Found<'_> {
             visitor(body);
         };
         if self.space.at_start {
-            for &body in self.space.bodies() {
-                consider(body);
-            }
+            self.space
+                .start_candidates(&self.filter)
+                .copied()
+                .for_each(consider);
             return;
         }
         let broad = match area {
@@ -381,6 +383,15 @@ impl<'t> Space2d<'t> {
         }
     }
 
+    fn start_candidates<'a>(&'a self, filter: &'a Filter) -> impl Iterator<Item = &'a Body> {
+        self.view
+            .motion
+            .start_layers
+            .iter()
+            .filter(|&(layer, _)| filter.includes_layer(*layer))
+            .flat_map(|(_, rows)| rows.iter().map(|&index| &self.view.motion.start[index]))
+    }
+
     fn refuse(&self, error: Error) {
         if let Some(requests) = &self.view.requests {
             requests
@@ -396,6 +407,7 @@ impl<'t> Space2d<'t> {
             centre,
             space: *self,
             area,
+            subject: None,
             filter: Filter::default(),
             radius: None,
         }
@@ -408,8 +420,9 @@ impl<'t> Space2d<'t> {
     /// ```
     pub fn touching(&self, entity: Entity) -> Found<'t> {
         if let Some(body) = find_body(self.bodies(), entity) {
-            self.found(body.centre, Some(Area::Exact(body.shape())))
-                .except(entity)
+            let mut found = self.found(body.centre, Some(Area::Exact(body.shape())));
+            found.subject = Some(entity);
+            found
         } else {
             self.found(Vec2::ZERO, None)
         }
@@ -674,11 +687,10 @@ impl Swept<'_> {
             .flat_map(|(_, rows)| &rows.bodies);
         let start = self
             .space
-            .view
-            .motion
-            .start
-            .iter()
-            .filter(|_| self.space.at_start);
+            .at_start
+            .then(|| self.space.start_candidates(&self.filter))
+            .into_iter()
+            .flatten();
         current.chain(start).copied().filter_map(|body| {
             let path = self.path?;
             if !self.filter.includes(body) || self.mover == Some(body.entity) {
@@ -792,4 +804,44 @@ fn hit_order(a: Hit, b: Hit) -> Ordering {
         .partial_cmp(&b.fraction)
         .unwrap_or(Ordering::Equal)
         .then_with(|| a.entity.cmp(&b.entity))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::space::{Collider2d, MotionRows, SpaceLoan};
+
+    use super::*;
+
+    #[test]
+    fn tick_start_nearest_and_sweep_share_layer_selected_candidates() {
+        let heroes = Layer::new("heroes");
+        let enemies = Layer::new("enemies");
+        let mut motion = MotionRows::default();
+        for index in 0_i32..16 {
+            let layer = if index < 4 { heroes } else { enemies };
+            motion.start.push(Body {
+                entity: Entity(u128::try_from(index).unwrap()),
+                centre: vec2(index, 0),
+                collider: Collider2d::circle(1).on(layer),
+            });
+        }
+        motion.index_start();
+        let view = SpaceLoan {
+            motion: Arc::new(motion),
+            tick_dt: Num::ONE,
+            ..SpaceLoan::default()
+        };
+        let space = Space2d {
+            view: &view,
+            at_start: true,
+        };
+        let nearest = space.nearest(Vec2::ZERO).on(heroes);
+        let swept = space.ray(vec2(-2, 0), vec2(3, 0)).on(heroes);
+        assert_eq!(space.start_candidates(&nearest.filter).count(), 4);
+        assert_eq!(space.start_candidates(&swept.filter).count(), 4);
+        assert_eq!(nearest.count(), 4);
+        assert_eq!(swept.hits().count(), 4);
+    }
 }

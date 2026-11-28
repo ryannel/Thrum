@@ -67,6 +67,44 @@ pub fn normalize_turn(turn: N) -> N {
     }
 }
 
+/// Return the normalized turn of an xy direction, using only profile numbers.
+/// The zero vector points along positive x.
+pub fn direction_turn(direction: Vector) -> N {
+    let x = direction.x.abs();
+    let y = direction.y.abs();
+    if (x == N::ZERO) && (y == N::ZERO) {
+        return N::ZERO;
+    }
+    let octant = |ratio: N| {
+        // Range reduction keeps the argument of the arctangent series below 0.42.
+        const OCTANT: N = N::literal(0.125);
+        const REDUCE_AT: N = N::literal(0.414_213_57);
+        const INV_TAU: N = N::literal(0.159_154_94);
+        let (base, argument) = if ratio > REDUCE_AT {
+            (OCTANT, (ratio - N::ONE) / (ratio + N::ONE))
+        } else {
+            (N::ZERO, ratio)
+        };
+        let square = argument * argument;
+        let mut series = N::ZERO;
+        for term in [15, 13, 11, 9, 7, 5, 3, 1] {
+            series = N::ONE / N::from_i32(term) - square * series;
+        }
+        base + argument * series * INV_TAU
+    };
+    let quadrant = if y <= x {
+        octant(y / x)
+    } else {
+        N::literal(0.25) - octant(x / y)
+    };
+    let half = if direction.x < N::ZERO {
+        N::literal(0.5) - quadrant
+    } else {
+        quadrant
+    };
+    normalize_turn(if direction.y < N::ZERO { -half } else { half })
+}
+
 /// Rotate the horizontal components of a vector about positive y.
 pub fn rotate_horizontal(turn: N, point: Vector) -> Vector {
     let result = rotate_vector(

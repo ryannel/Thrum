@@ -137,6 +137,24 @@ fn length() -> Seconds { seconds(1) }
                 self.rules.write_text(code)
                 self.check_source("rules.rs:1", diagnostic)
 
+    def test_declaration_belongs_to_the_returned_game(self):
+        sketch = BODY.replace(DECLARATION, "").replace(
+            "scene.rules(rules::score)", "scene.rules((rules::score, outside))")
+        helper = (BODY.partition("#[test]")[0].replace("use thrum::Rules;", "")
+                  .replace("pub fn game()", "fn test_game()"))
+        fixture = "mod rules;\nfn outside() {}\n" + sketch
+        self.root.write_text(fixture + "#[cfg(test)]\n" + helper)
+        self.check_source("outside", ".add(rules_module!(crate::rules))")
+        self.step()
+        # Even a normally compiled Game with the declaration gives no credit
+        # when game() discards it and returns a different Game.
+        unused = sketch.replace("    thrum::Game::new", "    let _ = test_game();\n    thrum::Game::new")
+        self.root.write_text("mod rules;\nfn outside() {}\n" + unused + helper)
+        self.check_source("outside", ".add(rules_module!(crate::rules))")
+        self.root.write_text("mod rules;\nfn outside() {}\n" + BODY)
+        self.check_source()
+        self.step()
+
     def test_compiler_finds_expanded_root_name(self):
         for listed in ("(rules::score, score)", "score"):
             with self.subTest(listed=listed):

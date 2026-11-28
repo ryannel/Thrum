@@ -239,6 +239,9 @@ fn from_planar(point: Vector) -> Vec2 {
 
 #[derive(Default)]
 struct Snapshot {
+    // A failed rebuild can leave earlier layers updated. Retry against each
+    // layer before reusing the aggregate list.
+    needs_sync: bool,
     bodies: Vec<Body>,
     layers: BTreeMap<Layer, LayerRows>,
     builds: u64,
@@ -254,9 +257,7 @@ struct LayerRows {
 
 impl Snapshot {
     fn update(&mut self, bodies: &[Body], cell: CellSize) -> Result {
-        if self.bodies == bodies {
-            return Ok(());
-        }
+        self.needs_sync = true;
         for rows in self.layers.values_mut() {
             rows.next.clear();
         }
@@ -290,6 +291,7 @@ impl Snapshot {
         }
         self.bodies.clear();
         self.bodies.extend_from_slice(bodies);
+        self.needs_sync = false;
         Ok(())
     }
 }
@@ -305,7 +307,22 @@ pub(crate) struct SpaceRows {
 #[derive(Clone, Default)]
 struct MotionRows {
     start: Vec<Body>,
+    start_layers: BTreeMap<Layer, Vec<usize>>,
     births: Vec<Body>,
+}
+
+impl MotionRows {
+    fn index_start(&mut self) {
+        for rows in self.start_layers.values_mut() {
+            rows.clear();
+        }
+        for (index, body) in self.start.iter().enumerate() {
+            self.start_layers
+                .entry(body.collider.layer)
+                .or_default()
+                .push(index);
+        }
+    }
 }
 
 fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
@@ -336,6 +353,7 @@ impl SpaceRows {
     ) {
         let motion = reuse(&mut self.motion);
         collect(world, bindings, entities, tree, &mut motion.start);
+        motion.index_start();
         motion.births.clear();
     }
 
@@ -370,7 +388,7 @@ impl SpaceRows {
             &context.candidate.state.tree,
             &mut self.rows,
         );
-        if self.current.bodies != self.rows {
+        if self.current.needs_sync || self.current.bodies != self.rows {
             reuse(&mut self.current).update(&self.rows, cell)?;
         }
         Ok(())

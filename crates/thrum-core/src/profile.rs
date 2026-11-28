@@ -5,7 +5,9 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 mod reader;
 mod turn;
 pub use reader::{StateDecodeError, StateReader};
-pub use turn::{normalize_turn, rotate_horizontal, rotate_vector, rotation_vectors};
+pub use turn::{
+    direction_turn, normalize_turn, rotate_horizontal, rotate_vector, rotation_vectors,
+};
 
 #[cfg(test)]
 mod tests;

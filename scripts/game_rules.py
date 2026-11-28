@@ -122,22 +122,49 @@ def target(package):
     raise ValueError("a game needs a library or binary Cargo target")
 
 
-def declarations(source):
-    names = [token.name for token in rust_tokens(source)]
-    paths = []
-    for index, name in enumerate(names):
-        if name != "rules_module" or names[index + 1:index + 3] != ["!", "("]:
-            continue
-        start = index
-        while start >= 2 and names[start-2:start] == [":", ":"]:
-            start -= 3
-        if names[max(0, start-3):start] != [".", "add", "("]:
-            continue
-        for end in range(index + 3, len(names)):
-            if names[end] == ")":
-                paths.append("".join(names[index + 3:end]))
-                break
-    return paths
+def declared_rules_path(package, workspace):
+    """Read the declaration on the Game returned by the normal library target."""
+    kind, name, root = target(package)
+    if kind != "lib":
+        raise ValueError(f"{root}: expose pub fn game() -> Game in a library target so the rules check can call it.")
+    directory = Path(package["manifest_path"]).parent
+    try:
+        messages = sdk_surface.cargo(
+            ["rustc", "--locked", "--offline", "--lib", "--crate-type", "rlib",
+             "--message-format=json-render-diagnostics"], directory)
+    except subprocess.CalledProcessError as error:
+        messages = [json.loads(line) for line in error.stdout.splitlines()]
+        diagnostics = "".join(message["message"]["rendered"] or "" for message in messages
+                              if message["reason"] == "compiler-message")
+        raise ValueError(diagnostics or str(error)) from error
+    artifacts = [json.loads(line) for line in messages.splitlines()]
+    library, = (
+        Path(filename)
+        for artifact in artifacts
+        if artifact["reason"] == "compiler-artifact" and artifact["package_id"] == package["id"]
+        and artifact["target"]["name"] == name
+        for filename in artifact["filenames"] if filename.endswith(".rlib")
+    )
+    probe = workspace / ("rules-entry.exe" if os.name == "nt" else "rules-entry")
+    link_paths = {f"dependency={library.parent / 'deps'}", f"dependency={library.parent}"}
+    for artifact in artifacts:
+        if artifact["reason"] == "build-script-executed":
+            link_paths.update(artifact["linked_paths"])
+    command = [os.environ.get("RUSTC", "rustc"), "--edition=2024",
+               "--extern", f"checked_game={library}", "-o", str(probe)]
+    for path in sorted(link_paths):
+        command.extend(["-L", path])
+    subprocess.run(
+        [*command, "-"], cwd=directory, check=True, text=True,
+        input='''fn main() {
+    let entry: fn() -> _ = checked_game::game;
+    let path = entry().__declared_rules_path().unwrap_or("");
+    std::fs::write(std::env::args_os().nth(1).unwrap(), path).unwrap();
+}
+''')
+    result = workspace / "declared-rules"
+    subprocess.run([probe, result], cwd=directory, check=True, timeout=10)
+    return "".join(result.read_text().split())
 
 
 @dataclass
@@ -145,8 +172,6 @@ class Rules:
     package: dict
     root: Path
     sources: dict
-    root_probe: bool
-    game: dict | None = None
 
     @classmethod
     def find(cls, package, whole=False):
@@ -164,7 +189,7 @@ class Rules:
                        for file in root.parent.rglob("*.rs")}
             if root.name != "lib.rs":
                 sources[Path("lib.rs")] = sources.pop(Path(root.name))
-            return cls(package, root, sources, False)
+            return cls(package, root, sources)
 
         section = root_module(source)
         if section is None:
@@ -178,7 +203,7 @@ class Rules:
         if end is not None:
             # Keep line numbers from the original root for compiler diagnostics.
             lifted = "pub mod rules {" + "\n" * source.count("\n", 0, start) + source[start:end] + "}"
-            return cls(package, root, {Path("lib.rs"): lifted}, True)
+            return cls(package, root, {Path("lib.rs"): lifted})
 
         rules = root.parent / "rules.rs"
         extra = root.parent / "rules"
@@ -189,7 +214,7 @@ class Rules:
         elif not (extra / "mod.rs").is_file():
             raise ValueError(f"{root}: define mod rules in rules.rs or rules/mod.rs")
         sources[Path("lib.rs")] = "pub mod rules;\n"
-        return cls(package, root, sources, True)
+        return cls(package, root, sources)
 
     def check_sources(self):
         errors = []
@@ -236,7 +261,7 @@ class Rules:
             raise ValueError(f"{location}: root item rules conflicts with the rules module. Give it another name.")
 
 
-def checked_rules(directory):
+def checked_rules(directory, workspace):
     info = metadata(directory)
     root = info["resolve"]["root"]
     packages = {package["id"]: package for package in info["packages"]}
@@ -258,8 +283,11 @@ def checked_rules(directory):
     dependency = rules_packages[0] if rules_packages else None
     expected = dependency["name"] if dependency else "crate::rules"
     repair = f".add(rules_module!({expected}))"
-    paths = declarations(source)
-    if not paths:
+    if dependency is None and root_module(source) is not None:
+        # Report reserved root names even if game() delegates to that item.
+        Rules(package, source_path, {}).check_root_name()
+    declared = declared_rules_path(package, workspace)
+    if not declared:
         if dependency:
             functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))
         else:
@@ -269,12 +297,10 @@ def checked_rules(directory):
         if not dependency and root_module(source) is None:
             extra = " Place the functions in mod rules { .. }."
         raise ValueError(f"{source_path}: checked rules {detail} need a rules module declaration.{extra} Add {repair}.")
-    if paths != [expected]:
-        raise ValueError(f"{source_path}: declared rules module {', '.join(paths)} disagrees with the checked selection {expected}. Add {repair}.")
+    if declared != expected:
+        raise ValueError(f"{source_path}: declared rules module {declared} disagrees with the checked selection {expected}. Add {repair}.")
     if dependency:
-        rules = Rules.find(packages[dependency["pkg"]], whole=True)
-        rules.game = package
-        return rules
+        return Rules.find(packages[dependency["pkg"]], whole=True)
     return Rules.find(package)
 
 
@@ -282,19 +308,13 @@ def check(directory):
     directory = directory.resolve()
     default_target = ROOT / "target" if directory.is_relative_to(ROOT) else directory / "target"
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", default_target)).resolve()
-    rules = checked_rules(directory)
-    rules.check_sources()
     scratch = ROOT / "tmp" / "game-rules"
     scratch.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
-        rules.check_isolated(Path(path), target_dir / "rules-check")
-    if rules.root_probe:
-        rules.check_root_name()
-    if rules.game:
-        # The same declaration check runs here and in a direct Cargo build.
-        kind, name, _ = target(rules.game)
-        selection = ["--lib"] if kind == "lib" else ["--bin", name]
-        sdk_surface.cargo(["check", "--locked", "--offline", *selection], directory)
+        workspace = Path(path)
+        rules = checked_rules(directory, workspace)
+        rules.check_sources()
+        rules.check_isolated(workspace, target_dir / "rules-check")
 
 
 def main():
@@ -302,7 +322,7 @@ def main():
     parser.add_argument("directory", type=Path, nargs="?", default=Path.cwd())
     try:
         check(parser.parse_args().directory)
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Game rules: {error}\n")
     print("Game rules meet the portable profile")
 

@@ -296,3 +296,53 @@ fn circle_queries_match_the_sim2d_owner() -> Result {
     })?;
     Ok(())
 }
+
+#[test]
+fn failed_layer_rebuild_does_not_leak_positions_into_a_retry() -> Result {
+    const LAYER_FIRST: Layer = ENEMIES;
+    const LAYER_SECOND: Layer = HEROES;
+
+    #[derive(Resource, Default)]
+    struct Move(Option<(Entity, Entity)>);
+
+    fn edit(mut edits: Entities<'_>, request: Res<'_, Move>) {
+        if let Some((actor, prop)) = request.0 {
+            edits.insert(actor, Transform2d::at(6, 0));
+            edits.insert(prop, Collider2d::circle(-1).on(LAYER_SECOND));
+        }
+    }
+
+    fn read(space: Space2d<'_>) {
+        let _ = space.nearest(Vec2::ZERO).on(LAYER_FIRST).first();
+    }
+
+    // The valid layer must be visited before the invalid layer.
+    assert!(LAYER_FIRST < LAYER_SECOND);
+    let mut game = Game::new("layer rollback")
+        .resource(Move::default())
+        .scene(|scene: &mut Scene| {
+            scene.rules((edit, read));
+        })
+        .test()?;
+    let actor = game.spawn((Transform2d::ORIGIN, Collider2d::circle(1).on(LAYER_FIRST)))?;
+    let prop = game.spawn((
+        Transform2d::at(1, 0),
+        Collider2d::circle(1).on(LAYER_SECOND),
+    ))?;
+    game.step()?;
+    game.set_resource(Move(Some((actor, prop))))?;
+    let before = game.digest();
+    assert_eq!(game.step().unwrap_err().code(), "T0310");
+    assert_eq!(game.digest(), before);
+    assert_eq!(game.get::<Transform2d>(actor)?.position, Vec2::ZERO);
+
+    game.set_resource(Move(None))?;
+    game.step()?;
+    game.run(move |space: Space2d<'_>| {
+        let near = space.nearest(Vec2::ZERO).on(LAYER_FIRST).first().unwrap();
+        assert_eq!((near.entity, near.position), (actor, Vec2::ZERO));
+        assert_eq!(space.touching(actor).first().unwrap().entity, prop);
+        assert!(!space.touching(actor).except(prop).any());
+    })?;
+    Ok(())
+}

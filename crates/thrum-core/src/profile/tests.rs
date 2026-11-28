@@ -89,3 +89,29 @@ fn sdk_rotations_match_retained_words() {
         .collect();
     assert_eq!(rotation_vectors(), expected);
 }
+
+#[test]
+fn direction_turn_matches_axes_octants_and_an_off_axis_vector() {
+    for ((x, y), expected) in [
+        ((0, 0), 0.0),
+        ((1, 0), 0.0),
+        ((1, 1), 0.125),
+        ((0, 1), 0.25),
+        ((-1, 1), 0.375),
+        ((-1, 0), 0.5),
+        ((-1, -1), 0.625),
+        ((0, -1), 0.75),
+        ((1, -1), 0.875),
+    ] {
+        let turn = direction_turn(Vector {
+            x: Number::from_i32(x),
+            y: Number::from_i32(y),
+        });
+        assert_eq!(turn.to_bits(), Number::literal(expected).to_bits());
+    }
+    let turn = direction_turn(Vector {
+        x: Number::from_i32(2),
+        y: Number::ONE,
+    });
+    assert!((turn - Number::literal(0.073_791_81)).abs() < Number::literal(0.000_000_1));
+}

@@ -46,6 +46,10 @@ impl RulesModule {
         }
     }
 
+    pub(super) const fn path(self) -> &'static str {
+        self.path
+    }
+
     pub(crate) fn check(self, name: &str, named: bool, route: &str) -> Result {
         let path: String = self.path.chars().filter(|c| !c.is_whitespace()).collect();
         let root = self.caller.split("::").next().unwrap_or(self.caller);

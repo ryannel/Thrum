@@ -285,6 +285,12 @@ impl<T: Data> Data for Option<T> {
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         bool::read(reader)?.then(|| T::read(reader)).transpose()
     }
+
+    fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
+        if let Some(value) = self {
+            value.update_players(players, new_tick);
+        }
+    }
 }
 
 impl<T: Data, const N: usize> Data for [T; N] {
@@ -311,6 +317,12 @@ impl<T: Data, const N: usize> Data for [T; N] {
         }
         Ok(items.map(|item| item.expect("all array items decoded")))
     }
+
+    fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
+        for value in self {
+            value.update_players(players, new_tick);
+        }
+    }
 }
 
 macro_rules! tuple_data {
@@ -329,6 +341,10 @@ macro_rules! tuple_data {
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
                 Ok(($($ty::read(reader)?,)+))
+            }
+
+            fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
+                $(self.$index.update_players(players, new_tick);)+
             }
         }
     )+};
