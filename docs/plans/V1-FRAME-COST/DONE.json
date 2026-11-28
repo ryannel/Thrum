@@ -9,7 +9,7 @@
       "items": [
         {
           "id": "WP1.1",
-          "statement": "The baseline covers the complete valley and exit on Mac Apple tile and Mac Portable in one host session with the Chrome rows. Each run resolves the forced 67% output and the design's row settings. Each has a repeated control, runtime identity, tick bounds and root, a CPU and GPU account through present, and every executed pass's count and p50/p95. The feature account identifies shared work and its measured delta or bounded residual. The verification detects a missing row, an unlike workload and a missing executed pass. Record: four Mac route/recipe rows and their controls.",
+          "statement": "The four Mac baseline rows cover both complete routes on Apple tile and Portable in the Chrome rows' session, with runtime identity, route root and tick bounds, forced 67% output and resolved row settings. Each repeats the shipping control and compares cadence, drawn extent and tier with detailed recording enabled. Both capture-off arms show the shipped governor setting, effective scene timing, completed timing batches and zero versus positive detailed record counts. The CPU and GPU account through present gives pass execution counts, measured p50/p95 and scoped groups or derived bounds with unresolved shares for unmeasured work. Shared feature costs have a measured delta or bounded residual. Verification accepts the design's three unmeasured valley entries and rejects a missing row, unlike workload, dropped executed entry or fabricated zero. Record: four Mac route/recipe rows and their controls.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost baseline",
           "target": "mac-metal",
           "builder_result": "open",
@@ -17,7 +17,7 @@
         },
         {
           "id": "WP1.2",
-          "statement": "The hardware WebGPU baseline covers both complete routes and repeated controls in the Mac rows' session at the same output dimensions. The account identifies the loaded Wasm, canvas and actual drawn extents, tier, GPU timestamp precision, CPU stages, callback intervals and the per-pass and per-feature costs defined in the design. Record: the two Chrome Portable rows and their controls.",
+          "statement": "Both complete Chrome Portable routes and repeated shipping controls run on hardware WebGPU in the Mac rows' session at the same output dimensions. Each records the loaded Wasm, canvas and drawn extents, tier, timestamp precision, CPU stages and callback intervals. The capture-off observer pair compares callback cadence and drawn extent/tier with the governor live in both arms, showing effective scene timing, completed timing batches and zero versus positive detailed record counts. The pass and feature account gives execution counts, measured p50/p95 and scoped groups or derived bounds with unresolved shares for unmeasured or sub-resolution work. Record: the two Chrome rows and their controls.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost baseline",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -50,7 +50,7 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "The paired record for WP1's first ranked opportunity identifies the parent, candidate, changed owner and expected work removed. For each affected row on Mac Apple tile and Mac Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "statement": "The paired record for the first opportunity in WP1's ranking identifies the parent, candidate, code owner and expected work removed. On Mac Apple tile and Mac Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost first",
           "target": "mac-metal",
           "builder_result": "open",
@@ -58,7 +58,7 @@
         },
         {
           "id": "WP2.2",
-          "statement": "The paired record for WP1's first ranked opportunity identifies the parent, candidate, changed owner and expected work removed. For each affected row on Chrome Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "statement": "The paired record for the first opportunity in WP1's ranking identifies the parent, candidate, code owner and expected work removed. On Chrome Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost first",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -106,7 +106,7 @@
       "items": [
         {
           "id": "WP3.1",
-          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, changed owner and expected work removed. For each affected row on Mac Apple tile and Mac Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Mac Apple tile and Mac Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost second",
           "target": "mac-metal",
           "builder_result": "open",
@@ -114,7 +114,7 @@
         },
         {
           "id": "WP3.2",
-          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, changed owner and expected work removed. For each affected row on Chrome Portable, both complete routes have alternating before/after takes with matched workload and host state, per-pass and feature p50/p95, CPU stages, whole-frame cost and spread. An unaffected row is identified with the runtime selection or code boundary that excludes the change. Record: the two-arm comparison and measured case for keeping or dropping this trial.",
+          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Chrome Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost second",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -162,7 +162,7 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Apple tile and Portable on Mac in the six-row comparison, in alternating order under matched host conditions. The record gives all passes and feature groups before/after, counts, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Apple tile rows include misses and the remaining gap to 8.33 ms. Record: integrated comparison with release, shader and content identities.",
+          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Apple tile and Portable on Mac in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Apple tile rows include misses and the remaining gap to 8.33 ms. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
           "builder_result": "open",
@@ -170,7 +170,7 @@
         },
         {
           "id": "WP4.2",
-          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives all passes and feature groups before/after, counts, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
+          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
           "builder_result": "open",

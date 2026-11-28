@@ -36,23 +36,38 @@ On the baseline, use WP18's launch controls to request 120 Hz as needed and reco
 WP1 can run on main before WP17 removes the provisional full-screen rate rule.
 
 Record the source difference from the failed sitting, including any WP17 render-worker changes that have
-yet to reach main. Use the same admission and timing observers on both arms of a trial.
+yet to reach main. Use the same admission and timing observers on parent and candidate.
 Pin the evaluator, commands, route and asset hashes, source and release inputs, loaded native binary or Wasm
 and shaders, capability digest, resolved recipe/provider/culling mode and generation. Verify the full tick
 bounds and root from the run. Use the existing game launcher, Mac refresh account, renderer's named timings
-and browser timing receipts. Keep instrumented and capture-off production runs identifiable. Acquire images or
-detailed draw counters separately and compare a timing-on/off control to bound observer cost. Separate startup,
-warmup and transitions from steady state while retaining the route's spikes and skipped intervals.
+and browser timing receipts. Separate startup, warmup and transitions from steady state while retaining the
+route's spikes and skipped intervals.
+
+For each row, pair the capture-off shipping control with a take that also records detailed CPU stages and
+completed, submission-keyed pass timings. Both run with image capture off and the shipped governor setting.
+Apple tile and Chrome keep feeding scene timings to their live governor even with the shell's timing request
+off. Mac Portable keeps its governor off. Each receipt gives the resolved governor, effective scene timing,
+completed timing batches and number of detailed submission records emitted (zero in the control, positive
+in the measured take). Compare cadence and drawn extent/tier from both arms against repeat spread. The
+delta covers the additional observation active on that row, including any additional queries. If the governor
+selects different workloads, report that response and the resulting uncertainty. Collect images and detailed
+draw counters separately. Only if timer cost could change a trial's rank, use a labelled fixed-workload
+diagnostic with identical extent, tier and quality settings and verify that only one arm issued scene queries.
 
 ## Cost account and order of work
 
 For each of the six rows, retain the submission and tick identities and produce these views of the same frames.
 
 - Inventory the executed render, compute, copy, native reconstruction and output work from the graph and its
-  provider. For each pass give execution count, frequency, p50/p95 when run and contribution across all frames.
-  Compute feature totals per submission before taking percentiles. Show first-to-last GPU span, gaps and
-  unattributed time separately. For Chrome timings below its clock resolution, measure a group or bound the
-  cost from the smallest reported interval. Identify skipped work and missing samples in their own columns.
+  provider. Count timed and unmeasured executions, skips and missing samples separately. Give execution
+  frequency, timed sample count and p50/p95 over measured executions, including genuine zero deltas at
+  clock resolution. For work executed without a counter, retain its name and execution count. Cite a measured
+  group that encloses it or a cost bound with its derivation, naming the covered work, interval and unresolved
+  share. For example, a bracket around several copies bounds each member, but enters the account only once.
+  Apply the same rule to Chrome work below clock resolution. Show contributions over the route, aggregating
+  measured feature work per submission before taking percentiles and carrying shared or bounded work separately.
+  Report the first-to-last GPU span with its endpoints. Derive gaps only from uncovered intervals between
+  comparable begin/end timestamps. Where only durations survive, mark gap time unresolved.
 - Map each active feature to its producer, readers and passes. Separate the work inside shared passes, including
   lighting, shadow lookup, sky and geometry in forward opaque. Use matched, one-change diagnostic arms for
   material shared costs, for example changing only the four-position near-shadow lookup. Bound smaller or
@@ -93,11 +108,13 @@ under the [module ruling](../ARCHITECTURE.md#v1-frame-cost).
 ## What earns a landing
 
 Pair the unchanged parent and candidate in both orders on one host state. Use matched ticks, extent, tier and
-scene settings, repeat controls and name the sample counts and spread. On *both routes for each affected recipe*
-record before/after p50/p95 for every pass, feature totals, critical CPU stages, whole GPU span, frame time and
-misses. Show eliminated or merged passes alongside their replacements and downstream costs. A scoped saving
-below frame-time noise can stand on directly observed work removed and integrated non-regression. Record an
-inconclusive or losing trial, keep the shipping path, and re-rank. Timing under load remains a tripwire.
+scene settings, repeat controls and name the sample counts and spread. For a shading delta near repeat spread,
+match the submitted pose (including interpolation fraction) or use the same held view to isolate it.
+On *both complete routes for each affected recipe* compare the pass and feature accounts above, critical CPU
+stages, whole GPU span, frame time and misses. Show eliminated or merged passes alongside their replacements
+and downstream costs. A scoped saving below frame-time noise can stand on directly observed work removed
+and integrated non-regression. Record an inconclusive or losing trial, keep the shipping path, and re-rank.
+Timing under load remains a tripwire.
 Apply the [performance policy](../../design/AI-PERFORMANCE.md) and
 [hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). A recipe-specific path goes through
 the existing registry, with same-device comparison to Portable, working fallback and a measured reason for promotion.
@@ -128,7 +145,12 @@ WP17. Reconcile intervening changes that affect the measured frame before reques
 
 WP1 extends the existing showcase launcher's `frames` command with
 `--check-cost <stage> --target <target>` to verify compact test data offline. It validates row coverage, run identity,
-comparability, sample counts and recomputed summaries for the measured stage. It exercises missing-row, mismatched-workload and missing-pass failures.
+comparability, sample counts and recomputed summaries for the measured stage. A compact ordinary valley sample
+preserves camera culling stats, contribution upload and timestamp query resolve/readback as executed and
+unmeasured, each with its group or bound. Check the account against the source execution states. Reject a
+missing row, mismatched workload, dropped executed entry, or a reported zero substituted for an unmeasured
+entry. Verify the shipped governor setting and effective timing in both arms. Require zero detailed records
+in the control and at least one from a measured submission in the instrumented take.
 The six-row baseline and integrated pair serve subsequent comparisons. Raw run records, the ranked table and
 captures live under `.orchestrate/evidence/V1-FRAME-COST/`. Compact inputs read by the check go under
 `tests/fixtures/v1-frame-cost/`. At closeout move intermediate record-only inputs into the working folder
