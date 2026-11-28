@@ -666,6 +666,21 @@ impl SunPath {
         }
         self.runs = false;
     }
+    pub(crate) fn work(&self, index: usize) -> u64 {
+        if !self.runs(index) {
+            return 0;
+        }
+        match index {
+            0..=2 => {
+                u64::from(self.profile.size)
+                    * u64::from(self.ranges[index].1)
+                    * u64::from(self.profile.levels[index].slices)
+            }
+            3 => u64::from(self.profile.ground_size).pow(2),
+            _ => 1,
+        }
+    }
+
     /// Whether this pass has work in the current recording.
     pub fn runs(&self, index: usize) -> bool {
         index < self.groups.len() && self.runs && (index >= 3 || self.ranges[index].1 > 0)

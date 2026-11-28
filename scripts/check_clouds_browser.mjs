@@ -118,11 +118,27 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
 
   const hitch = await game.invoke(`
     const start = performance.now();
-    while (performance.now() - start < 350) { /* block the actual page event loop */ }
-    return {start, end: performance.now(), presented: Number(game.presented())};
+    const tick = Number(game.committed_tick());
+    const presented = Number(game.presented());
+    // Rebase the admission clock ahead of the block so slow diagnostic
+    // readback callbacks cannot turn this bounded hitch into a clock overload.
+    game.set_paused(true, start);
+    game.set_paused(false, start);
+    while (performance.now() - start < 55) { /* block the actual page event loop */ }
+    const result = {start, end: performance.now(), tick, presented, throughTick: tick + 3};
+    thrumCloudCheck.hitch = result;
+    return result;
   `);
-  const afterHitch = await until(({frames}) => frames.some(row => row.presented > hitch.presented &&
-    row.callback_ms >= hitch.end), 'checked submission after the page hitch');
+  const afterHitch = await until(({frames}) => frames.find(row => row.presented === hitch.presented + 1),
+    'first checked submission after the page hitch');
+  const gap = afterHitch.frames.find(row => row.presented === hitch.presented + 1);
+  const prior = afterHitch.frames.find(row => row.presented === hitch.presented);
+  if (!prior || gap.generation !== prior.generation || gap.tick - prior.tick < 3 ||
+      gap.callback_ms < hitch.end) {
+    throw new Error(`No multi-turn hitch on the original device: ${JSON.stringify({hitch, prior, gap})}`);
+  }
+  checkVolumeTurns(prior, gap);
+  await game.invoke('delete thrumCloudCheck.hitch;');
   await game.invoke('thrumCloudCheck.hold = true;');
   await until(value => value.frames.length === value.presented, 'readbacks drained before device destruction');
   await destroy();
@@ -148,17 +164,7 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
   for (let i = 1; i < final.frames.length; i++) {
     const row = final.frames[i], previous = final.frames[i - 1];
     if (row.generation !== previous.generation) continue;
-    const current = row.weather_volume;
-    const prior = previous.weather_volume;
-    const interval = current.key_ticks.length;
-    const crossed = Math.min(interval, row.tick - previous.tick);
-    for (let part = 0; part < interval; part++) {
-      const sinceTurn = (row.tick % interval + interval - (part + 1)) % interval;
-      const expected = sinceTurn < crossed ? [prior.key_ticks[part][1], row.tick] : prior.key_ticks[part];
-      if (current.key_ticks[part].some((key, index) => key !== expected[index])) {
-        throw new Error(`Weather-volume part ${part}: expected keys ${expected}, got ${current.key_ticks[part]}`);
-      }
-    }
+    checkVolumeTurns(previous, row);
   }
   if (final.frames.some((row, i) => row.presented !== i + 1 || !cleanFrame(row) || !row.ground?.shade_texels ||
       (i > 0 && row.tick < final.frames[i - 1].tick))) {
@@ -169,8 +175,22 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
   }
   return { frames: final.frames, visibility: final.visibility, gpuErrors: final.gpuErrors, repeated_through: before.presented,
     partial_refresh_by: partial.presented, hidden_at: hidden.presented, resumed_at: resumed.presented,
-    hitch, after_hitch: afterHitch.presented, lost_at: lost.presented, first_replacement: firstReplacement.presented,
+    hitch, after_hitch: gap.presented, lost_at: lost.presented, first_replacement: firstReplacement.presented,
     scope: 'Every observed actual page submission; weather against its CPU row source; every written Sun-path ground slice against an independent march through the verified weather map, retained rows against the last observed write, and every packed ground texel against those slices, with cadence bounds' };
+}
+
+function checkVolumeTurns(previous, row) {
+  const current = row.weather_volume;
+  const prior = previous.weather_volume;
+  const interval = current.key_ticks.length;
+  const crossed = Math.min(interval, row.tick - previous.tick);
+  for (let part = 0; part < interval; part++) {
+    const sinceTurn = (row.tick % interval + interval - (part + 1)) % interval;
+    const expected = sinceTurn < crossed ? [prior.key_ticks[part][1], row.tick] : prior.key_ticks[part];
+    if (current.key_ticks[part].some((key, index) => key !== expected[index])) {
+      throw new Error(`Weather-volume part ${part}: expected keys ${expected}, got ${current.key_ticks[part]}`);
+    }
+  }
 }
 
 async function qualifyControls({ game, poll, timeout, waitFor }) {

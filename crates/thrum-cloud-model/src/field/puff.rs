@@ -24,6 +24,8 @@ pub struct HeapedPuff {
     pub radius: f64,
     /// Strength of the cell that contributes this sphere.
     pub strength: f64,
+    /// Normalized age of the cell that contributes this sphere.
+    pub age: f64,
 }
 
 impl Puff {
@@ -134,6 +136,7 @@ impl Field {
                         centre,
                         radius: sphere.radius,
                         strength: cluster.strength,
+                        age: cluster.age,
                     });
                 }
             },

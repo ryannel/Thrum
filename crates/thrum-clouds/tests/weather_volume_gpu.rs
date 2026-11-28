@@ -118,8 +118,9 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
     };
     let (profile, types) = model();
     let field = Field::new(7, profile, types.clone()).expect("model");
+    let site = DeviceSite::untracked(device.clone());
     let mut volume = WeatherVolume::new(
-        &DeviceSite::untracked(device.clone()),
+        &site,
         7,
         profile,
         types,
@@ -152,12 +153,52 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             "{witnesses:?}"
         );
         assert_eq!(volume.keys().expect("keys").0, 1);
+        let check_reader = |volume: &WeatherVolume, shown: u64, camera: [f64; 2]| {
+            let (_, keys) = volume.keys().expect("submitted keys");
+            for (keeper, part) in keys.iter().enumerate() {
+                let [nx, _, nz] = volume.part_extent(0, keeper).expect("fine keeper");
+                let origin = camera.map(|axis| (axis / 50.0).floor() * 50.0 - 300.0);
+                let probe = (1..nx - 1)
+                    .map(|x| {
+                        volume
+                            .voxel(0, keeper, 0, [x, 3, nz / 2])
+                            .expect("fine voxel centre")
+                            .centre
+                    })
+                    .max_by(|a, b| {
+                        let edge = |point: &[f64; 3]| {
+                            let local = point[0] - origin[0];
+                            local.min(600.0 - local)
+                        };
+                        edge(a).total_cmp(&edge(b))
+                    })
+                    .expect("interior voxel in the keeper");
+                let [a, b] = part.stamps.map(|stamp| {
+                    let raw = field.heaped_profile(
+                        probe,
+                        stamp.time,
+                        stamp.parameters,
+                        stamp.procedural_share,
+                    );
+                    ((255.0 * raw).round() / 255.0).powf(0.6) * 0.05
+                });
+                let [older, newer] = part.stamps.map(|stamp| stamp.tick);
+                let weight = shown_weight(shown, older, newer);
+                let expected = a + (b - a) * weight;
+                let actual = read_density(volume, &site, &queue, probe);
+                assert!(
+                    (actual - expected).abs() < 0.0005,
+                    "{speed}x, shown {shown}, keeper {keeper}, keys {older}/{newer}: GPU {actual}, model {expected}"
+                );
+            }
+        };
         for tick in 2..=9 {
             state.step(tick, 1.0 / 60.0).expect("weather tick");
             let (_, bytes) = submit(&mut volume, &device, &queue, &state, camera(&state));
             compare(&field, &volume, &bytes);
             let (shown, parts) = volume.keys().expect("keys");
             assert_eq!(shown, tick.saturating_sub(4).max(1));
+            check_reader(&volume, shown, CAMERA_AIR);
             for (turn, part) in parts.iter().enumerate() {
                 let newer = part.stamps[1].tick;
                 if tick % 4 == (turn as u64 * 2 + 1) % 4 {
@@ -181,7 +222,9 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
         }
         let (_, bytes) = submit(&mut volume, &device, &queue, &state, camera(&state));
         compare(&field, &volume, &bytes);
-        let after = volume.keys().expect("two-tick hitch").1;
+        let (shown, after) = volume.keys().expect("two-tick hitch");
+        assert_eq!(shown, 7);
+        check_reader(&volume, shown, CAMERA_AIR);
         assert_eq!(
             after[0].stamps.map(|stamp| stamp.tick),
             before[0].stamps.map(|stamp| stamp.tick)
@@ -209,6 +252,7 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
         let (shown, parts) = volume.keys().expect("keys");
         assert_eq!(volume.dropped_ticks(), dropped + 2);
         assert_eq!(shown, 13);
+        check_reader(&volume, shown, state.to_air(CAMERA_AIR));
         assert!(
             parts
                 .iter()
@@ -329,16 +373,26 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
     );
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "test probe is camera relative"
-)]
 fn read_density(
     volume: &WeatherVolume,
     device: &DeviceSite,
     queue: &wgpu::Queue,
     point: [f64; 3],
 ) -> f64 {
+    read_volume_sample(volume.profiles(), volume.view_data(), device, queue, point)[0]
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "test probe is camera relative"
+)]
+pub(super) fn read_volume_sample(
+    profiles: &wgpu::Buffer,
+    view: &wgpu::Buffer,
+    device: &DeviceSite,
+    queue: &wgpu::Queue,
+    point: [f64; 3],
+) -> [f64; 2] {
     use std::fmt::Write as _;
     let mut source = String::from(WeatherVolume::read_shader());
     write!(
@@ -346,10 +400,10 @@ fn read_density(
         r"
 @group(0) @binding(0) var<storage, read> weather_profiles: array<u32>;
 @group(0) @binding(1) var<storage, read> weather_volume: WeatherVolumeView;
-@group(0) @binding(2) var<storage, read_write> output: f32;
+@group(0) @binding(2) var<storage, read_write> output: vec2<f32>;
 @compute @workgroup_size(1)
 fn probe() {{
-    output = weather_heaped(vec3({:.8}, {:.8}, {:.8}), 0.0).x;
+    output = weather_heaped(vec3({:.8}, {:.8}, {:.8}), 0.0);
 }}
 ",
         point[0] as f32, point[1] as f32, point[2] as f32,
@@ -369,7 +423,7 @@ fn probe() {{
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("weather volume reader probe"),
-        size: 4,
+        size: 8,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
@@ -379,11 +433,11 @@ fn probe() {{
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
-                resource: volume.profiles().as_entire_binding(),
+                resource: profiles.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: volume.view_data().as_entire_binding(),
+                resource: view.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
                 binding: 2,
@@ -400,7 +454,9 @@ fn probe() {{
     }
     let readback = Readback::buffer(device, &mut encoder, &output, ..);
     let bytes = readback.wait(device, queue.submit([encoder.finish()]));
-    f64::from(f32::from_le_bytes(bytes.try_into().expect("density")))
+    let (values, remainder) = bytes.as_chunks::<4>();
+    assert_eq!(remainder, []);
+    std::array::from_fn(|i| f64::from(f32::from_le_bytes(values[i])))
 }
 
 #[test]
@@ -561,7 +617,7 @@ fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
             wind: [0.0; 2],
             time_scale: 1.0,
         },
-        0.15,
+        0.048,
         0,
     )
     .expect("state");
@@ -627,37 +683,111 @@ fn verify_reset_interval(
     let first = state.parameters();
     state
         .set_target(Parameters {
-            coverage: 0.45,
+            coverage: if first.coverage > 0.5 { 0.0 } else { 1.0 },
             ..first
         })
         .expect("changing weather");
-    let probe = |volume: &WeatherVolume, keeper: usize| {
-        let [nx, _, nz] = volume.part_extent(0, keeper).expect("fine dimensions");
-        volume
-            .voxel(0, keeper, 0, [nx / 2, 2, nz / 2])
-            .expect("interior voxel")
-            .centre
+    let density = |p, stamp: thrum_clouds::RowStamp| {
+        field
+            .heaped_profile(p, stamp.time, stamp.parameters, stamp.procedural_share)
+            .powf(0.6)
+            * 0.05
     };
+    let reset_stamp = parts[0].stamps[0];
+    let probes: [[f64; 3]; 2] = std::array::from_fn(|keeper| {
+        let turn = 2 * u64::try_from(keeper).expect("two parts") + 1;
+        let mut first_turn = state.clone();
+        for tick in reset + 1..=reset + 4 {
+            first_turn.step(tick, 1.0 / 60.0).expect("first key state");
+            if tick % 4 == turn {
+                break;
+            }
+        }
+        let new_stamp = thrum_clouds::RowStamp {
+            tick: first_turn.tick(),
+            time: first_turn.time(),
+            parameters: first_turn.parameters(),
+            procedural_share: first_turn.procedural_share(),
+        };
+        let [nx, ny, nz] = volume.part_extent(0, keeper).expect("fine dimensions");
+        let mut best = ([0.0; 3], 0.0_f64);
+        for z in 2..nz - 2 {
+            for x in 2..nx - 2 {
+                for y in 0..ny {
+                    let point = volume
+                        .voxel(0, keeper, 0, [x, y, z])
+                        .expect("interior voxel")
+                        .centre;
+                    let fine_origin = CAMERA_AIR.map(|axis| (axis / 50.0).floor() * 50.0 - 300.0);
+                    if [point[0] - fine_origin[0], point[2] - fine_origin[1]]
+                        .iter()
+                        .any(|&local| local.min(600.0 - local) < 2.3 * 50.0)
+                    {
+                        continue;
+                    }
+                    let difference =
+                        (density(point, reset_stamp) - density(point, new_stamp)).abs();
+                    if difference > best.1 {
+                        best = (point, difference);
+                    }
+                }
+            }
+        }
+        assert!(
+            best.1 > 0.005,
+            "part {keeper} has no changing-density witness: {best:?}"
+        );
+        best.0
+    });
+    let mut rejects_early = false;
+    let mut rejects_newer_only = [false; 2];
     for tick in reset + 1..=reset + 5 {
         state.step(tick, 1.0 / 60.0).expect("tick after reset");
         submit(volume, device, queue, &state, CAMERA_AIR);
         let (shown, parts) = volume.keys().expect("retained reset keys");
         assert_eq!(shown, reset.max(tick.saturating_sub(4)));
         for (keeper, part) in parts.iter().enumerate() {
+            let [older, newer] = part.stamps.map(|stamp| stamp.tick);
+            let weight = shown_weight(shown, older, newer);
             if tick <= reset + 4 {
-                assert_eq!(part.weight, 0.0);
+                assert_eq!(weight, 0.0);
+            } else {
+                assert!(weight > 0.0);
             }
-            let p = probe(volume, keeper);
-            let w = f64::from(part.weight);
-            let expected = part.stamps.map(|stamp| {
-                field
-                    .heaped_profile(p, stamp.time, stamp.parameters, stamp.procedural_share)
-                    .powf(0.6)
-                    * 0.05
-            });
+            let p = probes[keeper];
+            let [a, b] = part.stamps.map(|stamp| density(p, stamp));
             let actual = read_density(volume, &site, queue, p);
-            assert!((actual - (expected[0] * (1.0 - w) + expected[1] * w)).abs() < 0.0005);
+            let expected = a + (b - a) * weight;
+            let tolerance = 0.0005;
+            assert!(
+                (actual - expected).abs() < tolerance,
+                "reset {reset}, tick {tick}, part {keeper}, keys {older}/{newer}: GPU {actual}, model {expected}"
+            );
+            if tick <= reset + 4 && newer != older {
+                let early = a + (b - a) * shown_weight(tick, newer, newer + 4);
+                rejects_early |= (actual - early).abs() > tolerance;
+                rejects_newer_only[keeper] |= (actual - b).abs() > tolerance;
+            }
         }
     }
+    assert!(
+        rejects_early,
+        "elapsed since the write shows a new key too early"
+    );
+    assert!(
+        rejects_newer_only.into_iter().all(|rejected| rejected),
+        "newer-only must fail the GPU comparison for both keepers: {rejects_newer_only:?}"
+    );
     state
+}
+
+fn shown_weight(shown: u64, older: u64, newer: u64) -> f64 {
+    if newer == older {
+        0.0
+    } else {
+        let span = u32::try_from(newer - older).expect("fixture key interval");
+        let elapsed = u32::try_from(shown.saturating_sub(older).min(u64::from(span)))
+            .expect("elapsed within the fixture key interval");
+        f64::from(elapsed) / f64::from(span)
+    }
 }

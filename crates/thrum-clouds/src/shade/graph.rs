@@ -60,7 +60,7 @@ pub(super) fn declaration(
             S::Imported { initialized: true },
         ));
     }
-    for b in gpu.weather.axes().iter().chain(gpu.weather.sampled()) {
+    for b in gpu.weather.axes().iter().chain(gpu.weather.puff_sources()) {
         resources.push((
             D::Buffer {
                 bytes: b.size(),
@@ -95,7 +95,7 @@ pub(super) fn declaration(
         ));
         weather.push(access(
             20 + i,
-            0..gpu.weather.sampled()[i].size(),
+            0..gpu.weather.puff_sources()[i].size(),
             A::StorageRead,
         ));
         weather.push(access(

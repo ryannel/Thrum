@@ -1,10 +1,13 @@
 //! A placed footprint crosses both weather representations on a submitted trace.
 use std::{sync::Arc, time::Duration};
 use thrum_cloud_model::Field;
-use thrum_render::synthetic::SyntheticView;
+use thrum_render::{runtime::DeviceSite, synthetic::SyntheticView};
 use thrum_test_support::readback::{Mip, texture};
 
-use crate::placed_fixture::{Fixture, frame, ground, output};
+use crate::{
+    placed_fixture::{Fixture, frame, ground, output},
+    weather_volume_gpu::read_volume_sample,
+};
 
 #[test]
 fn heaped_column_never_counts_a_placed_footprint_twice_across_the_volume_edge() {
@@ -39,11 +42,27 @@ fn heaped_column_never_counts_a_placed_footprint_twice_across_the_volume_edge() 
                 .iter()
                 .any(|texel| texel[..2] != [0, 0])
         );
-        for [x, z] in [[5.0, 5.0], [35.0, 5.0], [55.0, 5.0]] {
+        for ([x, z], expected_band) in [
+            ([5.0, 5.0], [1.0, 1.0]),
+            ([29.0, 5.0], [0.49, 0.51]),
+            ([55.0, 5.0], [0.0, 0.0]),
+        ] {
             let expected = field.query([x, 0.0, z], &fixture.state).optical_depth;
             assert!(expected > 2.0 * allowance, "owned footprint at {x},{z}");
-            host.source_mut().view = ray_at(x, z);
+            host.continuous_source_mut().view = ray_at(x, z);
             frame(&gpu, &mut host, &output(&gpu), Duration::from_secs(1));
+            let volume = input.weather_volume().expect("submitted volume reader");
+            let [_, weight] = read_volume_sample(
+                &volume.profiles,
+                &volume.view,
+                &DeviceSite::untracked(gpu.device.clone()),
+                &gpu.queue,
+                [x - volume.anchor[0], 155.0, z - volume.anchor[1]],
+            );
+            assert!(
+                (expected_band[0]..=expected_band[1]).contains(&weight),
+                "submitted volume weight at {x},{z}: {weight}"
+            );
             let actual = traced_depth(&gpu, &input);
             assert!(
                 (actual - expected).abs() <= allowance,
@@ -57,8 +76,9 @@ fn heaped_column_never_counts_a_placed_footprint_twice_across_the_volume_edge() 
         fixture.config.seed = seed;
         fixture.state = Arc::new(state);
         let (mut host, input) = fixture.submit(&gpu, [0.0, 10.0], true, false, angle).await;
-        host.source_mut().view = ray_at(point[0], point[2]);
-        frame(&gpu, &mut host, &output(&gpu), Duration::from_secs(1));
+        host.continuous_source_mut().view = ray_at(point[0], point[2]);
+        host.capture_pixels()
+            .expect("vertical mixed endpoint trace");
         let actual = traced_depth(&gpu, &input);
         assert!(
             (actual - expected).abs() <= allowance,
@@ -99,7 +119,7 @@ fn footprint_overlap(
 )]
 fn ray_at(x: f64, z: f64) -> SyntheticView {
     SyntheticView::perspective(
-        [0.0, 2_000.0, 0.0],
+        [x as f32, 2_000.0, z as f32],
         [x as f32, 155.0, z as f32],
         [0.0, 0.0, -1.0],
         crate::placed_fixture::TRACE_FOV,
@@ -107,7 +127,7 @@ fn ray_at(x: f64, z: f64) -> SyntheticView {
         0.1,
         200_000.0,
     )
-    .expect("off-axis trace over the footprint")
+    .expect("vertical trace over the footprint")
 }
 
 fn traced_depth(gpu: &thrum_test_support::Opened, input: &thrum_clouds::WeatherInput) -> f64 {

@@ -9,7 +9,7 @@ struct Fill {
     window: vec4<i32>,
     // Number of columns per axis, full write flag, puff bin offset and row stride.
     grid: vec4<u32>,
-    // X/Z offset in metres within the geometry origin, bottom and voxel spacing.
+    // X/Z window offset in voxels from the geometry origin, bottom and voxel spacing.
     metres: vec4<f32>,
     // Condensation base, fade length, bin width.
     puff: vec4<f32>,
@@ -31,9 +31,12 @@ fn heap(column: vec2<f32>, lowest: f32, fill: Fill) -> vec4<f32> {
     var profile = vec4<f32>(0.0);
     for (var lane = 0u; lane < range.y; lane++) {
         let index = geometry[range.x + lane / 4u][lane % 4u];
-        let sphere = bitcast<vec4<f32>>(geometry[index]);
-        let strength = bitcast<f32>(geometry[index + 1u].x);
-        let delta = column - sphere.xz;
+        let packed_sphere = geometry[index];
+        let sphere = bitcast<vec4<f32>>(packed_sphere);
+        let source = geometry[index + 1u];
+        let strength = bitcast<f32>(source.x);
+        let delta = (column - vec2<f32>(bitcast<vec2<i32>>(packed_sphere.xz))) -
+            vec2<f32>(source.zw) / 65536.0;
         let horizontal = dot(delta, delta);
         let radius2 = sphere.w * sphere.w;
         if horizontal >= radius2 || sphere.y + sphere.w < heights.x ||
@@ -61,7 +64,7 @@ fn fill_volume(@builtin(global_invocation_id) id: vec3<u32>) {
         let old = fill.window.zw + wrap(part + interior - fill.window.zw, extent) + local - interior;
         if all(world == old) { return; }
     }
-    let column = fill.metres.xy + (vec2<f32>(world - fill.window.xy) + 0.5) * fill.metres.w;
+    let column = (fill.metres.xy + vec2<f32>(world - fill.window.xy) + 0.5) * fill.metres.w;
     let block = id.z % blocks;
     let lowest = fill.metres.z + (f32(block * 4u) + 0.5) * fill.metres.w;
     let bytes = vec4<u32>(round(heap(column, lowest, fill) * 255.0));

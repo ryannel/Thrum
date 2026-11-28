@@ -124,7 +124,12 @@ fn shader_validates_and_uniform_offsets_match_rust() {
             Uniform as "Params",
             integers,
             rows,
-            generation
+            generation,
+            regions,
+            lattice_time,
+            grid,
+            deck,
+            material
         )],
     );
 }

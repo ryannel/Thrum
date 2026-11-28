@@ -91,17 +91,30 @@ impl WeatherPublisher {
     }
 }
 
+/// Read-only handles to the most recently submitted weather-volume reader.
+#[derive(Clone, Debug)]
+pub struct WeatherVolumeReadback {
+    /// The packed profiles read by the shared density shader.
+    pub profiles: wgpu::Buffer,
+    /// Reader parameters holding the level windows and key weights.
+    pub view: wgpu::Buffer,
+    /// Air-frame origin to subtract from the horizontal probe coordinates.
+    pub anchor: [f64; 2],
+}
+
 #[derive(Default)]
 struct Mailbox {
     field_overlay: crate::FieldOverlay,
     ground: Option<(wgpu::Texture, wgpu::Buffer)>,
     condensate: Option<crate::GroundProducts>,
     weather_columns: Option<wgpu::Texture>,
+    weather_volume: Option<WeatherVolumeReadback>,
     resources: Vec<(String, u64)>,
     shape_resources: Vec<(String, u64)>,
     sky: Option<crate::SkyProducts>,
     shapes: Option<ShapesReport>,
     placed_map: Option<(wgpu::Texture, [f64; 2], Arc<State>)>,
+    cost_work: Option<[(&'static str, u64); 7]>,
     #[cfg(target_arch = "wasm32")]
     observation: observation::Observation,
 }
@@ -133,6 +146,11 @@ impl WeatherInput {
     /// Physical weather columns on the current device, for optional readback after submission.
     pub fn weather_columns(&self) -> Option<wgpu::Texture> {
         self.0.lock().ok()?.weather_columns.clone()
+    }
+
+    /// The volume and its shared reader parameters, for optional GPU probes.
+    pub fn weather_volume(&self) -> Option<WeatherVolumeReadback> {
+        self.0.lock().ok()?.weather_volume.clone()
     }
 
     /// Optional readback handles for the latest submitted visible layer.
@@ -172,6 +190,18 @@ impl WeatherInput {
     /// Current ground-band and coefficient readback handles, if Ground was declared.
     pub fn ground_condensate_products(&self) -> Option<crate::GroundProducts> {
         self.0.lock().ok()?.condensate.clone()
+    }
+
+    /// Enable submission work counts for the paired Shade cost probe.
+    pub fn observe_cost_work(&self) {
+        if let Ok(mut mailbox) = self.0.lock() {
+            mailbox.cost_work = Some([("", 0); 7]);
+        }
+    }
+
+    /// Work counts from the last submitted frame, keyed by the recorded pass names.
+    pub fn cost_work(&self) -> Option<[(&'static str, u64); 7]> {
+        self.0.lock().ok()?.cost_work
     }
 
     /// Prepared texture payloads and uniform-buffer bytes, excluding driver allocation overhead.
@@ -706,6 +736,22 @@ impl SceneContribution for Shade {
         if self.valid_recording
             && let Some(gpu) = &mut self.gpu
         {
+            if let Ok(mut input) = self.input.0.lock()
+                && input.cost_work.is_some()
+            {
+                input.cost_work = Some([
+                    (crate::weather::PASS, gpu.weather.fill_work().0),
+                    (
+                        crate::weather_volume::PASS,
+                        gpu.weather.volume.fill_work().0,
+                    ),
+                    (crate::sun_path::PATH_PASSES[0], gpu.sun.work(0)),
+                    (crate::sun_path::PATH_PASSES[1], gpu.sun.work(1)),
+                    (crate::sun_path::PATH_PASSES[2], gpu.sun.work(2)),
+                    (crate::sun_path::GROUND_PASS, gpu.sun.work(3)),
+                    (crate::sun_path::FAR_PASS, gpu.sun.work(4)),
+                ]);
+            }
             gpu.weather.submitted();
             gpu.sun.submitted();
             if let Some(ground) = &mut gpu.ground {
@@ -728,6 +774,12 @@ impl SceneContribution for Shade {
             {
                 if let Some(sky) = &gpu.sky {
                     input.sky = Some(sky.products());
+                    let volume = gpu.weather.volume();
+                    input.weather_volume = Some(WeatherVolumeReadback {
+                        profiles: volume.profiles().clone(),
+                        view: volume.view_data().clone(),
+                        anchor: volume.anchor,
+                    });
                 }
                 if let Some(shapes) = &gpu.shapes {
                     input.shapes = shapes_report;

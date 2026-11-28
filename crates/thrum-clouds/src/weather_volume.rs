@@ -1,6 +1,6 @@
 //! Two-key heaped profiles in an air-frame volume.
 mod atlas;
-mod geometry;
+pub(crate) mod geometry;
 mod keys;
 
 use crate::{Error, RowStamp, weather::resolve_type};
@@ -323,13 +323,28 @@ impl WeatherVolume {
                 // A reset gives both slots the same committed state. Every
                 // invocation can write the same packed profiles to both.
                 let paired = *writes == [true; 2];
+                let entering = moved
+                    .then(|| {
+                        entering_bounds(part, self.profile.size, level.origin, level.pending_origin)
+                    })
+                    .flatten();
                 for (slot, (&stamp, &full)) in keys.stamps.iter().zip(writes).enumerate() {
-                    if (paired && slot == 1) || (!full && !moved) {
+                    if paired && slot == 1 {
                         continue;
                     }
-                    let source = if let Some((_, source)) =
-                        sources.iter().find(|(tick, _)| *tick == stamp.tick)
-                    {
+                    let region = if full {
+                        Some((
+                            level.pending_origin.map(|axis| axis - 1),
+                            [self.profile.size + 2; 2],
+                        ))
+                    } else {
+                        entering
+                    };
+                    let Some((origin, size)) = region else {
+                        continue;
+                    };
+                    let cached = sources.iter().find(|(tick, _)| *tick == stamp.tick);
+                    let source = if let (true, Some((_, source))) = (full, cached) {
                         *source
                     } else {
                         let source = geometry::append(
@@ -339,12 +354,17 @@ impl WeatherVolume {
                             &geometry::Region {
                                 pitch: self.model.pitch,
                                 spacing: level.spacing,
-                                size: self.profile.size,
-                                window: level.pending_origin,
+                                size,
+                                origin: origin.map(|axis| f64::from(axis) * level.spacing),
+                                bin_width: 8.0 * level.spacing,
+                                sampled_centres: false,
+                                height_origin: 0.0,
                             },
                             stamp,
                         )?;
-                        sources.push((stamp.tick, source));
+                        if full {
+                            sources.push((stamp.tick, source));
+                        }
                         source
                     };
                     let kind = resolve_type(&self.types, stamp.parameters.kind);
@@ -369,8 +389,8 @@ impl WeatherVolume {
                             source.stride,
                         ],
                         metres: [
-                            source.local[0],
-                            source.local[1],
+                            (level.pending_origin[0] - origin[0]) as f32,
+                            (level.pending_origin[1] - origin[1]) as f32,
                             self.bottom as f32,
                             level.spacing as f32,
                         ],
@@ -405,6 +425,28 @@ impl WeatherVolume {
     /// Whether the recording has any voxel fills.
     pub fn runs(&self) -> bool {
         self.prepared && self.levels.iter().any(|level| !level.fills.is_empty())
+    }
+
+    /// Packed column words dispatched and source bytes uploaded for the recording.
+    pub fn fill_work(&self) -> (u64, u64) {
+        if !self.runs() {
+            return (0, 0);
+        }
+        let area: u64 = (0..2)
+            .map(|axis| {
+                u64::from(
+                    (self.profile.size.div_ceil(self.profile.parts[axis]) + 2).div_ceil(8) * 8,
+                )
+            })
+            .product();
+        self.levels.iter().fold((0, 0), |(words, bytes), level| {
+            (
+                words + area * u64::from(level.blocks) * level.fills.len() as u64,
+                bytes
+                    + (level.geometry.len() * size_of::<geometry::Word>()
+                        + level.fills.len() * size_of::<Fill>()) as u64,
+            )
+        })
     }
 
     /// Record the selected fills in the volume compute pass.
@@ -621,4 +663,51 @@ impl WeatherVolume {
                 .collect(),
         ))
     }
+}
+
+// Reproduce the fill shader's wrapped interior and apron addressing for each
+// axis. A column enters if either axis changes. Keep the bounding rectangle
+// of that union for this keeper, avoiding staging the entire level per key.
+fn entering_bounds(
+    part: &atlas::Part,
+    size: u32,
+    previous: [i32; 2],
+    window: [i32; 2],
+) -> Option<([i32; 2], [u32; 2])> {
+    let size = i32::try_from(size).expect("admitted volume size");
+    let mut occupied = [[i32::MAX, i32::MIN]; 2];
+    let mut changed = occupied;
+    for axis in 0..2 {
+        let first = i32::try_from(part.origin[axis]).expect("part origin");
+        let last = i32::try_from(part.extent[axis]).expect("part extent") - 3;
+        for local in -1..=last + 1 {
+            let interior = local.clamp(0, last);
+            let world =
+                |base: i32| base + (first + interior - base).rem_euclid(size) + local - interior;
+            let column = world(window[axis]);
+            let extend = |range: &mut [i32; 2]| {
+                range[0] = range[0].min(column);
+                range[1] = range[1].max(column);
+            };
+            extend(&mut occupied[axis]);
+            if column != world(previous[axis]) {
+                extend(&mut changed[axis]);
+            }
+        }
+    }
+    let used = changed.map(|[lo, hi]| lo <= hi);
+    if !used[0] && !used[1] {
+        return None;
+    }
+    let bounds = std::array::from_fn::<_, 2, _>(|axis| {
+        if used[1 - axis] {
+            occupied[axis]
+        } else {
+            changed[axis]
+        }
+    });
+    Some((
+        bounds.map(|[lo, _]| lo),
+        bounds.map(|[lo, hi]| u32::try_from(hi - lo + 1).expect("nonempty volume region")),
+    ))
 }

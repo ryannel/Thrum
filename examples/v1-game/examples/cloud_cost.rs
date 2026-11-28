@@ -116,6 +116,9 @@ async fn measure(
     };
     let content = v1_game::attach_cooked_scene(&mut host)?;
     host.set_timing_requested(true);
+    if let Some(input) = host.cloud_cost_input() {
+        input.observe_cost_work();
+    }
     let mut view_angles = if let Some(side) = low_sun.or(mist_day.map(|_| -1.0)) {
         let elevation = 10.0_f32.to_radians();
         let hour_angle = side * (elevation.sin() * std::f32::consts::SQRT_2).acos();
@@ -170,6 +173,7 @@ async fn measure(
     let mut day_clocks = BTreeMap::new();
     let mut passes: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let mut whole = Vec::new();
+    let mut pass_work = BTreeMap::<&str, u64>::new();
     let mut minimum_volume_instances = usize::MAX;
     for relative_tick in 1..=measurement_ticks {
         // A quarter tick avoids resolving nanosecond rounding on a tick boundary.
@@ -185,6 +189,16 @@ async fn measure(
         let report = host.drive(time, None)?;
         if !report.submitted {
             continue;
+        }
+        if let Some(work) = host
+            .cloud_cost_input()
+            .and_then(thrum_clouds::WeatherInput::cost_work)
+        {
+            for (name, count) in work {
+                if !name.is_empty() {
+                    *pass_work.entry(name).or_default() += count;
+                }
+            }
         }
         if let Some(clouds) = day_clouds {
             let (submission, solar, amount) = mist_day_submission(&mut host, clouds)?;
@@ -243,6 +257,15 @@ async fn measure(
     let mean = |v: &[f64]| {
         v.iter().sum::<f64>() / f64::from(u32::try_from(v.len()).expect("bounded frame count"))
     };
+    let pass_totals: BTreeMap<_, f64> = passes
+        .iter()
+        .map(|(name, values)| {
+            (
+                name.rsplit(": ").next().unwrap_or(name).to_string(),
+                values.iter().sum(),
+            )
+        })
+        .collect();
     let pass_means: BTreeMap<_, _> = passes
         .into_iter()
         .map(|(name, values)| (name, mean(&values)))
@@ -252,7 +275,7 @@ async fn measure(
         "{}",
         serde_json::json!({
             "adapter":format!("{:?}",adapter.get_info()), "extent":[2560,1440], "capture":false,
-            "frames":whole.len(), "whole_frame_gpu_ns":mean(&whole), "pass_gpu_ns":pass_means,
+            "frames":whole.len(), "whole_frame_gpu_ns":mean(&whole), "pass_gpu_ns":pass_means, "pass_work":pass_work, "pass_total_gpu_ns":pass_totals,
             "maximum_sun_refill_ns":refill,
             "maximum_weather_volume_fill_ns":volume_fill,
             "resources":resources(host.cloud_resource_bytes(), volume.as_ref()),

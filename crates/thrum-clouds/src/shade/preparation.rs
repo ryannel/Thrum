@@ -281,6 +281,7 @@ impl Staged {
         let mut mailbox = shade.input.0.lock().unwrap_or_else(PoisonError::into_inner);
         mailbox.resources = self.bytes;
         mailbox.weather_columns = Some(gpu.weather.textures()[0].clone());
+        mailbox.weather_volume = None;
         mailbox.ground = Some((gpu.sun.ground().clone(), gpu.sun.mapping().clone()));
         mailbox.condensate = gpu.ground.as_ref().map(|ground| crate::GroundProducts {
             band: ground.targets.band.texture.clone(),
@@ -425,7 +426,7 @@ impl Prepared {
                 .chain(self.sun.uniforms())
                 .chain(self.weather.axes())
                 .chain(std::iter::once(mapping))
-                .chain(self.weather.sampled())
+                .chain(self.weather.puff_sources())
                 .enumerate()
                 .map(|(i, buffer)| (format!("cloud buffer {i}"), buffer.size())),
         );

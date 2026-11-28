@@ -1,0 +1,227 @@
+[
+  {
+    "label": "Pre-puff",
+    "commit": "6653038eb730377c452864a32f4d3fd659ed6023",
+    "load": {
+      "before": [
+        7.3271484375,
+        10.0009765625,
+        10.50830078125
+      ],
+      "after": [
+        6.8154296875,
+        9.802734375,
+        10.431640625
+      ]
+    },
+    "runs": [
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "off",
+        "weather_speed": 1,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 6371975.9625,
+        "pass_gpu_ns": {}
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 1,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 10217070.4375,
+        "pass_gpu_ns": {
+          "cloud weather map": 43422.3875,
+          "cloud Sun path near": 561909.2875,
+          "cloud Sun path middle": 514816.075,
+          "cloud Sun path far": 310960.9,
+          "cloud ground field": 44195.4125,
+          "cloud far transmittance": 92090.5375
+        }
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 8,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 11833646.5125,
+        "pass_gpu_ns": {
+          "cloud weather map": 109523.4625,
+          "cloud Sun path near": 794474.5,
+          "cloud Sun path middle": 657751.4875,
+          "cloud Sun path far": 308489.575,
+          "cloud ground field": 44285.4,
+          "cloud far transmittance": 93576.5
+        }
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 60,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 12747276.7375,
+        "pass_gpu_ns": {
+          "cloud weather map": 229401.05,
+          "cloud Sun path near": 795728.6125,
+          "cloud Sun path middle": 729783.4,
+          "cloud Sun path far": 472705.2125,
+          "cloud ground field": 44304.1625,
+          "cloud far transmittance": 94434.925
+        }
+      }
+    ]
+  },
+  {
+    "label": "First puff record",
+    "commit": "bbdaa43586009a37f6b9f22d9c7715caaae9b4b6",
+    "load": {
+      "before": [
+        40.42333984375,
+        33.01806640625,
+        23.34130859375
+      ],
+      "after": [
+        17.99951171875,
+        34.0146484375,
+        27.35546875
+      ]
+    },
+    "runs": [
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "off",
+        "weather_speed": 1,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 11493713.375,
+        "pass_gpu_ns": {}
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 1,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 36906482.9125,
+        "pass_gpu_ns": {
+          "cloud weather map": 93620.75949367089,
+          "cloud weather volume": 159869.77215189874,
+          "cloud Sun path near": 5460488.974683545,
+          "cloud Sun path middle": 7088942.012658228,
+          "cloud Sun path far": 5375344.455696203,
+          "cloud ground field": 117009.0,
+          "cloud far transmittance": 130767.93670886075
+        }
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 8,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 48198687.5,
+        "pass_gpu_ns": {
+          "cloud weather map": 192221.625,
+          "cloud weather volume": 406112.22222222225,
+          "cloud Sun path near": 8631947.375,
+          "cloud Sun path middle": 10008331.041666666,
+          "cloud Sun path far": 6556890.083333333,
+          "cloud ground field": 189305.51388888888,
+          "cloud far transmittance": 130123.83333333333
+        }
+      },
+      {
+        "adapter": "AdapterInfo { name: \"Apple M3 Max\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+        "capture": false,
+        "extent": [
+          2560,
+          1440
+        ],
+        "selection": "shade",
+        "weather_speed": 60,
+        "view": [
+          0.0,
+          244.92266845703125,
+          16.0
+        ],
+        "view_angles": null,
+        "whole_frame_gpu_ns": 48894809.8,
+        "pass_gpu_ns": {
+          "cloud weather map": 164759.97183098592,
+          "cloud weather volume": 1022867.338028169,
+          "cloud Sun path near": 9413276.42253521,
+          "cloud Sun path middle": 14872404.352112677,
+          "cloud Sun path far": 10438627.309859155,
+          "cloud ground field": 50605.01408450704,
+          "cloud far transmittance": 102302.19718309859
+        }
+      }
+    ]
+  }
+]

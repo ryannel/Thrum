@@ -1058,6 +1058,9 @@ pub trait GameHost {
     /// Prepared cloud resource payload bytes, excluding driver overhead.
     #[cfg(feature = "proving")]
     fn cloud_resource_bytes(&self) -> Vec<(String, u64)>;
+    /// Input for the paired cloud work measurement.
+    #[cfg(feature = "proving")]
+    fn cloud_cost_input(&self) -> Option<&thrum_clouds::WeatherInput>;
     /// Move the inline clock and rules onto the engine's world lane. The frame host then
     /// renders the lane's publications, and the returned controls drive the world.
     /// # Errors
@@ -1196,6 +1199,10 @@ impl GameHost for Runtime {
             .cloud_input
             .as_ref()
             .map_or_else(Vec::new, thrum_clouds::WeatherInput::resource_bytes)
+    }
+    #[cfg(feature = "proving")]
+    fn cloud_cost_input(&self) -> Option<&thrum_clouds::WeatherInput> {
+        self.source().cloud_input.as_ref()
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn into_threaded(

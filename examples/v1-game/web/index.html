@@ -392,6 +392,7 @@
         let lastPlayerUpdate = 0;
         // @proving
         let beforeCloudFrame;
+        let withheldCanvasWidth;
         // @end
         const page = mountPage(game, {
           controlView: controls,
@@ -408,6 +409,12 @@
             if (safeProbe) {
               const { density, insets } = interfaceOutput();
               game.set_interface_output(density, ...insets);
+            }
+            // The lifecycle probe can withhold a drawable while the real world
+            // drains the hitch backlog within its normal per-callback budget.
+            if (cloudCheck?.hitch && Number(game.committed_tick()) < cloudCheck.hitch.throughTick) {
+              withheldCanvasWidth = canvas.width;
+              canvas.width = 0;
             }
             beforeCloudFrame = cloudCheck?.enabled ? game.presented() : undefined;
             if (beforeCloudFrame !== undefined) game.observe_next_cloud_submission(cloudCheck.ground);
@@ -431,6 +438,10 @@
           afterFrame(time) {
           // @end
             // @proving
+            if (withheldCanvasWidth !== undefined) {
+              canvas.width = withheldCanvasWidth;
+              withheldCanvasWidth = undefined;
+            }
             if (beforeCloudFrame !== undefined && game.presented() !== beforeCloudFrame) {
               const observation = game.inspect_cloud_submission();
               if (!observation) throw new Error("Submitted frame did not publish cloud products");

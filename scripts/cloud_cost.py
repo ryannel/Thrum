@@ -439,11 +439,21 @@ def validate(record,scene='shade'):
                     or not positive(row.get('maximum_weather_volume_fill_ns'))
                     or not positive(row.get('maximum_sun_refill_ns'))):
                 raise ValueError('missing cloud pass timing, volume bytes or largest fill')
-    if record['investigation'] != investigate_shade(record['runs']):
-        raise ValueError('each Shade refresh tripwire needs its measured investigation')
+            if any(not positive(row.get(field, {}).get(name))
+                   for field in ('pass_work', 'pass_total_gpu_ns') for name in required):
+                raise ValueError('missing Shade pass workload or accumulated GPU timing')
+    if record.get('references') != shade_references():
+        raise ValueError('missing the comparable Shade measurements')
+    if record['investigation'] != investigate_shade(record):
+        raise ValueError('each Shade cost tripwire needs its measured investigation')
 
 
-def investigate_shade(rows):
+def shade_references():
+    return json.loads((ROOT / 'tests/fixtures/clouds/shade-cost-references.json').read_text())
+
+
+def investigate_shade(record):
+    rows = record['runs']
     notes = {}
     refresh = 1e9 / 120
     off = rows[0]
@@ -466,7 +476,63 @@ def investigate_shade(rows):
                 notes[f'{speed}x {name} fill'] = (
                     f'Largest fill {value / 1e6:.3f} ms compared with {mean / 1e6:.3f} ms mean named pass time. '
                     'The maximum includes frames with concurrent updates. The record carries the committed speed.')
+    compared = ('adapter', 'capture', 'extent', 'selection', 'weather_speed', 'view', 'view_angles')
+    shade = sorted((row for row in rows if row['selection'] == 'shade'), key=lambda row: row['weather_speed'])
+    for row in shade:
+        speed = row['weather_speed']
+        passes = named_passes(row)
+        for reference in record['references']:
+            prior = next((arm for arm in reference['runs']
+                          if all(arm[field] == row[field] for field in compared)), None)
+            if prior is None:
+                raise ValueError(f'no comparable {speed}x Shade arm in {reference["label"]}')
+            for name, earlier in named_passes(prior).items():
+                if name not in row['pass_work'] or not positive(earlier) or passes.get(name, 0) < 1.25 * earlier:
+                    continue
+                hit = passes[name]
+                work = row['pass_work'][name]
+                total = row['pass_total_gpu_ns'][name]
+                load = record['load']['before'][0]
+                previous_load = reference['load']['before'][0]
+                notes[f'{speed}x {name} vs {reference["label"]}'] = (
+                    f'{earlier / 1e6:.4f} → {hit / 1e6:.4f} ms per recorded pass ({hit / earlier:.2f}×). '
+                    f'Current work {work:,} over {row["frames"]} frames, {total / work:.3f} ns per work unit. '
+                    f'Whole frame {row["whole_frame_gpu_ns"] / 1e6:.3f} ms with Shade, '
+                    f'{off["whole_frame_gpu_ns"] / 1e6:.3f} ms in the absent control. '
+                    f'One-minute load before each pair {previous_load:.2f} → {load:.2f}. '
+                    + shade_disposition(name))
+    for slower, faster in zip(shade, shade[1:]):
+        for name, work in faster['pass_work'].items():
+            earlier_work = slower['pass_work'][name]
+            if work <= earlier_work:
+                continue
+            before = slower['pass_total_gpu_ns'][name]
+            after = faster['pass_total_gpu_ns'][name]
+            if after / before <= work / earlier_work:
+                continue
+            notes[f'{slower["weather_speed"]}x → {faster["weather_speed"]}x {name} scaling'] = (
+                f'Work {earlier_work:,} → {work:,} ({work / earlier_work:.2f}×), '
+                f'accumulated GPU time {before / 1e6:.3f} → {after / 1e6:.3f} ms ({after / before:.2f}×), '
+                f'{before / earlier_work:.3f} → {after / work:.3f} ns per work unit. '
+                + shade_disposition(name))
     return notes
+
+
+def shade_disposition(name):
+    if name == 'cloud weather map':
+        return ('Work counts texels. The compute pass now integrates the puff bands and deck. '
+                'Follow up with band counts and map GPU time on the WP25 wind route.')
+    if name == 'cloud weather volume':
+        return ('Work counts packed words dispatched, including threads that reject retained voxels. '
+                'Staging now gathers entering regions per keeper. Follow up on GPU fill cost in WP25.')
+    if name.startswith('cloud Sun path '):
+        return ('Work counts Sun-ray slice nodes. The puff volume adds a density lookup in near samples. '
+                'Follow up with volume hits per slice on the WP25 wind route.')
+    if name == 'cloud ground field':
+        return ('Work counts output ground texels. The pack still reads the final Sun-path slices. '
+                'This comparison localizes the increase to the ground pass under shared load. '
+                'Follow up with an isolated ground pass and matching slice values during WP25.')
+    return ('Work counts reductions. Follow up with an isolated reduction under matched load during WP25.')
 
 
 def positive(value):
@@ -1538,7 +1604,8 @@ def main():
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             record['estimates'] = FIRST_FRAME_ESTIMATES
         if args.scene == 'shade':
-            record['investigation'] = investigate_shade(rows)
+            record['references'] = shade_references()
+            record['investigation'] = investigate_shade(record)
             validate(record, 'shade')
         if args.scene == 'decks':
             record['deck_tripwires'] = deck_tripwires(rows)
@@ -1573,10 +1640,10 @@ def main():
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             validate(dict(record, runs=rows), args.scene)
         if args.scene == 'shade':
-            fresh = dict(record, runs=rows, investigation=investigate_shade(rows))
+            fresh = dict(record, runs=rows, commit=run(['git', 'rev-parse', 'HEAD']),
+                         load={'before': before, 'after': os.getloadavg()})
+            fresh['investigation'] = investigate_shade(fresh)
             validate(fresh, 'shade')
-            fresh['commit'] = run(['git', 'rev-parse', 'HEAD'])
-            fresh['load'] = {'before': before, 'after': os.getloadavg()}
             print(json.dumps(fresh))
         elif args.scene in ('low-sun', 'placed'):
             print(json.dumps({'commit': run(['git', 'rev-parse', 'HEAD']),

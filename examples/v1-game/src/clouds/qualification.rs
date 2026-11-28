@@ -197,8 +197,8 @@ fn weather_error(
                     };
                     if !error.is_finite() || error > bound {
                         return Err(format!(
-                            "weather level {level} texel {x},{y} tick {} channel {i}: error {error} exceeds {bound}",
-                            stamp.tick
+                            "weather level {level} texel {x},{y} tick {} channel {i}: {} vs {}, normalized error {error} exceeds {bound}",
+                            stamp.tick, values[i], reference[i]
                         ));
                     }
                     largest[i] = largest[i].max(raw);

@@ -1,28 +1,31 @@
 use crate::{Error, RowStamp};
 use thrum_cloud_model::{Field, HeapedPuff};
 
-pub(super) type Word = [u32; 4];
+pub(crate) type Word = [u32; 4];
 
 #[derive(Clone, Copy)]
-pub(super) struct Geometry {
-    pub(super) offset: u32,
-    pub(super) stride: u32,
-    pub(super) local: [f32; 2],
-    pub(super) bin_width: f32,
+pub(crate) struct Geometry {
+    pub(crate) offset: u32,
+    pub(crate) stride: u32,
+    pub(crate) bin_width: f32,
 }
 
-pub(super) struct Region {
-    pub(super) pitch: f64,
-    pub(super) spacing: f64,
-    pub(super) size: u32,
-    pub(super) window: [i32; 2],
+pub(crate) struct Region {
+    pub(crate) pitch: f64,
+    pub(crate) spacing: f64,
+    pub(crate) size: [u32; 2],
+    pub(crate) origin: [f64; 2],
+    pub(crate) bin_width: f64,
+    pub(crate) sampled_centres: bool,
+    pub(crate) height_origin: f64,
 }
 
 #[expect(
     clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     reason = "admitted lattice indices and origin-relative finite coordinates"
 )]
-pub(super) fn append(
+pub(crate) fn append(
     words: &mut Vec<Word>,
     capacity: usize,
     field: &Field,
@@ -33,20 +36,22 @@ pub(super) fn append(
         pitch,
         spacing,
         size,
-        window,
+        origin: metres,
+        bin_width,
+        sampled_centres,
+        height_origin,
     } = *region;
-    // One bin per eight voxel columns, plus the apron on both sides.
     // Store each sphere once; bins contain compact indices into that array.
-    let bin_width = 8.0 * spacing;
-    let side = size.saturating_add(2).div_ceil(8);
+    let sides = size.map(|extent| (f64::from(extent) * spacing / bin_width).ceil() as u32);
     let offset = words.len();
-    let count = side as usize * side as usize;
+    let count = sides[0] as usize * sides[1] as usize;
     if count > capacity - offset {
-        return Err(Error::DeviceLimit("weather volume puff bins"));
+        return Err(Error::DeviceLimit("weather puff bins"));
     }
-    let metres = window.map(|axis| (f64::from(axis) - 1.0) * spacing);
     let first = metres.map(|axis| (axis / pitch).floor() - 1.0);
-    let last = metres.map(|axis| ((axis + f64::from(size + 2) * spacing) / pitch).floor() + 1.0);
+    let last = std::array::from_fn::<_, 2, _>(|axis| {
+        ((metres[axis] + f64::from(size[axis]) * spacing) / pitch).floor() + 1.0
+    });
     let to_index = |value: f64| {
         if value.is_finite() && value.abs() < f64::from(i32::MAX - 1024) {
             Ok(value as i64)
@@ -59,18 +64,38 @@ pub(super) fn append(
     words.resize(offset + count, [0; 4]);
     let mut bins = vec![Vec::new(); count];
     let mut overflow = false;
-    for z in origin[1]..=limit[1] {
-        for x in origin[0]..=limit[0] {
+    // Match the CPU column's site order for equal-strength age ties.
+    for x in origin[0]..=limit[0] {
+        for z in origin[1]..=limit[1] {
             field.visit_heaped_puffs(
                 [x, z],
                 stamp.time,
                 stamp.parameters,
                 stamp.procedural_share,
                 |sphere| {
+                    if sampled_centres {
+                        let delta: [f64; 2] = std::array::from_fn(|axis| {
+                            let local = sphere.centre[2 * axis] - metres[axis];
+                            let nearest = (local / spacing)
+                                .floor()
+                                .clamp(0.0, f64::from(size[axis] - 1));
+                            local - (nearest + 0.5) * spacing
+                        });
+                        if delta[0].hypot(delta[1]) > sphere.radius {
+                            return;
+                        }
+                    }
                     if words.len() + 2 > capacity {
                         overflow = true;
                     } else {
-                        append_sphere(words, &mut bins, side, metres, bin_width, sphere);
+                        append_sphere(
+                            words,
+                            &mut bins,
+                            sides,
+                            [metres[0], height_origin, metres[1]],
+                            bin_width,
+                            sphere,
+                        );
                     }
                 },
             );
@@ -79,7 +104,7 @@ pub(super) fn append(
     for (index, bin) in bins.into_iter().enumerate() {
         let start = words.len();
         if bin.len().div_ceil(4) > capacity - start || overflow {
-            return Err(Error::DeviceLimit("weather volume puff geometry"));
+            return Err(Error::DeviceLimit("weather puff geometry"));
         }
         for chunk in bin.chunks(4) {
             let mut indices = [0; 4];
@@ -90,8 +115,7 @@ pub(super) fn append(
     }
     Ok(Geometry {
         offset: offset as u32,
-        stride: side,
-        local: [spacing as f32; 2],
+        stride: sides[0],
         bin_width: bin_width as f32,
     })
 }
@@ -104,28 +128,37 @@ pub(super) fn append(
 fn append_sphere(
     words: &mut Vec<Word>,
     bins: &mut [Vec<u32>],
-    side: u32,
-    origin: [f64; 2],
+    sides: [u32; 2],
+    origin: [f64; 3],
     bin_width: f64,
     sphere: HeapedPuff,
 ) {
-    let centre = [
-        sphere.centre[0] - origin[0],
-        sphere.centre[1],
-        sphere.centre[2] - origin[1],
-    ];
+    let centre: [f64; 3] = std::array::from_fn(|axis| sphere.centre[axis] - origin[axis]);
     let lo = [centre[0], centre[2]].map(|p| ((p - sphere.radius) / bin_width).floor());
     let hi = [centre[0], centre[2]].map(|p| ((p + sphere.radius) / bin_width).floor());
-    let last = f64::from(side - 1);
-    if lo.iter().any(|&i| i > last) || hi.iter().any(|&i| i < 0.0) {
+    let last = sides.map(|side| f64::from(side - 1));
+    if (0..2).any(|axis| lo[axis] > last[axis] || hi[axis] < 0.0) {
         return;
     }
     let index = words.len() as u32;
-    words.push([centre[0], centre[1], centre[2], sphere.radius].map(|v| (v as f32).to_bits()));
-    words.push([(sphere.strength as f32).to_bits(), 0, 0, 0]);
-    for z in lo[1].max(0.0) as u32..=hi[1].min(last) as u32 {
-        for x in lo[0].max(0.0) as u32..=hi[0].min(last) as u32 {
-            bins[(z * side + x) as usize].push(index);
+    // Keep the integer subtraction on the GPU. Subtracting reconstructed
+    // f32 coordinates at the far edge of a strip loses sub-metre detail.
+    let whole = [centre[0].floor(), centre[2].floor()];
+    words.push([
+        (whole[0] as i32) as u32,
+        (centre[1] as f32).to_bits(),
+        (whole[1] as i32) as u32,
+        (sphere.radius as f32).to_bits(),
+    ]);
+    words.push([
+        (sphere.strength as f32).to_bits(),
+        (sphere.age as f32).to_bits(),
+        ((centre[0] - whole[0]) * 65_536.0).round() as u32,
+        ((centre[2] - whole[1]) * 65_536.0).round() as u32,
+    ]);
+    for z in lo[1].max(0.0) as u32..=hi[1].min(last[1]) as u32 {
+        for x in lo[0].max(0.0) as u32..=hi[0].min(last[0]) as u32 {
+            bins[(z * sides[0] + x) as usize].push(index);
         }
     }
 }
