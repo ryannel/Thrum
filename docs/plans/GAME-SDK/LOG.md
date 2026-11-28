@@ -872,3 +872,18 @@
 - Implemented the numbers API and additive rules profile controls, plus Space2d layer queries and straight-path sweeps. The [Mac checks](../../../.orchestrate/evidence/GAME-SDK/WP2/) passed WP2.2, WP2.3 and WP2.12, with the tested commits in their logs. The 102 rotation words also matched in Chrome and on the iPhone simulator.
 - The contact tolerance is 2⁻²⁰. The diagonal unit-circle separation leaves a residual of about 3.4 × 10⁻⁸ after the rule applies the reported depth and normal. Coincident circles use positive y. The calculation and case tests are in the evidence folder.
 - The external source check uses rustdoc's expanded root items to identify a root value named `rules`, including one a macro writes, and Clippy on the isolated rules sources. A source-free test startup still needs a way to know a rules module exists when none of its functions were registered. The [handoff](../../../.orchestrate/evidence/GAME-SDK/WP2-handoff.md) records the compiler probe and open work.
+
+### WP2 portable crowd and player controls
+
+- Action maps pack axes and button counts into the three frame axes and carry the latest headings
+  and sent values in the shared action. The harness retains the admitted frames and roster changes.
+  Player identity lasts one stay in a seat. Character edits and the events that describe them use
+  the rule barrier and replay with the tick.
+- The checked game declares its rules module at the entry point. The external source suite tests
+  template, inline and separate-package layouts, source-free startup and registration refusals.
+- The 10,000-body SDK crowd matched the retained fold `be13a737a8817b55` on Mac, Chrome and the
+  iPhone simulator. The 64-body CPU guard compares all 40 ticks of its retained slice.
+- The 256-slot default uses the 128, 256 and 512 slot calibration. Both paired release takes tripped
+  the time and allocation thresholds. A process sample shows the most rule-dispatch samples in
+  projectile sweeps. [WP2 evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md),
+  [cost investigation](../../../.orchestrate/evidence/GAME-SDK/WP2/WP2.8-investigation.md).
