@@ -386,8 +386,38 @@ target_cost = "Apple-only; already transitive in the locked Metal closure; callb
 [external_dependencies.objc2-foundation]
 requirement = "=0.3.2"
 license = "MIT OR Apache-2.0"
-purpose = "Main-thread NSObject target and run-loop ownership for the thrum-app macOS view display link; NSString and geometry for the controls panel; Metal fixture shader source and preparation errors"
+purpose = "Main-thread NSObject target and run-loop ownership for the thrum-app macOS view display link; NSString and geometry for the controls panel; Metal fixture shader source and preparation errors, and iOS audio session notification delivery"
 target_cost = "Apple-only framework binding; renderer use is pipeline preparation in the native boundary fixture, no per-frame string construction"
+
+[external_dependencies.objc2-audio-toolbox]
+requirement = "=0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+purpose = "Configure and render through the default output and Remote I/O audio units"
+target_cost = "macOS and iOS only. The direct device-buffer render uses the existing software mix"
+
+[external_dependencies.objc2-core-audio-types]
+requirement = "=0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+purpose = "Typed Apple output client formats, timestamps and audio buffers"
+target_cost = "macOS and iOS only. Plain ABI types passed directly through the callback"
+
+[external_dependencies.objc2-core-audio]
+requirement = "=0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+purpose = "Read default output and device liveness, and read host time in the silent proof"
+target_cost = "macOS only. Route queries stay with the output owner"
+
+[external_dependencies.objc2-avf-audio]
+requirement = "=0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+purpose = "Set the iOS ambient audio session and read interruption and recovery notifications"
+target_cost = "iOS only. Operations occur on the output owner or in notification handlers"
+
+[external_dependencies.block2]
+requirement = "=0.6.2"
+license = "MIT"
+purpose = "Register retained callbacks for Mac route and iOS interruption notifications"
+target_cost = "Apple only. Block storage is allocated when opening a route or session"
 
 [external_dependencies.objc2-app-kit]
 requirement = "=0.3.2"

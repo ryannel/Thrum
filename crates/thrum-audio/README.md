@@ -40,3 +40,18 @@ Use `Handle::add_cooked_sound` or `Handle::add_music` with the bytes read from t
 selection waits and only the most recent selection is kept. `Record` exposes the active stream
 count, current track, next frame and output frames affected by missing data. `begin_music` and
 `append_music` support an ordered transfer of compressed bytes.
+
+## Apple sound output
+
+Pass the mix to `output::AppleOutput::new` with `OutputMode::Audible`, then call
+`open` on the shell's output owner. Keep the game handle for the same play, update and
+outcome calls as the buffer route. If an open fails, keep the output owner and retry
+`open` when a device is available. The handle remains available in the meantime.
+
+Forward the app's suspend and resume events to the output owner. Call `service` from
+that owner to process default-device and audio-session changes. `state` reports the
+current epoch. Closing the unit retains the mix and its continuous sources for reopening.
+
+`OutputMode::Silenced` reserves a fixed-duration tap. It captures the samples written to
+the audio unit's client buffer before zeroing that buffer. The Apple proof commands use
+this mode for both the game handle run and the frame-addressed reference run.

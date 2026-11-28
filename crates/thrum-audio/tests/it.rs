@@ -8,6 +8,7 @@ mod interruption;
 mod limits;
 mod mix;
 mod music;
+mod output_open;
 mod place;
 mod record;
 mod support;

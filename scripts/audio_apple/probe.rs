@@ -1,0 +1,493 @@
+use std::{
+    fs::File,
+    io::{BufWriter, Write},
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+use thrum_audio::{
+    Config, Fate, Handle, Outcome, Play, PlayNumber, Record, VoiceSettings, Volumes,
+    diagnostics::{Digest, ReferenceRun},
+    output::{AppleOutput, OutputMode, OutputState, Tap},
+};
+use thrum_audio_format::{SoundProduct, sound_header};
+
+const CAPACITY: usize = 32_768;
+const MUSIC: &[u8] = include_bytes!(concat!(
+    env!("THRUM_ROOT"),
+    "/crates/thrum-audio/tests/fixtures/audio/track-a.music"
+));
+const KEPT: &str = include_str!(concat!(
+    env!("THRUM_ROOT"),
+    "/crates/thrum-audio/tests/reference.digest"
+));
+
+struct Log {
+    root: PathBuf,
+    file: File,
+}
+
+impl Log {
+    fn new(root: &Path) -> Self {
+        Self {
+            root: root.to_owned(),
+            file: File::create(root.join("probe.log")).unwrap(),
+        }
+    }
+
+    fn note(&mut self, note: impl std::fmt::Display) {
+        writeln!(self.file, "{note}").unwrap();
+        self.file.flush().unwrap();
+    }
+
+    fn tap(&mut self, name: &str, tap: &Tap) {
+        let mut out =
+            BufWriter::new(File::create(self.root.join(format!("{name}.f32le"))).unwrap());
+        for &sample in &tap.samples {
+            out.write_all(&sample.to_bits().to_le_bytes()).unwrap();
+        }
+        out.flush().unwrap();
+        self.note(format_args!(
+            "{name} {} stereo frames, pulls {:?}",
+            tap.samples.len() / 2,
+            tap.pulls
+        ));
+    }
+}
+
+fn device(config: Config) -> (AppleOutput, Handle) {
+    let (handle, source) = Handle::new(config).unwrap();
+    let mut output = AppleOutput::new(source, OutputMode::Silenced { frames: CAPACITY });
+    output.arm_pulls(0).unwrap();
+    output.open().unwrap();
+    assert_eq!(output.state(), (OutputState::Running, 0));
+    (output, handle)
+}
+
+fn wait_for(mut ready: impl FnMut() -> bool) {
+    let until = Instant::now() + Duration::from_secs(8);
+    while !ready() {
+        assert!(Instant::now() < until, "unit did not render");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+fn render(output: &AppleOutput, pulls: usize) {
+    let end = output.captured_pulls() + pulls;
+    output.arm_pulls(pulls).unwrap();
+    wait_for(|| output.captured_pulls() == end);
+}
+
+fn cooked_signal() -> Vec<u8> {
+    let mut bytes = sound_header(173, 2).to_vec();
+    for i in 0_i16..173 {
+        bytes.extend_from_slice(&(1024 + i * 9).to_le_bytes());
+        bytes.extend_from_slice(&(-3072 + i * 7).to_le_bytes());
+    }
+    bytes
+}
+
+fn assert_bits(observed: &[f32], expected: &[f32]) {
+    assert_eq!(observed.len(), expected.len());
+    for (index, (got, want)) in observed.iter().zip(expected).enumerate() {
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "frame {} channel {}",
+            index / 2,
+            index % 2
+        );
+    }
+}
+
+fn zeros(samples: &[f32]) {
+    assert_bits(samples, &vec![0.0; samples.len()]);
+}
+
+fn collect(handle: &mut Handle) -> Vec<Outcome> {
+    let mut outcomes = Vec::new();
+    handle.read_outcomes(|outcome| outcomes.push(outcome));
+    outcomes
+}
+
+fn outcome(number: PlayNumber, play: Play, epoch: u64, fate: Fate) -> Outcome {
+    Outcome {
+        number,
+        event: play.event,
+        tick: play.tick,
+        epoch,
+        fate,
+    }
+}
+
+fn verify_format(output: &AppleOutput, log: &mut Log) {
+    let info = output.info().unwrap();
+    assert_eq!(info.client.rate, 48_000.0);
+    assert_eq!((info.client.channels, info.client.bits), (2, 32));
+    assert!(info.client.float && info.client.interleaved);
+    log.note(format_args!("unit {info:?}"));
+}
+
+#[cfg(target_os = "macos")]
+fn host_time() -> u64 {
+    unsafe { objc2_core_audio::AudioGetCurrentHostTime() }
+}
+
+#[cfg(target_os = "ios")]
+fn host_time() -> u64 {
+    0
+}
+
+#[cfg(target_os = "macos")]
+fn log_host_time(log: &mut Log, called: u64, first_pull_host: u64) {
+    assert_ne!(first_pull_host, 0);
+    let nanos =
+        i128::from(unsafe { objc2_core_audio::AudioConvertHostTimeToNanos(first_pull_host) })
+            - i128::from(unsafe { objc2_core_audio::AudioConvertHostTimeToNanos(called) });
+    log.note(format_args!("play call host time {called}, first sample presentation host time {first_pull_host}, delta {nanos} ns"));
+}
+
+#[cfg(target_os = "ios")]
+fn log_host_time(_: &mut Log, _: u64, _: u64) {}
+
+fn output_proofs(log: &mut Log) {
+    let product = cooked_signal();
+    let samples: Vec<_> = SoundProduct::open(&product)
+        .unwrap()
+        .samples()
+        .map(|sample| f32::from(sample) / 32768.0)
+        .collect();
+    for with_play in [false, true] {
+        let (output, mut handle) = device(Config::default());
+        verify_format(&output, log);
+        let sound = handle.add_cooked_sound(&product).unwrap();
+        let play = Play {
+            tick: Some(7),
+            ..Play::new(sound, 23)
+        };
+        render(&output, 2);
+        let initial = output.tap().unwrap();
+        zeros(&initial.samples);
+        let called = host_time();
+        let started = Instant::now();
+        let number = with_play.then(|| handle.play(play));
+        render(&output, 1);
+        let observed_elapsed = started.elapsed();
+        render(&output, 3);
+        let tap = output.tap().unwrap();
+        let outcomes = collect(&mut handle);
+        log.note(format_args!("with play {with_play}, outcomes {outcomes:?}"));
+        if let Some(number) = number {
+            let first = initial.samples.len();
+            assert_bits(&tap.samples[first..first + samples.len()], &samples);
+            assert!(tap.samples.len() > first + samples.len());
+            zeros(&tap.samples[first + samples.len()..]);
+            assert_eq!(outcomes, [outcome(number, play, 0, Fate::Started)]);
+            log_host_time(log, called, tap.pulls[2].host_time);
+            log.note(format_args!("play call through observation of first rendered pull (upper bound) {observed_elapsed:?}"));
+        } else {
+            assert!(outcomes.is_empty());
+            assert!(tap.samples.len() > initial.samples.len());
+            zeros(&tap.samples);
+        }
+        log.tap(if with_play { "play" } else { "absent" }, &tap);
+    }
+
+    let oracle = ReferenceRun::default();
+    let frames = oracle.remaining();
+    let mut output = AppleOutput::reference(oracle, frames);
+    output.open().unwrap();
+    wait_for(|| output.tap().unwrap().samples.len() == frames * 2);
+    let tap = output.tap().unwrap();
+    log.tap("reference", &tap);
+    let mut digest = Digest::default();
+    digest.write(&tap.samples);
+    let actual = format!("{:016x}", digest.finish());
+    log.note(format_args!(
+        "reference digest {actual}, kept {}",
+        KEPT.trim()
+    ));
+    if actual != KEPT.trim() {
+        let mut oracle = ReferenceRun::default();
+        let mut expected = vec![0.0; tap.samples.len()];
+        oracle.pull(&mut expected);
+        assert_bits(&tap.samples, &expected);
+    }
+    assert_eq!(actual, KEPT.trim());
+}
+
+const SHOT_FRAMES: usize = 131_072;
+const LOOP: usize = 997;
+const SETTINGS: VoiceSettings = VoiceSettings {
+    volume: 0.5,
+    pitch: 1.0,
+    place: None,
+};
+const VOLUMES: Volumes = Volumes {
+    effects: 0.5,
+    music: 0.5,
+    master: 0.5,
+};
+
+fn initial(handle: &mut Handle) -> (thrum_audio::EmitterId, Play) {
+    let signal: Vec<i16> = (0..LOOP)
+        .flat_map(|frame| {
+            let i = i16::try_from(frame).unwrap();
+            [4096 + i * 4, -3072 + i * 2]
+        })
+        .collect();
+    let signal = handle.add_sound(signal.into(), 2).unwrap();
+    let loop_id = handle
+        .start_emitter(signal, VoiceSettings::default())
+        .unwrap();
+    let music = handle.add_music(MUSIC).unwrap();
+    handle.say_music(Some(music), 0.0).unwrap();
+    handle.update();
+    let shot = handle
+        .add_sound(vec![16384; SHOT_FRAMES].into(), 1)
+        .unwrap();
+    (
+        loop_id,
+        Play {
+            tick: Some(61),
+            ..Play::new(shot, 71)
+        },
+    )
+}
+
+struct Lifecycle {
+    output: AppleOutput,
+    handle: Handle,
+    emitter: thrum_audio::EmitterId,
+    play: Play,
+    numbers: Vec<PlayNumber>,
+    observed: Vec<Outcome>,
+    stopped: Record,
+    pulls: usize,
+}
+
+impl Lifecycle {
+    fn before(log: &mut Log) -> Self {
+        let (output, mut handle) = device(Config::default());
+        let (emitter, play) = initial(&mut handle);
+        render(&output, 2);
+        let number = handle.play(play);
+        render(&output, 2);
+        let observed = collect(&mut handle);
+        assert_eq!(observed, [outcome(number, play, 0, Fate::Started)]);
+        let tap = output.tap().unwrap();
+        let shot_start = tap.pulls[2].first_frame * 2;
+        assert!(tap.samples[shot_start] > 0.35);
+        let pending = handle.play(play);
+        log.note(format_args!(
+            "queued {pending:?}; sounding {number:?}; foreground record {:?}",
+            handle.record()
+        ));
+        Self {
+            output,
+            handle,
+            emitter,
+            play,
+            numbers: vec![number, pending],
+            observed,
+            stopped: Record::default(),
+            pulls: tap.pulls.len(),
+        }
+    }
+
+    fn suspend(&mut self, log: &mut Log) {
+        let before = self.handle.record();
+        self.output.suspend().unwrap();
+        self.stopped = self.handle.record();
+        assert_eq!(self.output.state(), (OutputState::Suspended, 1));
+        assert_eq!(before.frames, self.stopped.frames);
+        assert_eq!(before.music_position, self.stopped.music_position);
+        assert_eq!(
+            (self.stopped.epoch, self.stopped.interrupted_voices),
+            (1, 1)
+        );
+        self.numbers.push(self.handle.play(self.play));
+        self.observed.extend(collect(&mut self.handle));
+        assert_eq!(self.observed.len(), 3);
+        assert!(
+            self.observed
+                .contains(&outcome(self.numbers[1], self.play, 0, Fate::Interrupted))
+        );
+        assert!(self.observed.contains(&outcome(
+            self.numbers[2],
+            self.play,
+            1,
+            Fate::NothingPulling
+        )));
+        self.handle.set_emitter(self.emitter, SETTINGS);
+        self.handle.set_volumes(VOLUMES);
+        self.handle.update();
+        log.note(format_args!(
+            "suspended {:?}; outcomes {:?}",
+            self.stopped, self.observed
+        ));
+    }
+
+    fn resume(&mut self, log: &mut Log) {
+        assert_eq!(self.handle.record().frames, self.stopped.frames);
+        assert_eq!(self.output.captured_pulls(), self.pulls);
+        self.output.resume().unwrap();
+        assert_eq!(self.output.state(), (OutputState::Running, 1));
+        render(&self.output, 4);
+        let tap = self.output.tap().unwrap();
+        let first = tap.pulls[self.pulls].first_frame;
+        assert_eq!(u64::try_from(first).unwrap(), self.stopped.frames);
+        assert!(tap.pulls[self.pulls..].iter().all(|pull| pull.epoch == 1));
+        let resumed = &tap.samples[first * 2..];
+        zeros(&resumed[..2]);
+        assert!(resumed[2..].iter().any(|&s| s != 0.0));
+        let (mut handle, mut oracle) = Handle::new(Config::default()).unwrap();
+        let (emitter, _) = initial(&mut handle);
+        oracle.start_pulling();
+        oracle.pull(&mut vec![0.0; first * 2]);
+        assert_eq!(handle.record().music_position, self.stopped.music_position);
+        oracle.stop_pulling();
+        handle.set_emitter(emitter, SETTINGS);
+        handle.set_volumes(VOLUMES);
+        handle.update();
+        oracle.start_pulling();
+        let mut expected = vec![0.0; resumed.len()];
+        oracle.pull(&mut expected);
+        assert_bits(resumed, &expected);
+        let record = self.handle.record();
+        assert_eq!(record.music_position, handle.record().music_position);
+        assert_eq!(record.interrupted_voices, 1);
+        assert_eq!(record.voices, 1);
+        assert!(collect(&mut self.handle).is_empty());
+        log.note(format_args!("resumed {record:?}; matched {} frames with loop phase, music phase, new settings and one ramp against the uninterrupted-source buffer", resumed.len()/2));
+        log.tap("lifecycle", &tap);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn deferred(log: &mut Log) {
+    let config = Config {
+        commands: 2,
+        emitters: 1,
+        ..Config::default()
+    };
+    let (mut output, mut handle) = device(config);
+    let signal = handle.add_sound(vec![8192].into(), 1).unwrap();
+    let silent = handle.add_sound(vec![0].into(), 1).unwrap();
+    let emitter = handle
+        .start_emitter(signal, VoiceSettings::default())
+        .unwrap();
+    handle.update();
+    render(&output, 2);
+    let before = output.tap().unwrap();
+    assert_eq!(before.samples.last(), Some(&0.25));
+    let play = Play {
+        tick: Some(44),
+        ..Play::new(silent, 99)
+    };
+    let pending = [handle.play(play), handle.play(play)];
+    handle.set_emitter(emitter, SETTINGS);
+    handle.update();
+    assert_eq!(handle.record().queue_high_water, config.commands);
+    log.note(format_args!(
+        "sounding loop, queue full and volume update deferred: {:?}",
+        handle.record()
+    ));
+    output.suspend().unwrap();
+    handle.end_emitter(emitter);
+    output.resume().unwrap();
+    log.note(format_args!("1 pulling restarted {:?}", output.state()));
+    let number = handle.play(play);
+    log.note(format_args!("2 silent play submitted {number:?}"));
+    handle.update();
+    log.note("3 first update returned");
+    let mut pulls = 0;
+    while output.tap().unwrap().samples.len() / 2 - before.samples.len() / 2
+        <= config.ramp_frames as usize
+    {
+        render(&output, 1);
+        pulls += 1;
+    }
+    render(&output, 1);
+    let tap = output.tap().unwrap();
+    log.note(format_args!(
+        "4 first resumed pull {:?}, {} more pulls",
+        tap.pulls[2], pulls
+    ));
+    assert!(tap.pulls[2..].iter().all(|pull| pull.epoch == 1));
+    zeros(&tap.samples[before.samples.len()..]);
+    assert_eq!(handle.record().voices, 0);
+    assert!(!handle.emitter_voiced(emitter));
+    let outcomes = collect(&mut handle);
+    assert_eq!(outcomes.len(), 3);
+    for expired in pending {
+        assert!(outcomes.contains(&outcome(expired, play, 0, Fate::Interrupted)));
+    }
+    assert!(outcomes.contains(&outcome(number, play, 1, Fate::Started)));
+    log.note(format_args!(
+        "resumed voice count {}; outcomes {outcomes:?}",
+        handle.record().voices
+    ));
+    log.tap("deferred", &tap);
+}
+
+#[cfg(target_os = "macos")]
+fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let mode = args.next().unwrap();
+    let path = PathBuf::from(args.next().unwrap());
+    let mut log = Log::new(&path);
+    if mode == "mac-output" {
+        output_proofs(&mut log);
+    } else {
+        let mut lifecycle = Lifecycle::before(&mut log);
+        lifecycle.suspend(&mut log);
+        std::thread::sleep(Duration::from_millis(100));
+        lifecycle.resume(&mut log);
+        deferred(&mut log);
+    }
+    log.note("PASS");
+}
+
+#[cfg(target_os = "ios")]
+mod ios {
+    use super::*;
+    use std::{
+        cell::RefCell,
+        ffi::{CStr, c_char},
+    };
+
+    thread_local! {
+        static RUN: RefCell<Option<(Log, Lifecycle)>> = const { RefCell::new(None) };
+    }
+
+    #[unsafe(no_mangle)]
+    unsafe extern "C" fn audio_start(path: *const c_char) {
+        let path = unsafe { CStr::from_ptr(path) }.to_str().unwrap();
+        let mut log = Log::new(Path::new(path));
+        output_proofs(&mut log);
+        let lifecycle = Lifecycle::before(&mut log);
+        RUN.with(|run| run.replace(Some((log, lifecycle))));
+        RUN.with_borrow_mut(|run| run.as_mut().unwrap().0.note("READY FOR UIKIT BACKGROUND"));
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn audio_background() {
+        RUN.with_borrow_mut(|run| {
+            if let Some((log, lifecycle)) = run {
+                lifecycle.suspend(log);
+                log.note("UIKIT DID ENTER BACKGROUND");
+            }
+        });
+    }
+
+    #[unsafe(no_mangle)]
+    extern "C" fn audio_foreground() {
+        RUN.with_borrow_mut(|run| {
+            if let Some((mut log, mut lifecycle)) = run.take() {
+                log.note("UIKIT DID BECOME ACTIVE");
+                lifecycle.resume(&mut log);
+                log.note("PASS");
+            }
+        });
+    }
+}

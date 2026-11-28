@@ -113,6 +113,7 @@ pub struct Mix {
     started: Vec<Outcome>,
     state_reader: Option<snapshot::Subscriber>,
     state_floor: Option<u64>,
+    restore_on_pull: bool,
     listener: Listener,
     current: Volumes,
     volumes: Volumes,
@@ -145,6 +146,7 @@ impl Mix {
             started: Vec::with_capacity(config.one_shots),
             state_reader: Some(state_reader),
             state_floor: None,
+            restore_on_pull: false,
             listener: Listener::default(),
             current: Volumes::default(),
             volumes: Volumes::default(),
@@ -166,7 +168,9 @@ impl Mix {
         if self.record.pulling {
             return;
         }
-        self.restore_state();
+        // Plays can enter the new epoch as soon as the owner restarts pulling.
+        // The first pull reconciles the most recent update before rendering any of them.
+        self.restore_on_pull = true;
         self.record.pulling = true;
         self.transport.set_state(self.record.epoch, true);
     }
@@ -203,6 +207,10 @@ impl Mix {
         if !self.record.pulling || samples.len() < 2 {
             samples.fill(0.0);
             return;
+        }
+        if self.restore_on_pull {
+            self.restore_state();
+            self.restore_on_pull = false;
         }
         self.apply_waiting();
         self.render(samples);

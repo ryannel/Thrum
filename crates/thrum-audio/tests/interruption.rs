@@ -282,7 +282,8 @@ fn deferred_emitter_changes_survive_a_play_before_the_first_resumed_update() {
                 pcm(2048)
             };
             let frames = pull(&mut mix, 32);
-            for frame in &frames[16..] {
+            let check_from = if end { 0 } else { 16 };
+            for frame in &frames[check_from..] {
                 exact(*frame, [expected; 2]);
             }
             assert_eq!(handle.record().voices, usize::from(!end));
