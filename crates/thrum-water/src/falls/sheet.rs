@@ -177,7 +177,20 @@ impl Sheet {
         ]
         .map(|(entry, depth)| {
             let mut targets = targets.clone();
-            targets[0].as_mut().expect("colour").blend = Some(wgpu::BlendState::ALPHA_BLENDING);
+            // RGB carries the usual composited scene. The gather reads the
+            // remaining opaque alpha as the waterfall's source confidence.
+            targets[0].as_mut().expect("colour").blend = Some(wgpu::BlendState {
+                color: wgpu::BlendState::ALPHA_BLENDING.color,
+                alpha: wgpu::BlendComponent {
+                    src_factor: wgpu::BlendFactor::Zero,
+                    dst_factor: if depth {
+                        wgpu::BlendFactor::OneMinusSrcAlpha
+                    } else {
+                        wgpu::BlendFactor::One
+                    },
+                    operation: wgpu::BlendOperation::Add,
+                },
+            });
             let maximum = wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
                 dst_factor: wgpu::BlendFactor::One,
@@ -283,7 +296,7 @@ impl Sheet {
                     |(low, high), point| (low.min(point), high.max(point)),
                 );
                 let drift = Vec3::new(0.22, 0.42, 0.22);
-                self.reflectors.extend(BodyBounds::new(
+                self.reflectors.extend(BodyBounds::fall(
                     (low - drift).to_array(),
                     (high + drift).to_array(),
                 ));

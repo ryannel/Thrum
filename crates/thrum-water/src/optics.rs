@@ -151,6 +151,12 @@ impl BodyBounds {
                 max: [max[0], max[1], max[2], 0.0],
             })
     }
+
+    pub(super) fn fall(min: [f32; 3], max: [f32; 3]) -> Option<Self> {
+        let mut bounds = Self::new(min, max)?;
+        bounds.min[3] = 1.0;
+        Some(bounds)
+    }
 }
 
 /// A frame's opaque bounds, written by the producer of the corresponding geometry.
@@ -239,7 +245,7 @@ impl Gather {
         profile: Optics,
         library: &str,
         underwater: bool,
-        surface_optics: bool,
+        (surface_optics, falls): (bool, bool),
     ) -> Self {
         let device = surface.device;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -268,10 +274,19 @@ impl Gather {
             ],
             immediate_size: 0,
         });
+        let gather = include_str!("optics/gather.wgsl");
+        let gather = if falls {
+            std::borrow::Cow::Owned(gather.replace(
+                "vec4(min(radiance, vec3(65504.0)), 0.0)",
+                "vec4(min(radiance, vec3(65504.0)), select(0.0, 1.0 - textureLoad(opaque_colour, address, 0).a, distance > 0.0))",
+            ))
+        } else {
+            std::borrow::Cow::Borrowed(gather)
+        };
         let source = library.to_owned()
             + super::VIEW_RECORDS
             + include_str!("optics/regions.wgsl")
-            + include_str!("optics/gather.wgsl");
+            + &gather;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),

@@ -472,7 +472,7 @@ pub(super) fn new(
             profile.optics.unwrap_or_default(),
             &library,
             profile.underwater,
-            profile.optics.is_some(),
+            (profile.optics.is_some(), falls.is_some()),
         )
     });
     let parameters = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1176,8 +1176,9 @@ fn shader_source(
             }
             + include_str!("surface_composite.wgsl"),
         match optics {
-            ShaderOptics::Surface | ShaderOptics::Film => OPTICAL_PATHS,
-            ShaderOptics::Disabled => include_str!("optics/disabled.wgsl"),
+            ShaderOptics::Surface if falls.is_some() => std::borrow::Cow::Owned(fall_optical_paths()),
+            ShaderOptics::Surface | ShaderOptics::Film => std::borrow::Cow::Borrowed(OPTICAL_PATHS),
+            ShaderOptics::Disabled => std::borrow::Cow::Borrowed(include_str!("optics/disabled.wgsl")),
         },
         map.map_or_else(
             || include_str!("open_surface.wgsl").to_owned(),
@@ -1250,6 +1251,23 @@ const OPTICAL_PATHS: &str = concat!(
     include_str!("optics/regions.wgsl"),
     include_str!("optics/paths.wgsl")
 );
+
+fn fall_optical_paths() -> String {
+    OPTICAL_PATHS
+        .replace(
+            "&& in_box(hit.point, optics.bodies[index])",
+            "&& in_box(hit.point, optics.bodies[index]) && source_matches(hit, optics.bodies[index])",
+        )
+        .replace(
+            "return in_box(hit.point, body) && (side == 0.0 || side * (hit.point.y - origin.y) > 0.0);",
+            "if body.low.w > 0.0 { return side == 0.0 && hit.point.y > origin.y + 0.045 && in_box(hit.point, body) && source_matches(hit, body); }\n        return in_box(hit.point, body) && (side == 0.0 || side * (hit.point.y - origin.y) > 0.0);",
+        )
+        .replace(
+            "((registered && (side == 0.0 || in_box(candidate.point, body)))",
+            "((registered && ((body.low.w == 0.0 && (side == 0.0 || in_box(candidate.point, body))) || (body.low.w > 0.0 && trace_source(candidate, origin, body, true, side))))",
+        )
+        + "\nfn source_matches(hit: GatherHit, body: OpticsBody) -> bool {\n    return body.low.w == 0.0 || textureLoad(gathered_radiance, hit.pixel, 0).a > 0.018;\n}\n"
+}
 
 fn lend_shore_support(source: &str) -> String {
     const SUPPORT: &str = "let reach = 0.175 * row.swash;
