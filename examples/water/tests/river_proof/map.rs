@@ -263,6 +263,7 @@ pub(super) fn wetting_fixture() -> Map {
     map
 }
 
+#[expect(clippy::print_stdout, reason = "record the Metal mutation witnesses")]
 pub(crate) fn check_wetting_gauges() {
     let Some(gpu) = thrum_test_support::open(
         "river sample mixing",
@@ -324,7 +325,8 @@ pub(crate) fn check_wetting_gauges() {
 
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the compute stations are authored in GPU metres"
+    clippy::print_stdout,
+    reason = "the compute stations use GPU metres and the log records the sampled gauges"
 )]
 pub(crate) fn check_island_depths() {
     let Some(gpu) = thrum_test_support::open(
