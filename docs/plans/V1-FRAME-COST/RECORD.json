@@ -1,6 +1,28 @@
 {
   "module": "V1-FRAME-COST",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/V1-FRAME-COST/design-review.md",
+    "commit": "0733173525737c046be8aa5d68ecb93c9d7c8e48",
+    "hash": "7e8699c483ee60e8a5481f0e0f4405cbbc92a7730165fae42771d04e4ae5556c",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 97926,
+      "cached": 1884160,
+      "output": 8453,
+      "turns": 1
+    },
+    "at": "2026-11-28T23:32:42Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "57f2b3e31eaf4b423ddf2404d488037d48e745a3b4863754e323c8c53ada8d05",
