@@ -1213,3 +1213,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `native/sdr-1/pre-cut.surface-bgra8.gz` | `1e4ed70e066847cc47dbdeab0ce4662176d6c59a926f03c01e019146fe596c46` | `142af8c1df57c01f83d6186b95a2d4545ea4707b5da095035bd65952b4a137ac` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `4c0fb8e370a7e9b383fef5ba367874a61bcef8a83acabadd4f87e51832512044` | `206cbcfc07af0af5efea1b385282b887da844c141d013fe4db3fdb5f5119d12e` |
   | `native/sun-sdr/checkpoint-0.png` | `0f21144e1ac1d4241a83bef2e2e86a7bedb4a37b8a9f5ef6e26aff22fe966174` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` |
+
+- Every Sun cascade leaves the full 16-texel guard band after snapping
+  and the rotated-grid shift. The layout regression checks each final
+  drawing at adverse snap positions and the reviewer's overhead-Sun
+  case now leaves at least 16.135 texels. The layout and retained Metal
+  visibility suites passed.
+  [Layout and Metal evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP13/guard-band/layout-evidence.md)

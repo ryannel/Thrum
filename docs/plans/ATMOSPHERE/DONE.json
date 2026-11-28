@@ -815,8 +815,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/sun_cascade_layout/)' --no-tests=fail",
           "ask": "Read the tests. Do they compare matrices from the production fit at different camera orientations, fields of view and positions, and call the production membership rule, the production cast width and the production bias terms, not a copy of any of them in the test? Is each shape's expected cast width worked out from the shape, and not taken from the engine's own answer? Would the membership case of design review 1 fail a rule that measured a caster by its bounds?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/guard-band/layout-evidence.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
@@ -899,7 +899,7 @@
           "ask": "Read the landing's diff of `.config/exact-baselines.json` with `git diff`: does it change only the `pin` and the `refresh` of the baselines whose references moved, each refresh naming `ruling-on-atmosphere-wp13`, `ATMOSPHERE` and `WP13`? Do both logs list each moved reference's old and new SHA-256 and say which sets did not move? Did the landing leave the comparison scripts, their sampling and `SHOWCASE`'s two baseline files as they were?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/rule7-exact-guard.log",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/guard-band/exact-evidence.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
@@ -909,7 +909,7 @@
           "inspect": "From the retained Mac references at the starting commit and at the claimed one, make an amplified image of where the bytes differ, for the route's checkpoints and the Sun and night stills, in SDR and in scene-linear. Judge each beside its two frames, whole and in native-size crops. 1. Every difference lies where a Sun shadow or its soft edge falls in one of the two frames, or at the foot of the sphere, the rock or a cube. 2. None lies in the sky, on a star or in the bars. 3. Sunlit ground away from any shadow shows no difference apart from scattered single pixels of one stored step. 4. The ridges' shadows on the far ground are in the same place. 5. The builder's Chrome difference images for the day and night checkpoints show the same, with the count of differing pixels and the largest difference for each reference.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/rule7-exact-inspection.md",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP13/guard-band/exact-evidence.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP13-review.md"
         },
