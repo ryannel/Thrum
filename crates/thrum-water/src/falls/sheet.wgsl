@@ -395,8 +395,11 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let mid_chord = smoothstep(0.04, 0.86, abs(filament_chord));
     let mid_feather = mix(1.0, 0.04 + 0.96 * mid_chord, mixed_air * dispersed);
     let middle_cover = mix(1.0, 0.40 + 0.60 * wet_pockets, dispersed * mixed_air) * mid_feather;
+    let flute = dot(radial, cross(tangent, view_across));
+    let fibre = sheet_noise(vec2(2.3 * flute + 1.7 * input.strand_lip, birth),
+        FALL_LOOP, vec2(4.1, 5.4), vec2(14.0, 0.0));
     let filament_cover = mix(0.52, 0.98, smoothstep(0.05, 0.59, packet + 0.13 * pulse))
-        * smoothstep(0.04, 0.70, filament_chord);
+        * smoothstep(0.04, mix(0.62, 0.96, fibre * below_tongue), filament_chord);
     let passing_cover = select(middle_cover, filament_cover, is_filament);
     let filament_white = smoothstep(0.06, 0.58, fraction)
         * mix(0.85, 1.0, 0.78 * packet + 0.22 * pulse);
@@ -432,7 +435,7 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let rounding = select((0.018 + 0.13 * side) * (0.72 + 0.56 * fine), 0.0, is_filament);
     let contact_foam = smoothstep(0.10, 0.68, input.foam.x + 0.64 * input.foam.y);
     let ribbon_foot = smoothstep(rounding - 0.065 * contact_foam,
-        rounding + select(0.17 + 0.21 * contact_foam, 0.06, is_filament),
+        rounding + select(0.17 + 0.21 * contact_foam, 0.24 + 0.12 * fine, is_filament),
         input.receiving.y);
     let strand_foot = smoothstep(0.03 + 0.16 * coarse, 0.36 + 0.19 * fine, input.receiving.y);
     let plunge_foot = mix(ribbon_foot, strand_foot, breakup);
@@ -502,7 +505,8 @@ fn sheet_shade(input: SheetVertex, solid: bool, front: bool) -> FallOutput {
     let diffuse_streaks = 0.11 * coarse + 0.13 * fine + 0.12 * grain + bead_light;
     let packet_light = aerated * (0.24 + round_light + diffuse_streaks + 0.94 * packet)
         * mix(0.64, 0.95, smoothstep(0.13, 0.48, fraction));
-    let filament_light = mix(clear_light, aerated * (0.60 + 0.26 * pulse + 0.45 * packet), white);
+    let filament_light = mix(clear_light,
+        aerated * (0.42 + 0.26 * fibre + 0.18 * pulse + 0.45 * packet), white);
     let body_light = select(mix(clear_light, broken_light, white), filament_light, is_filament);
     let sheet_colour = mix(body_light, packet_light, mixed_air);
     let spray_light = mix(sheet_colour, aerated,

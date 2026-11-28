@@ -548,50 +548,8 @@ fn mesh(
         let trickle = half.discharge[2] < 0.53;
         let thickness = f64::from(foot[1].discharge[3]) / sheet.tear;
         let spread = ((2.48 - thickness) / 0.73).clamp(0.0, 1.0) as f32;
-        if !trickle && spread > 0.0 {
-            let tongue = |fraction| {
-                let section = strip(fraction);
-                std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
-                    let width_fraction = column as f32 / TONGUE_COLUMNS as f32;
-                    let mut vertex = section_vertex(section, width_fraction);
-                    // Joined paths share one film. Feather only where it
-                    // meets the rock at the actual outer edge of the lip.
-                    let taper = |end: Vertex, distance: f32| {
-                        (1.0 - end.edge_receiver[3]) * (1.0 - 3.6 * distance).max(0.0)
-                    };
-                    let edge =
-                        taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction);
-                    vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
-                    let along = vertex.velocity_along[3];
-                    vertex.edge_receiver[2] =
-                        0.48 + 0.14 * (0.83 * along).cos() + 0.13 * (2.23 * along).sin();
-                    let mut lifted = Vec3::from_slice(&vertex.world_time)
-                        + trickle_roll(vertex, fraction as f32);
-                    // This part of a trickle is still a film on the brink.
-                    // Follow the rendered bed where the stored path crosses it.
-                    if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)])
-                    {
-                        lifted.y = lifted.y.max(rock as f32 + 0.022);
-                    }
-                    vertex.world_time = lifted.extend(vertex.world_time[3]).to_array();
-                    vertex
-                })
-            };
-            let mut top = tongue(-1.0);
-            for fraction in (1..=20).map(|row| -1.0 + f64::from(row) / 16.0) {
-                let bottom = tongue(fraction);
-                for column in 0..TONGUE_COLUMNS {
-                    vertices.extend([
-                        top[column],
-                        top[column + 1],
-                        bottom[column],
-                        top[column + 1],
-                        bottom[column + 1],
-                        bottom[column],
-                    ]);
-                }
-                top = bottom;
-            }
+        if trickle || spread > 0.0 {
+            crest_roll(vertices, map, strip, half.velocity_along[3], trickle);
         }
         if trickle || spread > 0.0 {
             falling_filaments(
@@ -623,6 +581,73 @@ fn mesh(
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
+    reason = "the crest is emitted in shader metres with a fixed number of columns"
+)]
+fn crest_roll(
+    vertices: &mut Vec<Vertex>,
+    map: &Map,
+    strip: impl Fn(f64) -> [Vertex; 3],
+    seed: f32,
+    trickle: bool,
+) {
+    let tongue = |fraction| {
+        let section = strip(fraction);
+        std::array::from_fn::<_, { TONGUE_COLUMNS + 1 }, _>(|column| {
+            let width_fraction = column as f32 / TONGUE_COLUMNS as f32;
+            let outlet = if trickle {
+                let centre = 0.5 + 0.14 * (31.7 * seed).sin();
+                let width =
+                    (0.36 + 0.07 * (19.3 * seed).cos()).min(0.97 * centre.min(1.0 - centre));
+                centre + width * (2.0 * width_fraction - 1.0)
+            } else {
+                width_fraction
+            };
+            let mut vertex = section_vertex(section, outlet);
+            // Joined paths share one film. Feather only where it
+            // meets the rock at the actual outer edge of the lip.
+            let taper = |end: Vertex, distance: f32| {
+                (1.0 - end.edge_receiver[3]) * (1.0 - 3.6 * distance).max(0.0)
+            };
+            let edge = if trickle {
+                (2.0 * width_fraction - 1.0).abs()
+            } else {
+                taper(section[0], width_fraction) + taper(section[2], 1.0 - width_fraction)
+            };
+            vertex.edge_receiver[0] = TONGUE_EDGE + 0.25 * edge;
+            let along = vertex.velocity_along[3];
+            vertex.edge_receiver[2] =
+                0.48 + 0.14 * (0.83 * along).cos() + 0.13 * (2.23 * along).sin();
+            let mut lifted =
+                Vec3::from_slice(&vertex.world_time) + trickle_roll(vertex, fraction as f32);
+            // This part of a trickle is still a film on the brink.
+            // Follow the rendered bed where the stored path crosses it.
+            if let Some(rock) = map.bed().height([f64::from(lifted.x), f64::from(lifted.z)]) {
+                lifted.y = lifted.y.max(rock as f32 + 0.022);
+            }
+            vertex.world_time = lifted.extend(vertex.world_time[3]).to_array();
+            vertex
+        })
+    };
+    let mut top = tongue(-1.0);
+    for fraction in (1..=20).map(|row| -1.0 + f64::from(row) / 16.0) {
+        let bottom = tongue(fraction);
+        for column in 0..TONGUE_COLUMNS {
+            vertices.extend([
+                top[column],
+                top[column + 1],
+                bottom[column],
+                top[column + 1],
+                bottom[column + 1],
+                bottom[column],
+            ]);
+        }
+        top = bottom;
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
     reason = "the lanes are bounded and the mesh uses shader floats"
 )]
 fn falling_filaments<I: Iterator<Item = f64>>(
@@ -638,9 +663,10 @@ fn falling_filaments<I: Iterator<Item = f64>>(
     let spacing = 1.0 / count as f32;
     for lane in 0..count {
         let jitter = (31.7 * seed + 7.11 * lane as f32).sin();
-        let station = (lane as f32 + 0.5 + 0.28 * jitter) * spacing;
-        let width = 0.92 + 0.21 * (19.3 * seed + 13.1 * lane as f32).cos();
-        let root = if trickle { 0.27 * width } else { 0.12 * width };
+        let variation = if trickle { 0.14 } else { 0.52 };
+        let station = (lane as f32 + 0.5 + variation * jitter) * spacing;
+        let width = 0.89 + 0.25 * (19.3 * seed + 13.1 * lane as f32).cos();
+        let root = if trickle { 0.17 * width } else { 0.06 * width };
         let sample = |fraction: f64| {
             let shift = fraction.max(0.0) as f32
                 * 0.095
