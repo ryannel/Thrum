@@ -444,12 +444,12 @@
       }
     },
     "WP2": {
-      "definitions": "230787820d54beeb827477b71c23ad1218446d5e10dbc3a3682f66524c15f84b",
+      "definitions": "d6b2f3559bdd27f4e21b525f1b152eb27ee47c83a74e9735a5dcb1af556b83ba",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GAME-SDK WP2 is Blocked: needs context on WP2.10. The builder's handoff (.orchestrate/evidence/GAME-SDK/WP2-handoff.md, ",
-        "at": "2026-11-28T17:46:06Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-11-28T17:55:20Z"
       }
     },
     "WP11": {
@@ -838,11 +838,15 @@
     {
       "task": "GAME-SDK WP2 is Blocked: needs context on WP2.10. The builder's handoff (.orchestrate/evidence/GAME-SDK/WP2-handoff.md, probe in WP2/rules-module-probe.*) shows that test() cannot tell a sketch from a checked game by observation: with sources removed, a sketch registering an outside rule and the same game plus an unused rules module produce byte-identical binaries. The lead's decision, within the owner-approved SDK design: a checked game declares its rules module explicitly at compile time at the game entry point, and test() requires the declared module; a game without the declaration is a sketch, and no inference from registered function paths. Write this into the design (one authority for it) and WP2.10's items, keeping sketches as small as they are now and the error a newcomer sees clear. Change nothing else.",
       "at": "2026-11-28T17:46:06Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-28T17:55:20Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T17:46:06Z"
+    "at": "2026-11-28T17:55:20Z"
   },
   "design_history": [
     {
