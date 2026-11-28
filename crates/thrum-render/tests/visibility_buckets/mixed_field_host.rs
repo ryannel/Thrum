@@ -163,6 +163,7 @@ impl SceneSource<Page> for FieldSource {
 }
 type Host = FrameHost<World, FieldSource>;
 const RENDER: [u32; 2] = [320, 180];
+const RESIZED: [u32; 2] = [481, 271];
 fn profile(extent: [u32; 2]) -> SurfaceProfile {
     SurfaceProfile {
         format: wgpu::TextureFormat::Rgba8Unorm,
@@ -282,7 +283,7 @@ impl Drawable {
         )
     }
 }
-fn frame(gpu: &Gpu, host: &mut Host, drawable: &Drawable, now: Duration) -> (FrameSample, Vec<u8>) {
+fn submit_frame(host: &mut Host, drawable: &Drawable, now: Duration) {
     let report = host
         .drive(
             now,
@@ -296,18 +297,23 @@ fn frame(gpu: &Gpu, host: &mut Host, drawable: &Drawable, now: Duration) -> (Fra
         report.submitted && report.surface_presented,
         "real presenter submits the drawable"
     );
-    // Each attempt waits up to 20 s for the queue; the old loop had no overall bound.
+}
+
+fn completed_sample(host: &mut Host) -> FrameSample {
     let sample = thrum_test_support::wait::until(
         "host frame completion",
         thrum_test_support::readback::WAIT,
-        || {
-            gpu.wait();
-            host.poll_completed().expect("completion")
-        },
+        || host.poll_completed().expect("completion"),
     );
     assert!(sample.surface_presented);
     assert_eq!(sample.tick, host.world().source().tick);
-    (sample, drawable.pixels(gpu))
+    sample
+}
+
+fn completed_frame(gpu: &Gpu, host: &mut Host, drawable: &Drawable) -> (FrameSample, Vec<u8>) {
+    // The copy is queued after the presenter. Its readback waits for both submissions.
+    let pixels = drawable.pixels(gpu);
+    (completed_sample(host), pixels)
 }
 fn retain(label: &str, mode: CullMode, pixels: &[u8], extent: [u32; 2]) {
     if let Some(path) = std::env::var_os("THRUM_CULLING_LIFECYCLE_EVIDENCE") {
@@ -341,7 +347,11 @@ fn phase(
         *clock += 1;
         let now = Duration::from_millis(*clock * 16);
         assert_eq!(oracle.camera_culling(), CullMode::Direct);
-        let (_, direct) = frame(gpu, oracle, &drawables[0], now);
+        submit_frame(oracle, &drawables[0], now);
+        for (host, drawable) in hosts.iter_mut().zip(&drawables[1..]) {
+            submit_frame(host, drawable, now);
+        }
+        let (_, direct) = completed_frame(gpu, oracle, &drawables[0]);
         assert_eq!(direct.len(), extent[0] as usize * extent[1] as usize * 4);
         assert!(
             direct
@@ -373,7 +383,7 @@ fn phase(
                 oracle.world().source(),
                 "retained source {label}"
             );
-            let (sample, pixels) = frame(gpu, host, drawable, now);
+            let (sample, pixels) = completed_frame(gpu, host, drawable);
             equal(
                 &direct,
                 &pixels,
@@ -415,10 +425,73 @@ fn phase(
     final_direct
 }
 
+async fn culling_hosts(gpu: &Gpu) -> [Host; 2] {
+    [
+        host(gpu, CullMode::Frustum, RENDER, 1).await,
+        host(gpu, CullMode::Occlusion, RENDER, 1).await,
+    ]
+}
+
+fn resize_hosts(hosts: &mut [Host]) {
+    for host in hosts {
+        host.resize_surface(RESIZED)
+            .expect("running host surface resize");
+    }
+}
+
+fn prime_hosts(gpu: &Gpu, hosts: &mut [Host; 2], extent: [u32; 2], millis: u64) -> [u32; 2] {
+    let drawables = hosts.each_ref().map(|_| Drawable::new(gpu, extent));
+    for (host, drawable) in hosts.iter_mut().zip(&drawables) {
+        submit_frame(host, drawable, Duration::from_millis(millis));
+    }
+    gpu.wait();
+    hosts.each_mut().map(|host| {
+        completed_sample(host)
+            .camera_culling
+            .expect("priming frame has culling counts")
+            .drawn
+    })
+}
+
 #[test]
-fn mixed_field_host_surface_resize_and_device_publication_keep_occlusion_hidden() {
+fn mixed_field_host_surface_resize_keeps_occlusion_hidden() {
     let Some(gpu) = thrum_test_support::gpu(
-        "mixed_field_host_surface_resize_and_device_publication_keep_occlusion_hidden",
+        "mixed_field_host_surface_resize_keeps_occlusion_hidden",
+        None,
+    ) else {
+        return;
+    };
+    pollster::block_on(async {
+        let first = Gpu::new(&gpu, 71);
+        let mut hosts = culling_hosts(&first).await;
+        let mut oracle = host(&first, CullMode::Direct, RENDER, 1).await;
+        let mut clock = 0;
+        phase(
+            &first,
+            &mut oracle,
+            &mut hosts,
+            RENDER,
+            &mut clock,
+            "before",
+        );
+        resize_hosts(&mut hosts);
+        // A fresh oracle avoids sharing a faulty resize path with the recovered hosts.
+        oracle = host(&first, CullMode::Direct, RESIZED, 1).await;
+        phase(
+            &first,
+            &mut oracle,
+            &mut hosts,
+            RESIZED,
+            &mut clock,
+            "resized",
+        );
+    });
+}
+
+#[test]
+fn mixed_field_host_device_publication_after_resize_keeps_occlusion_hidden() {
+    let Some(gpu) = thrum_test_support::gpu(
+        "mixed_field_host_device_publication_after_resize_keeps_occlusion_hidden",
         None,
     ) else {
         return;
@@ -431,41 +504,27 @@ fn mixed_field_host_surface_resize_and_device_publication_keep_occlusion_hidden(
             "distinct replacement device"
         );
         assert!(second.caps.generation() > first.caps.generation());
-        let mut hosts = Vec::new();
-        for mode in [CullMode::Frustum, CullMode::Occlusion] {
-            hosts.push(host(&first, mode, RENDER, 1).await);
-        }
-        let mut oracle = host(&first, CullMode::Direct, RENDER, 1).await;
-        let mut clock = 0;
-        phase(
-            &first,
-            &mut oracle,
-            &mut hosts,
-            RENDER,
-            &mut clock,
-            "before",
+        let mut hosts = culling_hosts(&first).await;
+        // Publish from hosts that submitted on both surface sizes.
+        prime_hosts(&first, &mut hosts, RENDER, 16);
+        resize_hosts(&mut hosts);
+        prime_hosts(&first, &mut hosts, RESIZED, 32);
+        let [frustum, occlusion] = prime_hosts(&first, &mut hosts, RESIZED, 48);
+        assert!(
+            occlusion < frustum,
+            "slots are hidden before device replacement"
         );
-        let resized = [481, 271];
-        for host in &mut hosts {
-            host.resize_surface(resized)
-                .expect("running host surface resize");
-        }
-        // A fresh oracle avoids sharing a faulty resize path with the recovered hosts.
-        oracle = host(&first, CullMode::Direct, resized, 1).await;
-        let before_replacement = phase(
-            &first,
-            &mut oracle,
-            &mut hosts,
-            resized,
-            &mut clock,
-            "resized",
-        );
+        let mut oracle = host(&first, CullMode::Direct, RESIZED, 1).await;
+        let drawable = Drawable::new(&first, RESIZED);
+        submit_frame(&mut oracle, &drawable, Duration::from_millis(48));
+        let (_, before_replacement) = completed_frame(&first, &mut oracle, &drawable);
+        let mut clock = 3;
         let mut candidates = Vec::new();
         for host in &hosts {
             candidates.push(
                 host.device_prepare_inputs()
                     .expect("retained mixed-field inputs")
-                    .prepare(&second.caps, &second.queue, Some(profile(resized)))
+                    .prepare(&second.caps, &second.queue, Some(profile(RESIZED)))
                     .await
                     .expect("different-device preparation"),
             );
@@ -483,12 +542,12 @@ fn mixed_field_host_surface_resize_and_device_publication_keep_occlusion_hidden(
         }
         // This oracle is cold-prepared from explicit authored meshes/current state,
         // so losing mesh selection in both replacement paths cannot make equality pass.
-        oracle = host(&second, CullMode::Direct, resized, 61).await;
+        oracle = host(&second, CullMode::Direct, RESIZED, 61).await;
         let replaced = phase(
             &second,
             &mut oracle,
             &mut hosts,
-            resized,
+            RESIZED,
             &mut clock,
             "replaced",
         );

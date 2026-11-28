@@ -2136,3 +2136,8 @@
   bands. The caster stations and Chrome dry, split and submerged shaft
   controls pass. A targeted Metal frame exercised both effects together.
   [Integration evidence](../../../.orchestrate/evidence/WATERS/WP16/integration/README.md).
+- The workspace gate now times mixed-field surface resize and device
+  publication separately. The publication case still resizes the live
+  hosts, confirms that slots are hidden, and compares the replaced hosts
+  with fresh Direct. Both Metal cases pass the existing time limit.
+  [Workspace fixture proof](../../../.orchestrate/evidence/WATERS/WP16/integration/visibility-buckets-final.log).
