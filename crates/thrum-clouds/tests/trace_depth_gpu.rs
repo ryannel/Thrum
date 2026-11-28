@@ -3,6 +3,7 @@ mod ground_support;
 #[expect(dead_code, reason = "the other cloud tests share this fixture")]
 mod scene_fixture;
 
+use std::io::Write as _;
 use thrum_render::{
     contribution::{ContributionFrame, ContributionPasses, SceneContribution, SceneSurface},
     runtime::FrameError,
@@ -64,7 +65,11 @@ fn check_middle_stop(centre: f64, expected_middle_clear: bool) {
     for (actual, expected) in stop_metres.into_iter().zip([420.0, 700.0, 920.0, 420.0]) {
         assert!((actual - expected).abs() < 2.0, "stops {stop_metres:?}");
     }
-    eprintln!("bank at {centre:.0} m, stops {stop_metres:?} m, transmission {stops:?}");
+    writeln!(
+        std::io::stderr().lock(),
+        "bank at {centre:.0} m, stops {stop_metres:?} m, transmission {stops:?}"
+    )
+    .expect("bank trace witness");
 }
 
 #[test]
@@ -122,9 +127,11 @@ fn check_elevated_cloud(remote_ridge: bool) {
         } else {
             assert_eq!(max_extinction, 0.0, "clear control has no cloud or fog");
         }
-        eprintln!(
+        writeln!(
+            std::io::stderr().lock(),
             "remote ridge {remote_ridge}, coverage {coverage}, max medium extinction {max_extinction}, min far transmittance {min_transmittance}"
-        );
+        )
+        .expect("near-volume trace witness");
     }
 }
 
@@ -188,10 +195,12 @@ fn check_far_trace(ground_height: f64, view: [f32; 2]) {
         .zip(&above)
         .map(|(a, b)| (a[3] - b[3]).abs())
         .fold(0.0_f32, f32::max);
-    eprintln!(
+    writeln!(
+        std::io::stderr().lock(),
         "eye {} m, min far transmittance {min_transmittance}, maximum ridge-induced transmittance change {max_delta}",
         view[0]
-    );
+    )
+    .expect("far trace witness");
     assert_eq!(
         max_delta, 0.0,
         "ridge height must leave extinction unchanged"
