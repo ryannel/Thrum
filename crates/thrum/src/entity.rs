@@ -165,7 +165,7 @@ impl Entities<'_> {
     /// ```
     pub fn insert<T: Component>(&mut self, entity: Entity, value: T) {
         self.0
-            .set(entity, ComponentChange::<T>(Some(Stored(value))));
+            .set_explicit(entity, ComponentChange::<T>(Some(Stored(value))));
     }
 
     /// Remove a component from an entity when the rule finishes.
@@ -175,7 +175,7 @@ impl Entities<'_> {
     /// fn cure(mut entities: Entities, entity: Entity) { entities.remove::<Wounded>(entity); }
     /// ```
     pub fn remove<T: Component>(&mut self, entity: Entity) {
-        self.0.set(entity, ComponentChange::<T>(None));
+        self.0.set_explicit(entity, ComponentChange::<T>(None));
     }
 
     /// Whether this entity was alive when the rule began.
@@ -198,6 +198,7 @@ impl Entities<'_> {
 pub struct Changes {
     family: family::FamilyRows,
     family_edits: Vec<FamilyEdit>,
+    has_moves: bool,
     family_retired: Vec<Entity>,
     error: Option<Error>,
     prefabs: Arc<Catalog>,
@@ -253,6 +254,7 @@ impl Changes {
         }
         self.despawns.clear();
         self.family_edits.clear();
+        self.has_moves = false;
         self.family_retired.clear();
         self.error = None;
         self.staged_spawns = false;
@@ -391,6 +393,26 @@ impl Changes {
         Ok(())
     }
 
+    fn set_explicit<T: Component>(&mut self, entity: Entity, change: ComponentChange<T>) {
+        if !self.has_moves {
+            // Before the first move there is no intermediate pose to observe.
+            // Flat structural writes can use the ordinary component queue.
+            self.set(entity, change);
+            return;
+        }
+        let value: &dyn Any = &change.0;
+        if let Some(&two) = value.downcast_ref::<Option<Stored<Transform2d>>>() {
+            self.queue_family(FamilyEdit::SetTransform(entity, TransformChange::Two(two)));
+        } else if let Some(&three) = value.downcast_ref::<Option<Stored<Transform3d>>>() {
+            self.queue_family(FamilyEdit::SetTransform(
+                entity,
+                TransformChange::Three(three),
+            ));
+        } else {
+            self.set(entity, change);
+        }
+    }
+
     fn set<T: Component>(&mut self, entity: Entity, change: ComponentChange<T>) {
         if let Some((_, stored)) = self.sets.iter_mut().find(|(known, change)| {
             *known == entity && change.column().key == Column::of::<T>().key
@@ -429,6 +451,7 @@ impl Changes {
             self.family_edits
                 .extend(self.despawns.iter().copied().map(FamilyEdit::Retire));
         }
+        self.has_moves |= matches!(edit, FamilyEdit::Move(..));
         self.family_edits.push(edit);
     }
 
@@ -896,7 +919,14 @@ enum Reparent {
 }
 
 #[derive(Clone, Copy)]
+enum TransformChange {
+    Two(Option<Stored<Transform2d>>),
+    Three(Option<Stored<Transform3d>>),
+}
+
+#[derive(Clone, Copy)]
 enum FamilyEdit {
+    SetTransform(Entity, TransformChange),
     Move(Entity, Option<Entity>, Reparent, Option<Part>),
     Disable(Entity, bool),
     Retire(Entity),
@@ -913,11 +943,17 @@ impl Changes {
             self.cancel_births();
             return Ok(());
         }
-        let tree = Arc::make_mut(&mut candidate.state.tree);
+        let tree = &mut candidate.state.tree;
         for index in 0..self.family_edits.len() {
             let edit = self.family_edits[index];
             match edit {
+                FamilyEdit::SetTransform(entity, change) => match change {
+                    TransformChange::Two(value) => self.set(entity, ComponentChange(value)),
+                    TransformChange::Three(value) => self.set(entity, ComponentChange(value)),
+                },
                 FamilyEdit::Move(child, parent, how, part) => {
+                    candidate.hierarchy_rows.invalidate();
+                    let tree = Arc::make_mut(tree);
                     for entity in [Some(child), parent].into_iter().flatten() {
                         if !self.knows(entity) || self.family_retired.contains(&entity) {
                             return Err(Error::refused(
@@ -959,6 +995,8 @@ impl Changes {
                 }
                 FamilyEdit::Disable(entity, disabled) => {
                     if !self.family_retired.contains(&entity) {
+                        candidate.hierarchy_rows.invalidate();
+                        let tree = Arc::make_mut(tree);
                         tree.disable(entity, disabled);
                         mark_changed_family(tree, entity, &mut candidate.changed_entities);
                     }
@@ -966,8 +1004,12 @@ impl Changes {
                 FamilyEdit::Retire(entity) => {
                     let start = self.family_retired.len();
                     mark_family(tree, entity, &mut self.family_retired);
-                    for &retired in &self.family_retired[start..] {
-                        tree.retire(retired);
+                    if !tree.empty() {
+                        candidate.hierarchy_rows.invalidate();
+                        let tree = Arc::make_mut(tree);
+                        for &retired in &self.family_retired[start..] {
+                            tree.retire(retired);
+                        }
                     }
                 }
             }
@@ -1028,7 +1070,7 @@ impl Changes {
         };
         let store_transform = has_transform(Some(child)) || has_transform(parent);
         let before = tree.world(child, local);
-        let parent_pose = parent.map_or(T::ORIGIN, |entity| tree.world(entity, local));
+        let parent_pose = parent.map(|entity| tree.world(entity, local));
         let local = preserve(
             parent_pose,
             before,
@@ -1184,7 +1226,7 @@ impl Changes {
                 }
             })
             .unwrap_or_else(|| self.family.tree.explicitly_disabled(entity));
-        if current == disabled || !self.knows(entity) || self.despawns.contains(&entity) {
+        if current == disabled || !self.knows(entity) || self.retiring(entity) {
             return false;
         }
         self.queue_family(FamilyEdit::Disable(entity, disabled));

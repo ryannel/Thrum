@@ -388,18 +388,29 @@ impl Program {
             collect_entities(&world, &mut call.candidate.entities);
             call.candidate.entities_valid = true;
         }
+        if invocation.signature.needs_entities() {
+            call.candidate
+                .hierarchy_rows
+                .prepare(&call.candidate.entities, &call.candidate.state.tree);
+        }
         if call.world.system_id().0 == 0 && invocation.signature.checks_entity_overlap() {
-            for &(entity, handle) in &call.candidate.entities {
-                invocation
-                    .signature
-                    .validate_entity(
-                        invocation.name,
-                        entity,
-                        call.candidate.state.tree.is_disabled(entity),
-                        |key| world.has_component(handle, key),
-                    )
-                    .map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
-            }
+            let mut validation = Ok(());
+            call.candidate
+                .hierarchy_rows
+                .visit(&call.candidate.entities, 3, |range, _, hidden| {
+                    for &(entity, handle) in range {
+                        if validation.is_err() {
+                            break;
+                        }
+                        validation = invocation.signature.validate_entity(
+                            invocation.name,
+                            entity,
+                            hidden,
+                            |key| world.has_component(handle, key),
+                        );
+                    }
+                });
+            validation.map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
         }
         let tick = Tick {
             number: TickNumber(call.tick),
@@ -524,6 +535,7 @@ impl Program {
                 candidate.state.tree = Arc::default();
                 candidate.entities.clear();
                 candidate.entities_valid = true;
+                candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
                 candidate.state.scene_entered = call.tick;

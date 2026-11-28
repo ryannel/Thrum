@@ -220,14 +220,14 @@ impl<N> Prefab<N> {
         PrefabSpawn {
             spec: SpawnSpec {
                 declaration: self.declaration,
-                pose: None,
-                pending_pose: false,
+                pending: PlacementEdits::default(),
                 parent: None,
                 disabled: false,
             },
             input: components,
             additions: (),
             need: PhantomData,
+            proof: PhantomData,
         }
     }
 
@@ -390,7 +390,7 @@ pub(crate) struct Required<N, I>(PhantomData<(N, I)>);
 #[diagnostic::on_unimplemented(
     message = "T0110: prefab spawn is missing required components `{N}`",
     label = "this prefab spawn does not supply its required components",
-    note = "Call Prefab::with with the required component or tuple before spawning."
+    note = "Call Prefab::with, or .with on the placed spawn, with its required component or tuple before spawning."
 )]
 pub(crate) trait Supplies<N, I> {}
 impl<I: Fields> Supplies<(), I> for Required<(), I> {}
@@ -407,6 +407,47 @@ needs!(
     (A, B, C, D),
     (A, B, C, D, E),
     (A, B, C, D, E, F)
+);
+
+/// Keeps the type of the required input as a spawn builder adds other values.
+#[doc(hidden)]
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Component)] struct Health(u32);
+/// let _: Option<<() as thrum::__derive::SpawnInput<Health>>::Input> = Some(Health(3));
+/// ```
+pub trait SpawnInput<B> {
+    /// The bundle presented to the required-input check.
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Component)] struct Health(u32);
+    /// let _: <Health as thrum::__derive::SpawnInput<()>>::Input = Health(3);
+    /// ```
+    type Input;
+}
+
+impl<B> SpawnInput<B> for () {
+    type Input = B;
+}
+
+impl<I: Component, B> SpawnInput<B> for I {
+    type Input = I;
+}
+
+macro_rules! keep_input {
+    ($(($($ty:ident),+)),+ $(,)?) => {$(
+        impl<$($ty: Component),+, B> SpawnInput<B> for ($($ty,)+) {
+            type Input = Self;
+        }
+    )+};
+}
+keep_input!(
+    (T0),
+    (T0, T1),
+    (T0, T1, T2),
+    (T0, T1, T2, T3),
+    (T0, T1, T2, T3, T4),
+    (T0, T1, T2, T3, T4, T5)
 );
 
 type ApplyTweak = dyn Fn(&mut dyn Any) + Send + Sync;
@@ -508,17 +549,62 @@ impl Pose {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct PlacementEdits {
+    point: Option<Pose>,
+    three: Option<bool>,
+    turn: Option<Angle>,
+    scale: Option<Num>,
+}
+
+impl PlacementEdits {
+    fn resolve(
+        self,
+        two: impl FnOnce() -> Option<Transform2d>,
+        three: impl FnOnce() -> Option<Transform3d>,
+    ) -> Option<Pose> {
+        let mut pose = if let Some(point) = self.point {
+            point
+        } else {
+            if self.turn.is_none() && self.scale.is_none() {
+                return None;
+            }
+            match self.three {
+                Some(true) => Pose::Three(three().unwrap_or(Transform3d::ORIGIN)),
+                Some(false) => Pose::Two(two().unwrap_or(Transform2d::ORIGIN)),
+                None => two()
+                    .map(Pose::Two)
+                    .or_else(|| three().map(Pose::Three))
+                    .unwrap_or(Pose::Two(Transform2d::ORIGIN)),
+            }
+        };
+        if let Some(turn) = self.turn {
+            pose = match pose {
+                Pose::Two(value) => Pose::Two(value.turned(turn)),
+                Pose::Three(value) => Pose::Three(value.turned_y(turn)),
+            };
+        }
+        if let Some(scale) = self.scale {
+            pose = match pose {
+                Pose::Two(value) => Pose::Two(value.scaled(scale)),
+                Pose::Three(value) => Pose::Three(value.scaled(scale)),
+            };
+        }
+        Some(pose)
+    }
+}
+
 pub(crate) struct SpawnSpec {
     declaration: &'static Declaration,
-    pose: Option<Pose>,
-    pending_pose: bool,
+    pending: PlacementEdits,
     pub(crate) parent: Option<Entity>,
     pub(crate) disabled: bool,
 }
 
 impl SpawnSpec {
     pub(crate) fn placement(&self) -> Option<Pose> {
-        self.pose.filter(|_| self.pending_pose)
+        self.pending.point?;
+        self.pending.resolve(|| None, || None)
     }
 }
 
@@ -528,14 +614,15 @@ impl SpawnSpec {
 /// use thrum::prelude::*;
 /// fn bat(name: Prefab) -> thrum::PrefabSpawn { name.at(2, 3) }
 /// ```
-pub struct PrefabSpawn<N = (), I = (), A = ()> {
+pub struct PrefabSpawn<N = (), I = (), A = (), P = I> {
     spec: SpawnSpec,
     input: I,
     additions: A,
     need: PhantomData<fn() -> N>,
+    proof: PhantomData<fn() -> P>,
 }
 
-impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
+impl<N, I, A: SpawnEdits, P> PrefabSpawn<N, I, A, P> {
     /// Set a two-dimensional spawn's place.
     /// ```
     /// use thrum::prelude::*;
@@ -551,8 +638,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn set_place(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.at_point(vec3(2, 0, 3)) }
     /// ```
     pub fn at_point(mut self, point: impl Into<Place>) -> Self {
-        self.spec.pending_pose = true;
-        self.spec.pose = Some(match point.into() {
+        let point = match point.into() {
             Place::Two(position) => Pose::Two(Transform2d {
                 position,
                 ..Transform2d::ORIGIN
@@ -561,7 +647,12 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
                 position,
                 ..Transform3d::ORIGIN
             }),
-        });
+        };
+        self.spec.pending = PlacementEdits {
+            point: Some(point),
+            three: Some(matches!(point, Pose::Three(_))),
+            ..PlacementEdits::default()
+        };
         self
     }
 
@@ -582,12 +673,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn turn(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.turned(Angle::degrees(90)) }
     /// ```
     pub fn turned(mut self, angle: Angle) -> Self {
-        self.spec.pending_pose = true;
-        self.spec.pose = Some(match self.spec.pose {
-            Some(Pose::Three(pose)) => Pose::Three(pose.turned_y(angle)),
-            Some(Pose::Two(pose)) => Pose::Two(pose.turned(angle)),
-            None => Pose::Two(Transform2d::ORIGIN.turned(angle)),
-        });
+        self.spec.pending.turn = Some(angle);
         self
     }
 
@@ -597,22 +683,30 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// fn enlarge(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.scaled(2) }
     /// ```
     pub fn scaled(mut self, scale: impl Into<Num>) -> Self {
-        self.spec.pending_pose = true;
-        self.spec.pose = Some(match self.spec.pose {
-            Some(Pose::Three(pose)) => Pose::Three(pose.scaled(scale)),
-            Some(Pose::Two(pose)) => Pose::Two(pose.scaled(scale)),
-            None => Pose::Two(Transform2d::ORIGIN.scaled(scale)),
-        });
+        self.spec.pending.scale = Some(scale.into());
         self
     }
 
     /// Add or replace a component on this spawn.
+    ///
+    /// After starting with placement, supply the required component or tuple
+    /// in the first `.with(...)`. Later calls can add or replace components.
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Component)] struct Health(u32);
     /// fn shield(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.with(Health(8)) }
     /// ```
-    pub fn with(self, value: impl Component) -> PrefabSpawn<N, I, impl SpawnEdits> {
+    #[expect(
+        private_bounds,
+        reason = "spawn inputs are components and component tuples"
+    )]
+    pub fn with<B: Fields>(
+        self,
+        value: B,
+    ) -> PrefabSpawn<N, I, impl SpawnEdits, <P as SpawnInput<B>>::Input>
+    where
+        P: SpawnInput<B>,
+    {
         self.add(Set(value))
     }
 
@@ -625,7 +719,7 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     pub fn tweak<T: Component>(
         self,
         apply: impl Fn(&mut T) + Send + Sync + 'static,
-    ) -> PrefabSpawn<N, I, impl SpawnEdits> {
+    ) -> PrefabSpawn<N, I, impl SpawnEdits, P> {
         self.add(Tweak {
             apply,
             component: PhantomData,
@@ -648,18 +742,22 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     /// #[derive(Component)] struct Orb;
     /// fn armed(spawn: thrum::PrefabSpawn) -> impl Spawn { spawn.child((Orb,)) }
     /// ```
-    pub fn child(self, spawn: impl Spawn) -> PrefabSpawn<N, I, impl SpawnEdits> {
+    pub fn child(self, spawn: impl Spawn) -> PrefabSpawn<N, I, impl SpawnEdits, P> {
         self.add(OwnChild(spawn))
     }
 
-    fn add<E: Decorations>(mut self, edit: E) -> PrefabSpawn<N, I, impl SpawnEdits> {
-        let pose = self.spec.placement();
-        self.spec.pending_pose = false;
+    fn add<E: Decorations, Q>(mut self, edit: E) -> PrefabSpawn<N, I, impl SpawnEdits, Q> {
+        let pending = self.spec.pending;
+        self.spec.pending = PlacementEdits {
+            three: pending.three,
+            ..PlacementEdits::default()
+        };
         PrefabSpawn {
             spec: self.spec,
             input: self.input,
-            additions: Then(self.additions, pose, edit),
+            additions: Then(self.additions, pending, edit),
             need: self.need,
+            proof: PhantomData,
         }
     }
 
@@ -674,12 +772,12 @@ impl<N, I, A: SpawnEdits> PrefabSpawn<N, I, A> {
     }
 }
 
-impl<N: 'static, I: Fields, A: SpawnEdits> Spawn for PrefabSpawn<N, I, A> where
-    Required<N, I>: Supplies<N, I>
+impl<N: 'static, I: Fields, A: SpawnEdits, P: 'static> Spawn for PrefabSpawn<N, I, A, P> where
+    Required<N, P>: Supplies<N, P>
 {
 }
 
-impl<N: 'static, I: Fields, A: SpawnEdits> SpawnValue for PrefabSpawn<N, I, A> {
+impl<N: 'static, I: Fields, A: SpawnEdits, P: 'static> SpawnValue for PrefabSpawn<N, I, A, P> {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
@@ -697,7 +795,11 @@ impl<N: 'static, I: Fields, A: SpawnEdits> SpawnValue for PrefabSpawn<N, I, A> {
     }
 
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
-        self.additions.patch(builder)
+        self.additions.patch(builder)?;
+        if self.spec.pending.point.is_none() {
+            builder.place(self.spec.pending)?;
+        }
+        Ok(())
     }
 
     fn children(&self, add: &mut dyn FnMut(&dyn SpawnValue) -> Result) -> Result {
@@ -706,6 +808,7 @@ impl<N: 'static, I: Fields, A: SpawnEdits> SpawnValue for PrefabSpawn<N, I, A> {
 }
 
 pub(crate) trait SpawnPatches {
+    fn place(&mut self, placement: PlacementEdits) -> Result;
     fn set(&mut self, field: &dyn Field) -> Result;
     fn tweak(&mut self, tweak: &dyn FieldTweak) -> Result;
 }
@@ -739,7 +842,7 @@ pub(crate) trait Decorations: Send + Sync + 'static {
 }
 
 impl Decorations for () {}
-struct Then<P, E>(P, Option<Pose>, E);
+struct Then<P, E>(P, PlacementEdits, E);
 struct Set<T>(T);
 struct Tweak<T, F> {
     apply: F,
@@ -750,9 +853,7 @@ struct OwnChild<S>(S);
 impl<P: Decorations, E: Decorations> Decorations for Then<P, E> {
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
         self.0.patch(builder)?;
-        if let Some(pose) = self.1 {
-            pose.field(|field| builder.set(field))?;
-        }
+        builder.place(self.1)?;
         self.2.patch(builder)
     }
 
@@ -762,9 +863,15 @@ impl<P: Decorations, E: Decorations> Decorations for Then<P, E> {
     }
 }
 
-impl<T: Component> Decorations for Set<T> {
+impl<T: Fields> Decorations for Set<T> {
     fn patch(&self, builder: &mut dyn SpawnPatches) -> Result {
-        builder.set(&Stored(self.0))
+        let mut result = Ok(());
+        self.0.fields(&mut |field| {
+            if result.is_ok() {
+                result = builder.set(field);
+            }
+        });
+        result
     }
 }
 
@@ -991,14 +1098,25 @@ impl Prepared {
     }
 
     pub(crate) fn check_access(&self, name: &str, signature: &Signature) -> Result {
-        self.check_access_in(name, signature, false)
+        self.check_access_in(name, signature, false, self.name)
     }
 
-    fn check_access_in(&self, name: &str, signature: &Signature, inherited: bool) -> Result {
+    fn check_access_in(
+        &self,
+        name: &str,
+        signature: &Signature,
+        inherited: bool,
+        owner: &str,
+    ) -> Result {
         let disabled = inherited || self.disabled;
+        let owner = if self.name.is_empty() {
+            owner
+        } else {
+            self.name
+        };
         signature.validate_projection(
             name,
-            || format!("prefab {}", self.name),
+            || format!("prefab {owner}"),
             disabled,
             |key| {
                 self.fields.iter().any(|field| field.column().key == key)
@@ -1007,7 +1125,9 @@ impl Prepared {
             },
         )?;
         for child in &self.children {
-            child.value.check_access_in(name, signature, disabled)?;
+            child
+                .value
+                .check_access_in(name, signature, disabled, owner)?;
         }
         Ok(())
     }
@@ -1062,6 +1182,13 @@ impl Prepared {
 }
 
 impl SpawnPatches for Prepared {
+    fn place(&mut self, placement: PlacementEdits) -> Result {
+        if let Some(pose) = placement.resolve(|| self.get(), || self.get()) {
+            pose.field(|field| SpawnPatches::set(self, field))?;
+        }
+        Ok(())
+    }
+
     fn set(&mut self, field: &dyn Field) -> Result {
         self.set(field.copy_field().into());
         Ok(())

@@ -6,16 +6,13 @@ use std::{
 
 use thrum_core::{
     profile::{Digest, StateEncode},
-    sim::RuleRows,
+    sim::{RuleColumn, RuleRows},
 };
 
 use crate::{
     Data, Entity, Error, Result, Transform2d, Transform3d,
     data::{DataReader, DataWriter, InvalidData, schema_id},
-    rule::{
-        access::ColumnLoan,
-        params::{Param, ParameterList, ReadContext, ReadOnly},
-    },
+    rule::params::{Param, ParameterList, ReadContext, ReadOnly},
     runtime::Requests,
     transform::Transform,
 };
@@ -125,14 +122,6 @@ impl Tree {
                 .as_ref()
                 .expect("this range is empty without children")[index]
         })
-    }
-
-    pub(crate) fn has_disabled(&self) -> bool {
-        !self.hidden.is_empty()
-    }
-
-    pub(crate) fn has_attachments(&self) -> bool {
-        !self.parents.is_empty()
     }
 
     pub(crate) fn hidden_entities(&self) -> impl Iterator<Item = Entity> + '_ {
@@ -349,10 +338,17 @@ impl FamilyRows {
     }
 }
 
+#[expect(unsafe_code, reason = "read the immutable rule-entry transform column")]
+fn entry<T: Copy>(column: &RuleColumn<crate::data::Stored<T>>, row: usize) -> Option<T> {
+    // SAFETY: The row is from this callback's live directory. Query writes are
+    // held in projection scratch until the callback releases its loans.
+    unsafe { column.read(row) }.map(|stored| stored.0)
+}
+
 pub(super) struct FamilyTransforms {
     rows: RuleRows,
-    two: ColumnLoan<Transform2d>,
-    three: ColumnLoan<Transform3d>,
+    two: RuleColumn<crate::data::Stored<Transform2d>>,
+    three: RuleColumn<crate::data::Stored<Transform3d>>,
 }
 
 impl FamilyTransforms {
@@ -368,14 +364,14 @@ impl FamilyTransforms {
     pub(super) fn world2d(&self, rows: &FamilyRows, entity: Entity) -> Transform2d {
         rows.tree.world(entity, |entity| {
             self.physical(rows, entity)
-                .and_then(|row| self.two.at_entry(row))
+                .and_then(|row| entry(&self.two, row))
         })
     }
 
     pub(super) fn world3d(&self, rows: &FamilyRows, entity: Entity) -> Transform3d {
         rows.tree.world(entity, |entity| {
             self.physical(rows, entity)
-                .and_then(|row| self.three.at_entry(row))
+                .and_then(|row| entry(&self.three, row))
         })
     }
 

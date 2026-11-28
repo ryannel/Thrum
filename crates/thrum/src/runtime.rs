@@ -448,6 +448,7 @@ pub(crate) struct Candidate {
     pub(crate) resumed: bool,
     pub(crate) entities: Vec<(Entity, Handle)>,
     pub(crate) entities_valid: bool,
+    pub(crate) hierarchy_rows: crate::rule::query::HierarchyRows,
     pub(crate) changed_entities: Vec<Entity>,
     pub(crate) spawned_entities: Vec<Entity>,
     pub(crate) retired_entities: Vec<Entity>,
@@ -517,6 +518,7 @@ impl TickGame for Authority {
         candidate.resumed = false;
         candidate.recycle_edits();
         candidate.entities_valid = false;
+        candidate.hierarchy_rows.invalidate();
         candidate.changed_entities.clear();
         candidate.spawned_entities.clear();
         candidate.retired_entities.clear();
@@ -536,6 +538,9 @@ impl TickGame for Authority {
         tick: u64,
     ) -> Result {
         if candidate.entities_valid {
+            if !candidate.retired_entities.is_empty() {
+                candidate.hierarchy_rows.invalidate();
+            }
             for entity in candidate.retired_entities.drain(..) {
                 if let Ok(index) = candidate
                     .entities

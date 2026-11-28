@@ -23,6 +23,11 @@ fn move_parent_and_attach(
     assert_eq!(family.world3d(parent), before3);
     assert_ne!(two.position.x, before2.position.x);
     assert_ne!(three.position.x, before3.position.x);
+    let (read_two, read_three) = poses.get(parent).expect("the query sees its own writes");
+    assert_eq!(
+        (read_two.position.x, read_three.position.x),
+        (Num::from(20), Num::from(20))
+    );
     entities.attach(child).to(parent).keep_world();
 }
 
@@ -73,6 +78,92 @@ fn detaching_before_retirement_keeps_the_child_eligible_for_despawn() -> Result 
         assert!(!entities.despawn(child));
     })?;
     assert!(!game.alive(parent) && !game.alive(child));
+    Ok(())
+}
+
+#[test]
+fn structure_and_transform_components_follow_call_order() -> Result {
+    let mut game = Game::new("ordered transform edits")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let owner = game.spawn((Transform2d::at(10, 0),))?;
+    let child = game.spawn((Transform2d::ORIGIN,))?;
+    let local = Transform2d::at(1, 0);
+    let inserted = Transform2d::at(4, 0);
+    game.run(move |mut entities: Entities<'_>| {
+        entities.attach(child).to(owner).keep_local(local);
+        entities.insert(child, inserted);
+    })?;
+    assert_eq!(game.get::<Transform2d>(child)?, inserted);
+    game.run(move |mut entities: Entities<'_>| {
+        entities.insert(child, inserted);
+        entities.attach(child).to(owner).keep_local(local);
+    })?;
+    assert_eq!(game.get::<Transform2d>(child)?, local);
+    game.run(move |family: Family<'_>| {
+        assert_eq!(family.parent(child), Some(owner));
+        assert_eq!(family.world2d(child), Transform2d::at(11, 0));
+    })?;
+    game.run(move |mut entities: Entities<'_>| {
+        entities.detach(child).at(local);
+        entities.remove::<Transform2d>(child);
+    })?;
+    assert!(game.get::<Transform2d>(child).is_err());
+    Ok(())
+}
+
+#[test]
+fn detaching_a_3d_origin_preserves_the_encoding() -> Result {
+    let mut game = Game::new("drop a socket")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let owner = game.spawn((Transform3d::at(4, 2, 0)
+        .turned_y(Angle::degrees(90))
+        .scaled(2),))?;
+    let child = game.spawn((Transform3d::ORIGIN,))?;
+    game.run(move |mut entities: Entities<'_>| {
+        entities
+            .attach(child)
+            .to(owner)
+            .keep_local(Transform3d::ORIGIN);
+    })?;
+    let before = game.run(move |family: Family<'_>| family.world3d(child))?;
+    game.run(move |mut entities: Entities<'_>| entities.detach(child).keep_world())?;
+    game.run(move |family: Family<'_>| {
+        assert_eq!(family.parent(child), None);
+        assert!(family.world3d(child).same_encoding(&before));
+    })?;
+    Ok(())
+}
+
+#[test]
+fn disable_and_enable_respect_pending_retirement() -> Result {
+    let mut game = Game::new("ordered disabling")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let owner = game.spawn(())?;
+    let retained = game.spawn(())?;
+    let retiring = game.spawn(())?;
+    let awake = game.spawn(())?;
+    game.run(move |mut entities: Entities<'_>| {
+        for child in [retained, retiring, awake] {
+            entities
+                .attach(child)
+                .to(owner)
+                .keep_local(Transform2d::ORIGIN);
+        }
+    })?;
+    game.run(move |mut entities: Entities<'_>| {
+        assert!(entities.disable(retiring));
+        entities.detach(retained).keep_world();
+        assert!(entities.despawn(owner));
+        assert!(!entities.enable(retiring));
+        assert!(!entities.disable(awake));
+        assert!(entities.disable(retained));
+    })?;
+    assert!(!game.alive(retiring));
+    assert!(!game.alive(awake));
+    assert_eq!(game.find::<Disabled>(), [retained]);
     Ok(())
 }
 

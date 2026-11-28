@@ -825,3 +825,10 @@
   placement participates in ordered overrides, and startup checks account for inherited disabling.
   The Mac guards exercise both transform dimensions, diagnostics and rollback, ordered retirement,
   direct ownership lookups, and full-capacity prefab bursts. [Review repair proofs](../../../.orchestrate/evidence/GAME-SDK/WP11/review-repair.md)
+- 2026-11-28 WP11 second review fixes. Spawn placement modifiers preserve the effective transform and
+  placement can precede the required input. Transform replacement and removal follow attachment order.
+  Detachment copies the world transform at the root, including signed zeros. Disable and enable use
+  pending retirement, and tuple-part diagnostics name the owning prefab.
+- Transform queries use their existing per-row scratch for the pending value, so family lookups can
+  still read the rule-entry transform. Query preparation uses cached sparse hierarchy positions and
+  visits unrelated rows as ordinary ranges. [Mac proofs](../../../.orchestrate/evidence/GAME-SDK/WP11/round3.md)

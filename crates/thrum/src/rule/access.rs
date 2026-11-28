@@ -1,7 +1,6 @@
 use std::{
     any::{Any, TypeId, type_name},
     collections::HashMap,
-    sync::{Arc, Mutex},
 };
 
 use thrum_core::sim::{
@@ -137,24 +136,17 @@ impl Bindings {
     }
 }
 
-type Preimages<T> = Arc<Mutex<HashMap<usize, T>>>;
-
 #[derive(Default)]
 pub(crate) struct Loans {
     columns: HashMap<TypeId, RuleStorage>,
     family: bool,
     pub(crate) rows: Option<RuleRows>,
-    two: Option<Preimages<Transform2d>>,
-    three: Option<Preimages<Transform3d>>,
 }
 
 impl Loans {
     pub(crate) fn new(signature: &Signature) -> Self {
-        let snapshot = signature.reads_family();
         Self {
-            family: snapshot,
-            two: (snapshot && signature.writes::<Transform2d>()).then(Arc::default),
-            three: (snapshot && signature.writes::<Transform3d>()).then(Arc::default),
+            family: signature.reads_family(),
             ..Self::default()
         }
     }
@@ -162,74 +154,10 @@ impl Loans {
     pub(crate) fn clear(&mut self) {
         self.columns.clear();
         self.rows = None;
-        if let Some(prior) = &self.two {
-            prior.lock().expect("2D transform preimages").clear();
-        }
-        if let Some(prior) = &self.three {
-            prior.lock().expect("3D transform preimages").clear();
-        }
     }
 
-    pub(crate) fn column<T: Component>(&self) -> ColumnLoan<T> {
-        fn typed<T: Component>(prior: &dyn Any) -> Option<&Preimages<T>> {
-            prior.downcast_ref()
-        }
-        let prior = self
-            .two
-            .as_ref()
-            .and_then(|prior| typed(prior))
-            .or_else(|| self.three.as_ref().and_then(|prior| typed(prior)));
-        ColumnLoan {
-            column: self.columns[&TypeId::of::<T>()].typed(),
-            prior: prior.cloned(),
-        }
-    }
-}
-
-pub(crate) struct ColumnLoan<T: Component> {
-    pub(crate) column: RuleColumn<Stored<T>>,
-    prior: Option<Preimages<T>>,
-}
-
-impl<T: Component> ColumnLoan<T> {
-    #[expect(
-        unsafe_code,
-        reason = "protect rule-entry reads from scoped query writes"
-    )]
-    pub(crate) fn at_entry(&self, row: usize) -> Option<T> {
-        let prior = self
-            .prior
-            .as_ref()
-            .map(|prior| prior.lock().expect("transform preimages"));
-        if let Some(&value) = prior.as_ref().and_then(|prior| prior.get(&row)) {
-            return Some(value);
-        }
-        // SAFETY: In the absence of a preimage, no writer has lent this
-        // row. Writers must hold the same lock before doing so, and the
-        // copy ends before the lock is released.
-        unsafe { self.column.read(row) }.map(|stored| stored.0)
-    }
-
-    #[expect(
-        unsafe_code,
-        reason = "lend a query row with its journal and family preimage"
-    )]
-    pub(crate) fn write<'a>(&self, row: usize, prior: &'a mut Option<T>) -> Option<&'a mut T> {
-        let mut snapshot = self
-            .prior
-            .as_ref()
-            .map(|prior| prior.lock().expect("transform preimages"));
-        // SAFETY: The row belongs exclusively to this projection. The
-        // query journals its first preimage after releasing all loans.
-        unsafe {
-            self.column.write(row, prior, |stored| {
-                if let Some(snapshot) = &mut snapshot {
-                    snapshot.entry(row).or_insert(stored.0);
-                }
-                stored.0
-            })
-        }
-        .map(|stored| &mut stored.0)
+    pub(crate) fn column<T: Component>(&self) -> RuleColumn<Stored<T>> {
+        self.columns[&TypeId::of::<T>()].typed()
     }
 }
 
@@ -320,13 +248,6 @@ impl Signature {
             .iter()
             .any(|parameter| matches!(parameter, Parameter::Family))
             || crate::entity::contains_entities(self)
-    }
-
-    fn writes<T: Component>(&self) -> bool {
-        self.0.iter().any(|parameter| {
-            matches!(parameter, Parameter::Query(_, projection) if projection.access.iter()
-                .any(|item| item.write && item.column.type_id == TypeId::of::<T>()))
-        })
     }
 
     pub(crate) fn needs_entities(&self) -> bool {

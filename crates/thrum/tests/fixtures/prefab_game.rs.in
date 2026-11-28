@@ -5,6 +5,7 @@ prefabs! {
     const ELITE_BAT: Prefab = "elite bat";
     const GEM: Prefab = "gem";
     const SHOT: Prefab<(Shot, Velocity)> = "shot";
+    const CELL: Prefab<Shot> = "cell";
 }
 
 const EYE: Part = Part::new("eye");
@@ -48,6 +49,7 @@ fn prefabs(game: Game) -> Game {
     )
     .prefab(GEM, (Gem,))
     .prefab(SHOT, ())
+    .prefab(CELL, ())
 }
 
 fn populate(mut entities: Entities, mut actors: ResMut<Actors>) {
@@ -123,9 +125,37 @@ fn main() -> Result {
     assert_eq!(game.get::<Transform2d>(replaced)?, Transform2d::at(7, 8).scaled(2));
     assert_eq!(game.get::<Transform3d>(tweaked)?, Transform3d::at(2, 3, 4).scaled(2));
     assert_eq!(game.get::<Transform2d>(placed_last)?, Transform2d::at(5, 6));
+    ordered_spawn_edits()?;
     allocations()?;
+    flat_transform_writes()?;
     reuse_a_cancelled_birth()?;
     retry_after_tweak_panic()
+}
+
+fn ordered_spawn_edits() -> Result {
+    let mut game = prefabs(Game::new("ordered spawn edits").scene(|_: &mut Scene| {})).test()?;
+    let turn = Angle::degrees(90);
+    let moved = game.spawn(
+        GEM.at(1, 2)
+            .tweak(|pose: &mut Transform2d| pose.position.x = Num::from(9))
+            .scaled(3)
+            .tweak(|pose: &mut Transform2d| pose.position.y = Num::from(7))
+            .turned(turn),
+    )?;
+    assert_eq!(game.get::<Transform2d>(moved)?, Transform2d::at(9, 7).scaled(3).turned(turn));
+    let replaced = game.spawn(
+        GEM.at_point(vec3(1, 2, 3))
+            .with(Transform3d::at(7, 8, 9).scaled(2))
+            .turned(turn),
+    )?;
+    assert_eq!(game.get::<Transform3d>(replaced)?, Transform3d::at(7, 8, 9).scaled(2).turned_y(turn));
+    let cell = game.spawn(CELL.at(3, 4).with(Shot(5)).with(Transform2d::at(8, 9)))?;
+    assert_eq!(game.get::<Shot>(cell)?, Shot(5));
+    assert_eq!(game.get::<Transform2d>(cell)?, Transform2d::at(8, 9));
+    let shot = game.spawn(SHOT.at(1, 2).with((Shot(6), Velocity(vec2(5, 0)))))?;
+    assert_eq!(game.get::<Shot>(shot)?, Shot(6));
+    assert_eq!(game.get::<Velocity>(shot)?, Velocity(vec2(5, 0)));
+    Ok(())
 }
 
 // Count allocation inside spawn calls as a small wave grows to world capacity.
@@ -186,6 +216,30 @@ fn spawn_repeatedly(tick: Tick, existing: Query<Entity, WithDisabled>, mut entit
         );
         assert_eq!(ALLOCATIONS.replace(None), Some(0));
     }
+}
+
+fn flat_transform_writes() -> Result {
+    let write = |mut query: Query<&mut Transform2d>, _entities: Entities| {
+        ALLOCATIONS.set(Some(0));
+        for pose in &mut query {
+            pose.position.x += Num::ONE;
+        }
+        assert_eq!(ALLOCATIONS.replace(None), Some(0));
+    };
+    let mut game = prefabs(Game::new("flat transforms").max_entities(256).scene(move |scene: &mut Scene| {
+        scene.on_enter(|mut entities: Entities| {
+            for _ in 0..256 {
+                entities.spawn((Transform2d::ORIGIN,));
+            }
+        });
+        scene.rules(write);
+    })).test()?;
+    game.step_ticks(2)?;
+    let digest = game.digest();
+    game.rewind(1)?;
+    game.step()?;
+    assert_eq!(game.digest(), digest);
+    Ok(())
 }
 
 fn allocations() -> Result {

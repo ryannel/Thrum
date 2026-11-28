@@ -181,3 +181,42 @@ fn spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn ownership_and_visibility_follow_rank_changes_between_rules() -> Result {
+    let mut game = Game::new("sparse hierarchy ranks")
+        .max_entities(128)
+        .component::<A>()
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let first = game.spawn((A(1),))?;
+    game.run(|mut entities: Entities<'_>| {
+        for _ in 0..96 {
+            entities.spawn((A(2),));
+        }
+    })?;
+    let parent = game.spawn(())?;
+    let child = game.spawn((A(3),))?;
+    game.run(move |mut entities: Entities<'_>| {
+        entities
+            .attach(child)
+            .to(parent)
+            .keep_local(Transform2d::ORIGIN);
+        assert!(entities.disable(child));
+    })?;
+    game.run(
+        move |mut found: Query<'_, Entity, (With<A>, Disabled)>, mut entities: Entities<'_>| {
+            assert_eq!(found.under(parent).collect::<Vec<_>>(), [child]);
+            assert!(entities.despawn(first));
+        },
+    )?;
+    game.run(
+        move |enabled: Query<'_, Entity, With<A>>,
+              mut hidden: Query<'_, Entity, (With<A>, Disabled)>| {
+            assert_eq!(enabled.count(), 96);
+            assert!(!enabled.iter().any(|entity| entity == child));
+            assert_eq!(hidden.under(parent).collect::<Vec<_>>(), [child]);
+        },
+    )?;
+    Ok(())
+}

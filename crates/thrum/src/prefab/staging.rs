@@ -4,7 +4,7 @@ use thrum_core::sim::{EntityWriter, RegisteredWorldError};
 
 use crate::{Component, Data, Entity, Error, Result, data::Stored, rule::access::Column};
 
-use super::{Field, FieldTweak, Prepared, SpawnPatches};
+use super::{Field, FieldTweak, PlacementEdits, Prepared, SpawnPatches};
 
 pub(crate) trait StagedColumn: Send + Sync {
     fn append(&mut self, entity: Entity, value: &dyn Any);
@@ -157,7 +157,7 @@ pub(crate) struct SpawnPatch<'a> {
 }
 
 impl SpawnPatch<'_> {
-    pub(crate) fn baseline<T: Component>(&self) -> Result<T> {
+    fn current<T: Component>(&self) -> Option<T> {
         let column = Column::of::<T>();
         let staging = self.staging.lock().expect("prefab spawn staging");
         staging
@@ -165,13 +165,26 @@ impl SpawnPatch<'_> {
             .and_then(|value| value.downcast_ref::<T>())
             .copied()
             .or_else(|| self.template.and_then(Prepared::get))
-            .ok_or_else(|| {
-                super::missing_tweak(self.template.map_or("spawn", Prepared::name), column)
-            })
+    }
+
+    pub(crate) fn baseline<T: Component>(&self) -> Result<T> {
+        self.current().ok_or_else(|| {
+            super::missing_tweak(
+                self.template.map_or("spawn", Prepared::name),
+                Column::of::<T>(),
+            )
+        })
     }
 }
 
 impl SpawnPatches for SpawnPatch<'_> {
+    fn place(&mut self, placement: PlacementEdits) -> Result {
+        if let Some(pose) = placement.resolve(|| self.current(), || self.current()) {
+            pose.field(|field| self.set(field))?;
+        }
+        Ok(())
+    }
+
     fn set(&mut self, field: &dyn Field) -> Result {
         self.staging
             .lock()

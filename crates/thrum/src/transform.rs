@@ -483,7 +483,7 @@ fn residual(
 }
 
 pub(crate) fn preserve<T: Transform>(
-    parent: T,
+    parent: Option<T>,
     before: T,
     child: crate::Entity,
     attachment: Option<crate::Entity>,
@@ -492,7 +492,7 @@ pub(crate) fn preserve<T: Transform>(
         Some(parent) => format!("child {child:?}, parent {parent:?}"),
         None => format!("child {child:?} detaching to the world"),
     };
-    let scale = Num(parent.scale().0.abs());
+    let scale = Num(parent.unwrap_or(T::ORIGIN).scale().0.abs());
     if !(Num::ratio(1, 10_000)..=Num::from(10_000)).contains(&scale) {
         return Err(crate::Error::refused(
             "T0311",
@@ -504,9 +504,10 @@ pub(crate) fn preserve<T: Transform>(
             "Use keep_local or a parent with a supported world scale.",
         ));
     }
-    let local = parent.local(before);
-    let recomposed = parent.compose(local);
-    let (error, bound) = recomposed.residual(before, parent);
+    // A root's local value is already its world value, including signed zeros.
+    let local = parent.map_or(before, |parent| parent.local(before));
+    let recomposed = parent.map_or(local, |parent| parent.compose(local));
+    let (error, bound) = recomposed.residual(before, parent.unwrap_or(T::ORIGIN));
     if crate::data::Stored(local).is_finite()
         && crate::data::Stored(recomposed).is_finite()
         && error <= bound

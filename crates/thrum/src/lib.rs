@@ -147,7 +147,7 @@ pub mod __derive {
     pub use crate::data::{DataReader, DataWriter, InvalidData, schema_id};
     pub use crate::entity::{Changes, family::FamilyRows};
     pub use crate::game::FirstScene;
-    pub use crate::prefab::Declaration;
+    pub use crate::prefab::{Declaration, SpawnInput};
     pub use crate::rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly};
     pub use crate::rule::query::Rows;
     pub use crate::rule::{

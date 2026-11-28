@@ -227,4 +227,32 @@ impl WorldTxn<'_> {
         self.world
             .journal_rule_column(permit.component, preimages, self.undo, self.dirty, finite)
     }
+    /// Apply a column’s queued values after a scoped callback.
+    ///
+    /// # Errors
+    ///
+    /// The permit belongs to another runtime or callback.
+    ///
+    /// # Safety
+    ///
+    /// Each row must be a current, present handle of this callback, owned by this projection. No column loans may still be in use.
+    #[expect(
+        unsafe_code,
+        reason = "writes must belong to this callback's scoped projection"
+    )]
+    pub unsafe fn apply_rule_column<T: PartialEq + Send + Sync + 'static>(
+        &mut self,
+        permit: &WritePermit<T>,
+        writes: impl IntoIterator<Item = (Handle, T)>,
+        finite: impl Fn(&T) -> bool,
+    ) -> Result<(), RegisteredWorldError> {
+        if permit.nonce != self.nonce {
+            return Err(RegisteredWorldError::WrongRuntime);
+        }
+        if permit.system != self.system {
+            return Err(RegisteredWorldError::WrongSystem);
+        }
+        self.world
+            .apply_rule_column(permit.component, writes, self.undo, self.dirty, finite)
+    }
 }

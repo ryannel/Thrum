@@ -1388,6 +1388,47 @@ impl RegisteredWorld {
         self.column_mut_index::<T>(component).rule_addresses()
     }
 
+    pub(super) fn apply_rule_column<T: PartialEq + Send + Sync + 'static>(
+        &mut self,
+        component: usize,
+        values: impl IntoIterator<Item = (Handle, T)>,
+        undo: &mut WorldUndo,
+        dirty: &mut impl TentativeDirty,
+        finite: impl Fn(&T) -> bool,
+    ) -> Result<(), RegisteredWorldError> {
+        let schema = self.registry.entries[component].schema;
+        let capacity = self.slots.len();
+        let directory = self.directory.as_ref();
+        let ticks = &self.change_ticks;
+        let column = self.columns[component]
+            .as_any_mut()
+            .downcast_mut::<TypedStore<T>>()
+            .expect("registered rule column type");
+        let mut undo = undo.batch_writer(component);
+        let mut result = Ok(());
+        for (handle, value) in values {
+            let slot = handle.slot as usize;
+            let row = directory.map_or(slot, |directory| directory.row_of(slot));
+            let current = column.get(row).expect("loaned row is present");
+            if current == &value {
+                continue;
+            }
+            if !finite(&value) {
+                result = Err(RegisteredWorldError::NonFinite {
+                    schema,
+                    slot: handle.slot,
+                });
+                break;
+            }
+            let prior = column.insert(row, value).expect("loaned row is present");
+            if dirty.mark_first(component, handle.slot) {
+                let previous_tick = ticks[tick_index(component, slot, capacity)];
+                undo.push(handle.slot, prior, previous_tick);
+            }
+        }
+        result
+    }
+
     pub(super) fn journal_rule_column<T: PartialEq + Send + Sync + 'static>(
         &mut self,
         component: usize,

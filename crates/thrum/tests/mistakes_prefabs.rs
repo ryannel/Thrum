@@ -137,6 +137,47 @@ fn prefab_components_are_checked_against_rule_parameters_at_startup() {
 }
 
 #[test]
+fn tuple_part_overlap_names_the_owning_prefab() {
+    let output = rustc(
+        r#"
+        use thrum::prelude::*;
+        #[derive(Component)] struct Charge(u32);
+        prefabs! { const PACK: Prefab = "field pack"; }
+        #[derive(Params)]
+        struct Access<'a> {
+            writer: Query<'a, &'a mut Charge>,
+            reader: Query<'a, &'a Charge>,
+        }
+        fn conflicting(_: Access) {}
+        fn main() {
+            let game = Game::new("tuple part overlap")
+                .prefab(PACK, PrefabDef::new(()).part(Part::new("battery"), (Charge(1),)))
+                .scene(|scene: &mut Scene| scene.rules(conflicting));
+            println!("{}", game.test().err().expect("overlap must refuse at startup"));
+        }
+        "#,
+        true,
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_text(
+        &String::from_utf8_lossy(&output.stdout),
+        &[
+            "T0303",
+            "conflicting",
+            "writer",
+            "reader",
+            "Charge",
+            "prefab field pack",
+            "disjoint",
+        ],
+    );
+}
+
+#[test]
 fn startup_overlap_includes_disabled_ancestors() {
     let output = rustc(
         r#"
