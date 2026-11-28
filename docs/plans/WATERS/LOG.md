@@ -2154,3 +2154,7 @@
   The replay remains with the target evidence because its Metal
   startup can exceed the fast tier’s ten-second limit.
   [Metal regression and target receipts](../../../.orchestrate/evidence/WATERS/WP16/foam-residency/metal-checks.md).
+- The eight configured target checks pass. New 1440p Metal and Chrome
+  frames retain the shallow net, the wider lake highlights, the hull's
+  shadow and the near-lens glow.
+  [Target results and inspection](../../../.orchestrate/evidence/WATERS/WP16/foam-residency/index.md).
