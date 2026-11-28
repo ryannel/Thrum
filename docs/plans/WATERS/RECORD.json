@@ -2925,7 +2925,7 @@
         {
           "verdict": "fail",
           "commit": "206d20a91548cd74590b6fcb164a6192ebf24078",
-          "review": ".orchestrate/evidence/WATERS/WP16-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP16-review-3.md",
           "items": {
             "WP16.1": "pass",
             "WP16.2": "pass",
@@ -2963,6 +2963,42 @@
             "turns": 1
           },
           "at": "2026-11-28T15:21:17Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "14b3143ea4598522dae2f515bad5911ae2a79eff",
+          "review": ".orchestrate/evidence/WATERS/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass",
+            "WP16.4": "pass",
+            "WP16.14": "pass",
+            "WP16.5": "pass",
+            "WP16.6": "pass",
+            "WP16.7": "pass",
+            "WP16.8": "pass",
+            "WP16.9": "pass",
+            "WP16.10": "pass",
+            "WP16.11": "pass",
+            "WP16.12": "pass"
+          },
+          "summary": "All twelve WP16 items pass. With shafts enabled, Metal now accepts the cooked foam pattern when it becomes resident, including after device replacement. The submitted Metal and Chrome views retain the moving shallow net, broader light on deeper receivers, distinct underwater beams and a readable descent.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 232365,
+            "cached": 11275264,
+            "output": 30028,
+            "turns": 1
+          },
+          "at": "2026-11-28T17:11:40Z"
         }
       ],
       "authorised": {
@@ -2995,6 +3031,13 @@
           "output": 65751,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "14b3143ea4598522dae2f515bad5911ae2a79eff",
+        "review": ".orchestrate/evidence/WATERS/WP16-review.md",
+        "checked": "a9f44048891b2671061f8a7018101618eb4ffc36",
+        "at": "2026-11-28T17:11:40Z"
       }
     },
     "WP17": {

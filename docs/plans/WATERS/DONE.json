@@ -1844,7 +1844,7 @@
     {
       "id": "WP16",
       "name": "Under water the Sun casts a moving net of light on the bed and plays on the hull, shafts of light stand in the water, and the picture stays readable as the camera goes down",
-      "status": "ready_for_review",
+      "status": "done",
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 1,
       "diagnoses": 0,
@@ -1984,12 +1984,6 @@
           "evidence": ".orchestrate/evidence/WATERS/WP16/under-light-cost-20caaa16a6ca.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP16-review.md"
-        }
-      ],
-      "findings": [
-        {
-          "name": "A resident cooked foam pattern invalidates the water bind group with shafts enabled",
-          "repeat": false
         }
       ]
     },
