@@ -408,9 +408,10 @@ Proposed: the planner chose the name, after the weather map.
 
 ### Shown tick
 
-The tick whose weather the weather volume shows: the committed tick less the volume's key interval, half a
-second of play, and never before the last reset. Each part of the volume holds the weather at two **key
-ticks** and blends them by where the shown tick lies between them. Defined in
+The tick whose weather the weather volume shows. Subtract the presentation delay from the committed
+tick and clamp at the last reset. The first cloud profile has a 30-tick presentation delay and a
+regular spacing of 15 ticks between snapshots. The whole volume blends the two published **key ticks**
+according to where the shown tick falls between them. Defined in
 [CLOUDS' design](CLOUDS/DESIGN.md#the-weather-volume).
 
 - **Source** — animation's keyframes, and the render delay a networked game interpolates snapshots behind.

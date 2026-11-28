@@ -1479,3 +1479,15 @@ crossed the pre-puff comparison again. That arm measured 0.0792 ms with a fixed 
 texels per submitted fill, versus 0.0443 ms before puffs and 0.1893 ms in the first puff record.
 The cost record calls for an isolated ground pass with matching slice values.
 [Target evidence](../../../.orchestrate/evidence/CLOUDS/WP24/README.md)
+
+- 2026-11-28 Planner revised WP17 and WP12 after the [CLOUDS design review](../../../.orchestrate/evidence/CLOUDS/design-review.md).
+  1. WP17 owns capture-off submission records and a warmed, tick-driven replay for both cloud-life scenarios. WP17.4 follows each generation through its whole life. WP17.8 checks ordinary motion and requires a resolved realtime take when a gap also occurs with capture off.
+  2. WP17.7 pairs the 2 m and 40 m away views with each 67% Apple cost arm at the same resolved extents, reconstruction and cloud settings. The gaps and outlines must survive at gameplay resolution for adoption.
+  3. The volume contract, glossary and WP12.8 distinguish the 30-tick presentation delay from 15-tick key spacing. The public age bound on regular ticks is 45. After a hitch the contributing states give their actual ages.
+  4. WP17.5 refreshes the fixture and investigations after the horizon decision. Its check compares the active far form and per-arm resource names and bytes with fresh measurements and exercises the pre-volume controls.
+  WP12.9 also carries the horizon disposition into the maturity ledger so a deferred visual cue is visible at closeout.
+
+- 2026-11-28 The [WP17 handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) used checkpoint
+  `6baf8e2de183`, which carries the first-frame validator and cost record. The smaller 8× and 60×
+  retakes still skipped 26 and 24 committed ticks respectively. The site strips located candidate
+  lives, but the left candidate disappeared against a bank before its death could be judged.

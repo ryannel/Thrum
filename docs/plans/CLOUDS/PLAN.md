@@ -31,7 +31,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: WP25 measures the release V1 game in its 1920×1080 window, on the Apple recipe with TAAU under the fair preset, in one more sitting alone.
 - Assumption: the module closes only after `APPLE-PRESENTATION`'s governor and MetalFX work packages.
 - Assumption: the finished sky closes at WP12 with weak noon relief on broad lobes of library shapes as a listed weakness ([risk 14](DESIGN.md#risks)); [the noon-relief follow-up](DESIGN.md#the-noon-relief-follow-up) is no work package and waits for the lead.
-- Assumption: WP14 to WP12 pass without a shaft of sunlight followed inside mist below broken cloud ([risk 15](DESIGN.md#risks)); WP22, last, takes it up.
+- Assumption: WP14 to WP12 pass without a shaft of sunlight followed inside mist below broken cloud ([risk 15](DESIGN.md#risks)); WP22 takes it up.
 - Assumption: a scene that declares Ground pays its full-refresh trace at every fog amount, zero included. With no mist it is held to the look of the same scene without Ground.
 - Assumption: from inside upper cloud only the far-mist toggle is inspected, not how the cloud looks from within.
 
@@ -106,24 +106,19 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP23 The weather's own clouds take a new form, a cluster of rounded heaps, in what a game reads and in stills drawn from it on the CPU
 
-Preserve the broken-deck opening and fit each puff inside its cell. Move WP23.1's witnesses with
-the fit, then repeat WP23.2's stills. Inspect near clouds from below and look for repeated towers.
-[Form and erosion](DESIGN.md#one-weather-field-in-the-air-frame) · [When to end `BLOCKED`](DESIGN.md#risks).
+[Review](../../../.orchestrate/evidence/CLOUDS/WP23-review.md)
 
 ## WP24 The engine draws, shades and answers for the new cloud form on the Mac and in Chrome, and the old form is gone
 
-Judge no look here.
+[Review](../../../.orchestrate/evidence/CLOUDS/WP24-review.md)
 
 ## WP17 Near and middle-distance fair clouds hold their form in play, and the far horizon is evaluated at gameplay cost
 
-Resume from the unmerged `build/clouds` checkpoint `6baf8e2de183`. It carries the WP17.5
-validator and record. Start with the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md)
+Resume from `build/clouds` at `6baf8e2de183` with the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md)
 and [isolated controls](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
-Use the [shared keys](DESIGN.md#the-weather-volume) for the face transition and the
-[far horizon trial](DESIGN.md#far-horizon-trial) for the away view. The smaller 8× and 60× retakes still had gaps of 26 and 24 committed ticks,
-respectively. Their site strips locate candidate lives, but the left candidate ends against a bank.
-WP17.4 judges complete lives and WP17.8 judges motion across submissions. Keep the first-frame
-validator and negative controls and refresh its measurements for the retained renderer.
+Use [shared keys](DESIGN.md#the-weather-volume) for the face transition. Follow the
+[life and motion proof](DESIGN.md#how-the-module-is-proved) for WP17.4 and WP17.8.
+Decide the [far horizon trial](DESIGN.md#far-horizon-trial) before refreshing WP17.5's cost fixture and investigations.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 

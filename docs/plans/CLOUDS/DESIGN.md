@@ -88,8 +88,8 @@ Revised once more that day after the review of those fixes (five findings, the l
 ticks that arrive together. The drawn sky is held to
 [the states its products hold](#the-weather-volume), which through a preset change are not the committed
 state, and the design says what a game may rely on. The map's heaped part is taken from
-[the procedural column](#the-weather-map), so a placed shape is drawn once. The key interval is no governor
-knob. No interface with another module changed.
+[the procedural column](#the-weather-map), so a placed shape is drawn once. The governor leaves the volume schedule fixed.
+No interface with another module changed.
 Revised once more that day after [WP23's handoff](../../../.orchestrate/evidence/CLOUDS/WP23-handoff.md): the
 puff form's first stills from the model kept shelves, lenses and a cap. Drawn again on the builder's own
 model, one rule at a time, they come from the size of the puffs and from nothing else in the form
@@ -686,7 +686,7 @@ The query answers at a point. Each GPU product samples the field on its own grid
 retains. Even in still weather a clear map texel can sit beside a cloudy one, or four clear map texels
 can surround a heap sampled by the volume. [What a game may rely on](#the-weather-volume) gives the
 bounds for the drawn column. Past the weather volume a heap also loses its vertical detail, and inside
-the volume the two keys show it one key interval late. The [coarse density](#one-density-in-m¹) takes the
+the volume the two keys show it at the delayed shown tick. The [coarse density](#one-density-in-m¹) takes the
 detail noise at its mean, and the Sun path's [far value](#the-suns-path-one-optical-depth-product) is
 a mean transmittance.
 
@@ -965,12 +965,14 @@ in the air frame, so wind costs nothing.
   only after the whole key is complete and the previous blend has reached `B`. The shared endpoint
   makes the handover continuous. Filling a neighbour early or abandoning a recording changes nothing
   a reader sees. The public point query continues to answer at the committed state.
-- **One shown tick.** Keep the existing presentation delay `K` (30 committed ticks in the first profile)
-  and shown tick `S = max(C − K, R)`, where `C` is the committed tick and `R` the last reset.
-  Spread each fill over half the delay. For example, on regular ticks after a reset at 0, freeze tick 15,
-  finish filling it by 30, then show 0 through 15 while filling tick 30. At 45 rotate to 15 and 30.
-  The weight toward `B` is `(S − A)/(B − A)` clamped to [0,1], or zero for identical keys.
-  Writes can still be staggered. Their order has no part in the interpolation.
+- **One shown tick.** The presentation delay `K` is 30 committed ticks in the first profile. At committed
+  tick `C`, after the last reset at `R`, the shown tick is `S = max(C − K, R)`. Regular key spacing
+  is `H = K/2`, or 15 committed ticks between snapshots. Spread each fill over those 15 ticks.
+  After a reset at 0, freeze tick 15, finish filling it by 30, then show 0 through 15 while filling
+  tick 30. At 45 rotate to 15 and 30. The weight toward `B` is `(S − A)/(B − A)` clamped to [0,1],
+  or zero for identical keys. At `C = 52` the shown tick is 22, the weight toward 30 is 7/15, and
+  the two retained states are 37 and 22 committed ticks old. At 60× those ages are 37 and 22
+  weather seconds.
 - **A reader filters the profile, makes a density from each key, and blends the two densities.** In that
   order. At its sample it takes each key's heaped profile through the volume's filter in space. From each
   it makes that key's density by [the one function](#one-density-in-m¹), with the threshold of the noise
@@ -1064,8 +1066,9 @@ in the air frame, so wind costs nothing.
   part and the placed column add exactly. The WP24.6 probes allow for finite sampling where they
   compare to the model. A map filter gives no bound on a heap supplied by the volume.
 - **Through a preset change.** In still weather the keys agree in time and each spatial filter still
-  applies. After a ramp ends, every map texel samples the new weather within the map's age bound. Both
-  keys of every volume part do so within two key intervals, a second of play on the first profile.
+  applies. After a ramp ends, every map texel samples the new weather within the map's age bound. On
+  regular ticks both published keys sample the settled weather within `K + H` committed ticks (45 in
+  the first profile, or 0.75 seconds of play).
   Under the game's 5 s response at 60×, a change from fair to clear takes coverage through 0.50, 0.30,
   0.10 and 0 on four ticks. On the third the query is clear over a mature puff and so is the map,
   while both published keys can still hold the puff. The view and the Sun path draw it and its shade.
@@ -1075,10 +1078,13 @@ in the air frame, so wind costs nothing.
   which is at most the deck's column and the puff's together
   ([part XXII](#check-that-it-can-work)).
 - **What a game may rely on.** Its query is exact for the state it gives, with no lag, and a server needs
-  nothing else. At tick `C` each product samples committed states no older than two key intervals or the
-  map's age bound, whichever is longer. After a hitch the span also includes the last state the effect
-  received before it for one more key interval. Once the weather has held steady for that span, all contributing
-  products sample that weather on their respective grids.
+  nothing else. A volume key at tick `X` has age `C − X`. On regular submissions the older key
+  trails the shown tick by at most one key spacing, so its age is at most the presentation delay plus
+  that spacing. After missed ticks the actual bracket can be wider. Use the ages of the reported
+  keys through recovery. A pre-hitch key ceases to contribute when the shown tick reaches its
+  post-hitch endpoint. For a clear-air test spanning time, include the weather times of both volume
+  keys and every contributing map row back to its own refresh, within [the map's bound](#the-weather-map).
+  Once weather has held steady across that span, those grids all sample the settled weather.
 - **When a column is drawn clear.** If every contributing sample is clear at the state used, the drawn
   column is clear. This includes the map texels at their respective row states, the volume voxels and
   apron at both key states, both active levels in a band, and a placed shape's contributing samples.
@@ -1099,8 +1105,8 @@ in the air frame, so wind costs nothing.
   the committed state.
 - **It belongs to the weather, not to the sky.** The Sun's path integrates it. A scene with Shade and no
   visible sky holds it, and its ground field is the same bytes as with the sky drawn.
-- **Its size.** Its reach, its voxels and its key interval are profile constants, and none is a
-  [knob](#recipes-limits-and-knobs). The first profile starts
+- **Its size.** Its reach, voxel sizes, presentation delay and regular key spacing are profile constants, outside the
+  [governor controls](#recipes-limits-and-knobs). The first profile starts
   from 50 m voxels to about 12 km and 100 m voxels to about 25 km, over the heaped type's depth: about
   72 MiB for two published keys at one byte per voxel per key, before aprons. WP17 adds one staging key. The first profile keeps its
   aprons to 13% of the voxels, which a footprint 32 columns square or a slab 16 wide meets. A byte holds
@@ -1166,8 +1172,13 @@ in that record. [Puff first-frame costs](../../../.orchestrate/evidence/CLOUDS/W
 existing fixed Metal and Chrome views and the shipped-preset range crops. Record a matched capture-off
 comparison on the release Apple recipe, in WP25's ordinary 1920×1080 window on the 120 Hz Mac.
 Use 67% render scale on both axes and hold fair preset, wind, camera, upscaler and quality knobs
-fixed. Record actual extent, load, whole-frame and affected pass times, work and bytes. Use this
-comparison to screen the candidate for the 8.33 ms frame budget. WP25 owns the quiet presented-cadence verdict. WP17.5 is the separate 1440p first-frame record.
+fixed. Record actual extent, load, whole-frame and affected pass times, work and bytes. For each
+arm also capture the fair noon away horizon from 2 m and 40 m through the warmed gameplay
+reconstruction. Match the timed arm's resolved Apple recipe, output, internal render and cloud-layer
+extents, TAAU and cloud settings. Save those values with the images and timing so the reviewer can
+pair them. At native output size inspect the gaps between distant banks, their heights and outlines.
+These images establish whether the cue survives gameplay sampling. The capture-off comparison
+screens the candidate for the 8.33 ms frame budget. WP25 owns the quiet presented-cadence verdict. WP17.5 is the separate 1440p first-frame record.
 
 Keep the trial only if the shared-field probes hold, distant banks have varied heights and outlines
 without repeated square faces or stacked bands in ordinary views, and the measured cost supports
@@ -1796,9 +1807,8 @@ and costs nothing; changing the set rebuilds the effect and starts a new epoch.
   refresh fraction, the layer's scale, step length and sample cap, local light samples, the Sun's path cadence
   per level, weather map cadence, overlay cadence, placed range, the ground band's cadence and the medium coefficients' cadence. The handover
   distance is a profile value and not a knob, because it decides which integrator draws a thing. The
-  weather volume's key interval is a profile value and not a knob either, because it sets
-  [the shown tick](#the-weather-volume): the governor never moves it, and the keys a volume holds mean the
-  same whatever the knobs say. The weather map's cadence knob, like the Sun path's, is a percentage, from
+  weather volume's [presentation delay and key spacing](#the-weather-volume) are fixed by its profile.
+  The governor preserves both. The weather map's cadence knob, like the Sun path's, is a percentage, from
   50 to 200, of the product's age bound in the profile: it scales the map's bound in weather seconds and
   nothing of the volume. A changed cadence rewrites nothing: each part keeps the tick it was written at and
   falls due by the new bound from the next tick. Extent knobs select a sub-rectangle of a
@@ -1827,6 +1837,25 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
   form, because WP20's series ran before the weather volume existed. WP12.6 records the finished sky's presented cadence and investigates
   each refresh it misses, and decides nothing. A `realtime` inspection judges where each frame puts the
   clouds, by that frame's display time. A refresh its capture skipped fails no inspected item.
+- **Cloud life and motion (WP17.4 and WP17.8).** WP17 supplies two modes in the Mac T2 game
+  capture for `clouds-life` (8×) and `clouds-life-fast` (60×). Identify each subject by seed,
+  lattice site and generation, camera, controls and the committed-tick and weather-time window.
+  Keep the invocation and the projection that locates it in the image with the sequence.
+  - In realtime, accept the same scenario with the image tap off. Keep ordinary pacing and settings.
+    In both runs record submissions with ticks, weather times and skipped opportunities, with image
+    omissions in the capture run. Match the transition by subject and time, since submission IDs
+    belong to one run. A capture-specific gap requires the capture-off run to submit through the
+    missing transition at comparable load.
+  - For fixed replay, drive the running game on its explicit clock, as the V1 motion capture does
+    with `Offscreen::step_at` at the world's next tick boundary. Start from the same scenario state,
+    apply controls on the same ticks and submit the lead-in until cloud and reconstruction history
+    are warm. Keep that history through the requested end tick. Drain each submission before advancing
+    simulated time. Record every tick in the selected window with its T2 image, submission ID and
+    weather time. The requested tick window determines completion, including transitions beyond the
+    general fixed loop's 480 opportunities. Limit image storage to the selected window.
+  - WP17.4 may use this sequence to complete a visible life. WP17.8 uses it for a transition
+    missed only with capture on. If ordinary submissions also skip it or the cause is unresolved,
+    WP17.8 needs a realtime take that resolves the transition.
 - **References are diagnostics.** `thrum-cloud-model`'s f64 marches, the retained Python references and the
   proof scripts stay in the repository. A builder whose picture looks wrong compares against them to find the
   cause. No item holds a GPU product or the Sun term to one within a bound, no work package measures a bound first
@@ -2063,8 +2092,8 @@ runs, the same launch settings, the same witness and the same rule, by the `hold
 proved. It is `"alone": true` and its check holds `gpu.alone`, as WP20's does. A cloud run that does not hold
 ends the sitting `BLOCKED` with the series, as in WP20, and the repair is planned beside other builders. The
 volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
-and draws the same. A longer key interval is smaller at the price of a longer lag, and brings WP17.4's
-lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
+and draws the same. Increasing the presentation delay and its half-delay key spacing reduces regular fill
+work and increases lag. That change brings WP17.4's lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
 stills and sequences back for inspection.
 
 The series is under the fair preset. The broken and overcast skies cost more
@@ -2615,6 +2644,13 @@ scene's record is three clouds-visible runs, one at each of 1×, 8× and 60×, a
 of the weather volume in one frame as a time above zero. A record with a speed missing or repeated, or
 with no largest fill, is turned away too (WP24.5).
 
+WP17.5 takes the first-frame record after WP17.7 selects the horizon, with the shared keys and their
+staging allocation. Identify the measured renderer revision and base its tripwire investigations on
+those measurements. In both the saved fixture and the fresh result report `far_form` from the active
+renderer (`baseline` or `vertical-profile`). For the absent arm and the five existing sky arms,
+`check` repeats the saved settings. Match arms by selection, refresh stride and local light sample count. Each pair must have identical resource names and byte counts. GPU times are measured
+on each run and can vary. Keep WP3.9 beside the new record as the pre-volume negative control.
+
 ## Risks
 
 1. **The trace costs too much.** Early sign: WP3's record. The wrong fix is dropping the local light samples or
@@ -3092,7 +3128,8 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP25's command writes
   its series to a new folder beside WP20's; link it from WP25's evidence.
 - **Maturity.** The ledger's `E1.clouds` row is kept current from WP2, with implementation, correctness, visuals
-  and device apart.
+  and device apart. At WP12.9 record WP17.7's horizon disposition. If deferred, name the cue that
+  remains and link the WP26 follow-up.
 - **The bar.** [How the module is proved](#how-the-module-is-proved) governs every work package not yet Done.
   A builder tunes the look against the inspection list, with a fresh opinion, and records what it changed. A
   reference is there to find a cause, never to pass or fail. Three failed looks on one cue go to the log and
