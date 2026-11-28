@@ -1,7 +1,7 @@
 use thrum_core::profile::Number;
 
 use crate::{
-    QueryError, Shape, Vector3,
+    QueryError, Shape, SweepGap, Vector3,
     hull::{Hull, box_axes, closest_on_segment},
     pair::pair,
     predicates::{conditioned, cross, cylinder_gap, determinant, dot_sum, squared_gap},
@@ -21,7 +21,9 @@ pub struct RayHit {
     pub depth: Number,
 }
 
-/// Cast the finite ray from `start` to `start + motion` against a shape.
+/// Cast from `start` to `start + motion` against a shape. A forward entry
+/// within the contact tolerance along the ray beyond its end is reported at
+/// fraction one, with the entry normal.
 ///
 /// # Errors
 /// Returns the input fault for an invalid shape, start or motion.
@@ -36,32 +38,29 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
         radius: Number::ZERO,
     };
     point.validate_motion_end(motion)?;
-    if let Shape::Triangle { corners } = shape {
-        return Ok(triangle(start, motion, corners));
-    }
-
-    let hull = Hull::new(shape, start);
-    let contact = pair(point, shape);
-    if contact.gap == Number::ZERO {
-        return Ok(Some(RayHit {
-            fraction: Number::ZERO,
-            point: start,
-            normal: contact.normal,
-            depth: contact.depth,
-        }));
+    if !matches!(shape, Shape::Triangle { .. }) {
+        let contact = pair(point, shape);
+        if contact.gap == Number::ZERO {
+            return Ok(Some(RayHit {
+                fraction: Number::ZERO,
+                point: start,
+                normal: contact.normal,
+                depth: contact.depth,
+            }));
+        }
     }
     let Some(direction) = motion.unit() else {
         return Ok(None);
     };
-    let radius = shape.radius();
-    let contact = match hull {
-        Hull::Point(center) => {
-            finite_sphere(center, radius, motion, motion.length(), [motion, center])
-        }
-        Hull::Segment(ends) => capsule(ends, radius, motion, direction),
-        Hull::Box { center, half_edges } => cuboid(center, half_edges, motion, direction),
-        Hull::Triangle(_) => unreachable!("triangles use the plane predicate"),
-    };
+    let end = Hull::at_ray_end(shape, start, motion);
+    let contact =
+        finite_hit(shape, Hull::new(shape, start), end, motion, direction).or_else(|| {
+            // Cast the allowance in the endpoint frame, without extending the
+            // input motion or rounding the endpoint into a new world position.
+            let allowance = direction * SweepGap::Tolerance.units();
+            finite_hit(shape, end, end.translated(-allowance), allowance, direction)
+                .map(|(_, normal)| (Number::ONE, normal))
+        });
     Ok(contact.map(|(fraction, normal)| RayHit {
         fraction,
         point: start + motion * fraction,
@@ -70,23 +69,59 @@ pub fn ray(start: Vector3, motion: Vector3, shape: Shape) -> Result<Option<RayHi
     }))
 }
 
+fn finite_hit(
+    shape: Shape,
+    start: Hull,
+    end: Hull,
+    motion: Vector3,
+    direction: Vector3,
+) -> Option<(Number, Vector3)> {
+    let radius = shape.radius();
+    match (start, end, shape) {
+        (Hull::Point(center), Hull::Point(end_center), _) => {
+            finite_sphere(center, end_center, radius, motion, motion.length())
+        }
+        (Hull::Segment(ends), Hull::Segment(end_offsets), Shape::Capsule { ends: [a, b], .. }) => {
+            capsule(ends, end_offsets, b - a, radius, motion, direction)
+        }
+        (
+            Hull::Box { center, half_edges },
+            Hull::Box {
+                center: end_center, ..
+            },
+            _,
+        ) => cuboid(center, end_center, half_edges, motion, direction),
+        (
+            Hull::Triangle(offsets),
+            Hull::Triangle([end_a, _, _]),
+            Shape::Triangle { corners: [a, b, c] },
+        ) => triangle(
+            offsets.map(|vertex| vertex.point),
+            end_a.point,
+            [b - a, c - a],
+            motion,
+        ),
+        _ => unreachable!("both ray frames contain the same shape"),
+    }
+}
+
 fn finite_sphere(
     center: Vector3,
+    end_center: Vector3,
     radius: Number,
     direction: Vector3,
     length: Number,
-    [end, end_center]: [Vector3; 2],
 ) -> Option<(Number, Vector3)> {
     // Ahead of the closest approach the endpoint must already be inside the
     // sphere. Compare in the endpoint's local frame before rounding a time.
-    let toward = dot_sum(conditioned(direction), [end_center, -end]);
+    let toward = dot_sum(conditioned(direction), [end_center]);
     if toward >= Number::ZERO {
-        let side = squared_gap(end, end_center, radius);
+        let side = squared_gap(Vector3::ZERO, end_center, radius);
         if side > Number::ZERO {
             return None;
         }
         if side == Number::ZERO {
-            let normal = (end - end_center).unit().or_else(|| (-direction).unit())?;
+            let normal = (-end_center).unit().or_else(|| (-direction).unit())?;
             return Some((Number::ONE, normal));
         }
     }
@@ -117,18 +152,20 @@ fn sphere(center: Vector3, radius: Number, motion: Vector3) -> Option<(Number, V
 
 fn capsule(
     ends: [Vector3; 2],
+    end_offsets: [Vector3; 2],
+    edge: Vector3,
     radius: Number,
     motion: Vector3,
     direction: Vector3,
 ) -> Option<(Number, Vector3)> {
     let [a, b] = ends;
-    let edge = b - a;
+    let [end_a, end_b] = end_offsets;
     let Some(axis) = edge.unit() else {
-        return finite_sphere(a, radius, motion, motion.length(), [motion, a]);
+        return finite_sphere(a, end_a, radius, motion, motion.length());
     };
-    let mut hit = [a, b]
+    let mut hit = [(a, end_a), (b, end_b)]
         .into_iter()
-        .filter_map(|end| finite_sphere(end, radius, motion, motion.length(), [motion, end]))
+        .filter_map(|(center, end)| finite_sphere(center, end, radius, motion, motion.length()))
         .min_by(|first, second| first.0.partial_cmp(&second.0).expect("finite times"));
     let line = conditioned(motion);
     let edge_direction = conditioned(edge);
@@ -137,10 +174,9 @@ fn capsule(
         let edge_length = edge_direction.length();
         let center = cross(a, edge_direction) / edge_length;
         let speed = transverse.length() / (line.length() * edge_length);
-        let endpoint = a - motion;
-        let toward = dot_sum(transverse, [cross(endpoint, edge_direction)]);
+        let toward = dot_sum(transverse, [cross(end_a, edge_direction)]);
         let fraction = if toward >= Number::ZERO {
-            let gap = cylinder_gap(endpoint, edge_direction, radius);
+            let gap = cylinder_gap(end_a, edge_direction, radius);
             if gap > Number::ZERO {
                 return hit;
             }
@@ -169,6 +205,7 @@ fn capsule(
 
 fn cuboid(
     center: Vector3,
+    end_center: Vector3,
     half_edges: [Vector3; 3],
     motion: Vector3,
     direction: Vector3,
@@ -192,13 +229,17 @@ fn cuboid(
         } else {
             (to_far, to_near, axis.edge, axis.direction)
         };
-        let remaining = dot_sum(along, [center, entry_edge, -motion]);
+        let remaining = dot_sum(along, [end_center, entry_edge]);
         if (remaining > Number::ZERO && speed > Number::ZERO)
             || (remaining < Number::ZERO && speed < Number::ZERO)
         {
             return None;
         }
-        let near = (entry / speed).min(Number::ONE);
+        let near = if remaining == Number::ZERO {
+            Number::ONE
+        } else {
+            (entry / speed).min(Number::ONE)
+        };
         let far = exit / speed;
         if near > lower {
             lower = near;
@@ -212,19 +253,23 @@ fn cuboid(
     positive_hit(lower, normal)
 }
 
-fn triangle(start: Vector3, motion: Vector3, [a, b, c]: [Vector3; 3]) -> Option<RayHit> {
-    let first = conditioned(b - a);
-    let second = conditioned(c - a);
-    let [a, b, c] = [a - start, b - start, c - start];
+fn triangle(
+    [a, b, c]: [Vector3; 3],
+    end_a: Vector3,
+    edges: [Vector3; 2],
+    motion: Vector3,
+) -> Option<(Number, Vector3)> {
+    let [first, second] = edges.map(conditioned);
     let speed = determinant(first, second, motion);
     if speed == Number::ZERO {
         return None;
     }
     let toward_plane = determinant(first, second, a);
+    let remaining = determinant(first, second, end_a);
     let reaches_plane = if speed > Number::ZERO {
-        toward_plane >= Number::ZERO && toward_plane <= speed
+        toward_plane >= Number::ZERO && remaining <= Number::ZERO
     } else {
-        toward_plane <= Number::ZERO && toward_plane >= speed
+        toward_plane <= Number::ZERO && remaining >= Number::ZERO
     };
     if !reaches_plane {
         return None;
@@ -238,14 +283,13 @@ fn triangle(start: Vector3, motion: Vector3, [a, b, c]: [Vector3; 3]) -> Option<
             return None;
         }
     }
-    let fraction = toward_plane / speed;
+    let fraction = if remaining == Number::ZERO {
+        Number::ONE
+    } else {
+        (toward_plane / speed).min(Number::ONE)
+    };
     let normal = cross(first, second).unit()?;
-    Some(RayHit {
-        fraction,
-        point: start + motion * fraction,
-        normal: if forward { -normal } else { normal },
-        depth: Number::ZERO,
-    })
+    Some((fraction, if forward { -normal } else { normal }))
 }
 
 fn positive_hit(time: Number, normal: Vector3) -> Option<(Number, Vector3)> {

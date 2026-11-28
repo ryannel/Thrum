@@ -28,6 +28,16 @@ fn hand_worked_inputs() {
                         },
                     );
                 }
+                if case.id.ends_with("-unit-depth") {
+                    emit(
+                        &mut rows,
+                        frame,
+                        &case.id,
+                        &format!("depth-{order}"),
+                        "depth",
+                        |row| pair(row, first, second),
+                    );
+                }
             }
         }
         for case in ray_cases() {

@@ -14,19 +14,40 @@ pub(crate) enum Hull {
         center: Vector3,
         half_edges: [Vector3; 3],
     },
-    Triangle([Vector3; 3]),
+    Triangle([Vertex; 3]),
 }
 
 impl Hull {
     pub(crate) fn new(shape: Shape, origin: Vector3) -> Self {
+        if let Shape::Triangle { corners } = shape {
+            return Self::Triangle(corners.map(|corner| Vertex::relative(corner, origin)));
+        }
+        Self::in_frame(shape, |point| point - origin)
+    }
+
+    /// Rebase at the exact sum of the ray's start and motion. A rounded
+    /// endpoint can erase part of the short distance to the first surface.
+    pub(crate) fn at_ray_end(shape: Shape, start: Vector3, motion: Vector3) -> Self {
+        Self::in_frame(shape, |point| {
+            Vector3::new(
+                sum([point.x, -start.x, -motion.x]),
+                sum([point.y, -start.y, -motion.y]),
+                sum([point.z, -start.z, -motion.z]),
+            )
+        })
+    }
+
+    fn in_frame(shape: Shape, local: impl Fn(Vector3) -> Vector3) -> Self {
         match shape {
-            Shape::Sphere { center, .. } => Self::Point(center - origin),
-            Shape::Capsule { ends, .. } => Self::Segment(ends.map(|end| end - origin)),
+            Shape::Sphere { center, .. } => Self::Point(local(center)),
+            Shape::Capsule { ends, .. } => Self::Segment(ends.map(local)),
             Shape::Cuboid { center, half_edges } => Self::Box {
-                center: center - origin,
+                center: local(center),
                 half_edges,
             },
-            Shape::Triangle { corners } => Self::Triangle(corners.map(|corner| corner - origin)),
+            Shape::Triangle { corners } => {
+                Self::Triangle(corners.map(|point| Vertex::new(local(point))))
+            }
         }
     }
 
@@ -38,7 +59,13 @@ impl Hull {
                 center: center + displacement,
                 half_edges,
             },
-            Self::Triangle(corners) => Self::Triangle(corners.map(|corner| corner + displacement)),
+            Self::Triangle(corners) => Self::Triangle(corners.map(|corner| {
+                let moved = Vertex::relative(corner.point, -displacement);
+                Vertex {
+                    point: moved.point,
+                    residual: moved.residual + corner.residual,
+                }
+            })),
         }
     }
 
@@ -60,7 +87,7 @@ impl Hull {
                 8
             }
             Self::Triangle(corners) => {
-                points[..3].copy_from_slice(&corners.map(Vertex::new));
+                points[..3].copy_from_slice(&corners);
                 3
             }
         };
@@ -95,7 +122,7 @@ impl Hull {
             // The four edges of each orientation use the supplied half-edge.
             // Subtracting rounded vertices can make parallel edges diverge.
             Self::Box { half_edges, .. } => half_edges[index / 4] * n(2),
-            _ => vertices[end].point - vertices[start].point,
+            _ => vertices[end].difference(vertices[start]),
         };
         (vertices[start], direction)
     }
@@ -105,7 +132,7 @@ impl Hull {
             Self::Point(_) => [Vector3::ZERO; 3],
             Self::Segment([a, b]) => [b - a, Vector3::ZERO, Vector3::ZERO],
             Self::Box { half_edges, .. } => half_edges,
-            Self::Triangle([a, b, c]) => [b - a, c - b, a - c],
+            Self::Triangle([a, b, c]) => [b.difference(a), c.difference(b), a.difference(c)],
         }
     }
 
@@ -113,7 +140,7 @@ impl Hull {
         match self {
             // The two incident edges span the triangle. Subtracting its third
             // edge independently could give it an artificial third dimension.
-            Self::Triangle([a, b, c]) => [b - a, c - a, Vector3::ZERO],
+            Self::Triangle([a, b, c]) => [b.difference(a), c.difference(a), Vector3::ZERO],
             _ => self.edge_directions(),
         }
     }
@@ -121,7 +148,8 @@ impl Hull {
     fn reference(self) -> Vector3 {
         match self {
             Self::Point(point) | Self::Box { center: point, .. } => point,
-            Self::Segment([first, _]) | Self::Triangle([first, _, _]) => first,
+            Self::Segment([first, _]) => first,
+            Self::Triangle([first, _, _]) => first.point,
         }
     }
 
@@ -144,9 +172,7 @@ impl Hull {
                 (a.min(b), a.max(b))
             }
             Self::Triangle([a, b, c]) => {
-                let a = a.dot(axis);
-                let b = b.dot(axis);
-                let c = c.dot(axis);
+                let [a, b, c] = [a, b, c].map(|corner| corner.point.dot(axis));
                 (a.min(b).min(c), a.max(b).max(c))
             }
         }
@@ -158,7 +184,25 @@ impl Hull {
         terms[0] = match self {
             Self::Point(point) => point,
             Self::Segment(ends) => extreme_point(ends, axis),
-            Self::Triangle(corners) => extreme_point(corners, axis),
+            Self::Triangle(corners) => {
+                let mut extreme = corners[0];
+                for corner in corners.into_iter().skip(1) {
+                    if dot_sum(
+                        axis,
+                        [
+                            corner.point,
+                            corner.residual,
+                            -extreme.point,
+                            -extreme.residual,
+                        ],
+                    ) > Number::ZERO
+                    {
+                        extreme = corner;
+                    }
+                }
+                terms[1] = extreme.residual;
+                extreme.point
+            }
             Self::Box { center, half_edges } => {
                 for (term, edge) in terms[1..].iter_mut().zip(half_edges) {
                     *term = if dot_sum(axis, [edge]) >= Number::ZERO {
@@ -179,7 +223,7 @@ impl Hull {
             Self::Segment(ends) => ends[0].max_component().max(ends[1].max_component()),
             Self::Triangle(corners) => corners
                 .into_iter()
-                .map(Vector3::max_component)
+                .map(|vertex| vertex.point.max_component())
                 .fold(Number::ZERO, Number::max),
             Self::Box { center, half_edges } => half_edges
                 .into_iter()
@@ -216,15 +260,15 @@ impl Hull {
                 }
                 return (point + (residual - delta), delta);
             }
-            Self::Triangle(corners) => closest_on_triangle(corners, point),
+            Self::Triangle(corners) => return closest_on_triangle(corners, vertex),
         };
         (nearest, (point - nearest) + residual)
     }
 }
 
 #[derive(Clone, Copy)]
-struct Vertex {
-    point: Vector3,
+pub(crate) struct Vertex {
+    pub(crate) point: Vector3,
     residual: Vector3,
 }
 
@@ -234,6 +278,31 @@ impl Vertex {
             point,
             residual: Vector3::ZERO,
         }
+    }
+
+    fn relative(point: Vector3, origin: Vector3) -> Self {
+        let (x, x_tail) = two_sum(point.x, -origin.x);
+        let (y, y_tail) = two_sum(point.y, -origin.y);
+        let (z, z_tail) = two_sum(point.z, -origin.z);
+        Self {
+            point: Vector3::new(x, y, z),
+            residual: Vector3::new(x_tail, y_tail, z_tail),
+        }
+    }
+
+    fn difference(self, other: Self) -> Vector3 {
+        if self.residual == Vector3::ZERO && other.residual == Vector3::ZERO {
+            return self.point - other.point;
+        }
+        let first = self.point;
+        let second = other.point;
+        let a = self.residual;
+        let b = other.residual;
+        Vector3::new(
+            sum([first.x, -second.x, a.x, -b.x]),
+            sum([first.y, -second.y, a.y, -b.y]),
+            sum([first.z, -second.z, a.z, -b.z]),
+        )
     }
 
     fn cuboid(center: Vector3, edges: [Vector3; 3], index: usize) -> Self {
@@ -345,24 +414,27 @@ pub(crate) fn closest_on_segment([a, b]: [Vector3; 2], point: Vector3) -> Vector
 }
 
 /// Test the three inward half-planes in the triangle's plane.
-pub(crate) fn triangle_contains([a, b, c]: [Vector3; 3], point: Vector3, normal: Vector3) -> bool {
+fn triangle_contains([a, b, c]: [Vector3; 3], point: Vector3, normal: Vector3) -> bool {
     [(a, b), (b, c), (c, a)]
         .into_iter()
         .all(|(start, end)| normal.cross(end - start).dot(point - start) >= Number::ZERO)
 }
 
-pub(crate) fn triangle_normal([a, b, c]: [Vector3; 3]) -> Option<Vector3> {
-    cross(conditioned(b - a), conditioned(c - a)).unit()
-}
-
-fn closest_on_triangle(corners: [Vector3; 3], point: Vector3) -> Vector3 {
+fn closest_on_triangle(corners: [Vertex; 3], vertex: Vertex) -> (Vector3, Vector3) {
     let [a, b, c] = corners;
-    if let Some(normal) = triangle_normal(corners) {
-        let projected = point - normal * (point - a).dot(normal);
-        if triangle_contains(corners, projected, normal) {
-            return projected;
+    let Vertex { point, residual } = vertex;
+    let axis = cross(conditioned(b.difference(a)), conditioned(c.difference(a)));
+    if let Some(normal) = axis.unit() {
+        // Preserve the signed plane displacement before the projected point
+        // is rounded. Their subtraction can turn a nearly touching normal.
+        let delta =
+            normal * (dot_sum(axis, [point, residual, -a.point, -a.residual]) / axis.length());
+        let projected = point + (residual - delta);
+        if triangle_contains(corners.map(|corner| corner.point), projected, normal) {
+            return (projected, delta);
         }
     }
+    let [a, b, c] = corners.map(|corner| corner.point);
     let mut nearest = a;
     let mut best = (point - a).length();
     for edge in [[a, b], [b, c], [c, a]] {
@@ -373,7 +445,7 @@ fn closest_on_triangle(corners: [Vector3; 3], point: Vector3) -> Vector3 {
             best = distance;
         }
     }
-    nearest
+    (nearest, (point - nearest) + residual)
 }
 
 #[derive(Clone, Copy)]

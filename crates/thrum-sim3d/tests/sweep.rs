@@ -22,11 +22,12 @@ pub(crate) fn check_hit(frame: Frame, case: &SweepCase, gap: SweepGap, hit: Opti
         "{label}: {hit:?}"
     );
     assert!(
-        separation <= gap.units(),
+        separation > Number::ZERO && separation <= gap.units(),
         "{label}: gap {separation:?} in {hit:?}"
     );
     assert!(
-        hit.fraction <= expected.fraction + ratio(1, 1 << 20),
+        (n(0)..=n(1)).contains(&hit.fraction)
+            && hit.fraction <= expected.fraction + ratio(1, 1 << 20),
         "{label}: late {hit:?}"
     );
     assert_eq!(hit.depth, Number::ZERO, "{label}");

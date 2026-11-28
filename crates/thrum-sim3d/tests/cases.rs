@@ -273,6 +273,26 @@ pub(crate) fn overlap_cases() -> Vec<PairCase> {
             });
         }
     }
+    let b = v(11, -2, 0) / n(16);
+    let c = v(20, 110, -125) / n(16);
+    let line = v(50, 100, -125) / n(16);
+    for (name, center, struck) in [
+        ("sphere-triangle", v(2, 11, 10), triangle([b, c, -b - c])),
+        ("sphere-capsule", v(5, 10, 10), capsule([-line, line], n(0))),
+    ] {
+        for (label, radius, gap) in [
+            ("apart", n(14), n(1)),
+            ("touch", n(15), n(0)),
+            ("unit-depth", n(16), n(0)),
+        ] {
+            cases.push(PairCase {
+                id: format!("{name}-tangent-{label}"),
+                mover: sphere(center, radius),
+                struck,
+                gap,
+            });
+        }
+    }
     cases
 }
 
@@ -398,6 +418,38 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
             expected: None,
         });
     }
+    oblique_ray_endpoints(&mut cases, turned_axis);
+    let grazing_start = v(-6, 4, 0);
+    let grazing_motion = -grazing_start * n(2);
+    let center = v(2, 3, 6);
+    let entry = ratio(1, 2) - ratio(15, 208).sqrt();
+    let entry_point = grazing_start + grazing_motion * entry;
+    for (label, radius, expected) in [
+        ("miss", n(6), None),
+        (
+            "optional",
+            n(7),
+            Some((ratio(1, 2), STOP, -center / n(7), n(0))),
+        ),
+        (
+            "entry",
+            n(8),
+            Some((entry, entry_point, (entry_point - center) / n(8), n(0))),
+        ),
+    ] {
+        cases.push(RayCase {
+            id: format!("sphere-graze-{label}"),
+            start: grazing_start,
+            motion: grazing_motion,
+            struck: sphere(center, radius),
+            expected,
+        });
+    }
+    axial_ray_endpoints(&mut cases);
+    cases
+}
+
+fn oblique_ray_endpoints(cases: &mut Vec<RayCase>, turned_axis: Vector3) {
     for (kind, struck, endpoint, short_by, normal) in [
         (
             "sphere",
@@ -453,27 +505,100 @@ pub(crate) fn ray_cases() -> Vec<RayCase> {
         } else {
             short_by
         };
-        for (label, motion, fraction) in [
+        let short_control = if kind == "sphere" {
+            Vector3::new(ratio(127, 128), n(1), n(4))
+        } else {
+            motion / n(2)
+        };
+        for (label, travel, fraction) in [
             ("contact", motion, Some(n(1))),
-            ("short", motion / n(2), None),
-            ("one-grid-short", motion - short_by * ratio(1, 512), None),
+            ("short", short_control, None),
+            (
+                "one-grid-short",
+                motion - short_by * ratio(1, 512),
+                Some(n(1)),
+            ),
             (
                 "sub-grid-short",
                 motion - short_by * ratio(1, 1 << 20),
-                None,
+                Some(n(1)),
             ),
             ("continued", motion * n(2), Some(ratio(1, 2))),
         ] {
+            let reported = if fraction == Some(n(1)) {
+                start + travel
+            } else {
+                endpoint
+            };
+            let entry_normal = if matches!(kind, "sphere" | "capsule-side" | "capsule-cap")
+                && fraction == Some(n(1))
+            {
+                // The known flush point is one unit from the sphere or cap
+                // centre, or from the capsule's z axis in its xy section.
+                let radial = normal + (reported - endpoint);
+                let along = radial.dot(travel);
+                let speed_squared = travel.dot(travel);
+                let remaining = (radial.dot(radial) - n(1)).max(n(0));
+                let extra =
+                    remaining / (-along + (along * along - speed_squared * remaining).sqrt());
+                radial + travel * extra
+            } else {
+                normal
+            };
             cases.push(RayCase {
                 id: format!("{kind}-endpoint-{label}"),
                 start,
-                motion,
+                motion: travel,
                 struck,
-                expected: fraction.map(|fraction| (fraction, endpoint, normal, n(0))),
+                expected: fraction.map(|fraction| (fraction, reported, entry_normal, n(0))),
             });
         }
     }
-    cases
+}
+
+fn axial_ray_endpoints(cases: &mut Vec<RayCase>) {
+    let tolerance = SweepGap::Tolerance.units();
+    for (length, delta) in [(n(32), ratio(1, 1 << 20)), (n(16384), ratio(1, 2048))] {
+        for (label, d, fraction) in [
+            (
+                "before",
+                -tolerance * n(2),
+                Some(n(1) - tolerance * n(2) / length),
+            ),
+            ("flush", n(0), Some(n(1))),
+            ("small-overrun", delta, Some(n(1))),
+            ("limit", tolerance, Some(n(1))),
+            ("miss", tolerance * n(2), None),
+        ] {
+            let center = x(n(1) + d);
+            let plane = x(d);
+            for (kind, struck) in [
+                ("sphere", sphere(center, n(1))),
+                ("cuboid", cube(center, n(1))),
+                (
+                    "capsule",
+                    capsule([center - v(0, 1, 0), center + v(0, 1, 0)], n(1)),
+                ),
+                (
+                    "triangle",
+                    triangle([
+                        plane + v(0, -1, -1),
+                        plane + v(0, 1, -1),
+                        plane + v(0, 0, 1),
+                    ]),
+                ),
+            ] {
+                let length_id = if length == n(32) { "32" } else { "16384" };
+                cases.push(RayCase {
+                    id: format!("{kind}-finite-{length_id}-{label}"),
+                    start: x(-length),
+                    motion: x(length),
+                    struck,
+                    expected: fraction.map(|fraction| (fraction, x(d.min(n(0))), -FORWARD, n(0))),
+                });
+            }
+        }
+    }
 }
 
 pub(crate) fn sweep_movers() -> [Shape; 3] {
@@ -482,6 +607,23 @@ pub(crate) fn sweep_movers() -> [Shape; 3] {
         capsule([x(ratio(-1, 2)), x(ratio(1, 2))], ratio(1, 2)),
         cube(STOP, n(1)),
     ]
+}
+
+fn turned_triangle_sweep() -> SweepCase {
+    let [a, b, c] = [v(1, 2, 5), v(40, -20, 0), v(100, 200, -100)].map(|edge| edge / n(8));
+    SweepCase {
+        id: "turned-cuboid-triangle-head-on".into(),
+        mover: box_at(a * n(4), [a, b, c]),
+        motion: a * n(-8),
+        struck: triangle([b, c, -b - c]),
+        struck_motion: STOP,
+        expected: Some(SweepExpected {
+            fraction: ratio(3, 8),
+            normal: v(1, 2, 5) / n(30).sqrt(),
+            point: None,
+            precise: true,
+        }),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -659,6 +801,7 @@ pub(crate) fn sweep_cases() -> Vec<SweepCase> {
             }),
         });
     }
+    cases.push(turned_triangle_sweep());
     cases.push(SweepCase {
         id: "through-thick-cuboid".into(),
         mover: sphere(v(-10, 0, 0), n(1)),

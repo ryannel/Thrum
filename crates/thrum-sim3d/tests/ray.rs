@@ -14,11 +14,25 @@ fn hand_worked_rays() {
             .unwrap();
             let label = format!("{} {}", frame.name, case.id);
             if let Some((fraction, point, normal, depth)) = case.expected {
+                let optional_graze = case.id == "sphere-graze-optional";
+                if optional_graze && hit.is_none() {
+                    continue;
+                }
                 let hit = hit.unwrap_or_else(|| panic!("missed {label}"));
-                assert!(
-                    (hit.fraction - fraction).abs() <= ratio(1, 1 << 20),
+                assert!((n(0)..=n(1)).contains(&hit.fraction), "{label} {hit:?}");
+                assert_eq!(
+                    hit.point,
+                    frame.point(case.start) + frame.vector(case.motion) * hit.fraction,
                     "{label} {hit:?}"
                 );
+                if fraction == n(1) {
+                    assert_eq!(hit.fraction, n(1), "{label} {hit:?}");
+                } else if !optional_graze {
+                    assert!(
+                        (hit.fraction - fraction).abs() <= ratio(1, 1 << 20),
+                        "{label} {hit:?}"
+                    );
+                }
                 assert!(
                     (hit.point - frame.point(point)).length() <= SweepGap::Tolerance.units(),
                     "{label} {hit:?}"
