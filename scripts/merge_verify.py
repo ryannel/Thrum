@@ -414,7 +414,7 @@ def cached_check(root, env):
             f"retained={retained} bytes, available={free} bytes")
         # The check inherits the lease. If the helper is interrupted, the
         # next caller still cannot clean up while the check is running.
-        child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(root, env),
+        child = subprocess.Popen(COMMAND, cwd=checkout, env=verification_environment(checkout, env),
                                  pass_fds=lease_fds)
         try:
             status = child.wait()
