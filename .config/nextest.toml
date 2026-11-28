@@ -8,6 +8,7 @@
 
 # `./dev check` names the same version and stops before any step when an older one is installed.
 nextest-version = { required = "0.9.150" }
+experimental = ["wrapper-scripts"]
 
 [store]
 # Relative to the workspace root, and the same whatever `CARGO_TARGET_DIR` says: `./dev check` reads
@@ -19,9 +20,9 @@ dir = "target/nextest"
 fail-fast = false
 retries = 0
 # A test still running at ten seconds, the merge tier's bound for one test, is stopped. Because the
-# check runs beside builders, `./dev check` runs each test it stopped once more, alone, after the
-# others, under the same limit. Only the serial pass of `./dev check-all` uses the longer profile
-# below. The rule `limit-exempt` refuses a default later than ten seconds.
+# check runs beside builders, `./dev check` retries each stopped case once, after the others.
+# On the Mac, the retry wrapper below owns the per-case limit. The rule `limit-exempt` refuses
+# a default later than ten seconds.
 slow-timeout = { period = "10s", terminate-after = 1 }
 final-status-level = "slow"
 
@@ -32,6 +33,24 @@ path = "junit.xml"
 [profile.workspace-rerun]
 # Used only for the exact-case serial pass of `./dev check-all` (GATE-TIME mechanism 15).
 slow-timeout = { period = "30s", terminate-after = 1 }
+
+[profile.merge-rerun]
+# Only the Mac merge's serial pass. The wrapper stops a test at 10 s or, after observing
+# another run testing in the first 10 s, at 30 s. Nextest's outer limit catches a stuck wrapper.
+slow-timeout = { period = "35s", terminate-after = 1, grace-period = "0s" }
+
+[profile.merge-rerun.junit]
+path = "junit.xml"
+store-success-output = true
+store-failure-output = true
+
+[scripts.wrapper.merge-retry]
+command = ["sh", "-c", 'exec "$THRUM_MERGE_RETRY_EXECUTABLE" __merge-retry "$THRUM_MERGE_RETRY_GATE" "$@"', "merge-retry"]
+target-runner = "within-wrapper"
+
+[[profile.merge-rerun.scripts]]
+filter = "all()"
+run-wrapper = "merge-retry"
 
 [test-groups]
 # Each holds the tests of one file that keeps a device mutex for `cargo test`; they take turns

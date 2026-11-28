@@ -1,9 +1,12 @@
 //! Reading cargo-nextest's JUnit report for `./dev check`, and running once more, alone, each test
 //! the limit on one test stopped side by side (GATE-TIME mechanism 13).
 
-use std::{error::Error, path::Path, process::Command};
+use std::{error::Error, path::Path, process::Command, time::Duration};
 
-use crate::{NEXTEST_STORE, TaskResult};
+use crate::{
+    NEXTEST_STORE, TaskResult,
+    merge_retry::{Overlap, RetryReport},
+};
 
 /// One test's result from cargo-nextest's JUnit report.
 pub(crate) struct TestTime {
@@ -15,6 +18,7 @@ pub(crate) struct TestTime {
     pub(crate) failed: bool,
     /// Run in the draw-probe pass, a second build of one binary, rather than the workspace pass.
     pub(crate) probe: bool,
+    pub(crate) retry: Option<RetryReport>,
 }
 
 /// The value of `attribute="..."` in one XML start tag, unescaped.
@@ -67,6 +71,7 @@ pub(crate) fn junit_times(xml: &str) -> Vec<TestTime> {
                 || body.contains("<error")
                 || body.contains("<skipped"),
             probe: false,
+            retry: RetryReport::parse(body),
         });
     }
     times
@@ -74,20 +79,32 @@ pub(crate) fn junit_times(xml: &str) -> Vec<TestTime> {
 
 /// Above this a test is reported as slow; ten seconds is the merge tier's bound for one test, and
 /// `.config/nextest.toml` stops a test that is not exempt at the same time.
-pub(crate) const SLOW_TEST_SECONDS: f64 = 10.0;
+pub(crate) const FAST_TEST_LIMIT: Duration = Duration::from_secs(10);
+pub(crate) const EXTENDED_RETRY_LIMIT: Duration = Duration::from_secs(30);
+pub(crate) const SLOW_TEST_SECONDS: f64 = FAST_TEST_LIMIT.as_secs_f64();
 
 /// The serial pass's policy, chosen by the command independently of package selection.
 #[derive(Clone, Copy, Default)]
 pub(crate) enum RerunLimit {
     #[default]
     Merge,
+    ObservedMerge,
     Workspace,
 }
 
 impl RerunLimit {
+    pub(crate) fn merge(host_can_observe: bool) -> Self {
+        if host_can_observe {
+            Self::ObservedMerge
+        } else {
+            Self::Merge
+        }
+    }
+
     pub(crate) fn profile(self) -> &'static str {
         match self {
             Self::Merge => "default",
+            Self::ObservedMerge => "merge-rerun",
             Self::Workspace => "workspace-rerun",
         }
     }
@@ -95,7 +112,7 @@ impl RerunLimit {
     pub(crate) fn seconds(self) -> f64 {
         match self {
             Self::Merge => SLOW_TEST_SECONDS,
-            Self::Workspace => 30.0,
+            Self::ObservedMerge | Self::Workspace => EXTENDED_RETRY_LIMIT.as_secs_f64(),
         }
     }
 }
@@ -106,6 +123,8 @@ pub(crate) struct Rerun {
     pub(crate) side_by_side: f64,
     /// Its time alone, or None when the second run reported nothing for it.
     pub(crate) alone: Option<f64>,
+    pub(crate) limit: f64,
+    pub(crate) overlap: Option<Overlap>,
     pub(crate) passed: bool,
     pub(crate) probe: bool,
 }
@@ -128,14 +147,34 @@ pub(crate) fn reruns(stopped: &[&TestTime], alone: &[TestTime], limit: RerunLimi
     stopped
         .iter()
         .map(|test| {
-            let again = alone.iter().find(|other| other.name == test.name);
+            let mut matching = alone.iter().filter(|other| other.name == test.name);
+            let again = matching.next().filter(|_| matching.next().is_none());
+            let observed = matches!(limit, RerunLimit::ObservedMerge);
+            let report = again.and_then(|again| again.retry).filter(|_| observed);
+            let seconds = if observed {
+                report.map(|report| report.elapsed.as_secs_f64())
+            } else {
+                again.map(|again| again.seconds)
+            };
+            let applicable = report.map_or_else(
+                || {
+                    if observed {
+                        SLOW_TEST_SECONDS
+                    } else {
+                        limit.seconds()
+                    }
+                },
+                RetryReport::limit,
+            );
             Rerun {
                 name: test.name.clone(),
                 side_by_side: test.seconds,
-                alone: again.map(|again| again.seconds),
-                passed: again.is_some_and(|again| {
-                    !again.failed && (0.0..=limit.seconds()).contains(&again.seconds)
-                }),
+                alone: seconds,
+                limit: applicable,
+                overlap: report.and_then(|report| report.overlap),
+                passed: again.is_some_and(|again| !again.failed && again.seconds.is_finite())
+                    && (!observed || report.is_some_and(RetryReport::passed))
+                    && seconds.is_some_and(|seconds| (0.0..=applicable).contains(&seconds)),
                 probe: test.probe,
             }
         })
@@ -172,6 +211,12 @@ pub(crate) fn strip_filters<'a>(args: &[&'a str]) -> Vec<&'a str> {
     kept
 }
 
+pub(crate) fn serial_args<'a>(args: &[&'a str], filter: &'a str) -> Vec<&'a str> {
+    let mut serial = strip_filters(args);
+    serial.extend_from_slice(&["-E", filter, "--test-threads", "1"]);
+    serial
+}
+
 /// Runs nextest and reads its profile's JUnit report. Only exit 100 (failed tests) permits
 /// recovery from the report. Build, configuration and runner errors propagate directly.
 pub(crate) fn run_nextest(
@@ -197,7 +242,13 @@ pub(crate) fn run_nextest(
         "--no-fail-fast",
     ];
     full.extend_from_slice(args);
-    let status = Command::new(env!("CARGO")).args(&full).status()?;
+    let mut command = Command::new(env!("CARGO"));
+    command.args(&full);
+    if matches!(profile, RerunLimit::ObservedMerge) {
+        command.env("THRUM_MERGE_RETRY_EXECUTABLE", std::env::current_exe()?);
+        command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
+    }
+    let status = command.status()?;
     let ran = if status.success() {
         Ok(())
     } else {
@@ -219,7 +270,7 @@ pub(crate) fn run_nextest(
 
 /// The closing lines on the tests the limit stopped side by side: each with its time there and its
 /// time alone on its second run. A test that failed any other way was not run again.
-pub(crate) fn rerun_lines(reruns: &[Rerun], limit: RerunLimit) -> Vec<String> {
+pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
     if reruns.is_empty() {
         return vec![format!(
             "no test was stopped at {SLOW_TEST_SECONDS} s side by side, so none was run again alone"
@@ -227,9 +278,8 @@ pub(crate) fn rerun_lines(reruns: &[Rerun], limit: RerunLimit) -> Vec<String> {
     }
     let mut lines = vec![format!(
         "{} test(s) stopped at {SLOW_TEST_SECONDS} s side by side and run again alone, after the others; \
-         each fails the check unless it passed alone within {} s:",
-        reruns.len(),
-        limit.seconds()
+         each fails the check unless it passed within its applicable limit:",
+        reruns.len()
     )];
     for rerun in reruns {
         let alone = rerun.alone.map_or_else(
@@ -243,9 +293,17 @@ pub(crate) fn rerun_lines(reruns: &[Rerun], limit: RerunLimit) -> Vec<String> {
             ""
         };
         lines.push(format!(
-            "  {:>6.3} s side by side, {alone} alone, {verdict}  {}{pass}",
-            rerun.side_by_side, rerun.name
+            "  {:>6.3} s side by side, {alone} alone, {verdict}  {}{pass} (limit {} s)",
+            rerun.side_by_side, rerun.name, rerun.limit
         ));
+        if let Some(overlap) = rerun.overlap {
+            lines.push(format!(
+                "    other Nextest run PID {}, test PID {}, observed {:.3} s into the retry",
+                overlap.run,
+                overlap.worker,
+                overlap.elapsed.as_secs_f64()
+            ));
+        }
         if rerun.passed
             && rerun
                 .alone

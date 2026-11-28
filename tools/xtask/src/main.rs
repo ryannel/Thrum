@@ -8,12 +8,13 @@ use std::{
     process::Command,
 };
 
+mod merge_retry;
 mod nextest;
 mod selection;
 
 use nextest::{
     Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, junit_times, passes_after_reruns, rerun_filter,
-    rerun_lines, reruns, run_nextest, strip_filters,
+    rerun_lines, reruns, run_nextest, serial_args,
 };
 
 type TaskResult = Result<(), Box<dyn Error>>;
@@ -548,12 +549,23 @@ impl CheckRecord {
             }
             // The same build and arguments, with only the stopped tests selected, one at a time.
             let filter = rerun_filter(&stopped);
-            let mut alone: Vec<&str> = strip_filters(args);
-            alone.extend_from_slice(&["-E", &filter, "--test-threads", "1"]);
+            let alone = serial_args(args, &filter);
             let alone_times = match run_nextest(store, self.rerun_limit, &alone) {
                 Ok((ran, xml)) => {
-                    retry_result = ran;
-                    junit_times(&xml)
+                    let times = junit_times(&xml);
+                    retry_result = ran.and_then(|()| {
+                        if times.len() == stopped.len() {
+                            Ok(())
+                        } else {
+                            Err(format!(
+                                "serial pass reported {} cases for {} timeouts",
+                                times.len(),
+                                stopped.len()
+                            )
+                            .into())
+                        }
+                    });
+                    times
                 }
                 Err(error) => {
                     retry_result = Err(error);
@@ -569,8 +581,7 @@ impl CheckRecord {
                      within {} s alone. A test in a merge's check takes about ten \
                      seconds or less alone: make it fast, or mark it #[ignore = \"long: <reason>\"] and \
                      list its binary in .config/long-tests.txt (ORCHESTRATE.md, Test tiers)",
-                    rerun.name,
-                    self.rerun_limit.seconds()
+                    rerun.name, rerun.limit
                 )?;
             }
         }
@@ -651,7 +662,7 @@ impl CheckRecord {
             }
         }
         if !self.tests.is_empty() {
-            for line in rerun_lines(&self.reruns, self.rerun_limit) {
+            for line in rerun_lines(&self.reruns) {
                 writeln!(out, "{line}")?;
             }
         }
@@ -721,7 +732,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         rerun_limit: if all {
             RerunLimit::Workspace
         } else {
-            RerunLimit::Merge
+            RerunLimit::merge(cfg!(target_os = "macos"))
         },
         ..CheckRecord::default()
     };
@@ -898,9 +909,10 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
 /// `./dev help`, one command to a line so that edits to different commands merge cleanly.
 const HELP: &[&str] = &[
     "Thrum contributor commands:",
-    "  check                  Exact-baseline reference guard (CPU pins and refreshes), repository guards, fmt, Clippy, game Wasm Clippy, the Rust tests of the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (including Mac Metal; one stopped at 10 s runs once more alone and fails unless it passes then; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of the GPU-named ones",
+    "  check                  Exact-baseline reference guard (CPU pins and refreshes), repository guards, fmt, Clippy, game Wasm Clippy, the Rust tests of the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (including Mac Metal; one stopped at 10 s runs once more alone, with a 10 s limit or up to 30 s if another run is observed testing during its first 10 s on the Mac; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of the GPU-named ones",
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
+    "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
     "  check-all              Everything check runs, with every test binary of the workspace whatever changed; stops the parallel attempts at 10 s and the serial reruns at 30 s, and reports reruns that pass above 10 s",
     "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
     "  selection [--paths]    What check would select for this checkout's change, or for the paths on standard input, and why",
@@ -919,6 +931,12 @@ const HELP: &[&str] = &[
     reason = "the contributor CLI's help command intentionally writes to stdout"
 )]
 fn main() -> TaskResult {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if let [command, gate, test @ ..] = args.as_slice()
+        && command == "__merge-retry"
+    {
+        return merge_retry::run_test(gate.parse()?, test);
+    }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;
     if !Path::new(".config/architecture.toml").is_file() {
@@ -928,14 +946,17 @@ fn main() -> TaskResult {
         )
         .into());
     }
-    let args: Vec<String> = env::args().skip(1).collect();
     let valid_args = match args.as_slice() {
         [] | [_] => true,
         [command, flag] if command == "starter" && flag == "--web" => true,
         [command, _] if command == "scene" => true,
         [command, _, flag] if command == "scene" && flag == "--web" => true,
         [command, flag] if command == "selection" && flag == "--paths" => true,
-        [command, flag, _] if command == "check-all" && flag == "--replay" => true,
+        [command, flag, _]
+            if matches!(command.as_str(), "check" | "check-all") && flag == "--replay" =>
+        {
+            true
+        }
         _ => false,
     };
     if !valid_args {
@@ -991,7 +1012,7 @@ fn main() -> TaskResult {
                 }
             }
         }
-        "check" => check(&root, false, None)?,
+        "check" => check(&root, false, args.get(2).map(String::as_str))?,
         "check-all" => check(&root, true, args.get(2).map(String::as_str))?,
         "selection" => print_selection(&root, args.get(1).map(String::as_str))?,
         other => return Err(format!("unknown command {other:?}; see ./dev help").into()),
@@ -1003,8 +1024,9 @@ fn main() -> TaskResult {
 mod tests {
     use super::{
         NEXTEST_STORE, RerunLimit, TestTime, junit_times, main_tier_list, nextest_version,
-        passes_after_reruns, rerun_filter, rerun_lines, reruns, strip_filters, summed_times,
+        passes_after_reruns, rerun_filter, rerun_lines, reruns, summed_times,
     };
+    use crate::nextest::strip_filters;
 
     /// The closing lines add every test's time, and the times of those named `gpu` or `metal`.
     #[test]
@@ -1014,6 +1036,7 @@ mod tests {
             seconds,
             timed_out: false,
             failed: false,
+            retry: None,
             probe,
         };
         let tests = [
@@ -1105,6 +1128,7 @@ mod tests {
             seconds,
             timed_out,
             failed,
+            retry: None,
             probe: false,
         }
     }
@@ -1156,7 +1180,7 @@ mod tests {
             &again,
             true
         ));
-        let lines = rerun_lines(&again, RerunLimit::Merge);
+        let lines = rerun_lines(&again);
         assert_eq!(lines.len(), 2);
         assert!(
             lines[1].contains("10.000 s side by side, 0.200 s alone, passed  p::t slow_once"),
@@ -1172,7 +1196,7 @@ mod tests {
             &again,
             true
         ));
-        assert!(rerun_lines(&again, RerunLimit::Merge)[1].contains("FAILED  p::t always_slow"));
+        assert!(rerun_lines(&again)[1].contains("FAILED  p::t always_slow"));
 
         // A failure of another kind is not run again, so the pass fails whatever the stopped test did.
         let again = reruns(
@@ -1198,7 +1222,7 @@ mod tests {
         );
         // A failed pass with no failed test, such as a build error, is not passed by its reruns.
         assert!(!passes_after_reruns(&[], &[], true));
-        assert_eq!(rerun_lines(&[], RerunLimit::Merge).len(), 1);
+        assert_eq!(rerun_lines(&[]).len(), 1);
     }
 
     #[test]
@@ -1212,8 +1236,8 @@ mod tests {
         assert!(passes_after_reruns(&first, &workspace, true));
         assert!(!passes_after_reruns(&first, &merge, true));
         assert!(!passes_after_reruns(&first, &workspace, false));
-        let lines = rerun_lines(&workspace, RerunLimit::Workspace);
-        assert!(lines[0].contains("within 30 s"));
+        let lines = rerun_lines(&workspace);
+        assert!(lines[1].ends_with("(limit 30 s)"));
         assert!(lines[1].contains("10.000 s side by side, 15.000 s alone, passed  p::t real_case"));
         assert!(lines[2].contains("recovery above the 10 s fast-test target: p::t real_case"));
 

@@ -275,10 +275,11 @@ before. The two rules for how a test is written need nothing built: they bind a 
   tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. Four
   rules do fail a merge, beside the other counts that only fall. *(owner, 21 Nov 2026: "Yes, plan it")*
   - *The limit on one test.* A test still running at ten seconds is stopped (`GATE-TIME` WP13), and the check
-    runs it once more, alone, after the others: it fails unless it then passes within ten, and the closing lines
-    name it with its time alone. Only `./dev check-all` allows 30 seconds for that serial rerun and calls out
-    passes above the ten-second fast-test target. A test that fails any other way is not run again. *(the owner accepted ten seconds; the second run is the
-    planner's assumption until the owner answers, because load alone takes a short test past ten)*
+    runs it once more, alone, after the others. The retry has ten seconds. On the Mac, an observation of
+    another run executing a test during that retry's first ten seconds grants the same attempt thirty seconds
+    total (GATE-TIME WP17). In `./dev check-all` every serial retry has thirty seconds. The closing lines give
+    both durations, the applicable limit, the verdict and any qualifying overlap. An assertion or runner
+    error fails the check.
   - *The exempt list only shrinks*, from WP12. A test is exempt from the limit only by its exact name in
     `.config/nextest.toml`. `GATE-TIME` empties the list, and no landing adds a name or loosens the limit.
   - *A main-tier test is added only by a plan*, from WP12. The entries of the main-tier list and the tests marked

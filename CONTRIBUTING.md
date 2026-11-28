@@ -148,9 +148,10 @@ fails the check.
 
 **A test takes about ten seconds or less, or is a long test.** Ten seconds is measured with the test run alone,
 in the build the check uses. The check stops a test still running at ten seconds, runs each stopped test once
-more alone after the others, and fails unless it passes within ten seconds then. In `./dev check-all`, the
-initial limit is also ten seconds and the serial rerun has thirty seconds. The report calls out serial
-passes above the ten-second fast-test target. A test that can't be made fast
+more alone after the others, and requires a pass within ten seconds. On the Mac, observing another run
+executing a test during that retry's first ten seconds extends the same attempt to thirty seconds.
+In `./dev check-all`, the initial limit is also ten seconds and every serial rerun has thirty seconds.
+The report gives both attempt times, the retry limit and any observation that extended it. A test that can't be made fast
 is a long test: it is marked `#[ignore = "long: …"]`, its binary is listed in `.config/long-tests.txt` with the
 fault it leaves unguarded before a merge written beside it, and only `./dev long-tests` runs it. A new long test
 needs a plan's done-when item that asks for it, and no shortened copy of it stays in the merge tier.
