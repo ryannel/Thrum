@@ -1,5 +1,6 @@
 """Retain Mac merge verification independently of the worktree and check-log sweep."""
 
+import contextlib
 import fcntl
 import gzip
 import hashlib
@@ -98,7 +99,16 @@ def start_record(root):
 
 
 def sample_load(samples):
-    samples.append({"at_s": time.time(), "load_average": os.getloadavg()})
+    try:
+        samples.append({"at_s": time.time(), "load_average": os.getloadavg()})
+    except OSError as error:
+        report(error)
+
+
+def remove_stream(streams, fd, error):
+    report(error)
+    with contextlib.suppress(OSError):
+        streams.pop(fd).close()
 
 
 def capture(command, streams, samples):
@@ -121,6 +131,7 @@ def capture(command, streams, samples):
         next_sample = time.monotonic() + 15
         exited = None
         lost_output = False
+        flushed = set()
         with child.stdout, child.stderr, selectors.DefaultSelector() as selector:
             selector.register(child.stdout, selectors.EVENT_READ, 1)
             selector.register(child.stderr, selectors.EVENT_READ, 2)
@@ -136,21 +147,28 @@ def capture(command, streams, samples):
                             remaining = remaining[os.write(key.data, remaining):]
                     except BrokenPipeError:
                         pass
+                    except OSError as error:
+                        report(error)
+                        lost_output = True
                     stream = streams.get(key.data)
                     if stream is not None:
                         try:
                             stream.write(block)
+                            if key.data not in flushed:
+                                stream.flush()
+                                flushed.add(key.data)
                         except OSError as error:
-                            report(error)
-                            broken = streams.pop(key.data)
-                            try:
-                                broken.close()
-                            except OSError as close_error:
-                                report(close_error)
                             lost_output = True
+                            remove_stream(streams, key.data, error)
                 now = time.monotonic()
                 if now >= next_sample:
                     sample_load(samples)
+                    for fd, stream in list(streams.items()):
+                        try:
+                            stream.flush()
+                        except OSError as error:
+                            lost_output = True
+                            remove_stream(streams, fd, error)
                     next_sample = now + 15
                 if child.poll() is not None and selector.get_map():
                     # A descendant left running must not hold the check open.
@@ -176,6 +194,8 @@ def run(command):
         common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
         archive = archive_path(common)
         archive.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(FileExistsError):
+            (archive / "opened").touch(exist_ok=False)
         record = start_record(root)
         record["started_s"] = began
         directory = archive / f".{record['id']}.partial"
@@ -186,7 +206,8 @@ def run(command):
     except (OSError, subprocess.CalledProcessError) as error:
         report(error)
         for stream in streams.values():
-            stream.close()
+            with contextlib.suppress(OSError):
+                stream.close()
         return subprocess.call(command)
     try:
         spawn_collector(common, archive)
@@ -197,6 +218,8 @@ def run(command):
         os.write(1, marker)
     except BrokenPipeError:
         pass
+    except OSError as error:
+        report(error)
     samples = []
     sample_load(samples)
     incomplete = True
@@ -223,7 +246,7 @@ def run(command):
         write_json(directory / "record.json", record)
         if not incomplete:
             directory.rename(archive / record["id"])
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, EOFError) as error:
         report(error)
     return status
 
@@ -252,7 +275,12 @@ class LedgerTail:
                 stream.seek(self.offset)
                 data = stream.read()
                 end = data.rfind(b"\n") + 1
-                parsed = [json.loads(line) for line in data[:end].splitlines()]
+                parsed = []
+                for line in data[:end].splitlines():
+                    try:
+                        parsed.append(json.loads(line))
+                    except ValueError as error:
+                        report(f"{self.path}: {error}")
                 self.offset += end
                 return parsed
         except FileNotFoundError:
@@ -281,12 +309,16 @@ def log_key(row):
 
 def verify_binding(record, row):
     key = record["checkout_key"]
-    return (record["state"] == "complete" and row["command"] == record["command"]
-            and row["exit"] == record["exit"]
+    stamp = log_time(row)
+    streams = (log_path(row, "stdout"), log_path(row, "stderr"))
+    return (stamp is not None and all(streams) and streams[0].stem == streams[1].stem
+            and row["command"] == record["command"]
             and log_key(row) == (key[:24] if key else "changed")
-            and Path(row["stdout"]).name.startswith(f"{log_key(row)}-{digest(row['command'])[:16]}-")
-            and row["started_s"] - 0.1 <= record["started_s"] <= record["ended_s"] <= log_time(row)
-            and abs(log_time(row) - row["started_s"] - row["seconds"]) < 2)
+            and streams[0].name.startswith(f"{log_key(row)}-{digest(row['command'])[:16]}-")
+            and row["started_s"] - 0.1 <= record["started_s"] <= record.get("ended_s", stamp) <= stamp
+            and abs(stamp - row["started_s"] - row["seconds"]) < 2
+            and (record["state"] == "complete" and row["exit"] == record["exit"]
+                 or record["state"] == "incomplete" and row["exit"] != 0))
 
 
 def bind(archive, row):
@@ -302,11 +334,16 @@ def bind(archive, row):
                 return
             invocation = found[1]
             directory = archive / invocation
+            if not directory.exists():
+                directory = archive / f".{invocation}.partial"
             if (directory / "ledger.json").exists():
                 return invocation
             record = read_json(directory / "record.json")
             if not record or not verify_binding(record, row):
                 return
+            if record["state"] == "incomplete":
+                write_json(directory / "ledger.json", {"id": invocation, "row": row})
+                return invocation
             stdout = stream.read()
         if {"stdout": digest(stdout), "stderr": digest(other.read_text(errors="replace"))} != record["streams"]:
             raise ValueError(f"ledger output differs from archive for {invocation}")
@@ -417,6 +454,10 @@ def prune(archive, now, protected_s):
         if start < now - ROUTINE_AGE or used > ROUTINE_BYTES:
             shutil.rmtree(directory)
             used -= size
+    cutoff = min(now - ROUTINE_AGE, protected_s - ROUTINE_AGE) if protected_s else now - ROUTINE_AGE
+    for path in (archive / "memos").glob("*.json"):
+        if read_json(path)["observed_through_s"] < cutoff:
+            path.unlink()
 
 
 class Collector:
@@ -459,6 +500,9 @@ class Collector:
         first = activation(self.archive)
         protected_s = first["pushed_s"] if first else None
         earliest_s = min(now - ROUTINE_AGE, protected_s) if first else now - ROUTINE_AGE
+        opened = self.archive / "opened"
+        if opened.exists():
+            earliest_s = max(earliest_s, int(opened.stat().st_mtime))
         fresh = [row for row in self.tails["check-runs"].read() if row["command"] == COMMAND
                  and row["started_s"] >= earliest_s - 3600]
         if fresh:

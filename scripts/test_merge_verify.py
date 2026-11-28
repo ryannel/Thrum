@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Exercise the merge cache with disposable Git worktrees and a small check."""
 
+import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 if sys.platform == "darwin":
     import fcntl
+    import merge_check_archive as archive
     import merge_verify as verify
+    from verify_merge_window import invocation_record, resolve
 
 
 @unittest.skipUnless(sys.platform == "darwin", "the merge verification cache runs on macOS")
@@ -49,6 +54,13 @@ test "$1" = check
 mkdir -p target/nextest
 echo artifact > target/artifact
 touch target/nextest/run-report
+if test -n "${FIXTURE_READY-}"; then
+  : > "$FIXTURE_READY"
+  while ! test -f "$FIXTURE_RELEASE"; do sleep 0.03; done
+fi
+echo "selected: the test binaries of 1 packages"
+printf './dev check step times (wall):\n  2.0 s  tests\n'
+printf 'fixture stderr\n' >&2
 if test "$(cat input)" = fail; then
   echo 'local or committed assertion failed'
   exit 37
@@ -183,6 +195,141 @@ fi
         self.git("commit", "--quiet", "-m", "Select a checkout-local tool", root=caller)
         self.assert_check(self.run_check(root=caller), 0, "checkout-local Cargo tool or build configuration",
                           f"check cwd={caller}")
+
+    def start_retained(self, root, label, **overrides):
+        gate = self.root.parent / label
+        gate.mkdir()
+        env = self.env | overrides | {
+            "FIXTURE_READY": str(gate / "ready"), "FIXTURE_RELEASE": str(gate / "release"),
+        }
+        inner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
+                 " v.FREE_FLOOR = v.COLD_HEADROOM = v.WARM_HEADROOM = 0;"
+                 " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
+        outer = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
+                 " v.merge_check_archive.spawn_collector = lambda *_: None;"
+                 " sys.exit(v.main([sys.executable, '-c', sys.argv[2], sys.argv[1]]))")
+        # Gates make this an overlapping run rather than a timing-sensitive replay.
+        child = subprocess.Popen([sys.executable, "-c", outer, str(Path(verify.__file__).parent), inner],
+                                 cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 env=env, start_new_session=True)
+
+        def cleanup():
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+            child.communicate()
+
+        self.addCleanup(cleanup)
+        deadline = time.monotonic() + 10
+        while not (gate / "ready").is_file() and child.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not (gate / "ready").is_file():
+            self.fail(f"{label} did not reach its gate")
+        return child, gate / "release"
+
+    def test_retained_invocations(self):
+        """Replay the WATERS same-key overlap and replace the memo after reuse."""
+        common = self.root / ".git"
+        saved = archive.archive_path(common)
+        state = common / "orchestrate"
+        checks = state / "checks"
+        checks.mkdir(parents=True)
+        one, two = (self.root.parent / name for name in ("one", "two"))
+        for tree in (one, two):
+            self.git("worktree", "add", "--quiet", "--detach", str(tree), self.base)
+        (self.root / "input").write_text("fail\n")
+        key = archive.checkout_key(self.root, self.base)
+        memo_path = checks / f"{key[:24]}-{archive.digest(archive.COMMAND)[:16]}.json"
+
+        def finish(child, release, wall, expected, *, interrupt=False, end_floor=0):
+            if interrupt:
+                os.killpg(child.pid, signal.SIGTERM)
+            else:
+                release.touch()
+            stdout, stderr = child.communicate(timeout=10)
+            self.assertEqual(child.returncode, expected, stderr)
+            invocation = archive.MARKER_PATTERN.search(stdout)[1]
+            ended = max(time.time(), end_floor)
+            log_key = "changed" if expected == 37 else key[:24]
+            stem = f"{log_key}-{archive.digest(archive.COMMAND)[:16]}-{child.pid}-{int(ended * 1e9)}"
+            run = {"command": archive.COMMAND, "started_s": round(ended - wall, 1),
+                   "seconds": wall, "exit": expected, "lock": None, "role": "build"}
+            for field, value in (("stdout", stdout), ("stderr", stderr)):
+                path = checks / f"{stem}.{field}"
+                path.write_text(value)
+                run[field] = str(path)
+            with (state / "check-runs.jsonl").open("a") as ledger:
+                ledger.write(json.dumps(run) + "\n")
+            return invocation, run, ended
+
+        def memo(run, stamp):
+            payload = {field: run[field] for field in ("command", "stdout", "stderr", "exit")}
+            payload["at"] = stamp
+            memo_path.write_text(json.dumps(payload))
+            os.utime(memo_path, (stamp, stamp))
+
+        first, release_a = self.start_retained(one, "first")
+        second, release_b = self.start_retained(two, "second")
+        a, row_a, end_a = finish(first, release_a, 377.7, 0)
+        memo(row_a, end_a + 0.01)
+        watcher = archive.Collector(common, saved)
+        watcher.poll(end_a + 0.02)
+        interrupted, never_release = self.start_retained(one, "interrupted", THRUM_MERGE_CACHE="0")
+        stuck, interrupted_row, _ = finish(interrupted, never_release, 12, 143, interrupt=True)
+        self.assertEqual(archive.read_json(saved / a / "record.json")["state"], "complete")
+
+        b, row_b, end_b = finish(second, release_b, 294.3, 0, end_floor=end_a + 0.25)
+        self.assertLess(row_b["started_s"], end_a)
+        self.assertLess(archive.read_json(saved / b / "record.json")["started_s"], end_a)
+        got = end_b + 0.35
+        pushed = end_b + 0.8
+        lock = {"asked_s": got - 0.25, "got_s": got, "released_s": pushed + 0.2}
+        # At the reused push both timed rows exist but A's memo is still current.
+        reflog = common / "logs" / archive.MAIN
+        reflog.parent.mkdir(parents=True, exist_ok=True)
+        reflog.write_text(f"{self.base} {self.base} Merge <merge@example.invalid> {int(pushed)} +0000\tupdate by push\n")
+        os.utime(reflog, (pushed, pushed))
+        watcher.poll(pushed + 0.01)
+        memo(row_b, pushed + 0.5)
+        watcher.poll(pushed + 0.55)
+        failure, release_fail = self.start_retained(self.root, "failure")
+        failed, failed_row, end_fail = finish(failure, release_fail, 48, 37)
+        watcher.poll(max(end_fail + 0.1, pushed + 0.6))
+
+        for field in ("stdout", "stderr"):
+            for path in checks.glob(f"*.{field}"):
+                path.unlink()
+        for tree in (one, two):
+            self.git("worktree", "remove", "--force", str(tree))
+        timed = archive.read_json(saved / "timed.json")
+        self.assertEqual(4, len(timed))
+        versions = {p.stem: archive.read_json(p) for p in (saved / "memos").glob("*.json")}
+        self.assertEqual({row_a["stdout"], row_b["stdout"]}, {v["memo"]["stdout"] for v in versions.values()})
+        bindings = {run["stdout"]: i for i, run in ((a, row_a), (b, row_b), (failed, failed_row))}
+        inferred = []
+        for pushed_s, locks in ((end_a + 0.05, []), (pushed, [lock])):
+            push = {"checkout_key": key, "pushed_s": int(pushed_s), "reflog_write_s": pushed_s}
+            inferred.append(resolve(push, timed, bindings, versions.values(), locks, saved, archive.COMMAND))
+        self.assertTrue(all("record" in found for found in inferred), inferred)
+        self.assertEqual([377.7, 377.7], [found["seconds"] for found in inferred])
+        self.assertEqual({a}, {found["record"]["id"] for found in inferred})
+        self.assertEqual("retained memo spanning verification", inferred[1]["binding"])
+        missing = resolve(push, timed, bindings, [versions[archive.digest(row_b["stdout"])]],
+                          [lock], saved, archive.COMMAND)
+        self.assertTrue(missing["disposition"].startswith("gap:"))
+        self.assertNotIn("seconds", missing)
+        self.assertEqual([377.7, 294.3], [row["seconds"] for row in missing["pre_push_successes"]])
+        for invocation, row, cache in ((a, row_a, "cold"), (b, row_b, "busy"),
+                                       (failed, failed_row, "caller changes")):
+            retained = invocation_record(saved, invocation, row)
+            self.assertIn(cache, "\n".join(retained["cache"]))
+            self.assertEqual("the test binaries of 1 packages", retained["selection"])
+            self.assertEqual({"tests": 2.0}, retained["step_seconds"])
+            self.assertEqual(row["exit"], retained["exit"])
+            self.assertIn("fixture stderr", archive.read_stream(saved / invocation, "stderr"))
+        partial = saved / f".{stuck}.partial"
+        self.assertEqual("incomplete", archive.read_json(partial / "record.json")["state"])
+        self.assertEqual(interrupted_row, archive.read_json(partial / "ledger.json")["row"])
+        self.assertFalse((saved / stuck).exists())
 
     def test_retention_and_low_space_reclaim_only_cache_artifacts(self):
         self.assert_check(self.run_check(), 0, "cold")

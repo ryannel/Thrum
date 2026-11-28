@@ -39,7 +39,8 @@ def invocation_record(archive, invocation, row=None):
     directory = archive / invocation
     record = read_json(directory / "record.json")
     binding = read_json(directory / "ledger.json")
-    if not record or not binding or record["id"] != invocation or binding["id"] != invocation:
+    if (not record or record["state"] != "complete" or not binding
+            or record["id"] != invocation or binding["id"] != invocation):
         raise ValueError(f"missing archive or timed binding for {invocation}")
     if row is None:
         row = binding["row"]
@@ -81,10 +82,15 @@ def resolve(push, timed, bindings, memos, locks, archive, command):
                 matching.extend(row for row in passes if all(row[field] == memo.get(field)
                                                             for field in ("stdout", "stderr"))
                                 and log_time(row) <= observed["written_s"])
+    # A timed row without paths has unknown tree identity. If it could have
+    # run in this verification interval, sole-pass inference is unavailable.
+    unkeyed = [row for row in timed if row["command"] == command and row["exit"] == 0
+               and not log_time(row) and row["started_s"] < high
+               and (not lock or row["started_s"] + row["seconds"] >= lock["got_s"] - 0.1)]
     if len(matching) == 1:
         run, proof = matching[0], "retained memo spanning verification"
-    elif len(passes) == 1 and not matching and (push.get("reflog_write_s")
-                                                or log_time(passes[0]) < push["pushed_s"]):
+    elif (len(passes) == 1 and not matching and not unkeyed
+          and (push.get("reflog_write_s") or log_time(passes[0]) < push["pushed_s"])):
         run, proof = passes[0], "sole successful pre-push invocation"
     else:
         return {**info, "disposition": "gap: pre-push verification cannot be uniquely bound"}
@@ -112,7 +118,7 @@ def window(window_dir, archive):
     activation_index = indices[0]
     timed = read_json(archive / "timed.json", [])
     bindings = {}
-    for path in archive.glob("*/ledger.json"):
+    for path in archive.glob("[0-9a-f]*/ledger.json"):
         saved = read_json(path)
         stdout = saved["row"]["stdout"]
         if stdout in bindings:
@@ -123,11 +129,17 @@ def window(window_dir, archive):
     merges = read_json(archive / "merges.json", [])
     seen, walls, audited, gaps = set(), [], [], []
     prior = pushes[activation_index]
+    activation_lower = start["pushed_s"]
+    activation_upper = prior.get("reflog_write_s") or activation_lower + 1
+    uncertain_slots = 0
     for push in pushes[activation_index + 1:]:
         row = dict(push)
         audited.append(row)
         if push["previous"] != prior["commit"] or push["pushed_s"] < prior["pushed_s"]:
             gaps.append({"commit": push["commit"], "reason": "retained push order is discontinuous"})
+            uncertain_slots += 1
+            if len(walls) + uncertain_slots >= LIMIT:
+                break
         prior = push
         if push["checkout_key"] == push["previous_key"]:
             row["disposition"] = "plan-only push"
@@ -142,9 +154,12 @@ def window(window_dir, archive):
             selected = record["selection"] or ""
             if selected.startswith("no Rust test binary"):
                 row["disposition"] = "no Rust test binary"
-            elif record["ledger"]["started_s"] <= (pushes[activation_index].get("reflog_write_s")
-                                                  or start["pushed_s"] + 1):
+            elif record["ledger"]["started_s"] <= activation_lower:
                 row["disposition"] = "invocation started before or at activation"
+            elif record["ledger"]["started_s"] <= activation_upper:
+                row["disposition"] = ("invocation started before or at activation"
+                                      if activation_upper < activation_lower + 1
+                                      else "gap: invocation start falls in the activation timestamp uncertainty")
             elif record["id"] in seen:
                 row["disposition"] = "same timed invocation already counted"
             elif selected.startswith(("the whole workspace", "the test binaries of ")):
@@ -156,7 +171,8 @@ def window(window_dir, archive):
         if row["disposition"].startswith("gap:"):
             gaps.append({"commit": push["commit"], "reason": row["disposition"]})
             row.pop("seconds", None)
-        if len(walls) == LIMIT:
+            uncertain_slots += 1
+        if len(walls) + uncertain_slots >= LIMIT:
             break
     remaining = LIMIT - len(walls)
     median = statistics.median(walls) if walls else None

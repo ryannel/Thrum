@@ -345,8 +345,8 @@ def check():
     os.execve(COMMAND[0], COMMAND, env)
 
 
-def main():
-    return merge_check_archive.run([sys.executable, str(Path(__file__).resolve()), "--check"])
+def main(command=None):
+    return merge_check_archive.run(command or [sys.executable, str(Path(__file__).resolve()), "--check"])
 
 
 if __name__ == "__main__":
