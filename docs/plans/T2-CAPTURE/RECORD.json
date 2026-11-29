@@ -542,9 +542,13 @@
       },
       "ends_stretch": true,
       "ready_for_review": {
-        "commit": "622b87816dd5e95a1c777fd2c1fbb71fd81a5ced",
-        "checked": "622b87816dd5e95a1c777fd2c1fbb71fd81a5ced",
-        "at": "2026-11-29T19:54:37Z",
+        "commit": "22a6863701b4c415b3dc7991a737dc6b5acf1ae6",
+        "checked": "22a6863701b4c415b3dc7991a737dc6b5acf1ae6",
+        "at": "2026-11-29T20:31:15Z",
+        "reused": [
+          "WP5.1",
+          "WP5.2"
+        ],
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
@@ -555,16 +559,16 @@
         "cli": "codex-cli 0.171.0-alpha.13.2",
         "path": "headless",
         "usage": {
-          "input": 145265,
-          "cached": 18115328,
-          "output": 29499,
+          "input": 39738,
+          "cached": 8965888,
+          "output": 11791,
           "turns": 1
         },
         "session_usage": {
-          "input": 145265,
-          "cached": 18115328,
-          "output": 29499,
-          "turns": 1
+          "input": 185003,
+          "cached": 27081216,
+          "output": 41290,
+          "turns": 2
         }
       },
       "diagnoses": [
