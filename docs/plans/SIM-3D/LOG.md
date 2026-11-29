@@ -116,3 +116,8 @@
   steep face at y = 4.5, and flush and sub-grid overruns in placement and source packets. Mac development,
   Mac release and Chrome Wasm matched all 15,639 rows. The 26 new rows preserve every earlier answer.
   [Review fix evidence](../../../.orchestrate/evidence/SIM-3D/WP3/review-fix/README.md).
+- 2026-11-29 WP3 resolves a flat cuboid's plane and closed edges from its supplied half-edges.
+  Mac ground queries and short rays now match the equivalent mesh at the reviewed edge and corner,
+  and stationary rays hit points on the plane. Nearby outside probes still select terrain. The
+  14 new conformance rows cover the edge, corner, outside, stationary and coplanar cases.
+  [Target proofs and reviewer probe replay](../../../.orchestrate/evidence/SIM-3D/WP3/flat-cuboid/README.md).

@@ -375,7 +375,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.1.log",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.1.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -394,7 +394,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.2.log",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.2.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -412,8 +412,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.3.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -432,7 +432,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.4.log",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.4.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -451,7 +451,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.5.log",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.5.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -461,7 +461,7 @@
           "ask": "Trace a gate edit and a short ray through a level containing a spread mesh. Does assembly use existing piece bounds and handles without copying or walking the unchanged meshes' triangles? Does query traversal skip disjoint subtrees in both WP2 trees, find heightfield cells from their grid positions, and call the pair test on each surviving primitive with the original cast? Identify where piece builds in the gate test are counted.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.6.md",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.6.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -486,7 +486,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.7.log",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.7.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
