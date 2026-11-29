@@ -316,7 +316,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut runtime =
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game runtime");
     if let Ok(value) = std::env::var("THRUM_WATER_RENDER_SCALE") {
-        let percent = value.parse().expect("render scale percent");
+        let percent: u32 = value.parse().expect("render scale percent");
         let scale = thrum_render::synthetic::RenderScale::STEPS
             .into_iter()
             .find(|scale| scale.percent() == percent)
