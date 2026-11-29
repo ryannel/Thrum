@@ -3905,7 +3905,33 @@
     },
     "WP28": {
       "definitions": "14b4e39297953f002ad7d59d4c90323ed69a60cf09e36109ebfb704073ac62de",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "f65650a8e1588ce42b95725ef88c682db5b666d0",
+          "review": ".orchestrate/evidence/WATERS/WP28-review.md",
+          "items": {
+            "WP28.1": "pass"
+          },
+          "summary": "WP28 passes. The default run skips the native early-time Metal comparison, and the existing release long-test entry runs it once with its original independent model, production grid and error bounds. The exact ignored case passed on Metal with overflow checks enabled.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 47655,
+            "cached": 485504,
+            "output": 3346,
+            "turns": 1
+          },
+          "at": "2026-11-29T22:10:07Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect ",
@@ -3936,6 +3962,13 @@
           "output": 22112,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f65650a8e1588ce42b95725ef88c682db5b666d0",
+        "review": ".orchestrate/evidence/WATERS/WP28-review.md",
+        "checked": "8d39e115eb8d39346f54aaa3d3dc86248b58a36e",
+        "at": "2026-11-29T22:10:07Z"
       }
     }
   },

@@ -2103,7 +2103,7 @@
     {
       "id": "WP28",
       "name": "The full early-time Metal sea comparison runs in the long tier",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The long tier detects the same native early-time errors across the production grid that the fast tier previously checked.",
       "items": [
         {
@@ -2114,8 +2114,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP28/WP28.1.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP28-review.md",
           "lock": "gpu"
         }
       ],
