@@ -1149,10 +1149,11 @@ for exists; it is the showcase's default that moves, because the owner asked for
 
 - **Which baselines move.** All five are captures of the valley as the game launches it, and all five are
   expected to move: `apple-tile-native`, `chrome-day-sdr`, `chrome-day-scene-linear`, `chrome-night-sdr` and
-  `chrome-night-scene-linear`. Sky light reaches the ground by day and by night. The pixels that move are on
+  `chrome-night-scene-linear`. Sky light reaches the ground by day and by night. At 1× the visible darkening is on
   surfaces within about the occlusion radius of another surface, at the foot of the sphere, the rock and the
-  cubes and in terrain creases, and each is darker; the sky, the stars and the bars are predicted not to
-  move. WP14's builder records which sets moved.
+  cubes and in terrain creases. The sky, stars and bars keep their bytes. WP14's builder records which sets
+  moved. [WP14.8](ATMOSPHERE/DESIGN.md#exact-baselines-for-wp14) gives the stored-step allowance for smooth
+  ground beyond the radius.
 - **Who refreshes them.** As for [`ATMOSPHERE` WP13](#ruling-on-atmosphere-wp13): WP14's builder regenerates
   each reference that moved, from the changed commit, with `APPLE-TILE`'s own scripts, in the landing that
   turns occlusion on in the showcase. In the registry it changes the `pin` and the `refresh` of each baseline

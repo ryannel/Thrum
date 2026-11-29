@@ -1404,3 +1404,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `native/sdr-1/pre-cut.surface-bgra8.gz` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` | `df47ef640a24b7d5ac3b75b1923b0308db9c0042fa17130ea6d9d3ee8456ad3a` | `1290434c3e1a74a5b04f2454053063e4eccab22f27dbfa9c224c031c6ba4e14d` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `f955ee04c1456727f711e80a69a8416234d2b7d8c35682caa9f90e23f0b4bd11` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` |
   | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `9f12a309ea07b89459684286d11893c4867e88001e81614e730d6ad67bf490c5` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` |
+
+- 2026-11-29 WP14.8 review found adjacent smooth-ground pixels beyond the showcase’s 1 m radius.
+  The lead accepted this depth-buffer sampling effect when it is invisible at 1×. WP14.8 now allows up to
+  two stored steps of darkening per channel there. The existing Metal words, Chrome signed masks and held
+  pairs distinguish it from a visible halo or lost ground contact. The byte checks for brightening,
+  sky, stars, bars, direct Sun shadows and Sun stills still apply.
+  [WP14 review](../../../.orchestrate/evidence/ATMOSPHERE/WP14-review.md)

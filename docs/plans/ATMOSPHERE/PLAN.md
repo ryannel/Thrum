@@ -4,6 +4,7 @@
 
 ## Open for the owner
 
+- Assumption: WP14.8 judges the 1 m radius by visible contact and the two-step smooth-ground allowance. An exact world-space cutoff for every depth-buffer sample is outside its scope.
 - Assumption: WP14.6 records paired costs and ways to reduce them. `APPLE-PRESENTATION` WP17 owns the full-screen 120 Hz judgement. If WP14 slows the frame measured at its closing sitting, the builder asks the lead to repeat that sitting.
 - Assumption: the valley and exit showcase request screen-space ambient occlusion on Mac and Chrome. Other engine scenes opt in. `CREATOR` and `GAME-SDK` own their scenes’ defaults.
 - Assumption: a one-frame delay is acceptable if the darkening follows an object that arrives or leaves within a few frames.

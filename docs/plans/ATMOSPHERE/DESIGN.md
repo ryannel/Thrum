@@ -2636,10 +2636,12 @@ WP14.8 compares its off path against the resulting native set and the four exist
 WP14 is meant to change the showcase's default output, so [rule 1](../ARCHITECTURE.md#exact-baselines) applies
 as a planned move and [the module list's ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp14) says which sets
 move and who refreshes them. All five registered sets are captures of the valley as the game launches it, by
-day and by night, and all five are expected to move: sky light reaches the ground at every hour. The pixels
-that move are on surfaces within about the radius of another surface: the foot of the sphere, the rock and the
-cubes, and creases in the terrain. The sky, the stars and the bars do not move. Scenes of other modules ask
-for no occlusion, so no other exact test is expected to move.
+day and by night, and all five are expected to move because sky light reaches the ground at every hour.
+At 1× the held pairs show soft contact at the feet of the sphere, rock and cubes and in terrain creases.
+Screen-space occlusion samples the depth buffer. On smooth ground beyond the showcase's 1 m radius,
+individual pixels or small clusters may darken by at most two stored steps per RGB channel, with no patch or halo
+visible at 1×. No channel brightens. The sky, stars, letterbox bars, direct Sun shadows and both Sun
+stills keep their bytes. Scenes of other modules ask for no occlusion, so no other exact test is expected to move.
 
 The starting native set is the WP13 guard-band output corrected under the
 [WP15 ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp15). WP15 lands before the off comparison.
