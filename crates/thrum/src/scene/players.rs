@@ -44,7 +44,7 @@ impl PlayerLine<'_> {
                 "Keep one character spawn line for this scene.",
             ));
         } else {
-            self.scene.player_spawn = Some(Arc::new(spawn.prepare()));
+            self.scene.player_spawn = Some((self.scene.enter.len(), Arc::new(spawn.prepare())));
         }
         self
     }
@@ -194,11 +194,15 @@ impl SpawnCallback {
                 occupant.character = Some(character);
                 occupant.spawn_pending = false;
                 let event = crate::CharacterSpawned { player, character };
-                if parts.stage == Landing::EnteringScene {
-                    state.entry_characters[player.seat()] = Some(event);
-                } else {
-                    context.candidate.events.extend(std::iter::once(event));
+                if matches!(parts.stage, Landing::EnteringScene | Landing::EnteringPhase)
+                    && matches!(
+                        context.candidate.transition,
+                        Some(crate::runtime::Transition::Scene(..))
+                    )
+                {
+                    state.entry_characters.push(event);
                 }
+                context.candidate.events.extend(std::iter::once(event));
                 Ok(())
             }),
         };

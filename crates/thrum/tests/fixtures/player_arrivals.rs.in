@@ -78,6 +78,7 @@ fn arena(scene: &mut Scene<Arena>) {
 }
 
 fn main() -> Result {
+    scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tick()?;
     let mut game = Game::new("arrivals")
         .resource(Placement(20))
         .resource(Observed::default())
@@ -162,6 +163,76 @@ fn main() -> Result {
     assert_eq!(game.character(first)?, other);
     assert!(game.alive(hero));
     assert_eq!(game.resource::<Observed>()?.late, 0);
+    assert!(game.events::<CharacterSpawned>().is_empty());
+    Ok(())
+}
+
+fn scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tick() -> Result {
+    #[derive(Phase)]
+    enum Round {
+        Prepare,
+    }
+
+    fn replace(mut players: PlayersMut<'_>) {
+        players.respawn(Player::FIRST);
+    }
+
+    fn before(players: Players<'_>, arrivals: Events<'_, CharacterSpawned>) {
+        assert_eq!(players.character(Player::FIRST), None);
+        assert!(arrivals.read().next().is_none());
+    }
+
+    fn after(
+        players: Players<'_>,
+        arrivals: Events<'_, CharacterSpawned>,
+        mut poses: Query<'_, &Transform2d>,
+    ) {
+        let character = players.character(Player::FIRST).unwrap();
+        assert_eq!(poses.under(character).count(), 1);
+        assert_eq!(
+            arrivals
+                .read()
+                .map(|event| event.character)
+                .collect::<Vec<_>>(),
+            [character]
+        );
+    }
+
+    fn after_respawn(players: Players<'_>, arrivals: Events<'_, CharacterSpawned>) {
+        let events: Vec<_> = arrivals.read().collect();
+        assert_eq!(events.len(), 2);
+        assert_ne!(events[0].character, events[1].character);
+        assert_eq!(players.character(Player::FIRST), Some(events[1].character));
+    }
+
+    fn first_tick(tick: Tick, players: Players<'_>, arrivals: Events<'_, CharacterSpawned>) {
+        if tick.number() == Tick::test(1).number() {
+            after_respawn(players, arrivals);
+        } else {
+            assert!(arrivals.read().next().is_none());
+        }
+    }
+
+    let mut game = Game::new("scene entry order")
+        .prefab(HERO, ())
+        .scene(|scene: &mut Scene| {
+            scene.on_enter(before);
+            scene
+                .players()
+                .spawn(|| HERO.at(0, 0).child((Transform2d::at(1, 0),)));
+            scene.on_enter(after);
+            scene.phases(Round::Prepare);
+            scene
+                .phase(Round::Prepare)
+                .on_enter((after, replace, after_respawn));
+            scene.rules(first_tick);
+        })
+        .test()?;
+    let landing = game.events::<CharacterSpawned>();
+    assert_eq!(landing.len(), 2);
+    game.step()?;
+    assert!(game.events::<CharacterSpawned>().is_empty());
+    game.step()?;
     assert!(game.events::<CharacterSpawned>().is_empty());
     Ok(())
 }

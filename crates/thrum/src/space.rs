@@ -215,7 +215,7 @@ impl Body {
     fn circle(self, slot: u32) -> Circle {
         let radius = match self.collider.geometry {
             Geometry::Circle(radius) => radius,
-            Geometry::Rect(half) => half.length(),
+            Geometry::Rect(half) => half.length().max(half.x.abs()).max(half.y.abs()),
             Geometry::Capsule(radius, half) => radius + half,
         };
         Circle {
@@ -252,6 +252,7 @@ struct LayerRows {
     next: Vec<Body>,
     circles: Vec<Circle>,
     grid: CircleIndex,
+    has_non_circles: bool,
     builds: u64,
 }
 
@@ -269,6 +270,7 @@ impl Snapshot {
                     next: Vec::new(),
                     circles: Vec::new(),
                     grid: CircleIndex::new(cell.0.0).map_err(spatial_error)?,
+                    has_non_circles: false,
                     builds: 0,
                 }),
             };
@@ -285,6 +287,10 @@ impl Snapshot {
                 }),
             );
             rows.grid.build(&rows.circles).map_err(spatial_error)?;
+            rows.has_non_circles = rows
+                .next
+                .iter()
+                .any(|body| !matches!(body.collider.geometry, Geometry::Circle(_)));
             std::mem::swap(&mut rows.bodies, &mut rows.next);
             self.builds += 1;
             rows.builds += 1;

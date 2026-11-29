@@ -295,6 +295,17 @@ impl EventBuffers {
             })
     }
 
+    pub(crate) fn discard_prefix<E: Event>(&mut self, count: usize) {
+        if count != 0
+            && let Some(events) = self
+                .0
+                .iter_mut()
+                .find_map(|(_, buffer)| buffer.as_any_mut().downcast_mut::<Vec<E>>())
+        {
+            events.drain(..count);
+        }
+    }
+
     pub(crate) fn clear(&mut self) {
         for (_, buffer) in &mut self.0 {
             buffer.clear();
@@ -362,7 +373,7 @@ pub(crate) struct State {
     pub(crate) roster: crate::player::Roster,
     pub(crate) input: crate::input::frame::Maps,
     pub(crate) away: crate::Away,
-    pub(crate) entry_characters: [Option<crate::CharacterSpawned>; crate::player::SEAT_COUNT],
+    pub(crate) entry_characters: Vec<crate::CharacterSpawned>,
 }
 
 impl Clone for State {
@@ -388,7 +399,7 @@ impl Clone for State {
         self.roster.clone_from(&source.roster);
         self.input.clone_from(&source.input);
         self.away = source.away;
-        self.entry_characters = source.entry_characters;
+        self.entry_characters.clone_from(&source.entry_characters);
     }
 }
 
@@ -455,7 +466,23 @@ impl StateEncode for State {
         }
         self.roster.write(&mut DataWriter(digest));
         self.input.encode(digest);
-        self.entry_characters.write(&mut DataWriter(digest));
+        // Preserve the retained encoding for arrivals in seat order, at most one per seat.
+        let mut seats = [None; crate::player::SEAT_COUNT];
+        for &event in &self.entry_characters {
+            seats[event.player.seat()] = Some(event);
+        }
+        seats.write(&mut DataWriter(digest));
+        if !self
+            .entry_characters
+            .iter()
+            .copied()
+            .eq(seats.into_iter().flatten())
+        {
+            (self.entry_characters.len() as u64).encode(digest);
+            for event in &self.entry_characters {
+                event.write(&mut DataWriter(digest));
+            }
+        }
     }
 }
 

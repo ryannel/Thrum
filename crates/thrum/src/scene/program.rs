@@ -60,10 +60,19 @@ struct Slot {
     scratch: Mutex<Changes>,
 }
 
+#[derive(Clone, Copy)]
+enum SpawnAt {
+    Tick,
+    Expiry(usize),
+    Exit(Option<usize>),
+    SceneEntry,
+    PhaseEntry(usize),
+}
+
 enum Step {
     Manual,
     Main(usize, Option<usize>, Rule),
-    Spawn(usize, usize, Landing, Option<usize>, Arc<SpawnCallback>),
+    Spawn(usize, usize, SpawnAt, Arc<SpawnCallback>),
     Expire(usize, usize, Option<usize>),
     ExpiryRule(usize, usize, Rule),
     Choose,
@@ -85,7 +94,7 @@ impl Step {
             | Self::EnterScene(_, rule)
             | Self::EnterPhase(_, _, rule) => (Some(rule), None),
             Self::Length(_, _, Duration::Read(read)) => (None, Some((read.name, &read.signature))),
-            Self::Spawn(_, _, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
+            Self::Spawn(_, _, _, spawn) => (None, Some((spawn.name, &spawn.signature))),
             _ => (None, None),
         };
         let base = rule.map(|rule| (rule.invoke.name, &rule.invoke.signature));
@@ -116,7 +125,7 @@ impl Step {
                 }
                 return names.register(read, origin);
             }
-            Self::Spawn(_, _, _, _, spawn) => return spawn.register(names, origin, module),
+            Self::Spawn(_, _, _, spawn) => return spawn.register(names, origin, module),
             _ => return Ok(()),
         };
         rule.invoke
@@ -184,9 +193,8 @@ impl Program {
         spawn: Option<&Arc<SpawnCallback>>,
         rules: Vec<(Option<usize>, Rule)>,
         main: &mut Vec<Step>,
-        enters: &mut Vec<Step>,
     ) -> Result<Vec<(Option<usize>, &'static str, Signature)>> {
-        main.extend(Self::spawn_steps(scene, spawn, Landing::Rules, None));
+        main.extend(Self::spawn_steps(scene, spawn, SpawnAt::Tick));
         let mut controls: Vec<(Option<usize>, &'static str, Signature)> = Vec::new();
         for (phase, rule) in rules {
             if rule.control {
@@ -209,28 +217,38 @@ impl Program {
             let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
             main.push(Step::Main(scene, phase, rule));
             if changes_players {
-                main.extend(Self::spawn_steps(scene, spawn, Landing::Rules, None));
+                main.extend(Self::spawn_steps(scene, spawn, SpawnAt::Tick));
             }
         }
-        enters.extend(Self::spawn_steps(
-            scene,
-            spawn,
-            Landing::EnteringScene,
-            None,
-        ));
         Ok(controls)
     }
 
     fn spawn_steps(
         scene: usize,
         spawn: Option<&Arc<SpawnCallback>>,
-        stage: Landing,
-        expiry_phase: Option<usize>,
+        at: SpawnAt,
     ) -> impl Iterator<Item = Step> + '_ {
         spawn.into_iter().flat_map(move |spawn| {
             (0..crate::player::SEAT_COUNT)
-                .map(move |seat| Step::Spawn(scene, seat, stage, expiry_phase, Arc::clone(spawn)))
+                .map(move |seat| Step::Spawn(scene, seat, at, Arc::clone(spawn)))
         })
+    }
+
+    fn schedule_landing_rules(
+        steps: &mut Vec<Step>,
+        rules: impl IntoIterator<Item = Rule>,
+        step: impl Fn(Rule) -> Step,
+        scene: usize,
+        spawn: Option<&Arc<SpawnCallback>>,
+        at: SpawnAt,
+    ) {
+        for rule in rules {
+            let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
+            steps.push(step(rule));
+            if changes_players {
+                steps.extend(Self::spawn_steps(scene, spawn, at));
+            }
+        }
     }
 
     pub(crate) fn compile(
@@ -258,20 +276,32 @@ impl Program {
                 crate::runtime::check_value(value.as_ref())?;
             }
             let mut phase_exits = Vec::new();
+            let (spawn_after_enter, player_spawn) = definition
+                .player_spawn
+                .as_ref()
+                .map_or((0, None), |(position, spawn)| (*position, Some(spawn)));
+            let mut entry = definition.enter.into_iter();
             enters.extend(
-                definition
-                    .enter
-                    .into_iter()
+                entry
+                    .by_ref()
+                    .take(spawn_after_enter)
                     .map(|rule| Step::EnterScene(scene, rule)),
             );
-            let player_spawn = definition.player_spawn.as_ref();
+            enters.extend(Self::spawn_steps(scene, player_spawn, SpawnAt::SceneEntry));
+            Self::schedule_landing_rules(
+                &mut enters,
+                entry,
+                |rule| Step::EnterScene(scene, rule),
+                scene,
+                player_spawn,
+                SpawnAt::SceneEntry,
+            );
             let controls = Self::schedule_players(
                 scene,
                 definition.label,
                 player_spawn,
                 definition.main,
                 &mut main,
-                &mut enters,
             )?;
             for (phase, definition) in definition.phases.into_iter().enumerate() {
                 let next = match &definition.expiry {
@@ -282,41 +312,43 @@ impl Program {
                     expiries.push(Step::Expire(scene, phase, next));
                 }
                 if let Some(Expiry::Run(rules)) = definition.expiry {
-                    for rule in rules {
-                        let changes_players = crate::player::mutates_roster(&rule.invoke.signature);
-                        expiries.push(Step::ExpiryRule(scene, phase, rule));
-                        if changes_players {
-                            expiries.extend(Self::spawn_steps(
-                                scene,
-                                player_spawn,
-                                Landing::Rules,
-                                Some(phase),
-                            ));
-                        }
-                    }
+                    Self::schedule_landing_rules(
+                        &mut expiries,
+                        rules,
+                        |rule| Step::ExpiryRule(scene, phase, rule),
+                        scene,
+                        player_spawn,
+                        SpawnAt::Expiry(phase),
+                    );
                 }
-                phase_exits.extend(
-                    definition
-                        .exit
-                        .into_iter()
-                        .map(|rule| Step::Exit(scene, Some(phase), rule)),
+                Self::schedule_landing_rules(
+                    &mut phase_exits,
+                    definition.exit,
+                    |rule| Step::Exit(scene, Some(phase), rule),
+                    scene,
+                    player_spawn,
+                    SpawnAt::Exit(Some(phase)),
                 );
                 if let Some(length) = definition.duration {
                     phases.push(Step::Length(scene, phase, length));
                 }
-                phases.extend(
-                    definition
-                        .enter
-                        .into_iter()
-                        .map(|rule| Step::EnterPhase(scene, phase, rule)),
+                Self::schedule_landing_rules(
+                    &mut phases,
+                    definition.enter,
+                    |rule| Step::EnterPhase(scene, phase, rule),
+                    scene,
+                    player_spawn,
+                    SpawnAt::PhaseEntry(phase),
                 );
             }
             exits.extend(phase_exits);
-            exits.extend(
-                definition
-                    .exit
-                    .into_iter()
-                    .map(|rule| Step::Exit(scene, None, rule)),
+            Self::schedule_landing_rules(
+                &mut exits,
+                definition.exit,
+                |rule| Step::Exit(scene, None, rule),
+                scene,
+                player_spawn,
+                SpawnAt::Exit(None),
             );
             let space_cell = definition.space_cell;
             if let Some(cell) = space_cell {
@@ -767,7 +799,7 @@ impl Program {
                 candidate.state.scene = *index;
                 candidate.state.space_cell = self.scenes[*index].space_cell;
                 candidate.state.away = self.scenes[*index].away;
-                candidate.state.entry_characters.fill(None);
+                candidate.state.entry_characters.clear();
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
                 candidate.state.scene_entered = call.tick;
                 candidate.state.resources.remove_scene();
@@ -821,7 +853,7 @@ impl Program {
         state.resources.update_players(&state.roster, true);
         call.candidate
             .events
-            .extend(state.entry_characters.iter_mut().filter_map(Option::take));
+            .extend(state.entry_characters.drain(..));
         if std::mem::take(&mut state.roster.announce_first) {
             call.candidate
                 .events
@@ -926,20 +958,8 @@ impl Program {
                     }
                 }
             }
-            Step::Spawn(when_scene, seat, stage, expiry_phase, spawn) if *when_scene == scene => {
-                let active = if *stage == Landing::EnteringScene {
-                    matches!(call.candidate.transition, Some(Transition::Scene(..)))
-                } else {
-                    matches!(
-                        *authority.operation.lock().expect("operation"),
-                        Operation::Tick
-                    )
-                };
-                let on_expiry = expiry_phase.is_none()
-                    || (*expiry_phase == phase
-                        && call.candidate.state.phase_clock.remaining == Some(0));
-                if active
-                    && on_expiry
+            Step::Spawn(when_scene, seat, at, spawn) if *when_scene == scene => {
+                if let Some(stage) = Self::spawn_stage(authority, call.candidate, *at)
                     && let Some(occupant) = call.candidate.state.roster.occupant(*seat)
                     && occupant.spawn_pending
                     && !(call.candidate.state.away == crate::Away::Remove
@@ -948,7 +968,7 @@ impl Program {
                     call.player = Some((occupant.player, occupant.character));
                     self.invoke(
                         &mut spawn.invoke.lock().expect("character spawn"),
-                        *stage,
+                        stage,
                         call,
                     )?;
                     call.player = None;
@@ -1003,21 +1023,7 @@ impl Program {
                 }
             }
             Step::Exit(when_scene, when_phase, rule) if *when_scene == scene => {
-                let stage = match (&call.candidate.transition, *when_phase) {
-                    (Some(Transition::Scene(..)), when) if when.is_none() || when == phase => {
-                        Some(Landing::LeavingScene)
-                    }
-                    (Some(Transition::Phase(_)), Some(when)) if Some(when) == phase => {
-                        Some(Landing::LeavingPhase)
-                    }
-                    _ => None,
-                };
-                if let Some(stage) = stage
-                    && !matches!(
-                        *authority.operation.lock().expect("operation"),
-                        Operation::Start(..)
-                    )
-                {
+                if let Some(stage) = Self::exit_stage(authority, call.candidate, *when_phase) {
                     self.rule(rule, stage, 0, call)?;
                 }
             }
@@ -1078,6 +1084,53 @@ impl Program {
             _ => {}
         }
         Ok(())
+    }
+
+    fn spawn_stage(authority: &Authority, candidate: &Candidate, at: SpawnAt) -> Option<Landing> {
+        match at {
+            SpawnAt::Tick | SpawnAt::Expiry(_) => {
+                let active = match at {
+                    SpawnAt::Expiry(phase) => {
+                        candidate.state.phase == Some(phase)
+                            && candidate.state.phase_clock.remaining == Some(0)
+                    }
+                    _ => true,
+                };
+                (active
+                    && matches!(
+                        *authority.operation.lock().expect("operation"),
+                        Operation::Tick
+                    ))
+                .then_some(Landing::Rules)
+            }
+            SpawnAt::Exit(phase) => Self::exit_stage(authority, candidate, phase),
+            SpawnAt::SceneEntry => matches!(candidate.transition, Some(Transition::Scene(..)))
+                .then_some(Landing::EnteringScene),
+            SpawnAt::PhaseEntry(phase) => Self::entering(candidate, candidate.state.scene, phase)
+                .then_some(Landing::EnteringPhase),
+        }
+    }
+
+    fn exit_stage(
+        authority: &Authority,
+        candidate: &Candidate,
+        phase: Option<usize>,
+    ) -> Option<Landing> {
+        if matches!(
+            *authority.operation.lock().expect("operation"),
+            Operation::Start(..)
+        ) {
+            return None;
+        }
+        match &candidate.transition {
+            Some(Transition::Scene(..)) if phase.is_none() || phase == candidate.state.phase => {
+                Some(Landing::LeavingScene)
+            }
+            Some(Transition::Phase(_)) if phase.is_some() && phase == candidate.state.phase => {
+                Some(Landing::LeavingPhase)
+            }
+            _ => None,
+        }
     }
 
     fn entering(candidate: &Candidate, scene: usize, phase: usize) -> bool {

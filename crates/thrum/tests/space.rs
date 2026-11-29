@@ -96,6 +96,39 @@ fn spatial_results_use_layers_shapes_and_spawn_order() -> Result {
 }
 
 #[test]
+fn current_and_tick_start_find_exact_rectangle_vertices() -> Result {
+    fn place(mut entities: Entities<'_>) {
+        entities.spawn((Transform2d::ORIGIN, Collider2d::rect(2, 2).on(HEROES)));
+        entities.spawn((Transform2d::ORIGIN, Collider2d::circle(1).on(HEROES)));
+        entities.spawn((Transform2d::ORIGIN, Collider2d::rect(2, 2).on(ENEMIES)));
+    }
+
+    fn check(space: Space2d<'_>) {
+        for view in [&space, &space.at_tick_start()] {
+            assert_eq!(
+                view.in_rect(Rect::new(vec2(1, 1), vec2(2, 2)))
+                    .on(HEROES)
+                    .count(),
+                1
+            );
+            for point in [vec2(1, 1), vec2(-1, 1), vec2(1, -1), vec2(-1, -1)] {
+                assert_eq!(view.within(point, 0).on(HEROES).count(), 1);
+            }
+            assert!(!view.within(vec2(1.01, 1), 0).on(HEROES).any());
+        }
+    }
+
+    let mut game = Game::new("closed rectangle corners")
+        .scene(|scene: &mut Scene| {
+            scene.space2d(Space2d::cells(0.25));
+            scene.on_enter(place);
+            scene.rules(check);
+        })
+        .test()?;
+    game.step()
+}
+
+#[test]
 fn previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid() -> Result {
     fn before(space: Space2d<'_>) {
         assert!(space.nearest(Vec2::ZERO).any());

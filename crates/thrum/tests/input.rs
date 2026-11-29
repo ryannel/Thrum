@@ -105,6 +105,49 @@ struct View {
     facing: Heading,
 }
 
+#[test]
+fn departed_input_cannot_change_the_new_stays_buttons_or_frame_loss() -> Result {
+    let mut game = Game::new("input after seat reuse")
+        .resource(Buttons::default())
+        .scene(|scene: &mut Scene| scene.rules(observe))
+        .test()?;
+    let former = Player::FIRST;
+    game.step()?;
+    game.leave(former);
+    let next = game.join()?;
+    assert_eq!(former.index(), next.index());
+    game.player(next).hold(Steer::JUMP);
+    game.player(former).release(Steer::JUMP);
+    game.step()?;
+
+    let read = |game: &TestGame| game.resource::<Buttons>().unwrap().0[0];
+    assert_eq!(read(&game).presses, 1);
+    game.player(former).release(Steer::JUMP);
+    game.player(former).stall_input(3);
+    game.step()?;
+    assert_eq!(read(&game), Button::held(true));
+
+    game.player(next).stall_input(2);
+    game.player(former).stall_input(0);
+    game.step()?;
+    assert_eq!(read(&game), Button::held(true));
+    game.step()?;
+    assert_eq!(
+        read(&game),
+        Button {
+            released: true,
+            ..Button::default()
+        }
+    );
+    game.step()?;
+    assert_eq!(read(&game), Button::held(true));
+    let digest = game.digest();
+    game.rewind(4)?;
+    while game.replay_next()? {}
+    assert_eq!(game.digest(), digest);
+    Ok(())
+}
+
 #[derive(Resource)]
 struct HeadingSeen(Angle);
 

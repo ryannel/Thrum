@@ -1,5 +1,19 @@
 use thrum::prelude::*;
 
+#[derive(Phase)]
+enum Round {
+    Prepare,
+    Play,
+}
+
+fn replace(mut players: PlayersMut<'_>) {
+    players.respawn(Player::FIRST);
+}
+
+fn spawn() -> impl Spawn {
+    (Transform2d::ORIGIN,)
+}
+
 #[test]
 fn arriving_players_and_bots_land_with_their_children_and_events() {
     let result = crate::prefabs::rustc(include_str!("fixtures/player_arrivals.rs.in"), true);
@@ -45,21 +59,8 @@ fn every_departure_from_the_same_seat_keeps_its_value_for_the_tick() -> Result {
 
 #[test]
 fn expiry_respawn_lands_before_the_next_expiry_rule() -> Result {
-    #[derive(Phase)]
-    enum Round {
-        Play,
-    }
-
     #[derive(Resource, Default)]
     struct Seen(Option<Entity>);
-
-    fn spawn() -> impl Spawn {
-        (Transform2d::ORIGIN,)
-    }
-
-    fn replace(mut players: PlayersMut<'_>) {
-        players.respawn(Player::FIRST);
-    }
 
     #[expect(
         clippy::needless_pass_by_value,
@@ -107,6 +108,52 @@ fn expiry_respawn_lands_before_the_next_expiry_rule() -> Result {
     assert_eq!(game.digest(), digest);
     assert_eq!(game.character(Player::FIRST)?, replacement);
     assert_eq!(game.events::<CharacterSpawned>().len(), 1);
+    game.step()?;
+    assert_eq!(game.events::<CharacterSpawned>(), []);
+    Ok(())
+}
+
+#[test]
+fn phase_entry_respawn_lands_before_the_following_rule() -> Result {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are lent by value"
+    )]
+    fn observe(players: Players<'_>, events: Events<'_, CharacterSpawned>) {
+        let character = players.character(Player::FIRST).unwrap();
+        assert_eq!(
+            events
+                .read()
+                .map(|event| event.character)
+                .collect::<Vec<_>>(),
+            [character]
+        );
+    }
+
+    let mut game = Game::new("phase entry respawn")
+        .scene(|scene: &mut Scene| {
+            scene.players().spawn(spawn);
+            scene.phases(Round::Prepare);
+            scene
+                .phase(Round::Prepare)
+                .lasts(seconds(2.0 / 60.0))
+                .then(Round::Play);
+            scene.phase(Round::Play).on_enter((replace, observe));
+        })
+        .test()?;
+    game.step()?;
+    let original = game.character(Player::FIRST)?;
+    assert_eq!(game.events::<CharacterSpawned>().len(), 1);
+    game.step()?;
+    let replacement = game.character(Player::FIRST)?;
+    assert_ne!(original, replacement);
+    assert!(game.get::<Transform2d>(original).is_err());
+    assert_eq!(game.events::<CharacterSpawned>().len(), 1);
+    let digest = game.digest();
+    game.rewind(1)?;
+    assert!(game.replay_next()?);
+    assert_eq!(game.digest(), digest);
+    assert_eq!(game.character(Player::FIRST)?, replacement);
     game.step()?;
     assert_eq!(game.events::<CharacterSpawned>(), []);
     Ok(())

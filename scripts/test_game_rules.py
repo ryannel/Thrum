@@ -193,13 +193,29 @@ fn length() -> Seconds { seconds(1) }
     def test_inline_rules_in_a_binary_target(self):
         self.root.unlink()
         self.rules.unlink()
+        self.manifest.write_text(self.manifest.read_text().replace(
+            '[features]', 'description = "Round-based arena"\n[features]'))
+        (self.game / "build.rs").write_text('''fn main() {
+    println!("cargo::rustc-env=ARENA_TITLE=checked via Cargo");
+    let output = std::env::var_os("OUT_DIR").unwrap();
+    std::fs::write(std::path::PathBuf::from(output).join("arena.txt"), "arena").unwrap();
+}
+''')
         main = self.source / "main.rs"
-        source = 'mod rules { ' + SCORE + '}\n' + BODY + '\nfn main() {}\n'
+        description = '''{
+    assert_eq!(env!("CARGO_PKG_DESCRIPTION"), "Round-based arena");
+    assert_eq!(include_str!(concat!(env!("OUT_DIR"), "/arena.txt")), "arena");
+    env!("ARENA_TITLE")
+}'''
+        source = ('mod rules { ' + SCORE + '}\n' + BODY.replace('"Checked"', description)
+                  + '\nfn main() { game().test().unwrap().step().unwrap(); }\n')
         main.write_text(source.replace(DECLARATION, ""))
         self.check_source("rules::score", ".add(rules_module!(crate::rules))")
         main.write_text(source)
         self.check_source()
         self.step()
+        subprocess.run(["cargo", "run", "--locked", "--offline", "--quiet"],
+                       cwd=self.game, env=self.environment, check=True)
 
     def source_free_inline(self, checked):
         declared = DECLARATION if checked else ""

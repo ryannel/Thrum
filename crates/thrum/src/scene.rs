@@ -78,7 +78,7 @@ pub(crate) struct Definition {
     pub(crate) enter: Vec<Rule>,
     pub(crate) exit: Vec<Rule>,
     pub(crate) invalid: Option<Error>,
-    pub(crate) player_spawn: Option<Arc<SpawnCallback>>,
+    pub(crate) player_spawn: Option<(usize, Arc<SpawnCallback>)>,
     pub(crate) away: crate::Away,
 }
 

@@ -441,11 +441,8 @@ impl TestGame {
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
-        let mut roster = self.authority.state.roster.clone();
-        for change in &self.inputs.roster {
-            change.preview(&mut roster);
-        }
-        *self.inputs.frames = self.sampler.frames(&roster);
+        let carried_arrivals = self.authority.state.entry_characters.len();
+        *self.inputs.frames = self.sampler.frames(&self.input_roster());
         self.history
             .step(
                 &mut self.runtime,
@@ -454,7 +451,7 @@ impl TestGame {
                 &self.inputs,
             )
             .map_err(history_error)?;
-        self.authority.events.collect(&mut self.candidate.events);
+        self.collect_step_events(carried_arrivals);
         self.inputs.roster.clear();
         self.sampler.finish();
         Ok(())
@@ -504,10 +501,7 @@ impl TestGame {
     }
 
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
-        let mut roster: Roster = self.authority.state.roster.clone();
-        for change in &self.inputs.roster {
-            change.preview(&mut roster);
-        }
+        let mut roster = self.input_roster();
         let seat = if bot {
             roster.bot_seat()
         } else {
@@ -523,6 +517,14 @@ impl TestGame {
         })?;
         self.inputs.roster.push(RosterChange::Join { seat, bot });
         Ok(roster.enter(seat, bot))
+    }
+
+    fn input_roster(&self) -> Roster {
+        let mut roster = self.authority.state.roster.clone();
+        for change in &self.inputs.roster {
+            change.preview(&mut roster);
+        }
+        roster
     }
 
     /// Have this player leave in the next tick.
@@ -612,15 +614,25 @@ impl TestGame {
     /// assert_eq!(game.digest(), before);
     /// ```
     pub fn replay_next(&mut self) -> Result<bool> {
+        let carried_arrivals = self.authority.state.entry_characters.len();
         let stepped = self
             .history
             .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate)
             .map_err(history_error)?;
         if stepped {
-            self.authority.events.collect(&mut self.candidate.events);
+            self.collect_step_events(carried_arrivals);
             self.sampler.resume(&self.authority.state.input);
         }
         Ok(stepped)
+    }
+
+    fn collect_step_events(&mut self, carried_arrivals: usize) {
+        // The landing already delivered these to the harness. They return at
+        // the head of the first tick's events so the scene's rules can read them.
+        self.candidate
+            .events
+            .discard_prefix::<crate::CharacterSpawned>(carried_arrivals);
+        self.authority.events.collect(&mut self.candidate.events);
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]

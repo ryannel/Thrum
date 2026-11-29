@@ -122,10 +122,11 @@ def target(package):
     raise ValueError("a game needs a library or binary Cargo target")
 
 
-def build_artifacts(directory, selection):
+def build_artifacts(directory, selection, env):
     try:
-        messages = sdk_surface.cargo(
-            ["rustc", "--locked", "--offline", "--message-format=json", *selection], directory)
+        messages = subprocess.check_output(
+            ["cargo", "rustc", "--locked", "--offline", "--message-format=json", *selection],
+            cwd=directory, env=env, text=True)
     except subprocess.CalledProcessError as error:
         messages = [json.loads(line) for line in error.stdout.splitlines()]
         diagnostics = "".join(message["message"]["rendered"] or "" for message in messages
@@ -138,48 +139,44 @@ def rlib(artifact):
     return next((Path(filename) for filename in artifact["filenames"] if filename.endswith(".rlib")), None)
 
 
-def binary_as_library(package, target_artifact, libraries, deps, link_args, workspace):
-    """Expose game() from a one-file binary without running main or enabling cfg(test)."""
-    selected = target_artifact["target"]
-    name = selected["name"].replace("-", "_")
-    path = workspace / f"lib{name}.rlib"
-    command = [os.environ.get("RUSTC", "rustc"), "--crate-type=rlib", "--crate-name", name,
-               "--edition", selected["edition"], "-o", str(path), *link_args]
-    for dep in deps:
-        if dep["pkg"] in libraries and any(kind["kind"] is None for kind in dep["dep_kinds"]):
-            command.extend(["--extern", f'{dep["name"]}={libraries[dep["pkg"]]}'])
-    for feature in target_artifact["features"]:
-        command.extend(["--cfg", f"feature={json.dumps(feature)}"])
-    directory = Path(package["manifest_path"]).parent
-    build_env = dict(os.environ, CARGO_MANIFEST_DIR=str(directory), CARGO_CRATE_NAME=name,
-                     CARGO_BIN_NAME=selected["name"], CARGO_PKG_NAME=package["name"],
-                     CARGO_PKG_VERSION=package["version"])
-    subprocess.run([*command, selected["src_path"]], cwd=directory, env=build_env, check=True)
-    return path
-
-
-def declared_rules_path(package, deps, workspace):
+def declared_rules_path(package, workspace):
     """Read the declaration on the Game returned by the normal game target."""
     kind, name, _ = target(package)
     directory = Path(package["manifest_path"]).parent
-    selection = ["--lib", "--crate-type", "rlib"] if kind == "lib" else ["--bin", name]
-    artifacts = build_artifacts(directory, selection)
+    env = os.environ.copy()
+    binary_library = None
+    if kind == "lib":
+        selection = ["--lib", "--crate-type", "rlib"]
+    else:
+        # Ask Cargo to build the normal bin and use that rustc invocation to expose
+        # game() as a library. Build-script settings and package metadata stay intact.
+        wrapper = workspace / ("rules-rustc.exe" if os.name == "nt" else "rules-rustc")
+        subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2024",
+                        str(ROOT / "scripts" / "game_rules_rustc.rs"), "-o", wrapper], check=True)
+        binary_library = workspace / f"lib{name.replace('-', '_')}.rlib"
+        # A fresh marker makes Cargo run rustc even if the normal binary is cached.
+        # The wrapper removes it before compiling either crate type.
+        marker = f'--cfg=thrum_rules_probe={json.dumps(workspace.name)}'
+        env.update(RUSTC_WRAPPER=str(wrapper), THRUM_RULES_PROBE_CFG=marker,
+                   THRUM_RULES_PROBE_LIBRARY=str(binary_library))
+        selection = ["--bin", name, "--", marker]
+    artifacts = build_artifacts(directory, selection, env)
     targets = [artifact for artifact in artifacts if artifact["reason"] == "compiler-artifact"]
     entry, = (artifact for artifact in targets
               if artifact["package_id"] == package["id"] and artifact["target"]["name"] == name
               and (kind in artifact["target"]["kind"]
                    or (kind == "lib" and "rlib" in artifact["target"]["kind"])))
-    libraries = {artifact["package_id"]: path for artifact in targets if (path := rlib(artifact))}
     # Cargo's build-directory layout can give every unit its own output directory.
     # Rustc needs the metadata and proc-macro paths as well as the rlibs.
     link_paths = {f"dependency={Path(path).parent}"
                   for artifact in targets for path in artifact["filenames"]}
-    entry_library = rlib(entry)
     for artifact in artifacts:
         if artifact["reason"] == "build-script-executed":
             link_paths.update(artifact["linked_paths"])
     link_args = [option for path in sorted(link_paths) for option in ("-L", path)]
-    library = entry_library or binary_as_library(package, entry, libraries, deps, link_args, workspace)
+    library = binary_library or rlib(entry)
+    if library is None or not library.is_file():
+        raise ValueError(f"Cargo did not produce a probe library for {name}")
     probe = workspace / ("rules-entry.exe" if os.name == "nt" else "rules-entry")
     command = [os.environ.get("RUSTC", "rustc"), "--edition=2024",
                "--extern", f"checked_game={library}", "-o", str(probe), *link_args]
@@ -315,7 +312,7 @@ def checked_rules(directory, workspace):
     if dependency is None and root_module(source) is not None:
         # Report reserved root names even if game() delegates to that item.
         Rules(package, source_path, {}).check_root_name()
-    declared = declared_rules_path(package, deps, workspace)
+    declared = declared_rules_path(package, workspace)
     if not declared:
         if dependency:
             functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))

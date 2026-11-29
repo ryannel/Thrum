@@ -62,7 +62,7 @@ impl Sampler {
 }
 
 impl TestGame {
-    /// Supply input for one current or joining player.
+    /// Supply input for one current or joining player. Input for a departed player is ignored.
     ///
     /// ```
     /// # use thrum::prelude::*;
@@ -76,8 +76,13 @@ impl TestGame {
     /// peer.press(Controls::JUMP);
     /// ```
     pub fn player(&mut self, player: Player) -> TestPlayer<'_> {
+        let current = if self.inputs.roster.is_empty() {
+            self.authority.state.roster.get(player).is_some()
+        } else {
+            self.input_roster().get(player).is_some()
+        };
         TestPlayer {
-            sampler: &mut self.sampler,
+            sampler: current.then_some(&mut self.sampler),
             player,
         }
     }
@@ -177,13 +182,14 @@ impl TestGame {
 /// peer.hold(Controls::JUMP);
 /// ```
 pub struct TestPlayer<'a> {
-    sampler: &'a mut Sampler,
+    sampler: Option<&'a mut Sampler>,
     player: Player,
 }
 
 impl TestPlayer<'_> {
     fn field<A: Actions, T>(&mut self, action: Action<A, T>) -> Option<&mut T> {
         self.sampler
+            .as_mut()?
             .maps
             .sample::<A>(self.player)
             .map(action.get_mut)
@@ -286,11 +292,13 @@ impl TestPlayer<'_> {
     /// peer.stall_input(2);
     /// ```
     pub fn stall_input(&mut self, ticks: u64) {
-        self.sampler.losses[self.player.seat()] = Loss {
-            player: Some(self.player),
-            remaining: ticks,
-            repeated: false,
-        };
+        if let Some(sampler) = &mut self.sampler {
+            sampler.losses[self.player.seat()] = Loss {
+                player: Some(self.player),
+                remaining: ticks,
+                repeated: false,
+            };
+        }
     }
 }
 

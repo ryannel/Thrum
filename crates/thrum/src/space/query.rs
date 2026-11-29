@@ -322,9 +322,13 @@ impl Found<'_> {
                 continue;
             }
             if let Some(shape) = broad {
-                if let Err(error) = rows.grid.query(shape, |candidate| {
-                    consider(rows.bodies[candidate.slot as usize]);
-                }) {
+                let mut visit = |candidate: &Circle| consider(rows.bodies[candidate.slot as usize]);
+                let result = if rows.has_non_circles {
+                    rows.grid.query_candidates(shape, &mut visit)
+                } else {
+                    rows.grid.query(shape, &mut visit)
+                };
+                if let Err(error) = result {
                     self.space.refuse(spatial_error(error));
                 }
             } else {

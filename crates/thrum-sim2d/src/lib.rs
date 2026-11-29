@@ -219,6 +219,22 @@ impl CircleIndex {
         self.query_matching(shape, |circle| shape.intersects(circle), visit)
     }
 
+    /// Visit candidates from cells that can contain overlaps, in the same order as `query`.
+    /// Use this when a row's radius bounds its extent along each axis and the caller
+    /// owns the exact shape predicate.
+    ///
+    /// # Errors
+    /// A shape coordinate or radius is outside the domain, or box bounds are reversed.
+    /// # Panics
+    /// If the caller's visitor panics or the body count exceeds i64.
+    pub fn query_candidates(
+        &self,
+        shape: Shape,
+        visit: impl FnMut(&Circle),
+    ) -> Result<(), QueryError> {
+        self.query_matching(shape, |_| true, visit)
+    }
+
     fn query_matching(
         &self,
         shape: Shape,
