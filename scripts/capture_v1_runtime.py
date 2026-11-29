@@ -442,6 +442,8 @@ def run(args):
     else:
         environment.pop('THRUM_CAPTURE_OBSERVER_ONLY', None)
     environment['THRUM_CAPTURE_EXTENT'] = ','.join(map(str,extent))
+    if getattr(args, 'render_scale', None) is not None:
+        environment['THRUM_CAPTURE_RENDER_SCALE'] = str(args.render_scale)
     if args.case in ('sprites-status', 'sprites-menu'):
         environment.setdefault('THRUM_CAPTURE_STATUS_DENSITY', '2')
     for option, variable in [('reconstruction','THRUM_RECONSTRUCTION'),('overlay','THRUM_ROUTE_OVERLAY'),('recipe','THRUM_RECIPE')]:
@@ -608,6 +610,8 @@ if __name__ == "__main__":
     parser.add_argument('--reconstruction', choices=['off','taau','metalfx'])
     parser.add_argument('--overlay', choices=['off','proof','motion','reconstruction'])
     parser.add_argument('--recipe', choices=['portable','apple-tile'])
+    parser.add_argument('--render-scale', type=int, choices=[67],
+                        help='use the 67 percent gameplay render floor at the requested output extent')
     parser.add_argument("--case", choices=[
         "pan", "route", "variants", "running", "render-stall", "input-stall", "off", "writer-slow",
         "reconstruction-pan", "content-edits", "reconstruction-stars", "reconstruction-scrub",
