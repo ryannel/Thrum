@@ -244,12 +244,12 @@
       }
     },
     "WP4": {
-      "definitions": "7ce25efa0ab15282d9c93c50ca8077b9809f821373e1665d369ec718f7e32386",
+      "definitions": "bfb4b03641af9fd2d9b5507e841dbf34a12846aca15a91190b185656cf4c83b3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other ",
-        "at": "2026-11-29T13:23:42Z"
+        "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
+        "at": "2026-11-29T13:46:22Z"
       },
       "ends_stretch": true
     }
@@ -294,11 +294,15 @@
     {
       "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other load failures on main are still unplanned: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", then the whole stage timing out after 3000 s) and script-suite captures that time out after 180 s ({\"failures\": [\"Command 'capture' timed out after 180 seconds\"]}). They fail on the bisect's good commit too, so no commit caused them; the cause is wall-clock deadlines while builders load the Mac. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest suite possible, long tests on main rather than in merge checks, small worlds, CPU first; not longer timeouts. Find the owning modules (the Apple-tile baseline belongs to the baseline guard / APPLE-TILE; find who owns the capture suites) and plan the fix there: make them independent of load where they can be, and move what must measure real time into a separately scheduled quiet-machine tier. Keep every correctness check. Name the module and work package for each change.\n",
       "at": "2026-11-29T13:23:42Z"
+    },
+    {
+      "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-11-29T13:46:22Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T13:23:42Z"
+    "at": "2026-11-29T13:46:22Z"
   },
   "design_history": [
     {
