@@ -1,6 +1,7 @@
 """Exercise capture, native-matrix and full-verifier result paths with child stand-ins."""
 import argparse
-import contextlib
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
 import io
 import json
 import os
@@ -8,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -20,92 +22,200 @@ import exact_baselines as verifier
 from exact_baselines_native import run_matrix
 
 
+FIXTURE_SOURCE = 'examples/v1-game/src/window/capture.rs'
+DISK_SPACE = SimpleNamespace(free=32 * 1024**3)
+RGBA = bytes(range(16))
+HASH_FAILURE = 'decoded spool differs from original writer RGBA hash'
+
+
+def fixture_commands(command, *, text=False, cwd=None):
+    """Provide one tracked source and fixed provenance for the temporary checkout."""
+    inventory = FIXTURE_SOURCE + ('\0' if '-z' in command else '\n')
+    responses = {('git', 'ls-files'): inventory, ('git', 'rev-parse'): 'fixture-revision\n',
+                 ('git', 'diff'): '', ('zstd', '--version'): 'fixture decoder\n'}
+    output = responses[tuple(command[:2])]
+    return output if text else output.encode()
+
+
+def write_fixture_source(root):
+    source = root / FIXTURE_SOURCE
+    source.parent.mkdir(parents=True)
+    source.write_text('fixture source\n')
+
+
 class CaptureExit(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write_fixture_source(self.root)
+        (self.root / 'scripts').mkdir()
+        for name in ('t2_load.py', 't2_writer_probe.py', 'capture_spool.py'):
+            (self.root / 'scripts' / name).write_text('fixture helper\n')
+        self.params = self.root / 'params.json'
+        self.params.write_text('{}')
+        self.binary = self.root / 'engine'
+        self.binary.write_text("""#!/usr/bin/env python3
+import os, pathlib, sys
+runtime = os.environ['CAPTURE_TEST_RUNTIME']
+exit_code = int(os.environ['CAPTURE_TEST_EXIT'])
+print(os.environ['CAPTURE_TEST_DIAGNOSTIC'], file=sys.stderr)
+if runtime:
+    sys.stdout.buffer.write(bytes.fromhex(os.environ['CAPTURE_TEST_PIXELS']))
+    pathlib.Path(os.environ['THRUM_CAPTURE_RUNTIME'], 'runtime.json').write_text(runtime)
+sys.exit(exit_code)
+""")
+        self.binary.chmod(0o755)
+
+    def run_capture(self, name, runtime, *, pixels=b'', exit_code=0, child_diagnostic='', clock=(0,)):
+        output = self.root / name
+        args = argparse.Namespace(output=output, finalize=False, source='sdr', binary=self.binary,
+            store=None, case=runtime['scenario'] if runtime else 'off', mode='realtime',
+            extent=[2, 2], params=self.params, profile=False, defer=True, verify_only=True)
+        environment = dict(CAPTURE_TEST_RUNTIME=json.dumps(runtime) if runtime else '',
+                           CAPTURE_TEST_EXIT=str(exit_code), CAPTURE_TEST_PIXELS=pixels.hex(),
+                           CAPTURE_TEST_DIAGNOSTIC=child_diagnostic,
+                           THRUM_CAPTURE_ENCODING='raw')
+        wait4 = os.wait4
+
+        def wait_for_fixture(pid, flags):
+            self.assertEqual(flags, os.WNOHANG)
+            # One pending poll advances the injected clock. Reap the real child
+            # on the next poll without a scheduler-dependent polling loop.
+            if len(clock) > 1 and wait.call_count == 1:
+                return 0, 0, None
+            return wait4(pid, 0)
+
+        with patch.dict(os.environ, environment), \
+                patch.multiple(capture, ROOT=self.root, console_observation=lambda: ({'locked': None}, ''),
+                               permission_observation=lambda: {'denied': None, 'error': 'fixture'},
+                               LoadRecord=lambda _: SimpleNamespace(finish=lambda: {})), \
+                patch.object(capture.shutil, 'disk_usage', return_value=DISK_SPACE), \
+                patch.object(capture.platform, 'platform', return_value='fixture host'), \
+                patch.object(capture.subprocess, 'check_output', side_effect=fixture_commands), \
+                patch.object(capture.fcntl, 'fcntl'), patch.object(capture.os, 'fsync'), \
+                patch.object(capture.time, 'monotonic', side_effect=clock) as elapsed, \
+                patch.object(capture.time, 'sleep') as sleep, \
+                patch.object(capture.os, 'wait4', side_effect=wait_for_fixture) as wait:
+            result = self.run_driver(args)
+        self.assertEqual(elapsed.call_count, len(clock), result)
+        self.assertEqual(sleep.call_count, int(len(clock) > 1 and clock[1] < 90), result)
+        return result
+
+    def run_driver(self, args):
+        with redirect_stdout(io.StringIO()) as stdout:
+            try:
+                capture.run(args)
+            except SystemExit as exited:
+                # A string SystemExit prints the diagnostic and exits 1 in the CLI.
+                code = exited.code if isinstance(exited.code, int) else 1
+                detail = str(exited.code)
+            else:
+                code, detail = 0, ''
+        manifest = json.loads((args.output / 'manifest.json').read_text())
+        child_log = args.output / 'stderr.txt'
+        return code, manifest, stdout.getvalue() + detail + (child_log.read_text() if child_log.exists() else '')
+
+    def finalize_capture(self, name):
+        return self.run_driver(argparse.Namespace(output=self.root / name, finalize=True, verify_only=True))
+
+    def assert_verdict(self, result, expected, condition=None):
+        code, manifest, diagnostics = result
+        self.assertEqual(code, expected, (manifest, diagnostics))
+        self.assertEqual(bool(manifest.get('could_not_judge')), expected == 75, manifest)
+        if condition is not None:
+            key = 'incomplete_conditions' if expected == 75 else 'failure'
+            self.assertIn(condition, manifest[key], (manifest, diagnostics))
+        if expected:
+            self.assertFalse(manifest['complete'], manifest)
+        return manifest
+
+    @staticmethod
+    def runtime(**overrides):
+        return dict(dict(complete=True, backend='Metal', recipe='Portable',
+            enabled_features='', pixel_source='Sdr', extent=[2, 2], scenario='off',
+            opportunities=[], images=[], interval_complete=True,
+            writer_result={'Ok': {'bytes': 0, 'encoded_bytes': 0}}), **overrides)
+
+    def test_delayed_valid_and_corrupt_capture(self):
+        # Both children complete at the same simulated time, past the old 30 s
+        # caller limit and within the production engine deadline.
+        for corrupt in (False, True):
+            with self.subTest(corrupt=corrupt):
+                name = 'hash' if corrupt else 'valid-frame'
+                digest = 'f' * 64 if corrupt else hashlib.sha256(RGBA).hexdigest()
+                runtime = self.runtime(scenario='variants', spool_encoding='Raw',
+                    complete=not corrupt, interval_complete=not corrupt,
+                    opportunities=[{'submitted': True, 'submission_id': 1}],
+                    images=[{'submission_id': 1, 'submit_ns': 1, 'map_observed_ns': 2}],
+                    writer_result={'Ok': {'bytes': len(RGBA), 'encoded_bytes': len(RGBA),
+                                          'frame_sha256': [digest]}})
+                expected, condition = (1, HASH_FAILURE) if corrupt else (0, None)
+                manifest = self.assert_verdict(
+                    self.run_capture(name, runtime, pixels=RGBA, clock=(0, 31)), expected, condition)
+                source = self.root / name / manifest['spool_file']
+                self.assertEqual(source.read_bytes(), RGBA)
+                self.assertEqual(manifest['extent'], [2, 2])
+                self.assertEqual(bool(manifest.get('capture_complete')), not corrupt)
+                finalized = self.assert_verdict(self.finalize_capture(name), expected, condition)
+                if not corrupt:
+                    self.assertTrue(finalized['complete'])
+                    self.assertEqual(finalized['records'][0]['rgba_sha256'], digest)
+
     def test_real_capture_command(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            binary = root / 'engine'
-            binary.write_text('''#!/usr/bin/env python3
-import json, os, pathlib, sys
-case = os.environ['CAPTURE_TEST_OUTCOME']
-if case in ('crash', 'expired-wait'): sys.exit(1)
-if case == 'missing': sys.exit(0)
-runtime = dict(complete=case == 'complete', backend='Metal', recipe='Portable',
-    enabled_features='', pixel_source='Sdr', scenario='off', opportunities=[], images=[],
-    interval_complete=True, ring_omissions=0, writer_omissions=0,
-    writer_result={'Ok': {'bytes':0, 'encoded_bytes':0}})
-if case == 'backend': runtime['backend']='Vulkan'
-if case == 'ring': runtime['ring_omissions']=1
-if case == 'writer': runtime['writer_result']={'Err':'writer deadline'}
-if case == 'interval': runtime['interval_complete']=False
-if case == 'overload': runtime['world_overload_recoveries']=[{'refused_ticks':20}]
-if case == 'join': runtime['images']=[{'submission_id':99}]
-if case == 'image-count': runtime['opportunities']=[{'submitted':True, 'submission_id':1}]
-if case == 'source': runtime['pixel_source']='NativeHistory'
-if case == 'encoded-bytes': runtime['writer_result']['Ok']['encoded_bytes']=1
-if case == 'hash':
-    raw = bytes(1920*1080*4)
-    sys.stdout.buffer.write(raw)
-    runtime.update(scenario='variants', spool_encoding='Raw',
-        opportunities=[{'submitted':True, 'submission_id':1}],
-        images=[{'submission_id':1, 'submit_ns':1, 'map_observed_ns':2}],
-        writer_result={'Ok':{'bytes':len(raw), 'encoded_bytes':len(raw), 'frame_sha256':['f'*64]}})
-pathlib.Path(os.environ['THRUM_CAPTURE_RUNTIME'], 'runtime.json').write_text(json.dumps(runtime))
-''')
-            binary.chmod(0o755)
-            for case in ['complete', 'ring', 'writer', 'interval', 'overload', 'image-count', 'backend', 'join', 'source',
-                         'encoded-bytes', 'hash', 'crash', 'missing', 'expired-wait']:
-                with self.subTest(case=case):
-                    output = root / case
-                    result = subprocess.run([sys.executable, str(capture.ROOT / 'scripts/capture_v1_runtime.py'),
-                        '--binary', str(binary), '--output', str(output), '--case', 'off', '--defer'],
-                        env=dict(os.environ, CAPTURE_TEST_OUTCOME=case), capture_output=True, text=True, timeout=30)
-                    expected = 0 if case == 'complete' else 75 if case in ['ring', 'writer', 'interval', 'overload', 'image-count'] else 1
-                    self.assertEqual(result.returncode, expected, result.stderr)
-                    manifest = json.loads((output / 'manifest.json').read_text())
-                    if expected == 75:
-                        self.assertFalse(manifest['complete'])
-                        self.assertTrue(manifest['could_not_judge'])
-                        self.assertTrue(manifest['incomplete_conditions'])
-                        if case == 'overload':
-                            self.assertIn('world overload recoveries: 1', manifest['incomplete_conditions'])
-                    if case not in ('crash', 'missing', 'expired-wait'):
-                        final = subprocess.run([sys.executable, str(capture.ROOT / 'scripts/capture_v1_runtime.py'),
-                            '--output', str(output), '--finalize', '--verify-only'], capture_output=True, timeout=30)
-                        self.assertEqual(final.returncode, expected, final.stderr)
+        submitted = {'submitted': True, 'submission_id': 1}
+        cases = [
+            ('complete', 0, None, self.runtime()),
+            ('ring', 75, 'ring_omissions: 1', self.runtime(complete=False, ring_omissions=1)),
+            ('writer-omission', 75, 'writer_omissions: 1', self.runtime(complete=False, writer_omissions=1)),
+            ('writer-deadline', 75, 'writer deadline',
+             self.runtime(complete=False, writer_result={'Err': 'writer deadline'})),
+            ('interval', 75, 'interval incomplete', self.runtime(complete=False, interval_complete=False)),
+            ('overload', 75, 'world overload recoveries: 1',
+             self.runtime(complete=False, world_overload_recoveries=[{'refused_ticks': 20}])),
+            ('image-count', 75, 'image count 0/1', self.runtime(complete=False, opportunities=[submitted])),
+            ('backend', 1, 'wrong backend', self.runtime(complete=False, backend='Vulkan')),
+            ('join', 1, 'invalid runtime/record join', self.runtime(complete=False, images=[{'submission_id': 99}])),
+            ('identity', 1, 'duplicate submission identity',
+             self.runtime(complete=False, opportunities=[submitted, submitted])),
+            ('source', 1, 'engine capture source differs', self.runtime(complete=False, pixel_source='NativeHistory')),
+            ('encoded-bytes', 1, 'encoded byte count differs from writer',
+             self.runtime(complete=False, writer_result={'Ok': {'bytes': 0, 'encoded_bytes': 1}})),
+        ]
+        for name, expected, condition, runtime in cases:
+            with self.subTest(case=name):
+                captured = self.assert_verdict(self.run_capture(name, runtime), expected, condition)
+                self.assertEqual(bool(captured.get('capture_complete')), expected == 0, captured)
+                self.assert_verdict(self.finalize_capture(name), expected, condition)
+
+    def test_child_crash_missing_report_and_expired_wait_are_failures(self):
+        for name, exit_code, condition, child_diagnostic in [
+            ('crash', 1, 'game failed: exit 1', 'engine crashed'),
+            ('missing', 0, 'runtime.json', ''),
+            ('expired-wait', 1, 'game failed: exit 1', 'capture admission wait expired'),
+            ('unsubstantiated-75', 75, 'game failed: exit 75', ''),
+        ]:
+            with self.subTest(case=name):
+                result = self.run_capture(name, None, exit_code=exit_code, child_diagnostic=child_diagnostic)
+                self.assert_verdict(result, 1, condition)
+                if child_diagnostic:
+                    self.assertIn(child_diagnostic, result[2])
 
     def test_process_deadline_is_failure(self):
-        # Drive the actual process-deadline branch without waiting ninety seconds.
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            binary = root / 'engine'
-            binary.write_text('#!/bin/sh\nexec sleep 30\n')
-            binary.chmod(0o755)
-            args = argparse.Namespace(output=root / 'output', finalize=False, source='sdr', binary=binary,
-                store=None, case='off', mode='realtime', params=capture.ROOT / 'examples/v1-game/params/showcase-noon.params.json',
-                profile=False, defer=True, verify_only=True)
-            with patch.object(capture, 'permission_observation', return_value={'denied': True, 'error': None}), \
-                    patch.object(capture.time, 'monotonic', side_effect=[0, 100]), \
-                    self.assertRaises(SystemExit) as exited:
-                capture.run(args)
-            self.assertNotEqual(exited.exception.code, 75)
-
-    def test_hash_corruption_is_failure(self):
-        from capture_spool import decoded_frames
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'pixels'
-            path.write_bytes(b'bad!')
-            with self.assertRaises(ValueError) as error:
-                list(decoded_frames(path, 'Raw', ['0' * 64], 4))
-            self.assertNotIsInstance(error.exception, CaptureUnjudged)
+        self.assert_verdict(self.run_capture('deadline', None, clock=(0, 91)), 1,
+                            'engine capture process deadline')
 
 
 class MatrixExit(unittest.TestCase):
     def test_both_real_matrix_paths_and_native_adapter(self):
+        cases = [
+            ('complete', 0, None), ('incomplete', 75, 'ring_omissions: 1'),
+            ('bytes', 1, 'bytes differs before motion'), ('identity', 1, 'identity differs before motion'),
+            ('crash', 1, 'crash'), ('missing', 1, 'missing'), ('timeout', 1, 'timed out after 180 seconds'),
+        ]
         for owner in [matrix1, matrix2]:
-            for outcome in ['complete', 'incomplete', 'bytes', 'identity', 'crash', 'missing', 'timeout']:
+            for outcome, expected, condition in cases:
                 with self.subTest(matrix=owner.__name__, outcome=outcome), tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
+                    write_fixture_source(root)
                     route = root / 'route.json'
                     route.write_text(json.dumps({'checkpoints': [], 'render_extent': [1920, 1080], 'cooked_root': 'fixture'}))
                     binary = root / 'binary'
@@ -128,35 +238,45 @@ class MatrixExit(unittest.TestCase):
                                 raise ValueError(outcome)
                         return {}
 
-                    with patch.multiple(owner, ROUTE=route, validate_store=lambda *a: None,
+                    with patch.multiple(owner, ROOT=root, ROUTE=route, validate_store=lambda *a: None,
                             run_native=native, run_t2=motion, finish_t2=lambda *a, **k: {}), \
+                            patch.object(owner.subprocess, 'check_output', side_effect=fixture_commands), \
                             patch.object(matrix1, 'retained_comparison', return_value={}), \
-                            patch.object(verifier, 'archive_completed_runs'):
+                            redirect_stdout(io.StringIO()) as stdout:
                         code = run_matrix(owner.__name__, binary, root, root / 'output', root)
-                    self.assertEqual(code, 0 if outcome == 'complete' else 75 if outcome == 'incomplete' else 1)
+                    report = json.loads((root / 'output/manifest.json').read_text())
+                    self.assertEqual(code, expected, (report, stdout.getvalue()))
+                    self.assertEqual(report['passed'], expected == 0, report)
+                    self.assertEqual(bool(report.get('could_not_judge')), expected == 75, report)
+                    if condition:
+                        self.assertIn(condition, report['failures'][0], report)
                     if outcome in ('bytes', 'identity'):
                         self.assertFalse(options, 'a prior comparison failure must stop before incomplete motion')
                     for selected in options:
                         self.assertEqual(selected.get('admission'), 'wait' if selected['mode'] == 'realtime' else None)
-                    report = json.loads((root / 'output/manifest.json').read_text())
-                    if code == 75:
-                        self.assertIn('ring_omissions', report['incomplete_capture'])
+                    if expected == 75:
+                        self.assertIn(condition, report['incomplete_capture'])
 
     def test_real_capture_wrapper_child_status(self):
-        for status in [0, 1, 75]:
-            with self.subTest(status=status), tempfile.TemporaryDirectory() as temporary:
+        for status, qualified, error in [
+            (0, False, None), (1, False, ValueError), (75, True, CaptureUnjudged), (75, False, ValueError),
+        ]:
+            with self.subTest(status=status, qualified=qualified), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 (root / 'capture').mkdir()
                 (root / 'capture/manifest.json').write_text(json.dumps({'capture_complete': status == 0,
-                    'could_not_judge': status == 75, 'incomplete_conditions': 'ring_omissions: 3'}))
+                    'could_not_judge': qualified, 'incomplete_conditions': 'ring_omissions: 3'}))
                 args = argparse.Namespace(binary=root / 'binary', store=root)
                 # The stand-in is an actual child; run_t2 reads its exit as in production.
                 real_run = subprocess.run
-                def child(*a, **k):
-                    return real_run([sys.executable, '-c', f'raise SystemExit({status})'], **k)
-                with patch.object(common.subprocess, 'run', side_effect=child):
-                    if status:
-                        with self.assertRaises(CaptureUnjudged if status == 75 else ValueError):
+                def child(command, *, timeout, **kwargs):
+                    self.assertEqual(timeout, 180)
+                    return real_run([sys.executable, '-c', f'raise SystemExit({status})'], **kwargs)
+                with patch.object(common.subprocess, 'run', side_effect=child), \
+                        patch.object(common.shutil, 'disk_usage', return_value=DISK_SPACE):
+                    if error:
+                        detail = 'ring_omissions: 3' if qualified else 'T2 capture failed'
+                        with self.assertRaisesRegex(error, detail):
                             common.run_t2(args, root, 'capture', {})
                     else:
                         self.assertTrue(common.run_t2(args, root, 'capture', {})['capture_complete'])
@@ -180,7 +300,14 @@ class VerifierExit(unittest.TestCase):
             self.assertFalse((root / verifier.SCRATCH / 'verify-4/capture').exists())
 
     def test_full_verifier_exit_and_record(self):
-        for outcome in ['incomplete', 'bytes', 'identity', 'crash', 'missing', 'timeout', 'unexpected75']:
+        cases = [
+            ('complete', 0, 0, None), ('incomplete', 75, 75, 'portable-route-motion: writer deadline'),
+            ('bytes', 1, 1, 'matrix bytes'), ('identity', 1, 1, 'matrix identity'),
+            ('crash', 1, 1, 'matrix crash'), ('missing', 0, 1, 'manifest.json'),
+            ('timeout', None, 1, 'timed out after 3000 seconds'),
+            ('unexpected75', 75, 1, 'failed (exit 75)'),
+        ]
+        for outcome, child_exit, expected, condition in cases:
             with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 (root / 'reference').write_text('pixels')
@@ -189,37 +316,43 @@ class VerifierExit(unittest.TestCase):
                 entry = {'id': 'native', 'owner': 'APPLE-TILE', 'reference': 'reference',
                          'comparisons': ['scripts/apple_tile_m1.py']}
                 real_run = subprocess.run
-                def child(command, **kwargs):
+                def child(command, *, timeout, **kwargs):
+                    self.assertEqual(timeout, 3000)
                     if command[0] == 'env' and command[1].startswith('THRUM_V1_WEB_OUTPUT='):
                         web = Path(command[1].split('=', 1)[1])
                         web.mkdir()
                         (web / 'v1_game_bg.wasm').write_bytes(b'wasm')
-                    if 'scripts/exact_baselines_native.py' in command:
-                        directory = Path(command[command.index('--output') + 1])
-                        directory.mkdir()
-                        if outcome != 'missing':
-                            (directory / 'manifest.json').write_text(json.dumps({'passed': False,
-                                'could_not_judge': outcome == 'incomplete',
-                                'incomplete_capture': 'portable-route-motion: writer deadline'}))
-                        if outcome == 'timeout':
-                            raise subprocess.TimeoutExpired(command, 3000)
-                        code = 75 if outcome in ('incomplete', 'unexpected75') else 1
-                    else:
-                        code = 0
-                    kwargs.pop('env', None)
-                    return real_run([sys.executable, '-c', f'raise SystemExit({code})'], **kwargs)
+                    if 'scripts/exact_baselines_native.py' not in command:
+                        return subprocess.CompletedProcess(command, 0)
+                    if outcome == 'timeout':
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    directory = Path(command[command.index('--output') + 1])
+                    directory.mkdir()
+                    if outcome != 'missing':
+                        (directory / 'manifest.json').write_text(json.dumps({'passed': outcome == 'complete',
+                            'comparisons': {}, 'could_not_judge': outcome == 'incomplete',
+                            'incomplete_capture': 'portable-route-motion: writer deadline'}))
+                    return real_run([sys.executable, '-c',
+                                     f'print("matrix {outcome}"); raise SystemExit({child_exit})'], **kwargs)
+
                 with patch.object(verifier, 'registry', return_value={'baselines': [entry]}), \
                         patch.object(verifier, 'git', side_effect=lambda *a, **k: '' if a[0] == 'status' else 'revision'), \
                         patch.object(verifier, 'content_key', return_value='key'), \
                         patch.object(verifier, 'git_version_command', return_value='fixture'), \
+                        patch.object(verifier.shutil, 'disk_usage', return_value=DISK_SPACE), \
+                        patch.object(verifier.os, 'getloadavg', return_value=(0, 0, 0)), \
+                        patch.object(verifier.subprocess, 'check_output', side_effect=fixture_commands), \
                         patch('run_v1_showcase.store_root', return_value='root'), \
-                        patch.object(verifier.subprocess, 'run', side_effect=child):
+                        patch.object(verifier.subprocess, 'run', side_effect=child), \
+                        redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
                     code = verifier.verify(root)
-                self.assertEqual(code, 75 if outcome == 'incomplete' else 1)
                 record = json.loads(next(root.glob('tmp/baseline-guard/verify-*/record.json')).read_text())
-                self.assertFalse(record['passed'])
-                if code == 75:
-                    self.assertTrue(record['could_not_judge'])
+                self.assertEqual(code, expected, (record, stdout.getvalue(), stderr.getvalue()))
+                self.assertEqual(record['passed'], expected == 0, record)
+                self.assertEqual(bool(record.get('could_not_judge')), expected == 75, record)
+                if condition:
+                    self.assertIn(condition, record['error'], (record, stderr.getvalue()))
+                if expected == 75:
                     self.assertIn('portable-route-motion', record['incomplete_capture'])
 
 
