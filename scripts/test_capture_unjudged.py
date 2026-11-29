@@ -26,6 +26,7 @@ FIXTURE_SOURCE = 'examples/v1-game/src/window/capture.rs'
 DISK_SPACE = SimpleNamespace(free=32 * 1024**3)
 RGBA = bytes(range(16))
 HASH_FAILURE = 'decoded spool differs from original writer RGBA hash'
+RAW_BYTE_FAILURE = 'raw byte count differs from writer frame payload'
 
 
 def fixture_commands(command, *, text=False, cwd=None):
@@ -117,6 +118,13 @@ sys.exit(exit_code)
     def finalize_capture(self, name):
         return self.run_driver(argparse.Namespace(output=self.root / name, finalize=True, verify_only=True))
 
+    def finalize_command(self, name):
+        output = self.root / name
+        result = subprocess.run([sys.executable, str(capture.ROOT / 'scripts/capture_v1_runtime.py'),
+            '--output', str(output), '--finalize', '--verify-only'], capture_output=True, text=True)
+        manifest = json.loads((output / 'manifest.json').read_text())
+        return result.returncode, manifest, result.stdout + result.stderr
+
     def assert_verdict(self, result, expected, condition=None):
         code, manifest, diagnostics = result
         self.assertEqual(code, expected, (manifest, diagnostics))
@@ -135,6 +143,13 @@ sys.exit(exit_code)
             opportunities=[], images=[], interval_complete=True,
             writer_result={'Ok': {'bytes': 0, 'encoded_bytes': 0}}), **overrides)
 
+    def frame_runtime(self, *, complete=True, raw_bytes=len(RGBA), digest=None, **overrides):
+        return self.runtime(scenario='variants', spool_encoding='Raw', complete=complete,
+            interval_complete=complete, opportunities=[{'submitted': True, 'submission_id': 1}],
+            images=[{'submission_id': 1, 'submit_ns': 1, 'map_observed_ns': 2}],
+            writer_result={'Ok': {'bytes': raw_bytes, 'encoded_bytes': len(RGBA),
+                                  'frame_sha256': [digest or hashlib.sha256(RGBA).hexdigest()]}}, **overrides)
+
     def test_delayed_valid_and_corrupt_capture(self):
         # Both children complete at the same simulated time, past the old 30 s
         # caller limit and within the production engine deadline.
@@ -142,12 +157,7 @@ sys.exit(exit_code)
             with self.subTest(corrupt=corrupt):
                 name = 'hash' if corrupt else 'valid-frame'
                 digest = 'f' * 64 if corrupt else hashlib.sha256(RGBA).hexdigest()
-                runtime = self.runtime(scenario='variants', spool_encoding='Raw',
-                    complete=not corrupt, interval_complete=not corrupt,
-                    opportunities=[{'submitted': True, 'submission_id': 1}],
-                    images=[{'submission_id': 1, 'submit_ns': 1, 'map_observed_ns': 2}],
-                    writer_result={'Ok': {'bytes': len(RGBA), 'encoded_bytes': len(RGBA),
-                                          'frame_sha256': [digest]}})
+                runtime = self.frame_runtime(complete=not corrupt, digest=digest)
                 expected, condition = (1, HASH_FAILURE) if corrupt else (0, None)
                 manifest = self.assert_verdict(
                     self.run_capture(name, runtime, pixels=RGBA, clock=(0, 31)), expected, condition)
@@ -202,6 +212,49 @@ sys.exit(exit_code)
     def test_process_deadline_is_failure(self):
         self.assert_verdict(self.run_capture('deadline', None, clock=(0, 91)), 1,
                             'engine capture process deadline')
+
+    def test_finalize_preserves_a_failed_child_with_a_runtime_report(self):
+        for exit_code in (1, 75):
+            for complete in (True, False):
+                with self.subTest(exit_code=exit_code, complete=complete):
+                    name = f'child-{exit_code}-{complete}'
+                    condition = f'game failed: exit {exit_code}'
+                    captured = self.assert_verdict(
+                        self.run_capture(name, self.frame_runtime(complete=complete),
+                                         pixels=RGBA, exit_code=exit_code), 1, condition)
+                    with self.assertRaisesRegex(ValueError, condition):
+                        common.finish_t2(self.root / name)
+                    result = self.finalize_command(name)
+                    finalized = self.assert_verdict(result, 1, condition)
+                    self.assertEqual(finalized['failure'], captured['failure'])
+                    self.assertFalse(finalized.get('capture_complete'))
+                    self.assertIn(condition, result[2])
+
+    def test_raw_byte_mismatch_wins_over_incomplete_interval(self):
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                correct = self.frame_runtime(complete=complete)
+                incorrect = self.frame_runtime(complete=complete, raw_bytes=len(RGBA) - 1)
+                self.assert_verdict(self.run_capture(f'incorrect-{complete}', incorrect, pixels=RGBA),
+                                    1, RAW_BYTE_FAILURE)
+
+                name = f'changed-{complete}'
+                expected, condition = (0, None) if complete else (75, 'interval incomplete')
+                self.assert_verdict(self.run_capture(name, correct, pixels=RGBA), expected, condition)
+                self.assert_verdict(self.finalize_command(name), expected, condition)
+                # Corrupt the writer's count after capture so finalization must
+                # detect the mismatch independently of the capture verdict.
+                (self.root / name / 'runtime.json').write_text(json.dumps(incorrect))
+                result = self.finalize_command(name)
+                self.assert_verdict(result, 1, RAW_BYTE_FAILURE)
+                self.assertIn(RAW_BYTE_FAILURE, result[2])
+
+    def test_writer_omission_with_consistent_retained_bytes_is_unjudged(self):
+        runtime = self.frame_runtime(complete=False, writer_omissions=1)
+        runtime['opportunities'].append({'submitted': True, 'submission_id': 2})
+        runtime['images'].append({'submission_id': 2, 'submit_ns': 3, 'map_observed_ns': 4})
+        self.assert_verdict(self.run_capture('omission', runtime, pixels=RGBA), 75, 'writer_omissions: 1')
+        self.assert_verdict(self.finalize_command('omission'), 75, 'writer_omissions: 1')
 
 
 class MatrixExit(unittest.TestCase):
@@ -258,14 +311,20 @@ class MatrixExit(unittest.TestCase):
                         self.assertIn(condition, report['incomplete_capture'])
 
     def test_real_capture_wrapper_child_status(self):
-        for status, qualified, error in [
-            (0, False, None), (1, False, ValueError), (75, True, CaptureUnjudged), (75, False, ValueError),
+        for status, qualified, condition, error in [
+            (0, False, None, None), (1, False, None, ValueError),
+            (75, True, 'ring_omissions: 3', CaptureUnjudged),
+            (75, False, 'ring_omissions: 3', ValueError),
+            (75, True, None, ValueError), (75, True, '', ValueError),
+            (75, True, ' \t', ValueError), (75, True, 3, ValueError),
         ]:
-            with self.subTest(status=status, qualified=qualified), tempfile.TemporaryDirectory() as temporary:
+            with self.subTest(status=status, qualified=qualified, condition=condition), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 (root / 'capture').mkdir()
-                (root / 'capture/manifest.json').write_text(json.dumps({'capture_complete': status == 0,
-                    'could_not_judge': qualified, 'incomplete_conditions': 'ring_omissions: 3'}))
+                manifest = {'capture_complete': status == 0, 'could_not_judge': qualified}
+                if condition is not None:
+                    manifest['incomplete_conditions'] = condition
+                (root / 'capture/manifest.json').write_text(json.dumps(manifest))
                 args = argparse.Namespace(binary=root / 'binary', store=root)
                 # The stand-in is an actual child; run_t2 reads its exit as in production.
                 real_run = subprocess.run
@@ -275,9 +334,10 @@ class MatrixExit(unittest.TestCase):
                 with patch.object(common.subprocess, 'run', side_effect=child), \
                         patch.object(common.shutil, 'disk_usage', return_value=DISK_SPACE):
                     if error:
-                        detail = 'ring_omissions: 3' if qualified else 'T2 capture failed'
-                        with self.assertRaisesRegex(error, detail):
+                        detail = condition if error is CaptureUnjudged else f'T2 capture failed: exit {status}'
+                        with self.assertRaisesRegex(error, detail) as refused:
                             common.run_t2(args, root, 'capture', {})
+                        self.assertIs(type(refused.exception), error)
                     else:
                         self.assertTrue(common.run_t2(args, root, 'capture', {})['capture_complete'])
 
@@ -306,6 +366,10 @@ class VerifierExit(unittest.TestCase):
             ('crash', 1, 1, 'matrix crash'), ('missing', 0, 1, 'manifest.json'),
             ('timeout', None, 1, 'timed out after 3000 seconds'),
             ('unexpected75', 75, 1, 'failed (exit 75)'),
+            ('missing-condition', 75, 1, 'failed (exit 75)'),
+            ('empty-condition', 75, 1, 'failed (exit 75)'),
+            ('blank-condition', 75, 1, 'failed (exit 75)'),
+            ('non-text-condition', 75, 1, 'failed (exit 75)'),
         ]
         for outcome, child_exit, expected, condition in cases:
             with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as temporary:
@@ -329,9 +393,13 @@ class VerifierExit(unittest.TestCase):
                     directory = Path(command[command.index('--output') + 1])
                     directory.mkdir()
                     if outcome != 'missing':
-                        (directory / 'manifest.json').write_text(json.dumps({'passed': outcome == 'complete',
-                            'comparisons': {}, 'could_not_judge': outcome == 'incomplete',
-                            'incomplete_capture': 'portable-route-motion: writer deadline'}))
+                        manifest = {'passed': outcome == 'complete', 'comparisons': {},
+                                    'could_not_judge': child_exit == 75 and outcome != 'unexpected75'}
+                        if outcome != 'missing-condition':
+                            manifest['incomplete_capture'] = {
+                                'empty-condition': '', 'blank-condition': ' \t', 'non-text-condition': 3,
+                            }.get(outcome, 'portable-route-motion: writer deadline')
+                        (directory / 'manifest.json').write_text(json.dumps(manifest))
                     return real_run([sys.executable, '-c',
                                      f'print("matrix {outcome}"); raise SystemExit({child_exit})'], **kwargs)
 

@@ -18,7 +18,7 @@ from compare_v1_pixels import compare
 from capture_progress import run_fixed_child, runtime_steps
 from capture_spool import decoded_frames
 from capture_v1_runtime import finalize, save_manifest
-from capture_result import CaptureUnjudged
+from capture_result import CaptureUnjudged, reported_incomplete_condition
 from t2_writer_probe import package
 from run_v1_showcase import MOVING_IDENTITY, store_root
 
@@ -131,8 +131,10 @@ def run_t2(args, directory, name, options, stars='on'):
         manifest = json.loads((output / 'manifest.json').read_text())
     except FileNotFoundError as error:
         raise ValueError(f'{name} T2 capture exited {returncode} without a manifest; see its log') from error
-    if returncode == 75 and manifest.get('could_not_judge'):
-        raise CaptureUnjudged(f"{name}: {manifest['incomplete_conditions']}")
+    if returncode == 75:
+        condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
+        if condition and not manifest.get('capture_complete'):
+            raise CaptureUnjudged(f'{name}: {condition}')
     if returncode or not manifest.get('capture_complete'):
         detail = manifest.get('failure') or f'exit {returncode}'
         raise ValueError(f'{name} T2 capture failed: {detail}; see its log and manifest')

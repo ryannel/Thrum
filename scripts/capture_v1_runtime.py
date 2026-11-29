@@ -20,7 +20,7 @@ import sys
 from t2_writer_probe import ALLOWANCE, FRAME_BYTES, package
 from t2_load import LoadRecord
 from capture_spool import decoded_frames
-from capture_result import CaptureUnjudged
+from capture_result import CaptureUnjudged, reported_incomplete_condition
 from capture_progress import ProgressDeadline, runtime_steps
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,8 +102,15 @@ def read_exact(stream, length):
     return result
 
 
-def finalize(output, manifest, runtime, verify_only=False):
+def finalize(output, manifest, runtime=None, verify_only=False):
+    condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
+    if manifest.get('failure') and not condition:
+        raise ValueError(manifest['failure'])
+    if runtime is None:
+        runtime = json.loads((output / 'runtime.json').read_text())
     records = validate_source(output, manifest, runtime)
+    if condition:
+        raise CaptureUnjudged(condition)
     if runtime["scenario"] == "off" or runtime.get("observer_only"):
         manifest.update(complete=True, packaging_pending=False, records=[])
         return
@@ -112,8 +119,6 @@ def finalize(output, manifest, runtime, verify_only=False):
     encoding = runtime['spool_encoding']
     report = runtime['writer_result']['Ok']
     source = output / manifest['spool_file']
-    if source.stat().st_size != report['encoded_bytes']:
-        raise ValueError('encoded byte count differs from writer')
     if len(records) != len(report['frame_sha256']):
         raise ValueError('missing original frame hashes')
     frame_dir = output / 'png'
@@ -196,6 +201,9 @@ def validate_runtime(runtime, spool_bytes, frame_bytes=FRAME_BYTES):
         if event.get("accepted_ns") is not None and image["submit_ns"] < event["accepted_ns"]:
             raise ValueError("image predates its accepted controls")
         previous = image["submit_ns"]
+    capture_off = runtime['scenario'] == 'off' or runtime.get('observer_only')
+    if capture_off and (images or spool_bytes):
+        raise ValueError("capture-off row produced pixels")
     if not runtime['complete']:
         conditions = []
         if not runtime.get('interval_complete', True):
@@ -210,9 +218,7 @@ def validate_runtime(runtime, spool_bytes, frame_bytes=FRAME_BYTES):
         if 'Err' in runtime.get('writer_result', {}):
             conditions.append(f"writer result: {runtime['writer_result']['Err']}")
         raise CaptureUnjudged('; '.join(conditions) or 'runtime complete: false')
-    if runtime["scenario"] == "off" or runtime.get("observer_only"):
-        if images or spool_bytes:
-            raise ValueError("capture-off row produced pixels")
+    if capture_off:
         return []
     if (len(set(image_ids)) != len(image_ids) or set(image_ids) != set(submitted)
             or spool_bytes != len(images) * frame_bytes):
@@ -232,30 +238,39 @@ def validate_source(output, manifest, runtime):
     frame_bytes = manifest['extent'][0] * manifest['extent'][1] * manifest.get('bytes_per_pixel', 4)
     if runtime.get('extent', [1920,1080]) != manifest['extent']:
         raise ValueError('engine extent differs from requested extent')
-    report = runtime['writer_result'].get('Ok', {})
-    if 'Ok' in runtime['writer_result']:
+    report = runtime['writer_result'].get('Ok')
+    if report is not None:
         source = output / manifest['spool_file']
         if source.stat().st_size != report['encoded_bytes']:
             raise ValueError('encoded byte count differs from writer')
-        if not runtime['complete'] and runtime['scenario'] != 'off' and not runtime.get('observer_only'):
-            for _ in decoded_frames(source, runtime['spool_encoding'], report['frame_sha256'],
-                                    frame_bytes, manifest.get('record_limit', 1024)):
-                pass
-    return validate_runtime(runtime, report.get('bytes', 0), frame_bytes)
+        if runtime['scenario'] == 'off' or runtime.get('observer_only'):
+            if report['encoded_bytes']:
+                raise ValueError('capture-off row produced pixels')
+        else:
+            hashes = report['frame_sha256']
+            if report['bytes'] != len(hashes) * frame_bytes:
+                raise ValueError('raw byte count differs from writer frame payload')
+            if not runtime['complete']:
+                for _ in decoded_frames(source, runtime['spool_encoding'], hashes,
+                                        frame_bytes, manifest.get('record_limit', 1024)):
+                    pass
+    elif runtime['complete'] or 'Err' not in runtime['writer_result']:
+        raise ValueError('runtime has no successful writer report')
+    return validate_runtime(runtime, report['bytes'] if report is not None else 0, frame_bytes)
 
 
 def run(args):
     output = args.output.resolve()
     if args.finalize:
         manifest = json.loads((output / 'manifest.json').read_text())
-        runtime = json.loads((output / 'runtime.json').read_text())
         try:
-            finalize(output, manifest, runtime, args.verify_only)
+            finalize(output, manifest, verify_only=args.verify_only)
         except CaptureUnjudged as error:
-            manifest.update(complete=False, could_not_judge=True, failure=str(error),
+            manifest.update(complete=False, capture_complete=False, could_not_judge=True, failure=str(error),
                             incomplete_conditions=str(error))
         except Exception as error:
-            manifest.update(complete=False, could_not_judge=False, failure=str(error))
+            manifest.update(complete=False, capture_complete=False, could_not_judge=False, failure=str(error))
+            manifest.pop('incomplete_conditions', None)
         save_manifest(output, manifest)
         if not manifest['complete']:
             if manifest.get('could_not_judge'):
@@ -437,10 +452,7 @@ def run(args):
         manifest["resolved_recipe_digest"] = hashlib.sha256(json.dumps({
             "recipe": runtime["recipe"], "enabled_features": runtime["enabled_features"],
             "shader_hashes": manifest["shader_hashes"]}, sort_keys=True).encode()).hexdigest()
-        report = runtime['writer_result'].get('Ok', {})
         validate_source(output, manifest, runtime)
-        if (output / manifest['spool_file']).stat().st_size != report['encoded_bytes']:
-            raise ValueError('encoded byte count differs from writer')
         manifest.update(capture_complete=True, packaging_pending=True)
         if not args.defer:
             finalize(output, manifest, runtime, args.verify_only)
@@ -448,8 +460,7 @@ def run(args):
         manifest.update(complete=False, capture_complete=False, could_not_judge=True,
                         incomplete_conditions=str(error), failure=str(error))
     except Exception as error:
-        manifest['could_not_judge'] = False
-        manifest["failure"] = str(error)
+        manifest.update(complete=False, capture_complete=False, could_not_judge=False, failure=str(error))
     finally:
         if process is not None and process.poll() is None:
             process.kill()
@@ -470,7 +481,9 @@ def run(args):
 def save_manifest(output, manifest):
     manifest['retained_bytes'] = sum(p.stat().st_size for p in output.rglob('*') if p.is_file())
     if manifest['retained_bytes'] > ALLOWANCE:
-        manifest.update(complete=False, capture_complete=False, failure='session output allowance exceeded')
+        manifest.update(complete=False, capture_complete=False, could_not_judge=False,
+                        failure='session output allowance exceeded')
+        manifest.pop('incomplete_conditions', None)
     temporary = output / 'manifest.partial.json'
     temporary.write_text(json.dumps(manifest, indent=2) + '\n')
     temporary.replace(output / 'manifest.json')

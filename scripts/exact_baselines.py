@@ -266,10 +266,11 @@ def verify(root=ROOT):
         save(output / 'record.json', report)
         if code:
             if code == 75 and name in ('apple_tile_m1', 'apple_tile_m2'):
+                from capture_result import CaptureUnjudged, reported_incomplete_condition
                 manifest = json.loads((output / name / 'manifest.json').read_text())
-                if manifest.get('could_not_judge'):
-                    from capture_result import CaptureUnjudged
-                    raise CaptureUnjudged(f"{name}: {manifest['incomplete_capture']}")
+                condition = reported_incomplete_condition(manifest, 'incomplete_capture')
+                if condition and not manifest.get('passed'):
+                    raise CaptureUnjudged(f'{name}: {condition}')
             identity = f"baseline {baseline['id']} owner {baseline['owner']}: " if baseline else ''
             detail = log.read_text()[-3000:]
             raise ValueError(f'{identity}comparison/stage {name} failed (exit {code}): {detail}')
