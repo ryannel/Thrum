@@ -1,27 +1,14 @@
 {
   "module": "SIM-3D",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/SIM-3D/design-review.md",
-    "commit": "6a31db51c529e5a9dce1db0587d8bd12c7e1626a",
-    "hash": "017d1ab940fc10fbcbca3c073eb330683f3b0e21bd521a8f26b9e38416e64bf7",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 53756,
-      "cached": 555264,
-      "output": 4235,
-      "turns": 1
-    },
-    "at": "2026-11-29T14:03:17Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "06ae42b498c0673c074f39dac3cdef5e5671338481ace82e4de9744be18d9fb0",
+    "after": [
+      ".orchestrate/evidence/SIM-3D/design-review-7.md",
+      ".orchestrate/evidence/SIM-3D/design-review.md"
+    ],
+    "at": "2026-11-29T14:05:39Z"
   },
   "work_packages": {
     "WP1": {
@@ -880,12 +867,12 @@
       }
     },
     "WP4": {
-      "definitions": "1c87cbca6ac33101c3b505bca32398098789c00b529defa9e274aaaecc674aec",
+      "definitions": "f5b43fa9958132b83cc0a2c18c1f2be21f366cc274e8d4aa009728e2bff9815f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its Must Fix findin",
-        "at": "2026-11-29T14:00:13Z"
+        "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-11-29T14:05:39Z"
       }
     },
     "WP5": {
@@ -935,11 +922,15 @@
     {
       "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its Must Fix findings. An earlier turn on this stopped on the host.",
       "at": "2026-11-29T14:00:13Z"
+    },
+    {
+      "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-29T14:05:39Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T14:00:13Z"
+    "at": "2026-11-29T14:05:39Z"
   },
   "design_history": [
     {
@@ -1119,6 +1110,29 @@
         "turns": 1
       },
       "at": "2026-11-29T13:20:50Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/SIM-3D/design-review.md",
+      "commit": "6a31db51c529e5a9dce1db0587d8bd12c7e1626a",
+      "hash": "017d1ab940fc10fbcbca3c073eb330683f3b0e21bd521a8f26b9e38416e64bf7",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 53756,
+        "cached": 555264,
+        "output": 4235,
+        "turns": 1
+      },
+      "at": "2026-11-29T14:03:17Z"
     }
   ]
 }
