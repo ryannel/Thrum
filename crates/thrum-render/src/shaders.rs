@@ -113,24 +113,30 @@ macro_rules! wgsl {
     };
     ("synthetic.wgsl") => {
         $crate::shaders::wgsl!(@opaque_forward $crate::shaders::wgsl!(@bytes "synthetic/forward/default_sun.wgsl"),
-            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)\n")
+            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)\n",
+            $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"))
     };
     (@ambient_opaque_forward) => {
         $crate::shaders::wgsl!(@opaque_forward $crate::shaders::wgsl!(@bytes "synthetic/forward/default_sun.wgsl"),
-            "        + ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,ambient_contact(input))\n")
+            $crate::shaders::wgsl!(@ambient_indirect), ";\n}\n")
     };
     (@sun_path_opaque_forward $sun:expr, default) => {
         $crate::shaders::wgsl!(@opaque_forward $sun,
             "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)
-")
+", $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"))
     };
     (@sun_path_opaque_forward $sun:expr, ambient) => {
         $crate::shaders::wgsl!(@opaque_forward $sun,
-            "        + ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,ambient_contact(input))
-")
+            $crate::shaders::wgsl!(@ambient_indirect), ";\n}\n")
+    };
+    (@ambient_indirect) => {
+        ";
+    let indirect = ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,ambient_contact(input));
+    return ambient_output(colour, indirect, material.emissive_cutoff.rgb*emissive.rgb, input.world_position, input.position)
+"
     };
     // One opaque surface body with explicit direct and indirect lighting slots.
-    (@opaque_forward $sun:expr, $indirect:literal) => {
+    (@opaque_forward $sun:expr, $indirect:expr, $store:expr) => {
         concat!(
             $crate::shaders::wgsl!(@lighting_constants),
             include_str!(concat!(env!("OUT_DIR"), "/cluster.wgsl")),
@@ -148,6 +154,7 @@ macro_rules! wgsl {
             $sun,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/material_lighting.wgsl"),
             $indirect,
+            $store,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_output.wgsl"),
             "\n// thrum-wgsl-end\n",
         )
@@ -189,9 +196,11 @@ macro_rules! wgsl {
             "\n// thrum-wgsl-end\n",
         )
     };
-    (@environment_terms $decode:literal) => {
+    (@environment_terms $decode:literal, $backface:literal) => {
         concat!(
             $crate::shaders::wgsl!(@bytes "synthetic/forward/environment_terms.wgsl"),
+            $backface,
+            $crate::shaders::wgsl!(@bytes "synthetic/forward/environment_reflection.wgsl"),
             $decode,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/environment_surface.wgsl"),
         )
@@ -203,7 +212,7 @@ macro_rules! wgsl {
         concat!(
             "\n// thrum-wgsl-source: synthetic_environment.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_environment.wgsl"),
-            $crate::shaders::wgsl!(@environment_terms $decode),
+            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return vec3(0.0); }\n"),
             "    return ",
             $crate::shaders::wgsl!(@unoccluded_environment),
             ";\n}\n",
@@ -217,7 +226,7 @@ macro_rules! wgsl {
     (@ambient_environment_terms $decode:literal) => {
         concat!(
             $crate::shaders::wgsl!(@bytes "synthetic/raytrace/ambient_environment_entry.wgsl"),
-            $crate::shaders::wgsl!(@environment_terms $decode),
+            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return AmbientColours(vec3(0.0), vec3(0.0)); }\n"),
             "\n    let unoccluded = ",
             $crate::shaders::wgsl!(@unoccluded_environment),
             ";\n",

@@ -1,0 +1,13 @@
+    let r=clamp(roughness,GGX_MIN_ROUGHNESS,1.0);
+    let roughness_unit=(r-GGX_MIN_ROUGHNESS)/(1.0-GGX_MIN_ROUGHNESS);
+    // The DFG includes both NoV and roughness endpoints at texel centres.
+    let size=vec2<f32>(textureDimensions(sky_dfg));
+    let uv=(vec2(min(nov,1.0),roughness_unit)*(size-1.0)+vec2(0.5))/size;
+    let dfg=textureSampleLevel(sky_dfg,sky_reflection_sampler,uv,0.0).rg;
+    let f0=mix(vec3(0.04),base,metalness);
+    let ess=f0*dfg.x+vec3(dfg.y);
+    // Cube storage is per-unit, disk-free Sky radiance. Use the unattenuated
+    // source here, not the directly transmitted directional-light irradiance.
+    let ray = reflect(-v,n);
+    let level = f32(textureNumLevels(sky_reflection)-1u)*roughness_unit;
+    let encoded=textureSampleLevel(sky_reflection,sky_reflection_sampler,ray,level);

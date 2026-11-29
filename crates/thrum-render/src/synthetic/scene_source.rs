@@ -344,13 +344,26 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     };
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
     let source = if ambient {
+        // Keep the forward pass's aerial lookup and shadow march shared between
+        // the two colours. Only the final transmission product depends on them.
+        let (start, tail) = source
+            .split_once("fn aerial_colour(colour: vec3<f32>,")
+            .expect("forward aerial colour");
+        let (aerial, end) = tail
+            .split_once("\n}\n")
+            .expect("end of forward aerial colour");
+        let aerial = aerial.replacen("-> vec3<f32>", "-> AmbientColours", 1);
+        let (body, result) = aerial.rsplit_once("    return ").expect("aerial result");
+        let unoccluded = result.trim_end_matches(';');
+        let occluded = unoccluded.replace("colour", "occluded");
         let closure = if variant.atmosphere.present() {
             overlay::forward_environment(variant.lighting, true)
         } else {
             wgsl!(@bytes "synthetic/raytrace/ambient_plain.wgsl")
         };
         format!(
-            "{source}\n{closure}{}{}{}",
+            "{start}fn aerial_colours(colour: vec3<f32>, occluded: vec3<f32>,{body}    return AmbientColours({unoccluded}, {occluded});\n}}\n{end}\n{closure}{}{}{}{}",
+            wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
             if variant.occlusion == Some(AmbientOcclusionMethod::Traced) {

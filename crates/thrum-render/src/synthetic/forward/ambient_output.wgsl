@@ -1,0 +1,45 @@
+struct AmbientColours {
+    unoccluded: vec3<f32>,
+    occluded: vec3<f32>,
+}
+
+fn bounded_radiance(colour: vec3<f32>) -> vec3<f32> {
+    let finite = select(vec3(0.0), colour, colour >= vec3(0.0));
+    return min(finite, vec3(3.402823e38));
+}
+
+fn ambient_half(colour: vec3<f32>) -> vec3<f32> {
+    return vec3(unpack2x16float(pack2x16float(colour.rg)),
+                unpack2x16float(pack2x16float(vec2(colour.b, 0.0))).x);
+}
+
+fn ambient_output(direct: vec3<f32>, indirect: AmbientColours, emission: vec3<f32>,
+                  world_position: vec3<f32>, pixel: vec4<f32>) -> vec4<f32> {
+    let unoccluded = bounded_radiance(direct + indirect.unoccluded + emission);
+    let occluded = bounded_radiance(direct + indirect.occluded + emission);
+    let aerial = aerial_colours(unoccluded, occluded, world_position, pixel);
+    let scale = scene_storage_scale();
+    let upper = clamp(aerial.unoccluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF));
+    let lower = min(upper, clamp(aerial.occluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF)));
+    if all(lower == upper) { return vec4(upper, 1.0); }
+    let before = ambient_half(upper);
+    let after = ambient_half(lower);
+    let peak = max(before.r, max(before.g, before.b));
+    if scene_exposure.x * scene_exposure.y >= peak / 0.76 {
+        return vec4(after, 1.0);
+    }
+
+    // Neutral Highlights can lift a weaker channel when the peak fades faster
+    // than that channel. Reduce only the peak's occlusion enough to keep every
+    // stored channel/peak ratio bounded by the unoccluded ratio. Do this on
+    // binary16 values, since storage rounding itself can change those ratios.
+    let ratio = after / select(before, vec3(1.0), before == vec3(0.0));
+    let required = peak * max(ratio.r, max(ratio.g, ratio.b));
+    var packed = pack2x16float(vec2(required, 0.0));
+    let rounded = unpack2x16float(packed).x;
+    if any(after * peak > before * rounded) {
+        packed += 1u;
+    }
+    let kept_peak = min(peak, unpack2x16float(packed).x);
+    return vec4(select(after, vec3(kept_peak), before == vec3(peak)), 1.0);
+}
