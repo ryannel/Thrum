@@ -12,7 +12,7 @@ import re
 import sys
 
 import run_v1_showcase as showcase
-from showcase_cost_capture import OUTPUT, PANEL, ROOT, ROUTES, ROWS
+from showcase_cost_capture import OUTPUT, PANEL, ROOT, ROUTES, ROWS, chrome_route_presents
 from showcase_frames import read_flushed_rows
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/baseline.json'
@@ -178,9 +178,9 @@ def mac_inputs(folder, recipe, first, last):
         host_cpu['worker'].append(row['wall_ms'])
         for stage, start, finish in row['work']:
             host_cpu[stage].append((finish - start) * 1_000)
-    present_times = [(row['present_media'] * 1_000, row['world_tick'], row['sequence'])
-                     for row in route_presents]
-    return metadata, workload, list(by_submission.values()), host_cpu, opportunities, present_times
+    present_sources = [(row['present_media'] * 1_000, row['submission'], row['world_tick'], row['sequence'])
+                       for row in presents]
+    return metadata, workload, list(by_submission.values()), host_cpu, opportunities, present_sources, intervals
 
 
 def chrome_inputs(folder, first, last):
@@ -188,8 +188,7 @@ def chrome_inputs(folder, first, last):
     manifest = read(folder / 'browser/manifest.json')
     callbacks = runtime['opportunities']
     active = [row for row in callbacks if first <= row['tick'] <= last]
-    presents = [row for prior, row in zip(callbacks, callbacks[1:])
-                if row['presented'] > prior['presented']]
+    presents = chrome_route_presents(runtime)
     require(runtime['complete'] and manifest['control'] == 'off' and manifest['observer_only'] and
             not manifest['records'] and not manifest['encoded_bytes'] and
             callbacks[0]['tick'] <= first < last < callbacks[-1]['tick'] and
@@ -251,8 +250,8 @@ def chrome_inputs(folder, first, last):
             if ms is not None:
                 host_cpu[stage].append(ms)
     opportunities = [(row['raf_ms'], row['tick'], row['ordinal']) for row in active]
-    present_times = [(row['raf_ms'], row['tick'], row['ordinal']) for row in route_presents]
-    return metadata, workload, samples, host_cpu, opportunities, present_times
+    present_sources = [(row['raf_ms'], row['cost']['submission'], row['tick'], row['ordinal']) for row in presents]
+    return metadata, workload, samples, host_cpu, opportunities, present_sources, []
 
 
 def intervals(opportunities):
@@ -385,11 +384,12 @@ def pass_account(samples, precision):
     }
 
 
-def take(folder, recipe, scene, arm, *, held=False, legacy_atmosphere=False):
+def take(folder, recipe, scene, arm, *, held=False, legacy_atmosphere=False, link_presents=False):
     route = read(folder / 'route.json' if held else ROUTES[scene])
     first, last = window(route)
     args = chrome_inputs(folder, first, last) if recipe == 'chrome' else mac_inputs(folder, recipe, first, last)
-    meta, workload, raw_samples, cpu, callbacks, presents = args
+    meta, workload, raw_samples, cpu, callbacks, present_sources, refreshes = args
+    presents = [(ms, tick, sequence) for ms, _, tick, sequence in present_sources if first <= tick <= last]
     launch = read(folder / 'launch.json')
     load = read(folder / 'host-load.json')
     meta.update(detailed_records=len(raw_samples), route_ticks=[first, last], presented_submissions=len(presents),
@@ -429,6 +429,8 @@ def take(folder, recipe, scene, arm, *, held=False, legacy_atmosphere=False):
                                                 if sample['culling_counts'] is not None) for i in range(3)],
                 'upload_bytes': distribution(sample['upload_bytes'] for sample in samples),
                 'host_load': load}
+    if link_presents:
+        measured.update(present_sources=present_sources, route_refreshes=refreshes)
     return measured, samples
 
 

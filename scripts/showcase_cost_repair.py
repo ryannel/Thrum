@@ -12,10 +12,10 @@ import re
 
 import run_v1_showcase as showcase
 from showcase_cost import (
-    AIR_HEIGHTS, BUILDS, HORIZON, PAIR_ARMS, check_arm, distribution, mac_route_refreshes,
-    normal_refreshes, read, read_flushed_rows, require, take, token, window,
+    AIR_HEIGHTS, BUILDS, HORIZON, PAIR_ARMS, check_arm, distribution,
+    normal_refreshes, read, read_flushed_rows, require, take, token,
 )
-from showcase_cost_capture import ROOT, ROUTES, ROWS, check_route_coverage, chrome_route_presents
+from showcase_cost_capture import ROOT, ROWS, check_route_coverage
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/repair.json.gz'
 FORWARD = 'synthetic forward opaque'
@@ -30,19 +30,6 @@ def arm_key(number, build, arm):
     return f'{number}-{build}-{arm}'
 
 
-def present_receipt(folder, recipe, scene):
-    """Read full-run presents and the authoritative route refresh targets."""
-    if recipe == 'chrome':
-        return [(row['raf_ms'], row['cost']['submission'], row['tick'], row['ordinal'])
-                for row in chrome_route_presents(read(folder / 'browser/runtime.json'))], []
-    first, last = window(read(ROUTES[scene]))
-    frames = read_flushed_rows(folder / 'frames.jsonl')
-    _, refreshes = mac_route_refreshes(folder, read_flushed_rows(folder / 'display.jsonl'),
-                                       [row for row in frames if first <= row['world_tick'] <= last])
-    return [(row['present_media'] * 1000, row['submission'], row['world_tick'], row['sequence'])
-            for row in frames if row['presented']], refreshes
-
-
 def missed_refreshes(refreshes, presents):
     times = [row[0] for row in presents]
     for target, place in normal_refreshes(refreshes):
@@ -51,6 +38,11 @@ def missed_refreshes(refreshes, presents):
         index = bisect_right(times, target * 1000)
         require(0 < index < len(times), f'No full-run submissions bracketing refresh target {target}')
         yield target, place, presents[index - 1], presents[index]
+
+
+def longest_intervals(presents):
+    intervals = [(right[0] - left[0], left, right) for left, right in zip(presents, presents[1:])]
+    return sorted(intervals, reverse=True)[:12]
 
 
 def tail_account(route_presents, all_presents, refreshes, samples):
@@ -63,10 +55,8 @@ def tail_account(route_presents, all_presents, refreshes, samples):
                 'gpu_span_ns': sample['span_ns'] if sample else None,
                 'encode_submit_ns': sample['cpu_ns']['scene encode and submit'] if sample else None}
 
-    intervals = [(right[0] - left[0], left, right) for left, right in zip(route_presents, route_presents[1:])]
-    slow = sorted(intervals, reverse=True)[:12]
     tails = {'longest_present_gaps': [{'ms': ms, 'previous': details(left), 'next': details(right)}
-                                       for ms, left, right in slow]}
+                                       for ms, left, right in longest_intervals(route_presents)]}
     if refreshes:
         tails['ordinary_missed_refreshes'] = [
             {'target_media_seconds': target, 'place': place, 'previous': details(left), 'next': details(right)}
@@ -170,10 +160,11 @@ def compare(row):
 
 
 def build_row(folder, recipe, scene, arm, build):
-    receipt, samples = take(folder, recipe, scene, arm)
+    receipt, samples = take(folder, recipe, scene, arm, link_presents=True)
     launch = read(folder / 'launch.json')
     require(launch['build'] == build, f'{folder}: wrong build label')
-    presents, refreshes = present_receipt(folder, recipe, scene)
+    presents = receipt.pop('present_sources')
+    refreshes = receipt.pop('route_refreshes')
     first, last = receipt['meta']['route_ticks']
     route_presents = [row for row in presents if first <= row[2] <= last]
     tails = tail_account(route_presents, presents, refreshes, samples)
@@ -181,7 +172,9 @@ def build_row(folder, recipe, scene, arm, build):
     retained.update(artifact_sha256=launch['artifact_sha256'], forward=reduced_samples(samples),
                     pair_attempt=launch.get('pair_attempt'), locks_held=launch.get('locks_held', False),
                     host_samples=host_observations(folder, launch, receipt['host_load']),
-                    presents=presents, route_refreshes=refreshes, miss_links=compact_miss_links(tails))
+                    presents=presents, route_refreshes=refreshes, miss_links=compact_miss_links(tails),
+                    tail_links=[[row['ms'], row['previous']['submission'], row['next']['submission']]
+                                for row in tails['longest_present_gaps']])
     retained['summary'] = {'cadence_ms': receipt['present_intervals']['ms'],
                            'gpu_span_ms': receipt['coverage']['gpu_span_ms'],
                            'cpu_ms': receipt['cpu_ms'],
@@ -225,6 +218,10 @@ def verify_take(run, recipe, scene, arm, build):
     require(cadence and len(cadence) + 1 == meta['presented_submissions'] and min(cadence) > 0 and
             summary['cadence_ms'] == distribution(cadence) == run['present_intervals']['ms'], 'Invalid cadence data')
     check_route_coverage(recipe, [(row[0], row[2]) for row in presents], first, last)
+    require(run['tail_links'] == [[gap, left[1], right[1]] for gap, left, right in longest_intervals(active)],
+            'Cadence tails have missing or different submission links')
+    stage = 'page frame call' if recipe == 'chrome' else 'worker'
+    require(summary['cpu_ms'].get(stage, {}).get('n', 0) > 0, 'Missing host CPU stages')
     if recipe != 'chrome':
         refreshes = run['route_refreshes']
         require(all(left[0] < right[0] for left, right in zip(refreshes, refreshes[1:])) and
@@ -248,7 +245,7 @@ def verify_take(run, recipe, scene, arm, build):
             distribution(s[7] / 1e6 for s in details) == summary['forward_ms'] and summary['gpu_span_ms']['n'] > 0,
             'GPU distributions do not match submitted observations')
     require(summary['air_consumer_ms']['n'] > 0 and summary['horizon']['executed'] > 0 and
-            summary['horizon']['absent'] == 0 and summary['cpu_ms'], 'Missing producer, air reader or CPU stages')
+            summary['horizon']['absent'] == 0, 'Missing Sun producer or air reader')
 
 
 def verify(data):
