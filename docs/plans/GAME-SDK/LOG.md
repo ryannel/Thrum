@@ -967,3 +967,9 @@
   owned return syntax for a glyph spawn that borrows rule parameters.
   The merge gate timed out when one existing prefab startup test compiled and linked four games in
   sequence. Each case now runs independently with the same fixture and diagnostic assertions.
+
+- 2026-11-29 WP12 review fixes keep solid tile contacts on the exterior of each layer and compose
+  exceptional child paths into world space. Glyph callbacks register their action maps, fixture IDs in
+  initial values are resolved before play, nested records run their validators, and content accepts
+  arrays, tuples and `Side`. A resource can hold and rewind a `Mark`. All ten item checks passed on the
+  Mac. [Review-fix evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/review-fixes.md)
