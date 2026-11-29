@@ -489,7 +489,8 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     let scene = floating_game(floating, present, interaction || gale, foam || gale);
                     let mut fixture =
                         support::Fixture::from_game(gpu, [2560, 1440], scene.game, scene.report);
-                    if (foam || gale) && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some() {
+                    if (foam || gale) && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some()
+                    {
                         fixture.warm_cooked();
                     }
                     fixture
