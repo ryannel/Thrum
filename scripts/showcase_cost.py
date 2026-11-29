@@ -80,6 +80,20 @@ def window(route):
     return first, first + route['keys'][-1]['tick']
 
 
+def mac_route_refreshes(folder, callbacks, route_frames):
+    live = [row for row in callbacks if route_frames[0]['sequence'] <= row['sequence'] <= route_frames[-1]['sequence']]
+    require(live, 'Missing Mac display callbacks for the authored route')
+    intervals = [(float(row['target_media_seconds']), row['place']) for row in csv_dict(folder / 'refresh-account.tsv')
+                 if live[0]['target'] - 1e-8 <= float(row['target_media_seconds']) <= live[-1]['target'] + 1e-8]
+    require(intervals, 'Missing Mac refresh opportunity account')
+    return live, intervals
+
+
+def normal_refreshes(intervals):
+    return [(target, place) for (previous, _), (target, place) in zip(intervals, intervals[1:])
+            if abs(target - previous - 1 / 120) < .0005]
+
+
 def mac_inputs(folder, recipe, first, last):
     frames = read_flushed_rows(folder / 'frames.jsonl')
     callbacks = read_flushed_rows(folder / 'display.jsonl')
@@ -98,12 +112,8 @@ def mac_inputs(folder, recipe, first, last):
                 row['output_scale'] == 67 and row['output_scale_forced']
                 for row in presents), 'Mac presented a different output or panel')
     history = {row['sequence']: row['world_tick'] for row in frames}
-    live = [row for row in callbacks if route_frames[0]['sequence'] <= row['sequence'] <= route_frames[-1]['sequence']]
+    live, intervals = mac_route_refreshes(folder, callbacks, route_frames)
     opportunities = [(row['media'] * 1_000, history.get(row['sequence']), row['sequence']) for row in live]
-    targets = [row['target'] for row in live]
-    intervals = [row for row in csv_dict(folder / 'refresh-account.tsv')
-                 if targets[0] - 1e-8 <= float(row['target_media_seconds']) <= targets[-1] + 1e-8]
-    require(intervals, 'Missing Mac refresh opportunity account')
     active_display = [row for row in display if row.get('presented')]
     edr = recipe == 'mac-apple'
     require(active_display and all((row['format'].startswith('Rgba16Float') if edr
@@ -132,10 +142,8 @@ def mac_inputs(folder, recipe, first, last):
         'effective_scene_timing': states[-1]['effective_scene_timing'],
         'timing_batches': states[-1]['timing_batches'] - states[0]['timing_batches'],
         'batch_refusals': states[-1]['timing_batch_refusals'] - states[0]['timing_batch_refusals'],
-        'refresh_outcomes': dict(Counter(row['place'] for row in intervals)),
-        'normal_refresh_outcomes': dict(Counter(
-            row['place'] for previous, row in zip(intervals, intervals[1:])
-            if abs((float(row['target_media_seconds']) - float(previous['target_media_seconds'])) - 1 / 120) < .0005)),
+        'refresh_outcomes': dict(Counter(place for _, place in intervals)),
+        'normal_refresh_outcomes': dict(Counter(place for _, place in normal_refreshes(intervals))),
         'thermal': sorted({state['platform_thermal'] for state in states}),
         'pending_frames': histogram(state['pending_frames'] for state in states),
         'capture': 'off',

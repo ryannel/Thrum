@@ -2,7 +2,7 @@
 
 import argparse
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 import gzip
 import json
@@ -12,10 +12,10 @@ import re
 
 import run_v1_showcase as showcase
 from showcase_cost import (
-    AIR_HEIGHTS, BUILDS, HORIZON, PAIR_ARMS, check_arm, csv_dict, distribution,
-    read, read_flushed_rows, require, take, token, window,
+    AIR_HEIGHTS, BUILDS, HORIZON, PAIR_ARMS, check_arm, distribution, mac_route_refreshes,
+    normal_refreshes, read, read_flushed_rows, require, take, token, window,
 )
-from showcase_cost_capture import ROOT, ROUTES, ROWS
+from showcase_cost_capture import ROOT, ROUTES, ROWS, check_chrome_route_coverage, chrome_route_presents
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/repair.json.gz'
 FORWARD = 'synthetic forward opaque'
@@ -31,19 +31,29 @@ def arm_key(number, build, arm):
 
 
 def present_receipt(folder, recipe, scene):
-    """Read route presents on the host clock with their submission identity."""
-    first, last = window(read(ROUTES[scene]))
+    """Read full-run presents and the authoritative route refresh targets."""
     if recipe == 'chrome':
-        runtime = read(folder / 'browser/runtime.json')
         return [(row['raf_ms'], row['cost']['submission'], row['tick'], row['ordinal'])
-                for prior, row in zip(runtime['opportunities'], runtime['opportunities'][1:])
-                if row['presented'] > prior['presented'] and first <= row['tick'] <= last]
-    return [(frame['present_media'] * 1000, frame['submission'], frame['world_tick'], frame['sequence'])
-            for frame in read_flushed_rows(folder / 'frames.jsonl')
-            if frame['presented'] and first <= frame['world_tick'] <= last]
+                for row in chrome_route_presents(read(folder / 'browser/runtime.json'))], []
+    first, last = window(read(ROUTES[scene]))
+    frames = read_flushed_rows(folder / 'frames.jsonl')
+    _, refreshes = mac_route_refreshes(folder, read_flushed_rows(folder / 'display.jsonl'),
+                                       [row for row in frames if first <= row['world_tick'] <= last])
+    return [(row['present_media'] * 1000, row['submission'], row['world_tick'], row['sequence'])
+            for row in frames if row['presented']], refreshes
 
 
-def tail_account(folder, recipe, presents, samples):
+def missed_refreshes(refreshes, presents):
+    times = [row[0] for row in presents]
+    for target, place in normal_refreshes(refreshes):
+        if place == 'served':
+            continue
+        index = bisect_right(times, target * 1000)
+        require(0 < index < len(times), f'No full-run submissions bracketing refresh target {target}')
+        yield target, place, presents[index - 1], presents[index]
+
+
+def tail_account(route_presents, all_presents, refreshes, samples):
     by_submission = {sample['submission']: sample for sample in samples}
 
     def details(present):
@@ -53,25 +63,33 @@ def tail_account(folder, recipe, presents, samples):
                 'gpu_span_ns': sample['span_ns'] if sample else None,
                 'encode_submit_ns': sample['cpu_ns']['scene encode and submit'] if sample else None}
 
-    intervals = [(right[0] - left[0], left, right) for left, right in zip(presents, presents[1:])]
+    intervals = [(right[0] - left[0], left, right) for left, right in zip(route_presents, route_presents[1:])]
     slow = sorted(intervals, reverse=True)[:12]
     tails = {'longest_present_gaps': [{'ms': ms, 'previous': details(left), 'next': details(right)}
                                        for ms, left, right in slow]}
-    if recipe != 'chrome':
-        refresh = csv_dict(folder / 'refresh-account.tsv')
-        times = [row[0] for row in presents]
-        missed = []
-        for previous, row in zip(refresh, refresh[1:]):
-            target = float(row['target_media_seconds'])
-            if row['place'] == 'served' or abs(target - float(previous['target_media_seconds']) - 1/120) >= .0005:
-                continue
-            index = bisect_right(times, target * 1000)
-            if 0 < index < len(times):
-                missed.append({'target_media_seconds': target, 'place': row['place'],
-                               'previous': details(presents[index - 1]),
-                               'next': details(presents[index])})
-        tails['ordinary_missed_refreshes'] = missed
+    if refreshes:
+        tails['ordinary_missed_refreshes'] = [
+            {'target_media_seconds': target, 'place': place, 'previous': details(left), 'next': details(right)}
+            for target, place, left, right in missed_refreshes(refreshes, all_presents)]
     return tails
+
+
+def compact_miss_links(tails):
+    return [[row['target_media_seconds'], row['place'], row['previous']['submission'], row['next']['submission']]
+            for row in tails.get('ordinary_missed_refreshes', [])]
+
+
+def host_observations(folder, launch, host):
+    records = read_flushed_rows(folder / 'process-load.jsonl')
+    renderer = launch['command'][0] if launch['row'] != 'chrome' else None
+    competing = []
+    for record in records:
+        jobs = [line.split(None, 3) for line in record['builds_and_device_jobs']]
+        active = [job[3] for job in jobs if float(job[2]) > 10 and
+                  '/tmp/v1-frame-cost/wp6/' in job[3] and Path(job[3]).name == 'v1-game']
+        competing.append(len(active) - int(renderer in active))
+    return {'before': host['before_load_1_5_15'], 'after': host['after_load_1_5_15'],
+            'process_records': len(records), 'competing_wp6_native_games': competing}
 
 
 def reduced_samples(samples):
@@ -155,20 +173,23 @@ def build_row(folder, recipe, scene, arm, build):
     receipt, samples = take(folder, recipe, scene, arm)
     launch = read(folder / 'launch.json')
     require(launch['build'] == build, f'{folder}: wrong build label')
-    presents = present_receipt(folder, recipe, scene)
+    presents, refreshes = present_receipt(folder, recipe, scene)
+    first, last = receipt['meta']['route_ticks']
+    route_presents = [row for row in presents if first <= row[2] <= last]
+    tails = tail_account(route_presents, presents, refreshes, samples)
     retained = token(receipt, samples)
     retained.update(artifact_sha256=launch['artifact_sha256'], forward=reduced_samples(samples),
-                    host_samples={'before': receipt['host_load']['before_load_1_5_15'],
-                                  'after': receipt['host_load']['after_load_1_5_15'],
-                                  'process_records': len((folder / 'process-load.jsonl').read_text().splitlines())},
-                    cadence_intervals_ms=[right[0] - left[0] for left, right in zip(presents, presents[1:])])
+                    pair_attempt=launch.get('pair_attempt'), locks_held=launch.get('locks_held', False),
+                    host_samples=host_observations(folder, launch, receipt['host_load']),
+                    presents=presents, route_refreshes=refreshes, miss_links=compact_miss_links(tails))
     retained['summary'] = {'cadence_ms': receipt['present_intervals']['ms'],
                            'gpu_span_ms': receipt['coverage']['gpu_span_ms'],
                            'cpu_ms': receipt['cpu_ms'],
                            'forward_ms': receipt['coverage']['pass'].get(FORWARD, {}).get('measurements_ms'),
                            'air_consumer_ms': receipt['coverage']['pass'].get(AIR_HEIGHTS, {}).get('measurements_ms'),
                            'horizon': receipt['coverage']['pass'].get(HORIZON)}
-    receipt.update(summary=retained['summary'], tails=tail_account(folder, recipe, presents, samples),
+    receipt.update(summary=retained['summary'], tails=tails, pair_attempt=retained['pair_attempt'],
+                   locks_held=retained['locks_held'], host_samples=retained['host_samples'],
                    raw_directory=str(folder.relative_to(ROOT)))
     return retained, receipt
 
@@ -189,11 +210,31 @@ def verify_take(run, recipe, scene, arm, build):
     meta, summary = run['meta'], run['summary']
     artifact = build['wasm_sha256' if recipe == 'chrome' else 'v1_game_sha256']
     require(run['artifact_sha256'] == artifact, 'The launched artifact differs from its staged build')
-    require(run['host_samples']['process_records'] > 0 and
+    host = run['host_samples']
+    require(len(host['competing_wp6_native_games']) == host['process_records'] > 0 and
             all(len(run['host_samples'][key]) == 3 for key in ('before', 'after')), 'Missing host samples')
-    cadence = run['cadence_intervals_ms']
-    require(len(cadence) + 1 == meta['presented_submissions'] and min(cadence) > 0 and
+    require(run['locks_held'] is True and not any(host['competing_wp6_native_games']),
+            'Other WP6 rendering overlapped a timed comparison')
+    first, last = meta['route_ticks']
+    presents = run['presents']
+    require(presents and [presents[0][2], presents[-1][2]] == meta['pre_post_present_ticks'] and
+            all(left[0] < right[0] and left[1] < right[1] and left[2] <= right[2] and left[3] < right[3]
+                for left, right in zip(presents, presents[1:])), 'Invalid present submission order or route bounds')
+    active = [row for row in presents if first <= row[2] <= last]
+    cadence = [right[0] - left[0] for left, right in zip(active, active[1:])]
+    require(cadence and len(cadence) + 1 == meta['presented_submissions'] and min(cadence) > 0 and
             summary['cadence_ms'] == distribution(cadence) == run['present_intervals']['ms'], 'Invalid cadence data')
+    if recipe == 'chrome':
+        check_chrome_route_coverage([(row[0], row[2]) for row in presents], first, last)
+    else:
+        refreshes = run['route_refreshes']
+        require(all(left[0] < right[0] for left, right in zip(refreshes, refreshes[1:])) and
+                Counter(place for _, place in refreshes) == meta['refresh_outcomes'] and
+                Counter(place for _, place in normal_refreshes(refreshes)) == meta['normal_refresh_outcomes'],
+                'Authoritative Mac refresh targets do not match the route ledger')
+        expected = [[target, place, left[1], right[1]] for target, place, left, right in
+                    missed_refreshes(refreshes, presents)]
+        require(run['miss_links'] == expected, 'Ordinary Mac misses have missing or different submission links')
     if arm == 'control':
         require(not run['forward'] and summary['gpu_span_ms'] == {'n': 0},
                 'Capture-off control contains detailed observations')
@@ -201,7 +242,6 @@ def verify_take(run, recipe, scene, arm, build):
     details = run['forward']
     require(details and len({s[0] for s in details}) == len(details) <= meta['detailed_records'],
             'Missing or duplicate detailed observations')
-    first, last = meta['route_ticks']
     allowed = {(tuple(entry['value'][0]), entry['value'][1]) for entry in run['workload']}
     require(all(first <= s[1] <= last and 0 <= s[2] <= 1 and (tuple(s[3]), s[4]) in allowed and s[7] > 0
                 for s in details), 'A detailed submission differs from its launched workload')
@@ -234,6 +274,13 @@ def verify(data):
         require(set(row) == {arm_key(*entry) for entry in arms} | {'comparison'}, 'Missing comparison order')
         for number, label, arm in arms:
             verify_take(row[arm_key(number, label, arm)], recipe, scene, arm, builds[label])
+            if label == 'parent':
+                before, after = (row[arm_key(number, build, arm)] for build in BUILDS)
+                require(re.fullmatch('[0-9a-f]{32}', before['pair_attempt'] or '') and
+                        before['pair_attempt'] == after['pair_attempt'],
+                        'Parent and repair were taken in different pair attempts')
+                require(before['meta'].get('thermal') == after['meta'].get('thermal'),
+                        'Mac thermal state differed between matched arms')
         require(len({row[arm_key(*entry)]['meta']['registry_digest'] for entry in arms}) == 1, 'Registry changed')
         verify_order(row, (('detailed', 'control'), ('control', 'detailed')))
         if (recipe, scene) in FIXED_ROWS:
@@ -293,20 +340,44 @@ def reject_invalid_receipts(data):
     row = data['rows']['mac-apple/valley']
     fixed = row['1-candidate-fixed']
     comparison = row['comparison']
-    variations = [
-        {**row, '1-candidate-fixed': {**fixed, 'workload': [
-            {'value': [[1158, 749], 1], 'count': fixed['meta']['presented_submissions']}]}},
-        {**row, '2-parent-detailed': row['2-candidate-detailed']},
-        {**row, 'comparison': {**comparison, 'diagnostic_bypass_credit_ms': 1}},
-        {**row, 'comparison': {**comparison, 'credited_gpu_p50_saving_ms': 20}},
-    ]
-    for invalid in variations:
-        try:
-            verify({**data, 'rows': {**data['rows'], 'mac-apple/valley': invalid}})
-        except ValueError:
-            continue
-        raise ValueError('Accepted mismatched workload, build or recovery credit')
-    return len(variations)
+    source = next(name for name, run in row.items() if run.get('miss_links'))
+    native = row[source]
+    target, place, previous, following = native['miss_links'][0]
+    invalid_links = [[target, place, previous, following + 1], *native['miss_links'][1:]]
+    chrome_row = data['rows']['chrome/exit']
+    chrome_take = chrome_row['2-candidate-fixed']
+    chrome_presents = chrome_take['presents']
+    first, last = chrome_take['meta']['route_ticks']
+    start = first + (last - first) // 3
+    interrupted = [present for present in chrome_presents if not start <= present[2] < start + 332]
+    variations = {
+        'mac-apple/valley': [
+            {**row, '1-candidate-fixed': {**fixed, 'workload': [
+                {'value': [[1158, 749], 1], 'count': fixed['meta']['presented_submissions']}]}},
+            {**row, '2-parent-detailed': row['2-candidate-detailed']},
+            {**row, '1-candidate-fixed': {**fixed, 'pair_attempt': '0' * 32}},
+            {**row, source: {**native, 'miss_links': invalid_links}},
+            {**row, 'comparison': {**comparison, 'diagnostic_bypass_credit_ms': 1}},
+            {**row, 'comparison': {**comparison, 'credited_gpu_p50_saving_ms': 20}},
+        ],
+    }
+    active = [present for present in interrupted if first <= present[2] <= last]
+    cadence = distribution(right[0] - left[0] for left, right in zip(active, active[1:]))
+    workload = [{'value': [[1158, 749], 2], 'count': len(active)}]
+    interrupted_take = {**chrome_take, 'presents': interrupted, 'workload': workload,
+                        'meta': {**chrome_take['meta'], 'presented_submissions': len(active),
+                                 'detailed_records': len(chrome_take['samples'])},
+                        'present_intervals': {**chrome_take['present_intervals'], 'ms': cadence},
+                        'summary': {**chrome_take['summary'], 'cadence_ms': cadence}}
+    variations['chrome/exit'] = [{**chrome_row, '2-candidate-fixed': interrupted_take}]
+    for key, invalid_rows in variations.items():
+        for invalid in invalid_rows:
+            try:
+                verify({**data, 'rows': {**data['rows'], key: invalid}})
+            except ValueError:
+                continue
+            raise ValueError(f'Accepted an invalid comparison on {key}')
+    return sum(map(len, variations.values()))
 
 
 if __name__ == '__main__':
