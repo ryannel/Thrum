@@ -94,3 +94,7 @@
   with the missing name. A deliberate ray allocation was reported and the test passed.
   [Mac allocation check](../../../.orchestrate/evidence/SIM-3D/WP2/allocations-review-fix.log) ·
   [Mac controls](../../../.orchestrate/evidence/SIM-3D/WP2/allocation-controls.log).
+- 2026-11-29 Planned WP3 and WP4 against the approved SDK scope and WP1’s measured 1/64-unit
+  contact tolerance. WP3 carries the finite-ray and coplanar-triangle regressions through a level
+  query. WP4 checks the turned-face normal, the exact floor seam and the timing of climbs and snaps
+  through a move. The existing pair and index cases remain the conformance baseline.

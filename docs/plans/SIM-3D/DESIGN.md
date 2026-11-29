@@ -466,7 +466,8 @@ it meets.
   differ by one gate share every other piece. That is what lets the SDK keep the collision of every recent
   level recipe for a rewind and for a step run ahead, and what makes a gate that opens one small piece's work.
 - **It answers what an index answers:** overlap, ray and sweep, in the same orders, with an answer naming its
-  piece, and its triangle where it has one, in place of a slot. A tie goes to the earlier piece in the level's
+  piece, and its triangle where it has one, in place of a slot. For overlap ordering, use the struck
+  box's centre or the struck triangle's centroid, as the collider index computes centres. A tie goes to the earlier piece in the level's
   order and then the lower triangle.
 - **The height of the ground** at (x, z) on a set of layers is the highest point of those pieces on the
   vertical line through it, or nothing where none lies under it. It is what a ray cast straight down from

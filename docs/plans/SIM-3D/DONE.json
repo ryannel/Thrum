@@ -353,6 +353,326 @@
       ],
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP3",
+      "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
+      "status": "not_started",
+      "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "For an empty level and a level mixing a translated, turned and nonuniformly scaled mesh, a heightfield and a solid box, compare the public answers with an exhaustive search of the independently placed triangles and box using WP1's pair tests. Cover sphere, capsule and turned-cuboid overlaps and sweeps, and rays. Compare the whole ordered sequence and its piece and triangle identities, including tied pieces and tied triangles. For rays and sweeps, compare all hit fields, first alone versus first of all, and for sweeps every initial contact followed by the earliest later hit. Check no layers, the mesh or terrain separately, and their union with a box on layer 63. A point below an isolated surface misses an overlap, a point inside a box overlaps, and transverse casts meet the mesh and terrain from either side. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_queries::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "Through the level API, the reviewed edge-on ray (WP1 review 5) misses the tilted triangle in each cyclic vertex order and also its zero-area control. A transverse ray meets the reviewed tilted face at its endpoint. Against a triangle face and a box face, the WP1 axial endpoint cases at zero, one tolerance and two tolerances beyond the endpoint respectively hit at one, hit at one and miss, at the origin and in a domain-corner frame. A sweep crossing a sliver, a collinear triangle and a collapsed triangle with clear endpoints gives the same first entry and witness as the pair sweep. A query flush with the domain face is admitted and an outside query or out-of-domain placed corner gives a named error. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_boundaries::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "The exported heightfield triangles reproduce the source grid, cell size and origin in the documented order, with stable triangle IDs for query hits. On a 2 by 2 grid with unit spacing, origin zero and height four only at (1,1), the height at (¼,¾) is one and at (¾,½) is two. Check the shared diagonal, an outside point, the outer edges and a shared edge of neighbouring cells. On these probes ground height equals the first downward ray's hit height bit for bit, including absence. With a turned mesh or a box above the terrain, selecting its layer gives its top, selecting terrain alone gives terrain height, and selecting both gives the higher surface. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_ground::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.4",
+          "statement": "A mesh and a heightfield each decode from a hand-authored versioned little-endian byte example and encode back to those bytes. Building the decoded source reproduces the placed piece's query answers and the heightfield's exported triangles. For both formats a wrong version, truncated payload, non-finite coordinate or height, and decoded geometry outside the domain give errors naming the fault. A mesh index beyond the corner list is refused. The byte examples contain sources only, and can be read independently of the tree implementation. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_sources::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.5",
+          "statement": "Keep a closed-gate level live while assembling a level without its gate, then assemble one with a newly placed gate. A ray through the doorway still hits the original gate in the retained level, passes through the open doorway and meets the new gate at its new place. Compare with levels freshly assembled in the same piece orders. Exercise the SDK recipe boundary by assembling 257 pieces and adding a queryable 258th piece using small boxes. Count actual piece builds across the edits: removing builds zero pieces, adding the new gate builds only that piece, and querying or restoring the retained level builds none. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_gate::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.6",
+          "statement": "A change of level recipe reuses immutable pieces. A local query can skip both distant pieces and distant triangles within a mesh.",
+          "ask": "Trace a gate edit and a short ray through a level containing a spread mesh. Does assembly use existing piece bounds and handles without copying or walking the unchanged meshes' triangles? Does query traversal skip disjoint subtrees in both WP2 trees, find heightfield cells from their grid positions, and call the pair test on each surviving primitive with the original cast? Identify where piece builds in the gate test are counted.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.7",
+          "statement": "Retain inputs and ordered fixed-collision answers covering the three piece kinds, layer selection and ties, the finite endpoint controls, both terrain halves, and the closed and open gate. Include the source bytes, piece and triangle identities, optional height, and the hit words the public queries return. The CPU comparison checks that the named cases are present and identifies a changed answer word by case. Mac development and release reproduce the retained Mac release answers, including the earlier families. Guard: native vector comparison in `./dev check`. Record: the two Mac builds.",
+          "check": "cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/^fixed_vectors::/)' --no-tests=fail && python3 scripts/sim3d_conformance.py vectors --require-family fixed --target mac-metal",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.8",
+          "statement": "The actual Wasm run in Chrome reproduces the Mac answers bit for bit, including the fixed cases. The comparison fails if that family is absent from the target output. Record: the Chrome conformance run.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family fixed --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP4",
+      "name": "A character walks over hills, climbs steps, is stopped by walls and steep slopes, keeps to the ground downhill, and says what it touched",
+      "status": "not_started",
+      "quality_bar": "The headless move provides the stair climbing and floor following of Jolt's CharacterVirtual and the slide of Godot's move_and_slide, with a continuous timed path the game SDK can follow. Known geometry judges movement and contact, and the retained words judge determinism.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The public move accepts a motion of exactly 4,096 units in an empty level, rejects a longer one and rejects an otherwise short motion whose end lies outside the domain, with errors naming the fault. Establish the public contact and leg limits from observed counts for the slide, stop, crease, corner, stair and snap cases below. Record those counts and the chosen limits in the work package evidence. With more simultaneous initial overlaps than the contact limit, the result fills its contact capacity, repeats the same identities in order, and still covers the whole tick with a rest. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_bounds::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "Against fixed collision alone, an index alone and a level with two indexes, the sphere, capsule and cuboid stop clear on the approach side of a thin obstruction even when the requested end is clear beyond it. For a nearer indexed collider and a farther fixed wall, selecting the wall's layer and excluding the nearer slot in its index changes which is hit. An equal-numbered slot in the other index remains eligible. At an impact check the struck piece and triangle or index and slot, surface class, outward normal, point on the struck face, mover position, depth, share of tick and motion left against the cast. Replay WP1's turned cuboid against the tilted triangle at the origin and in a corner frame, checking its face direction and witness against the hand-worked face geometry. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_contacts::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "Two unit spheres starting one unit apart report depth one, the line-of-centres exit normal and original position at time zero. At zero motion the move is a rest. A motion deeper into the other sphere is clipped, and a motion out reduces depth. A sphere starting coincident with another can leave even opposite the reported tie normal. A mover starting one unit deep in a wide box cannot cross its middle to exit the far side. In these cases every returned leg end is no deeper than the start. On a flat face, motion away or tangent gives no blocking contact, while motion into it is clipped at the start. A tangent mover can finish resting against the face. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_initial::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "Against one wall the mover slides, against two it follows the open crease, and into a closed three-plane corner it stops. On a floor the supplied velocity loses the inward part along up, and on a wall or ceiling along its normal. Outgoing velocity is preserved. Check the returned end, blocked flag, contacts in time order and final floor, wall and ceiling reports, including a surface within the two-tolerance skin and a control beyond it. Classify with a non-world-Y up as well as world Y. On a walkable slope at the inclusive limit a grounded mover advances uphill and stays in place through 600 fall-only ticks. A steeper slope blocks uphill travel from a floor and an airborne mover slides down it. An overhang is classified by its normal. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_surfaces::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "With step height zero, the design's unit cuboid moves from x = −1 to +1 over two level box tops in one unblocked leg and ends supported by the second. A level walk across coplanar mesh triangles also keeps its forward travel. Run both at the origin and near a domain corner. Raising the second box by more than the contact tolerance blocks the cuboid. In a narrowing passage, a seam with room to ride clears, and a passage less than one and a half tolerances wider than the mover may stop it. In either case setting out leaves the mover clear of the opposing face. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_seams::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.6",
+          "statement": "A grounded flat-footed cuboid passes a box step at the configured step height and ends on its top. The same step with climbing disabled, a step above the limit, and a low ceiling obstructing the rise each block it. A rejected trial contributes no rise, descent or trial-only contact. A grounded mover follows a descending floor within snap distance and ends on it. A drop beyond reach, a mover that began airborne, and an upward jump do not snap. Check floor, wall and ceiling by the final pose, and use the public pair tests to verify clearance at the accepted leg ends. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_steps::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.7",
+          "statement": "The reported path covers [0,1] continuously in time and position from the given start to the returned end. Check free travel, zero motion, the design's diagonal wall slide and head-on stop, a climbed step with a rise and descent, and a downhill snap. For the diagonal slide the first leg ends at the wall near one third of the tick and the remainder travels along the wall. For the head-on stop, approach ends near one quarter and the mover rests for the remainder. Use the fraction of the actual half-gap cast for each comparison. Using the actual leg lengths and first-contact time, check the proportional times of rise, crossing and descent, and of the last travelled leg and snap. Locate a probe halfway up the rise from the returned times and positions and recover its finite speed. Each contact is at the reported mover position and time on the accepted path within the contact tolerance. Exercise the design’s leg-joining rule with a nonzero displacement whose two assigned times round to the same profile number. The joined path preserves its start and end and covers the available time. Only a final rest can spend time standing still. Guard: small CPU tests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_path::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.8",
+          "statement": "Retain the complete public move results for the three mover shapes, including a deep start, slide, crease, stop, crossed seam, climbed and refused step, and snap. Include an origin and a domain-corner case, and a level plus an index. Compare the end, blocked and resting state, clipped velocity, ordered contact identities and fields, and every leg endpoint and time. The CPU comparison checks that the named cases are present and identifies a changed answer word by case. Mac development and release reproduce the retained Mac release answers, including the earlier families. Guard: native vector comparison in `./dev check`. Record: the two Mac builds.",
+          "check": "cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/^move_vectors::/)' --no-tests=fail && python3 scripts/sim3d_conformance.py vectors --require-family move --target mac-metal",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.9",
+          "statement": "The actual Wasm run in Chrome reproduces the Mac answers bit for bit, including the move cases. The comparison fails if that family is absent from the target output. Record: the Chrome conformance run.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family move --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
