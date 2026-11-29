@@ -1011,8 +1011,8 @@
           "statement": "The WP20 runner shortens the median whole-command wall time of the matched narrow and broad selections against WP19 under ordinary builder load. Record: per-step intervals, inventories, exits and command timings for both selections and both routes.",
           "ask": "From dispatch and completion times, which fixed step left the critical path or lost repeated setup? Do both arms run the same controls, suites, lints and selected tests? With waits and overlapping work counted once, is the new median lower?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP20/review-fix/record.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md"
         }

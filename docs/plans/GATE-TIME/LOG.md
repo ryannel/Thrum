@@ -218,3 +218,8 @@
   1,143.2 s to 836.4 s (26.8% lower). Cached broad retry failures remain in the record.
   [Coverage](../../../.orchestrate/evidence/GATE-TIME/WP20/coverage.md) ·
   [Timing evidence](../../../.orchestrate/evidence/GATE-TIME/WP20/record.md)
+- 2026-11-29 WP20 review follow-up. The detached game keeps both Cargo locations in its
+  staging directory. The real override probe and both scheduler fixtures passed on mac-metal.
+  Broad matched wall time fell from 1,929.3 s to 1,687.1 s (12.6% lower) at comparable workspace first-pass load.
+  The verified narrow median remains 584.0 s to 457.9 s (21.6% lower).
+  [Coverage](../../../.orchestrate/evidence/GATE-TIME/WP20/review-fix/coverage.md) · [Timing](../../../.orchestrate/evidence/GATE-TIME/WP20/review-fix/record.md)
