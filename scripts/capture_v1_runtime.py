@@ -120,12 +120,14 @@ def finalize(output, manifest, runtime=None, verify_only=False):
     condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
     failure = manifest.get('failure')
     if failure and not condition:
-        # Earlier finalizers saved the subprocess launch OSError in failure,
-        # and left it there even if an earlier retry verified the archive.
-        tool = re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(zstd|ffmpeg|ffprobe)'", failure)
-        if tool is None:
+        # Earlier finalizers kept tool errors in failure even after a retry.
+        launch = re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(zstd|ffmpeg|ffprobe)'", failure)
+        preview_exit = re.fullmatch(
+            r"Command ('?)\['(?:ffmpeg|ffprobe)', .*\]\1 (?:returned non-zero exit status [0-9]+|"
+            r"died with (?:<Signals\.[^>]+>|unknown signal [0-9]+))\.", failure)
+        if not (launch or preview_exit):
             raise ValueError(failure)
-        if tool[1] != 'zstd':
+        if not launch or launch[1] != 'zstd':
             manifest['packaging_failure'] = failure
         del manifest['failure']
     manifest.pop('verification_failure', None)

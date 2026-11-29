@@ -333,17 +333,20 @@ sys.exit(exit_code)
         self.assertNotIn('packaging_failure', manifest)
         self.assertTrue((self.root / name / 'contact.png').is_file())
 
-        # Older manifests stored preview launch errors under the generic failure key.
-        manifest.update(complete=False, packaging_pending=True,
-                        failure=str(FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), 'ffmpeg')))
-        (self.root / name / 'manifest.json').write_text(json.dumps(manifest))
-        with patch.object(capture.subprocess, 'run', side_effect=encode) as encoder, \
-                patch.object(capture.subprocess, 'check_output', return_value=pts):
-            manifest = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
-            self.assertEqual(encoder.call_count, 2)
-        self.assertFalse(manifest['packaging_pending'])
-        self.assertNotIn('failure', manifest)
-        self.assertNotIn('packaging_failure', manifest)
+        # Older manifests stored preview launch and exit errors under failure.
+        for error in (FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), 'ffmpeg'),
+                      subprocess.CalledProcessError(7, ['ffmpeg', '-v', 'error']),
+                      "Command '['ffmpeg', '-v', 'error']' returned non-zero exit status 7."):
+            with self.subTest(error=error):
+                legacy = dict(manifest, complete=False, packaging_pending=True, failure=str(error))
+                (self.root / name / 'manifest.json').write_text(json.dumps(legacy))
+                with patch.object(capture.subprocess, 'run', side_effect=encode) as encoder, \
+                        patch.object(capture.subprocess, 'check_output', return_value=pts):
+                    finalized = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
+                    self.assertEqual(encoder.call_count, 2)
+                self.assertFalse(finalized['packaging_pending'])
+                self.assertNotIn('failure', finalized)
+                self.assertNotIn('packaging_failure', finalized)
 
     def test_unavailable_zstd_can_be_retried(self):
         encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
