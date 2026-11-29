@@ -477,6 +477,71 @@ sys.exit(exit_code)
                 source.write_bytes(encoded)
                 self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
 
+    def test_legacy_retained_source_access_failure_can_be_retried(self):
+        name = "owner's capture"
+        runtime = self.frame_runtime()
+        manifest = self.assert_verdict(self.run_capture(name, runtime, pixels=RGBA), 0)
+        output = self.root / name
+        manifest_path = output / 'manifest.json'
+        source = output / 'frames.rgba'
+        original_hash = runtime['writer_result']['Ok']['frame_sha256'][0]
+        report = (output / 'runtime.json').read_bytes()
+
+        for member in ('runtime.json', 'frames.rgba'):
+            with self.subTest(member=member):
+                # The pre-WP5 finalizer stored str(error), including the old path.
+                old_path = self.root / "archive's old location" / member
+                failure = str(PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(old_path)))
+                legacy = dict(manifest, failure=failure, could_not_judge=False)
+                manifest_path.write_text(json.dumps(legacy))
+
+                verified = self.assert_verdict(self.finalize_command(name), 0)
+                self.assertEqual(verified['records'][0]['rgba_sha256'], original_hash)
+                self.assertEqual(verified['lossless_source_archive']['decoded_frames_verified'], 1)
+                self.assertFalse(verified['packaging_pending'])
+                self.assertNotIn('failure', verified)
+                self.assertNotIn('verification_failure', verified)
+                self.assertNotIn('packaging_failure', verified)
+                self.assertEqual(source.read_bytes(), RGBA)
+                self.assertEqual((output / 'runtime.json').read_bytes(), report)
+
+                manifest_path.write_text(json.dumps(legacy))
+                source.write_bytes(RGBA[::-1])
+                self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+                source.write_bytes(RGBA)
+                self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+
+                manifest_path.write_text(json.dumps(dict(legacy, capture_complete=False)))
+                self.assert_verdict(self.finalize_command(name), 1, failure)
+
+    def test_legacy_zstd_open_error_reported_as_truncation_is_rechecked(self):
+        name = 'retained-zstd-open'
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        runtime = self.frame_runtime(spool_encoding='ZstdDelta')
+        writer = runtime['writer_result']['Ok']
+        writer['encoded_bytes'] = len(encoded)
+        captured = self.assert_verdict(self.run_capture(name, runtime, pixels=encoded), 0)
+        output = self.root / name
+        manifest_path = output / 'manifest.json'
+        source = output / 'frames.zst'
+        failure = 'truncated lossless spool'
+        legacy = json.dumps(dict(captured, failure=failure, could_not_judge=False))
+        manifest_path.write_text(legacy)
+
+        verified = self.assert_verdict(self.finalize_command(name), 0)
+        self.assertEqual(verified['records'][0]['rgba_sha256'], writer['frame_sha256'][0])
+        self.assertNotIn('failure', verified)
+        self.assertFalse(verified['packaging_pending'])
+        self.assertEqual(source.read_bytes(), encoded)
+
+        # The byte count still matches, but the damaged stream cannot yield a frame.
+        manifest_path.write_text(legacy)
+        source.write_bytes(bytes(len(encoded)))
+        refused = self.assert_verdict(self.finalize_command(name), 1, failure)
+        self.assertFalse(refused['capture_complete'])
+        source.write_bytes(encoded)
+        self.assert_verdict(self.finalize_command(name), 1, failure)
+
     def test_legacy_png_write_failure_can_be_retried(self):
         name = 'retained-png'
         runtime = self.frame_runtime(spool_encoding='ZstdDelta')
@@ -520,11 +585,6 @@ sys.exit(exit_code)
         self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
         source.write_bytes(encoded)
         self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
-
-        # A saved read error on source data cannot be cleared by a packaging retry.
-        source_failure = str(PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(source)))
-        manifest_path.write_text(json.dumps(dict(legacy, failure=source_failure)))
-        self.assert_verdict(self.finalize_command(name), 1, source_failure)
 
     def test_legacy_filename_free_write_failure_can_be_retried(self):
         name = 'retained-storage-error'

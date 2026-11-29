@@ -135,6 +135,21 @@ def legacy_packaging_failure(failure, *, capture_complete):
                        'preview changed source-frame coverage', 'preview compressed or quantized the declared sample times'))
 
 
+def legacy_source_verification_failure(failure, manifest):
+    """Recognize old diagnostics that could record a failure to read the source."""
+    if manifest.get('capture_complete') is not True:
+        return False
+    spool_file = manifest.get('spool_file')
+    # The old zstd invocation opened the spool itself. It could exit before
+    # producing bytes on a read denial, which the old verifier reported as EOF.
+    if spool_file == 'frames.zst' and failure == 'truncated lossless spool':
+        return True
+    # A retained archive can have moved. Match the last component of the
+    # filename in the old OSError diagnostic against the archive's inputs.
+    match = re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: (['\"])(?:.*/)?([^/'\"]+)\1", failure)
+    return match is not None and match[2] in ('runtime.json', spool_file)
+
+
 def finalize(output, manifest, runtime=None, verify_only=False):
     condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
     failure = manifest.get('failure')
@@ -142,7 +157,8 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         # An earlier finalizer could leave the old diagnostic after a successful retry.
         if legacy_packaging_failure(failure, capture_complete=manifest.get('capture_complete') is True):
             manifest['packaging_failure'] = failure
-        elif not re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: 'zstd'", failure):
+        elif not (legacy_source_verification_failure(failure, manifest)
+                  or re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: 'zstd'", failure)):
             raise ValueError(failure)
         del manifest['failure']
     manifest.pop('verification_failure', None)
