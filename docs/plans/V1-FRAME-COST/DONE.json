@@ -109,7 +109,7 @@
     {
       "id": "WP5",
       "name": "The increase in forward opaque time is traced to its cause on both routes",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "The WP17 67% release witnesses at common ticks on this M3 Max. A cause must reproduce the difference under the matched controls in the design.",
       "items": [
         {
@@ -134,7 +134,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP5 needs valid per-draw Metal repeats and a matched source or runtime comparison that explains the historical increase on both routes within repeat spread.",
+        "work": {
+          "commit": "02f1b11bdfba7b443bfffd4edcb07ac41a5439d4",
+          "branch": "build/v1-frame-cost-wp5",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md"
+      }
     },
     {
       "id": "WP6",
