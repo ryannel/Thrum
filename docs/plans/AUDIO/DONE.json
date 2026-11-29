@@ -371,7 +371,7 @@
     {
       "id": "WP4",
       "name": "A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "In a normally configured Chrome tab, real worklet pulls carry the same stereo samples as the Mac and simulator. A stalled page and a large transfer leave the mix running. The references are WP2's buffer digest, the three output taps and the measured 500 ms planning probe. Listening acceptance belongs to GAME-SDK WP19.",
       "items": [
         {
@@ -405,7 +405,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-activation-stall.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
@@ -414,9 +414,9 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-lifecycle",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-lifecycle.json",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
@@ -427,7 +427,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-transfer.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
@@ -472,42 +472,28 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/closeout.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         }
       ],
-      "failed_reviews": 1,
+      "failed_reviews": 2,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "Closing Chrome reports a rendered play as interrupted",
+          "name": "The listening room misses a tab hide during worklet setup",
+          "item": "WP4.4",
           "repeat": false
         },
         {
-          "name": "A ready play waits behind an entire unrelated track",
-          "item": "WP4.5",
+          "name": "Replacing an emitter sound before opening can reject a working Chrome output",
           "repeat": false
         },
         {
-          "name": "Chrome loses the first press during worklet setup",
-          "item": "WP4.3",
+          "name": "Reopening Chrome switches a continuing emitter to replacement samples",
           "repeat": false
         },
         {
-          "name": "Reopening Chrome restarts the current music track",
-          "repeat": false
-        },
-        {
-          "name": "Reopening Chrome erases accumulated play counts",
-          "repeat": false
-        },
-        {
-          "name": "Chrome ignores the configured sound and voice capacities",
-          "repeat": false
-        },
-        {
-          "name": "The registered Apple device checks call a removed driver",
-          "item": "WP4.9",
+          "name": "Rebuilding the native buffer mix resets a continuing emitter\u2019s phase",
           "repeat": false
         }
       ]

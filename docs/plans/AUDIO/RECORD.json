@@ -723,7 +723,7 @@
         {
           "verdict": "fail",
           "commit": "a1d9913ec32a895f78e2dfa7694845e0565e4724",
-          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review-1.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "pass",
@@ -785,6 +785,58 @@
             "turns": 1
           },
           "at": "2026-11-29T05:46:15Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "41a91b79b48f2fba98fc92d206bcdb98a0f2d9a4",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "fail",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "pass",
+            "WP4.9": "pass"
+          },
+          "findings": [
+            {
+              "name": "The listening room misses a tab hide during worklet setup",
+              "item": "WP4.4",
+              "repeat": false
+            },
+            {
+              "name": "Replacing an emitter sound before opening can reject a working Chrome output",
+              "repeat": false
+            },
+            {
+              "name": "Reopening Chrome switches a continuing emitter to replacement samples",
+              "repeat": false
+            },
+            {
+              "name": "Rebuilding the native buffer mix resets a continuing emitter\u2019s phase",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because the listening room can start a sound in a hidden Chrome tab when the user switches tabs during worklet setup. I also reproduced two Chrome sound-replacement defects and a native buffer-mix rebuild that restarts a continuing loop. Eight of nine items pass, all seven previous findings are resolved, and the three device taps agree for all 8,193 reference frames.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 144284,
+            "cached": 6871296,
+            "output": 20273,
+            "turns": 1
+          },
+          "at": "2026-11-29T09:58:25Z"
         }
       ],
       "authorised": {
