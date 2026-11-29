@@ -615,7 +615,7 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -757,7 +757,17 @@
           "review": ""
         }
       ],
-      "diagnosed_for_planner_finding": true
+      "diagnosed_for_planner_finding": true,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "A planner needs to specify how the middle-gauge packets can overlap in depth and disappear into the moving boil while preserving the recorded flow paths and frame contract.",
+        "work": {
+          "commit": "3831eb794385ab32f67c91858f67e790957d4660",
+          "branch": "build/rivers",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
+      }
     },
     {
       "id": "WP11",
