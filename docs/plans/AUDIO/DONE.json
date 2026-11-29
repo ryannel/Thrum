@@ -403,8 +403,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-activation-stall",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-activation-stall.json",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -415,7 +415,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/chrome-lifecycle.json",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-lifecycle.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -425,8 +425,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-transfer",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/chrome-transfer.json",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -437,7 +437,7 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py room-mac",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/room-mac.json",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/room-mac.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -449,7 +449,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/room-chrome.json",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/room-chrome.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -460,7 +460,7 @@
           "ask": "Match the example's loaded sounds and both tracks to their origins and licences. Do the maturity claims match the device taps and tripwire runs, and reserve experienced sound quality for the owner's sitting?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/inventory.json",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/inventory.json",
           "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
@@ -470,8 +470,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py closeout",
           "ask": "In scripts/audio.py and its helpers, which entries still serve the build or a lasting guard after the record-only code is removed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/cd287c6c2414fae3797aca262ca6496d5af87053/closeout.json",
           "verdict": "fail",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         }

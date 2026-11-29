@@ -3673,8 +3673,8 @@
         "evidence": "../../.orchestrate/evidence/AUDIO/WP3/route-and-queue-repair.md"
       },
       "chrome_output": {
-        "implementation": "AUDIO WP4 connects the shared 48 kHz stereo mix to an import-free AudioWorklet on ordinary Chrome pages. The port uses 32 KiB pieces and reserves one of three unanswered-message slots for lifecycle control.",
-        "correctness": "The buffer reference, macOS DefaultOutput, iPhone simulator Remote I/O and headed Chrome worklet taps retain digest 7c8d60131770561f. The Chrome tap also covers exact stereo samples, admission, activation, lifecycle and the listening-room cross-fade. The Mac listening-room tap verifies the same controls.",
+        "implementation": "AUDIO WP4 connects the shared 48 kHz stereo mix to an import-free AudioWorklet on ordinary Chrome pages. The port uses 32 KiB pieces, serves the queued command's missing product ahead of background transfers and reserves one of three unanswered-message slots for lifecycle control.",
+        "correctness": "The buffer reference, macOS DefaultOutput, iPhone simulator Remote I/O and headed Chrome worklet taps retain digest 7c8d60131770561f. Chrome covers the first press during worklet setup, exact stereo samples, configured voice admission and same-handle reopening. A close collects terminal play outcomes and reopening preserves the counters and ongoing emitter and music phases, including a cross-fade. The Chrome and Mac listening-room taps verify the shipped controls.",
         "visuals": "The listening room is a sound diagnostic.",
         "device": "Headed Chrome rendered 128-frame pulls at 48 kHz and kept pulling through a 500 ms page stall. The transfer check recorded a two-minute, 2.33 MB cooked track with playback statistics, tap timing and an equal-duration control under shared machine load.",
         "listening": "The owner judges experienced sound quality once in GAME-SDK WP19.",

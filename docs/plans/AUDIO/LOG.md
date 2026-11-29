@@ -120,3 +120,11 @@
   The port measurement, lifecycle sequence, large transfer and listening room passed again on
   headed Chrome with a minimal shell environment. The transfer and loaded control reported zero
   underruns. [Rerun evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md)
+- 2026-11-29 WP4 review repair. Chrome handles the first trusted press during setup, serves
+  queued commands' dependencies before background pieces, and collects terminal play outcomes
+  on close. Reopening preserves counters, emitter phases and music cursors and fades. Both
+  browser instances use the requested mix configuration.
+- 2026-11-29 Headed Chrome passed the first-press, close and reopen, capacity and two-track
+  cases. Four ready markers started with only five of the unrelated track's 72 pieces copied.
+  The paired transfer and control each added zero underruns. The restored WP3 wrapper ran the
+  Mac output, Mac lifecycle and simulator target checks. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md#first-review-repair)
