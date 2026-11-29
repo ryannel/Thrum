@@ -409,7 +409,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS's design: Design Changes Requested · [design](RIVERS/DESIGN.md) · [plan](RIVERS/PLAN.md)
 - Successive Rust landings reuse compiled artifacts within the Mac’s disk budget (GATE-TIME WP19): Not Started · [plan](GATE-TIME/PLAN.md)
 - A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does (GAME-SDK WP2): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
-- A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets (AUDIO WP4): Not Started · [plan](AUDIO/PLAN.md)
+- A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets (AUDIO WP4): In Progress · [plan](AUDIO/PLAN.md)
 - The cost of both routes is accounted for on all three V1 rows at the 67% workload (V1-FRAME-COST WP1): Not Started · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
@@ -527,8 +527,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The water scene's slow tests leave a merge's check or are made fast: the foam's ten-minute moored run passes on main after each merge, and the check still runs the wind sweep (GATE-TIME WP3), 22 Nov · review `.orchestrate/evidence/GATE-TIME/WP3-review.md` (cleared)
 - Each package's integration tests build into one test binary, and a merge's check spends less time linking them and running each for the first time (GATE-TIME WP11), 22 Nov · review `.orchestrate/evidence/GATE-TIME/WP11-review.md` (cleared)
 - Each crate's WGSL records are held to its Rust structs by one shared check, and the proving ground's cooked tests build their game through one fixture (TEST-SUPPORT WP4), 22 Nov · review `.orchestrate/evidence/TEST-SUPPORT/WP4-review.md` (cleared)
-- Bind-group layout entries and graph declarations are each written through one helper (DEAD-CODE WP6), 22 Nov · review `.orchestrate/evidence/DEAD-CODE/WP6-review.md` (cleared)
-- A GPU test reads back, opens its device and waits through the test kit, not through code copied into its file (TEST-SUPPORT WP3), 22 Nov · review `.orchestrate/evidence/TEST-SUPPORT/WP3-review.md` (cleared)
 
 ## All modules
 
@@ -572,5 +570,5 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP2 of 19 · In Progress |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | WP3 of 5 · Waiting: For Planning |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP4 of 4 · Not Started |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP4 of 4 · In Progress |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP1 of 4 · Not Started |
