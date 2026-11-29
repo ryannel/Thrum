@@ -204,3 +204,10 @@
   caller build also improved, and the assertion, low-space and busy-lease proofs preserved the caller verdict.
   The broad pair used four test threads after default-concurrency timeouts.
   [Mac measurements and verdicts](../../../.orchestrate/evidence/GATE-TIME/WP19/record.md)
+- 2026-11-29 WP19 review fixes preserve inherited Cargo debug settings and reserve 14 GiB for build
+  growth above the 30 GB free-space floor. Both matched broad Mac runs passed the same 2,145 workspace
+  cases and four draw-probe cases after ordinary narrow checks at the 8 GiB cap. Across both transitions,
+  median test build fell from 299.50 s to 92.645 s, and median command time fell from 1,666.965 s to
+  1,045.435 s. The full package check passed.
+  [Caller and disk proof](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-1.md) ·
+  [Matched timings](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-2.md)
