@@ -21,7 +21,10 @@
       "output": 2160,
       "turns": 1
     },
-    "at": "2026-11-29T03:00:24Z"
+    "at": "2026-11-29T03:00:24Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -880,12 +883,21 @@
       }
     },
     "WP4": {
-      "definitions": "f5f0c4aea14163aa0a449513ceade59d81a7fae474ba870eeac9607e9770a6f3",
+      "definitions": "492889f08ca5e9b56f1300101d39e779f8ed176d444fedb70370d8a8c45de720",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-29T02:58:54Z"
+        "task": "Plan the next work packages of module SIM-3D, up to WP5: write their items in its done-when file. Its plan names them al",
+        "at": "2026-11-29T12:21:47Z"
+      }
+    },
+    "WP5": {
+      "definitions": "78d702eb68f1f979de9838361ab65cc801bdf98e3af282800b9c153db7b848f0",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module SIM-3D, up to WP5: write their items in its done-when file. Its plan names them al",
+        "at": "2026-11-29T12:21:47Z"
       },
       "ends_stretch": true
     }
@@ -918,11 +930,15 @@
     {
       "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-29T02:58:54Z"
+    },
+    {
+      "task": "Plan the next work packages of module SIM-3D, up to WP5: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' References: folder hold the answer; write the new items against it. Keep proof proportional to risk: WP3's ground-height item failed three reviews on last-bit binary32 edge cases (a ray from the world ceiling grazing a box edge). For the new items, state the precision a game needs (a stated tolerance at closed edges) rather than exact closed-interval incidence, unless the design shows exactness is needed.",
+      "at": "2026-11-29T12:21:47Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-11-29T02:58:54Z"
+    "host": "claude",
+    "at": "2026-11-29T12:21:47Z"
   },
   "design_history": [
     {
