@@ -1,6 +1,6 @@
 use super::{
     BODY_CAPACITY, BodyBounds, GRID_HEIGHT, GRID_WIDTH, Inputs, MirrorRoughness, Optics, SHALLOW,
-    SOURCE,
+    SOURCE, quality::Budget,
 };
 use crate::map_gpu::BODY_LIMIT;
 use bytemuck::Zeroable;
@@ -235,11 +235,11 @@ impl Shallows {
         &mut self,
         map: &Map,
         profile: Optics,
+        sight: f32,
         displacement: [f32; 2],
         roughness: MirrorRoughness,
     ) {
         let [horizontal, amplitude] = displacement.map(f64::from);
-        let sight = profile.sight_depth();
         let revision = Revision {
             map: map.spatial_revision(),
             // Distinct presentation samples of the same tick share a map
@@ -368,7 +368,7 @@ impl Shallows {
 
     pub(super) fn inputs(
         &mut self,
-        profile: Optics,
+        budget: Budget,
         frame: &ContributionFrame,
         map: Option<&Map>,
         boxes: &[BodyBounds],
@@ -387,7 +387,12 @@ impl Shallows {
         };
         let mut packed = Inputs::zeroed();
         packed.inverse_raster_view_proj = view.inverse.to_cols_array_2d();
-        let sight = profile.sight_depth();
+        let Budget {
+            optics: profile,
+            sight_depth: sight,
+            steps,
+        } = budget;
+        packed.trace_budget[0] = steps;
         let [r, g, b] = profile.extinction;
         packed.extinction_sight = [r, g, b, sight];
         let [r, g, b] = profile.downwelling;
@@ -430,7 +435,7 @@ impl Shallows {
             }
         }
         if let Some(map) = map {
-            self.refresh(map, profile, displacement, roughness);
+            self.refresh(map, profile, sight, displacement, roughness);
             let mut mirror_visible = false;
             for &(tile, mirror) in &self.shallow_tiles {
                 if let Some(rect) = view.project(tile) {

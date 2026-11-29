@@ -1,5 +1,7 @@
 //! Screen-space optics capture and receiver admission.
+mod quality;
 mod regions;
+pub(super) use quality::settings as quality_settings;
 
 use bytemuck::{Pod, Zeroable};
 use std::sync::{Arc, Mutex};
@@ -10,7 +12,7 @@ use thrum_render::{
     binding,
     contribution::{
         AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionFrame, EffectCadence,
-        SceneSurface,
+        QualitySettings, SceneSurface,
     },
 };
 use thrum_sea_model::Spectrum;
@@ -224,6 +226,7 @@ struct Inputs {
     // The first pair is the shaft image extent. The third word marks fall
     // sources in the shared opaque-box admission mask.
     shaft_extent: [u32; 4],
+    trace_budget: [u32; 4],
     inverse_raster_view_proj: [[f32; 4]; 4],
     mask: [[[u32; 4]; GRID_WIDTH / 4]; GRID_HEIGHT],
     bodies: [BodyBounds; BODY_CAPACITY],
@@ -372,6 +375,7 @@ impl Gather {
         underwater_admitted: bool,
         film: Option<BodyBounds>,
         shaft_extent: [u32; 2],
+        quality: Option<&QualitySettings>,
     ) {
         let boxes = opaque.0.lock().expect("water optics bodies");
         let mut reflectors = [BodyBounds::zeroed(); BODY_CAPACITY];
@@ -386,8 +390,9 @@ impl Gather {
             reflectors[count..count + added].copy_from_slice(&falls[..added]);
             &reflectors[..count + added]
         };
+        let budget = quality::Budget::read(self.profile, quality);
         let mut inputs = self.fields.inputs(
-            self.profile,
+            budget,
             frame,
             map.filter(|_| self.surface),
             bounds,
@@ -457,6 +462,7 @@ mod tests {
                     dispatch,
                     film_sources,
                     shaft_extent,
+                    trace_budget,
                     inverse_raster_view_proj,
                     mask,
                     bodies,

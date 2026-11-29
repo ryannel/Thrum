@@ -32,7 +32,7 @@ fn trace(
     // The scene's silhouettes need finer brackets over the full reach.
     // Registered geometry already restricts the trace to its short interval.
     let air_body = registered && side > 0.0;
-    let steps = select(48u, select(16u, 32u, air_body), registered);
+    let steps = select(optics.trace_budget.x, select(16u, 32u, air_body), registered);
     let step = (interval.y - interval.x) / f32(steps);
     var previous = interval.x;
     var clear = false;
