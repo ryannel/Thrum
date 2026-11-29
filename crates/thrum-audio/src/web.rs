@@ -524,12 +524,14 @@ extern "C" fn audio_web_worklet_pending() -> usize {
 extern "C" fn audio_web_worklet_reply() -> usize {
     with_web(|web| {
         let mut count = 0;
-        web.rows[0] = wire::record(web.connection.mix.web_record());
+        let mut record = web.connection.mix.web_record();
         let rows = &mut web.rows[1..=web.connection.outcomes];
         web.connection.handle.read_outcomes(|outcome| {
             rows[count] = wire::outcome(outcome);
             count += 1;
         });
+        record.outcomes_lost = web.connection.handle.record().outcomes_lost;
+        web.rows[0] = wire::record(record);
         count
     })
 }

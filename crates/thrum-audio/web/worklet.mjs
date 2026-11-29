@@ -21,7 +21,7 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                 throw new Error('invalid mix configuration');
             }
             this.tap = options.tapFrames ? new Float32Array(options.tapFrames * 2) : null;
-            this.timeline = this.tap ? new Float64Array(options.tapFrames * 4) : null;
+            this.timeline = this.tap ? new Float64Array(options.tapFrames * 5) : null;
             this.refreshViews();
             this.port.onmessage = ({ data }) => this.receive(data);
             this.port.postMessage({ type: 'ready' });
@@ -81,7 +81,7 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                     if (!this.tap) throw new Error('an output tap requires a silenced output');
                     captured = {
                         samples: this.tap.slice(0, this.tapped * 2),
-                        timeline: this.timeline.slice(0, this.quanta * 4),
+                        timeline: this.timeline.slice(0, this.quanta * 5),
                     };
                     break;
                 case 'reference': {
@@ -142,7 +142,7 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
         if (this.tap) {
             const end = Math.min(count, this.tap.length / 2 - this.tapped);
             if (end > 0) {
-                const at = this.quanta * 4;
+                const at = this.quanta * 5;
                 this.timeline[at] = currentFrame;
                 this.timeline[at + 1] = this.rendered;
                 this.timeline[at + 2] = count;
@@ -151,6 +151,7 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                     this.tap[(this.tapped + i) * 2 + 1] = right[i];
                 }
                 this.timeline[at + 3] = Date.now();
+                this.timeline[at + 4] = Number(this.epoch);
                 this.tapped += end;
                 this.quanta++;
             }

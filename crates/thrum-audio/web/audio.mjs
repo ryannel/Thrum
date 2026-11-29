@@ -41,6 +41,7 @@ export class AudioHandle {
     #config;
     #device;
     #epoch = 0n;
+    #priorOutcomeLoss = 0n;
     #assets = new Map();
     #slots = new Map();
 
@@ -71,9 +72,10 @@ export class AudioHandle {
         const device = new ChromeOutput({
             wasm: this.#wasm, moduleBytes: this.#moduleBytes, config: this.#config,
             assets: this.#assets, worklet, tapFrames: mode === 'silenced' ? tapFrames : 0,
-            port, trace, reference, epoch: this.#epoch,
+            port, trace, reference, epoch: this.#epoch, priorOutcomeLoss: this.#priorOutcomeLoss,
             setEpoch: epoch => { this.#epoch = epoch; },
-            detach: () => {
+            detach: outcomeLoss => {
+                this.#priorOutcomeLoss = outcomeLoss;
                 this.#device = null;
                 for (const [key, asset] of this.#assets) if (asset.retired) this.#assets.delete(key);
             },
@@ -241,12 +243,14 @@ class ChromeOutput {
     #control;
     #closed = false;
     #clock;
+    #outcomeLoss;
     #water = { commands: 0, pieces: 0, messages: 0 };
 
     constructor(options) {
         this.#options = options;
         this.#wasm = options.wasm;
         this.#epoch = options.epoch;
+        this.#outcomeLoss = options.priorOutcomeLoss;
     }
 
     get state() { return this.#state; }
@@ -362,7 +366,7 @@ class ChromeOutput {
         this.#node?.disconnect();
         this.#node?.port.close();
         this.#transition('without a device');
-        this.#options.detach();
+        this.#options.detach(this.#outcomeLoss);
         if (this.#context && this.#context.state !== 'closed') await this.#context.close();
     }
 
@@ -522,6 +526,9 @@ class ChromeOutput {
             if (entry.ordinal > this.#applied) break;
             this.#inFlight.delete(number);
         }
+        const outcomeLossIndex = words - 1;
+        this.#outcomeLoss = this.#options.priorOutcomeLoss + reply[outcomeLossIndex];
+        reply[outcomeLossIndex] = this.#outcomeLoss;
         rows(this.#wasm, 1 + data.count).set(reply);
         this.#wasm.audio_web_page_receive(data.count);
         this.#clock = { frames: data.rendered, contextFrame: data.currentFrame, epoch: data.epoch };

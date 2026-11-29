@@ -12,7 +12,7 @@ use crate::{
     samples::Lease,
 };
 
-pub(super) const WORDS: usize = 18;
+pub(super) const WORDS: usize = 19;
 pub(super) type Row = [u64; WORDS];
 
 const PLAY: u64 = 1;
@@ -98,7 +98,7 @@ pub(super) fn command(value: &Command) -> Row {
                 0,
             ]);
             row[5..12].copy_from_slice(&settings(play.settings));
-            row[12..].copy_from_slice(&outcome(*result)[..6]);
+            row[12..18].copy_from_slice(&outcome(*result)[..6]);
         }
         Command::Stop(number) => {
             row[0] = STOP;
@@ -217,7 +217,8 @@ pub(super) fn record(value: Record) -> Row {
         u64::from(value.music_position.unwrap_or_default()),
         value.music_underrun_frames,
     ]);
-    row[10..].copy_from_slice(&value.fates);
+    row[10..18].copy_from_slice(&value.fates);
+    row[18] = value.outcomes_lost;
     row
 }
 
@@ -233,7 +234,8 @@ pub(super) fn read_record(row: Row) -> Record {
         current_track: row[7].checked_sub(1).map(|id| MusicId(index(id))),
         music_position: (row[7] != 0).then(|| u32::try_from(row[8]).expect("serialized position")),
         music_underrun_frames: row[9],
-        fates: row[10..].try_into().expect("one count per fate"),
+        fates: row[10..18].try_into().expect("one count per fate"),
+        outcomes_lost: row[18],
         ..Record::default()
     }
 }

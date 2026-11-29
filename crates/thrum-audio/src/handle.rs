@@ -53,6 +53,8 @@ pub struct Handle {
     local_record: Record,
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
     web_outstanding: usize,
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    web_outcomes_lost: u64,
     mix_record: Cell<Record>,
 }
 
@@ -137,6 +139,8 @@ impl Handle {
                 local_record: Record::default(),
                 #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
                 web_outstanding: 0,
+                #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+                web_outcomes_lost: 0,
                 mix_record: Cell::default(),
             },
             mix,
@@ -752,6 +756,10 @@ impl Handle {
             + unread;
         record.outcomes_lost =
             self.local_record.outcomes_lost + pending.saturating_sub(self.config.outcomes as u64);
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        {
+            record.outcomes_lost += self.web_outcomes_lost;
+        }
         record
     }
 

@@ -23,7 +23,8 @@ impl Handle {
         self.transport.outcomes.push(serial, outcome);
     }
 
-    pub(crate) fn web_publish_record(&self, record: &Record) {
+    pub(crate) fn web_publish_record(&mut self, record: &Record) {
+        self.web_outcomes_lost = record.outcomes_lost;
         self.transport.stats.publish(record);
     }
 
