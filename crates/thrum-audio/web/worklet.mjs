@@ -1,9 +1,10 @@
-import { maxPieceBytes, rowBuffer, rows, wireFloat } from './port.mjs';
+import { initMix, maxPieceBytes, rowBuffer, rows, wireFloat } from './port.mjs';
 
 class ThrumSoundOutput extends AudioWorkletProcessor {
     constructor({ processorOptions: options }) {
         super();
         this.live = false;
+        this.started = false;
         this.received = 0;
         this.pieces = 0;
         this.rendered = 0;
@@ -17,8 +18,12 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
         try {
             const module = new WebAssembly.Module(options.moduleBytes);
             this.wasm = new WebAssembly.Instance(module).exports;
-            if (!this.wasm.audio_web_init(true, options.commands, options.outcomes)) {
+            if (!initMix(this.wasm, true, options.config)) {
                 throw new Error('invalid mix configuration');
+            }
+            if (options.priorRecord) {
+                rows(this.wasm, 1).set(options.priorRecord);
+                this.wasm.audio_web_worklet_seed_record();
             }
             this.tap = options.tapFrames ? new Float32Array(options.tapFrames * 2) : null;
             this.timeline = this.tap ? new Float64Array(options.tapFrames * 5) : null;
@@ -42,16 +47,23 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
         const started = this.tap ? Date.now() : 0;
         const wasm = this.wasm;
         const { type, id } = message;
-        let captured;
+        let captured, checkpoint;
         try {
             switch (type) {
                 case 'frame': {
-                    const { commands, snapshot, epoch, buffer, retire } = message;
+                    const { commands, snapshot, epoch, buffer, retire, continuity } = message;
+                    if (continuity) {
+                        const words = new BigUint64Array(continuity);
+                        const count = words.length / wasm.audio_web_row_words();
+                        rows(wasm, count).set(words);
+                        wasm.audio_web_worklet_restore(count);
+                    }
                     if (buffer) rows(wasm, commands + snapshot).set(new BigUint64Array(buffer));
                     wasm.audio_web_worklet_frame(commands, snapshot, epoch);
                     this.received += commands;
                     if (snapshot) {
                         this.live = true;
+                        this.started = true;
                         this.epoch = epoch;
                     }
                     for (const slot of retire) wasm.audio_web_worklet_release(slot);
@@ -67,10 +79,15 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
                     this.pieces++;
                     break;
                 }
+                case 'close':
                 case 'stop':
-                    wasm.audio_web_worklet_stop(message.epoch);
+                    if (this.started) wasm.audio_web_worklet_stop(message.epoch);
                     this.live = false;
                     this.epoch = message.epoch;
+                    if (type === 'close' && this.started) {
+                        const count = wasm.audio_web_worklet_checkpoint();
+                        checkpoint = rowBuffer(wasm, count);
+                    }
                     break;
                 case 'observe':
                     if (!this.tap) throw new Error('play observation requires a silenced output');
@@ -113,9 +130,10 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
             const buffer = rowBuffer(wasm, 1 + count);
             const transfers = [buffer];
             if (captured) transfers.push(captured.samples.buffer, captured.timeline.buffer);
+            if (checkpoint) transfers.push(checkpoint);
             const messageMs = this.tap ? Date.now() - started : undefined;
             this.port.postMessage({
-                type: 'reply', id, buffer, count, observed, captured, messageMs,
+                type: 'reply', id, buffer, count, observed, captured, checkpoint, messageMs,
                 previousTiming: this.previousTiming,
                 applied: this.received - wasm.audio_web_worklet_pending(), pieces: this.pieces,
                 rendered: this.rendered, currentFrame, epoch: this.epoch,

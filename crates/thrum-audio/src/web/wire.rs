@@ -7,13 +7,17 @@ use crate::{
     Volumes,
     mix::{
         Command, EmitterVoice, StateChange,
-        music::{MusicChange, Request},
+        music::{
+            MusicChange, Request,
+            checkpoint::{MusicCheckpoint, StreamCheckpoint},
+        },
     },
     samples::Lease,
 };
 
 pub(super) const WORDS: usize = 19;
 pub(super) type Row = [u64; WORDS];
+pub(super) const MUSIC_CHECKPOINT_ROWS: usize = 4;
 
 const PLAY: u64 = 1;
 const STOP: u64 = 2;
@@ -237,5 +241,60 @@ pub(super) fn read_record(row: Row) -> Record {
         fates: row[10..18].try_into().expect("one count per fate"),
         outcomes_lost: row[18],
         ..Record::default()
+    }
+}
+
+pub(super) fn write_music_checkpoint(checkpoint: MusicCheckpoint, rows: &mut [Row]) {
+    let [header, streams @ ..] = rows else {
+        unreachable!("music checkpoint always includes a header");
+    };
+    let (elapsed, length) = checkpoint.fade.unwrap_or_default();
+    let request = checkpoint.pending;
+    header[..7].copy_from_slice(&[
+        checkpoint.last_command,
+        optional(checkpoint.current.map(|slot| slot as u64)),
+        u64::from(elapsed),
+        u64::from(length),
+        optional(
+            request
+                .and_then(|req| req.track)
+                .map(|id| id.index() as u64),
+        ),
+        request.map_or(0, |req| u64::from(req.frames)),
+        u64::from(request.is_some()),
+    ]);
+    for (row, stream) in streams.iter_mut().zip(checkpoint.streams) {
+        row[..3].copy_from_slice(&stream.map_or([0; 3], |stream| {
+            [
+                stream.id.index() as u64 + 1,
+                u64::from(stream.position),
+                float(stream.outgoing_gain),
+            ]
+        }));
+    }
+}
+
+pub(super) fn read_music_checkpoint(rows: &[Row]) -> MusicCheckpoint {
+    let [header, ref streams @ ..] = rows[..MUSIC_CHECKPOINT_ROWS] else {
+        unreachable!("music checkpoint always includes three stream slots");
+    };
+    let frame = |word| u32::try_from(word).expect("serialized frame count");
+    let track = |word: u64| word.checked_sub(1).map(|id| MusicId(index(id)));
+    MusicCheckpoint {
+        last_command: header[0],
+        current: header[1].checked_sub(1).map(index),
+        fade: (header[3] != 0).then(|| (frame(header[2]), frame(header[3]))),
+        pending: (header[6] != 0).then(|| Request {
+            track: track(header[4]),
+            frames: frame(header[5]),
+        }),
+        streams: std::array::from_fn(|slot| {
+            let row = &streams[slot];
+            track(row[0]).map(|id| StreamCheckpoint {
+                id,
+                position: frame(row[1]),
+                outgoing_gain: f32_from(row[2]),
+            })
+        }),
     }
 }

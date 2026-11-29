@@ -1,7 +1,16 @@
 // Wire rows are emitted and consumed by the same import-free Rust module.
-export const defaults = Object.freeze({ commands: 256, outcomes: 512 });
+export const defaults = Object.freeze({
+    oneShots: 48, emitters: 16, commands: 256, outcomes: 512, sounds: 256,
+    rampFrames: 128, glideStep: 1 / 128, knee: 0.75, emitterMargin: 0.125,
+});
 export const portSettings = Object.freeze({ pieceBytes: 32 * 1024, messages: 3 });
 export const maxPieceBytes = 256 * 1024;
+
+export function initMix(wasm, worklet, config) {
+    const { oneShots, emitters, commands, outcomes, sounds, rampFrames, glideStep, knee, emitterMargin } = config;
+    return wasm.audio_web_init(worklet, oneShots, emitters, commands, outcomes, sounds,
+        rampFrames, glideStep, knee, emitterMargin);
+}
 
 export function rows(wasm, count) {
     return new BigUint64Array(wasm.memory.buffer, wasm.audio_web_rows(), count * wasm.audio_web_row_words());

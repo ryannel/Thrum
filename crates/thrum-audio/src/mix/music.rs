@@ -4,6 +4,9 @@ use thrum_audio_format::{MusicLayout, qoa::Cursor};
 
 use crate::{MusicId, Record, tracks::Tracks};
 
+#[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+pub(crate) mod checkpoint;
+
 #[derive(Clone, Copy)]
 pub(crate) struct Request {
     pub(crate) track: Option<MusicId>,

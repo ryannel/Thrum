@@ -37,5 +37,20 @@ fn decoder_matches_pinned_reference_sample_for_sample_without_allocating() {
         });
         assert_eq!(allocations.count, 0);
         assert_eq!(allocations.bytes, 0);
+
+        for position in [0, 1, 19, 20, FRAME_SAMPLES - 1, FRAME_SAMPLES, FRAMES - 1] {
+            let mut restored =
+                Cursor::seek(layout, product.bytes(), position).expect("valid cursor");
+            let offset = position as usize * 2 * usize::from(channels);
+            for output in pcm[offset..]
+                .chunks_exact(2 * usize::from(channels))
+                .take(40)
+            {
+                let frame = restored.next(layout, product.bytes()).expect("one frame");
+                for (sample, reference) in frame.iter().zip(output.as_chunks::<2>().0) {
+                    assert_eq!(*sample, i16::from_le_bytes(*reference));
+                }
+            }
+        }
     }
 }

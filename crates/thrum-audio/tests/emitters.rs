@@ -1,8 +1,10 @@
 use std::{cmp::Ordering, sync::Arc};
 
-use thrum_audio::{Config, Listener, Play, VoiceSettings};
+use thrum_audio::{Config, Error, Fate, Listener, Play, VoiceSettings};
 
-use crate::support::{audio, close, config, exact, first, mono, pcm, place, pull, steps, stereo};
+use crate::support::{
+    audio, close, config, exact, first, mono, outcomes, pcm, place, pull, steps, stereo,
+};
 
 #[test]
 fn setting_and_clearing_a_stereo_place_glides_both_channel_contributions() {
@@ -289,6 +291,51 @@ fn audible_and_unplaced_emitters_obey_margin_and_age() {
             }
         }
     }
+}
+
+#[test]
+fn browser_fixture_uses_the_same_capacity_and_margin_as_the_native_mix() {
+    let (mut handle, mut mix) = audio(Config {
+        sounds: 1,
+        one_shots: 1,
+        emitters: 1,
+        emitter_margin: 0.5,
+        ..Config::default()
+    });
+    let sound = mono(&mut handle, vec![8192; 256]);
+    assert_eq!(
+        handle.add_sound(Arc::from([0]), 1),
+        Err(Error::SoundTableFull)
+    );
+    let voice = |volume| VoiceSettings {
+        volume,
+        ..VoiceSettings::default()
+    };
+    handle.start_emitter(sound, voice(0.25)).expect("holder");
+    handle.update();
+    drop(pull(&mut mix, 256));
+    exact(first(&mut mix), [0.0625; 2]);
+    let challenger = handle
+        .start_emitter(sound, voice(0.3125))
+        .expect("challenger");
+    handle.update();
+    assert_eq!(handle.record().voiced_emitters, 1);
+    exact(first(&mut mix), [0.0625; 2]);
+    handle.set_emitter(challenger, voice(0.5));
+    handle.update();
+    drop(pull(&mut mix, 256));
+    exact(first(&mut mix), [0.125; 2]);
+    let first_number = handle.play(Play::new(sound, 201));
+    let second_number = handle.play(Play::new(sound, 202));
+    first(&mut mix);
+    let results = outcomes(&mut handle);
+    assert_eq!(
+        results
+            .iter()
+            .map(|entry| (entry.number, entry.fate))
+            .collect::<Vec<_>>(),
+        [(first_number, Fate::Started), (second_number, Fate::Pool)]
+    );
 }
 
 fn rank(a: usize, b: usize, levels: &[Option<f32>]) -> Ordering {

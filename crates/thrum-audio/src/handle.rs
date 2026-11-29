@@ -403,12 +403,17 @@ impl Handle {
         if self.track_progress.len() == self.config.sounds {
             return Err(Error::MusicTableFull);
         }
+        let (track, next) = Self::music_transfer(first_piece)?;
+        self.insert_track(track, next)
+    }
+
+    fn music_transfer(first_piece: &[u8]) -> Result<(Track, u32), Error> {
         let layout = MusicLayout::open(first_piece)?;
         let mut next = 0;
         layout.validate_prefix(first_piece, next)?;
         let transfer = Transfer::new(layout)?;
         transfer.append(first_piece, &mut next)?;
-        self.insert_track(Track::Arriving(transfer), next)
+        Ok((Track::Arriving(transfer), next))
     }
 
     /// Appends the next bytes of a track opened by [Self::begin_music].

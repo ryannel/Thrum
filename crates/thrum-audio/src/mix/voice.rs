@@ -22,6 +22,16 @@ pub(super) struct Voice {
 }
 
 impl Voice {
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    pub(super) fn web_position(&self) -> f64 {
+        self.position
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    pub(super) fn web_restore_position(&mut self, position: f64) {
+        self.position = position % f64::from(self.samples.clip().frames);
+    }
+
     pub(super) fn new(
         sound: SoundId,
         samples: Lease,

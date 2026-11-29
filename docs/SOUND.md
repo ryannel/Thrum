@@ -79,10 +79,17 @@ document.addEventListener('visibilitychange', () => {
 Call `handle.play(sound, { event: 1n })` when the game wants the cue, and `handle.update()` during every
 game frame. Serve from a secure context such as HTTPS or loopback. The worklet owns its own instance of the
 import-free module and accepts ordinary pages without cross-origin isolation. The adapter installs the
-first trusted key or pointer handler. On a rejected opening, `handle.open` rejects with an `AudioOutputError`
+first trusted key or pointer handler before loading the worklet. An already activated page can reopen
+on the same handle without another press. On a rejected opening, `handle.open` rejects with an `AudioOutputError`
 and can be retried on the same handle. For diagnostics, select
 `handle.open({ mode: 'silenced', tapFrames: 48000 })` and read the fixed tap with `await output.tap()`
-after the run. `output.close()` releases the context.
+after the run. Await `output.close()` to collect the final outcomes and release the context. An
+orderly reopen preserves counters and resumes the continuing sources from their stopped positions.
+
+`AudioHandle.create(moduleBytes, config)` accepts the mix settings `oneShots`, `emitters`,
+`commands`, `outcomes`, `sounds`, `rampFrames`, `glideStep`, `knee` and `emitterMargin`.
+Omitted values use the default mix configuration. The browser uses the same settings for both
+its game-side handle and the worklet.
 
 The [crate README](../crates/thrum-audio/README.md) covers the device-free mix, full product API and
 frame-addressed reference exports. The [provenance record](provenance/AUDIO.md#listening-room) names the

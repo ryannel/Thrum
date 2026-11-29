@@ -11,7 +11,7 @@ use crate::{
     mix::{Command, StateChange, snapshot::Snapshot},
     samples::{Clip, Samples},
 };
-use wire::{Row, WORDS};
+use wire::{MUSIC_CHECKPOINT_ROWS, Row, WORDS};
 
 const MAX_PIECE: usize = 256 * 1024;
 
@@ -26,8 +26,9 @@ struct Connection {
 struct Receiver {
     samples: Samples,
     slots: Box<[Option<usize>]>,
-    sound: Option<Vec<u8>>,
+    sounds: Box<[Option<Vec<u8>>]>,
     snapshot: Snapshot,
+    phases: Vec<(u64, f64)>,
 }
 
 struct Web {
@@ -54,6 +55,7 @@ impl Receiver {
     }
 
     fn release(&mut self, slot: usize) {
+        self.sounds[slot] = None;
         if let Some(old) = self.slots[slot].take() {
             self.samples.retire(old);
         }
@@ -74,7 +76,8 @@ impl Receiver {
                 StateChange::Emitter(index, voice, _) => self.snapshot.emitters[index] = voice,
             }
         }
-        mix.web_start(epoch, &mut self.snapshot);
+        mix.web_start(epoch, &mut self.snapshot, &self.phases);
+        self.phases.clear();
     }
 }
 
@@ -99,11 +102,28 @@ impl Web {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_init(worklet: bool, commands: usize, outcomes: usize) -> bool {
+extern "C" fn audio_web_init(
+    worklet: bool,
+    one_shots: usize,
+    emitters: usize,
+    commands: usize,
+    outcomes: usize,
+    sounds: usize,
+    ramp_frames: u32,
+    glide_step: f32,
+    knee: f32,
+    emitter_margin: f32,
+) -> bool {
     let config = Config {
+        one_shots,
+        emitters,
         commands,
         outcomes,
-        ..Config::default()
+        sounds,
+        ramp_frames,
+        glide_step,
+        knee,
+        emitter_margin,
     };
     let Ok((handle, mix)) = Handle::new(config) else {
         return false;
@@ -121,10 +141,17 @@ extern "C" fn audio_web_init(worklet: bool, commands: usize, outcomes: usize) ->
             receiver: worklet.then(|| Receiver {
                 samples: Samples::new(slots * 2),
                 slots: vec![None; slots].into(),
-                sound: None,
+                sounds: (0..slots).map(|_| None).collect(),
                 snapshot: Snapshot::new(config.emitters),
+                phases: Vec::with_capacity(config.emitters),
             }),
-            rows: vec![[0; WORDS]; (commands + config.emitters + 3).max(outcomes) + 1],
+            rows: vec![
+                [0; WORDS];
+                (commands + config.emitters + 3)
+                    .max(config.emitters + MUSIC_CHECKPOINT_ROWS)
+                    .max(outcomes)
+                    + 1
+            ],
             bytes: vec![0; MAX_PIECE],
             output: vec![0.0; 8192].into_boxed_slice(),
             settings: [0.0; 7],
@@ -447,9 +474,9 @@ extern "C" fn audio_web_worklet_sound(
             if bytes.try_reserve_exact(total).is_err() {
                 return false;
             }
-            receiver.sound = Some(bytes);
+            receiver.sounds[slot] = Some(bytes);
         }
-        let Some(bytes) = &mut receiver.sound else {
+        let Some(bytes) = &mut receiver.sounds[slot] else {
             return false;
         };
         if bytes.len() + length > total {
@@ -457,7 +484,9 @@ extern "C" fn audio_web_worklet_sound(
         }
         bytes.extend_from_slice(&web.bytes[..length]);
         if last {
-            let data = receiver.sound.take().expect("the sound transfer exists");
+            let data = receiver.sounds[slot]
+                .take()
+                .expect("the sound transfer exists");
             let Ok(clip) = Clip::cooked_owned(data) else {
                 return false;
             };
@@ -479,9 +508,7 @@ extern "C" fn audio_web_worklet_music(track: usize, length: usize, first: bool) 
         let bytes = &web.bytes[..length];
         let handle = &mut web.connection.handle;
         if first {
-            handle
-                .begin_music(bytes)
-                .is_ok_and(|id| id.index() + 1 == track)
+            handle.web_begin_music(MusicId(track - 1), bytes).is_ok()
         } else {
             handle.append_music(MusicId(track - 1), bytes).is_ok()
         }
@@ -513,6 +540,52 @@ extern "C" fn audio_web_worklet_frame(commands: usize, snapshot: usize, epoch: u
 #[unsafe(no_mangle)]
 extern "C" fn audio_web_worklet_stop(epoch: u64) {
     with_web(|web| web.connection.mix.web_stop(epoch));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_seed_record() {
+    with_web(|web| {
+        web.connection
+            .mix
+            .web_seed_record(wire::read_record(web.rows[0]));
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_checkpoint() -> usize {
+    with_web(|web| {
+        let mix = &web.connection.mix;
+        wire::write_music_checkpoint(
+            mix.web_music_checkpoint(),
+            &mut web.rows[..MUSIC_CHECKPOINT_ROWS],
+        );
+        let mut count = MUSIC_CHECKPOINT_ROWS;
+        for (id, phase) in mix.web_emitter_phases() {
+            web.rows[count][..2].copy_from_slice(&[id, phase.to_bits()]);
+            count += 1;
+        }
+        count
+    })
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_restore(count: usize) {
+    with_web(|web| {
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        assert!(
+            count >= MUSIC_CHECKPOINT_ROWS
+                && count <= MUSIC_CHECKPOINT_ROWS + web.connection.emitters
+        );
+        web.connection
+            .mix
+            .web_restore_music(wire::read_music_checkpoint(&web.rows[..count]));
+        receiver.phases.extend(
+            web.rows[MUSIC_CHECKPOINT_ROWS..count]
+                .iter()
+                .map(|row| (row[0], f64::from_bits(row[1]))),
+        );
+        receiver.phases.sort_unstable_by_key(|&(id, _)| id);
+    });
 }
 
 #[unsafe(no_mangle)]

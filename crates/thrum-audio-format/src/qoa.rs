@@ -122,6 +122,22 @@ impl Cursor {
         self.position
     }
 
+    /// Restores the decoder at a track frame using its block's stored predictor.
+    /// Returns none for an invalid position or an unavailable compressed slice.
+    pub fn seek(layout: MusicLayout, bytes: &[u8], position: u32) -> Option<Self> {
+        if position > layout.frames() {
+            return None;
+        }
+        let mut cursor = Self {
+            position: position - position % FRAME_SAMPLES,
+            ..Self::default()
+        };
+        while cursor.position < position {
+            cursor.next(layout, bytes)?;
+        }
+        Some(cursor)
+    }
+
     /// Decode one stereo frame, duplicating mono. Returns none at the end or if its
     /// slice has not arrived. The bytes must be the prefix for this layout.
     #[inline]

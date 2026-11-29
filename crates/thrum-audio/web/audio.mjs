@@ -1,4 +1,4 @@
-import { defaults, dependency, fates, maxPieceBytes, portSettings, rowBuffer, rows } from './port.mjs';
+import { defaults, dependency, fates, initMix, maxPieceBytes, portSettings, rows } from './port.mjs';
 
 /** A browser sound-output setup or operation failure. */
 export class AudioOutputError extends Error {
@@ -25,12 +25,15 @@ export class AudioHandle {
         if (WebAssembly.Module.imports(module).length) throw new AudioHandleError('mix module has imports');
         const { exports: wasm } = await WebAssembly.instantiate(module);
         const options = { ...defaults, ...config };
-        for (const key of ['commands', 'outcomes']) {
-            if (!Number.isSafeInteger(options[key]) || options[key] < 1 || options[key] > 65536) {
+        for (const key of ['oneShots', 'emitters', 'commands', 'outcomes', 'sounds', 'rampFrames']) {
+            const minimum = ['commands', 'outcomes', 'rampFrames'].includes(key) ? 1 : 0;
+            const maximum = key === 'rampFrames' ? 0xffffffff : 65536;
+            if (!Number.isSafeInteger(options[key]) || options[key] < minimum || options[key] > maximum) {
                 throw new AudioHandleError(`invalid ${key} capacity`);
             }
         }
-        if (!wasm.audio_web_init(false, options.commands, options.outcomes)) {
+        if (['glideStep', 'knee', 'emitterMargin'].some(key => !Number.isFinite(options[key])) ||
+            !initMix(wasm, false, options)) {
             throw new AudioHandleError('invalid mix configuration');
         }
         return new AudioHandle(wasm, bytes, options);
@@ -41,7 +44,8 @@ export class AudioHandle {
     #config;
     #device;
     #epoch = 0n;
-    #priorOutcomeLoss = 0n;
+    #priorRecord;
+    #continuity;
     #assets = new Map();
     #slots = new Map();
 
@@ -72,10 +76,12 @@ export class AudioHandle {
         const device = new ChromeOutput({
             wasm: this.#wasm, moduleBytes: this.#moduleBytes, config: this.#config,
             assets: this.#assets, worklet, tapFrames: mode === 'silenced' ? tapFrames : 0,
-            port, trace, reference, epoch: this.#epoch, priorOutcomeLoss: this.#priorOutcomeLoss,
+            port, trace, reference, epoch: this.#epoch, priorRecord: this.#priorRecord,
+            continuity: this.#continuity,
             setEpoch: epoch => { this.#epoch = epoch; },
-            detach: outcomeLoss => {
-                this.#priorOutcomeLoss = outcomeLoss;
+            detach: (record, continuity) => {
+                this.#priorRecord = record;
+                this.#continuity = continuity;
                 this.#device = null;
                 for (const [key, asset] of this.#assets) if (asset.retired) this.#assets.delete(key);
             },
@@ -227,7 +233,7 @@ class ChromeOutput {
     #epoch;
     #abort = new AbortController();
     #ready = new Map();
-    #upload;
+    #uploads = new Map();
     #pending = new Map();
     #inFlight = new Map();
     #sequence = 0;
@@ -241,16 +247,22 @@ class ChromeOutput {
     #live = false;
     #stopWaiting = false;
     #control;
+    #setupReady = false;
+    #closePromise;
+    #finish;
+    #fault;
     #closed = false;
     #clock;
-    #outcomeLoss;
+    #lastRecord;
+    #continuity;
     #water = { commands: 0, pieces: 0, messages: 0 };
 
     constructor(options) {
         this.#options = options;
         this.#wasm = options.wasm;
         this.#epoch = options.epoch;
-        this.#outcomeLoss = options.priorOutcomeLoss;
+        this.#lastRecord = options.priorRecord;
+        this.#continuity = options.continuity;
     }
 
     get state() { return this.#state; }
@@ -265,15 +277,31 @@ class ChromeOutput {
     }
 
     async setup() {
+        let activation;
         try {
             this.#context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
             if (this.#context.sampleRate !== 48000) throw new AudioOutputError('48 kHz context unavailable');
             this.#context.destination.channelCount = 2;
+            const signal = this.#abort.signal;
+            const press = event => {
+                if (!event.isTrusted || this.#pressed) return;
+                this.#pressed = true;
+                this.#options.trace?.({ kind: 'press', type: event.type, trusted: event.isTrusted });
+                this.resume().catch(error => this.#failure(error));
+            };
+            addEventListener('pointerdown', press, { signal });
+            addEventListener('keydown', press, { signal });
+            if (navigator.userActivation.hasBeenActive || this.#context.state === 'running') {
+                this.#pressed = true;
+                activation = this.resume();
+                // Setup joins this operation once the node is ready.
+                void activation.catch(() => {});
+            }
             await this.#context.audioWorklet.addModule(this.#options.worklet);
             const { moduleBytes, tapFrames, config } = this.#options;
             this.#node = new AudioWorkletNode(this.#context, 'thrum-sound-output', {
                 numberOfInputs: 0, outputChannelCount: [2],
-                processorOptions: { moduleBytes, tapFrames, ...config },
+                processorOptions: { moduleBytes, tapFrames, config, priorRecord: this.#lastRecord },
             });
             await new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => reject(new AudioOutputError('worklet setup timed out')), 15000);
@@ -287,6 +315,7 @@ class ChromeOutput {
                     ? null : new AudioOutputError('worklet setup rejected', data.message));
                 this.#node.connect(this.#context.destination);
             });
+            await activation;
         } catch (cause) {
             if (cause instanceof AudioOutputError) throw cause;
             throw new AudioOutputError('worklet setup rejected', cause);
@@ -294,15 +323,8 @@ class ChromeOutput {
 
         this.#node.onprocessorerror = event => this.#failure(new AudioOutputError('worklet stopped', event));
         this.#node.port.onmessage = ({ data }) => this.#reply(data);
+        this.#setupReady = true;
         const signal = this.#abort.signal;
-        const press = event => {
-            if (!event.isTrusted || this.#pressed) return;
-            this.#pressed = true;
-            this.#options.trace?.({ kind: 'press', type: event.type, trusted: event.isTrusted });
-            this.resume().catch(error => this.#failure(error));
-        };
-        addEventListener('pointerdown', press, { signal });
-        addEventListener('keydown', press, { signal });
         this.#context.addEventListener('statechange', () => {
             this.#options.trace?.({ kind: 'context', state: this.#context.state });
             if (this.#context.state === 'closed') this.close().catch(() => {});
@@ -311,19 +333,21 @@ class ChromeOutput {
                 this.#stop();
             }
         }, { signal });
-        this.#transition('waiting for a press');
+        if (!this.#pressed) this.#transition('waiting for a press');
+        this.#prepareStart();
         this.#pump(false);
     }
 
     async resume() {
-        if (!this.#pressed || this.#closed) return;
+        if (!this.#pressed || this.#closing) return;
         this.#wantRunning = true;
         await this.#context.resume();
+        if (this.#state === 'waiting for a press') this.#transition('starting');
         this.#prepareStart();
     }
 
     async suspend() {
-        if (this.#closed || !this.#pressed) return;
+        if (this.#closing || !this.#pressed) return;
         this.#wantRunning = false;
         this.#stop();
         // Context operations are ordered by Web Audio even when the owner rapidly toggles visibility.
@@ -343,15 +367,47 @@ class ChromeOutput {
         this.#transition('suspended');
     }
 
-    async close() {
-        if (this.#closed) return;
-        this.#closed = true;
+    get #closing() { return this.#closePromise !== undefined; }
+
+    close() {
+        if (!this.#closePromise) {
+            const { promise, resolve, reject } = Promise.withResolvers();
+            this.#closePromise = promise;
+            this.#close().then(resolve, reject);
+        }
+        return this.#closePromise;
+    }
+
+    async #close() {
         this.#abort.abort();
         if (this.#live || this.#starting) {
             this.#epoch++;
             this.#options.setEpoch(this.#epoch);
         }
         this.#wasm.audio_web_page_stop(this.#epoch);
+        this.#live = false;
+        this.#starting = null;
+        this.#stopWaiting = false;
+        this.#transition('suspended');
+        let failure;
+        if (this.#setupReady && !this.#fault && this.#context.state !== 'closed') {
+            // Close is ordered on the same port as frame packets. Read the mix's terminal
+            // outcomes before releasing the port, including starts since the last poll.
+            try {
+                await new Promise((resolve, reject) => {
+                    const timer = setTimeout(() => reject(new AudioOutputError('worklet close timed out')), 5000);
+                    this.#finish = {
+                        resolve: () => { clearTimeout(timer); resolve(); },
+                        reject: error => { clearTimeout(timer); reject(error); },
+                    };
+                    this.#postClose();
+                });
+            } catch (error) {
+                failure = error;
+            }
+        }
+        this.#closed = true;
+        this.#finish = null;
         this.#wasm.audio_web_page_obligations(0);
         for (const { play } of this.#inFlight.values()) {
             rows(this.#wasm, 1).set(play);
@@ -366,13 +422,27 @@ class ChromeOutput {
         this.#node?.disconnect();
         this.#node?.port.close();
         this.#transition('without a device');
-        this.#options.detach(this.#outcomeLoss);
-        if (this.#context && this.#context.state !== 'closed') await this.#context.close();
+        try {
+            if (this.#context && this.#context.state !== 'closed') await this.#context.close();
+        } finally {
+            this.#options.detach(this.#lastRecord, this.#continuity);
+        }
+        if (failure) throw failure;
     }
 
     #failure(error) {
         this.#options.trace?.({ kind: 'error', error: String(error), cause: String(error.cause) });
+        this.#fault = error;
+        this.#finish?.reject(error);
         this.close().catch(() => {});
+    }
+
+    #postClose() {
+        const finish = this.#finish;
+        if (finish && !finish.posted && this.#pending.size < this.#options.port.messages) {
+            finish.posted = true;
+            this.#post('close', { epoch: this.#epoch }, [], finish);
+        }
     }
 
     beforeUpdate() { this.#prepareStart(); }
@@ -382,20 +452,24 @@ class ChromeOutput {
     }
 
     #snapshot() {
+        for (const key of this.#continuity?.tracks ?? []) {
+            if (!this.#available(key) || this.#uploads.has(key)) return { missing: key };
+        }
         const count = this.#wasm.audio_web_page_snapshot();
         const words = this.#wasm.audio_web_row_words();
         const view = rows(this.#wasm, count);
         for (let offset = 0; offset < view.length; offset += words) {
-            if (!this.#available(dependency(view.subarray(offset, offset + words)))) return null;
+            const key = dependency(view.subarray(offset, offset + words));
+            if (!this.#available(key)) return { missing: key };
         }
         return { count, data: view.slice() };
     }
 
     #prepareStart() {
-        if (this.#options.reference || this.#starting || this.#live || this.#stopWaiting || !this.#wantRunning ||
+        if (this.#closing || !this.#setupReady || this.#options.reference || this.#starting || this.#live || this.#stopWaiting || !this.#wantRunning ||
             this.#context?.state !== 'running') return;
         const snapshot = this.#snapshot();
-        if (!snapshot) return;
+        if (snapshot.missing !== undefined) return;
         this.#wasm.audio_web_page_start(this.#epoch);
         this.#starting = snapshot;
         this.#transition('running');
@@ -437,9 +511,10 @@ class ChromeOutput {
         const retire = [];
         if (!wasm.audio_web_page_peek()) {
             for (const [key, asset] of this.#options.assets) {
-                if (asset.retired && asset !== this.#upload?.asset) {
+                if (asset.retired && asset !== this.#piece?.asset) {
                     this.#options.assets.delete(key);
-                    if (this.#ready.delete(key)) retire.push(key);
+                    const ready = this.#ready.delete(key);
+                    if (this.#uploads.delete(key) || ready) retire.push(key);
                 }
             }
         }
@@ -452,11 +527,15 @@ class ChromeOutput {
         const hasCommands = count || snapshot || retire.length;
         if (!hasCommands && [...this.#pending.values()].some(message => message.poll)) return false;
         const buffer = batch?.slice(0, (count + (snapshot?.count ?? 0)) * words).buffer;
+        const continuity = snapshot && this.#continuity?.buffer;
+        if (continuity) this.#continuity = undefined;
         this.#sentCommands += count;
         this.#wasm.audio_web_page_obligations(this.#sentCommands - this.#applied);
         this.#water.commands = Math.max(this.#water.commands, this.#sentCommands - this.#applied);
-        this.#post('frame', { buffer, retire, commands: count, snapshot: snapshot?.count ?? 0, epoch: this.#epoch },
-            buffer ? [buffer] : [], { poll: !hasCommands });
+        const transfers = buffer ? [buffer] : [];
+        if (continuity) transfers.push(continuity);
+        this.#post('frame', { buffer, retire, commands: count, snapshot: snapshot?.count ?? 0, epoch: this.#epoch, continuity },
+            transfers, { poll: !hasCommands });
         return true;
     }
 
@@ -466,29 +545,41 @@ class ChromeOutput {
 
     #sendPiece() {
         if (this.#piece) return;
-        if (!this.#upload) {
-            for (const [key, asset] of this.#options.assets) {
-                if (this.#ready.get(key) !== asset) {
-                    this.#upload = { key, asset, offset: 0 };
-                    break;
-                }
-            }
-        }
-        if (!this.#upload) return;
+        const wasm = this.#wasm;
+        const blocked = this.#live && wasm.audio_web_page_peek()
+            ? dependency(rows(wasm, 1)) : undefined;
+        const needed = this.#live || this.#starting ? blocked : this.#snapshot().missing;
+        const key = needed === undefined ? this.#backgroundPiece() : needed;
+        if (key === undefined) return;
+        const asset = this.#options.assets.get(key);
+        const progress = this.#uploads.get(key);
+        const offset = progress?.asset === asset ? progress.offset : 0;
         this.#pieceDue = false;
-        const { key, asset, offset } = this.#upload;
         const { bytes } = asset;
         const end = Math.min(offset + this.#options.port.pieceBytes, bytes.length);
         const buffer = bytes.slice(offset, end).buffer;
         const first = offset === 0;
         const last = end === bytes.length;
-        this.#piece = { end, first, last };
+        this.#piece = { key, asset, end, first, last };
         this.#water.pieces = 1;
         this.#post('piece', { key, buffer, total: bytes.length, first, last }, [buffer], { bytes: end - offset });
     }
 
+    #backgroundPiece() {
+        for (const [key, { asset }] of this.#uploads) {
+            if (!asset.retired) return key;
+        }
+        for (const [key, asset] of this.#options.assets) {
+            if (!asset.retired && !this.#available(key)) return key;
+        }
+    }
+
     #pump(frame) {
-        if (this.#closed || !this.#node || this.#state === 'starting') return;
+        if (this.#closed || !this.#setupReady) return;
+        if (this.#closing) {
+            this.#postClose();
+            return;
+        }
         const bound = this.#options.port.messages;
         if (this.#stopWaiting && this.#pending.size < bound) {
             this.#post('stop', { epoch: this.#epoch });
@@ -527,17 +618,23 @@ class ChromeOutput {
             this.#inFlight.delete(number);
         }
         const outcomeLossIndex = words - 1;
-        this.#outcomeLoss = this.#options.priorOutcomeLoss + reply[outcomeLossIndex];
-        reply[outcomeLossIndex] = this.#outcomeLoss;
+        reply[outcomeLossIndex] += this.#options.priorRecord?.[outcomeLossIndex] ?? 0n;
+        this.#lastRecord = reply.slice(0, words);
         rows(this.#wasm, 1 + data.count).set(reply);
         this.#wasm.audio_web_page_receive(data.count);
         this.#clock = { frames: data.rendered, contextFrame: data.currentFrame, epoch: data.epoch };
         if (pending.type === 'piece') {
-            const { first, last, end } = this.#piece;
-            const { key, asset } = this.#upload;
+            const { key, asset, first, last, end } = this.#piece;
             if ((key < 0 && first) || last) this.#ready.set(key, asset);
-            this.#upload = last ? null : { key, asset, offset: end };
+            this.#uploads.delete(key);
+            if (!last) this.#uploads.set(key, { asset, offset: end });
             this.#piece = null;
+        }
+        if (data.checkpoint) {
+            const state = new BigUint64Array(data.checkpoint);
+            const tracks = [state[4], state[words], state[2 * words], state[3 * words]]
+                .filter(id => id !== 0n).map(id => -Number(id));
+            this.#continuity = { buffer: data.checkpoint, tracks: new Set(tracks) };
         }
         this.#options.trace?.({
             kind: 'reply', id: data.id, type: pending.type, sentAt: pending.sentAt, at: Date.now(),
@@ -551,7 +648,7 @@ class ChromeOutput {
     }
 
     #request(type, body = {}, transfers = []) {
-        if (this.#closed) return Promise.reject(new AudioOutputError('output closed'));
+        if (this.#closing) return Promise.reject(new AudioOutputError('output closed'));
         if (this.#control) return Promise.reject(new AudioOutputError('a diagnostic is already waiting'));
         return new Promise((resolve, reject) => {
             this.#control = { type, body, transfers, resolve, reject };
