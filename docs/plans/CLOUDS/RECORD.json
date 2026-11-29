@@ -2709,12 +2709,12 @@
       }
     },
     "WP17": {
-      "definitions": "c0bd3c4b60733f6387c863479cc04afdfc4cad8e6f363320c04f97bdc0b0eb63",
+      "definitions": "813882701cfc2b136eb57f732bf7dae59debc0a914be173609b6757458c196d5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-11-29T03:22:16Z"
+        "task": "Unblock CLOUDS WP17. The builder wrote: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after t",
+        "at": "2026-11-29T23:05:24Z"
       }
     },
     "WP18": {
@@ -3496,11 +3496,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-29T03:22:16Z"
+    },
+    {
+      "task": "Unblock CLOUDS WP17. The builder wrote: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after the sole permitted candidate failed both screens. Handoff: .orchestrate/evidence/CLOUDS/WP17-handoff.md; unmerged work on build/clouds at 0974da5f51b2.\n\nThe owner wants this pushed now. The plume candidate cost 77 ms at the 67% floor on Metal (about 15 ms cloud trace and 16 ms cloud compose) against an 8.33 ms frame, and still showed straight-sided far banks. That is a representation problem, not a tuning one. Before planning, research how shipped games draw a volumetric valley cloudscape within a 120 Hz budget (Horizon Forbidden West / Nubis 3, Microsoft Flight Simulator, Red Dead Redemption 2, and current published real-time cloud work): reduced-resolution marching with temporal reprojection and amortisation, how far clouds are handled, and how the far banks avoid map-cell rectangles. Choose the representation from that research, not from what the branch has. Keep the diagnosis evidence (WP17.10) that holds. Plan one bounded candidate with a cost budget stated up front for the cloud passes, a whole-look gate first (I judge the whole look myself), and a stop if it fails. Keep the 67% floor. A plan you keep ends with `KEEP CLOUDS WP17: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-29T23:05:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T03:22:16Z"
+    "at": "2026-11-29T23:05:24Z"
   },
   "design_history": [
     {
