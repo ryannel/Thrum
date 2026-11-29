@@ -139,9 +139,9 @@ fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
         .unwrap()
         .fit(None)
         .unwrap();
-    assert_eq!(outline_count(SUN_CASCADE_COUNT, RECEIVER_REACH), 2);
+    assert_eq!(outline_count(SUN_CASCADE_COUNT, RECEIVER_REACH), 3);
     assert_eq!(outline_count(1, 128.0), 0);
-    assert_eq!(outline_count(2, 16.0), 1);
+    assert_eq!(outline_count(2, 16.0), 2);
 
     let expected = [
         [-0.125, -0.375],
@@ -149,7 +149,7 @@ fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
         [-0.375, 0.125],
         [0.125, 0.375],
     ];
-    for cascade in 0..2 {
+    for cascade in 0..3 {
         let mut drawings = [0; 4];
         drawings[0] = cascade;
         for (sample, layer) in drawings.iter_mut().enumerate().skip(1) {
