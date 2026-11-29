@@ -125,14 +125,16 @@ pub fn map(forcing: &Forcing, running: bool) -> Result<Map, Box<dyn Error>> {
     Ok(map)
 }
 
-/// Inspection views from the source, bank, narrows, mouth and above the whole outlet.
-pub const VIEWS: [Camera; 6] = [
+/// Inspection views of the outlet and the lake that feeds it.
+pub const VIEWS: [Camera; 8] = [
     Camera::look_at([205.0, 14.2, 10.5], [215.0, 11.6, 4.5], 61.0),
     Camera::look_at([233.0, 11.7, 13.0], [233.0, 9.4, 3.0], 61.0),
     Camera::look_at([252.0, 10.2, 9.0], [265.0, 6.9, 4.8], 60.0),
     Camera::look_at([342.5, 2.25, 18.0], [352.0, -0.1, 5.0], 61.0),
     Camera::look_at([280.0, 45.5, 24.0], [280.0, 5.5, 5.0], 96.0),
     Camera::look_at([257.0, 9.5, 13.0], [257.0, 7.2, 3.0], 61.0),
+    Camera::look_at([171.0, 14.0, 34.0], [187.0, 11.2, 12.0], 64.0),
+    Camera::look_at([171.0, 52.0, 34.0], [187.0, 11.2, 12.0], 64.0),
 ];
 
 /// The authored channel and its live float, with diagnostics for submitted foam.
@@ -179,8 +181,8 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let camera = controls
         .slider(
             "camera.channel",
-            "Source / Bank / Narrows / Mouth / Top / Cross",
-            0.0..=5.0,
+            "Source / Bank / Narrows / Mouth / Top / Cross / Lake shore / Lake high",
+            0.0..=7.0,
         )
         .step(1.0)
         .default(2.0)
