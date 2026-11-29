@@ -1795,12 +1795,12 @@
       }
     },
     "WP12": {
-      "definitions": "dd90c58b67cd452a192ee164f54550a28851a796696fa9949da7f9cebb9f6b6f",
+      "definitions": "2e5a10e97a5dc609e4edbef7b8e44403451748606341a7830fc8f0d38b1620c7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Revise CLOUDS for the whole look. Under the new rule in ORCHESTRATE.md (every visual review first asks whether the featu",
-        "at": "2026-11-29T02:11:29Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
+        "at": "2026-11-29T23:18:50Z"
       }
     },
     "WP13": {
@@ -2722,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "813882701cfc2b136eb57f732bf7dae59debc0a914be173609b6757458c196d5",
+      "definitions": "fa02c47c36b730ab631a7132edbc9ac1ce15411be215a7f6481a404a4ab895b1",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock CLOUDS WP17. The builder wrote: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after t",
-        "at": "2026-11-29T23:05:24Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
+        "at": "2026-11-29T23:18:50Z"
       }
     },
     "WP18": {
@@ -3283,6 +3283,15 @@
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
         "at": "2026-11-29T03:17:23Z"
       }
+    },
+    "WP26": {
+      "definitions": "9a3100547e2664e37b84d1527f698cf3af1935a316bf6acdcd0efb604ae3b07c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
+        "at": "2026-11-29T23:18:50Z"
+      }
     }
   },
   "tasks": [
@@ -3513,11 +3522,15 @@
     {
       "task": "Unblock CLOUDS WP17. The builder wrote: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after the sole permitted candidate failed both screens. Handoff: .orchestrate/evidence/CLOUDS/WP17-handoff.md; unmerged work on build/clouds at 0974da5f51b2.\n\nThe owner wants this pushed now. The plume candidate cost 77 ms at the 67% floor on Metal (about 15 ms cloud trace and 16 ms cloud compose) against an 8.33 ms frame, and still showed straight-sided far banks. That is a representation problem, not a tuning one. Before planning, research how shipped games draw a volumetric valley cloudscape within a 120 Hz budget (Horizon Forbidden West / Nubis 3, Microsoft Flight Simulator, Red Dead Redemption 2, and current published real-time cloud work): reduced-resolution marching with temporal reprojection and amortisation, how far clouds are handled, and how the far banks avoid map-cell rectangles. Choose the representation from that research, not from what the branch has. Keep the diagnosis evidence (WP17.10) that holds. Plan one bounded candidate with a cost budget stated up front for the cloud passes, a whole-look gate first (I judge the whole look myself), and a stop if it fails. Keep the 67% floor. A plan you keep ends with `KEEP CLOUDS WP17: builder: <where the plan provides it>`.\n",
       "at": "2026-11-29T23:05:24Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix findings.",
+      "at": "2026-11-29T23:18:50Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T23:05:24Z"
+    "at": "2026-11-29T23:18:50Z"
   },
   "design_history": [
     {
