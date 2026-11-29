@@ -62,6 +62,7 @@ struct Slot {
 
 #[derive(Clone, Copy)]
 enum SpawnAt {
+    AfterAdmission,
     Tick,
     Expiry(usize),
     Exit(Option<usize>),
@@ -194,7 +195,7 @@ impl Program {
         rules: Vec<(Option<usize>, Rule)>,
         main: &mut Vec<Step>,
     ) -> Result<Vec<(Option<usize>, &'static str, Signature)>> {
-        main.extend(Self::spawn_steps(scene, spawn, SpawnAt::Tick));
+        main.extend(Self::spawn_steps(scene, spawn, SpawnAt::AfterAdmission));
         let mut controls: Vec<(Option<usize>, &'static str, Signature)> = Vec::new();
         for (phase, rule) in rules {
             if rule.control {
@@ -1088,6 +1089,15 @@ impl Program {
 
     fn spawn_stage(authority: &Authority, candidate: &Candidate, at: SpawnAt) -> Option<Landing> {
         match at {
+            SpawnAt::AfterAdmission => {
+                let operation = authority.operation.lock().expect("operation");
+                let active = match &*operation {
+                    Operation::Tick => true,
+                    Operation::Manual(rule) => crate::player::mutates_roster(&rule.signature),
+                    _ => false,
+                };
+                active.then_some(Landing::Rules)
+            }
             SpawnAt::Tick | SpawnAt::Expiry(_) => {
                 let active = match at {
                     SpawnAt::Expiry(phase) => {

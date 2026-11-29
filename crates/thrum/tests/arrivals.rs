@@ -110,6 +110,16 @@ fn expiry_respawn_lands_before_the_next_expiry_rule() -> Result {
     assert_eq!(game.events::<CharacterSpawned>().len(), 1);
     game.step()?;
     assert_eq!(game.events::<CharacterSpawned>(), []);
+    game.run(replace)?;
+    let manual = game.character(Player::FIRST)?;
+    assert_ne!(manual, replacement);
+    assert_eq!(
+        game.events::<CharacterSpawned>(),
+        [CharacterSpawned {
+            player: Player::FIRST,
+            character: manual
+        }]
+    );
     Ok(())
 }
 
