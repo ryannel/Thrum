@@ -162,6 +162,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         observed = Counter(tuple(frame['output_extent']) for frame in presentations)
         if set(observed) != {tuple(OUTPUT)}:
             raise ValueError(f'{name}: unexpected Mac output extents {observed}')
+        if not presentations[0]['world_tick'] < route['origin_tick'] < end < presentations[-1]['world_tick']:
+            raise ValueError(f'{name}: Mac presents did not bracket the full route')
     print(f'{utc()} {name} complete', flush=True)
 
 
@@ -236,30 +238,45 @@ def main():
     mode.add_argument('--stage-build', action='store_true', help='copy the current release aside as NAME')
     mode.add_argument('--pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
                       help='alternating complete-route parent and candidate takes on all six rows')
+    mode.add_argument('--fixed-pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
+                      help='alternating complete-route fixed-workload takes on the governed rows')
     mode.add_argument('--held-pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
                       help='alternating held-view fixed-workload parent and candidate takes on both Mac rows')
+    parser.add_argument('--row', nargs=2, metavar=('RECIPE', 'ROUTE'),
+                        help='retake one complete comparison row')
+    parser.add_argument('--round', type=int, choices=(1, 2), help='retake only one pair order')
     args = parser.parse_args()
+    if (args.row and (tuple(args.row) not in ROWS or not (args.pair or args.fixed_pair)) or
+            args.round and not args.row or args.fixed_pair and args.row and args.row[0] == 'mac-portable'):
+        parser.error('retakes require a row admitted by the complete-route comparison')
     os.chdir(ROOT)
     if args.stage_build:
         stage_build(SCRATCH / args.name)
         return
-    if args.pair or args.held_pair:
-        pair = tuple(zip(('parent', 'candidate'), (path.resolve() for path in (args.pair or args.held_pair))))
+    pair_paths = args.pair or args.fixed_pair or args.held_pair
+    if pair_paths:
+        pair = tuple(zip(('parent', 'candidate'), (path.resolve() for path in pair_paths)))
         stores = prepare()
         session = SCRATCH / args.name
         session.mkdir()
         print(session, flush=True)
         identity = pair_identity(pair)
-        identity['mode'] = 'complete routes' if args.pair else 'held view, fixed workload'
+        identity['mode'] = ('complete routes' if args.pair else
+                            'held view, fixed workload' if args.held_pair else 'complete routes, fixed workload')
         showcase.write_json(session / 'session.json', identity)
         if args.pair:
             blocks = [(1, ROWS, (pair, ('detailed', 'control'))),
                       (2, list(reversed(ROWS)), (tuple(reversed(pair)), ('control', 'detailed')))]
         else:
-            mac = [row for row in ROWS if row[0] != 'chrome']
-            blocks = [(1, mac, (pair, ('fixed',))), (2, list(reversed(mac)), (tuple(reversed(pair)), ('fixed',)))]
+            fixed_rows = [row for row in ROWS if row[0] != ('chrome' if args.held_pair else 'mac-portable')]
+            blocks = [(1, fixed_rows, (pair, ('fixed',))),
+                      (2, list(reversed(fixed_rows)), (tuple(reversed(pair)), ('fixed',)))]
         for round_number, order, (builds, arms) in blocks:
+            if args.round and round_number != args.round:
+                continue
             for recipe, scene in order:
+                if args.row and [recipe, scene] != args.row:
+                    continue
                 for arm in arms:
                     for label, folder in builds:
                         name = f'{round_number}-{recipe}-{scene}-{label}-{arm}'

@@ -496,7 +496,7 @@ def check_arm(run, recipe, scene, arm, builds, selection):
     else:
         require(meta['forced_rate'] == {'fixed': True, 'forced': True, 'preferred_hz': 120},
                 f'{entry}: unlike Mac display rate')
-    detailed = arm == 'detailed'
+    detailed = arm in ('detailed', 'fixed')
     effective = detailed or selection['governor']
     require(meta['capture'] == 'off' and meta['effective_scene_timing'] is effective and
             meta['shell_timing_requested'] is detailed and (meta['timing_batches'] > 0) is effective and
@@ -510,7 +510,9 @@ def check_arm(run, recipe, scene, arm, builds, selection):
     for bucket in run['workload']:
         extent, tier = bucket['value']
         key = tuple(extent), tier
-        if selection['governor']:
+        if arm == 'fixed':
+            require(key == ((1158, 749), 2), f'{entry}: unlike fixed drawn workload')
+        elif selection['governor']:
             require(tier in (0, 1, 2) and any(
                 key[0] == tuple((axis * scale + 50) // 100 for axis in OUTPUT)
                 for scale in (50, 67, 75, 85, 100)), f'{entry}: invalid drawn workload')
@@ -604,6 +606,10 @@ def negative_controls(data):
 
 
 def check(stage, target):
+    if stage == 'repair':
+        from showcase_cost_repair import check_repair
+        check_repair(target)
+        return
     if stage == 'first':
         data = read(FIRST_FIXTURE)
         verify_first(data)
