@@ -911,13 +911,18 @@ a missing measurement or a missing `SIM-2D` figure:
   - Within T of a closed edge, corner or face boundary of a shape or a piece, measured in world units, a ray,
     an overlap, the height of the ground and a move may answer either way. Farther than T they answer as the
     geometry says.
-  - Within 2⁻¹² of the slope limit's cosine a surface may be classed either way. WP4.4 tests slopes
-    on either side of a limit cosine of 3/4, at 4/5 and 3/5.
+  - Within 2⁻¹² of the slope limit's cosine a surface may be classed either way. In WP4.4 a grounded
+    move onto a slope with normal cosine 4/5 advances uphill on a floor at a limit cosine of 3/4.
+    Repeating the move with only the limit changed to 7/8 blocks it at a wall. The 3/5 slope is
+    the steep control at the 3/4 limit.
   - A step whose top lies within the skin, 2T, of the step height above the floor the shape stands on may be
     climbed or refused, because the shape itself may stand anywhere up to T above that floor. A floor whose
     gap below the shape lies within the skin of the snap distance may be snapped to or not.
-    WP4.6 uses a setting of 1/2 unit and distances of 29/64 and 35/64 for both tests. Each is 3T from
-    the setting.
+    WP4.6 repeats the approach to a 29/64-unit step with only the step height changed, and the
+    departure over a 29/64-unit pre-snap gap with only the snap distance changed. At 1/2 unit the
+    mover climbs the step or snaps to the lower floor. At 13/32 unit the step blocks the mover and
+    the gap leaves it unsupported. Both settings are 3T from the tested
+    distance. The 35/64-unit step and gap are the taller and deeper controls at the 1/2-unit setting.
   - Whichever answer is given is the same on every target and in both builds, and the height of the ground
     still equals what the downward ray meets, to the bit, because the two are one computation.
 

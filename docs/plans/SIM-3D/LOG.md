@@ -144,3 +144,10 @@
   The separate pair-test count measures the work.
 - 2026-11-29 Design review, Must Fix 4. Both cost checks declare the showcase terrain's glTF and
   referenced binary in their reads, so changing either input invalidates a previous pass.
+- 2026-11-29 Final design review, Must Fix 1. WP4.4 repeats the same uphill move on the 4/5 slope.
+  It must advance on a floor at limit cosine 3/4 and stop at a wall at 7/8. The cosine margins are
+  1/20 and 3/40, both outside the 2⁻¹² band. WP4.6 repeats the climb and the snap independently
+  on the same 29/64-unit step and gap. Each must succeed at 1/2 unit and be refused at 13/32 unit,
+  with 3/64 unit of margin in both directions against a 2/64-unit skin. A fixed 45° limit would
+  climb in both slope runs, and a fixed 1/2-unit allowance would accept both distance runs for each
+  setting. Each would fail the stricter run.
