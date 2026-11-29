@@ -86,12 +86,12 @@ pub(super) struct ScreenOcclusion {
     radius: f32,
     submitted: Option<Sample>,
     pending: Option<Sample>,
-    phase: u32,
 }
 
 struct Sample {
     identity: Arc<()>,
     drawn: [u32; 2],
+    phase: u32,
 }
 
 #[derive(Clone)]
@@ -180,7 +180,6 @@ impl ScreenOcclusion {
             radius,
             submitted: None,
             pending: None,
-            phase: 0,
         }
     }
 
@@ -196,6 +195,7 @@ impl ScreenOcclusion {
             .submitted
             .as_ref()
             .filter(|old| transform_valid && Arc::ptr_eq(&old.identity, &target.history.identity));
+        let phase = old.map_or(0, |sample| sample.phase.wrapping_add(1));
         let jitter = |view: &SyntheticView| {
             if view.raster_jitter_enabled() {
                 view.raster_jitter_pixels()
@@ -213,7 +213,7 @@ impl ScreenOcclusion {
             jitter_delta: jitter(previous),
             stride: 2,
             valid: u32::from(old.is_some()),
-            phase: self.phase,
+            phase,
             settle: SETTLE,
             radius: self.radius,
             quality: self.settings.knobs()[0].value,
@@ -225,12 +225,12 @@ impl ScreenOcclusion {
         self.pending = Some(Sample {
             identity: Arc::clone(&target.history.identity),
             drawn,
+            phase,
         });
     }
 
     pub(super) fn submitted(&mut self) {
         self.submitted = self.pending.take();
-        self.phase = self.phase.wrapping_add(1);
     }
 }
 

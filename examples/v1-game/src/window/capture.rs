@@ -589,6 +589,24 @@ fn warmup_checkpoint<G: Game>(
     Ok(())
 }
 
+fn settle_still_occlusion(driver: &mut Offscreen<HostedGame<WindowGame>>) -> Result<(), String> {
+    // The wall-time warmup makes content resident. Start from a fresh
+    // history and finish at a fixed sampling phase for the retained still.
+    driver.invalidate_history();
+    let mut remaining = thrum_render::synthetic::SCREEN_OCCLUSION_SETTLE_FRAMES;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while remaining != 0 || driver.pending_frames() != 0 {
+        if remaining != 0 && driver.step().map_err(|error| error.to_string())?.submitted {
+            remaining -= 1;
+        }
+        while driver.completed()?.is_some() {}
+        if Instant::now() >= deadline {
+            return Err("still ambient occlusion warmup timed out".to_owned());
+        }
+    }
+    Ok(())
+}
+
 fn capture_settings() -> Result<
     (
         thread_policy::ThreadPolicyReport,
@@ -990,6 +1008,12 @@ async fn record(
     }
     let (preset_requested, preset_accepted) =
         prepare_parameters(&mut driver, scenario, &mode, haze_take, parity_checkpoint)?;
+    if mode == "still"
+        && driver.host().ambient_occlusion_selection().method
+            == Some(thrum_render::capabilities::AmbientOcclusionMethod::ScreenSpace)
+    {
+        settle_still_occlusion(&mut driver)?;
+    }
     if scenario == "sprites-menu" {
         menu::warm(&mut driver)?;
     }

@@ -54,7 +54,17 @@ fn derivative(texel: vec2<i32>, axis: vec2<i32>, depth: vec2<f32>, point: vec3<f
     let db = textureLoad(linear_depth, b, 0).xy;
     let before = da.x > 0.0 && any(a != texel);
     let after = db.x > 0.0 && any(b != texel);
-    if before && (!after || abs(da.x - depth.x) < abs(db.x - depth.x)) {
+    let aa = texel - 2 * axis;
+    let bb = texel + 2 * axis;
+    let daa = textureLoad(linear_depth, clamp(aa, vec2(0), extent - 1), 0).y;
+    let dbb = textureLoad(linear_depth, clamp(bb, vec2(0), extent - 1), 0).y;
+    // Device depth on a single triangle extrapolates linearly in raster space.
+    // Prefer the side that predicts the receiver over the shallower slope.
+    let error_a = select(abs(da.y - depth.y), abs(2.0 * da.y - daa - depth.y),
+        daa > 0.0 && ambient_in_bounds(aa, vec2<u32>(extent)));
+    let error_b = select(abs(db.y - depth.y), abs(2.0 * db.y - dbb - depth.y),
+        dbb > 0.0 && ambient_in_bounds(bb, vec2<u32>(extent)));
+    if before && (!after || error_a < error_b) {
         return point - point_at(vec2<f32>(ambient_sample_pixel(a, frame)) + 0.5, da.y);
     }
     if after {
@@ -129,8 +139,12 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
                 // Reconstruct the texel that supplied the depth. A min-depth
                 // mip interpreted at the requested tap would bend flat slopes.
                 let delta = point_at(sample.zw, sample.y) - point;
-                let falloff = 1.0 - smoothstep(0.2 * frame.radius, frame.radius, length(delta));
-                if falloff == 0.0 || dot(normal, delta) <= 0.015 * length(delta) { continue; }
+                let span = length(delta);
+                let height = dot(normal, delta);
+                let receiver_bias = max(0.015 * span, 0.005 * frame.radius);
+                let falloff = (1.0 - smoothstep(0.2 * frame.radius, frame.radius, span))
+                    * smoothstep(receiver_bias, 2.0 * receiver_bias, height);
+                if falloff == 0.0 { continue; }
                 let opposite = max(1e-5, dot(delta, along));
                 let elevation = dot(delta, toward_eye);
                 let back = elevation - min(0.2, frame.radius * 0.2);
