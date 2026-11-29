@@ -12,8 +12,8 @@
           "statement": "The four Mac baseline rows cover both complete routes on Apple tile and Portable in the Chrome rows' session, with runtime identity, route root and tick bounds, forced 67% output and resolved row settings. Each repeats the shipping control and compares cadence, drawn extent and tier with detailed recording enabled. Both capture-off arms show the shipped governor setting, effective scene timing, completed timing batches and zero versus positive detailed record counts. The CPU and GPU account through present gives pass execution counts, measured p50/p95 and scoped groups or derived bounds with unresolved shares for unmeasured work. Shared feature costs have a measured delta or bounded residual. Verification accepts the design's three unmeasured valley entries and rejects a missing row, unlike workload, dropped executed entry or fabricated zero. Record: four Mac route/recipe rows and their controls.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost baseline",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/mac-metal.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         },
@@ -22,8 +22,8 @@
           "statement": "Both complete Chrome Portable routes and repeated shipping controls run on hardware WebGPU in the Mac rows' session at the same output dimensions. Each records the loaded Wasm, canvas and drawn extents, tier, timestamp precision, CPU stages and callback intervals. The capture-off observer pair compares callback cadence and drawn extent/tier with the governor live in both arms, showing effective scene timing, completed timing batches and zero versus positive detailed record counts. The pass and feature account gives execution counts, measured p50/p95 and scoped groups or derived bounds with unresolved shares for unmeasured or sub-resolution work. Record: the two Chrome rows and their controls.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost baseline",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/chrome-webgpu.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         },
@@ -32,8 +32,8 @@
           "statement": "An ordered list maps the six rows' costs to one-session changes in the owning modules. It covers pass merging, redundant work, effect resolution and cadence, culling, shader cost and CPU submission. Each entry has a measured upper bound or cost range, effort, risk, affected consumers and a decisive comparison, or a recorded reason to set it aside.",
           "ask": "Trace the first two ranked opportunities, or all if fewer, back to the recorded passes, CPU stages and feature diagnostics. Does their expected return account for execution frequency, overlap, run spread and work moved to a consumer? Could a builder determine the one change to try, its code owner and the feature proof it must preserve? Does the common-tick forward increase enter as a hypothesis with a control?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/ranking.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         }
