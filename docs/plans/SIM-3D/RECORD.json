@@ -924,7 +924,7 @@
         {
           "verdict": "fail",
           "commit": "01e135886f08dcc6415c91398d1e9722d952a368",
-          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review-1.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass",
@@ -985,6 +985,39 @@
             "turns": 1
           },
           "at": "2026-11-29T18:26:34Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1f44ac6997c9cce310eef7b39833765808dad95f",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass",
+            "WP5.9": "pass"
+          },
+          "summary": "All nine items pass. The Mac, Chrome Wasm and iPhone simulator reproduced the 16 corrected walk digests and all 15,691 collision vectors. The cost records flag the measured scaling and tick-period overruns, and the guide now documents both input refusals identified in the previous review.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 129582,
+            "cached": 4192512,
+            "output": 12720,
+            "turns": 1
+          },
+          "at": "2026-11-29T19:52:35Z"
         }
       ],
       "authorised": {
@@ -1026,6 +1059,13 @@
           "output": 131358,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1f44ac6997c9cce310eef7b39833765808dad95f",
+        "review": ".orchestrate/evidence/SIM-3D/WP5-review.md",
+        "checked": "e038d4d3b5a13fe3109c1cdabb87fb1e3fa4f338",
+        "at": "2026-11-29T19:52:35Z"
       }
     }
   },
