@@ -357,7 +357,33 @@
         "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other ",
         "at": "2026-11-29T13:23:42Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "49f5d9f4305247ebba0c9d74d5b62df36a04226b",
+        "checked": "49f5d9f4305247ebba0c9d74d5b62df36a04226b",
+        "at": "2026-11-29T14:52:56Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 185465,
+          "cached": 34163200,
+          "output": 35037,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 185465,
+          "cached": 34163200,
+          "output": 35037,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
