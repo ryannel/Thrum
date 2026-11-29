@@ -108,10 +108,10 @@ impl Mailbox {
                 return;
             };
             let mut probes = Vec::new();
-            for keeper in 0..keys.len() {
+            for (keeper, keys) in keys.iter().enumerate() {
                 let mut level = 0;
                 while let Some([nx, ny, nz]) = volume.part_extent(level, keeper) {
-                    for key in [keys[keeper].older_key, keys[keeper].newer_key] {
+                    for key in [keys.older_key, keys.newer_key] {
                         let key = u32::try_from(key).expect("bounded physical key");
                         for z in [0, nz / 4, nz / 2, 3 * nz / 4, nz - 1] {
                             for x in [0, nx / 4, nx / 2, 3 * nx / 4, nx - 1] {

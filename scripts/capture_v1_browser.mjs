@@ -184,6 +184,7 @@ if (spriteField || args.scene === 'exit' || spoolRaw) {
     ? (args.atmosphere !== 'off' || chartTake !== 'off' || cloudMotion ? 128 : 64)
     : fullHdLocalCloudMotion ? 64 : 24;
   if (spriteField) manifest.admission_policy = 'wait';
+  if (fullHdLocalCloudMotion) manifest.admission_policy = 'skip opportunities on export backpressure';
   manifest.export_working_byte_cap = 4 * manifest.export_slots * frameBytes;
 }
 if (args.clouds !== 'off') manifest.clouds = args.clouds;

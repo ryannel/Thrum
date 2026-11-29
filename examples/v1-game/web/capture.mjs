@@ -725,10 +725,17 @@ async function captureCloudView(view, extent) {
         }
         if (['lapse', 'preset'].includes(motion.kind)) applyCaptureParameters(JSON.stringify(cloudEdit), heldTime + timestamp);
       }
+      // Keep enough export slots for all in-flight GPU readbacks. An
+      // opportunity refused here has no submission, while the camera and
+      // preview still run on the elapsed wall clock.
+      const boundedExport = clouds === 'world-light-local-volumes';
+      if (boundedExport) drain();
+      const exportBackpressure = boundedExport && inflight.size >= exportSlots - 8;
       const before = game.presented();
-      game.frame(heldTime + timestamp);
+      if (!exportBackpressure) game.frame(heldTime + timestamp);
       const opportunity = { ordinal: ordinal++, requested_ms: requested, frame_ms: timestamp,
         returned_ms: performance.now(), tick: game.committed_tick(), raf_ms: rafMs };
+      if (exportBackpressure) opportunity.skipped = 'capture export backpressure';
       if (motion) {
         opportunity.cloud_edit = cloudEdit;
         if (game.presented() !== before) {
