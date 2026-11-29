@@ -633,7 +633,7 @@
         {
           "verdict": "fail",
           "commit": "adace0c54ec1ee1999db352c94aec116b1acd7ad",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-9.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "fail"
@@ -663,6 +663,40 @@
             "turns": 1
           },
           "at": "2026-11-29T22:38:39Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "cff5e9abdb36a89f13174234b47b691c7b34b45f",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "A matrix hash mismatch is lost from the retained capture",
+              "item": "WP5.2",
+              "different": "The legacy incomplete interval now returns 75 after access is restored. Here M2 detects a real hash mismatch, but only its top-level report records it. Restoring the spool lets standalone verification certify that same capture session.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5.1 passes. WP5.2 fails because M2 can reject a frame for a writer-hash mismatch and the standalone finalizer can later certify the same capture session. The previous failure is fixed for both raw and compressed incomplete captures.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 101305,
+            "cached": 2048640,
+            "output": 8749,
+            "turns": 1
+          },
+          "at": "2026-11-29T23:16:08Z"
         }
       ],
       "authorised": {
@@ -706,7 +740,12 @@
         }
       ],
       "counted_from": "2026-11-29T18:50:20Z",
-      "counted_after": 4
+      "counted_after": 4,
+      "too_many_failed_reviews": {
+        "why": "the same items or findings kept failing after its diagnosis",
+        "after": 4,
+        "at": "2026-11-29T23:16:08Z"
+      }
     }
   },
   "tasks": [

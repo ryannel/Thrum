@@ -290,7 +290,7 @@
     {
       "id": "WP5",
       "name": "Capture verdicts remain reliable when builders load the Mac",
-      "status": "ready_for_review",
+      "status": "blocked",
       "quality_bar": "The merge-tier test reaches the real exit or refusal on the smallest CPU input that distinguishes it. A delayed valid child and a corrupt frame have distinguishable results under the same simulated delay.",
       "items": [
         {
@@ -308,24 +308,28 @@
           "statement": "The suite preserves the WP3.3 exits through capture, finalize, M1, M2, the native adapter and the verifier. A complete valid result passes. An explicitly incomplete interval, missing image count, ring or writer omission, writer deadline or overload reports its condition and exits 75. Wrong backend, source, identity, join, byte count or hash, crash, missing report, expired wait, process timeout and unsubstantiated exit 75 are failures where applicable. A prior mismatch wins. Retention keeps the latest failed and unjudged captures. Guard: the existing capture suite exercises the production verdicts with deterministic children and records.",
           "check": "python3 -m unittest discover -s scripts -p test_capture_unjudged.py",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/T2-CAPTURE/WP5/incomplete-access.md",
+          "builder_result": "open",
+          "evidence": "",
           "ask": "Compare the exercised cases with the suite at a7c9ad5d6. Do the same outcomes reach the production code, including a real child exit and manifest read, with the old timeout exceptions still tested and diagnostics available on an unexpected exit? Does xtask still discover the suite for both ordinary checks?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md"
         }
       ],
-      "failed_reviews": 5,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 6,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
-          "name": "A restored legacy incomplete interval loses exit 75",
+          "name": "A matrix hash mismatch is lost from the retained capture",
           "item": "WP5.2",
-          "different": "The earlier completed-capture access finding is fixed. This capture originally exited 75 and retained its interval condition. A later legacy read denial makes the current finalizer discard that condition after access returns. The source bytes, hashes, counts and submission joins agree.",
+          "different": "The legacy incomplete interval now returns 75 after access is restored. Here M2 detects a real hash mismatch, but only its top-level report records it. Restoring the spool lets standalone verification certify that same capture session.",
           "repeat": false
         }
       ],
-      "diagnoses": 1
+      "diagnoses": 1,
+      "blocked": {
+        "reason": "too_many_failed_reviews",
+        "what": "the same items or findings kept failing after its diagnosis"
+      }
     }
   ]
 }
