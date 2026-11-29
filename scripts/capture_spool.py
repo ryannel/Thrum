@@ -5,6 +5,10 @@ from pathlib import Path
 from t2_writer_probe import FRAME_BYTES
 
 
+class SpoolDecoderUnavailable(OSError):
+    """The independent decoder could not start and has not inspected the spool."""
+
+
 def decoded_frames(path, encoding, expected, frame_bytes=None, frame_limit=1024):
     frame_bytes = FRAME_BYTES if frame_bytes is None else frame_bytes
     if not 0 < frame_bytes <= 128 * 1024 * 1024:
@@ -13,7 +17,10 @@ def decoded_frames(path, encoding, expected, frame_bytes=None, frame_limit=1024)
         raise ValueError('capture record limit exceeded')
     process = None
     if encoding == 'ZstdDelta':
-        process = subprocess.Popen(['zstd', '-d', '-q', '-c', str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            process = subprocess.Popen(['zstd', '-d', '-q', '-c', str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as error:
+            raise SpoolDecoderUnavailable(f'could not start independent zstd decoder: {error}') from error
         stream = process.stdout
     elif encoding == 'Raw':
         stream = Path(path).open('rb')

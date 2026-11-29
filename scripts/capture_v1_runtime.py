@@ -20,7 +20,7 @@ import sys
 
 from t2_writer_probe import ALLOWANCE, FRAME_BYTES, package
 from t2_load import LoadRecord
-from capture_spool import decoded_frames
+from capture_spool import SpoolDecoderUnavailable, decoded_frames
 from capture_result import CaptureUnjudged, reported_incomplete_condition
 from capture_progress import ProgressDeadline, runtime_steps
 
@@ -119,6 +119,7 @@ def finalize(output, manifest, runtime=None, verify_only=False):
     condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
     if manifest.get('failure') and not condition:
         raise ValueError(manifest['failure'])
+    manifest.pop('verification_failure', None)
     if runtime is None:
         runtime = json.loads((output / 'runtime.json').read_text())
     records = validate_source(output, manifest, runtime)
@@ -295,6 +296,8 @@ def run(args):
                             packaging_pending=False, incomplete_conditions=str(error))
         except CapturePackagingError as error:
             manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
+        except SpoolDecoderUnavailable as error:
+            record_decoder_unavailable(manifest, error)
         except Exception as error:
             manifest.update(complete=False, capture_complete=False, could_not_judge=False,
                             packaging_pending=False, failure=str(error))
@@ -303,7 +306,7 @@ def run(args):
         if not manifest['complete']:
             if manifest.get('could_not_judge'):
                 raise SystemExit(75)
-            raise SystemExit(manifest.get('failure') or manifest.get('packaging_failure') or 'incomplete')
+            raise SystemExit(failure_detail(manifest))
         return
     if output.exists():
         raise ValueError("output must be a new directory")
@@ -489,6 +492,8 @@ def run(args):
                         incomplete_conditions=str(error), failure=str(error))
     except CapturePackagingError as error:
         manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
+    except SpoolDecoderUnavailable as error:
+        record_decoder_unavailable(manifest, error)
     except Exception as error:
         manifest.update(complete=False, capture_complete=False, could_not_judge=False,
                         packaging_pending=False, failure=str(error))
@@ -506,7 +511,21 @@ def run(args):
     if not manifest["complete"] and not (args.defer and manifest.get("capture_complete")):
         if manifest.get('could_not_judge'):
             raise SystemExit(75)
-        raise SystemExit(manifest.get('failure') or manifest.get('packaging_failure') or 'incomplete')
+        raise SystemExit(failure_detail(manifest))
+
+
+def record_decoder_unavailable(manifest, error):
+    # Any saved hard failure has already refused finalization. Revisit a prior
+    # incomplete verdict only after the decoder can check the retained bytes.
+    manifest.pop('failure', None)
+    manifest.pop('incomplete_conditions', None)
+    manifest.update(complete=False, could_not_judge=False, packaging_pending=True,
+                    verification_failure=str(error))
+
+
+def failure_detail(manifest):
+    return (manifest.get('failure') or manifest.get('verification_failure')
+            or manifest.get('packaging_failure') or 'incomplete')
 
 
 def save_manifest(output, manifest):
@@ -516,6 +535,7 @@ def save_manifest(output, manifest):
                         packaging_pending=False, failure='session output allowance exceeded')
         manifest.pop('incomplete_conditions', None)
         manifest.pop('packaging_failure', None)
+        manifest.pop('verification_failure', None)
     temporary = output / 'manifest.partial.json'
     temporary.write_text(json.dumps(manifest, indent=2) + '\n')
     temporary.replace(output / 'manifest.json')

@@ -11,7 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import apple_tile_m0 as common
 import apple_tile_m1 as matrix1
@@ -71,11 +71,14 @@ sys.exit(exit_code)
         args = argparse.Namespace(output=output, finalize=False, source='sdr', binary=self.binary,
             store=None, case=runtime['scenario'] if runtime else 'off', mode='realtime',
             extent=[2, 2], params=self.params, profile=False, defer=True, verify_only=True)
+        encoding = 'zstd-delta' if (runtime or {}).get('spool_encoding') == 'ZstdDelta' else 'raw'
         environment = dict(CAPTURE_TEST_RUNTIME=json.dumps(runtime) if runtime else '',
                            CAPTURE_TEST_EXIT=str(exit_code), CAPTURE_TEST_PIXELS=pixels.hex(),
                            CAPTURE_TEST_DIAGNOSTIC=child_diagnostic,
-                           THRUM_CAPTURE_ENCODING='raw')
+                           THRUM_CAPTURE_ENCODING=encoding)
         wait4 = os.wait4
+        driver_time = SimpleNamespace(monotonic=Mock(side_effect=clock), monotonic_ns=capture.time.monotonic_ns,
+                                      sleep=Mock())
 
         def wait_for_fixture(pid, flags):
             self.assertEqual(flags, os.WNOHANG)
@@ -88,17 +91,15 @@ sys.exit(exit_code)
         with patch.dict(os.environ, environment), \
                 patch.multiple(capture, ROOT=self.root, console_observation=lambda: ({'locked': None}, ''),
                                permission_observation=lambda: {'denied': None, 'error': 'fixture'},
-                               LoadRecord=lambda _: SimpleNamespace(finish=lambda: {})), \
+                               LoadRecord=lambda _: SimpleNamespace(finish=lambda: {}), time=driver_time), \
                 patch.object(capture.shutil, 'disk_usage', return_value=DISK_SPACE), \
                 patch.object(capture.platform, 'platform', return_value='fixture host'), \
                 patch.object(capture.subprocess, 'check_output', side_effect=fixture_commands), \
                 patch.object(capture.fcntl, 'fcntl'), patch.object(capture.os, 'fsync'), \
-                patch.object(capture.time, 'monotonic', side_effect=clock) as elapsed, \
-                patch.object(capture.time, 'sleep') as sleep, \
                 patch.object(capture.os, 'wait4', side_effect=wait_for_fixture) as wait:
             result = self.run_driver(args)
-        self.assertEqual(elapsed.call_count, len(clock), result)
-        self.assertEqual(sleep.call_count, int(len(clock) > 1 and clock[1] < 90), result)
+        self.assertEqual(driver_time.monotonic.call_count, len(clock), result)
+        self.assertEqual(driver_time.sleep.call_count, int(len(clock) > 1 and clock[1] < 90), result)
         return result
 
     def run_driver(self, args):
@@ -118,10 +119,11 @@ sys.exit(exit_code)
     def finalize_capture(self, name, *, verify_only=True):
         return self.run_driver(argparse.Namespace(output=self.root / name, finalize=True, verify_only=verify_only))
 
-    def finalize_command(self, name):
+    def finalize_command(self, name, *, path=None):
         output = self.root / name
         result = subprocess.run([sys.executable, str(capture.ROOT / 'scripts/capture_v1_runtime.py'),
-            '--output', str(output), '--finalize', '--verify-only'], capture_output=True, text=True)
+            '--output', str(output), '--finalize', '--verify-only'], capture_output=True, text=True,
+            env=dict(os.environ, PATH=str(path)) if path is not None else None)
         manifest = json.loads((output / 'manifest.json').read_text())
         return result.returncode, manifest, result.stdout + result.stderr
 
@@ -143,8 +145,8 @@ sys.exit(exit_code)
             opportunities=[], images=[], interval_complete=True,
             writer_result={'Ok': {'bytes': 0, 'encoded_bytes': 0}}), **overrides)
 
-    def frame_runtime(self, *, complete=True, raw_bytes=len(RGBA), digest=None, **overrides):
-        return self.runtime(scenario='variants', spool_encoding='Raw', complete=complete,
+    def frame_runtime(self, *, complete=True, raw_bytes=len(RGBA), digest=None, spool_encoding='Raw', **overrides):
+        return self.runtime(scenario='variants', spool_encoding=spool_encoding, complete=complete,
             interval_complete=complete, opportunities=[{'submitted': True, 'submission_id': 1}],
             images=[{'submission_id': 1, 'submit_ns': 1, 'map_observed_ns': 2}],
             writer_result={'Ok': {'bytes': raw_bytes, 'encoded_bytes': len(RGBA),
@@ -329,6 +331,49 @@ sys.exit(exit_code)
         self.assertFalse(manifest['packaging_pending'])
         self.assertNotIn('packaging_failure', manifest)
         self.assertTrue((self.root / name / 'contact.png').is_file())
+
+    def test_unavailable_zstd_can_be_retried(self):
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
+        self.assertEqual(len(changed), len(encoded))
+        without_decoder = self.root / 'empty-path'
+        without_decoder.mkdir()
+        for outcome in ('complete', 'corrupt', 'incomplete'):
+            with self.subTest(outcome=outcome):
+                complete = outcome != 'incomplete'
+                runtime = self.frame_runtime(complete=complete, spool_encoding='ZstdDelta')
+                runtime['writer_result']['Ok']['encoded_bytes'] = len(encoded)
+                captured = self.assert_verdict(self.run_capture(outcome, runtime, pixels=encoded),
+                                               0 if complete else 75)
+                output = self.root / outcome
+                source = output / 'frames.zst'
+                runtime_path = output / 'runtime.json'
+                submitted_report = runtime_path.read_bytes()
+
+                result = self.finalize_command(outcome, path=without_decoder)
+                failed = self.assert_verdict(result, 1)
+                detail = 'could not start independent zstd decoder'
+                self.assertNotIn('failure', failed)
+                self.assertIn(detail, failed['verification_failure'])
+                self.assertIn(detail, result[2])
+                self.assertEqual(failed['capture_complete'], captured['capture_complete'])
+                self.assertTrue(failed['packaging_pending'])
+                self.assertEqual(source.read_bytes(), encoded)
+                self.assertEqual(runtime_path.read_bytes(), submitted_report)
+
+                if outcome == 'corrupt':
+                    source.write_bytes(changed)
+                    final = self.assert_verdict(self.finalize_command(outcome), 1, HASH_FAILURE)
+                    self.assert_verdict(self.finalize_command(outcome), 1, HASH_FAILURE)
+                elif complete:
+                    final = self.assert_verdict(self.finalize_command(outcome), 0)
+                    self.assertTrue(final['complete'])
+                    self.assertFalse(final['packaging_pending'])
+                    self.assertEqual(final['lossless_source_archive']['decoded_frames_verified'], 1)
+                    self.assertEqual(final['records'][0]['rgba_sha256'], hashlib.sha256(RGBA).hexdigest())
+                else:
+                    final = self.assert_verdict(self.finalize_command(outcome), 75, 'interval incomplete')
+                self.assertNotIn('verification_failure', final)
 
 
 class MatrixExit(unittest.TestCase):

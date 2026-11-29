@@ -295,6 +295,9 @@ python3 scripts/capture_v1_runtime.py --output tmp/t2-capture-m0/pan --finalize 
 
 This verifies every full source frame without duplicating PNGs/movie. Omit `--verify-only` to create all PNGs,
 `timeline.ffconcat`, `preview-1x.mp4` and `contact.png`. PNG round trips must match the same original hashes.
+If `zstd` cannot start, finalization exits 1 and records `verification_failure`. Restore the decoder and run the
+same finalization command on the retained archive. A failed capture child or a detected source mismatch remains
+a permanent failure for that capture.
 The preview preserves host submission times (synthetic times in fixed mode), holding the previous image across
 gaps. One labelled terminal duplicate is not a submission. FFprobe verifies frame coverage and PTS error.
 `contact.png` is navigation; inspect native frames/crops and the source sequence. There is no pixel interpolation,
