@@ -59,23 +59,19 @@ pub(super) fn contacts(
             emit(index, region.penetration(path, hit));
         }
         for &(index, hit) in group {
-            let at = from_planar(hit.mover_position);
-            let normal = from_planar(hit.normal);
-            let fraction = Num(hit.fraction);
-            if fraction == 0 {
-                if !penetrating && region.exposed(region.box_core(index), at, normal) {
-                    emit(index, hit);
-                }
-            } else {
-                let core = region.box_core(index);
-                let witness = core.boundary_point(at, normal, radius);
-                let step = path.step_at(fraction);
-                if normal.dot(step) < 0
-                    && !region.covers_interior(witness)
-                    && region.enters(core, witness, step)
+            let core = region.box_core(index);
+            if hit.fraction == Num::ZERO.0 {
+                if !penetrating
+                    && region.exposed(
+                        core,
+                        from_planar(hit.mover_position),
+                        from_planar(hit.normal),
+                    )
                 {
                     emit(index, hit);
                 }
+            } else if let Some(arrival) = region.arrival(core, path, hit) {
+                emit(index, arrival);
             }
         }
     }
@@ -138,6 +134,62 @@ impl Region<'_> {
         let length = offset.length();
         length < self.radius - tolerance
             || (length <= self.radius + tolerance && offset.dot(toward) < 0)
+    }
+
+    fn enters_region(&self, core: BoxCore, at: Vec2, toward: Vec2) -> bool {
+        if self.enters(core, at, toward) {
+            return true;
+        }
+        if self.radius != 0 || (toward.x != 0 && toward.y != 0) {
+            return false;
+        }
+
+        // An axis-aligned path on a join enters the union if it has solid
+        // interior on both sides. Gliding along an exterior face has only one.
+        let across = if toward.x == 0 {
+            vec2(1, 0)
+        } else {
+            vec2(0, 1)
+        };
+        let directions = [toward + across, toward - across];
+        let mut covered = [false; 2];
+        self.nearby(at, Vec2::ZERO, |other| {
+            for (seen, direction) in covered.iter_mut().zip(directions) {
+                *seen |= self.enters(other, at, direction);
+            }
+        });
+        covered.into_iter().all(|seen| seen)
+    }
+
+    fn arrival(
+        &self,
+        core: BoxCore,
+        path: &BodyPath,
+        mut hit: CircleContact,
+    ) -> Option<CircleContact> {
+        let at = from_planar(hit.mover_position);
+        let reported = from_planar(hit.normal);
+        let (step, duration) = path.leg_at(Num(hit.fraction));
+        let normal = if reported.dot(step) < 0 {
+            reported
+        } else if self.radius == 0 && (step.x == 0) != (step.y == 0) {
+            -vec2(step.x.sign(), step.y.sign())
+        } else {
+            return None;
+        };
+        let witness = core.boundary_point(at, normal, self.radius);
+        if normal != reported {
+            // At a corner the individual box can report the face parallel
+            // to the path. Use the entering face only if this hit lies on it.
+            let delta = at - witness;
+            if delta.x.abs().max(delta.y.abs()) > self.tolerance(core, at) {
+                return None;
+            }
+            hit.normal = planar(normal);
+            hit.point = planar(witness.clamp_to(core.solid));
+            hit.approach = (-step.dot(normal) / duration).0;
+        }
+        (!self.covers_interior(witness) && self.enters_region(core, witness, step)).then_some(hit)
     }
 
     fn covers_interior(&self, at: Vec2) -> bool {

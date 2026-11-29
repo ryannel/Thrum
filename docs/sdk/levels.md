@@ -13,6 +13,10 @@ Register the type and folder with `Game::content::<T>("folder")`, and use `ids!`
 A validator can take other `Content<U>` tables. It runs at startup after the SDK has loaded the tables
 and checked record references. `TestSetup::with_content` goes through the same checks.
 
+Write a `Mark`, `Layer` or `Part` as a quoted name in RON, such as `"start"`. The name matches the
+same value declared in Rust. Write `Text<N>` as a quoted string. It keeps up to `N` bytes on a
+UTF-8 character boundary, as `Text::from` does.
+
 A scene's `Tileset` gives each glyph its meaning. Use `LevelMut2d::load` in an enter function and
 `add_tiles` to place another map at an offset. Columns and rows in `Placed::cell` start at the upper
 left. World-space positions are measured from the lower left. Glyph spawn functions run in row order

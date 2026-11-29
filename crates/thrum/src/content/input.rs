@@ -384,7 +384,10 @@ impl<'de> Visitor<'de> for ReadVariant {
             .iter()
             .enumerate()
             .find(|(_, (expected, _))| *expected == name)
-            .ok_or_else(|| A::Error::custom(format_args!("unknown variant {name:?}")))?;
+            .ok_or_else(|| {
+                let nearest = super::nearest(name, self.0.iter().map(|(choice, _)| *choice));
+                A::Error::custom(super::missing("variant", name, nearest))
+            })?;
         let values = match shape {
             ContentShape::Unit => {
                 variant.unit_variant()?;

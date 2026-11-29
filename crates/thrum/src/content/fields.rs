@@ -1,7 +1,8 @@
 use std::{any::TypeId, collections::BTreeMap, marker::PhantomData};
 
 use crate::{
-    Angle, Error, Num, Result, Seconds, Side, Tilemap, Vec2, Vec3, num, seconds, vec2, vec3,
+    Angle, Error, Layer, Mark, Num, Part, Result, Seconds, Side, Text, Tilemap, Vec2, Vec3, num,
+    seconds, vec2, vec3,
 };
 
 use super::{Catalog, ContentInput, ContentShape, ContentType, Id};
@@ -199,7 +200,7 @@ impl<'a> FieldCheck<'a> {
 
     fn id<T: ContentType>(&self, id: Id<T>) -> Result {
         if let Stage::Validate(catalog) = &self.stage {
-            catalog.check_key(TypeId::of::<T>(), id.key, &self.location())?;
+            catalog.check_key(TypeId::of::<T>(), id.key, || self.location())?;
         }
         Ok(())
     }
@@ -305,6 +306,34 @@ impl ContentField for Side {
         } else {
             Self::Right
         })
+    }
+}
+
+impl ContentField for Layer {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let name: String = input.parse()?;
+        Ok(Self::new(&name))
+    }
+}
+
+impl ContentField for Mark {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let name: String = input.parse()?;
+        Ok(Self::from_name(&name))
+    }
+}
+
+impl ContentField for Part {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let name: String = input.parse()?;
+        Ok(Self::from_name(&name))
+    }
+}
+
+impl<const N: usize> ContentField for Text<N> {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let value: String = input.parse()?;
+        Ok(Self::from(value.as_str()))
     }
 }
 

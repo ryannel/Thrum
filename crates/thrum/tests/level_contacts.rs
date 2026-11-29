@@ -206,6 +206,65 @@ fn a_parented_teleport_sweeps_the_composed_path_after_the_cut() -> Result {
 }
 
 #[test]
+fn rays_enter_the_solid_union_at_tile_and_map_joins() -> Result {
+    let mut game = Game::new("Tiled wall ray")
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("stone").solid('#', WALL));
+            scene.on_enter(|room: Content<'_, Room>, mut level: LevelMut2d<'_>| {
+                let column = &room.get(test_id("column")).map;
+                level.load(column);
+                level.add_tiles(column, vec2(1, 0));
+            });
+        })
+        .test_setup()
+        .with_content(
+            "column",
+            Room {
+                map: Tilemap::from_rows(["#", "#"]),
+            },
+        )
+        .start()?;
+    let actor = game.spawn((Transform2d::at(2.5, 1), Collider2d::circle(0.25).on(ACTORS)))?;
+    let from = vec2(-2, 1);
+    let to = vec2(3, 1);
+    let level = game.level2d();
+    for (from, to, point, normal) in [
+        (from, to, vec2(0, 1), vec2(-1, 0)),
+        (vec2(4, 1), vec2(-1, 1), vec2(2, 1), vec2(1, 0)),
+        (vec2(1, -2), vec2(1, 3), vec2(1, 0), vec2(0, -1)),
+        (vec2(1, 4), vec2(1, -1), vec2(1, 2), vec2(0, 1)),
+    ] {
+        let hit = level
+            .ray(from, to)
+            .on(WALL)
+            .first_hit()
+            .unwrap_or_else(|| panic!("ray from {from:?} to {to:?} missed the wall"));
+        assert_eq!((hit.entity, hit.layer, hit.normal), (None, WALL, normal));
+        assert!((hit.fraction - num(0.4)).abs() <= 0.000_01);
+        assert!((hit.point - point).length() <= 0.000_01);
+        assert!((hit.approach_speed - num(300.0)).abs() <= 0.001);
+        assert!((hit.mover_position + hit.remaining_motion - to).length() <= 0.000_01);
+    }
+    for y in [0, 2] {
+        assert!(
+            level
+                .ray(vec2(-2, y), vec2(3, y))
+                .on(WALL)
+                .first_hit()
+                .is_none(),
+            "a ray gliding along an outer face does not enter the solid"
+        );
+    }
+    game.run(move |space: Space2d<'_>| {
+        let hit = space.ray(from, to).on((WALL, ACTORS)).first_hit().unwrap();
+        assert_eq!((hit.entity, hit.layer), (None, WALL));
+        assert!((hit.fraction - num(0.4)).abs() <= 0.000_01);
+        let hit = space.ray(to, from).on((WALL, ACTORS)).first_hit().unwrap();
+        assert_eq!((hit.entity, hit.layer), (Some(actor), ACTORS));
+    })
+}
+
+#[test]
 fn a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall() -> Result {
     let game = Game::new("Tiled wall")
         .scene(|scene: &mut Scene| {

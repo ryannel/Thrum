@@ -886,23 +886,20 @@ impl BodyPath {
     }
 
     pub(crate) fn opening_step(&self) -> (Vec2, Num) {
-        self.path
-            .bends
-            .first()
-            .map_or((self.path.end - self.path.start, Num::ONE), |point| {
-                (point.position - self.path.start, point.time)
-            })
+        self.leg_at(Num::ZERO)
     }
 
-    pub(crate) fn step_at(&self, fraction: Num) -> Vec2 {
+    pub(crate) fn leg_at(&self, fraction: Num) -> (Vec2, Num) {
         let mut previous = self.path.start;
+        let mut start = Num::ZERO;
         for point in &self.path.bends {
             if fraction <= point.time {
-                return point.position - previous;
+                return (point.position - previous, point.time - start);
             }
             previous = point.position;
+            start = point.time;
         }
-        self.path.end - previous
+        (self.path.end - previous, Num::ONE - start)
     }
 
     pub(crate) fn straight(from: Vec2, to: Vec2, geometry: Geometry) -> Self {

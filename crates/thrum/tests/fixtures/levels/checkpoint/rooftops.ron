@@ -1,0 +1,7 @@
+Checkpoint(
+    destination: "start",
+    layer: "walls",
+    socket: "wing",
+    label: "Rooftop 🐦 lookout",
+    map: ["@#"],
+)

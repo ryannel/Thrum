@@ -15,6 +15,14 @@ struct SpawnRecord {
     enemy: Prefab,
 }
 
+#[derive(Content)]
+struct Enemy {
+    speed: Num,
+}
+
+#[derive(Component)]
+struct Species(Option<[Id<Enemy>; 1]>);
+
 fn use_only_later(tick: Tick, levels: Content<DeclaredRecord>) {
     if tick.seconds() > seconds(100) {
         assert!(levels.get(FOUNDRY).speed > 0);
@@ -37,7 +45,7 @@ fn diagnostic(result: Result<thrum::TestGame>, code: &str, parts: &[&str]) {
     }
 }
 
-fn main() {
+fn check_linked_names() {
     let untaken_id = || {
         Game::new("Untaken ID")
             .prefab(BAT, ())
@@ -72,4 +80,53 @@ fn main() {
             "Correct",
         ],
     );
+}
+
+fn check_prefab_defaults() -> Result {
+    let start = |definition| {
+        Game::new("Prefab content ID")
+            .prefab(BAT, definition)
+            .scene(|scene: &mut Scene| {
+                scene.on_enter(|mut entities: Entities| {
+                    entities.spawn(BAT.at_point(Vec2::ZERO));
+                });
+                scene.rules(|species: Single<&Species>, enemies: Content<Enemy>| {
+                    assert_eq!(enemies.get(species.0.unwrap()[0]).speed, 3);
+                });
+            })
+            .test_setup()
+            .with_content("bat", Enemy { speed: num(3.0) })
+            .with_content("fondry", DeclaredRecord { speed: num(9.0) })
+            .start()
+    };
+    let species = |name| Species(Some([test_id(name)]));
+    let wing = Part::new("wing");
+    diagnostic(
+        start(PrefabDef::new((species("bt"),))),
+        "T0602",
+        &[
+            "prefab \"bat\"",
+            "Species",
+            "unknown record \"bt\"",
+            "nearest name is \"bat\"",
+        ],
+    );
+    diagnostic(
+        start(PrefabDef::new(()).part(wing, (species("bt"),))),
+        "T0602",
+        &[
+            "prefab \"bat\" part wing",
+            "Species",
+            "unknown record \"bt\"",
+            "nearest name is \"bat\"",
+        ],
+    );
+    start(PrefabDef::new((species("bat"),)))?.step()?;
+    start(PrefabDef::new(()).part(wing, (species("bat"),)))?.step()?;
+    Ok(())
+}
+
+fn main() -> Result {
+    check_linked_names();
+    check_prefab_defaults()
 }

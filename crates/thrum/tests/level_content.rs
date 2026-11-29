@@ -114,7 +114,7 @@ fn validates_types_glyphs_records_and_cross_record_references() -> Result {
 }
 
 #[test]
-fn startup_refuses_unresolved_prefabs_and_ids_even_in_untaken_branches() {
+fn startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults() {
     let output = crate::prefabs::rustc(include_str!("fixtures/level_content_startup.rs.in"), true);
     assert!(
         output.status.success(),
@@ -178,6 +178,93 @@ fn an_unknown_field_names_its_nearest_declared_field() {
             "Correct",
         ],
     );
+}
+
+#[derive(Content)]
+struct Facing {
+    facing: Side,
+}
+
+#[derive(Content)]
+enum Route {
+    Return,
+    Continue,
+}
+
+#[derive(Content)]
+struct Routes {
+    next: Vec<Route>,
+}
+
+#[test]
+fn an_unknown_variant_names_its_nearest_declared_variant() {
+    diagnostic(
+        description()
+            .content::<Facing>(folder("variant-typo"))
+            .test(),
+        "T0601",
+        &[
+            "hall.ron",
+            "field facing",
+            "unknown variant \"Rihgt\"",
+            "nearest name is \"Right\"",
+            "Correct",
+        ],
+    );
+    diagnostic(
+        description()
+            .content::<Routes>(folder("nested-variant-typo"))
+            .test(),
+        "T0601",
+        &[
+            "hall.ron",
+            "field next[1]",
+            "unknown variant \"Retun\"",
+            "nearest name is \"Return\"",
+            "Correct",
+        ],
+    );
+}
+
+#[derive(Content)]
+struct Checkpoint {
+    destination: Mark,
+    layer: Layer,
+    socket: Part,
+    label: Text<10>,
+    map: Tilemap,
+}
+
+#[test]
+fn authored_names_and_bounded_text_load_and_reach_level_queries() -> Result {
+    let game = Game::new("Authored checkpoint")
+        .content::<Checkpoint>(folder("checkpoint"))
+        .scene(|scene: &mut Scene| {
+            scene.tiles(
+                Tileset::new("stone")
+                    .marks('@', Mark::new("start"))
+                    .solid('#', Layer::new("walls")),
+            );
+            scene.on_enter(
+                |checkpoints: Content<'_, Checkpoint>, mut level: LevelMut2d<'_>| {
+                    level.load(&checkpoints.get(test_id("rooftops")).map);
+                },
+            );
+        })
+        .test()?;
+    let checkpoint = game.content(test_id::<Checkpoint>("rooftops"))?;
+    let level = game.level2d();
+    assert_eq!(level.mark(checkpoint.destination), vec2(0.5, 0.5));
+    let hit = level
+        .ray(vec2(0, 0.5), vec2(2, 0.5))
+        .on(checkpoint.layer)
+        .first_hit()
+        .unwrap();
+    assert_eq!(hit.layer, Layer::new("walls"));
+    assert_eq!(hit.point, vec2(1, 0.5));
+    assert_eq!(checkpoint.socket, Part::new("wing"));
+    assert_eq!(checkpoint.label.as_str(), "Rooftop ");
+    Ok(())
 }
 
 #[derive(Resource)]

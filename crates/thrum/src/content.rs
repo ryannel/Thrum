@@ -366,15 +366,17 @@ impl Catalog {
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
+        prefabs: &crate::prefab::Catalog,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
-        fields::scope(|| Self::compile_inner(sources, fixtures, initial_values, glyphs))
+        fields::scope(|| Self::compile_inner(sources, fixtures, initial_values, prefabs, glyphs))
     }
 
     fn compile_inner<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
+        prefabs: &crate::prefab::Catalog,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
         let mut result = Self::default();
@@ -400,8 +402,9 @@ impl Catalog {
             )?;
         }
         for value in initial_values {
-            result.check_value(value)?;
+            result.check_value(value, || value.name().to_owned())?;
         }
+        prefabs.check_content(&result)?;
         for (_, table) in &result.types {
             table.validate_game(&result)?;
         }
@@ -431,7 +434,7 @@ impl Catalog {
         ))
     }
 
-    fn check_key(&self, kind: TypeId, key: u128, source: &str) -> Result {
+    fn check_key(&self, kind: TypeId, key: u128, source: impl FnOnce() -> String) -> Result {
         if self
             .types
             .iter()
@@ -441,21 +444,25 @@ impl Catalog {
         }
         let names = test_names();
         if let Some(name) = names.get(&(kind, key)) {
-            return self.check_id(kind, name, source);
+            return self.check_id(kind, name, &source());
         }
         Err(Error::refused(
             "T0602",
-            source,
+            source(),
             format!("record ID {key:032x} does not name an existing record"),
             "Use the name of an existing RON record or add that record.",
         ))
     }
 
-    fn check_value(&self, value: &dyn crate::runtime::Value) -> Result {
+    pub(crate) fn check_value(
+        &self,
+        value: &dyn crate::runtime::Value,
+        source: impl Fn() -> String,
+    ) -> Result {
         let mut result = Ok(());
         value.visit_content_ids(&mut |kind, key| {
             if result.is_ok() {
-                result = self.check_key(kind, key, value.name());
+                result = self.check_key(kind, key, &source);
             }
         });
         result

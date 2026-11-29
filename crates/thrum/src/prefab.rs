@@ -16,9 +16,11 @@ use thrum_core::{
 use crate::{
     Angle, Component, Data, Entity, Error, Num, Result, Spawn, Transform2d, Transform3d, Vec2,
     Vec3,
+    content::Catalog as ContentCatalog,
     data::{DataReader, DataWriter, InvalidData, Stored, WritableComponent, schema_id},
     entity::SpawnValue,
     rule::access::{Column, Signature},
+    runtime::Value,
 };
 
 /// A typed prefab name declared by the game.
@@ -345,6 +347,7 @@ pub(crate) trait Field: Send + Sync {
     fn column(&self) -> Column;
     fn any(&mut self) -> &mut dyn Any;
     fn read(&self) -> &dyn Any;
+    fn value(&self) -> &dyn Value;
     fn copy_field(&self) -> Box<dyn Field>;
     fn is_finite(&self) -> bool;
     fn fill(&self, writer: &mut EntityWriter<'_>) -> std::result::Result<(), RegisteredWorldError>;
@@ -358,6 +361,9 @@ impl<T: Component> Field for Stored<T> {
         &mut self.0
     }
     fn read(&self) -> &dyn Any {
+        &self.0
+    }
+    fn value(&self) -> &dyn Value {
         &self.0
     }
     fn is_finite(&self) -> bool {
@@ -1201,6 +1207,22 @@ impl Prepared {
         Ok(())
     }
 
+    fn check_content(&self, content: &ContentCatalog, owner: &str) -> Result {
+        for field in &self.fields {
+            content.check_value(field.value(), || {
+                format!("{owner} component {}", field.column().name)
+            })?;
+        }
+        for (index, child) in self.children.iter().enumerate() {
+            let owner = child.part.map_or_else(
+                || format!("{owner} child {index}"),
+                |part| format!("{owner} part {part:?}"),
+            );
+            child.value.check_content(content, &owner)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_access(&self, name: &str, signature: &Signature) -> Result {
         self.check_access_in(name, signature, false, self.name)
     }
@@ -1378,6 +1400,13 @@ impl Catalog {
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = &Prepared> {
         self.0.iter().map(Arc::as_ref)
+    }
+
+    pub(crate) fn check_content(&self, content: &ContentCatalog) -> Result {
+        for prefab in self.entries() {
+            prefab.check_content(content, &format!("prefab {:?}", prefab.name))?;
+        }
+        Ok(())
     }
 
     pub(crate) fn spawn(&self, spec: &SpawnSpec) -> Result<Arc<Prepared>> {

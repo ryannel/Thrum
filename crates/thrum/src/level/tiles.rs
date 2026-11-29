@@ -44,8 +44,15 @@ impl Mark {
     /// ```
     pub const fn new(name: &'static str) -> Self {
         Self {
-            id: schema_id(name, &[]),
             label: Some(name),
+            ..Self::from_name(name)
+        }
+    }
+
+    pub(crate) const fn from_name(name: &str) -> Self {
+        Self {
+            id: schema_id(name, &[]),
+            label: None,
         }
     }
 }
