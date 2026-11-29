@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "The cost of both routes is accounted for on all three V1 rows at the 67% workload",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The shipped V1 frame as launched on each recipe, measured at the WP17 failure's pixel workload. Use the failed sitting's per-pass and interval accounts and WP13.8's paired device measurements as the standard for traceability.",
       "items": [
         {
@@ -14,7 +14,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/mac-metal.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         },
         {
@@ -24,7 +24,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/chrome-webgpu.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         },
         {
@@ -34,7 +34,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/ranking.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md"
         }
       ],
@@ -44,29 +44,7 @@
         "SHOWCASE:WP7"
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Mac verifier accepts an unlike drawn workload",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Mac atmosphere cadence skips are counted as absent",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome atmosphere cadence skips are counted as absent",
-          "item": "WP1.2",
-          "repeat": false
-        },
-        {
-          "name": "Ranked cost ranges omit the exit drift retakes",
-          "item": "WP1.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
