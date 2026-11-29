@@ -1990,7 +1990,7 @@
     {
       "id": "WP26",
       "name": "The restored WP16 underwater light is verified on Metal and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Use the accepted WP16.6 and WP16.7 submissions as the visual reference for moving receiver light, shafts and near-surface glow. Judge the four Metal studies against their registered comparisons. The rejected volume recordings document the limits of that attempt.",
       "items": [
@@ -2002,8 +2002,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.6",
@@ -2013,8 +2013,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/receiver-resolution/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.8",
@@ -2023,8 +2023,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.9",
@@ -2034,8 +2034,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/resumed-baseline.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.2",
@@ -2045,8 +2045,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-visuals.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.7",
@@ -2056,8 +2056,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-visuals.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.3",
@@ -2068,8 +2068,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-machine.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         },
         {
           "id": "WP26.4",
@@ -2080,8 +2080,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/restored/chrome-visuals.md",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md",
           "ask": "Do the shaft readback, centre sample and expected dry/wet counts use the active extent at divisors 2 and 4? Does the dry beach still require every active pixel dry with zero radiance, the wet control fully wet, and the split view both dry and lit wet lanes?"
         },
         {
@@ -2093,8 +2093,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP26/restored/cost.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md"
         }
       ],
       "failed_reviews": 0,

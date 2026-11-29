@@ -3730,7 +3730,41 @@
     },
     "WP26": {
       "definitions": "4efabd5e6eb41c0de40ca91d1ab6167d3a7de201335cec213c1c0ff72d6ea909",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "9366694d39cded9eb60db7229177d09917200cb3",
+          "review": ".orchestrate/evidence/WATERS/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.6": "pass",
+            "WP26.8": "pass",
+            "WP26.9": "pass",
+            "WP26.2": "pass",
+            "WP26.7": "pass",
+            "WP26.3": "pass",
+            "WP26.4": "pass",
+            "WP26.5": "pass"
+          },
+          "summary": "WP26 passes all nine items. The restored renderer preserves WP16\u2019s moving receiver light, shafts and near-surface glow on Metal and Chrome, and the four Metal studies distinguish where the light is lost from what the evidence still leaves open. The cost record accounts for all 96 frames over the refresh interval under shared load.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 177140,
+            "cached": 7356160,
+            "output": 19035,
+            "turns": 1
+          },
+          "at": "2026-11-29T06:59:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; th",
@@ -3761,6 +3795,13 @@
           "output": 252880,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9366694d39cded9eb60db7229177d09917200cb3",
+        "review": ".orchestrate/evidence/WATERS/WP26-review.md",
+        "checked": "7bdf168e88e3f9ec3a318c67577e93da3d2e06d4",
+        "at": "2026-11-29T06:59:32Z"
       }
     },
     "WP27": {
