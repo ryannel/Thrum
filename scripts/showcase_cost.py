@@ -23,6 +23,7 @@ REMOVED_OUTLINES = frozenset(f'synthetic Sun cascade 2 outline {sample}' for sam
 KEPT_OUTLINES = frozenset(f'synthetic Sun cascade {cascade} outline {sample}'
                           for cascade in (0, 1) for sample in (1, 2, 3))
 SECOND_FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/second.json'
+HORIZON_DECISION_FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/horizon-decision.json'
 # WP3's trial keeps an unchanged Sun horizon height layer in the target. Its
 # pass then reports a skip, and the air shadow heights pass reads the kept layer.
 HORIZON = 'synthetic Sun horizon heights'
@@ -620,6 +621,9 @@ def check(stage, target):
         from showcase_cost_repair import check_repair
         check_repair(target)
         return
+    if stage == 'horizon-decision':
+        check_horizon_decision(target)
+        return
     if stage == 'first':
         data = read(FIRST_FIXTURE)
         verify_first(data)
@@ -664,6 +668,54 @@ def check(stage, target):
     rows = 4 if target == 'mac-metal' else 2
     print(f'PASS: {target} {rows} capture-off baseline rows, paired repeat controls, '
           'source execution states and seven rejection controls')
+
+
+def check_horizon_decision(target):
+    decision = read(HORIZON_DECISION_FIXTURE)
+    require(decision['disposition'] == 'redraw', 'The shipping disposition must restore redraw')
+    build = decision['build']
+    require(not build['dirty'] and build['built_by_this_run'] and re.fullmatch(r'[0-9a-f]{40}', build['commit'])
+            and all(re.fullmatch(r'[0-9a-f]{64}', build[key]) for key in ('v1_game_sha256', 'wasm_sha256')),
+            'Missing shipping build identity')
+    require(set(decision['rows']) == {f'{recipe}/{scene}' for recipe, scene in ROWS},
+            'Missing or extra shipping route')
+    configs = showcase.exit_rows()
+    for recipe, scene in ROWS:
+        if (target == 'chrome-webgpu') != (recipe == 'chrome'):
+            continue
+        name = f'{recipe}/{scene}'
+        row = decision['rows'][name]
+        require(row['credited_saving_ms'] == 0, f'{name}: dropped trial received recovery credit')
+        arm = 'detailed' if recipe == 'mac-portable' else 'fixed'
+        key = 'wasm_sha256' if recipe == 'chrome' else 'v1_game_sha256'
+        require(row['artifact_sha256'] == build[key], f'{name}: route used another artifact')
+        check_arm(row, recipe, scene, arm, build, configs[recipe]['expect'])
+        # One state pair per completed batch, grouped by the horizon producer and its air reader.
+        batches = row['timed_execution_states']
+        require(batches == [{'horizon': 'drawn', 'air': 'drawn', 'count': row['batch_count']}]
+                and row['batch_count'] == row['meta']['detailed_records'],
+                f'{name}: the horizon or its air reader skipped or lacked execution evidence')
+        require(all(all(sample['source_passes_ns'].get(pass_name) is not None
+                        for pass_name in (HORIZON, AIR_HEIGHTS)) for sample in row['samples']),
+                f'{name}: sample contradicts the redraw record')
+        print(f'{name}: {row["batch_count"]} timed redraws, zero skips, 0 ms credited')
+    if target == 'mac-metal':
+        witnesses = decision['mac_sun_maps']
+        require(set(witnesses) == {'AppleTile', 'Portable'}, 'Missing Mac Sun map witness recipe')
+        for recipe, slots in witnesses.items():
+            require([slot['index'] for slot in slots] == [0, 1]
+                    and slots[0]['submission'] < slots[1]['submission'],
+                    f'{recipe}: missing distinct in-flight submissions')
+            for slot in slots:
+                width, height, layers = slot['extent']
+                require(slot['format'] == 'Depth32Float' and [width, height, layers] == [2048, 2048, 20],
+                        f'{recipe}: incompatible Sun map receipt')
+                textures, other_bytes = slot['shadow_off']
+                expected = [textures + 1, other_bytes + width * height * layers * 4]
+                require(slot['storage_report'] == slot['frame_extent'] == expected,
+                        f'{recipe}: submitted Sun map must count once in each report')
+            print(f'{recipe}: two in-flight readable Sun maps, each counted once in both reports')
+    print(f'PASS: {target} restored horizon redraw on both routes')
 
 
 def route_summary(receipt, samples):

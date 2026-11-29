@@ -423,6 +423,15 @@
           "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"
         ]
       },
+      "horizon_redraw": {
+        "implementation": "The scene graph redraws the Sun horizon height layer on every eligible submission. The frame slot's graph allocation backs the producer, air heights and forward readers. The WP6 mapped Sun filter remains in the ordinary, compacted and cooked opaque paths.",
+        "correctness": "The submitted witness returns a distinct readable Depth32Float array for each of two in-flight slots. The corresponding storage report and FrameExtent each count the actual array once on Apple tile and Mac Portable.",
+        "visuals": "Matched fixed views and elapsed-time T2 takes cover the valley and exit on Metal and Chrome WebGPU.",
+        "device": "Both routes redraw on M3 Max Metal with Apple tile and Portable and in hardware Chrome WebGPU. The dropped reuse trial contributes zero to the V1 recovery account.",
+        "evidence": [
+          "../../.orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md"
+        ]
+      },
       "aerial_ground_transport": {
         "implementation": "M9 continues the one aerial producer below the model ground using signed altitude, the density laws and the transmittance chart's near-surface optical-depth slope; diffuse and night sources use the ground point above. Sky charts and lent decoders are unchanged.",
         "correctness": "M9.1 and M9.2 pass on Metal: the declared 60-degree near-ground reads match the production product's own column within the unchanged allowance, the stopped-column controls fail, above-ground stored bytes are preserved, and continued values are finite with non-increasing stored transmittance. The 90-degree and 0.5-degree-Sun records are diagnostics only.",

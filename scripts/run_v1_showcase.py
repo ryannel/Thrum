@@ -2100,7 +2100,8 @@ def main():
     exit_command.add_argument('--target', choices=['mac-metal', 'chrome-webgpu'])
     frames_command = commands.add_parser('frames', help='record whole exit frames with capture off')
     frames_command.add_argument('--target', required=True, choices=['mac-metal', 'chrome-webgpu'])
-    frames_command.add_argument('--check-cost', choices=['baseline', 'first', 'second', 'repair', 'integrated'],
+    frames_command.add_argument('--check-cost', choices=[
+        'baseline', 'first', 'second', 'repair', 'horizon-decision', 'integrated'],
                                 help='verify the retained compact cost comparison offline')
     for name in ('mac', 'chrome', 'check', 'startup', 'moving', 'culling', 'reconstruction'):
         command = commands.add_parser(name)

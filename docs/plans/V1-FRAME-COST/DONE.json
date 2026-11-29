@@ -199,7 +199,7 @@
     {
       "id": "WP3",
       "name": "Horizon reuse earns its scoped saving or the shipped frame redraws the layer",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -207,8 +207,8 @@
           "statement": "For retention, both complete routes on both Mac recipes have both-order comparisons of pre-trial redraw and repaired reuse built on the same WP6 integration. The control bypasses caster-revision and reuse-key bookkeeping and draws every eligible submission. Counts identify the candidate's exit skips and zero-skip valley. The paired accounts include a matched replacement for the drifting Apple tile valley block and compare valley encode/submit, air and forward reader costs, GPU span, tails and misses against redraw repeat spread. For removal, the shipping revision restores pre-trial redraw on that integration and records zero saving on both routes. Record: Mac horizon decision and applicable route receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost horizon-decision",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#shipping-route-receipts-wp31-and-wp32",
           "verdict": "",
           "review": ""
         },
@@ -217,8 +217,8 @@
           "statement": "For retention, both hardware Chrome routes have governed pairs and separate two-order pairs fixed at 1158\u00d7749 and tier 2. Each pair compares pre-trial redraw and repaired reuse on the same WP6 integration. The control bypasses caster-revision and reuse-key bookkeeping and draws every eligible submission. Counts and equal-work comparisons show the candidate's skips, reader and CPU-stage costs, GPU span and tails. For removal, the shipping revision restores pre-trial redraw on that integration and records zero saving on both routes. Record: Chrome horizon decision and applicable route receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost horizon-decision",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#shipping-route-receipts-wp31-and-wp32",
           "verdict": "",
           "review": ""
         },
@@ -227,8 +227,8 @@
           "statement": "The shipping revision retains horizon reuse only after both matched comparisons establish integrated non-regression and the submitted readback and allocation proofs pass. Otherwise it restores redraw and the recovery account assigns zero.",
           "ask": "For retention, trace the horizon producer and its air and forward readers from both build identities on the WP6 integration. Does the redraw control bypass the trial's caster-revision tracking and reuse-key construction, lookup and commit? Do the exit skips and both routes' matched costs establish integrated non-regression, including encode/submit where both arms redraw the valley? For removal, does the shipping path restore pre-trial redraw and its applicable look while preserving the WP6 result?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#shipping-path-and-wp6-wp33",
           "verdict": "",
           "review": ""
         },
@@ -237,8 +237,8 @@
           "statement": "The approved feature appearance and motion survive the selected change on the affected Mac recipes, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#look-on-mac-metal-wp34",
           "verdict": "",
           "review": ""
         },
@@ -247,8 +247,8 @@
           "statement": "The approved feature appearance and motion survive the selected change on Chrome WebGPU, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#look-on-hardware-chrome-webgpu-wp35",
           "verdict": "",
           "review": ""
         },
@@ -258,8 +258,8 @@
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost horizon-decision",
           "ask": "Follow FrameHost::submitted_shadow_witness to the submitted slot's map. Does the device witness identify its actual readable texture, and does that slot's allocation total include its bytes and texture exactly once in both reports on each Mac recipe?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md#submitted-sun-map-and-slot-allocation-wp36",
           "verdict": "",
           "review": ""
         }
