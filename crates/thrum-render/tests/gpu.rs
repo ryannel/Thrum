@@ -1032,8 +1032,8 @@ fn place_box(instance: &mut InstanceRecord, center: [f32; 3], scale: [f32; 3]) {
 #[test]
 #[cfg(target_os = "macos")]
 fn sun_cascades_shadow_near_and_far_receivers_from_off_camera_casters() {
-    // Ten cascade bases, nine additional outline positions, and the height layer.
-    const SHADOW_PASSES: usize = 20;
+    // Ten cascade bases, six additional outline positions, and the height layer.
+    const SHADOW_PASSES: usize = 17;
     pollster::block_on(async {
         let Some(thrum_test_support::Opened { device, queue, .. }) = thrum_test_support::open(
             "sun_cascades_shadow_near_and_far_receivers_from_off_camera_casters",
