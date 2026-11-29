@@ -198,3 +198,9 @@
   routine age and byte limits applied after the latest possible window end. The overlap, four reader
   fixtures and rotated Rust archive reconciled again.
   [Third review fix evidence](../../../.orchestrate/evidence/GATE-TIME/WP18/round-3-fixes/record.md)
+- 2026-11-29 WP19 retained common Cargo products under the 8 GiB cap and reserved 10 GiB of cold build headroom
+  above the 30 GB free-space floor. The paired Mac checks passed identical inventories. Median workspace test
+  build fell from 286.50 s to 93.26 s and median command wall time from 1,145.35 s to 831.74 s. The ignored-path
+  caller build also improved, and the assertion, low-space and busy-lease proofs preserved the caller verdict.
+  The broad pair used four test threads after default-concurrency timeouts.
+  [Mac measurements and verdicts](../../../.orchestrate/evidence/GATE-TIME/WP19/record.md)
