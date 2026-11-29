@@ -104,3 +104,9 @@
 - 2026-11-29 Design review, Must Fix 2. The move rule and WP4.3 now cover a tick starting at the
   3/256-unit wall-slide clearance. A unit of inward motion yields a depth-zero contact at time zero
   with the full motion left and one stationary leg for the whole tick.
+- 2026-11-29 WP3 adds fixed collision over placed meshes, heightfields and solid boxes. Level recipes share
+  immutable pieces and queries keep the pair tests' ordering and contact words. Ground height uses a downward
+  ray spanning the query domain. The Mac oracle, boundary, source and gate tests pass. Removing a gate built
+  zero pieces and adding the replacement built one. Mac development and release and Chrome Wasm release
+  reproduced all 15,613 retained rows bit for bit, including 66 fixed-collision rows.
+  [Target proofs and source inspection](../../../.orchestrate/evidence/SIM-3D/WP3/README.md).

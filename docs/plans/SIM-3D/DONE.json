@@ -374,8 +374,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.1.log"
         },
         {
           "id": "WP3.2",
@@ -391,8 +391,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.2.log"
         },
         {
           "id": "WP3.3",
@@ -408,8 +408,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.3.log"
         },
         {
           "id": "WP3.4",
@@ -425,8 +425,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.4.log"
         },
         {
           "id": "WP3.5",
@@ -442,16 +442,16 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.5.log"
         },
         {
           "id": "WP3.6",
           "statement": "A change of level recipe reuses immutable pieces. A local query can skip both distant pieces and distant triangles within a mesh.",
           "ask": "Trace a gate edit and a short ray through a level containing a spread mesh. Does assembly use existing piece bounds and handles without copying or walking the unchanged meshes' triangles? Does query traversal skip disjoint subtrees in both WP2 trees, find heightfield cells from their grid positions, and call the pair test on each surviving primitive with the original cast? Identify where piece builds in the gate test are counted.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.6.md"
         },
         {
           "id": "WP3.7",
@@ -473,8 +473,8 @@
             ".config/architecture.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.7.log"
         },
         {
           "id": "WP3.8",
@@ -496,8 +496,8 @@
             ".config/architecture.toml"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.8.log"
         }
       ],
       "failed_reviews": 0,
