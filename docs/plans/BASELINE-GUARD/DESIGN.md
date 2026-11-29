@@ -23,8 +23,9 @@ That gate stalled the build ([the report](../../../.orchestrate/evidence/BASELIN
 
 In the lead's session that day the owner said "Go ahead" to a gate that only warns, an hourly verifier on main,
 `gpu: 2, chrome: 1`, this module planned again, and an unintended image change sitting on main for about two
-hours. So "caught before landing" now reads: a moved image is found on main after the merge, within about two
-hours, and traced to its commit; what is still refused before a merge is a change to the references themselves.
+hours. That 15 November estimate used the hourly schedule. The owner moved the interval to four hours on
+21 November. The check finds a moved image on main and traces it to its commit. The guard still refuses
+unauthorized changes to the references before merge.
 
 The lead's task for this plan, of 15 November 2026:
 
@@ -104,7 +105,7 @@ table in
 
 ### The run on main
 
-`ORCHESTRATE.md` declares the main-branch check `exact-images`, whose command is `verify --full`. The script
+`ORCHESTRATE.md` declares the main-branch check `exact-images`. Before WP4 its command is `verify --full`. The script
 runs it on main's tip in a checkout of its own, kept between runs so the builds stay warm, holding the `gpu` and
 `chrome` locks. The verifier:
 
@@ -128,10 +129,24 @@ After [APPLE-TILE WP14](../APPLE-TILE/DESIGN.md#fixed-comparisons-and-realtime-m
 continues to draw every registered reference at its original size. Step 3 above selects the fixed comparisons
 of both native matrices. The four Chrome captures still check all 481 records per set and their instantiated
 Wasm hashes. The same entry serves planned refreshes and GAME-SPLIT WP4.7. The `verify` coverage query still
-answers for exact images. Merges run the CPU reference guard. Keep the current four-hour exact-image schedule
-and its outer watchdog. Inside the verifier, progress across fixed arms cannot become a failure merely because
-their total passed a wall-clock budget. A crash, lost child, unreadable result or stuck operation still ends the run
-with its diagnostic. Exercise supervision with injected time and progress.
+answers for exact images. Merges run the CPU reference guard.
+
+Keep the four-hour schedule. The 45-minute watchdog bounds how long the scheduled command waits for
+the full verifier's result for the checked-out commit. One verifier runs independently of that
+wait, in its own clean checkout pinned to the requested revision. It owns the build, captures, scratch and
+device locks through cleanup. For scheduled runs, move lock acquisition from the waiting command to the
+verifier so a retry can join it while it holds capacity. The quiet batch counts this verifier as competing
+work through cleanup, even between attempts. Direct callers of `verify --full` keep their existing lock
+convention. The scheduler still owns retries, coverage and bisect.
+
+Before the watchdog expires, the waiting command returns 75 if the verifier is still advancing. The next
+attempt for that revision rejoins the same run, including a fixed arm already in progress. A later tip or
+bisect revision waits its turn and requires its own result. Keep the run identity and terminal record across
+attempts. After a named failure is delivered, the scheduler's confirmation attempt starts a fresh run.
+Across builds and captures, supervise the active operation for lack of progress. For fixed work, a newly
+completed sample or checkpoint is progress. Repeated status output cannot renew the wait for that step.
+A wedged or lost child, crash, unreadable result or comparison failure yields its named failure, including
+when it occurs between waits. Only a complete record for the requested revision can return 0.
 
 The other entry takes a clean main revision, builds the native release binary and cooker and runs the two
 matrices' realtime selections. It needs Metal and the full authored sequences because elapsed-time route
@@ -329,12 +344,12 @@ kept are the builder's, set from the measured size of a failed run.
   again and halves the commits after it, so when every one of them now fails it names the first commit after
   that pass. The name is a lead, and the lead reads the failure log before acting on it. When the cause is
   outside, the baseline's owner refreshes under rule 1, cause recorded.
-- An unintended image change on main for up to about two hours, which the owner accepted.
+- An unintended image change on main until the next four-hourly check completes.
 
 ## Cost
 
-One verifier run of about 16 minutes on main per interval, shared by every builder, at most one start every
-30 minutes: about 4 to 6 hours of one `gpu` slot and of the `chrome` slot on a busy day. A landing pays the
+The 15 November estimate of 4 to 6 hours of one `gpu` slot and of the `chrome` slot on a busy day used
+16-minute runs and a 30-minute interval. The four-hour schedule superseded that interval on 21 November. A landing pays the
 guard in `./dev check`, a tree read and two reads of the registry. The times are recorded, not budgeted.
 
 ## Risks
@@ -346,9 +361,8 @@ guard in `./dev check`, a tree read and two reads of the registry. The times are
    run.
 3. **Holding `chrome` for the whole run** makes Chrome items wait up to 16 minutes. If `flow` shows a queue,
    [later work](#later-work) narrows it.
-4. **A claim that arrives just after a run starts** waits for the next one, up to 30 minutes and its 16. A
-   retry on top can pass the 55 minutes the script waits, and the claim's check then fails as pending; the next
-   attempt finds the result.
+4. **Under the former 30-minute schedule,** a claim could exceed its 55-minute wait for a run and retry.
+   The scheduled main check now gates no work package.
 
 ## Later work
 
@@ -380,9 +394,9 @@ guard in `./dev check`, a tree read and two reads of the registry. The times are
 - In the registry, add to the existing baselines only their comparison files, pins and refreshes. Their other
   fields, and which baselines are registered, stay as they are. WP3 changes the five pins and refreshes and
   nothing else there.
-- Do not change what `verify` without `--full` answers or the item text other modules carry, and do not edit
-  `ORCHESTRATE.md` except to register WP4's quiet batch trigger and release procedure alongside its
-  implemented command. The existing `exact-images` settings line still selects every registered image.
+- Preserve the coverage answer from `verify` and the item text other modules carry. WP4 updates the
+  `exact-images` command and lock handoff in `ORCHESTRATE.md` and registers its quiet batch trigger and
+  release procedure. The scheduled exact check still selects every registered image.
 - Tests of the guard and any demonstration of a merge run against a scratch repository whose remote is a local
   bare repository, never the real remote.
 

@@ -1,13 +1,13 @@
 # BASELINE-GUARD plan
 
-A change that alters another module's exact reference images is found on main within about two hours and traced
-to the commit that made it. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
+The exact-image check runs on changed main every four hours and traces a confirmed regression to its commit.
+The two-hour detection estimate and the 30-minute interval proposed for claim checks predate the owner's
+21 November schedule change. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
 [log](LOG.md) · [the rules](../ARCHITECTURE.md#exact-baselines)
 
 ## Open for the human
 
 - Assumption: the key-narrowing work of the earlier WP2, nine commits on the branch `build/baseline-guard`, is set aside and not merged. No proof is asked before a merge now, so a proof that survives more rebases saves nothing. The branch is kept as the record.
-- Assumption: the run on main may start every 30 minutes, not every hour as the lead's task said. The script waits 55 minutes for a claim's check, a run takes 16, and a claim that arrives just after a start waits for the next one. At one hour about a third of claims would fail as pending. The lead's hourly `main-check --due` is still what starts a run when no claim asks.
 - Assumption: the run on main holds `chrome` as well as `gpu` (the task said `gpu`), because it drives Chrome and the settings give Chrome one run at a time. Chrome items can wait up to 16 minutes behind it.
 - Assumption: `simulator` is declared an exclusive resource, and the 15 `ios-sim` items moved to it from `gpu`. The owner approved `gpu: 2, chrome: 1`; with `gpu` shared, two simulator checks could otherwise run on the one simulator at once.
 - Assumption: when the run on main names a first failing commit and no fix has merged an hour later, the lead reverts that commit, as the approved report says, unless the failure log shows a cause outside the repository.

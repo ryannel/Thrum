@@ -281,3 +281,8 @@
   [Reference guard](../../../.orchestrate/evidence/BASELINE-GUARD/WP3/reference-guard.log)
 
 - 2026-11-29 WP4 planned after exact-images on `527712a99d67` recorded an incomplete Apple tile route and passed on the same commit. All registered images stay on the existing schedule. The lead's quiet batch takes the realtime arms after APPLE-TILE WP14.
+- 2026-11-29 Design review, Must Fix 1. WP4 keeps one full verifier on its pinned commit when the
+  scheduled wait returns 75. WP4.1 follows a 51-minute advancing matrix across the 45-minute watchdog
+  through the configured command, retry and verdict. A CPU planning probe using orchestrate 3.4.0's
+  process runner and verdict function returned 75 at checkpoint 32 and 0 at checkpoint 51 from one worker.
+  The plan marks the superseded schedule figures as historical.

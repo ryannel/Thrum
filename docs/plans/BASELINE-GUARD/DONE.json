@@ -206,11 +206,14 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "The normal full verifier dispatches the complete fixed selections of M1 and M2 and all four registered Chrome comparisons. A progressing fixed matrix can finish beyond its former total stage deadline under an injected clock. A byte or identity mismatch, wrong Wasm receipt, missing arm, crash or stalled child fails by name. The ordinary entry starts zero realtime arms. Guard: a CPU verifier test records dispatch and exercises progress, completion and refusal through the normal entry.",
-          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict",
+          "statement": "The full verifier runs the M1 and M2 fixed selections, all four Chrome comparisons and zero realtime arms. In a CPU fixture with an earlier pass, build time and a fixed matrix advancing once per simulated minute for 51 minutes, the configured exact-images command yields 75 before its 45-minute watchdog. The pending run grants no coverage and starts no bisect. A retry on the same revision collects one complete pass with every byte comparison, sample identity and Wasm receipt from that run. A different revision cannot reuse that run as its own. A missing arm, byte or identity mismatch, wrong Wasm receipt, crash or child that stops advancing yields a named failure.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
+          "ask": "Trace the timed command and lock declarations from ORCHESTRATE.md through the scheduled entry to the verifier. Does the fixture exercise that handoff and the scheduler's retry and verdict rules with a controlled clock and children? At the first return of 75, does the verifier still own its checkout and device capacity, and can the retry collect its result without restarting the matrix?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
