@@ -520,6 +520,7 @@ pub(crate) struct Candidate {
     pub(crate) values: Arc<Mutex<ValuePool>>,
     pub(crate) edit_pool: Arc<Mutex<crate::entity::EditPool>>,
     pub(crate) player_edits: Vec<crate::player::PlayerEdit>,
+    pub(crate) reserved_seats: [bool; crate::player::SEAT_COUNT],
 }
 
 impl Candidate {

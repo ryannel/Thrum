@@ -368,8 +368,11 @@ impl Roster {
         })
     }
 
-    pub(crate) fn bot_seat(&self) -> Option<usize> {
-        self.seats.iter().rposition(Option::is_none)
+    pub(crate) fn bot_seat(&self, reserved: [bool; SEAT_COUNT]) -> Option<usize> {
+        self.seats
+            .iter()
+            .zip(reserved)
+            .rposition(|(occupant, reserved)| occupant.is_none() && !reserved)
     }
 
     pub(crate) fn occupant(&self, seat: usize) -> Option<Occupant> {
@@ -868,7 +871,7 @@ impl PlayersMut<'_> {
     /// }
     /// ```
     pub fn add_bot(&mut self) -> Option<Player> {
-        let seat = self.0.roster.bot_seat()?;
+        let seat = self.0.roster.bot_seat(self.0.reserved_seats)?;
         let command = RosterChange::Join { seat, bot: true };
         command.preview(&mut self.0.roster);
         self.0.commands.push(PlayerEdit::Roster(command));
@@ -943,6 +946,7 @@ impl PlayersMut<'_> {
 /// ```
 pub struct RosterWrites {
     roster: Roster,
+    reserved_seats: [bool; SEAT_COUNT],
     live: Option<crate::runtime::LiveDirectory>,
     commands: Vec<PlayerEdit>,
 }
@@ -966,6 +970,7 @@ unsafe impl Param for PlayersMut<'_> {
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> crate::Result {
         state.roster.clone_from(&context.candidate.state.roster);
+        state.reserved_seats = context.candidate.reserved_seats;
         state.live = Some(std::sync::Arc::clone(context.entities));
         state.commands.clear();
         Ok(())

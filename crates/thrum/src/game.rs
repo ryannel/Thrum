@@ -12,7 +12,7 @@ use thrum_core::{
 use crate::{
     Component, Data, Entities, Entity, Error, Event, Filter, PhaseType, ResMut, Resource, Result,
     Scene, SceneType, Seconds, Spawn,
-    player::{Roster, RosterChange, TickInputs},
+    player::{Roster, RosterChange, SEAT_COUNT, TickInputs},
     prefab::{Authored, Catalog, Fields},
     rule::{
         Invocation, ReadContextParts, RuleFunction, RuleNames, RuleOrigin, access::Column,
@@ -503,7 +503,7 @@ impl TestGame {
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
         let mut roster = self.input_roster();
         let seat = if bot {
-            roster.bot_seat()
+            roster.bot_seat([false; SEAT_COUNT])
         } else {
             roster.person_seat()
         }
@@ -1000,6 +1000,13 @@ impl TestGame {
     }
 
     fn edit(&mut self, operation: Operation) -> Result {
+        // Between-tick rules can see only the committed roster, but they
+        // cannot take a seat already promised for the next tick.
+        for change in &self.inputs.roster {
+            if let RosterChange::Join { seat, .. } = *change {
+                self.candidate.reserved_seats[seat] = true;
+            }
+        }
         *self.authority.operation.get_mut().expect("operation") = operation;
         let result = self.runtime.edit_current_if_changed(
             &mut self.authority,
@@ -1007,6 +1014,7 @@ impl TestGame {
             |authority, candidate| authority.state != candidate.state,
         );
         *self.authority.operation.get_mut().expect("operation") = Operation::Tick;
+        self.candidate.reserved_seats.fill(false);
         let changed = result.map_err(operation_result)?;
         self.authority.events.collect(&mut self.candidate.events);
         if changed {

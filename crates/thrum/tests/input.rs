@@ -429,6 +429,70 @@ fn bots_use_high_seats_and_people_can_replace_them() -> Result {
     Ok(())
 }
 
+#[test]
+fn between_tick_bots_cannot_take_a_reserved_players_seat() -> Result {
+    let mut game = Game::new("reserved seats")
+        .resource(Buttons::default())
+        .scene(|scene: &mut Scene| {
+            scene.players().spawn(spawn).control(walk);
+            scene.rules(observe);
+        })
+        .test()?;
+    game.join()?;
+    game.join()?;
+    game.step()?;
+    game.events::<PlayerJoined>();
+
+    let person = game.join()?;
+    assert_eq!(person.index(), 3);
+    game.player(person).press(Steer::JUMP);
+    assert_eq!(
+        game.run(|mut players: PlayersMut<'_>| players.add_bot())?,
+        None
+    );
+    assert_eq!(game.players().count(), 3);
+    assert_eq!(game.events::<PlayerJoined>(), []);
+
+    game.step()?;
+    assert_eq!(game.players().status(person), PlayerStatus::Here);
+    assert_eq!(game.get::<Player>(game.character(person)?)?, person);
+    assert_eq!(
+        game.events::<PlayerJoined>(),
+        [PlayerJoined { player: person }]
+    );
+    assert_eq!(
+        game.resource::<Buttons>()?.0.map(|button| button.presses),
+        [0, 0, 0, 1]
+    );
+    let digest = game.digest();
+    game.rewind(1)?;
+    assert!(game.replay_next()?);
+    assert_eq!(game.digest(), digest);
+    assert_eq!(game.players().status(person), PlayerStatus::Here);
+    assert_eq!(game.resource::<Buttons>()?.0[3].presses, 1);
+    game.step()?;
+    assert_eq!(game.resource::<Buttons>()?.0[3].presses, 0);
+    Ok(())
+}
+
+#[test]
+fn between_tick_bots_use_the_highest_unreserved_free_seat() -> Result {
+    let mut game = Game::new("reserved bot seat")
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let queued = game.add_bot()?;
+    let immediate = game
+        .run(|mut players: PlayersMut<'_>| players.add_bot())?
+        .expect("another seat is free");
+    assert_eq!([queued.index(), immediate.index()], [3, 2]);
+    assert_eq!(game.players().status(queued), PlayerStatus::Gone);
+    assert_eq!(game.players().status(immediate), PlayerStatus::Bot);
+    game.step()?;
+    assert_eq!(game.players().status(queued), PlayerStatus::Bot);
+    assert_eq!(game.players().status(immediate), PlayerStatus::Bot);
+    Ok(())
+}
+
 fn drive_away(mut inputs: BotInputs<'_, Steer>) {
     if inputs.is_bot(Player::FIRST) {
         inputs.set(
