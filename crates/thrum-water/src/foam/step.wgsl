@@ -20,6 +20,7 @@ fn carry_coarse_handoff(local: vec2<i32>, relative: vec2<i32>) {
 @compute @workgroup_size(8, 8)
 fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
     let local = vec2<i32>(id.xy);
+    if !foam_inside(local) { return; }
     let level = id.z;
     let relative = local + foam_settings.origins[2u + level].xy - foam_settings.origins[level].xy;
     let radius = select(2, 3, level == 0u && foam_settings.time_wind.x > 0.024);
@@ -52,10 +53,11 @@ var<workgroup> held_sums: array<vec4<f32>, 256>;
 @compute @workgroup_size(256)
 fn measure_held(@builtin(local_invocation_index) lane: u32) {
     var sum = vec4(0.0);
-    let cells = u32(FOAM_SIDE * FOAM_SIDE);
+    let side = foam_settings.window.x;
+    let cells = side * side;
     for (var index = lane; index < cells; index += 256u) {
-        let at = vec2<i32>(i32(index % u32(FOAM_SIDE)), i32(index / u32(FOAM_SIDE)));
-        let edge = min(min(at.x, at.y), min(FOAM_SIDE - 1 - at.x, FOAM_SIDE - 1 - at.y));
+        let at = vec2<i32>(i32(index % side), i32(index / side));
+        let edge = min(min(at.x, at.y), min(i32(side) - 1 - at.x, i32(side) - 1 - at.y));
         if edge < HELD_INNER || edge >= HELD_OUTER { continue; }
         let parcel = parcels[foam_index(0u, 1u, at)];
         // Dry cells take no step, and surf has its own far estimator.

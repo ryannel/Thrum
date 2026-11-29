@@ -65,6 +65,33 @@ fn assert_age(after: &Patch, before: &Patch, ticks: u32) {
 }
 
 #[test]
+fn resizing_active_foam_recovers_both_endpoint_banks() {
+    let Some(mut fixture) = Fixture::new_foam(terrain(|_| -8.0), None, [9.0, -2.0]) else {
+        return;
+    };
+    fixture.draw(0);
+    let initial = fixture.foam().0;
+    assert_eq!(initial.active_side, initial.side);
+    let mut previous = initial;
+    for (side, tick) in [(128, 8), (256, 24)] {
+        seed(&fixture, [-4.0, 0.0], 2);
+        fixture.foam_level_size(side);
+        fixture.draw(tick);
+        let (resized, cells) = fixture.foam();
+        assert_eq!(resized.active_side, side);
+        assert_eq!(resized.side, previous.side);
+        assert_eq!(resized.report.resets, previous.report.resets + 1);
+        assert_eq!(resized.report.ticks, [tick; 2]);
+        assert!(cells.iter().flatten().all(|stock| *stock == 0.0));
+        seed(&fixture, [-4.0, 0.0], 2);
+        let before = patch(&fixture, 2);
+        fixture.draw(tick + 8);
+        assert_age(&patch(&fixture, 2), &before, 8);
+        previous = fixture.foam().0;
+    }
+}
+
+#[test]
 fn wind_transport_and_shift_keep_the_interior_patch() {
     let Some(mut fixture) = Fixture::new_foam(terrain(|_| -8.0), None, [9.0, -2.0]) else {
         return;

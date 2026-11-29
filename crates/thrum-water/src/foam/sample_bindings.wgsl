@@ -6,6 +6,7 @@ struct FoamHull {
 struct FoamSettings {
     origins: array<vec4<i32>, 4>,
     banks: vec4<u32>,
+    window: vec4<u32>,
     time_wind: vec4<f32>,
     camera: vec4<f32>,
     jacobian_variance: vec4<f32>,

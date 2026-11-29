@@ -1,5 +1,5 @@
 fn foam_inside(at: vec2<i32>) -> bool {
-    return all(at >= vec2(0)) && all(at < vec2(FOAM_SIDE));
+    return all(at >= vec2(0)) && all(at < vec2(i32(foam_settings.window.x)));
 }
 fn foam_index(bank: u32, level: u32, at: vec2<i32>) -> u32 {
     return (2u * bank + level) * u32(FOAM_SIDE * FOAM_SIDE) + u32(at.y * FOAM_SIDE + at.x);
@@ -20,7 +20,7 @@ fn foam_level(point: vec2<f32>, endpoint: u32, level: u32) -> vec4<f32> {
         f.y);
 }
 fn foam_edge(p: vec2<f32>, level: u32) -> f32 {
-    let edge = min(p, vec2(f32(FOAM_SIDE)) - p);
+    let edge = min(p, vec2(f32(foam_settings.window.x)) - p);
     // The coarse level hands over to the far estimator over 80 m, which
     // spans many rows even from high above the sea.
     return smoothstep(1.0, select(14.0, 40.0, level == 1u), min(edge.x, edge.y));

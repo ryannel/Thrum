@@ -9,6 +9,20 @@ use std::sync::{
 
 pub(crate) use gpu::Foam;
 
+pub(super) fn quality() -> thrum_render::contribution::QualitySettings {
+    use thrum_render::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
+
+    QualitySettings::new(vec![QualityKnob {
+        name: "water.foam_level_size".into(),
+        effect: "Active foam cells along each axis of both levels",
+        value: gpu::SIDE,
+        range: 128..=gpu::SIDE,
+        invalidation: QualityInvalidation::EffectHistory,
+        governor_steps: None,
+    }])
+    .expect("foam quality declaration")
+}
+
 /// Bounded whitewater birth rate per watt per square metre of chart loss.
 pub const CHART_LOSS_BIRTH_RATE: f32 = 0.0011;
 
@@ -96,8 +110,10 @@ pub struct Witness {
     /// The second four-lane word holds shift x/z, diffusion and shore birth rate.
     /// Use only when the endpoint ticks differ.
     pub parcels: wgpu::Buffer,
-    /// Number of cells along each side.
+    /// Allocated row stride and plane side, in cells.
     pub side: u32,
+    /// Active square within each plane, measured from its origin.
+    pub active_side: u32,
     /// Cell spacing in metres, finest first.
     pub spacing: [f32; 2],
     /// World-space origin of each plane in endpoint and level order.

@@ -184,6 +184,7 @@ pub struct Water {
     rain_quality: Option<QualitySettings>,
     light_quality: Option<QualitySettings>,
     optics_quality: Option<QualitySettings>,
+    foam_quality: Option<QualitySettings>,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
     previous: Option<(f64, u64, f64)>,
@@ -378,6 +379,7 @@ impl Water {
                 .caustics
                 .then(|| caustics::quality::settings(profile.shafts)),
             optics_quality: profile.optics.map(|_| optics::quality_settings()),
+            foam_quality: None,
             flow,
             flow_query_pending: None,
             previous: None,
@@ -459,6 +461,7 @@ impl Water {
                 self.profile.waves.choppiness,
             ),
         });
+        self.foam_quality.get_or_insert_with(foam::quality);
         Ok(input)
     }
     /// Attach a diagnostic receiver for submitted foam banks.
@@ -775,6 +778,7 @@ impl SceneContribution for Water {
             .iter()
             .chain(self.light_quality.iter())
             .chain(self.optics_quality.iter())
+            .chain(self.foam_quality.iter())
             .chain(self.flow.iter().map(|flow| &flow.quality))
             .chain(self.falls.iter().map(|falls| &falls.quality))
             .flat_map(|settings| settings.knobs().iter().cloned())
@@ -796,8 +800,11 @@ impl SceneContribution for Water {
         {
             return settings.set(name, value);
         }
-        if let Some(settings) = self.optics_quality.as_mut()
-            && settings.knobs().iter().any(|knob| knob.name == name)
+        if let Some(settings) = self
+            .optics_quality
+            .iter_mut()
+            .chain(self.foam_quality.iter_mut())
+            .find(|settings| settings.knobs().iter().any(|knob| knob.name == name))
         {
             return settings.set(name, value);
         }
@@ -827,15 +834,24 @@ impl SceneContribution for Water {
             .optics_quality
             .as_mut()
             .map_or(QualityInvalidation::None, QualitySettings::commit);
+        let foam = self
+            .foam_quality
+            .as_mut()
+            .map_or(QualityInvalidation::None, QualitySettings::commit);
         let falls = self
             .falls
             .as_mut()
             .map_or(QualityInvalidation::None, |falls| falls.quality.commit());
-        invalidation.max(light).max(optics).max(falls).max(
-            self.flow
-                .as_mut()
-                .map_or(QualityInvalidation::None, |flow| flow.quality.commit()),
-        )
+        invalidation
+            .max(light)
+            .max(optics)
+            .max(foam)
+            .max(falls)
+            .max(
+                self.flow
+                    .as_mut()
+                    .map_or(QualityInvalidation::None, |flow| flow.quality.commit()),
+            )
     }
     fn effect_graph(&self) -> EffectGraph {
         self.prepared
@@ -1007,6 +1023,11 @@ impl SceneContribution for Water {
                 &self.spectrum,
                 self.profile.waves.choppiness,
                 now,
+                self.foam_quality
+                    .as_ref()
+                    .expect("foam quality settings")
+                    .knobs()[0]
+                    .value,
             );
         }
         self.invalid |= p.record_pattern(&self.foam_pattern, frame.generation);

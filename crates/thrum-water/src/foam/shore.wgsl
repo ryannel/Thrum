@@ -15,6 +15,7 @@ fn surf_component(index: u32) -> Component { return column_component(index); }
 fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = id.z;
     let local = vec2<i32>(id.xy);
+    if !foam_inside(local) { return; }
     let spacing = FOAM_SPACING[level];
     let point = (vec2<f32>(foam_settings.origins[level].xy + local) + 0.5) * spacing;
     let answer = map_sample(point);

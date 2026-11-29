@@ -3,6 +3,7 @@
 fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = id.z;
     let local = vec2<i32>(id.xy);
+    if !foam_inside(local) { return; }
     let spacing = FOAM_SPACING[level];
     let old = foam_settings.origins[level].xy;
     let point = (vec2<f32>(old + local) + 0.5) * spacing;

@@ -16,7 +16,7 @@ use thrum_render::{
 #[cfg(test)]
 mod tests;
 
-const SIDE: u32 = 256;
+pub(super) const SIDE: u32 = 256;
 const CELLS: u64 = (SIDE * SIDE) as u64;
 const SPACING: [f32; 2] = [0.25, 2.0];
 const MAX_TICKS: u64 = 8;
@@ -53,6 +53,7 @@ impl From<&Hull> for HullRecord {
 struct Settings {
     origins: [[i32; 4]; 4],
     banks: [u32; 4],
+    window: [u32; 4],
     time_wind: [f32; 4],
     camera: [f32; 4],
     jacobian_variance: [f32; 4],
@@ -72,6 +73,7 @@ struct Endpoint {
 struct Frame {
     time: EffectTime,
     generation: u64,
+    side: u32,
     endpoints: [Endpoint; 2],
     report: Report,
 }
@@ -457,18 +459,28 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         spectrum: &thrum_sea_model::Spectrum,
         chop: f64,
         seconds: f64,
+        side: u32,
     ) -> bool {
         self.recorded = None;
         self.step = false;
         let time = frame.time;
         let mut settings = Settings::zeroed();
         let previous = self.committed;
+        // A fixed capture may read the existing endpoints but cannot change
+        // their dimensions or clear either bank.
+        let side = if time.capture {
+            previous.map_or(side, |old| old.side)
+        } else {
+            side
+        };
+        settings.window[0] = side;
         let reset = previous.is_none_or(|old| {
             old.time.epoch != time.epoch
                 || old.time.timeline != time.timeline
                 || old.time.tick_duration != time.tick_duration
                 || old.time.tick > time.tick
                 || old.generation != frame.generation
+                || old.side != side
         });
         let endpoints = if time.capture
             || (!reset && previous.is_some_and(|old| old.time.tick == time.tick))
@@ -478,7 +490,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             let old = previous.map(|old| old.endpoints[1]);
             let origins = SPACING.map(|spacing| {
                 [frame.camera[0], frame.camera[2]]
-                    .map(|v| (v / spacing).floor().clamp(-1e8, 1e8) as i32 - SIDE.cast_signed() / 2)
+                    .map(|v| (v / spacing).floor().clamp(-1e8, 1e8) as i32 - side.cast_signed() / 2)
             });
             let next = Endpoint {
                 tick: time.tick,
@@ -509,6 +521,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             self.recorded = Some(Frame {
                 time,
                 generation: frame.generation,
+                side,
                 endpoints,
                 report,
             });
@@ -576,15 +589,16 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
+        let groups = self.recorded.expect("foam step recorded").side.div_ceil(8);
         pass.set_bind_group(0, &self.group, &[]);
         if let Some(pipeline) = &self.prepare_shore_births {
             pass.set_pipeline(pipeline);
-            pass.dispatch_workgroups(SIDE / 8, SIDE / 8, 2);
+            pass.dispatch_workgroups(groups, groups, 2);
         }
         let [prepare, step, held] = &self.pipelines;
         for pipeline in [prepare, step] {
             pass.set_pipeline(pipeline);
-            pass.dispatch_workgroups(SIDE / 8, SIDE / 8, 2);
+            pass.dispatch_workgroups(groups, groups, 2);
         }
         pass.set_pipeline(held);
         pass.dispatch_workgroups(1, 1, 1);
@@ -606,6 +620,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             buffer: self.stocks.clone(),
             parcels: self.scratch.clone(),
             side: SIDE,
+            active_side: frame.side,
             spacing: SPACING,
             origins: frame.endpoints.map(|end| {
                 std::array::from_fn(|level| {

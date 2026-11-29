@@ -405,6 +405,12 @@ impl Fixture {
             .expect("submitted frame completes");
     }
 
+    pub(super) fn foam_level_size(&mut self, side: u32) {
+        self.host
+            .set_quality_knob("water.foam_level_size", side)
+            .expect("foam level size");
+    }
+
     pub(super) fn discard(&mut self, tick: u32) {
         drop(
             self.host
