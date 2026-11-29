@@ -3315,7 +3315,7 @@
       }
     },
     "WP20": {
-      "definitions": "5e5fb6204d01562d2892f706e4d001908056055bd8a91a4651c2eb21ac61d3be",
+      "definitions": "138808b15f905ef84666ee7ce3e872e6a16cb2b34a529a6699a568377c66e62f",
       "reviews": [
         {
           "verdict": "fail",
@@ -3407,8 +3407,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-29T15:34:51Z"
+        "task": "Unblock WATERS WP20. The builder wrote: WP20 needs a localized pitching strip and a traceable returning wash that pass o",
+        "at": "2026-11-29T18:02:30Z"
       }
     },
     "WP21": {
@@ -4175,11 +4175,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-29T15:34:51Z"
+    },
+    {
+      "task": "Unblock WATERS WP20. The builder wrote: WP20 needs a localized pitching strip and a traceable returning wash that pass on Metal and Chrome, followed by the named unloaded 120 Hz comparison. The builder's handoff, .orchestrate/evidence/WATERS/WP20-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters at b8e28e789768, which isn't merged; read it with `git show`.\n\nThe design's stop for three failed looks has been reached on the whole-beach surf. Before planning another candidate, research how shipped games of the reference tier (Horizon Forbidden West, The Last of Us Part II, 2XKO, and current published real-time breaking-wave techniques) draw a pitching lip and the returning wash within a frame budget, and pick the representation from that, not from what the branch already has. Plan one bounded candidate with an explicit visual stop: if its whole look fails again, WP20 parks rather than iterating. Keep the 8.33 ms bar and the 67% floor. A plan you keep ends with `KEEP WATERS WP20: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-29T18:02:30Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T15:34:51Z"
+    "at": "2026-11-29T18:02:30Z"
   },
   "design_history": [
     {

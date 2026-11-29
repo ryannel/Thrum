@@ -2103,7 +2103,7 @@
     {
       "id": "WP20",
       "name": "Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "Horizon Forbidden West\u2019s exposed beaches for the shape, height and travelling peel of a breaker seen from shore and above. The Last of Us Part II\u2019s beach for the connection between a collapse, the foam running up the sand and the remnants left by retreat. The ordinary full frame in player-speed motion decides each look on each target.",
       "items": [
@@ -2162,17 +2162,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP20 needs a localized pitching strip and a traceable returning wash that pass on Metal and Chrome, followed by the named unloaded 120 Hz comparison.",
-        "work": {
-          "commit": "b8e28e7897682bb1b227b18f510a61ecdc8f9dba",
-          "branch": "build/waters",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/WATERS/WP20-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",
