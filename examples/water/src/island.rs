@@ -44,6 +44,7 @@ impl Wind {
     pub fn named(name: &str) -> Option<Self> {
         match name {
             "calm" => Some(Self::Calm),
+            "breeze" => Some(Self::Breeze),
             "trade" => Some(Self::Trade),
             "strong" => Some(Self::Strong),
             "gale" => Some(Self::Gale),

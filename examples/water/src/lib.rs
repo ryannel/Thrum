@@ -177,7 +177,7 @@ pub(crate) fn build_open_sea(
         .default(90.0)
         .add()?;
     let height = controls
-        .slider("camera.height", "Camera height", 2.0..=40.0)
+        .slider("camera.height", "Camera height", 1.0..=40.0)
         .default(clouds.map_or(2.0, clouds::Selection::height))
         .add()?;
     let bearing = controls
