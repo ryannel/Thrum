@@ -267,6 +267,30 @@ Two ranges the brief leaves unnumbered are fixed here. **Time-lapse** runs from 
 Broadsides motion work judged at: an hour of weather in a minute. **"Continuous to the horizon"** means to the
 geometric horizon of the cloud tops, about 200 km for a 3 km top seen from the ground.
 
+### Cloudscape inspection
+
+**Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor?**
+Begin with the unmarked gameplay view. At normal speed, pan from a nearby cloud to the horizon in
+fair weather and watch the cloudy sunset with the camera held. Give a yes or no and name what the
+eye reads first. Apply the [whole-look review rule](../../../ORCHESTRATE.md#what-is-proved-and-how-hard)
+on each round. Use the following questions to locate a failure in that sky.
+
+The beach and island gameplay views in *Horizon Forbidden West: Burning Shores* set the bar for
+massing, depth and relief. Their coastal sunset and the low Sun over the riders in *Red Dead
+Redemption 2* show how much of a cloud's shape is still legible against a coloured sky. Judge in
+words in the running game. [Guerrilla's four gameplay views, slide 188](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=188)
+· [Rockstar's low-Sun landscape](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_d1a8f5a69155c3186c65d1da90491fcfd43663d9.1920x1080.jpg).
+
+| Look at | What must read in the player view |
+|---|---|
+| Near cumulus | Can you follow a cauliflower crown down through overlapping lobes to a shaded, ragged underside? The condensation base can be level. Repeated flat tops, upright box sides, skirts and seams across the body break the silhouette. |
+| Middle distance | Do distinct heaps rise to different heights, with sky showing through gaps and rounded shoulders overlapping in depth? A nearer dark base can cross a farther lit crown without the two reading as stacked slabs. A row of identical towers, caps or soft rectangles fails. |
+| Far horizon | Can you follow banks of different heights and widths through the haze? Detail and contrast diminish with distance while gaps and broad profiles remain visible. Look across the handovers for a straight edge, repeated square face or continuous stripe in the fair sky. Broken weather has banks and openings. Overcast has a continuous ceiling with relief. |
+| Noon | Do sunward billows have crisp, irregular lit edges, shadows between lobes and a darker base with light still in it? Thin wisps can soften into clear air. Uniform blur over both the crowns and their shadows loses the form. |
+| Low Sun | Facing the Sun, does thin cloud carry a narrow silver lining around a visibly darker core? Across the Sun, does warm light catch one flank while the other falls into shade? Looking away, do the lit faces turn toward the viewer? Procedural and placed clouds must agree on the light direction. |
+| Sunset to twilight | In the ordinary cloudy sunset view, can you point to cloud bodies against the horizon at player size? In fair weather warm crowns stand above cooler shaded bases with sky visible between clouds. In overcast the underside of the deck has visible structure in the grazing light. As the Sun sets, an exposed high crown holds colour after its base darkens, then remains legible in silhouette. A featureless sky gradient fails even when the overall hue is right. |
+| Motion | In a 1× pan and drift, do nearby clouds move against distant banks, with the texture attached to each billow and a single stable edge? In accelerated weather do tufts build into heaps, fray and clear? Look for a pop, a cutting plane, a rhythmic sweep, shimmer or a trailing copy of an edge. |
+
 ## Research and selection
 
 What each source was read for, and how far.
@@ -411,7 +435,7 @@ candidate keeps one density that the query, the view and the Sun's path read at 
 | More looks on turret caps | Eight rounds of looks across WP3 and WP17 left the same kinds of flaw. The form is a height a column with a level base, and its gradient is stretched to that height |
 | A layer carved from 3D noise by a soft 2D coverage (Nubis 2015 and 2017) | The lobes a viewer reads are the tiling noise's, so they repeat at its period and nothing larger governs them. Its authors left it for clouds seen closely |
 | Two heights a column from a cluster of spheres (Nubis Evolved's envelope) | Fits the weather map as it is. Part XX: its outline is right and its faces are curtains, because a column cannot hold an overhang |
-| Every heaped cell a [placed cell](#placed-volumes) on a slab from a set the engine generates | The placed path is built and passed WP6 and WP10. It needs cells that never overlap, since a map texel names one slab, about ten times the instances it admits, and a set repeats. Kept as [the fallback](#risks) |
+| Every heaped cell a [placed cell](#placed-volumes) on a slab from a set the engine generates | The placed path is built and passed WP6 and WP10. It needs cells that never overlap, since a map texel names one slab, about ten times the instances it admits, and a set repeats. |
 | **A cluster of puffs a cell as a signed distance, its interior gradient held near the camera in a 3D weather volume and eroded by noise** | **Selected.** It is Nubis³'s representation with Houdini's modelling rule in place of a simulation. The form is a pure function of the point, so the query, the view and the Sun's path read one field; cells overlap freely; every cloud is its own |
 
 ### Judged from first principles
@@ -526,8 +550,8 @@ with no GPU:
 - **Puffs.** A heaped cloud is several rising heaps of different heights on one base, each a pile of rounded
   masses, and its outline is theirs from every side. A cell's **cluster** is a set of spheres, its **puffs**,
   which the cell's hash places inside the cell's radius and depth: a few thermals, each a short stack of
-  shrinking spheres that leans as it climbs, taller toward the cell's centre, and on the upper surface of each
-  sphere a few smaller ones. It is the rule clouds are modelled by for film and games
+  shrinking spheres that leans as it climbs, with smaller spheres on its upper surface.
+  WP17 sets their [arrangement within a cell](#wp17-cloud-form). It is the rule clouds are modelled by for film and games
   ([research](#research-and-selection)). A cluster is a function of its cell's identity and the profile's
   constants alone and is fixed in the air frame for the cell's life, so every reader gets the same puffs.
   The fade length is one of those constants, because it bounds a puff's radius, so whatever keeps
@@ -874,7 +898,7 @@ optical depth less the deck's own and is never below zero. The model gives the m
 the same four values; a game's query is unchanged. Every reader draws the deck from the deck's own column at
 every distance and takes the greater of its density and the heaped one at each point, as the model does:
 near the camera the heaped density is made from [the weather volume](#the-weather-volume)'s heaped profile,
-and past it the [far column form](#far-horizon-trial) distributes the heaped part in height.
+and past it the [far column form](#distant-heaped-density) distributes the heaped part in height.
 
 **A placed shape is in neither.** The field's column, which a game reads, adds a
 [placed shape's](#placed-volumes) footprint to the weather's, and its base and top may be the shape's. The
@@ -1016,7 +1040,7 @@ in the air frame, so wind costs nothing.
   says there ([stepping across empty air](#the-weather-map)).
 - **The far column form.** WP24 spreads the heaped optical depth from the condensation level to the
   highest puff with the type's vertical profile. Its integral is right, but under an elevated puff it
-  fills clear air down to the base. WP17 compares that baseline with the [far horizon trial](#far-horizon-trial).
+  fills clear air down to the base. WP17 carries the puff chords into the [distant heaped density](#distant-heaped-density).
   Both reconstructions supply the same quantities to the band and its consumers.
 - **The band between them.** The density a reader makes from the volume's profile and the column form's
   density are two forms of one condensate, blended across a band inside the volume's edge with weights that
@@ -1125,20 +1149,56 @@ in the air frame, so wind costs nothing.
 The map still holds every column to the horizon. It is what a game's query is checked against, it steps a ray
 across the air its own texels call empty, and it draws the deck and the column form.
 
-### Far horizon trial
+### WP17 cloud form
 
-The fixed 40 m away view still showed repeated box faces after local light was removed and after
-the volume handover widened. Removing only the column-form extinction cleared the boxes and left
-rounded heaps inside the volume. That isolates the far contribution. The near shelf, repeated narrow
-towers and pale 10° cores still need their own inspections.
-[Matched native crop and isolation](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
+The 67% gameplay crops show a flat roof over a vertical flank in both arms of the far-profile
+comparison, at both eye heights. Removing far extinction in isolation identified one contributor to
+the bands. It did not establish the cause of the near shelf or the blur. Use these captures as the
+failed starting point. [Gameplay comparison](../../../.orchestrate/evidence/CLOUDS/WP17/approved/gameplay-horizon-native-crops.png)
+· [Isolation](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
 
-For the distant sky in *Forspoken*, Luminous marched weather maps and noise while using a voxel grid
-near the player. Guerrilla describes reconstructing distant cloudscapes from compressed 2D fields
-in *Horizon Forbidden West*. Both put broad form in the sampled weather field. Thrum can retain
-vertical information in its existing map fill because it already integrates the puff chords at each
-texel. The choice below is Thrum's. [Luminous, Volumetric Cloud](https://media.gdcvault.com/GDC%2B2022/Speaker%2BSlides/New_Graphics_Features_Matsuda_Keiji.pdf) ·
-[Guerrilla, Nubis³, pp. 9–12](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf).
+**Reshape the cluster in the weather field.** Give each procedural heaped cell an off-centre rising thermal and
+a few shorter thermals branching around it. Group the existing bounded puffs into overlapping
+crowns with open air between their shoulders. Vary the height and side of the branches by the
+cell seed. This puts the readable lobes and valleys in the silhouette at the scale of the heap,
+before fine erosion, lighting or temporal filtering. Use at most the existing puff count for those
+groups and retain the fixed geometry and rise of a generation. The [puff bounds](#one-weather-field-in-the-air-frame)
+still govern fit, base and interior depth. Both weather-volume levels sample those same clusters.
+Beyond them use the [height distribution](#distant-heaped-density) already tried on the old
+clusters. Its gap and integral properties matter here even though changing it alone failed the look.
+
+Start from the same near, middle and far subjects in each arm. On a copy of the view locate them by
+ray distance and the contributing volume level or map. Trace their deficits from the model's
+unlit silhouette to submitted opacity, lit radiance and warmed gameplay output. This tells whether
+a crown is absent in the source, lost to sampling, washed out by light or blurred in reconstruction.
+Preserve the existing full and coarse density paths and fix the stage that lost a resolved cue.
+Use the same G3s Sun path and sky irradiance to give the retained lobes relief.
+
+**Attempt limit.** Allow two new form candidates in total for WP17, including review fixes across
+both targets and all distances. The first uses the branched cluster. A second may correct one loss
+identified in the first comparison within that approach. Save the settings, full frames, crops,
+cost and fresh visual judgement for each. Stop at the first pass. If neither qualifies, or the
+diagnosis requires a different mechanism, stop WP17 open and hand the best checkpoint, failed
+view, cause and timing to the lead for replanning. A miss at any distance remains a whole-look
+failure. The earlier vertical-profile comparison is complete.
+
+**Gameplay cost.** Compare the existing renderer and the candidate in the fair, release Apple
+1920×1080 window at 67% render scale on both axes, TAAU warmed, on the 120 Hz Mac. Pair each arm's
+2 m and 40 m away views with capture-off measurements. Hold the published-key schedule, seed,
+camera, wind and quality knobs fixed in both arms. Match each capture to its timed arm by resolved
+recipe, output, render and layer extents, and cloud settings. Record load, whole-frame and affected
+pass times, work counts and allocated bytes. Inspect the candidate at native output size toward and
+across the Sun as well, so near crowns and backlit edges survive the same gameplay reconstruction.
+Adopt only on the [cloudscape inspection](#cloudscape-inspection), the shared-field probes below
+and capture-off cost consistent with the 8.33 ms frame interval. A cheaper arm that still misses
+the interval has not established headroom. The earlier 40 m arms measured about 182 and 179 ms
+median whole-frame GPU time after the first submission under their recorded load. Start cost work
+at the map fill, binning the existing chords once, skipping empty work and accumulating their
+height distribution in the same sweep. WP17.5 records first-frame cost on the retained renderer.
+[WP25's quiet wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
+decides presented cadence.
+
+### Distant heaped density
 
 **Carry a small vertical profile of heaped optical depth in each contributing map texel.** Divide
 the height between the condensation level and that texel's heaped top into eight intervals. During
@@ -1167,27 +1227,6 @@ across four 256² levels. Measure actual storage, map fill, trace and Sun-path c
 and Apple paths as applicable. The builder's loaded 1440p Metal record measured 52.2 ms for the map
 and 50.9 ms for the trace in the default arm. Another chord sweep per height interval has no budget
 in that record. [Puff first-frame costs](../../../.orchestrate/evidence/CLOUDS/WP17/puffs/first-frame.md).
-
-**One attempt.** Compare the baseline and this reconstruction with common keys in both arms. Use the
-existing fixed Metal and Chrome views and the shipped-preset range crops. Record a matched capture-off
-comparison on the release Apple recipe, in WP25's ordinary 1920×1080 window on the 120 Hz Mac.
-Use 67% render scale on both axes and hold fair preset, wind, camera, upscaler and quality knobs
-fixed. Record actual extent, load, whole-frame and affected pass times, work and bytes. For each
-arm also capture the fair noon away horizon from 2 m and 40 m through the warmed gameplay
-reconstruction. Match the timed arm's resolved Apple recipe, output, internal render and cloud-layer
-extents, TAAU and cloud settings. Save those values with the images and timing so the reviewer can
-pair them. At native output size inspect the gaps between distant banks, their heights and outlines.
-These images establish whether the cue survives gameplay sampling. The capture-off comparison
-screens the candidate for the 8.33 ms frame budget. WP25 owns the quiet presented-cadence verdict. WP17.5 is the separate 1440p first-frame record.
-
-Keep the trial only if the shared-field probes hold, distant banks have varied heights and outlines
-without repeated square faces or stacked bands in ordinary views, and the measured cost supports
-running at the target. The references diagnose shape. If the trial misses any of these, or cost at
-that scale cannot support adoption, retain the baseline far column with its optical depth, save the
-comparison and assign the remaining distant-form cue to the later WP26 spike. This is a valid WP17
-disposition on either target. Only that diagnosed far cue is deferred in subsequent inspections.
-Near and middle form, handover continuity, low-Sun relief, preset identity and motion keep their own
-criteria. Report the retained renderer to WP25 under its existing wind-series protocol.
 
 ### The Sun's path: one optical-depth product
 
@@ -1396,6 +1435,12 @@ depth, the beam's lobe), keeps one term for every consumer, and says in the evid
   with `tau` above and below the sample taken from the column already read. Bases darken and never go black. The
   two hemisphere irradiances are integrated once per update from the lent **sky radiance**, which never contains
   clouds, so cloud light does not feed itself.
+- **Cloudy sunset in the valley.** In the cloud-enabled game, the sunset presets use the visible sky
+  selection and the preset's normal weather and placed share. Keep the ordinary sunset camera.
+  Check the submitted selection, coverage, Sun elevation and exposure, then follow opacity and
+  scattered light into the composite if clouds disappear. The WP24 valley receipt reports cloud
+  shade off. It provides a clear control. The cloudy sunset must carry the shapes through the
+  same atmosphere and exposure used for the land. [Valley receipt](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-capture.json).
 - **Night.** With no Moon in scope, clouds are lit by the night sky alone and read as dark shapes that hide
   stars.
 - **Exposure.** The lent scale, once, as the cloud is written to the scene.
@@ -1824,7 +1869,7 @@ and costs nothing; changing the set rebuilds the effect and starts a new epoch.
 The owner's bar of 17 November 2026 ([the request](#the-request), and
 [the project settings](../../../ORCHESTRATE.md#what-is-proved-and-how-hard)) decides what an item may ask.
 
-- **The look decides.** Each cue is judged in the running game against its work package's inspection list, at the
+- **The look decides.** Each cue is judged in the running game against its work package's inspection list, with the [cloudscape inspection](#cloudscape-inspection) governing WP17 and subsequent cloudscape reviews, at the
   bar of the skies and mists of Red Dead Redemption 2 and Horizon Forbidden West. Cloud light, the ground band,
   the medium coefficients, the stops, the handover and the far air are all judged this way: by what a sky, a
   bank, a ridge line and a walk through the handover look like.
@@ -2602,7 +2647,7 @@ there, not here.
 | Ground band of the Sun's path | With the Sun's path | 3 levels × 256² columns × 8 to 12 heights, with one visibility bit a node | As the cloud band, about a quarter of its samples | |
 | Medium coefficients | Frame | One sample for each view-volume cell inside the handover (about 0.7 M of 0.9 to 1.4 M cells): the map, the shape noise, the Sun's path | Unmeasured; Frostbite's write and lighting of a like grid took 2.5 ms on a PlayStation 4. WP14 records it | |
 | Far condensate in the trace | Frame | The same rays, longer where mist lies between the handover and the land; a stop for each pixel of a texel, kept as the ray passes its depth; one lent aerial read for each part of a ray that holds condensate, one for a ray through a cloud and up to tens through thin mist in thick haze; and the texels traced out of turn where no carried stop passes | Unmeasured; WP15 records it beside WP9's, with the rays traced out of turn | |
-| Memory | | Weather 4 MiB, the WP24 weather volume about 72 and up to 9 more for its aprons (WP17 staging and far trial above are additional), noise 2, Sun's path 13, ground 2, layer history and trace 25, footprints about 1, library 27 MiB as R8 or 14 as BC4, growth track the same again; the library is held by every scene that declares Shapes, shadow-only included. With Ground: the surface field and datum about 2 MiB, the ground band about 4, the medium coefficients about 8 at 160×90×72, and four stops a texel in the layer and its history where there was one, about 52 | About 128 MiB plus the library, and about 66 more with Ground | 62 MiB plus history |
+| Memory | | Weather 4 MiB, the WP24 weather volume about 72 and up to 9 more for its aprons (WP17 staging and distant profile above are additional), noise 2, Sun's path 13, ground 2, layer history and trace 25, footprints about 1, library 27 MiB as R8 or 14 as BC4, growth track the same again; the library is held by every scene that declares Shapes, shadow-only included. With Ground: the surface field and datum about 2 MiB, the ground band about 4, the medium coefficients about 8 at 160×90×72, and four stops a texel in the layer and its history where there was one, about 52 | About 128 MiB plus the library, and about 66 more with Ground | 62 MiB plus history |
 
 **Records and tripwires, never gates** ([brief](../VISION.md), decision 3). `scripts/cloud_cost.py`, created in
 WP2, takes a paired record of one scene at one view, capture off: the scene with clouds and with them absent,
@@ -2644,7 +2689,7 @@ scene's record is three clouds-visible runs, one at each of 1×, 8× and 60×, a
 of the weather volume in one frame as a time above zero. A record with a speed missing or repeated, or
 with no largest fill, is turned away too (WP24.5).
 
-WP17.5 takes the first-frame record after WP17.7 selects the horizon, with the shared keys and their
+WP17.5 takes the first-frame record after WP17.7 accepts the gameplay renderer, with the shared keys and their
 staging allocation. Identify the measured renderer revision and base its tripwire investigations on
 those measurements. In both the saved fixture and the fresh result report `far_form` from the active
 renderer (`baseline` or `vertical-profile`). For the absent arm and the five existing sky arms,
@@ -2703,18 +2748,8 @@ on each run and can vary. Keep WP3.9 beside the new record as the pre-volume neg
    in line need a shaded base over a lit crown to read as two. The puff form answers the first two in the
    density. The third is the light's and the inspection list's: WP17.1 asks for it by name.
 
-   **Early signs, in order.** WP23's stills from the model, before any GPU work. They are taken again
-   from part XXIII's revision, and every later look is held to the same order: no GPU work on the form
-   until its stills from the model pass. Inside [the three bounds](#one-weather-field-in-the-air-frame)
-   and [the two rules of the erosion](#one-density-in-m¹), the profile constants are the builder's to tune
-   on whatever cue the stills show: puff counts, sizes and lean, the fade length, the erosion's strengths,
-   the noise's lobe sizes and how a cell's strength follows its envelope. Part XXIII names two to look for: a soft rounded mass where a near cloud is
-   seen from almost below, and a thermal that stands clear of its cluster as a small tower. Before
-   changing a constant for a cue, find which rule makes it, as part XXIII did: its switches are kept with
-   its record, and a still costs seconds. The builder ends `BLOCKED` with `needs_context` and the stills,
-   for a planner, in two cases: a cue that stands with every puff inside the bounds and cannot be traced
-   to a constant, or curtains, which would mean the form is wrong again. Then WP17's Metal and Chrome
-   stills, where the constants and the light's are the builder's. Apply the [module's stopping rule](#proof-and-builder-handoff).
+   WP23 judged the model's stills before WP24 built the volume. For the gameplay renderer the
+   [WP17 form decision](#wp17-cloud-form) owns the diagnosis, candidate and stopping rule.
 
    **Never:** a height a column in place of the cluster, or one dome a cell; a form only the trace has, since
    the query, the map, the weather volume, the Sun's path and the trace read one density, which WP24 holds;
@@ -2725,29 +2760,15 @@ on each run and can vary. Keep WP3.9 beside the new record as the pre-volume neg
    strength applied after the erosion, since a voxel holds one number: fraying is tuned through the
    strength.
 
-   **The near-form fallback**, a planner's decision from the record and not a builder's: every heaped cell near the
-   camera becomes a [placed cell](#placed-volumes) on a slab from a set of forms the engine generates. The
-   placed path passed WP6 and WP10. It needs cells that never overlap and about ten times the volume
-   instances, and a set of forms repeats.
-
-   **The far levels.** The default, zero local light and wider handover all retained the distant boxes. The
-   [far horizon trial](#far-horizon-trial) owns the remaining attempt and its disposition.
-
    **The volume through a fast change.** In the 12-tick trial, frame 208 showed a face cut two
    committed ticks after frame 207. The two parts held 34/46 (both clear) and 25/44 (fair/clear).
    WP17 adopts [one published pair](#the-weather-volume). WP17.6 judges the visible transition and
    WP17.8 judges motion between keys. [Marked face and key receipts](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
 
-   **Who judges it.** WP17 judges the clouds that failed. The fair preset places library shapes among its
-   procedural clouds, and at a placed share of 1 it holds no procedural heap at all, so a sky judged with
-   shapes in it could pass on their heaps. WP17.1 on the Mac and WP17.2 in Chrome therefore take the fair
-   preset with the placed share at 0 and no directed shape, which is
-   [a sky of weather alone](#placed-volumes), from 2 m and from 40 m. WP17.3 then looks at the presets as
-   they ship, shapes included. WP24 lands the form in the engine and is judged by its tests alone; the sky it
-   leaves on main is unjudged until WP17. In a work package built before WP17 (WP3 to WP16, and WP11) the
-   four flaws fail no inspected item. From WP17 onward apply the [far horizon disposition](#far-horizon-trial). Each remaining flaw
-   on a procedural fair-weather cloud fails the item whose view shows it, in WP17, WP12 and
-   [the noon-relief follow-up](#the-noon-relief-follow-up) after them.
+   **Who judges it.** WP17.1 and WP17.2 isolate the procedural fair sky with the placed share at
+   zero. WP17.3 and the sunset inspection judge the presets as played. WP24 established the shared
+   density implementation. The [cloudscape inspection](#cloudscape-inspection) judges its appearance.
+
 3. **The reconstructed layer ghosts or crawls.** Early sign: WP3's pan. Fallback: refresh every texel every
    frame at a lower layer scale, which removes the layer's history from the picture.
 4. **Low-Sun relief is lost in the summed product**, or its coarse density shades an eroded edge visibly
@@ -3128,13 +3149,12 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP25's command writes
   its series to a new folder beside WP20's; link it from WP25's evidence.
 - **Maturity.** The ledger's `E1.clouds` row is kept current from WP2, with implementation, correctness, visuals
-  and device apart. At WP12.9 record WP17.7's horizon disposition. If deferred, name the cue that
-  remains and link the WP26 follow-up.
+  and device apart. At WP12.9 link WP17's whole-look verdict and the cost record for the renderer it covers.
 - **The bar.** [How the module is proved](#how-the-module-is-proved) governs every work package not yet Done.
   A builder tunes the look against the inspection list, with a fresh opinion, and records what it changed. A
-  reference is there to find a cause, never to pass or fail. Three failed looks on one cue go to the log and
-  end `BLOCKED`. The form flaws [risk 2](#risks) names fail no inspected item of a work package built before WP17.
-  From WP17 on apply that risk and the [far horizon disposition](#far-horizon-trial) to the inspecting item. A broad
+  numerical reference helps locate the cause of a defect. For WP17 form use the [candidate limit](#wp17-cloud-form).
+  For other cues, log three failed looks on one cue and end `BLOCKED`. The [cloudscape inspection](#cloudscape-inspection)
+  governs the whole sky, including views that contain a known local weakness. A broad
   lobe of a library shape that reads flat at noon, where the shape's 10° view tells it apart
   ([risk 14](#risks)), fails no inspected item of this module's work packages, and is judged by
   [the noon-relief follow-up](#the-noon-relief-follow-up) after them. At a 10° Sun nothing excuses it, on

@@ -1491,3 +1491,8 @@ The cost record calls for an isolated ground pass with matching slice values.
   `6baf8e2de183`, which carries the first-frame validator and cost record. The smaller 8× and 60×
   retakes still skipped 26 and 24 committed ticks respectively. The site strips located candidate
   lives, but the left candidate disappeared against a bank before its death could be judged.
+
+- 2026-11-29 Whole-look revision after the lead's audit.
+  - The [gameplay crops](../../../.orchestrate/evidence/CLOUDS/WP17/approved/gameplay-horizon-native-crops.png) show slabs on both far-profile arms. WP17 now judges the whole moving sky, then near, middle and far form, edge definition, noon and backlit relief on Metal and Chrome. The [form decision](DESIGN.md#wp17-cloud-form) sets one bounded trial in the shared weather field. A missed distance leaves WP17 open.
+  - The [valley sunset](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-valley-sunset.png) showed only the atmospheric gradient. WP17.9 now exercises the cloud-enabled sunset presets and follows a fair crown into twilight. WP17.2 covers the same views in Chrome. Both use the [cloudscape inspection](DESIGN.md#cloudscape-inspection).
+  - WP17.7 pairs appearance with the existing gameplay cost screen and density probes. WP25 owns presented cadence. WP12.9 links the qualified renderer's visual verdict at closeout.

@@ -22,10 +22,11 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: clouds are shown through a selection inside `examples/v1-game` and `examples/water`, off by default; the V1 exit scene is unchanged.
 - Assumption: finished excludes the Broadsides game's ten genera, squall and warm front, rain, a cloud a simulation writes, a cloud held against the wind, and lamps glowing in fog.
 - Assumption: time-lapse runs from 1× to 60×, and "continuous to the horizon" means about 200 km.
-- Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; no timing figure decides an item (brief decision 3), except in WP20 and WP25, by [their rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+- Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; the [WP17 form comparison](DESIGN.md#wp17-cloud-form) screens gameplay cost. WP20 and WP25 decide presented cadence by [their rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 - Assumption: what the game loses with clouds absent stops nothing here; it is listed for `PLATFORM-RUNTIME-MAC` and the performance phase.
 - Assumption: only the fair preset's sky is held to the refresh. The broken and overcast skies' cost and the finished sky's presented cadence are recorded and investigated (WP12.5, WP12.6), and the rest is the performance phase's.
-- Assumption: WP17 judges whether each procedural cloud holds up on its own with library shapes disabled.
+- Assumption: the [WP17 form trial](DESIGN.md#wp17-cloud-form) reshapes the shared puff cluster.
+- Assumption: the cloudy sunset is the cloud-enabled valley's ordinary sunset framing with fair or overcast weather. The matching cloud-off view is its control.
 - Assumption: the game queries committed weather. Clear samples throughout the contributing filter footprints at their retained states guarantee a clear drawn column. [Near and far sampling guarantees](DESIGN.md#the-weather-volume).
 - Assumption: the weather volume uses a fixed fill cadence at every governor setting. [Weather volume](DESIGN.md#the-weather-volume).
 - Assumption: WP25 measures the release V1 game in its 1920×1080 window, on the Apple recipe with TAAU under the fair preset, in one more sitting alone.
@@ -112,13 +113,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP24-review.md)
 
-## WP17 Near and middle-distance fair clouds hold their form in play, and the far horizon is evaluated at gameplay cost
+## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 
-Resume from `build/clouds` at `6baf8e2de183` with the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md)
-and [isolated controls](../../../.orchestrate/evidence/CLOUDS/WP17/continuation/README.md).
-Use [shared keys](DESIGN.md#the-weather-volume) for the face transition. Follow the
-[life and motion proof](DESIGN.md#how-the-module-is-proved) for WP17.4 and WP17.8.
-Decide the [far horizon trial](DESIGN.md#far-horizon-trial) before refreshing WP17.5's cost fixture and investigations.
+Use the [cloudscape inspection](DESIGN.md#cloudscape-inspection) and the [form decision](DESIGN.md#wp17-cloud-form).
+Resume from the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) and
+[shared-key and far-profile work](../../../.orchestrate/evidence/CLOUDS/WP17/approved/).
+Use the [life and motion proof](DESIGN.md#how-the-module-is-proved) for the two accelerated rates.
+Refresh WP17.5's first-frame fixture for the renderer that qualifies in WP17.7.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 
@@ -134,5 +135,3 @@ the owner's attended sitting; do every other item first.
 
 Follow [the broken-cloud shaft follow-up](DESIGN.md#the-broken-cloud-shaft-follow-up-wp22). Take
 WP22.6's starting cost arms first, and note that commit for WP22.8.
-
-## WP26 If WP17 defers distant form, establish whether the horizon can keep varied cloud profiles at the target cost
