@@ -990,6 +990,38 @@
         "by": "plan",
         "task": "The main-branch check workspace-tests keeps failing, and the bisect can't name a commit because the same failures appear",
         "at": "2026-11-29T10:44:08Z"
+      },
+      "ready_for_review": {
+        "commit": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "checked": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "at": "2026-11-29T14:29:00Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 243577,
+          "cached": 33418368,
+          "output": 60056,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 243577,
+          "cached": 33418368,
+          "output": 60056,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "checked": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "at": "2026-11-29T14:29:00Z"
       }
     }
   },
