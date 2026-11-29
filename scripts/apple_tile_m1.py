@@ -44,53 +44,57 @@ def run(args):
               'binary_sha256': digest(args.binary), 'route_sha256': digest(ROUTE),
               'source_files': {p: digest(ROOT / p) for p in sources if (ROOT / p).is_file()},
               'runs': {}, 'comparisons': {}, 'failures': []}
+    selection = getattr(args, 'selection', 'all')
     previous = os.environ.get('THRUM_RECIPE')
     try:
-        for recipe in ['portable', 'apple-tile', 'portable']:
-            repeat = 2 if recipe == 'portable' and 'portable-sdr' in report['runs'] else 1
-            os.environ['THRUM_RECIPE'] = recipe
-            for source, encoding, baseline in [('sdr', 'rgba8', 'sdr-1'), ('scene-linear', 'rgba16f', 'scene-linear-1')]:
-                name = f'{recipe}-{source}' + ('-repeat' if repeat == 2 else '')
-                report['runs'][name] = run_native(args, args.output, name, route, source=source)
-                expected = 'AppleTile' if recipe == 'apple-tile' else 'Portable'
-                if report['runs'][name]['header']['recipe'] != f'Ok({expected})':
-                    raise ValueError('recipe identity mismatch')
-                for checkpoint in route['checkpoints']:
-                    key = checkpoint['name']
-                    identity = json.loads((args.output / name / 'checkpoints' / f'{key}.identity.json').read_text())
-                    retained_identity = json.loads((BASELINE / baseline / f'{key}.identity.json').read_text())
-                    if identity != retained_identity:
-                        raise ValueError(f'retained sample/exposure identity mismatch: {name}-{key}')
-                    report['comparisons'][f'{name}-{key}'] = retained_comparison(args.output,
-                        args.output / name / 'checkpoints' / f'{key}.{encoding}',
-                        BASELINE / baseline / (f'{key}.png' if encoding == 'rgba8' else f'{key}.{encoding}.gz'), encoding, route['render_extent'], f'{name}-{key}')
-                save(args.output / 'manifest.json', report)
+        if selection != 'realtime':
+            for recipe in ['portable', 'apple-tile', 'portable']:
+                repeat = 2 if recipe == 'portable' and 'portable-sdr' in report['runs'] else 1
+                os.environ['THRUM_RECIPE'] = recipe
+                for source, encoding, baseline in [('sdr', 'rgba8', 'sdr-1'), ('scene-linear', 'rgba16f', 'scene-linear-1')]:
+                    name = f'{recipe}-{source}' + ('-repeat' if repeat == 2 else '')
+                    report['runs'][name] = run_native(args, args.output, name, route, source=source)
+                    expected = 'AppleTile' if recipe == 'apple-tile' else 'Portable'
+                    if report['runs'][name]['header']['recipe'] != f'Ok({expected})':
+                        raise ValueError('recipe identity mismatch')
+                    for checkpoint in route['checkpoints']:
+                        key = checkpoint['name']
+                        identity = json.loads((args.output / name / 'checkpoints' / f'{key}.identity.json').read_text())
+                        retained_identity = json.loads((BASELINE / baseline / f'{key}.identity.json').read_text())
+                        if identity != retained_identity:
+                            raise ValueError(f'retained sample/exposure identity mismatch: {name}-{key}')
+                        report['comparisons'][f'{name}-{key}'] = retained_comparison(args.output,
+                            args.output / name / 'checkpoints' / f'{key}.{encoding}',
+                            BASELINE / baseline / (f'{key}.png' if encoding == 'rgba8' else f'{key}.{encoding}.gz'), encoding, route['render_extent'], f'{name}-{key}')
+                    save(args.output / 'manifest.json', report)
         for recipe in ['portable', 'apple-tile']:
             os.environ['THRUM_RECIPE'] = recipe
-            for time, params in [('sun', 'showcase-sunset-clear-sun'), ('night', 'showcase-night-upslope')]:
-                for source, encoding in [('sdr', 'rgba8'), ('linear', 'rgba16f')]:
-                    name = f'{recipe}-{time}-{source}'
-                    options = {'mode': 'still', 'params': ROOT / f'examples/v1-game/params/{params}.params.json'}
-                    if source == 'linear':
-                        options['source'] = 'scene-linear'
+            if selection != 'realtime':
+                for time, params in [('sun', 'showcase-sunset-clear-sun'), ('night', 'showcase-night-upslope')]:
+                    for source, encoding in [('sdr', 'rgba8'), ('linear', 'rgba16f')]:
+                        name = f'{recipe}-{time}-{source}'
+                        options = {'mode': 'still', 'params': ROOT / f'examples/v1-game/params/{params}.params.json'}
+                        if source == 'linear':
+                            options['source'] = 'scene-linear'
+                        report['runs'][name] = run_t2(args, args.output, name, options)
+                        report['runs'][name].update(finish_t2(args.output / name))
+                        reference = BASELINE / f'{time}-{source}' / f'checkpoint-0.{encoding}.gz'
+                        if encoding == 'rgba8':
+                            reference = BASELINE / f'{time}-{source}' / 'checkpoint-0.png'
+                        report['comparisons'][name] = retained_comparison(args.output,
+                            args.output / name / f'checkpoint-0.{encoding}', reference, encoding, [1920, 1080], name)
+                        save(args.output / 'manifest.json', report)
+            if selection != 'fixed':
+                for case in ['variants', 'route']:
+                    name = f'{recipe}-{case}-motion'
+                    options = {'mode': 'realtime', 'case': case, 'admission': 'wait'}
+                    if case == 'route':
+                        path = args.output / f'{recipe}-runtime-route.json'
+                        save(path, dict(route, render_extent=[1920, 1080]))
+                        options['route'] = path
                     report['runs'][name] = run_t2(args, args.output, name, options)
-                    report['runs'][name].update(finish_t2(args.output / name))
-                    reference = BASELINE / f'{time}-{source}' / f'checkpoint-0.{encoding}.gz'
-                    if encoding == 'rgba8':
-                        reference = BASELINE / f'{time}-{source}' / 'checkpoint-0.png'
-                    report['comparisons'][name] = retained_comparison(args.output,
-                        args.output / name / f'checkpoint-0.{encoding}', reference, encoding, [1920, 1080], name)
+                    report['runs'][name].update(finish_t2(args.output / name, viewing=True))
                     save(args.output / 'manifest.json', report)
-            for case in ['variants', 'route']:
-                name = f'{recipe}-{case}-motion'
-                options = {'mode': 'realtime', 'case': case, 'admission': 'wait'}
-                if case == 'route':
-                    path = args.output / f'{recipe}-runtime-route.json'
-                    save(path, dict(route, render_extent=[1920, 1080]))
-                    options['route'] = path
-                report['runs'][name] = run_t2(args, args.output, name, options)
-                report['runs'][name].update(finish_t2(args.output / name, viewing=True))
-                save(args.output / 'manifest.json', report)
         report['passed'] = True
     except CaptureUnjudged as error:
         report.update(could_not_judge=True, incomplete_capture=str(error))
@@ -112,4 +116,6 @@ if __name__ == '__main__':
     parser.add_argument('--binary', type=Path, default=Path('target/release/v1-game'))
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--selection', choices=['all', 'fixed', 'realtime'], default='all',
+                        help='run the combined matrix, fixed comparisons, or realtime motion')
     raise SystemExit(run(parser.parse_args()))

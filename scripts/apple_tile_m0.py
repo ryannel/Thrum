@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from compare_v1_pixels import compare
+from capture_progress import run_fixed_child, runtime_steps
 from capture_spool import decoded_frames
 from capture_v1_runtime import finalize, save_manifest
 from capture_result import CaptureUnjudged
@@ -56,10 +57,11 @@ def run_native(args, directory, name, route, source='sdr', extra=None):
                        THRUM_CAPTURE_SURFACE_EXTENT='1280x720')
     environment.update(extra or {})
     with (directory / f'{name}.log').open('wb') as log:
-        result = subprocess.run([str(args.binary)], env=environment, cwd=ROOT,
-                                stdout=log, stderr=subprocess.STDOUT, timeout=120)
-    if result.returncode:
-        raise ValueError(f'{name} failed with exit {result.returncode}; see its log')
+        returncode = run_fixed_child([str(args.binary)], name=name, seconds=120,
+                                     steps={output / 'route.jsonl': 'completed route samples'},
+                                     env=environment, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    if returncode:
+        raise ValueError(f'{name} failed with exit {returncode}; see its log')
     records = [json.loads(line) for line in (output / 'route.jsonl').read_text().splitlines()]
     if records[0].get('backend') != 'Metal':
         raise ValueError(f'{name} did not use Metal')
@@ -116,12 +118,24 @@ def run_t2(args, directory, name, options, stars='on'):
     for key in ['THRUM_G3T_OVERLAY_CONTROL', 'THRUM_G3T_OMIT_PLACEMENT', 'THRUM_CAPTURE_PHASE', 'THRUM_CAPTURE_ROUTE']:
         environment.pop(key, None)
     with (directory / f'{name}.log').open('wb') as log:
-        result = subprocess.run(command, env=environment, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, timeout=180)
-    manifest = json.loads((output / 'manifest.json').read_text())
-    if result.returncode == 75 and manifest.get('could_not_judge'):
+        if options.get('mode') in ('still', 'fixed'):
+            steps = {output / 'console.txt': 'T2 capture preflight',
+                     **runtime_steps(output, output / 'frames.zst'),
+                     output / 'manifest.json': 'T2 capture manifest'}
+            returncode = run_fixed_child(command, name=name, seconds=180, steps=steps,
+                                         env=environment, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        else:
+            returncode = subprocess.run(command, env=environment, cwd=ROOT, stdout=log,
+                                        stderr=subprocess.STDOUT, timeout=180).returncode
+    try:
+        manifest = json.loads((output / 'manifest.json').read_text())
+    except FileNotFoundError as error:
+        raise ValueError(f'{name} T2 capture exited {returncode} without a manifest; see its log') from error
+    if returncode == 75 and manifest.get('could_not_judge'):
         raise CaptureUnjudged(f"{name}: {manifest['incomplete_conditions']}")
-    if result.returncode or not manifest.get('capture_complete'):
-        raise ValueError(f'{name} T2 capture failed; see its log and manifest')
+    if returncode or not manifest.get('capture_complete'):
+        detail = manifest.get('failure') or f'exit {returncode}'
+        raise ValueError(f'{name} T2 capture failed: {detail}; see its log and manifest')
     return {'directory': str(output), 'capture_complete': True, 'options': {k: str(v) for k, v in options.items()},
             'stars': stars, 'disk_free_after_bytes': shutil.disk_usage(directory).free}
 

@@ -21,6 +21,7 @@ from t2_writer_probe import ALLOWANCE, FRAME_BYTES, package
 from t2_load import LoadRecord
 from capture_spool import decoded_frames
 from capture_result import CaptureUnjudged
+from capture_progress import ProgressDeadline, runtime_steps
 
 ROOT = Path(__file__).resolve().parents[1]
 LONG_WEATHER_CASES = ('clouds-cycle', 'clouds-life', 'clouds-light-cycle', 'clouds-growth')
@@ -384,7 +385,13 @@ def run(args):
             # Inherit the uncached file description directly. A pipe added
             # another ~1 GB/s transfer with frequent kernel-buffer waits.
             process = subprocess.Popen([str(binary)], env=environment, stdout=spool, stderr=errors)
-            deadline = time.monotonic() + (300 if args.case in LONG_WEATHER_CASES else 90)
+            seconds = 300 if args.case in LONG_WEATHER_CASES else 90
+            if args.mode in ('fixed', 'still'):
+                progress = ProgressDeadline('engine capture', seconds,
+                                            runtime_steps(output, output / manifest['spool_file']))
+            else:
+                progress = None
+                deadline = time.monotonic() + seconds
             while True:
                 if args.profile and sampler is None and (output / "measurement-ready.txt").exists():
                     sampler = subprocess.Popen(["/usr/bin/sample", str(process.pid), "8", "1", "-mayDie", "-file", str(output / "cpu-sample.txt")], stdout=errors, stderr=errors)
@@ -393,7 +400,9 @@ def run(args):
                 if waited:
                     process.returncode = os.waitstatus_to_exitcode(status)
                     break
-                if time.monotonic() >= deadline:
+                if progress is not None:
+                    progress.check()
+                elif time.monotonic() >= deadline:
                     raise TimeoutError("engine capture process deadline")
                 time.sleep(0.01)
             returncode = process.returncode
@@ -441,10 +450,10 @@ def run(args):
     except Exception as error:
         manifest['could_not_judge'] = False
         manifest["failure"] = str(error)
+    finally:
         if process is not None and process.poll() is None:
             process.kill()
             process.wait()
-    finally:
         if load is not None:
             manifest["system_load"] = load.finish()
         if sampler is not None and sampler.poll() is None:
