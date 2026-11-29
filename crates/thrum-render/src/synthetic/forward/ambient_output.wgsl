@@ -22,12 +22,13 @@ fn ambient_output(direct: vec3<f32>, indirect: AmbientColours, emission: vec3<f3
     let upper = clamp(aerial.unoccluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF));
     let lower = min(upper, clamp(aerial.occluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF)));
     if all(lower == upper) { return vec4(upper, 1.0); }
+    let upper_peak = max(upper.r, max(upper.g, upper.b));
+    if scene_exposure.x * scene_exposure.y >= upper_peak / 0.76 {
+        return vec4(lower, 1.0);
+    }
     let before = ambient_half(upper);
     let after = ambient_half(lower);
     let peak = max(before.r, max(before.g, before.b));
-    if scene_exposure.x * scene_exposure.y >= peak / 0.76 {
-        return vec4(after, 1.0);
-    }
 
     // Neutral Highlights can lift a weaker channel when the peak fades faster
     // than that channel. Reduce only the peak's occlusion enough to keep every
@@ -40,6 +41,8 @@ fn ambient_output(direct: vec3<f32>, indirect: AmbientColours, emission: vec3<f3
     if any(after * peak > before * rounded) {
         packed += 1u;
     }
-    let kept_peak = min(peak, unpack2x16float(packed).x);
-    return vec4(select(after, vec3(kept_peak), before == vec3(peak)), 1.0);
+    let kept_peak = unpack2x16float(packed).x;
+    // Leave conversion to the colour attachment, just as on the off path.
+    let adjusted = select(lower, max(lower, vec3(kept_peak)), before == vec3(peak));
+    return vec4(min(upper, adjusted), 1.0);
 }
