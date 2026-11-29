@@ -391,7 +391,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The native valley references reproduce the merged Sun cascades (ATMOSPHERE WP15): Ready for Review · [plan](ATMOSPHERE/PLAN.md)
+- Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - The restored WP16 underwater light is verified on Metal and in Chrome (WATERS WP26): In Progress · [plan](WATERS/PLAN.md)
 - The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings (CLOUDS WP17): In Progress · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A planner needs to specify how the middle-gauge packets can overlap in depth and disappear into the moving boil while preserving the recorded flow paths and frame contract. The lead finds the missing fact, or asks you for it
@@ -403,6 +403,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The native valley references reproduce the merged Sun cascades (ATMOSPHERE WP15), 29 Nov · [review](../../.orchestrate/evidence/ATMOSPHERE/WP15-review.md)
 - A rule finds what is near a point, along a ray and in a moving shape's path among 10,000 colliders, and every answer matches a brute-force search (SIM-3D WP2), 28 Nov · [review](../../.orchestrate/evidence/SIM-3D/WP2-review.md)
 - A game's sound comes out of the Mac's output and the iPhone simulator's, and stops and starts with the app (AUDIO WP3), 28 Nov · [review](../../.orchestrate/evidence/AUDIO/WP3-review.md)
 - Merge check logs survive worktree cleanup and check-log rotation (GATE-TIME WP18), 28 Nov · [review](../../.orchestrate/evidence/GATE-TIME/WP18-review.md)
@@ -527,7 +528,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 25 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP15 of 13 · Ready for Review |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP14 of 13 · Not Started |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Done 25 Nov |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 27 Nov |
