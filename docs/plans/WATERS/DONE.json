@@ -2103,7 +2103,7 @@
     {
       "id": "WP20",
       "name": "A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The breakers on the beaches of Horizon Forbidden West, seen from the sand and from just above: the white of a pitching face follows the curl of the water and breaks up as foam does, the underside of the lip is one edge, a front's ends taper into the swell, and nothing straight-sided shows or flashes in the face as the crest passes. The pitch, peel and connected bore are the ones WP13 passed. The reference shows what a cue should look like, and the lists in the items decide.",
       "items": [
@@ -2113,8 +2113,8 @@
           "inspect": "From the record, at native size: the starting take of each of the five views, any later take the record adds, and for each cue shown its three frames and its depth reading. 1. Each cue is recorded as shown or absent in each view where it is looked for, and the takes agree. 2. For each cue shown, in each view that shows it, the frame drawn as shipped shows it at the pixels the record names. 3. Each cause a diagnosis names has its observation in that diagnosis's frames: the geometry, where the cue stays with the foam left out on stretched or back-facing triangles; the depth, where the submitted depth at the cue's pixels is not the model's nearest surface; the foam, where the cue goes with the foam left out; the shading, where the cue stays with the foam left out on front-facing triangles at the nearest depth. 4. No diagnosis leaves out a cause whose observation its frames show: where two hold at the same pixels, as when the cue goes with the foam left out and the depth there is not the nearest surface's, both are named.",
           "ask": "Was each diagnosis taken at a revision before any change this work package made to remove its cue, and do its three frames share one camera, engine time and foam state, differing only in what the surface's fragment stage writes?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP20/README.md",
           "verdict": "",
           "review": ""
         },
@@ -2147,8 +2147,8 @@
           "inspect": "From the Chrome record, at native size: the starting take of each of the five views with its receipt, any later take the record adds, and for each cue shown its three frames and its depth reading. 1. The receipts show advancing submitted engine time through each take. 2. Points 1 to 4 of WP20.1 hold for the Chrome record.",
           "ask": "Was each Chrome diagnosis drawn from a Chrome submission, and taken before any change this work package made to remove its cue?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP20/README.md",
           "verdict": "",
           "review": ""
         }
