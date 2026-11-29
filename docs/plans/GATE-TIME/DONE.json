@@ -1001,8 +1001,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_check_step_schedule/)'",
           "ask": "Does the fixture compare the dispatched steps to the required inventories and propagate a failure on either side, including when the other side succeeds? For the steps that overlap, do their actual scratch and report paths allow it?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP20/coverage.md",
           "verdict": "",
           "review": ""
         },
