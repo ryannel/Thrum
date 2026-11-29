@@ -132,7 +132,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",
@@ -190,12 +192,14 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",
       "name": "Horizon reuse earns its scoped saving or the shipped frame redraws the layer",
-      "status": "in_progress",
+      "status": "not_started",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -205,8 +209,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.2",
@@ -215,8 +219,8 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.3",
@@ -225,28 +229,28 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.4",
           "statement": "The approved feature appearance and motion survive the selected change on the affected Mac recipes, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/fixed/portable-all-report.json; .orchestrate/evidence/V1-FRAME-COST/WP3/fixed/apple-all-report.json; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#look-wp34-wp35",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.5",
           "statement": "The approved feature appearance and motion survive the selected change on Chrome WebGPU, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/exact-candidate.log; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#look-wp34-wp35",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.6",
@@ -260,33 +264,8 @@
           "review": ""
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Submitted Sun map readback loses the retained texture",
-          "repeat": false
-        },
-        {
-          "name": "Per-slot storage omits the retained Sun map array",
-          "repeat": false
-        },
-        {
-          "name": "Apple tile valley lacks a matched replacement for the drifting pair",
-          "item": "WP3.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome compares different drawn workloads without the fixed-workload pair",
-          "item": "WP3.2",
-          "repeat": false
-        },
-        {
-          "name": "The decision to ship lacks integrated non-regression",
-          "item": "WP3.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
@@ -344,7 +323,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
