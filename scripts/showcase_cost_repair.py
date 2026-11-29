@@ -149,11 +149,11 @@ def compare(row):
     span = result['GPU span']['p50']
     fixed = result.get('fixed GPU span', {}).get('p50')
     divergent = any(result['detailed workload distance'])
-    # Fixed workload is an attribution witness. Only the governed whole-frame
-    # observations can earn release recovery credit.
+    # Governed observations set the amount. If the workload changed, a
+    # fixed-workload return must also clear its repeat spread for attribution.
     result['credited_gpu_p50_saving_ms'] = (
         min(span['savings_ms']) if span['resolved_improvement'] and
-        (not divergent or fixed is not None and min(fixed['savings_ms']) > 0) else 0.0
+        (not divergent or fixed is not None and fixed['resolved_improvement']) else 0.0
     )
     result['diagnostic_bypass_credit_ms'] = 0.0
     return result
