@@ -473,7 +473,7 @@
         {
           "verdict": "fail",
           "commit": "99815599eed68acf09de69775d75eccb51b6635a",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-4.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass"
@@ -501,6 +501,38 @@
             "turns": 1
           },
           "at": "2026-11-29T18:47:26Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "257173fdaf2ff1dcda3e9cddd4f10b10dbe6feb9",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A packaging failure prevents retrying an intact capture",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5.1 and WP5.2 pass. WP5 fails because a previously retryable PNG write error now prevents both source verification and full packaging of an intact pre-WP5 capture, even after write access is restored.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 92606,
+            "cached": 1490176,
+            "output": 6353,
+            "turns": 1
+          },
+          "at": "2026-11-29T19:58:11Z"
         }
       ],
       "authorised": {
