@@ -380,8 +380,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py measure-port",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/measure-port.json",
           "verdict": "",
           "review": ""
         },
@@ -391,8 +391,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-output",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-output.json",
           "verdict": "",
           "review": "",
           "ask": "Trace the shipped worklet from its game-side post to the mix, both channel writes, the optional tap and silencing. Does an audible opening use the same mix and channel writes? Are frames independent of replies, and pulls free of waits and allocations without shared memory or cross-origin isolation?"
@@ -403,8 +403,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-activation-stall",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-activation-stall.json",
           "verdict": "",
           "review": ""
         },
@@ -414,8 +414,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-lifecycle",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-lifecycle.json",
           "verdict": "",
           "review": ""
         },
@@ -425,8 +425,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-transfer",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-transfer.json",
           "verdict": "",
           "review": ""
         },
@@ -436,8 +436,8 @@
           "ask": "Follow the guide's Mac command through the example's default arguments to the adapter open. Which mode does it pass on an ordinary launch, and which mode does the automated run explicitly select?",
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py room-mac",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/room-mac.json",
           "verdict": "",
           "review": ""
         },
@@ -448,8 +448,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py room-chrome",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/room-chrome.json",
           "verdict": "",
           "review": ""
         },
@@ -459,8 +459,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py inventory",
           "ask": "Match the example's loaded sounds and both tracks to their origins and licences. Do the maturity claims match the device taps and tripwire runs, and reserve experienced sound quality for the owner's sitting?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/inventory.json",
           "verdict": "",
           "review": ""
         },
@@ -470,8 +470,8 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py closeout",
           "ask": "In scripts/audio.py and its helpers, which entries still serve the build or a lasting guard after the record-only code is removed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/closeout.json",
           "verdict": "",
           "review": ""
         }
