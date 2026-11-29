@@ -1351,7 +1351,7 @@
       }
     },
     "WP14": {
-      "definitions": "14cd18eb5dcaf873f419e24f9c5d10567131daec9adf4242c194649a6dfce753",
+      "definitions": "cba0a5d5a5d613478151d771fa6bf3e4a338539069037af333d5202223c40514",
       "reviews": [
         {
           "verdict": "fail",
@@ -1459,37 +1459,10 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 7 Must ",
-        "at": "2026-11-28T02:52:42Z"
+        "task": "Revise ATMOSPHERE WP14.8 so it asks for what the vision asks for. WP14 now passes 9 of 10 items, and the latest review (",
+        "at": "2026-11-29T19:36:05Z"
       },
-      "ends_stretch": true,
-      "ready_for_review": {
-        "commit": "cb683092de64ed7287be3d7a2e2caa39708a9669",
-        "checked": "cb683092de64ed7287be3d7a2e2caa39708a9669",
-        "at": "2026-11-29T18:47:28Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 606456,
-          "cached": 142154752,
-          "output": 148482,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 2324026,
-          "cached": 376727808,
-          "output": 549926,
-          "turns": 6,
-          "incomplete_turns": 2
-        }
-      }
+      "ends_stretch": true
     },
     "WP15": {
       "definitions": "250fc49aa1df133d245e83a5a136b893f8e57e06f8888aad354198be9ae2741c",
@@ -1706,11 +1679,15 @@
     {
       "task": "The builder of ATMOSPHERE WP14 says main fails the registered native exact baseline comparisons without its branch: the pre-WP14 parent e579bf5d9c40 rebuilt clean with rustup 1.99.1 differs from its M1 reference by 17 pixels (Portable SDR approach) and its M2 reference by 5,594 pixels (Portable BGRA8 mirror-light); Chrome digests pass. Evidence: .claude/worktrees/atmosphere/.orchestrate/evidence/ATMOSPHERE/WP14/native-off-control/README.md. Find what breaks it (a toolchain or driver change, or a module change), and plan the fix in the owning module, in its plan or as its next work package, so WP14 can prove its off path and refresh references.",
       "at": "2026-11-29T02:42:17Z"
+    },
+    {
+      "task": "Revise ATMOSPHERE WP14.8 so it asks for what the vision asks for. WP14 now passes 9 of 10 items, and the latest review (.orchestrate/evidence/ATMOSPHERE/WP14-review.md, on build/atmosphere) confirms ground contact reads correctly on Metal and Chrome, no pixel ever brightens, sky, stars and shadows keep their bytes, and the earlier sphere-flank halo is gone. WP14.8 still fails only because screen-space occlusion darkens a few smooth-ground pixels 2\u20134 m from a cube by one or two half-float steps (a 2x2 or 3-pixel cluster), outside the 1 m world radius.\n\nThe lead's decision: that is invisible at 1x and normal for screen-space occlusion, whose depth-buffer sampling can't keep an exact world-space radius. The project's bar is a plausible shipped-game look, and proof is proportional to risk. Rewrite WP14.8 so it allows darkening beyond the radius that is below visibility (state the bound, e.g. at most a few stored steps and no visible halo at 1x in the held pairs), while keeping that occlusion never brightens, contact stays visible, and sky, stars, shadows and Sun stills keep their bytes. Don't add new evidence the builder must produce beyond what the existing receipts already show. A plan you keep ends with `KEEP ATMOSPHERE WP14: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-29T19:36:05Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T02:42:17Z"
+    "at": "2026-11-29T19:36:05Z"
   },
   "design_history": [
     {
