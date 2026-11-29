@@ -2,7 +2,11 @@ use std::ops::Range;
 
 use thrum_core::profile::{Number, StateDecode, StateEncode};
 
-use crate::{QueryError, Shape, Vector3, n, shape::validate_point, tree::Bounds};
+use crate::{
+    QueryError, Shape, Vector3, n,
+    shape::{validate_affine_coordinate, validate_point},
+    tree::Bounds,
+};
 
 use super::source::{
     SourceError, WORD, check_size, read_vector, reader, write_vector, write_version, write_word,
@@ -44,20 +48,28 @@ impl Heightfield {
         }
         let far_x = origin.x + cell_size * n(width - 1);
         let far_z = origin.z + cell_size * n(depth - 1);
-        let mut low = origin.y + heights[0];
+        for (start, last, far) in [(origin.x, width - 1, far_x), (origin.z, depth - 1, far_z)] {
+            // Both words of the integer sample index are representable even
+            // when conversion of the whole index would round.
+            let high = n(last >> 16) * n(1 << 16);
+            let low = n(last & 0xffff);
+            validate_affine_coordinate(start, [(cell_size, high), (cell_size, low)], far)?;
+        }
+        let mut low = heights[0];
         let mut high = low;
         for &height in &heights {
             if !height.is_finite() {
                 return Err(QueryError::NonFinite.into());
             }
-            let y = origin.y + height;
-            low = low.min(y);
-            high = high.max(y);
+            low = low.min(height);
+            high = high.max(height);
         }
-        let near = Vector3::new(origin.x, low, origin.z);
-        let far = Vector3::new(far_x, high, far_z);
-        validate_point(near)?;
-        validate_point(far)?;
+        let near_y = origin.y + low;
+        let far_y = origin.y + high;
+        validate_affine_coordinate(origin.y, [(low, Number::ONE)], near_y)?;
+        validate_affine_coordinate(origin.y, [(high, Number::ONE)], far_y)?;
+        let near = Vector3::new(origin.x, near_y, origin.z);
+        let far = Vector3::new(far_x, far_y, far_z);
         Ok(Self {
             width,
             depth,

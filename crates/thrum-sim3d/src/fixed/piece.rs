@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     QueryError, Shape, Vector3,
-    shape::validate_point,
+    shape::validate_affine_coordinate,
     tree::{Bounds, Tree},
 };
 
@@ -24,9 +24,22 @@ impl MeshPlacement {
         axes: Vector3::AXES,
     };
 
-    fn place(self, corner: Vector3) -> Vector3 {
+    fn place(self, corner: Vector3) -> Result<Vector3, QueryError> {
         let [x, y, z] = self.axes;
-        self.origin + ((x * corner.x + y * corner.y) + z * corner.z)
+        let placed = self.origin + ((x * corner.x + y * corner.y) + z * corner.z);
+        for (origin, result, axes) in [
+            (self.origin.x, placed.x, [x.x, y.x, z.x]),
+            (self.origin.y, placed.y, [x.y, y.y, z.y]),
+            (self.origin.z, placed.z, [x.z, y.z, z.z]),
+        ] {
+            let [x, y, z] = axes;
+            validate_affine_coordinate(
+                origin,
+                [(x, corner.x), (y, corner.y), (z, corner.z)],
+                result,
+            )?;
+        }
+        Ok(placed)
     }
 }
 
@@ -75,11 +88,7 @@ impl PieceBuilder {
         let corners = source
             .corners
             .iter()
-            .map(|&corner| {
-                let corner = placement.place(corner);
-                validate_point(corner)?;
-                Ok(corner)
-            })
+            .map(|&corner| placement.place(corner))
             .collect::<Result<Vec<_>, QueryError>>()?;
         let triangles: Vec<_> = source
             .triangles

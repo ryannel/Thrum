@@ -64,3 +64,29 @@ fixed/gate/moved-recipe recipe
 fixed/gate/moved ray 1 - 3f400000 40400000 00000000 00000000 bf800000 00000000 00000000 00000000
 fixed/gate/restored-recipe recipe
 fixed/gate/restored ray 1 - 3ed55555 bf800000 00000000 00000000 bf800000 00000000 00000000 00000000
+fixed/box-ground/low-terrain heightfield 01000000020000000200000000008041000000c1000020c1000000c100000000000000000000000000000000 0 c1000000 c1200000 c1000000 c1000000 c1200000 41000000 41000000 c1200000 41000000 1 c1000000 c1200000 c1000000 41000000 c1200000 41000000 41000000 c1200000 c1000000
+fixed/box-ground/higher-terrain heightfield 01000000020000000200000000000040000080bf00008840000080bf00000000000000000000000000000000 0 bf800000 40880000 bf800000 bf800000 40880000 3f800000 3f800000 40880000 3f800000 1 bf800000 40880000 bf800000 3f800000 40880000 3f800000 3f800000 40880000 bf800000
+fixed/box-ground/ledge box
+fixed/box-ground/ledge-recipe recipe
+fixed/box-ground/ledge-inside height 40402000
+fixed/box-ground/ledge-inside-combined height 40402000
+fixed/box-ground/ledge-inside-short ray 1 - 3e1ff000 3fffc000 40402000 00000000 3f3504f3 3f3504f3 00000000 00000000
+fixed/box-ground/ledge-inside-long ray 1 - 3efff9ff 3fffc000 40402000 00000000 3f3504f3 3f3504f3 00000000 00000000
+fixed/box-ground/ledge-edge height 40400000
+fixed/box-ground/ledge-edge-combined height 40400000
+fixed/box-ground/ledge-edge-short ray 1 - 3e200000 40000000 40400000 00000000 3f3504f3 3f3504f3 00000000 00000000
+fixed/box-ground/ledge-edge-long ray 1 - 3efffa00 40000000 40400000 00000000 3f3504f3 3f3504f3 00000000 00000000
+fixed/box-ground/ledge-outside height none
+fixed/box-ground/ledge-outside-combined height c1200000
+fixed/box-ground/ledge-outside-short ray 0 1 3f100000 40001000 c1200000 00000000 00000000 3f800000 00000000 00000000
+fixed/box-ground/ledge-outside-long ray 0 1 3f000a00 40001000 c1200000 00000000 00000000 3f800000 00000000 00000000
+fixed/box-ground/steep box
+fixed/box-ground/steep-recipe recipe
+fixed/box-ground/steep-below height 40800000
+fixed/box-ground/steep-below-combined height 40880000
+fixed/box-ground/steep-below-short ray 0 0 3df00000 00000000 40880000 00000000 00000000 3f800000 00000000 00000000
+fixed/box-ground/steep-below-long ray 0 0 3efff780 00000000 40880000 00000000 00000000 3f800000 00000000 00000000
+fixed/box-ground/steep-above height 40900000
+fixed/box-ground/steep-above-combined height 40900000
+fixed/box-ground/steep-above-short ray 1 - 3de00000 39800000 40900000 00000000 bf7ffffe 39fffffe 00000000 00000000
+fixed/box-ground/steep-above-long ray 1 - 3efff700 39800000 40900000 00000000 bf7ffffe 39fffffe 00000000 00000000

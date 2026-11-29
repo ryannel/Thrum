@@ -111,3 +111,104 @@ fn downward(level: &FixedLevel, x: Number, z: Number, layers: u64) -> Vec<(Optio
         .map(|entry| (entry.id.triangle, entry.hit.point.y))
         .collect()
 }
+
+#[test]
+fn downward_casts_respect_the_closed_footprint_of_a_tilted_box() {
+    let grid = Heightfield::new(2, 2, n(16), v(-8, -10, -8), vec![n(0); 4]).expect("valid terrain");
+    let mut builder = PieceBuilder::default();
+    let terrain = builder.heightfield(0, grid).expect("valid terrain layer");
+    let half_edges = [v(1, 1, 0), v(-1, 1, 0), v(0, 0, 1)];
+    let center = v(0, 3, 0);
+    let ledge = builder
+        .solid_box(1, center, half_edges)
+        .expect("valid ledge");
+    let level = FixedLevel::assemble(&[terrain, ledge]);
+
+    for sign in [-1, 1] {
+        for offset in [-4, 0, 1, 2, 4] {
+            let delta = ratio(offset, 2048);
+            let x = n(sign) * (n(2) + delta);
+            let box_height = (offset <= 0).then_some(n(3) - delta);
+            assert_eq!(
+                level.ground_height(x, n(0), 2).expect("valid probe"),
+                box_height
+            );
+            let expected = box_height.unwrap_or(n(-10));
+            assert_eq!(
+                downward(&level, x, n(0), 3).first().map(|hit| hit.1),
+                Some(expected)
+            );
+
+            for (top, motion) in [(8, -32), (DOMAIN_BOUND, -2 * DOMAIN_BOUND)] {
+                let start = Vector3::new(x, n(top), n(0));
+                let displacement = v(0, motion, 0);
+                let ledge = thrum_sim3d::Shape::Cuboid { center, half_edges };
+                assert_eq!(
+                    thrum_sim3d::ray(start, displacement, ledge)
+                        .expect("valid ray")
+                        .map(|hit| hit.point.y),
+                    box_height
+                );
+                let mut hits = Vec::new();
+                level
+                    .ray(start, displacement, 3, RayMode::First, &mut hits)
+                    .expect("valid ray");
+                assert_eq!(hits[0].hit.point.y, expected);
+                assert_eq!(hits[0].id.piece, usize::from(box_height.is_some()));
+            }
+        }
+    }
+}
+
+#[test]
+fn steep_box_face_matches_its_mesh_and_beats_lower_terrain() {
+    let mut builder = PieceBuilder::default();
+    let half_edges = [v(4, 8192, 0), v(8192, -4, 0), v(0, 0, 16)];
+    let solid = builder
+        .solid_box(0, v(8192, 0, 0), half_edges)
+        .expect("valid steep box");
+    let face = MeshSource::new(
+        vec![
+            v(-4, -8188, -16),
+            v(4, 8196, -16),
+            v(4, 8196, 16),
+            v(-4, -8188, 16),
+        ],
+        vec![[0, 1, 2], [0, 2, 3]],
+    )
+    .expect("valid face");
+    let mesh = builder
+        .mesh(1, &face, MeshPlacement::IDENTITY)
+        .expect("valid face piece");
+    let grid = Heightfield::new(
+        2,
+        2,
+        n(2),
+        Vector3::new(n(-1), ratio(17, 4), n(-1)),
+        vec![n(0); 4],
+    )
+    .expect("valid terrain");
+    let terrain = builder.heightfield(2, grid).expect("valid terrain piece");
+    let level = FixedLevel::assemble(&[solid, mesh, terrain]);
+
+    for x in [
+        n(0),
+        ratio(1, 4096),
+        ratio(1, 2048),
+        ratio(1, 1024),
+        ratio(513, 4096),
+    ] {
+        let expected = n(4) + n(2048) * x;
+        for (layers, expected) in [
+            (1, expected),
+            (2, expected),
+            (5, expected.max(ratio(17, 4))),
+        ] {
+            assert_eq!(
+                downward(&level, x, n(0), layers).first().map(|hit| hit.1),
+                Some(expected),
+                "{x:?} {layers}"
+            );
+        }
+    }
+}

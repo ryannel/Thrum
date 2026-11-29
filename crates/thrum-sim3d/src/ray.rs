@@ -13,6 +13,7 @@ use crate::{
 };
 
 mod capsule;
+mod cuboid;
 
 /// First contact of a ray with a shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +53,15 @@ pub(crate) fn validate_ray(start: Vector3, motion: Vector3) -> Result<(), QueryE
 }
 
 pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Option<RayHit> {
+    if let Shape::Cuboid { center, half_edges } = shape
+        && half_edges
+            .into_iter()
+            .filter(|edge| *edge != Vector3::ZERO)
+            .nth(1)
+            .is_some()
+    {
+        return cuboid::cast(start, motion, center, half_edges);
+    }
     let point = Shape::Sphere {
         center: start,
         radius: Number::ZERO,
@@ -102,10 +112,9 @@ pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Op
             radius,
         } if a != b => capsule::cast([a, b], radius, start, motion, direction),
         Shape::Cuboid { center, half_edges } => {
-            let mut edges = half_edges.into_iter().filter(|&edge| edge != Vector3::ZERO);
-            match (edges.next(), edges.next()) {
-                (None, _) => point_hit(center, start, motion, direction),
-                (Some(edge), None) => {
+            match half_edges.into_iter().find(|edge| *edge != Vector3::ZERO) {
+                None => point_hit(center, start, motion, direction),
+                Some(edge) => {
                     let [center, tail] = Vertex::relative(center, start).parts();
                     let normal = box_axes(half_edges)
                         .into_iter()
@@ -129,10 +138,9 @@ pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Op
                         normal,
                     )
                 }
-                _ => cast_solid(shape, start, motion, direction),
             }
         }
-        _ => cast_solid(shape, start, motion, direction),
+        _ => cast_round(shape, start, motion, direction),
     };
     contact.map(|(fraction, normal)| RayHit {
         fraction,
@@ -142,15 +150,24 @@ pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Op
     })
 }
 
-fn cast_solid(
+fn cast_round(
     shape: Shape,
     start: Vector3,
     motion: Vector3,
     direction: Vector3,
 ) -> Option<(Number, Vector3)> {
-    let end = Hull::at_ray_end(shape, start, motion);
-    solid_hit(shape, Hull::new(shape, start), end, motion, direction)
-        .or_else(|| solid_overrun(shape, end, motion, direction))
+    let ((Hull::Point(center), Hull::Point(end_center))
+    | (Hull::Segment([center, _]), Hull::Segment([end_center, _]))) = (
+        Hull::new(shape, start),
+        Hull::at_ray_end(shape, start, motion),
+    )
+    else {
+        unreachable!("a sphere or a capsule with coincident ends");
+    };
+    let radius = shape.radius();
+    finite_sphere(center, end_center, radius, motion, motion.length()).or_else(|| {
+        sphere_overrun(end_center, radius, motion, direction).map(|normal| (Number::ONE, normal))
+    })
 }
 
 fn point_hit(
@@ -280,36 +297,6 @@ fn segment_hit(
     Some((fraction, normal))
 }
 
-fn solid_overrun(
-    shape: Shape,
-    end: Hull,
-    motion: Vector3,
-    direction: Vector3,
-) -> Option<(Number, Vector3)> {
-    let tolerance = SweepGap::Tolerance.units();
-    let sphere_center = match (end, shape) {
-        (Hull::Point(center), _) => Some(center),
-        (Hull::Segment([center, _]), Shape::Capsule { ends: [a, b], .. }) if a == b => Some(center),
-        _ => None,
-    };
-    if let Some(center) = sphere_center {
-        return sphere_overrun(center, shape.radius(), motion, direction)
-            .map(|normal| (Number::ONE, normal));
-    }
-    // Cover the allowance in the endpoint frame with a power-of-two copy of
-    // the input motion. Normalising the displacement would change its line.
-    let line = conditioned(motion);
-    let mut length = line.length();
-    let mut scale = Number::ONE;
-    while length >= tolerance * n(2) {
-        scale = scale / n(2);
-        length = length / n(2);
-    }
-    let span = line * scale;
-    let (fraction, normal) = solid_hit(shape, end, end.translated(-span), span, direction)?;
-    (fraction * length <= tolerance).then_some((Number::ONE, normal))
-}
-
 fn sphere_overrun(
     center: Vector3,
     radius: Number,
@@ -343,30 +330,6 @@ fn sphere_overrun(
     let half_chord = chord_squared.sqrt() / length;
     let perpendicular = cross(line, center) / length;
     (-direction * half_chord + direction.cross(perpendicular)).unit()
-}
-
-fn solid_hit(
-    shape: Shape,
-    start: Hull,
-    end: Hull,
-    motion: Vector3,
-    direction: Vector3,
-) -> Option<(Number, Vector3)> {
-    let radius = shape.radius();
-    match (start, end, shape) {
-        (Hull::Point(center), Hull::Point(end_center), _)
-        | (Hull::Segment([center, _]), Hull::Segment([end_center, _]), _) => {
-            finite_sphere(center, end_center, radius, motion, motion.length())
-        }
-        (
-            Hull::Box { center, half_edges },
-            Hull::Box {
-                center: end_center, ..
-            },
-            _,
-        ) => cuboid(center, end_center, half_edges, motion, direction),
-        _ => unreachable!("both ray frames contain the same solid"),
-    }
 }
 
 fn finite_sphere(
@@ -427,56 +390,6 @@ fn sphere(center: Vector3, radius: Number, motion: Vector3) -> Option<(Number, V
             .unit()
             .unwrap_or(-direction),
     )
-}
-
-fn cuboid(
-    center: Vector3,
-    end_center: Vector3,
-    half_edges: [Vector3; 3],
-    motion: Vector3,
-    direction: Vector3,
-) -> Option<(Number, Vector3)> {
-    let mut lower = Number::ZERO;
-    let mut upper = Number::ONE;
-    let mut normal = -direction;
-    for axis in box_axes(half_edges) {
-        let along = axis.scaled_direction();
-        let speed = dot_sum(along, [motion]);
-        let to_near = dot_sum(along, [center, -axis.edge]);
-        let to_far = dot_sum(along, [center, axis.edge]);
-        if speed == Number::ZERO {
-            if to_near > Number::ZERO || to_far < Number::ZERO {
-                return None;
-            }
-            continue;
-        }
-        let (entry, exit, entry_edge, outward) = if speed > Number::ZERO {
-            (to_near, to_far, -axis.edge, -axis.direction)
-        } else {
-            (to_far, to_near, axis.edge, axis.direction)
-        };
-        let remaining = dot_sum(along, [end_center, entry_edge]);
-        if (remaining > Number::ZERO && speed > Number::ZERO)
-            || (remaining < Number::ZERO && speed < Number::ZERO)
-        {
-            return None;
-        }
-        let near = if remaining == Number::ZERO {
-            Number::ONE
-        } else {
-            (entry / speed).min(Number::ONE)
-        };
-        let far = exit / speed;
-        if near > lower {
-            lower = near;
-            normal = outward;
-        }
-        upper = upper.min(far);
-        if lower > upper {
-            return None;
-        }
-    }
-    positive_hit(lower, normal)
 }
 
 fn triangle([a, b, c]: [Vector3; 3], start: Vector3, motion: Vector3) -> Option<(Number, Vector3)> {

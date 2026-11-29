@@ -1,6 +1,6 @@
 use thrum_sim3d::{
     DOMAIN_BOUND, FixedHit, FixedLevel, MeshPlacement, MeshSource, PieceBuilder, PrimitiveId,
-    QueryError, RayMode, Shape, SourceError, SweepGap, SweepMode, overlap, ray, sweep,
+    QueryError, RayMode, Shape, SourceError, SweepGap, SweepMode, Vector3, overlap, ray, sweep,
 };
 
 use crate::{
@@ -161,4 +161,78 @@ fn domain_face_is_inclusive_and_invalid_placements_are_named() {
         Some(SourceError::Geometry(QueryError::OutsideDomain))
     );
     assert_eq!(builder.built(), 1);
+}
+
+#[test]
+fn placed_mesh_checks_unrounded_extents_on_both_domain_faces() {
+    let mut builder = PieceBuilder::default();
+    for axis in Vector3::AXES {
+        for sign in [-1, 1] {
+            for scale in [n(1), ratio(3, 2)] {
+                let face = axis * n(sign);
+                let transverse = if axis == Vector3::AXES[0] {
+                    Vector3::AXES[1]
+                } else {
+                    Vector3::AXES[0]
+                };
+                let placement = MeshPlacement {
+                    origin: face * (n(DOMAIN_BOUND) - scale),
+                    axes: [face * scale, transverse, Vector3::ZERO],
+                };
+                for (offset, outside) in [(-1, false), (0, false), (1, true), (8, true)] {
+                    let source = MeshSource::new(
+                        vec![
+                            v(0, 0, 0),
+                            v(0, 1, 0),
+                            v(1, 0, 0) + Vector3::AXES[0] * ratio(offset, 2048),
+                        ],
+                        vec![[0, 1, 2]],
+                    )
+                    .expect("valid source");
+                    assert_eq!(
+                        builder.mesh(0, &source, placement).err(),
+                        outside.then_some(SourceError::Geometry(QueryError::OutsideDomain)),
+                        "{axis:?} {sign} {scale:?} {offset}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn placement_checks_products_lost_to_underflow_and_cancellation() {
+    let [x, _, z] = Vector3::AXES;
+    let mut builder = PieceBuilder::default();
+    let tiny = thrum_core::profile::Number::literal(f32::MIN_POSITIVE) / n(1 << 23);
+    let large_word = n(1 << 25);
+    let large = (large_word * large_word) * (large_word * large_word);
+    let ulp = ratio(1, 1 << 23);
+    for (placement, corner) in [
+        (
+            MeshPlacement {
+                origin: x * n(DOMAIN_BOUND),
+                axes: [x * tiny, Vector3::ZERO, z],
+            },
+            x * ratio(1, 2),
+        ),
+        (
+            MeshPlacement {
+                origin: Vector3::ZERO,
+                axes: [
+                    x * (large * (n(1) + ulp)),
+                    -x * (large * (n(1) + n(2) * ulp)),
+                    z,
+                ],
+            },
+            Vector3::new(n(1) + ulp, n(1), n(0)),
+        ),
+    ] {
+        let source =
+            MeshSource::new(vec![Vector3::ZERO, z, corner], vec![[0, 1, 2]]).expect("valid source");
+        assert_eq!(
+            builder.mesh(0, &source, placement).err(),
+            Some(SourceError::Geometry(QueryError::OutsideDomain)),
+        );
+    }
 }

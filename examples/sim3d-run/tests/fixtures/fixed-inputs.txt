@@ -64,3 +64,29 @@ fixed/gate/moved-recipe recipe 15 17
 fixed/gate/moved ray 1 all c0c00000 00000000 00000000 41400000 00000000 00000000
 fixed/gate/restored-recipe recipe 15 16
 fixed/gate/restored ray 1 all c0c00000 00000000 00000000 41400000 00000000 00000000
+fixed/box-ground/low-terrain heightfield 0 01000000020000000200000000008041000000c1000020c1000000c100000000000000000000000000000000
+fixed/box-ground/higher-terrain heightfield 0 01000000020000000200000000000040000080bf00008840000080bf00000000000000000000000000000000
+fixed/box-ground/ledge box 1 cuboid 00000000 40400000 00000000 3f800000 3f800000 00000000 bf800000 3f800000 00000000 00000000 00000000 3f800000
+fixed/box-ground/ledge-recipe recipe 18 20
+fixed/box-ground/ledge-inside height 2 3fffc000 00000000
+fixed/box-ground/ledge-inside-combined height 3 3fffc000 00000000
+fixed/box-ground/ledge-inside-short ray 3 first 3fffc000 41000000 00000000 00000000 c2000000 00000000
+fixed/box-ground/ledge-inside-long ray 3 first 3fffc000 47000000 00000000 00000000 c7800000 00000000
+fixed/box-ground/ledge-edge height 2 40000000 00000000
+fixed/box-ground/ledge-edge-combined height 3 40000000 00000000
+fixed/box-ground/ledge-edge-short ray 3 first 40000000 41000000 00000000 00000000 c2000000 00000000
+fixed/box-ground/ledge-edge-long ray 3 first 40000000 47000000 00000000 00000000 c7800000 00000000
+fixed/box-ground/ledge-outside height 2 40001000 00000000
+fixed/box-ground/ledge-outside-combined height 3 40001000 00000000
+fixed/box-ground/ledge-outside-short ray 3 first 40001000 41000000 00000000 00000000 c2000000 00000000
+fixed/box-ground/ledge-outside-long ray 3 first 40001000 47000000 00000000 00000000 c7800000 00000000
+fixed/box-ground/steep box 1 cuboid 46000000 00000000 00000000 40800000 46000000 00000000 46000000 c0800000 00000000 00000000 00000000 41800000
+fixed/box-ground/steep-recipe recipe 19 21
+fixed/box-ground/steep-below height 2 00000000 00000000
+fixed/box-ground/steep-below-combined height 3 00000000 00000000
+fixed/box-ground/steep-below-short ray 3 first 00000000 41000000 00000000 00000000 c2000000 00000000
+fixed/box-ground/steep-below-long ray 3 first 00000000 47000000 00000000 00000000 c7800000 00000000
+fixed/box-ground/steep-above height 2 39800000 00000000
+fixed/box-ground/steep-above-combined height 3 39800000 00000000
+fixed/box-ground/steep-above-short ray 3 first 39800000 41000000 00000000 00000000 c2000000 00000000
+fixed/box-ground/steep-above-long ray 3 first 39800000 47000000 00000000 00000000 c7800000 00000000

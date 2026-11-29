@@ -121,3 +121,39 @@ fn edited(bytes: &[u8], offset: usize, word: u32) -> Vec<u8> {
     packet[offset..offset + 4].copy_from_slice(&word.to_le_bytes());
     packet
 }
+
+#[test]
+fn grid_checks_unrounded_horizontal_and_vertical_extents() {
+    let bound = n(32_768);
+    let step = n(1) / n(2048);
+    let outside = Some(SourceError::Geometry(QueryError::OutsideDomain));
+    for (origin_x, origin_y, origin_z, spacing, height, expected) in [
+        (bound - n(1), n(0), n(0), n(1), n(0), None),
+        (bound - n(1), n(0), n(0), n(1) + step, n(0), outside),
+        (n(0), n(0), bound - n(1), n(1) + step, n(0), outside),
+        (n(0), bound, n(0), n(1), step, outside),
+        (n(0), -bound, n(0), n(1), -step, outside),
+        (n(0), -bound, n(0), n(1), n(0), None),
+    ] {
+        let origin = thrum_sim3d::Vector3::new(origin_x, origin_y, origin_z);
+        let packet: Vec<_> = [
+            1,
+            2,
+            2,
+            spacing.to_bits(),
+            origin_x.to_bits(),
+            origin_y.to_bits(),
+            origin_z.to_bits(),
+            0,
+            0,
+            0,
+            height.to_bits(),
+        ]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+        let field = Heightfield::new(2, 2, spacing, origin, vec![n(0), n(0), n(0), height]);
+        assert_eq!(field.err(), expected);
+        assert_eq!(Heightfield::decode(&packet).err(), expected);
+    }
+}

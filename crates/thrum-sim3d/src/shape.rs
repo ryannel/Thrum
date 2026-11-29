@@ -2,7 +2,10 @@ use std::fmt;
 
 use thrum_core::profile::{Number, StateEncode};
 
-use crate::{Vector3, n, predicates::sum};
+use crate::{
+    Vector3, n,
+    predicates::{affine_within, sum},
+};
 
 /// Inclusive bound of the query domain on each axis, in world units.
 pub const DOMAIN_BOUND: i32 = 32_768;
@@ -219,6 +222,30 @@ pub(crate) fn validate_point(point: Vector3) -> Result<(), QueryError> {
         return Err(QueryError::NonFinite);
     }
     if point.max_component() > n(DOMAIN_BOUND) {
+        return Err(QueryError::OutsideDomain);
+    }
+    Ok(())
+}
+
+/// Admit a placed coordinate only if both the stored point and the unrounded
+/// sum of the input words fit. A term-wise bound avoids expansions far inside.
+pub(crate) fn validate_affine_coordinate<const N: usize>(
+    origin: Number,
+    offsets: [(Number, Number); N],
+    placed: Number,
+) -> Result<(), QueryError> {
+    let bound = n(DOMAIN_BOUND);
+    if !placed.is_finite() || placed.abs() > bound {
+        return Err(QueryError::OutsideDomain);
+    }
+    let maximum = offsets
+        .iter()
+        .fold(origin.abs(), |extent, &(scale, coordinate)| {
+            extent + (scale * coordinate).abs()
+        });
+    // At most three products and three additions contribute to the stored
+    // coordinate. This allowance covers their rounding even after cancellation.
+    if placed.abs() + maximum / n(1 << 20) >= bound && !affine_within(origin, offsets, bound) {
         return Err(QueryError::OutsideDomain);
     }
     Ok(())

@@ -4,6 +4,10 @@ use thrum_core::profile::Number;
 
 use crate::{Vector3, n};
 
+mod affine;
+
+pub(crate) use self::affine::within as affine_within;
+
 pub(crate) fn sum<const N: usize>(values: [Number; N]) -> Number {
     sum_terms(&values, &mut [Number::ZERO; N])
 }
@@ -55,16 +59,51 @@ pub(crate) fn two_sum(a: Number, b: Number) -> (Number, Number) {
 
 /// Dot product of a sum of vectors, preserving cancellations between terms.
 pub(crate) fn dot_sum<const N: usize>(axis: Vector3, vectors: [Vector3; N]) -> Number {
-    let mut terms = [[Number::ZERO; 6]; N];
-    for (terms, vector) in terms.iter_mut().zip(vectors) {
-        let (x, x_tail) = product(axis.x, vector.x);
-        let (y, y_tail) = product(axis.y, vector.y);
-        let (z, z_tail) = product(axis.z, vector.z);
-        *terms = [x, y, z, x_tail, y_tail, z_tail];
-    }
+    let terms = dot_terms(axis, vectors);
     sum_terms(
         terms.as_flattened(),
         [[Number::ZERO; 6]; N].as_flattened_mut(),
+    )
+}
+
+/// A projection's rounded value and its low word for comparing slab limits.
+pub(crate) fn dot_sum_parts<const N: usize>(axis: Vector3, vectors: [Vector3; N]) -> [Number; 2] {
+    let terms = dot_terms(axis, vectors);
+    let (head, tail) = sum_parts(
+        terms.as_flattened(),
+        [[Number::ZERO; 6]; N].as_flattened_mut(),
+    );
+    [head, tail]
+}
+
+fn dot_terms<const N: usize>(axis: Vector3, vectors: [Vector3; N]) -> [[Number; 6]; N] {
+    vectors.map(|vector| {
+        let (x, x_tail) = product(axis.x, vector.x);
+        let (y, y_tail) = product(axis.y, vector.y);
+        let (z, z_tail) = product(axis.z, vector.z);
+        [x, y, z, x_tail, y_tail, z_tail]
+    })
+}
+
+/// Difference of products with both factors given as a leading word and a tail.
+pub(crate) fn product_difference(
+    a: [Number; 2],
+    b: [Number; 2],
+    c: [Number; 2],
+    d: [Number; 2],
+) -> Number {
+    let expand = |left: [Number; 2], right: [Number; 2]| {
+        left.map(|word| {
+            right.map(|other| {
+                let (head, tail) = product(word, other);
+                [head, tail]
+            })
+        })
+    };
+    let terms = [expand(a, b), expand(c.map(|word| -word), d)];
+    sum_terms(
+        terms.as_flattened().as_flattened().as_flattened(),
+        &mut [Number::ZERO; 16],
     )
 }
 

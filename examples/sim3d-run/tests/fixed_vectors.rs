@@ -171,3 +171,35 @@ fn retained_inputs_and_answers_name_the_required_cases() {
         Some("40400000")
     );
 }
+
+#[test]
+fn retained_box_ground_recovers_the_footprint_and_steep_face() {
+    let answer = |name: &str| {
+        let prefix = format!("fixed/box-ground/{name} ");
+        FIXED
+            .lines()
+            .find_map(|row| row.strip_prefix(&prefix))
+            .unwrap_or_else(|| panic!("missing {name}"))
+    };
+    for (name, box_height, combined, piece) in [
+        ("ledge-inside", "40402000", "40402000", "1"),
+        ("ledge-edge", "40400000", "40400000", "1"),
+        ("ledge-outside", "none", "c1200000", "0"),
+        ("steep-below", "40800000", "40880000", "0"),
+        ("steep-above", "40900000", "40900000", "1"),
+    ] {
+        assert_eq!(answer(name), format!("height {box_height}"), "{name}");
+        assert_eq!(
+            answer(&format!("{name}-combined")),
+            format!("height {combined}"),
+            "{name}"
+        );
+        for length in ["short", "long"] {
+            let fields: Vec<_> = answer(&format!("{name}-{length}"))
+                .split_ascii_whitespace()
+                .collect();
+            assert_eq!(fields[1], piece, "{name} {length}");
+            assert_eq!(fields[5], combined, "{name} {length}");
+        }
+    }
+}
