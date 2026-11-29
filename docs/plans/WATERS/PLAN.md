@@ -8,9 +8,9 @@
 - Assumption: a fast test aims for about 2 s alone on a quiet Mac.
 - Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
 - Assumption: hull spray at chase distance, the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
-- Assumption: WP20’s close crest finish precedes WP10’s motion review.
+- Assumption: WP20 delivers the beach look and its unloaded cost comparison together before WP10’s motion review.
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
-- Assumption: record cost on Mac at 2560×1440 until the showcase extent exists. WP27’s promotion decision also uses the paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP27](DESIGN.md#underwater-light-spike-wp27)
+- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20 requires an unloaded comparison at 67%. WP27’s promotion decision also uses paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) · [WP27](DESIGN.md#underwater-light-spike-wp27)
 
 ## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
 
@@ -95,10 +95,15 @@
 Resume `build/waters` at `4a94a3cdd370`. Use the four accepted studies and WP16’s reviewed views.
 Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Proof for WP26](DESIGN.md#proof-for-wp26).
 
-## WP20 A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome
+## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-Begin with WP20.1 and WP20.4. [WP13's reading](LOG.md#wp13-face-finish-parked) is a lead only. Repair only a stage a diagnosis names ([risk 18](DESIGN.md#risks)), on the
-target and in the wind that show the cue. Without one, or after three failed looks, end `BLOCKED`.
+Resume `build/waters` with the evidence checkpoint `57a7594c9`. It holds the completed diagnoses.
+The three rejected renderer patches are archived. Start the [connected front and its foam trail](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
+at the trade and gale handoff, carrying one breaker from raised shoulder to spent wash before judging its ends.
+Use the accepted close lip as the control. Every fix round starts with the ordinary whole beach in motion on
+both targets. A failed whole look is Must Fix even when every crop passes. The earlier three-look stop applied
+to tuning the old front's width. Book the named unloaded measurement with the lead for the finished candidate.
+[Handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 

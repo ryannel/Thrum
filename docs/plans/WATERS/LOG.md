@@ -2250,3 +2250,10 @@
   bore and tapered ends in both winds. The Metal frame contract passed and
   the six held depths match the prior run byte for byte.
   [Matched target proof](../../../.orchestrate/evidence/WATERS/WP20/review-repair-1/README.md).
+
+- 2026-11-29 WP20 replanned after the third width repair moved the gale shoulder from 13.16255 s to
+  3.263 s. The lead rejected the whole beach on both targets. WP20 now resolves a connected, peeling
+  wavefront and carries its foam through the swash. The close lip and the diagnoses at `57a7594c9`
+  provide regression controls. Every visual review starts with the beach in motion. The 67% cost
+  comparison requires an unloaded M3 Max. [Design and shipped references](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) ·
+  [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
