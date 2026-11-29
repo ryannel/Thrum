@@ -203,3 +203,45 @@ fn retained_box_ground_recovers_the_footprint_and_steep_face() {
         }
     }
 }
+
+#[test]
+fn retained_solid_edges_hit_at_both_lengths_and_miss_one_word_outside() {
+    let answer = |name: &str| {
+        let prefix = format!("fixed/solid-edge/{name} ");
+        FIXED
+            .lines()
+            .find_map(|row| row.strip_prefix(&prefix))
+            .unwrap_or_else(|| panic!("missing {name}"))
+    };
+    for (case, inside, edge, short_edge) in [
+        ("exact", "3e520000", "3e4c0000", "3e4cccc0"),
+        ("scaled", "c114d000", "c114d000", "c114cccc"),
+    ] {
+        for (probe, box_height, combined, piece) in [
+            ("inside", inside, inside, "1"),
+            ("edge", edge, edge, "1"),
+            ("outside", "none", "c1200000", "0"),
+        ] {
+            let name = format!("{case}/{probe}");
+            assert_eq!(
+                answer(&format!("{name}-box")),
+                format!("height {box_height}")
+            );
+            assert_eq!(
+                answer(&format!("{name}-combined")),
+                format!("height {combined}")
+            );
+            for length in ["short", "long"] {
+                let row = answer(&format!("{name}-{length}"));
+                let fields: Vec<_> = row.split_ascii_whitespace().collect();
+                assert_eq!(fields.len(), 11, "{name} {length}");
+                assert_eq!(fields[1], piece, "{name} {length}");
+                if length == "long" || probe == "outside" {
+                    assert_eq!(fields[5], combined, "{name} {length}");
+                } else if probe == "edge" {
+                    assert_eq!(fields[5], short_edge, "{name} {length}");
+                }
+            }
+        }
+    }
+}

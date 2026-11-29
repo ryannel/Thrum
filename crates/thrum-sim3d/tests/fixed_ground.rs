@@ -318,3 +318,120 @@ fn flat_box_rays_distinguish_in_plane_entry_from_parallel_misses() {
         }
     }
 }
+
+#[test]
+fn solid_box_keeps_its_closed_edge_after_a_long_cast_or_nonuniform_scale() {
+    let slope = ratio(1, 5);
+    let scaled = v(10, 7, 0) / n(10);
+    let cases = [
+        (
+            Vector3::new(-slope, n(1), n(0)),
+            Vector3::new(n(1), slope, n(0)),
+            Vector3::new(-slope, n(1), n(0)),
+            n(1),
+            slope,
+        ),
+        (Vector3::ZERO, scaled, v(-7, 10, 0), n(8), scaled.y - n(10)),
+    ];
+
+    for (center, a, b, edge_x, edge_y) in cases {
+        let c = v(0, 0, 1);
+        let mut builder = PieceBuilder::default();
+        let solid = builder
+            .solid_box(0, center, [a, b, c])
+            .expect("valid solid box");
+        let edge = Vector3::new(edge_x, edge_y, n(0));
+        let inside = center + a + b;
+        let source = MeshSource::new(
+            vec![edge - c, edge + c, inside + c, inside - c],
+            vec![[0, 1, 2], [0, 2, 3]],
+        )
+        .expect("valid face");
+        let mesh = builder
+            .mesh(1, &source, MeshPlacement::IDENTITY)
+            .expect("valid mesh piece");
+        let terrain = builder
+            .heightfield(
+                2,
+                Heightfield::new(2, 2, n(32), v(-16, -24, -16), vec![n(0); 4]).expect("valid grid"),
+            )
+            .expect("valid terrain");
+        let level = FixedLevel::assemble(&[solid, mesh, terrain]);
+
+        for z in [n(-1), n(0), n(1)] {
+            for (x, hits_box) in [
+                (edge_x - ratio(1, 1024), true),
+                (edge_x, true),
+                (edge_x + edge_x * ratio(1, 1 << 23), false),
+                (edge_x + ratio(1, 1024), false),
+            ] {
+                let box_height = downward(&level, x, z, 1).first().map(|hit| hit.1);
+                let face_height = downward(&level, x, z, 2).first().map(|hit| hit.1);
+                assert_eq!(box_height.is_some(), hits_box, "{center:?} {x:?} {z:?}");
+                assert_eq!(face_height.is_some(), hits_box, "{center:?} {x:?} {z:?}");
+                assert_eq!(
+                    downward(&level, x, z, 5).first().map(|hit| hit.1),
+                    box_height.or(Some(n(-24)))
+                );
+                if let (Some(solid), Some(face)) = (box_height, face_height) {
+                    assert!((solid - face).abs() <= ratio(1, 256), "{solid:?} {face:?}");
+                }
+                let start = Vector3::new(x, n(8), z);
+                let motion = v(0, -32, 0);
+                let pair = ray(
+                    start,
+                    motion,
+                    Shape::Cuboid {
+                        center,
+                        half_edges: [a, b, c],
+                    },
+                )
+                .expect("valid pair ray");
+                assert_eq!(pair.is_some(), hits_box);
+                let mut hits = Vec::new();
+                level
+                    .ray(start, motion, 5, RayMode::First, &mut hits)
+                    .expect("valid short ray");
+                if let Some(pair) = pair {
+                    assert_eq!(hits[0].id.piece, 0);
+                    assert_eq!(hits[0].hit, pair);
+                    if x == edge_x {
+                        assert!((pair.point.y - edge_y).abs() <= ratio(1, 1 << 18));
+                    }
+                } else {
+                    assert_eq!(hits[0].id.piece, 2);
+                    assert_eq!(hits[0].hit.point.y, n(-24));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn oblique_solid_box_ray_meets_a_closed_corner_in_either_direction() {
+    let [a, b, c] = [v(1, 2, 2), v(2, 1, -2), v(-2, 2, -1)];
+    let direction = -a + b + c;
+    for center in [Vector3::ZERO, v(32704, -32704, 32704)] {
+        let corner = center + a + b + c;
+        for half_edges in [[a, b, c], [c, b, a], [-b, a, c]] {
+            let shape = Shape::Cuboid { center, half_edges };
+            for motion in [direction, -direction] {
+                let hit = ray(corner - motion, motion * n(2), shape)
+                    .expect("valid oblique ray")
+                    .expect("closed corner hit");
+                assert_eq!(hit.fraction, ratio(1, 2));
+                assert_eq!(hit.point, corner);
+                assert_eq!(hit.depth, n(0));
+
+                let outside = corner - motion + b * ratio(1, 512);
+                assert_eq!(ray(outside, motion * n(2), shape), Ok(None));
+            }
+            let at_corner = ray(corner, Vector3::ZERO, shape)
+                .expect("valid stationary ray")
+                .expect("closed corner hit");
+            assert_eq!(at_corner.fraction, n(0));
+            assert_eq!(at_corner.point, corner);
+            assert_eq!(at_corner.depth, n(0));
+        }
+    }
+}

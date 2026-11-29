@@ -104,3 +104,32 @@ fixed/flat-ground/outside-short ray 3 first 40400800 41800000 40400000 00000000 
 fixed/flat-ground/stationary ray 2 first 3f000000 3f800000 3fc00000 00000000 00000000 00000000
 fixed/flat-ground/coplanar-edge ray 2 first 40800000 40400000 40c00000 c0000000 c0800000 c0c00000
 fixed/flat-ground/parallel-outside-plane ray 2 first 40800000 40800000 40c00000 c0000000 c0800000 c0c00000
+fixed/solid-edge/terrain heightfield 0 01000000020000000200000000000042000080c1000020c1000080c100000000000000000000000000000000
+fixed/solid-edge/exact/box box 1 cuboid be4ccccd 3f800000 00000000 3f800000 3e4ccccd 00000000 be4ccccd 3f800000 00000000 00000000 00000000 3f800000
+fixed/solid-edge/exact/recipe recipe 23 24
+fixed/solid-edge/exact/inside-box height 2 3f7fc000 00000000
+fixed/solid-edge/exact/inside-combined height 3 3f7fc000 00000000
+fixed/solid-edge/exact/inside-short ray 3 first 3f7fc000 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/exact/inside-long ray 3 first 3f7fc000 47000000 00000000 00000000 c7800000 00000000
+fixed/solid-edge/exact/edge-box height 2 3f800000 00000000
+fixed/solid-edge/exact/edge-combined height 3 3f800000 00000000
+fixed/solid-edge/exact/edge-short ray 3 first 3f800000 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/exact/edge-long ray 3 first 3f800000 47000000 00000000 00000000 c7800000 00000000
+fixed/solid-edge/exact/outside-box height 2 3f800001 00000000
+fixed/solid-edge/exact/outside-combined height 3 3f800001 00000000
+fixed/solid-edge/exact/outside-short ray 3 first 3f800001 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/exact/outside-long ray 3 first 3f800001 47000000 00000000 00000000 c7800000 00000000
+fixed/solid-edge/scaled/box box 1 cuboid 00000000 00000000 00000000 3f800000 3f333333 00000000 c0e00000 41200000 00000000 00000000 00000000 3f800000
+fixed/solid-edge/scaled/recipe recipe 23 25
+fixed/solid-edge/scaled/inside-box height 2 40fff800 00000000
+fixed/solid-edge/scaled/inside-combined height 3 40fff800 00000000
+fixed/solid-edge/scaled/inside-short ray 3 first 40fff800 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/scaled/inside-long ray 3 first 40fff800 47000000 00000000 00000000 c7800000 00000000
+fixed/solid-edge/scaled/edge-box height 2 41000000 00000000
+fixed/solid-edge/scaled/edge-combined height 3 41000000 00000000
+fixed/solid-edge/scaled/edge-short ray 3 first 41000000 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/scaled/edge-long ray 3 first 41000000 47000000 00000000 00000000 c7800000 00000000
+fixed/solid-edge/scaled/outside-box height 2 41000001 00000000
+fixed/solid-edge/scaled/outside-combined height 3 41000001 00000000
+fixed/solid-edge/scaled/outside-short ray 3 first 41000001 41000000 00000000 00000000 c2000000 00000000
+fixed/solid-edge/scaled/outside-long ray 3 first 41000001 47000000 00000000 00000000 c7800000 00000000
