@@ -49,7 +49,7 @@
     {
       "id": "WP2",
       "name": "The largest affordable saving is tried in the module that owns the work",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -59,8 +59,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP2/README.md#paired-routes-wp21-wp22",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md"
         },
         {
           "id": "WP2.2",
@@ -69,8 +69,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP2/README.md#paired-routes-wp21-wp22",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md"
         },
         {
           "id": "WP2.3",
@@ -79,8 +79,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP2/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md"
         },
         {
           "id": "WP2.4",
@@ -89,8 +89,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP2/README.md#look-wp24-wp25",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md"
         },
         {
           "id": "WP2.5",
@@ -99,8 +99,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP2/README.md#look-wp24-wp25",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md"
         }
       ],
       "failed_reviews": 0,

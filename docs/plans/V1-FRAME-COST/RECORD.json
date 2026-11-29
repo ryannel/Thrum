@@ -145,7 +145,37 @@
     },
     "WP2": {
       "definitions": "e8ce21c53ea55271272939c3d406422df0a5609589b10701505a49923b13b823",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0256c9dee9f0ad09875a63d7e894a4aae1aab2b4",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass"
+          },
+          "summary": "WP2 passes. The builder tried WP1's first ranked opportunity (draw the 16 m Sun cascade once) in ATMOSPHERE's code and paired it against the parent on all six rows in alternating, reversed complete routes. It then rejected the change on ATMOSPHERE's own reconstruction-off look and kept the parent: the source is unchanged and the submitted frames are byte-identical. The paired record is genuine (it regenerates exactly from the raw session) and the rejection is visible in the captures. The only defects are in how the record words the timing results, and none of them changes the decision, so they are Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 122540,
+            "cached": 3871217,
+            "output": 25671,
+            "cost_usd": 2.267639,
+            "turns": 1
+          },
+          "at": "2026-11-29T12:59:33Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 2",
@@ -177,6 +207,13 @@
           "cost_usd": 9.445088,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0256c9dee9f0ad09875a63d7e894a4aae1aab2b4",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP2-review.md",
+        "checked": "aea5b0960960952064f59d4d7e69f682fe53176c",
+        "at": "2026-11-29T12:59:33Z"
       }
     },
     "WP3": {
