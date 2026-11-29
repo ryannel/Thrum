@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-a-capture-that-drops-frames",
-        "module": "T2-CAPTURE",
-        "milestone": "WP5",
-        "reason": "Require a reported incomplete condition before propagating capture exit 75"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "APPLE-TILE",
+        "milestone": "WP14",
+        "reason": "Supervise pre-origin progress and cancellation alongside the T2 capture verdicts"
       },
-      "pin": "f88dbac2408d259fbe34c51dc9bcda4bad60f77eec4c49ea230829b2307278bd"
+      "pin": "f83c2f70569540c3cfa9719960861279966f4f36f0d9400d177eac41707a58b2"
     },
     {
       "id": "chrome-day-sdr",
