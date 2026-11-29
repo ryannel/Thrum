@@ -170,6 +170,27 @@ pub struct WindowGovernor {
     pub exit_content_report: Option<std::path::PathBuf>,
 }
 
+enum WindowQuality {
+    Static,
+    Governed,
+    #[cfg(feature = "proving")]
+    FixedFrameCost,
+}
+
+impl WindowGovernor {
+    fn quality(&self) -> WindowQuality {
+        #[cfg(feature = "proving")]
+        if self.fixed_frame_cost {
+            return WindowQuality::FixedFrameCost;
+        }
+        if self.enabled {
+            WindowQuality::Governed
+        } else {
+            WindowQuality::Static
+        }
+    }
+}
+
 /// Options passed from the process edge to the interface scene.
 #[cfg(feature = "proving")]
 #[derive(Default)]
@@ -311,6 +332,7 @@ pub fn run_window(
             )
         })
         .map(|proof| proof.output.join("game-output.jsonl"));
+    let quality = governor.quality();
     let game = || -> Result<_, thrum_app::GameError> {
         Ok(HostedGame(WindowGame {
             demo: setup
@@ -331,9 +353,7 @@ pub fn run_window(
                 solar_sweep: governor.solar_sweep,
                 chart_jump: governor.chart_jump,
             }),
-            governor_enabled: governor.enabled,
-            #[cfg(feature = "proving")]
-            fixed_frame_cost: governor.fixed_frame_cost,
+            quality,
             #[cfg(feature = "proving")]
             capture_eye: None,
             #[cfg(feature = "proving")]
@@ -410,9 +430,7 @@ struct WindowGame {
     menu: Option<crate::interface_menu::Menu>,
     #[cfg(feature = "proving")]
     capture_route: Option<RouteInput>,
-    governor_enabled: bool,
-    #[cfg(feature = "proving")]
-    fixed_frame_cost: bool,
+    quality: WindowQuality,
     #[cfg(feature = "proving")]
     capture_eye: Option<[f32; 3]>,
     #[cfg(feature = "proving")]
@@ -547,9 +565,7 @@ fn capture_game_with_route_limit(
         capture_cooked,
         capture_eye: fixed_capture_eye()?,
         hardware: Vec::new(),
-        governor_enabled: false,
-        #[cfg(feature = "proving")]
-        fixed_frame_cost: false,
+        quality: WindowQuality::Static,
         capture_route: std::env::var_os("THRUM_CAPTURE_RUNTIME_ROUTE")
             .map(std::fs::read_to_string)
             .transpose()
@@ -853,14 +869,11 @@ impl RuntimeSetup for WindowGame {
             interval: std::time::Duration::ZERO,
             thermal: thrum_render::governor::ThermalState::Nominal,
         };
-        #[cfg(feature = "proving")]
-        let fixed = self.fixed_frame_cost;
-        #[cfg(not(feature = "proving"))]
-        let fixed = false;
-        let admitted = if fixed {
-            host.fix_frame_cost_quality(display)
-        } else {
-            !self.governor_enabled || host.enable_governor(display)
+        let admitted = match self.quality {
+            WindowQuality::Static => true,
+            WindowQuality::Governed => host.enable_governor(display),
+            #[cfg(feature = "proving")]
+            WindowQuality::FixedFrameCost => host.fix_frame_cost_quality(display),
         };
         if !admitted {
             return Err("governor requires a prepared TAAU scene".to_owned());

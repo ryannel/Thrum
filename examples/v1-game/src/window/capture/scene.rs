@@ -19,7 +19,7 @@ use crate::{
     controls::GameControls,
     host::Runtime,
     hosted::HostedGame,
-    window::{SceneCapture, WindowGame},
+    window::{SceneCapture, WindowGame, WindowQuality},
 };
 
 #[cfg(feature = "creation-counters")]
@@ -184,8 +184,7 @@ pub(in crate::window) async fn run(
         interface_text: None,
         menu: None,
         capture_route: None,
-        governor_enabled: false,
-        fixed_frame_cost: false,
+        quality: WindowQuality::Static,
         capture_eye: None,
         capture_cooked: None,
         cloud_capture: false,
