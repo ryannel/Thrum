@@ -357,7 +357,7 @@
     {
       "id": "WP3",
       "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
       "items": [
         {
@@ -375,7 +375,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.1.log"
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.1.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -391,8 +393,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.2.log"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.3",
@@ -408,8 +412,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.3.log"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.4",
@@ -425,8 +431,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.4.log"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.5",
@@ -443,7 +451,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.5.log"
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.5.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.6",
@@ -451,7 +461,9 @@
           "ask": "Trace a gate edit and a short ray through a level containing a spread mesh. Does assembly use existing piece bounds and handles without copying or walking the unchanged meshes' triangles? Does query traversal skip disjoint subtrees in both WP2 trees, find heightfield cells from their grid positions, and call the pair test on each surviving primitive with the original cast? Identify where piece builds in the gate test are counted.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.6.md"
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.6.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.7",
@@ -474,7 +486,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.7.log"
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.7.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
           "id": "WP3.8",
@@ -497,11 +511,35 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.8.log"
+          "evidence": ".orchestrate/evidence/SIM-3D/WP3/WP3.8.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Ground height selects a box outside its footprint",
+          "item": "WP3.3",
+          "repeat": false
+        },
+        {
+          "name": "Ground height understates the top of a steep box face",
+          "item": "WP3.3",
+          "repeat": false
+        },
+        {
+          "name": "Mesh placement admits a corner beyond the domain face",
+          "item": "WP3.2",
+          "repeat": false
+        },
+        {
+          "name": "Heightfield decoding admits a grid extending beyond the domain face",
+          "item": "WP3.4",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",

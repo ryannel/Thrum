@@ -657,7 +657,62 @@
     },
     "WP3": {
       "definitions": "610b2cd3d5a11c76ef9d3b8c07f9aa3d6c03d676d34e0f85b547e2949a666e79",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b2a5e4f09a4342702c7c386ab07a55a7b7f88e27",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "fail",
+            "WP3.3": "fail",
+            "WP3.4": "fail",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Ground height selects a box outside its footprint",
+              "item": "WP3.3",
+              "repeat": false
+            },
+            {
+              "name": "Ground height understates the top of a steep box face",
+              "item": "WP3.3",
+              "repeat": false
+            },
+            {
+              "name": "Mesh placement admits a corner beyond the domain face",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "Heightfield decoding admits a grid extending beyond the domain face",
+              "item": "WP3.4",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails three of eight items. Ground height can select a tilted box 13 units above the terrain where the box ends, and rounding at the domain face admits out-of-bounds mesh and heightfield geometry. The retained gate, query ordering, tree traversal and Mac/Chrome vector comparisons passed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 118864,
+            "cached": 3472000,
+            "output": 14186,
+            "turns": 1
+          },
+          "at": "2026-11-29T05:43:22Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module SIM-3D, up to WP4: write their items in its done-when file. Its plan names them al",
