@@ -38,12 +38,15 @@ pub(crate) struct Program {
     pub(crate) rule_names: RuleNames,
     rate: u32,
     pub(crate) prefabs: Arc<Catalog>,
+    pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) staging: Arc<Mutex<crate::prefab::staging::Staging>>,
     pub(crate) input: crate::input::frame::Maps,
 }
 
 struct ScenePlan {
     space_cell: Option<crate::CellSize>,
+    tiles: Arc<crate::Tileset>,
+    level_limit: usize,
     label: &'static str,
     resources: Vec<crate::runtime::ValueRef>,
     first_phase: Option<usize>,
@@ -259,6 +262,7 @@ impl Program {
         global: &[TypeId],
         rate: u32,
         prefabs: Catalog,
+        content: Arc<crate::content::Catalog>,
         capacity: usize,
         rules_module: Option<crate::RulesModule>,
     ) -> Result<(Self, ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
@@ -358,6 +362,8 @@ impl Program {
             }
             scenes.push(ScenePlan {
                 space_cell,
+                tiles: definition.tiles,
+                level_limit: definition.level_limit.unwrap_or(256),
                 label: definition.label,
                 resources: definition.resources,
                 first_phase: definition.first_phase,
@@ -381,6 +387,26 @@ impl Program {
                 .flat_map(Step::signatures)
                 .flat_map(|(_, signature)| signature.action_maps()),
         )?;
+        for (index, scene) in scenes.iter_mut().enumerate() {
+            let mut providers = global.to_vec();
+            providers.extend(scene.resources.iter().map(|value| value.id()));
+            for callback in scene.tiles.callbacks() {
+                let callback = callback.invoke.lock().expect("glyph callback");
+                let signature = &callback.signature;
+                signature.validate(callback.name, &providers, Some(names.0[index].id))?;
+                if signature.reads_space() {
+                    scene.space_cell.get_or_insert_default();
+                }
+                for (column, _) in signature.columns() {
+                    if !columns.iter().any(|known| known.key == column.key) {
+                        columns.push(column);
+                    }
+                }
+                if signature.checks_entity_overlap() {
+                    scene.signatures.push((callback.name, signature.clone()));
+                }
+            }
+        }
         let mut add = |column: Column| {
             if !columns.iter().any(|known| known.key == column.key) {
                 columns.push(column);
@@ -432,6 +458,7 @@ impl Program {
                 rule_names,
                 rate,
                 prefabs: Arc::new(prefabs),
+                content,
                 staging: Arc::new(Mutex::new(staging)),
                 input,
             },
@@ -449,6 +476,18 @@ impl Program {
         let mut slots = Vec::new();
         let mut systems = Vec::new();
         let mut rule_names = RuleNames::default();
+        for scene in scenes {
+            for (index, callback) in scene.tiles.callbacks().enumerate() {
+                callback.register(
+                    &mut rule_names,
+                    RuleOrigin::Scene(
+                        scene.label,
+                        u32::try_from(index).expect("one glyph per character"),
+                    ),
+                    rules_module,
+                )?;
+            }
+        }
         for (index, step) in main.into_iter().enumerate() {
             let id = u32::try_from(index).map_err(|_| Error::invalid("scene", "too many rules"))?;
             if let Some(scene) = step.scene() {
@@ -460,7 +499,9 @@ impl Program {
             }
             let writes_structure = matches!(step, Step::Manual | Step::Install)
                 || step.signatures().any(|(_, signature)| {
-                    contains_entities(signature) || crate::player::mutates_roster(signature)
+                    contains_entities(signature)
+                        || crate::level::edits(signature)
+                        || crate::player::mutates_roster(signature)
                 });
             let mut accesses = Vec::new();
             if writes_structure {
@@ -541,6 +582,10 @@ impl Program {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
+        (&self.scenes[scene].tiles, self.scenes[scene].level_limit)
     }
 
     pub(crate) fn names(&self) -> &Names {
@@ -637,6 +682,18 @@ impl Program {
                     scratch.release_directory();
                     edited?;
                 }
+                if call
+                    .candidate
+                    .requests
+                    .lock()
+                    .expect("requests")
+                    .error
+                    .is_none()
+                    && !call.candidate.glyphs.is_empty()
+                {
+                    self.place_glyphs(call, &entities, &mut scratch, &parts)
+                        .map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
+                }
                 if let Some(error) = call
                     .candidate
                     .requests
@@ -675,6 +732,62 @@ impl Program {
         })();
         scratch.return_prefab_buffers();
         result
+    }
+
+    fn place_glyphs(
+        &self,
+        call: &mut Call<'_, '_, '_>,
+        entities: &crate::runtime::LiveDirectory,
+        changes: &mut Changes,
+        parts: &ReadContextParts<'_>,
+    ) -> Result {
+        let candidate = &mut *call.candidate;
+        let glyphs = std::mem::take(&mut candidate.glyphs);
+        let tiles = Arc::clone(&candidate.tiles);
+        candidate
+            .hierarchy_rows
+            .prepare(entities, &candidate.state.tree);
+        changes.prepare_player_edits(candidate, entities, call.world.read().capacity());
+        let mut context = Context {
+            world: call.world,
+            bindings: &call.slot.bindings,
+            candidate,
+            columns: &self.columns,
+            changes,
+            name: "tile glyph spawn",
+        };
+        for placed in glyphs {
+            let mut function = tiles
+                .callback(placed.glyph)
+                .invoke
+                .lock()
+                .expect("glyph callback");
+            context.candidate.placed = Some(placed);
+            let run = if function.signature.random_parameter().is_some() {
+                context.candidate.state.count_random_run(function.name)
+            } else {
+                0
+            };
+            let parts = ReadContextParts {
+                stream: function.stream,
+                run,
+                player: None,
+                ..*parts
+            };
+            let result = catch_unwind(AssertUnwindSafe(|| function.call(&mut context, &parts)));
+            context.candidate.placed = None;
+            match result {
+                Ok(result) => result?,
+                Err(_) => {
+                    return Err(Error::invalid(
+                        function.name,
+                        format!("glyph {:?} at {:?} panicked", placed.glyph, placed.cell),
+                    ));
+                }
+            }
+        }
+        context.changes.release_directory();
+        Changes::finish_player_edits(&mut context)
     }
 
     fn apply_player_edits(
@@ -755,6 +868,19 @@ impl Program {
         elapsed: u64,
         call: &mut Call<'_, '_, '_>,
     ) -> Result {
+        if !rule.phases.is_empty() {
+            let state = &call.candidate.state;
+            let active = state
+                .phase
+                .map(|index| &self.names.0[state.scene].phase_values[index]);
+            if active.is_none_or(|phase| {
+                rule.phases
+                    .iter()
+                    .any(|selection| !selection.has(phase.any()))
+            }) {
+                return Ok(());
+            }
+        }
         if let Some(interval) = rule.cadence
             && (elapsed == 0 || !elapsed.is_multiple_of(interval.ticks(self.rate).max(1)))
         {
@@ -799,6 +925,16 @@ impl Program {
                 candidate.hierarchy_rows.invalidate();
                 candidate.state.scene = *index;
                 candidate.state.space_cell = self.scenes[*index].space_cell;
+                if candidate.state.level.used() {
+                    candidate
+                        .level_cache
+                        .retain_tick(call.tick, &candidate.state.level_built.0);
+                    Arc::make_mut(&mut candidate.state.level).leave();
+                    candidate.state.level_built = crate::level::Derived::default();
+                }
+                let (tiles, limit) = self.level(*index);
+                candidate.tiles.clone_from(tiles);
+                candidate.level_limit = limit;
                 candidate.state.away = self.scenes[*index].away;
                 candidate.state.entry_characters.clear();
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
@@ -847,6 +983,7 @@ impl Program {
                         &call.slot.bindings,
                         &call.candidate.entities,
                         &call.candidate.state.tree,
+                        &call.candidate.state.level_built.0,
                     );
             }
         }

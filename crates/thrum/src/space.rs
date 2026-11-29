@@ -43,7 +43,7 @@ impl Layer {
 }
 
 #[derive(Data, Copy)]
-enum Geometry {
+pub(crate) enum Geometry {
     Circle(Num),
     Rect(Vec2),
     Capsule(Num, Num),
@@ -57,8 +57,8 @@ enum Geometry {
 /// assert_eq!(body, Collider2d::circle(0.5));
 /// ```
 pub struct Collider2d {
-    geometry: Geometry,
-    offset: Vec2,
+    pub(crate) geometry: Geometry,
+    pub(crate) offset: Vec2,
     layer: Layer,
 }
 
@@ -208,6 +208,7 @@ impl Default for CellSize {
 struct Body {
     entity: Entity,
     centre: Vec2,
+    position: Vec2,
     collider: Collider2d,
 }
 
@@ -226,7 +227,7 @@ impl Body {
     }
 }
 
-fn planar(point: Vec2) -> Vector {
+pub(crate) fn planar(point: Vec2) -> Vector {
     Vector {
         x: point.x.0,
         y: point.y.0,
@@ -307,6 +308,7 @@ pub(crate) struct SpaceRows {
     cell: Option<CellSize>,
     motion: Arc<MotionRows>,
     current: Arc<Snapshot>,
+    paths: Arc<path::Paths>,
     rows: Vec<Body>,
 }
 
@@ -315,6 +317,7 @@ struct MotionRows {
     start: Vec<Body>,
     start_layers: BTreeMap<Layer, Vec<usize>>,
     births: Vec<Body>,
+    level: Arc<crate::level::Built>,
 }
 
 impl MotionRows {
@@ -339,6 +342,28 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
 }
 
 impl SpaceRows {
+    #[cfg(test)]
+    pub(crate) fn path_count(&self) -> usize {
+        self.paths.len()
+    }
+
+    fn start_position(&self, entity: Entity) -> Option<Vec2> {
+        [&self.motion.start, &self.motion.births]
+            .into_iter()
+            .find_map(|bodies| {
+                bodies
+                    .binary_search_by_key(&entity, |body| body.entity)
+                    .ok()
+                    .map(|index| bodies[index].position)
+            })
+    }
+
+    pub(crate) fn end_motion(&mut self) {
+        if !self.paths.is_empty() {
+            Arc::make_mut(&mut self.paths).clear();
+        }
+    }
+
     pub(crate) fn builds(&self) -> u64 {
         self.current.builds
     }
@@ -356,11 +381,13 @@ impl SpaceRows {
         bindings: &Bindings,
         entities: &LiveDirectory,
         tree: &Tree,
+        level: &Arc<crate::level::Built>,
     ) {
         let motion = reuse(&mut self.motion);
         collect(world, bindings, entities, tree, &mut motion.start);
         motion.index_start();
         motion.births.clear();
+        motion.level.clone_from(level);
     }
 
     pub(crate) fn newborn(
@@ -449,7 +476,7 @@ impl<'t> SpaceColumns<'t> {
         }
         let offset = collider.offset;
         let parented = self.tree.parent(entity).is_some();
-        let (centre, scale) = if let Some(local) = self.two.at_slot(handle.slot) {
+        let (position, centre, scale) = if let Some(local) = self.two.at_slot(handle.slot) {
             let at = if parented {
                 self.tree.world(entity, |entity| {
                     self.two
@@ -459,7 +486,11 @@ impl<'t> SpaceColumns<'t> {
             } else {
                 local.0
             };
-            (at.position + at.turn.rotate(offset * at.scale), at.scale)
+            (
+                local.0.position,
+                at.position + at.turn.rotate(offset * at.scale),
+                at.scale,
+            )
         } else if let Some(local) = self.three.at_slot(handle.slot) {
             let at = if parented {
                 self.tree.world(entity, |entity| {
@@ -474,11 +505,12 @@ impl<'t> SpaceColumns<'t> {
                 at.rotation
                     .rotate(crate::vec3(offset.x * at.scale, 0, offset.y * at.scale));
             (
+                vec2(local.0.position.x, local.0.position.z),
                 vec2(at.position.x + shift.x, at.position.z + shift.z),
                 at.scale,
             )
         } else {
-            (offset, Num::ONE)
+            (Vec2::ZERO, offset, Num::ONE)
         };
         let magnification = scale.abs();
         collider.geometry = match collider.geometry {
@@ -491,12 +523,13 @@ impl<'t> SpaceColumns<'t> {
         Some(Body {
             entity,
             centre,
+            position,
             collider,
         })
     }
 }
 
-fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
+pub(crate) fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
     Error::refused(
         "T0310",
         "Space2d",
@@ -514,7 +547,10 @@ fn spatial_error(error: thrum_sim2d::QueryError) -> Error {
 pub struct SpaceLoan {
     current: Arc<Snapshot>,
     motion: Arc<MotionRows>,
+    paths: Arc<path::Paths>,
     tick_dt: Num,
+    level: Arc<crate::level::Built>,
+    level_count: usize,
     requests: Option<Arc<Mutex<Requests>>>,
 }
 
@@ -572,7 +608,12 @@ unsafe impl Param for Space2d<'_> {
         rows.update(context)?;
         state.current.clone_from(&rows.current);
         state.motion.clone_from(&rows.motion);
+        state.paths.clone_from(&rows.paths);
         state.tick_dt = context.tick.dt();
+        state
+            .level
+            .clone_from(&context.candidate.state.level_built.0);
+        state.level_count = context.candidate.state.level.count();
         state.requests = Some(Arc::clone(&context.candidate.requests));
         Ok(())
     }
@@ -588,11 +629,14 @@ unsafe impl Param for Space2d<'_> {
         // Leave the reusable snapshots in the shared store when the rule ends.
         state.current = Arc::clone(&EMPTY_SNAPSHOT);
         state.motion = Arc::clone(&EMPTY_MOTION);
+        state.paths = Arc::clone(&EMPTY_PATHS);
+        state.level = Arc::clone(&crate::level::EMPTY_LEVEL);
         state.requests = None;
         Ok(())
     }
 }
 
+static EMPTY_PATHS: std::sync::LazyLock<Arc<path::Paths>> = std::sync::LazyLock::new(Arc::default);
 static EMPTY_MOTION: std::sync::LazyLock<Arc<MotionRows>> = std::sync::LazyLock::new(Arc::default);
 static EMPTY_SNAPSHOT: std::sync::LazyLock<Arc<Snapshot>> = std::sync::LazyLock::new(Arc::default);
 
@@ -601,7 +645,10 @@ impl Default for SpaceLoan {
         Self {
             current: Arc::clone(&EMPTY_SNAPSHOT),
             motion: Arc::clone(&EMPTY_MOTION),
+            paths: Arc::clone(&EMPTY_PATHS),
             tick_dt: Num::ZERO,
+            level: Arc::clone(&crate::level::EMPTY_LEVEL),
+            level_count: 0,
             requests: None,
         }
     }
@@ -609,5 +656,9 @@ impl Default for SpaceLoan {
 
 impl ReadOnly for Space2d<'_> {}
 
+mod movement;
+pub(crate) mod path;
+pub use movement::{Move2d, Moved2d, Side};
 mod query;
+pub(crate) use query::{BodyPath, Filter};
 pub use query::{Found, Hit, Layers, Motion, Near, Swept};

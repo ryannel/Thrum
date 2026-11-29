@@ -12,6 +12,14 @@
     "device": "The M3 Max proof uses CPU-only rules. A spawn-call allocation counter covers the first customized spawn, a burst with disabled children up to world capacity, and reuse after cancelling a reserved spawn.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP11/index.md"
   },
+  "game_sdk_levels": {
+    "scope": "GAME-SDK WP12 typed content, fixed collision, followed 2D moves and Skylark's windowless rules",
+    "implementation": "The SDK admits typed RON records at startup and loads a scene's level recipe at rule boundaries. A fixed collision index is reused across sheet changes and rewind. Timed move legs live in tick scratch. Skylark uses registered shared settings and publicly documented SDK queries.",
+    "correctness": "Windowless Mac guards exercise authored glyph placements, refused content and edits, recipe identity and replay, fixed and mixed-layer contacts, timed slides, early stops, carried motion, and Skylark's jump and respawn rules.",
+    "visuals": "This work package runs without a window.",
+    "device": "The Mac CPU storage record measures a 16-byte Transform2d before and after. Open, floor and straight carried motion retain no path. The slide and early stop retain two legs each until the tick commits.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP12/index.md"
+  },
   "game_sdk_crowd": {
     "scope": "GAME-SDK WP2 portable crowd, player roster, action maps and control",
     "implementation": "The SDK admits packed action frames and roster changes at tick boundaries. Character spawns, possession and departures land between rules. The Game returned by the entry point carries the rules declaration, and the source checker verifies that value before checking its module. A separate rules library resolves to an unambiguous Cargo target at compile time.",

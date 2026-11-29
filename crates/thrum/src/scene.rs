@@ -71,6 +71,8 @@ pub(crate) struct Definition {
     pub(crate) label: &'static str,
     pub(crate) resources: Vec<ValueRef>,
     pub(crate) space_cell: Option<crate::CellSize>,
+    pub(crate) tiles: Arc<crate::Tileset>,
+    pub(crate) level_limit: Option<usize>,
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) first_phase: Option<usize>,
     pub(crate) phases: Vec<PhaseDefinition>,
@@ -173,6 +175,28 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn space2d(&mut self, cell_size: crate::CellSize) {
         self.definition.space_cell = Some(cell_size);
+    }
+
+    /// Describe the glyphs of maps loaded in this scene.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = Scene::<()>::default();
+    /// scene.tiles(Tileset::new("dungeon").solid('#', Layer::new("stone")));
+    /// ```
+    pub fn tiles(&mut self, tiles: crate::Tileset) {
+        self.definition.tiles = Arc::new(tiles);
+        self.definition.space_cell.get_or_insert_default();
+    }
+
+    /// Set the number of map and shape pieces the scene can hold. The default is 256.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().level_shapes(64);
+    /// ```
+    pub const fn level_shapes(&mut self, count: usize) {
+        self.definition.level_limit = Some(count);
     }
 
     #[doc = scene_example!("Provide a resource when this scene is entered.", "#[derive(Resource)] struct Score(u32);", "scene.resource(Score(0));")]

@@ -1,0 +1,458 @@
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
+
+use crate::{
+    Error, Layer, Num, Prefab, Result, Spawn, Vec2,
+    rule::{
+        Invocation, ReadFunction, RuleNames, RuleOrigin,
+        params::{Param, ParameterList, ReadContext, ReadOnly},
+    },
+    vec2,
+};
+
+/// The column and row of a cell, zero-based from the top left.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let _: thrum::Cell = (2, 3);
+/// ```
+pub type Cell = (u32, u32);
+
+/// A named place at the centre of one or more level cells.
+///
+/// ```
+/// use thrum::Mark;
+/// const START: Mark = Mark::new("start");
+/// assert_ne!(START, Mark::new("finish"));
+/// ```
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Mark(pub(super) &'static str);
+
+impl Mark {
+    /// Name a place used by a tileset.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _start = Mark::new("start");
+    /// ```
+    pub const fn new(name: &'static str) -> Self {
+        Self(name)
+    }
+}
+
+/// Rows of glyphs stored in a content record.
+///
+/// ```
+/// use thrum::Tilemap;
+/// let map = Tilemap::from_rows([" #", "##"]);
+/// assert_eq!(map.cells_with('#').count(), 3);
+/// ```
+#[derive(Clone, Debug)]
+pub struct Tilemap {
+    pub(super) key: Option<u128>,
+    rows: Arc<[String]>,
+    size: Cell,
+}
+
+impl Tilemap {
+    /// Make a tile map from rows in an authored record or a test fixture.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _map = Tilemap::from_rows(["# ", "##"]);
+    /// ```
+    ///
+    /// # Panics
+    /// A map exceeds the 32-bit count of columns or rows.
+    pub fn from_rows(rows: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        let rows: Arc<[String]> = rows.into_iter().map(Into::into).collect();
+        let width = rows
+            .iter()
+            .map(|row| row.chars().count())
+            .max()
+            .unwrap_or(0);
+        let size = (
+            u32::try_from(width).expect("tile width"),
+            u32::try_from(rows.len()).expect("tile height"),
+        );
+        Self {
+            key: None,
+            rows,
+            size,
+        }
+    }
+
+    /// Width and height in cells, using the widest row.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Tilemap::from_rows(["##", "#"]).size(), (2, 2));
+    /// ```
+    pub const fn size(&self) -> Cell {
+        self.size
+    }
+
+    /// The authored rows from top to bottom.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let map = Tilemap::from_rows(["top", "bottom"]);
+    /// assert_eq!(map.rows().next(), Some("top"));
+    /// ```
+    pub fn rows(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.rows.iter().map(String::as_str)
+    }
+
+    /// The glyph at a cell. Missing cells count as space.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Tilemap::from_rows(["# "]).glyph_at((0, 0)), '#');
+    /// ```
+    pub fn glyph_at(&self, (column, row): Cell) -> char {
+        self.rows
+            .get(row as usize)
+            .and_then(|row| row.chars().nth(column as usize))
+            .unwrap_or(' ')
+    }
+
+    /// Visit authored cells in row order, from left to right.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let map = Tilemap::from_rows(["##"]);
+    /// assert_eq!(map.cells().count(), 2);
+    /// ```
+    pub fn cells(&self) -> impl Iterator<Item = (Cell, char)> + '_ {
+        (0..self.size.1).zip(self.rows()).flat_map(|(y, row)| {
+            (0..self.size.0)
+                .zip(row.chars())
+                .map(move |(x, glyph)| ((x, y), glyph))
+        })
+    }
+
+    /// Visit the cell centres of a glyph with unit tiles and the origin at the bottom left.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let map = Tilemap::from_rows([" #"]);
+    /// assert_eq!(map.cells_with('#').next(), Some(vec2(1.5, 0.5)));
+    /// ```
+    pub fn cells_with(&self, glyph: char) -> impl Iterator<Item = Vec2> + '_ {
+        self.cells()
+            .filter(move |&(_, found)| found == glyph)
+            .map(|(cell, _)| self.centre(cell))
+    }
+
+    pub(super) fn centre(&self, (column, row): Cell) -> Vec2 {
+        vec2(Num::from(column) + 0.5, Num::from(self.size.1 - row) - 0.5)
+    }
+
+    pub(crate) fn bind(&mut self, key: u128) {
+        self.key = Some(key);
+    }
+}
+
+/// Where a glyph's spawn function was placed.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.y),) }
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Placed {
+    /// The world position at the cell centre.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn x(placed: Placed) -> Num { placed.at.x }
+    /// ```
+    pub at: Vec2,
+    /// The zero-based column and row.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn row(placed: Placed) -> u32 { placed.cell.1 }
+    /// ```
+    pub cell: Cell,
+    /// The character in the level file.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn token(placed: Placed) -> char { placed.glyph }
+    /// ```
+    pub glyph: char,
+}
+
+// SAFETY: The glyph callback lends a copy of its placement.
+#[expect(unsafe_code, reason = "trusted SDK glyph adapter")]
+unsafe impl Param for Placed {
+    type State = Option<Self>;
+    type Item<'t> = Self;
+
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.0.0.push(crate::rule::access::Parameter::GlyphIdentity(
+            name.to_owned(),
+        ));
+    }
+
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        *state = Some(context.candidate.placed.ok_or_else(|| {
+            Error::refused(
+                "T0610",
+                context.name,
+                "Placed is only available to a glyph spawn",
+                "Use this function in Tileset::spawns.",
+            )
+        })?);
+        Ok(())
+    }
+
+    fn item(state: &mut Self::State, _: &ReadContext<'_>) -> Self {
+        state.expect("prepared glyph placement")
+    }
+}
+
+impl ReadOnly for Placed {}
+
+#[derive(Default)]
+pub(super) struct Glyph {
+    pub(super) solid: Option<(Layer, bool)>,
+    pub(super) mark: Option<Mark>,
+    pub(super) spawn: Option<GlyphSpawn>,
+    tile: Option<String>,
+}
+
+/// The scene's meaning for each glyph, with its default drawing sheet.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let set = Tileset::new("stone").solid('#', Layer::new("terrain")).marks('@', Mark::new("start"));
+/// Scene::<()>::default().tiles(set);
+/// ```
+pub struct Tileset {
+    pub(super) sheet: String,
+    pub(super) size: Num,
+    pub(super) glyphs: BTreeMap<char, Glyph>,
+}
+
+impl Default for Tileset {
+    fn default() -> Self {
+        Self {
+            sheet: String::new(),
+            size: Num::ONE,
+            glyphs: BTreeMap::new(),
+        }
+    }
+}
+
+impl Tileset {
+    /// Select the default drawing sheet by its stable asset name.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone");
+    /// ```
+    pub fn new(sheet: impl Into<String>) -> Self {
+        Self {
+            sheet: sheet.into(),
+            ..Self::default()
+        }
+    }
+
+    /// Set the side length of a tile in world units.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone").tile_size(2);
+    /// ```
+    pub fn tile_size(mut self, size: impl Into<Num>) -> Self {
+        self.size = size.into();
+        self
+    }
+
+    /// Put a solid tile on the given layer.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone").solid('#', Layer::new("walls"));
+    /// ```
+    pub fn solid(mut self, glyph: char, layer: Layer) -> Self {
+        self.glyphs.entry(glyph).or_default().solid = Some((layer, false));
+        self
+    }
+
+    /// Put a platform on the given layer that only blocks from above.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone").one_way('=', Layer::new("platforms"));
+    /// ```
+    pub fn one_way(mut self, glyph: char, layer: Layer) -> Self {
+        self.glyphs.entry(glyph).or_default().solid = Some((layer, true));
+        self
+    }
+
+    /// Name the centre of each occurrence of this glyph.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone").marks('@', Mark::new("start"));
+    /// ```
+    pub fn marks(mut self, glyph: char, mark: Mark) -> Self {
+        self.glyphs.entry(glyph).or_default().mark = Some(mark);
+        self
+    }
+
+    /// Draw the named tile at each occurrence of this glyph.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _set = Tileset::new("stone").draws(':', "vine");
+    /// ```
+    pub fn draws(mut self, glyph: char, tile: impl Into<String>) -> Self {
+        self.glyphs.entry(glyph).or_default().tile = Some(tile.into());
+        self
+    }
+
+    /// Spawn a prefab or call a read-only spawn function at each occurrence.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.y),) }
+    /// let _set = Tileset::new("stone").spawns('o', coin);
+    /// ```
+    pub fn spawns<M>(mut self, glyph: char, spawn: impl TileSpawn<M>) -> Self {
+        self.glyphs.entry(glyph).or_default().spawn = Some(spawn.prepare());
+        self
+    }
+
+    pub(crate) fn names(&self, glyph: char) -> bool {
+        self.glyphs.contains_key(&glyph)
+    }
+
+    pub(crate) fn validate(&self) -> Result {
+        if self.size <= 0 || !thrum_core::profile::StateEncode::is_finite(&self.size.0) {
+            return Err(Error::invalid(
+                "tile size",
+                "use a finite positive tile size",
+            ));
+        }
+        if self.glyphs.contains_key(&' ') {
+            return Err(Error::invalid("tileset", "a space must stay empty"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn callbacks(&self) -> impl Iterator<Item = &GlyphSpawn> {
+        self.glyphs
+            .values()
+            .filter_map(|glyph| glyph.spawn.as_ref())
+    }
+
+    pub(crate) fn callback(&self, glyph: char) -> &GlyphSpawn {
+        self.glyphs[&glyph]
+            .spawn
+            .as_ref()
+            .expect("glyph spawn was staged")
+    }
+}
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::__derive::{GlyphSpawn, TileSpawn};
+/// let _: GlyphSpawn = (|| ()).prepare();
+/// ```
+pub trait TileSpawn<M> {
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// use thrum::__derive::{GlyphSpawn, TileSpawn};
+    /// let _: GlyphSpawn = (|| ()).prepare();
+    /// ```
+    fn prepare(self) -> GlyphSpawn;
+}
+
+impl<F, M, O: Spawn> TileSpawn<(M, O)> for F
+where
+    F: ReadFunction<M, O>,
+{
+    fn prepare(self) -> GlyphSpawn {
+        GlyphSpawn::new(self.compile(), true)
+    }
+}
+
+impl TileSpawn<()> for Prefab {
+    fn prepare(self) -> GlyphSpawn {
+        use crate::__derive::RuleFunction;
+        GlyphSpawn::new(
+            (move |placed: Placed| self.at_point(placed.at)).compile(),
+            false,
+        )
+    }
+}
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::__derive::{GlyphSpawn, TileSpawn};
+/// let _: GlyphSpawn = (|| ()).prepare();
+/// ```
+pub struct GlyphSpawn {
+    pub(crate) invoke: Mutex<Invocation<()>>,
+    named: bool,
+}
+
+impl GlyphSpawn {
+    fn new<O: Spawn>(source: Invocation<O>, named: bool) -> Self {
+        let Invocation {
+            name,
+            signature,
+            stream,
+            identity,
+            mut invoke,
+        } = source;
+        let invoke = Invocation {
+            name,
+            signature,
+            stream,
+            identity,
+            invoke: Box::new(move |context, parts| {
+                let spawn = invoke(context, parts)?;
+                context.changes.spawn(spawn);
+                Ok(())
+            }),
+        };
+        Self {
+            invoke: Mutex::new(invoke),
+            named,
+        }
+    }
+
+    pub(crate) fn register(
+        &self,
+        names: &mut RuleNames,
+        origin: RuleOrigin,
+        module: Option<crate::RulesModule>,
+    ) -> Result {
+        let function = self.invoke.lock().expect("glyph callback");
+        function
+            .signature
+            .validate_route(function.name, "glyph spawn")?;
+        if let Some(module) = module
+            && self.named
+        {
+            function.check_module(module, "Tileset::spawns")?;
+        }
+        names.register(&function, origin)
+    }
+}

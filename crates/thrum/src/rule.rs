@@ -1,5 +1,5 @@
 use std::{
-    any::{TypeId, type_name},
+    any::{Any, TypeId, type_name},
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     sync::{Arc, Mutex},
@@ -226,6 +226,7 @@ macro_rules! functions {
                 let name = type_name::<F>();
                 let stream = list.0.random_parameter().map_or(0, |_| stream(name));
                 let loan_types = list.0.loan_types();
+                let writes_paths = list.0.writes_transform2d();
                 let mut loans = Loans::new(&list.0);
                 let mut state: ($($parameter::State,)*) = Default::default();
                 Invocation {
@@ -257,13 +258,24 @@ macro_rules! functions {
                         }
                         context.bindings.prepare_loans(context.world, &loan_types, &mut loans);
                         let read = ReadContext { loans: Some(&loans), ..read };
+                        let tracks_paths = writes_paths && read.candidate.state.space_cell.is_some();
                         let output = catch_unwind(AssertUnwindSafe(|| {
-                            $(let $value = $parameter::item(&mut state.$index, &read);)*
-                            self($($value),*)
+                            let mut call = || {
+                                $(let $value = $parameter::item(&mut state.$index, &read);)*
+                                self($($value),*)
+                            };
+                            if tracks_paths {
+                                crate::space::path::scope(crate::space::path::Scope::new(read.candidate), call)
+                            } else {
+                                call()
+                            }
                         }));
                         loans.clear();
                         let journal = Ok(());
                         $(let journal = journal.and($parameter::journal(&mut state.$index, context));)*
+                        if tracks_paths {
+                            context.candidate.path_writes.clear();
+                        }
                         let output = output.unwrap_or_else(|panic| resume_unwind(panic));
                         journal?;
                         $($parameter::write(&mut state.$index, context)?;)*
@@ -341,6 +353,7 @@ pub struct Rule {
     pub(crate) cadence: Option<Seconds>,
     pub(crate) conditions: Vec<Arc<Condition>>,
     pub(crate) control: bool,
+    pub(crate) phases: Vec<Arc<dyn PhaseSelection>>,
 }
 
 pub(crate) struct Condition {
@@ -420,6 +433,7 @@ impl Rule {
             cadence: None,
             conditions: Vec::new(),
             control: false,
+            phases: Vec::new(),
         }
     }
 }
@@ -461,6 +475,26 @@ pub trait Rules<M> {
         ConfiguredRules(rules)
     }
 
+    /// Run this rule or group only during the given phase or tuple of phases.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Phase)] enum Stage { Play, Overtime }
+    /// let _ = (|| {}, || {}).during((Stage::Play, Stage::Overtime));
+    /// ```
+    fn during(self, phases: impl PhaseSelection) -> ConfiguredRules
+    where
+        Self: Sized,
+    {
+        let mut rules = Vec::new();
+        self.into_rules(&mut rules);
+        let phases: Arc<dyn PhaseSelection> = Arc::new(phases);
+        for rule in &mut rules {
+            rule.phases.push(Arc::clone(&phases));
+        }
+        ConfiguredRules(rules)
+    }
+
     /// Run this rule or group in ticks where a read-only condition holds.
     /// ```
     /// use thrum::{Rules, Tick};
@@ -482,6 +516,44 @@ pub trait Rules<M> {
         ConfiguredRules(rules)
     }
 }
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Phase)] enum Stage { Play }
+/// fn needs_phases(_: impl thrum::__derive::PhaseSelection) {}
+/// needs_phases(Stage::Play);
+/// ```
+pub trait PhaseSelection: Send + Sync + 'static {
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// use thrum::__derive::PhaseSelection;
+    /// #[derive(Phase)] enum Stage { Play, Rest }
+    /// assert!(Stage::Play.has(&Stage::Play));
+    /// ```
+    fn has(&self, phase: &dyn Any) -> bool;
+}
+
+impl<P: crate::PhaseType> PhaseSelection for P {
+    fn has(&self, phase: &dyn Any) -> bool {
+        phase.downcast_ref() == Some(self)
+    }
+}
+
+macro_rules! phase_selections {
+    ($(($($phase:ident $index:tt),+)),+ $(,)?) => {$(
+        impl<P: crate::PhaseType> PhaseSelection for ($(phase_selections!(@type P, $phase),)+) {
+            fn has(&self, phase: &dyn Any) -> bool {
+                let Some(phase) = phase.downcast_ref::<P>() else { return false; };
+                $(phase == &self.$index)||+
+            }
+        }
+    )+};
+    (@type $ty:ty, $phase:ident) => { $ty };
+}
+phase_selections!((A 0, B 1), (A 0, B 1, C 2), (A 0, B 1, C 2, D 3));
 
 /// An ordered rule or group with a cadence or condition.
 /// ```

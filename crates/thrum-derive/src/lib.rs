@@ -547,3 +547,24 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
 
     })
 }
+
+mod content;
+mod settings;
+
+/// Decode authored records and check their supported field types.
+#[proc_macro_derive(Content, attributes(content))]
+pub fn content(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    content::expand(&input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Register shared defaults as a game resource.
+#[proc_macro_derive(Settings, attributes(slider, toggle, readout))]
+pub fn settings(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    settings::expand(&input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}

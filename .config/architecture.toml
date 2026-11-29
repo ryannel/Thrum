@@ -68,6 +68,12 @@ name = "platform-sine"
 bodies = 2000
 ticks = 240
 
+[packages.skylark]
+manifest = "examples/skylark/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum"]
+
 [packages.crowd-sdk]
 manifest = "examples/crowd-sdk/Cargo.toml"
 rule_package = true
@@ -310,8 +316,14 @@ target_cost = "Already locked through web-transport-quinn; link-proof's native b
 [external_dependencies.serde]
 requirement = "=1.0.229"
 license = "MIT OR Apache-2.0"
-purpose = "Typed showcase scene and sprite-sheet descriptions and Cargo target metadata for SDK rule declarations"
-target_cost = "Native scene parsing and the authoring-only cooker; host-only in thrum-derive"
+purpose = "Typed showcase scene and sprite-sheet descriptions, SDK content and Cargo target metadata for SDK rule declarations"
+target_cost = "Native scene parsing and the authoring-only cooker; cold SDK content decoding; host-only in thrum-derive"
+
+[external_dependencies.ron]
+requirement = "=0.12.2"
+license = "MIT OR Apache-2.0"
+purpose = "Decode typed game content before play"
+target_cost = "Cold SDK content decoding, outside the tick"
 
 [external_dependencies.serde_json]
 requirement = "=1.0.154"

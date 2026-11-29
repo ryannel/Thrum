@@ -362,6 +362,8 @@ pub(crate) struct State {
     pub(crate) scene_value: Option<SceneValue>,
     pub(crate) scene: usize,
     pub(crate) space_cell: Option<crate::CellSize>,
+    pub(crate) level: Arc<crate::level::Recipe>,
+    pub(crate) level_built: crate::level::Derived,
     pub(crate) scene_entered: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
@@ -388,6 +390,8 @@ impl Clone for State {
         self.scene_value.clone_from(&source.scene_value);
         self.scene = source.scene;
         self.space_cell = source.space_cell;
+        self.level.clone_from(&source.level);
+        self.level_built.clone_from(&source.level_built);
         self.scene_entered = source.scene_entered;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
@@ -464,6 +468,9 @@ impl StateEncode for State {
         if let Some(cell) = self.space_cell {
             cell.write(&mut DataWriter(digest));
         }
+        if self.level.used() {
+            self.level.encode(&mut DataWriter(digest));
+        }
         self.roster.write(&mut DataWriter(digest));
         self.input.encode(digest);
         // Preserve the retained encoding for arrivals in seat order, at most one per seat.
@@ -502,6 +509,13 @@ pub(crate) struct Candidate {
     pub(crate) attempt: u64,
     pub(crate) state: State,
     pub(crate) space: Mutex<crate::space::SpaceRows>,
+    pub(crate) path_writes: Arc<crate::space::path::Writes>,
+    pub(crate) level_cache: crate::level::Cache,
+    pub(crate) content: Arc<crate::content::Catalog>,
+    pub(crate) tiles: Arc<crate::Tileset>,
+    pub(crate) level_limit: usize,
+    pub(crate) glyphs: Vec<crate::Placed>,
+    pub(crate) placed: Option<crate::Placed>,
     pub(crate) events: EventBuffers,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
@@ -524,6 +538,10 @@ pub(crate) struct Candidate {
 }
 
 impl Candidate {
+    pub(crate) fn end_motion(&mut self) {
+        self.space.get_mut().expect("motion scratch").end_motion();
+    }
+
     fn recycle_edits(&mut self) {
         if !self.spawns.is_empty() || !self.changes.is_empty() {
             let mut pool = self.edit_pool.lock().expect("structural edit pool");
@@ -558,6 +576,13 @@ impl TickGame for Authority {
     fn reset_candidate(&self, candidate: &mut Candidate) {
         candidate.attempt = candidate.attempt.wrapping_add(1);
         candidate.state.clone_from(&self.state);
+        candidate.end_motion();
+        let (tiles, level_limit) = self.program.level(candidate.state.scene);
+        candidate.tiles.clone_from(tiles);
+        candidate.level_limit = level_limit;
+        candidate.content.clone_from(&self.program.content);
+        candidate.glyphs.clear();
+        candidate.placed = None;
         candidate.prefabs.clone_from(&self.program.prefabs);
         candidate.staged_spawns = false;
         candidate.staging.clone_from(&self.program.staging);
@@ -683,6 +708,7 @@ impl TickGame for Authority {
 
     fn apply(&mut self, _: &WorldRead<'_>, _: u64, candidate: &Candidate) {
         self.state.clone_from(&candidate.state);
+        candidate.space.lock().expect("motion scratch").end_motion();
     }
 }
 

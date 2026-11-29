@@ -183,6 +183,20 @@ macro_rules! prefabs {
     )+};
 }
 
+impl<N: Data> Prefab<N> {
+    pub(crate) fn content_name(name: &str) -> std::result::Result<Self, String> {
+        let declarations = DECLARATIONS.lock().expect("prefab declarations");
+        let matching = declarations
+            .iter()
+            .filter(|item| item.requirement == Self::__requirement());
+        if let Some(declaration) = matching.clone().find(|item| item.name == name) {
+            return Ok(Self::__declared(declaration));
+        }
+        let nearest = crate::content::nearest(name, matching.map(|item| item.name));
+        Err(crate::content::missing("prefab", name, nearest))
+    }
+}
+
 impl<N> Prefab<N> {
     /// Construct a constant emitted by `prefabs!`.
     #[doc(hidden)]

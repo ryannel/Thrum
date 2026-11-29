@@ -384,3 +384,197 @@ fn point_fraction(point: Vector, motion: Vector, centre: Vector, radius: N) -> O
     let start = sub(point, centre);
     first_fraction(start, motion, radius, length(start))
 }
+
+/// Sweep an axis-aligned box with rounded corners against a fixed segment.
+/// The box core is given by its half extents and the corner radius is held
+/// in the centre motion.
+///
+/// # Errors
+/// The mover or the segment is outside the spatial query domain.
+pub fn sweep_box_segment(
+    mover: CircleMotion,
+    half: Vector,
+    from: Vector,
+    to: Vector,
+) -> Result<Option<CircleContact>, QueryError> {
+    use crate::Shape;
+    let segment = Shape::Capsule {
+        start: from,
+        end: to,
+        radius: N::ZERO,
+    };
+    if !segment.valid()
+        || !mover.valid()
+        || !valid(half.x)
+        || !valid(half.y)
+        || half.x < N::ZERO
+        || half.y < N::ZERO
+    {
+        return Err(QueryError::Query);
+    }
+    let zero = Vector {
+        x: N::ZERO,
+        y: N::ZERO,
+    };
+    if half == zero {
+        return sweep_circle_shape(mover, segment, zero);
+    }
+
+    let hull = expanded_segment(half, from, to);
+    let mut contact = if hull.len() <= 2 {
+        sweep_circle_shape(
+            mover,
+            Shape::Capsule {
+                start: hull[0],
+                end: hull[hull.len() - 1],
+                radius: N::ZERO,
+            },
+            zero,
+        )?
+    } else {
+        sweep_convex(mover, &hull)
+    };
+    if let Some(hit) = &mut contact {
+        let near = Vector {
+            x: hit.mover_position.x - sign(hit.normal.x) * half.x,
+            y: hit.mover_position.y - sign(hit.normal.y) * half.y,
+        };
+        hit.point = closest_on_segment(near, from, to);
+    }
+    Ok(contact)
+}
+
+fn sign(number: N) -> N {
+    if number < N::ZERO {
+        -N::ONE
+    } else if number > N::ZERO {
+        N::ONE
+    } else {
+        N::ZERO
+    }
+}
+
+fn cross(a: Vector, b: Vector) -> N {
+    a.x * b.y - a.y * b.x
+}
+
+struct Hull {
+    rows: [Vector; 16],
+    count: usize,
+}
+impl std::ops::Deref for Hull {
+    type Target = [Vector];
+    fn deref(&self) -> &Self::Target {
+        &self.rows[..self.count]
+    }
+}
+
+fn expanded_segment(half: Vector, from: Vector, to: Vector) -> Hull {
+    let corners = crate::shape::corners(
+        Vector {
+            x: -half.x,
+            y: -half.y,
+        },
+        half,
+    );
+    let mut points = [from; 8];
+    for (index, corner) in corners.into_iter().enumerate() {
+        points[index] = add_scaled(from, corner, N::ONE);
+        points[index + 4] = add_scaled(to, corner, N::ONE);
+    }
+    points.sort_unstable_by(|a, b| {
+        a.x.partial_cmp(&b.x)
+            .expect("finite x")
+            .then_with(|| a.y.partial_cmp(&b.y).expect("finite y"))
+    });
+    let mut hull = Hull {
+        rows: [from; 16],
+        count: 0,
+    };
+    let mut append = |points: &mut dyn Iterator<Item = Vector>| {
+        let first = hull.count;
+        for point in points {
+            while hull.count >= first + 2 {
+                let a = hull.rows[hull.count - 2];
+                let b = hull.rows[hull.count - 1];
+                if cross(sub(b, a), sub(point, b)) > N::ZERO {
+                    break;
+                }
+                hull.count -= 1;
+            }
+            hull.rows[hull.count] = point;
+            hull.count += 1;
+        }
+        hull.count -= 1; // The opposite chain starts here.
+    };
+    append(&mut points.into_iter());
+    append(&mut points.into_iter().rev());
+    hull
+}
+
+fn closest_on_segment(point: Vector, from: Vector, to: Vector) -> Vector {
+    let edge = sub(to, from);
+    let direction = unit(edge);
+    let amount = dot(sub(point, from), direction).clamp(N::ZERO, length(edge));
+    add_scaled(from, direction, amount)
+}
+
+fn convex_surface(point: Vector, hull: &[Vector]) -> (Vector, Vector, N) {
+    let mut closest = None;
+    let mut face = None;
+    let edges = hull
+        .iter()
+        .copied()
+        .zip(hull.iter().copied().cycle().skip(1));
+    let mut inside = true;
+    for (from, to) in edges {
+        let normal = perpendicular(unit(sub(to, from)));
+        let distance = dot(sub(point, from), normal);
+        inside &= distance <= N::ZERO;
+        if face.is_none_or(|(previous, _)| distance > previous) {
+            face = Some((distance, normal));
+        }
+        let anchor = closest_on_segment(point, from, to);
+        let gap = sub(point, anchor);
+        let distance = length(gap);
+        if closest.is_none_or(|(previous, _, _)| distance < previous) {
+            closest = Some((distance, anchor, gap));
+        }
+    }
+    if inside {
+        let (distance, normal) = face.expect("convex face");
+        (add_scaled(point, normal, -distance), normal, distance)
+    } else {
+        let (distance, anchor, gap) = closest.expect("convex edge");
+        (anchor, unit(gap), distance)
+    }
+}
+
+fn sweep_convex(mover: CircleMotion, hull: &[Vector]) -> Option<CircleContact> {
+    let travel = sub(mover.to, mover.from);
+    let (anchor, normal, distance) = convex_surface(mover.from, hull);
+    let gap = distance - mover.radius;
+    let scale = hull.iter().fold(mover.scale(), |scale, point| {
+        scale.max(point.x.abs()).max(point.y.abs())
+    });
+    let tolerance = CONTACT_TOLERANCE * scale;
+    if gap <= tolerance {
+        let depth = if gap < -tolerance { -gap } else { N::ZERO };
+        return Some(pack_contact(mover, travel, N::ZERO, normal, anchor, depth));
+    }
+    let vertices = hull.iter().copied();
+    let edges = vertices.clone().zip(vertices.clone().cycle().skip(1));
+    let fraction = edges
+        .filter_map(|(a, b)| face_fraction(mover.from, travel, a, b, mover.radius))
+        .chain(vertices.filter_map(|point| point_fraction(mover.from, travel, point, mover.radius)))
+        .min_by(|a, b| a.partial_cmp(b).expect("finite fraction"))?;
+    let (anchor, normal, _) = convex_surface(add_scaled(mover.from, travel, fraction), hull);
+    Some(pack_contact(
+        mover,
+        travel,
+        fraction,
+        normal,
+        anchor,
+        N::ZERO,
+    ))
+}

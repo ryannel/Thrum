@@ -16,3 +16,12 @@ mod family;
 mod mistakes_prefabs;
 mod ownership;
 mod prefabs;
+
+mod carried_rider;
+mod followed_moves;
+mod level_contacts;
+mod level_content;
+mod level_depth;
+mod level_identity;
+mod level_pieces;
+mod placed_glyphs;

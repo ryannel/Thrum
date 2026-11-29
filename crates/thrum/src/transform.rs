@@ -545,7 +545,17 @@ impl Transform2d {
     /// assert_eq!(at.position, vec2(3, 4));
     /// ```
     pub fn teleport(&mut self, point: Vec2) {
-        self.position = point;
+        crate::space::path::teleport(self, point);
+    }
+
+    /// Stand at a move's endpoint and retain its timed path through this tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn step(at: &mut Transform2d, moved: &thrum::Moved2d) { at.follow(moved); }
+    /// ```
+    pub fn follow(&mut self, moved: &crate::space::Moved2d) {
+        crate::space::path::follow(self, moved);
     }
 }
 

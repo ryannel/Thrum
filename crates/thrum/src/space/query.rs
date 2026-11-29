@@ -7,7 +7,8 @@ use thrum_sim2d::{
 
 use crate::{Data, Entity, Error, Num, Vec2, vec2};
 
-use super::{Body, Geometry, Layer, Rect, Space2d, from_planar, planar, spatial_error};
+use super::path::{Path, times};
+use super::{Body, Geometry, Layer, Move2d, Rect, Space2d, from_planar, planar, spatial_error};
 
 /// A set of named collision layers.
 #[derive(Clone, Debug)]
@@ -63,7 +64,7 @@ impl Layers {
         self
     }
 
-    fn contains(&self, layer: Layer) -> bool {
+    pub(crate) fn contains(&self, layer: Layer) -> bool {
         self.inline.contains(&Some(layer)) || self.more.contains(&layer)
     }
 }
@@ -96,9 +97,9 @@ layers!(b, c, d, e, f, g);
 layers!(b, c, d, e, f, g, h);
 
 #[derive(Default)]
-struct Filter {
-    layers: Option<Layers>,
-    except: Option<Entity>,
+pub(crate) struct Filter {
+    pub(super) layers: Option<Layers>,
+    pub(super) except: Option<Entity>,
 }
 
 impl Filter {
@@ -106,7 +107,7 @@ impl Filter {
         self.except != Some(body.entity) && self.includes_layer(body.collider.layer)
     }
 
-    fn includes_layer(&self, layer: Layer) -> bool {
+    pub(crate) fn includes_layer(&self, layer: Layer) -> bool {
         self.layers
             .as_ref()
             .is_none_or(|layers| layers.contains(layer))
@@ -351,20 +352,26 @@ impl IntoIterator for Found<'_> {
 
 impl Body {
     fn shape(self) -> Shape {
-        match self.collider.geometry {
+        self.collider.shape(self.centre)
+    }
+}
+
+impl super::Collider2d {
+    pub(crate) fn shape(self, centre: Vec2) -> Shape {
+        match self.geometry {
             Geometry::Circle(radius) => Shape::Circle {
-                centre: planar(self.centre),
+                centre: planar(centre),
                 radius: radius.0,
             },
             Geometry::Rect(half) => Shape::Box {
-                minimum: planar(self.centre - half),
-                maximum: planar(self.centre + half),
+                minimum: planar(centre - half),
+                maximum: planar(centre + half),
             },
             Geometry::Capsule(radius, half) => {
                 let height = vec2(0, half);
                 Shape::Capsule {
-                    start: planar(self.centre - height),
-                    end: planar(self.centre + height),
+                    start: planar(centre - height),
+                    end: planar(centre + height),
                     radius: radius.0,
                 }
             }
@@ -487,12 +494,12 @@ impl<'t> Space2d<'t> {
     /// ```
     pub fn sweep_circle(&self, from: Vec2, to: Vec2, radius: impl Into<Num>) -> Swept<'t> {
         Swept {
-            space: *self,
-            path: Some(BodyPath {
+            source: Source::Space(*self),
+            path: Some(BodyPath::straight(
                 from,
                 to,
-                geometry: Geometry::Circle(radius.into()),
-            }),
+                Geometry::Circle(radius.into()),
+            )),
             mover: None,
             filter: Filter::default(),
         }
@@ -507,6 +514,50 @@ impl<'t> Space2d<'t> {
         Motion {
             space: *self,
             entity,
+        }
+    }
+
+    /// Move a character against fixed collision and current colliders.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn move_on_platforms(space: Space2d, shape: &Collider2d, me: Entity) -> Vec2 {
+    ///     space.move_shape(Vec2::ZERO, shape, vec2(1, 0)).except(me).on(Layer::new("platforms")).position
+    /// }
+    /// ```
+    pub fn move_shape(&self, from: Vec2, shape: &super::Collider2d, step: Vec2) -> Move2d<'t> {
+        Move2d {
+            source: Source::Space(*self),
+            from,
+            body: *shape,
+            step,
+            filter: Filter::default(),
+            up: vec2(0, 1),
+        }
+    }
+
+    fn path_for(&self, from: Body, to: Body) -> BodyPath {
+        let mut path = Path::straight(from.centre, to.centre);
+        if !self.at_start
+            && let Some(trace) = self.view.paths.get(&to.entity)
+        {
+            let shift = to.centre - to.position;
+            path.start = trace.path.start + shift;
+            if trace.pose == to.position {
+                path.bends = trace
+                    .path
+                    .bends
+                    .iter()
+                    .map(|point| super::path::Waypoint {
+                        time: point.time,
+                        position: point.position + shift,
+                    })
+                    .collect();
+            }
+        }
+        BodyPath {
+            path,
+            geometry: to.collider.geometry,
         }
     }
 
@@ -538,8 +589,17 @@ impl<'t> Motion<'t> {
     /// fn displacement(space: Space2d, hero: Entity) -> Vec2 { space.motion_of(hero).delta() }
     /// ```
     pub fn delta(&self) -> Vec2 {
-        self.endpoints()
-            .map_or(Vec2::ZERO, |(from, to)| to.centre - from.centre)
+        self.endpoints().map_or(Vec2::ZERO, |(from, to)| {
+            let start = if self.space.at_start {
+                None
+            } else {
+                self.space.view.paths.get(&self.entity)
+            };
+            to.centre
+                - start.map_or(from.centre, |trace| {
+                    trace.path.start + (to.centre - to.position)
+                })
+        })
     }
 
     /// Sweep the entity's collider against the motion of other colliders.
@@ -548,13 +608,11 @@ impl<'t> Motion<'t> {
     /// fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
     /// ```
     pub fn sweep(&self) -> Swept<'t> {
-        let path = self.endpoints().map(|(from, to)| BodyPath {
-            from: from.centre,
-            to: to.centre,
-            geometry: to.collider.geometry,
-        });
+        let path = self
+            .endpoints()
+            .map(|(from, to)| self.space.path_for(from, to));
         Swept {
-            space: self.space,
+            source: Source::Space(self.space),
             path,
             mover: Some(self.entity),
             filter: Filter::default(),
@@ -625,19 +683,49 @@ pub struct Hit {
     pub approach_speed: Num,
 }
 
+impl Hit {
+    pub(crate) fn at(
+        contact: CircleContact,
+        entity: Option<Entity>,
+        layer: Layer,
+        dt: Num,
+    ) -> Self {
+        Self {
+            entity,
+            layer,
+            point: from_planar(contact.point),
+            normal: from_planar(contact.normal),
+            fraction: Num(contact.fraction),
+            mover_position: from_planar(contact.mover_position),
+            remaining_motion: from_planar(contact.remaining_motion),
+            depth: Num(contact.depth),
+            approach_speed: Num(contact.approach) / dt,
+        }
+    }
+}
+
 /// Sweep results with optional layer and entity filters.
 /// ```
 /// use thrum::prelude::*;
 /// fn trajectory(space: Space2d, to: Vec2) -> thrum::Swept { space.sweep_circle(Vec2::ZERO, to, 0.5) }
 /// ```
 pub struct Swept<'t> {
-    space: Space2d<'t>,
+    source: Source<'t>,
     path: Option<BodyPath>,
     mover: Option<Entity>,
     filter: Filter,
 }
 
-impl Swept<'_> {
+impl<'t> Swept<'t> {
+    pub(crate) fn fixed(level: crate::Level2d<'t>, path: BodyPath) -> Self {
+        Self {
+            source: Source::Level(level),
+            path: Some(path),
+            mover: None,
+            filter: Filter::default(),
+        }
+    }
+
     /// Search only the selected layers.
     #[must_use]
     /// ```
@@ -681,66 +769,286 @@ impl Swept<'_> {
     }
 
     fn contacts(&self) -> impl Iterator<Item = Hit> {
-        let current = self
-            .space
-            .view
-            .current
-            .layers
+        self.path
             .iter()
-            .filter(|&(layer, _)| !self.space.at_start && self.filter.includes_layer(*layer))
-            .flat_map(|(_, rows)| &rows.bodies);
-        let start = self
-            .space
-            .at_start
-            .then(|| self.space.start_candidates(&self.filter))
-            .into_iter()
-            .flatten();
-        current.chain(start).copied().filter_map(|body| {
-            let path = self.path?;
-            if !self.filter.includes(body) || self.mover == Some(body.entity) {
-                return None;
-            }
-            let other_start = if self.mover.is_some() {
-                self.space.start_of(body.entity).unwrap_or(body)
-            } else {
-                body
-            };
-            let other = BodyPath {
-                from: other_start.centre,
-                to: body.centre,
-                geometry: body.collider.geometry,
-            };
-            let result = path.contact(other);
-            match result {
-                Ok(Some(contact)) => Some(Hit {
-                    entity: Some(body.entity),
-                    layer: body.collider.layer,
-                    point: from_planar(contact.point),
-                    normal: from_planar(contact.normal),
-                    fraction: Num(contact.fraction),
-                    mover_position: from_planar(contact.mover_position),
-                    remaining_motion: from_planar(contact.remaining_motion),
-                    depth: Num(contact.depth),
-                    approach_speed: Num(contact.approach) / self.space.view.tick_dt,
-                }),
-                Ok(None) => None,
-                Err(error) => {
-                    self.space.refuse(spatial_error(error));
-                    None
-                }
-            }
-        })
+            .flat_map(|path| self.source.contacts(path, &self.filter, self.mover))
     }
 }
 
 #[derive(Clone, Copy)]
-struct BodyPath {
+pub(super) enum Source<'t> {
+    Space(Space2d<'t>),
+    Level(crate::Level2d<'t>),
+}
+
+impl Source<'_> {
+    pub(super) const fn dt(self) -> Num {
+        match self {
+            Self::Space(space) => space.view.tick_dt,
+            Self::Level(level) => level.dt(),
+        }
+    }
+
+    pub(super) fn contacts<'q>(
+        &'q self,
+        path: &'q BodyPath,
+        filter: &'q Filter,
+        mover: Option<Entity>,
+    ) -> impl Iterator<Item = Hit> + 'q {
+        let (level, space) = match self {
+            Self::Space(space) => {
+                let built = if space.at_start {
+                    &space.view.motion.level
+                } else {
+                    &space.view.level
+                };
+                (
+                    crate::Level2d::view(
+                        built,
+                        space.view.level_count,
+                        space.view.requests.as_deref(),
+                        space.view.tick_dt,
+                    ),
+                    Some(space),
+                )
+            }
+            Self::Level(level) => (*level, None),
+        };
+        level.hits(path, filter).into_iter().chain(
+            space
+                .into_iter()
+                .flat_map(move |space| space.contacts(path, filter, mover)),
+        )
+    }
+}
+
+impl Space2d<'_> {
+    fn contacts<'q>(
+        &'q self,
+        path: &'q BodyPath,
+        filter: &'q Filter,
+        mover: Option<Entity>,
+    ) -> impl Iterator<Item = Hit> + 'q {
+        let current = self
+            .view
+            .current
+            .layers
+            .iter()
+            .filter(move |&(layer, _)| !self.at_start && filter.includes_layer(*layer))
+            .flat_map(|(_, rows)| &rows.bodies);
+        let start = self
+            .at_start
+            .then(|| self.start_candidates(filter))
+            .into_iter()
+            .flatten();
+        current.chain(start).copied().filter_map(move |body| {
+            if !filter.includes(body) || mover == Some(body.entity) {
+                return None;
+            }
+            let other = if mover.is_some() && !self.at_start {
+                self.path_for(self.start_of(body.entity).unwrap_or(body), body)
+            } else {
+                BodyPath::straight(body.centre, body.centre, body.collider.geometry)
+            };
+            self.make_hit(path.contact(&other), Some(body.entity), body.collider.layer)
+        })
+    }
+
+    pub(super) fn make_hit(
+        &self,
+        result: Result<Option<CircleContact>, QueryError>,
+        entity: Option<Entity>,
+        layer: Layer,
+    ) -> Option<Hit> {
+        match result {
+            Ok(Some(contact)) => Some(Hit::at(contact, entity, layer, self.view.tick_dt)),
+            Ok(None) => None,
+            Err(error) => {
+                self.refuse(spatial_error(error));
+                None
+            }
+        }
+    }
+}
+
+pub(crate) struct BodyPath {
+    pub(super) path: Path,
+    pub(super) geometry: Geometry,
+}
+
+impl BodyPath {
+    pub(crate) fn straight(from: Vec2, to: Vec2, geometry: Geometry) -> Self {
+        Self {
+            path: Path::straight(from, to),
+            geometry,
+        }
+    }
+
+    pub(crate) fn bounds(&self) -> (Vec2, Vec2) {
+        let (half, radius) = self.geometry.core();
+        let extent = half + vec2(radius, radius);
+        let (low, high) =
+            self.path
+                .waypoints()
+                .fold((self.path.start, self.path.start), |(a, b), point| {
+                    (
+                        vec2(a.x.min(point.position.x), a.y.min(point.position.y)),
+                        vec2(b.x.max(point.position.x), b.y.max(point.position.y)),
+                    )
+                });
+        (low - extent, high + extent)
+    }
+
+    pub(crate) fn fixed_contact(
+        &self,
+        shape: Shape,
+        one_way: bool,
+    ) -> Result<Option<CircleContact>, QueryError> {
+        let mut start = Num::ZERO;
+        for end in self
+            .path
+            .bends
+            .iter()
+            .map(|point| point.time)
+            .chain(std::iter::once(Num::ONE))
+        {
+            let leg = Segment::new(self, start, end);
+            if let Some(mut hit) = leg.fixed_contact(shape, one_way)? {
+                if start != 0 || end != 1 {
+                    let duration = end - start;
+                    let time = if hit.fraction == Num::ONE.0 {
+                        end
+                    } else {
+                        start + duration * Num(hit.fraction)
+                    };
+                    let position = self.path.at(time);
+                    hit.fraction = time.0;
+                    hit.mover_position = planar(position);
+                    hit.remaining_motion = planar(self.path.end - position);
+                    hit.approach = (Num(hit.approach) / duration).0;
+                }
+                return Ok(Some(hit));
+            }
+            start = end;
+        }
+        Ok(None)
+    }
+
+    fn contact(&self, other: &Self) -> Result<Option<CircleContact>, QueryError> {
+        if self.path.bends.is_empty() && other.path.bends.is_empty() {
+            return Segment::new(self, Num::ZERO, Num::ONE).contact(Segment::new(
+                other,
+                Num::ZERO,
+                Num::ONE,
+            ));
+        }
+        let mut start = Num::ZERO;
+        for end in times(&self.path, &other.path).chain(std::iter::once(Num::ONE)) {
+            let moving = Segment::new(self, start, end);
+            let struck = Segment::new(other, start, end);
+            if let Some(mut hit) = moving.contact(struck)? {
+                let duration = end - start;
+                let fraction = if hit.fraction == Num::ONE.0 {
+                    end
+                } else {
+                    start + duration * Num(hit.fraction)
+                };
+                let position = self.path.at(fraction);
+                hit.fraction = fraction.0;
+                hit.mover_position = planar(position);
+                hit.remaining_motion = planar(self.path.end - position);
+                hit.approach = (Num(hit.approach) / duration).0;
+                return Ok(Some(hit));
+            }
+            start = end;
+        }
+        Ok(None)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Segment {
     from: Vec2,
     to: Vec2,
     geometry: Geometry,
 }
 
-impl BodyPath {
+impl Segment {
+    fn new(path: &BodyPath, start: Num, end: Num) -> Self {
+        Self {
+            from: path.path.at(start),
+            to: path.path.at(end),
+            geometry: path.geometry,
+        }
+    }
+
+    fn fixed_contact(
+        self,
+        shape: Shape,
+        one_way: bool,
+    ) -> Result<Option<CircleContact>, QueryError> {
+        match shape {
+            Shape::Box { minimum, maximum } => {
+                let min = from_planar(minimum);
+                let max = from_planar(maximum);
+                let half = (max - min) / 2;
+                if one_way {
+                    let (core, radius) = self.geometry.core();
+                    let bottom = self.from.y - core.y - radius;
+                    let scale = self
+                        .from
+                        .y
+                        .abs()
+                        .max(max.y.abs())
+                        .max(radius + core.y)
+                        .max(1);
+                    if self.to.y > self.from.y
+                        || bottom < max.y - (Num(thrum_sim2d::CONTACT_TOLERANCE) * scale)
+                    {
+                        return Ok(None);
+                    }
+                }
+                let (core, radius) = self.geometry.core();
+                // Use the recipe's exact faces rather than reconstructing
+                // them from a rounded centre and half-extent.
+                let expanded = Shape::Box {
+                    minimum: planar(min - core),
+                    maximum: planar(max + core),
+                };
+                let result = sweep_circle_shape(self.circle(radius), expanded, planar(Vec2::ZERO))?;
+                Ok(result
+                    .map(|mut hit| {
+                        let normal = from_planar(hit.normal);
+                        let at = from_planar(hit.mover_position);
+                        let nearest = at.clamp_to(Rect::new(min, max));
+                        hit.point = planar(vec2(
+                            if normal.x > 0 {
+                                max.x
+                            } else if normal.x < 0 {
+                                min.x
+                            } else {
+                                nearest.x
+                            },
+                            if normal.y > 0 {
+                                max.y
+                            } else if normal.y < 0 {
+                                min.y
+                            } else {
+                                nearest.y
+                            },
+                        ));
+                        hit
+                    })
+                    .filter(|hit| !one_way || hit.normal.y > Num::ZERO.0 || half.y > 0))
+            }
+            Shape::Capsule { start, end, .. } => {
+                let (core, radius) = self.geometry.core();
+                thrum_sim2d::sweep_box_segment(self.circle(radius), planar(core), start, end)
+            }
+            Shape::Circle { .. } => unreachable!("fixed collision contains boxes and segments"),
+        }
+    }
+
     fn contact(self, other: Self) -> Result<Option<CircleContact>, QueryError> {
         if let (Geometry::Circle(a), Geometry::Circle(b)) = (self.geometry, other.geometry) {
             return sweep_circles(self.circle(a), other.circle(b));
@@ -794,7 +1102,7 @@ impl BodyPath {
 }
 
 impl Geometry {
-    fn core(self) -> (Vec2, Num) {
+    pub(super) fn core(self) -> (Vec2, Num) {
         match self {
             Self::Circle(radius) => (Vec2::ZERO, radius),
             Self::Rect(half) => (half, Num::ZERO),
@@ -803,7 +1111,7 @@ impl Geometry {
     }
 }
 
-fn hit_order(a: Hit, b: Hit) -> Ordering {
+pub(super) fn hit_order(a: Hit, b: Hit) -> Ordering {
     a.fraction
         .partial_cmp(&b.fraction)
         .unwrap_or(Ordering::Equal)
@@ -828,6 +1136,7 @@ mod tests {
             motion.start.push(Body {
                 entity: Entity(u128::try_from(index).unwrap()),
                 centre: vec2(index, 0),
+                position: vec2(index, 0),
                 collider: Collider2d::circle(1).on(layer),
             });
         }

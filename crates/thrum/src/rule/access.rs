@@ -202,6 +202,7 @@ pub(crate) enum Parameter {
     Character(String, Column, bool),
     CharacterIdentity(String),
     SpawnIdentity(String),
+    GlyphIdentity(String),
 }
 
 impl Parameter {
@@ -213,7 +214,8 @@ impl Parameter {
             | Self::Input(name, ..)
             | Self::Character(name, ..)
             | Self::CharacterIdentity(name)
-            | Self::SpawnIdentity(name) => name,
+            | Self::SpawnIdentity(name)
+            | Self::GlyphIdentity(name) => name,
             Self::Family => "Family",
             Self::Space => "Space2d",
         }
@@ -262,6 +264,18 @@ impl Signature {
             || crate::entity::contains_entities(self)
     }
 
+    pub(crate) fn writes_transform2d(&self) -> bool {
+        let key = Column::of::<Transform2d>().key;
+        self.0.iter().any(|parameter| match parameter {
+            Parameter::Query(_, projection) => projection
+                .access
+                .iter()
+                .any(|access| access.write && access.column.key == key),
+            Parameter::Character(_, column, write) => *write && column.key == key,
+            _ => false,
+        })
+    }
+
     pub(crate) fn reads_space(&self) -> bool {
         self.0
             .iter()
@@ -274,7 +288,8 @@ impl Signature {
                 parameter,
                 Parameter::Query(..) | Parameter::Family | Parameter::Space
             )
-        }) || crate::entity::contains_entities(self)
+        }) || crate::level::edits(self)
+            || crate::entity::contains_entities(self)
             || crate::player::mutates_roster(self)
     }
 
@@ -414,7 +429,8 @@ impl Signature {
                 Parameter::Random(_)
                 | Parameter::Input(..)
                 | Parameter::CharacterIdentity(_)
-                | Parameter::SpawnIdentity(_) => {}
+                | Parameter::SpawnIdentity(_)
+                | Parameter::GlyphIdentity(_) => {}
             }
         }
         columns
@@ -434,9 +450,18 @@ impl Signature {
                 | Parameter::CharacterIdentity(_)
                 | Parameter::Input(_, _, true) => "control",
                 Parameter::SpawnIdentity(_) => "spawn",
+                Parameter::GlyphIdentity(_) => "glyph spawn",
                 _ => continue,
             };
             if route != expected {
+                if expected == "glyph spawn" {
+                    return Err(Error::refused(
+                        "T0610",
+                        rule,
+                        "Placed is only available to glyph spawns",
+                        "Register this function in Tileset::spawns.",
+                    ));
+                }
                 return Err(super::params::character_only(&format!(
                     "{rule}, {}",
                     parameter.name()

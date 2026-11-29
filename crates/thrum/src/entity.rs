@@ -167,7 +167,7 @@ impl Entities<'_> {
 }
 
 impl Changes {
-    fn spawn(&mut self, tuple: impl Spawn) -> Entity {
+    pub(crate) fn spawn(&mut self, tuple: impl Spawn) -> Entity {
         let entity = self.reserve();
         if tuple.prefab().is_some() {
             if let Err(error) = self.spawn_prefab(entity, &tuple, None) {

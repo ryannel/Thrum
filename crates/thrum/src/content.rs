@@ -1,0 +1,701 @@
+use std::{
+    any::{Any, TypeId, type_name},
+    collections::BTreeMap,
+    marker::PhantomData,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+use crate::{
+    Data, Error, Result,
+    data::{DataReader, DataWriter, InvalidData, schema_id},
+    rule::params::{Param, ParameterList, ReadContext, ReadOnly},
+};
+
+mod fields;
+mod input;
+pub use fields::{ContentField, FieldCheck};
+pub use input::{ContentFields, ContentInput, ContentShape};
+
+/// A record read by the rules. Derive this on the type stored in a RON file.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Content)]
+/// struct Enemy { speed: Num }
+/// ```
+pub trait ContentType: ContentField {
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy;
+    /// assert_ne!(<Enemy as thrum::ContentType>::SCHEMA, 0);
+    /// ```
+    const SCHEMA: u128;
+
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy;
+    /// assert!(thrum::ContentType::validate(&Enemy, &thrum::__derive::ContentCatalog::default()).is_ok());
+    /// ```
+    fn validate(&self, _: &Catalog) -> Result {
+        Ok(())
+    }
+}
+
+/// The stable name of a record of type `T`.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Content)] struct Enemy { speed: Num }
+/// let _id = test_id::<Enemy>("bat");
+/// ```
+pub struct Id<T> {
+    key: u128,
+    marker: PhantomData<fn() -> T>,
+}
+
+impl<T> Id<T> {
+    const fn new(name: &str) -> Self {
+        Self {
+            key: schema_id(name, &[]),
+            marker: PhantomData,
+        }
+    }
+
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// use thrum::__derive::IdDeclaration;
+    /// #[derive(Content)] struct Enemy;
+    /// let declaration = IdDeclaration::new::<Enemy>("bat", module_path!(), "BAT");
+    /// assert_eq!(Id::<Enemy>::__declared(&declaration), test_id("bat"));
+    /// ```
+    pub const fn __declared(declaration: &IdDeclaration) -> Self {
+        Self::new(declaration.name)
+    }
+}
+
+impl<T> Copy for Id<T> {}
+impl<T> Clone for Id<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> PartialEq for Id<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+impl<T> Eq for Id<T> {}
+impl<T> std::fmt::Debug for Id<T> {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.debug_tuple("Id").field(&self.key).finish()
+    }
+}
+
+impl<T: ContentType> Data for Id<T> {
+    const SCHEMA: &'static str = "thrum::Id";
+    const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[T::SCHEMA]);
+    const MAX_ENCODED_BYTES: usize = 16;
+
+    fn same_encoding(&self, other: &Self) -> bool {
+        self == other
+    }
+    fn write(&self, out: &mut DataWriter<'_, '_>) {
+        self.key.write(out);
+    }
+    fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        Ok(Self {
+            key: u128::read(input)?,
+            marker: PhantomData,
+        })
+    }
+}
+
+/// Name a record provided by a windowless test fixture.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Content)] struct Enemy;
+/// assert_eq!(test_id::<Enemy>("bat"), test_id::<Enemy>("bat"));
+/// ```
+pub const fn test_id<T: ContentType>(name: &str) -> Id<T> {
+    Id::new(name)
+}
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Content)] struct Enemy;
+/// let _ = thrum::__derive::IdDeclaration::new::<Enemy>("bat", module_path!(), "BAT");
+/// ```
+pub struct IdDeclaration {
+    name: &'static str,
+    location: &'static str,
+    constant: &'static str,
+    kind: fn() -> TypeId,
+}
+
+static IDS: Mutex<Vec<&'static IdDeclaration>> = Mutex::new(Vec::new());
+
+impl IdDeclaration {
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy;
+    /// let _ = thrum::__derive::IdDeclaration::new::<Enemy>("bat", module_path!(), "BAT");
+    /// ```
+    pub const fn new<T: ContentType>(
+        name: &'static str,
+        location: &'static str,
+        constant: &'static str,
+    ) -> Self {
+        Self {
+            name,
+            location,
+            constant,
+            kind: TypeId::of::<T>,
+        }
+    }
+
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// use thrum::__derive::IdDeclaration;
+    /// let _: fn(&'static IdDeclaration) = IdDeclaration::register;
+    /// ```
+    pub fn register(&'static self) {
+        IDS.lock().expect("content declarations").push(self);
+    }
+}
+
+/// Declare typed record names that startup checks even in untaken rule branches.
+///
+/// ```standalone_crate
+/// use thrum::prelude::*;
+/// #[derive(Content)] struct Enemy;
+/// ids! { const BAT: Id<Enemy> = "bat"; }
+/// assert_eq!(BAT, test_id::<Enemy>("bat"));
+/// ```
+#[macro_export]
+macro_rules! ids {
+    ($( $(#[$attribute:meta])* $visibility:vis const $constant:ident: $ty:ty = $name:literal;)+) => {$(
+        $(#[$attribute])*
+        $visibility const $constant: $ty = {
+            static DECLARATION: $crate::__derive::IdDeclaration = <$ty>::__declare(
+                $name, concat!(module_path!(), " at ", file!(), ":", line!()), stringify!($constant),
+            );
+            extern "C" fn register() { DECLARATION.register(); }
+
+            // Each section contains C-ABI startup functions with static storage.
+            #[used]
+            #[cfg_attr(target_vendor = "apple", unsafe(link_section = "__DATA,__mod_init_func,mod_init_funcs"))]
+            #[cfg_attr(any(target_os = "linux", target_os = "android", target_family = "wasm"), unsafe(link_section = ".init_array"))]
+            #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
+            static REGISTER: extern "C" fn() = register;
+            <$ty>::__declared(&DECLARATION)
+        };
+    )+};
+}
+
+impl<T: ContentType> Id<T> {
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy;
+    /// let _ = Id::<Enemy>::__declare("bat", module_path!(), "BAT");
+    /// ```
+    pub const fn __declare(
+        name: &'static str,
+        location: &'static str,
+        constant: &'static str,
+    ) -> IdDeclaration {
+        IdDeclaration::new::<T>(name, location, constant)
+    }
+}
+
+struct Record<T> {
+    id: Id<T>,
+    name: String,
+    source: String,
+    data: T,
+}
+
+struct Records<T> {
+    entries: Vec<Record<T>>,
+    by_id: BTreeMap<u128, usize>,
+}
+impl<T> Default for Records<T> {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            by_id: BTreeMap::new(),
+        }
+    }
+}
+
+trait Table: Any + Send + Sync {
+    fn any(&self) -> &dyn Any;
+    fn any_mut(&mut self) -> &mut dyn Any;
+    fn names(&self) -> Box<dyn Iterator<Item = &str> + '_>;
+    fn bind(
+        &mut self,
+        tiles: &mut BTreeMap<u128, crate::Tilemap>,
+        glyphs: &dyn Fn(char) -> bool,
+    ) -> Result;
+    fn validate(&self, catalog: &Catalog) -> Result;
+    fn validate_game(&self, catalog: &Catalog) -> Result;
+}
+
+impl<T: ContentType> Table for Records<T> {
+    fn any(&self) -> &dyn Any {
+        self
+    }
+    fn any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    fn names(&self) -> Box<dyn Iterator<Item = &str> + '_> {
+        Box::new(self.entries.iter().map(|record| record.name.as_str()))
+    }
+
+    fn bind(
+        &mut self,
+        tiles: &mut BTreeMap<u128, crate::Tilemap>,
+        glyphs: &dyn Fn(char) -> bool,
+    ) -> Result {
+        self.entries.sort_by(|a, b| a.name.cmp(&b.name));
+        for (index, record) in self.entries.iter_mut().enumerate() {
+            if self.by_id.insert(record.id.key, index).is_some() {
+                return Err(Error::invalid(&record.source, "duplicate content identity"));
+            }
+            let mut check = FieldCheck::bind(
+                &record.source,
+                schema_id(&record.name, &[T::SCHEMA]),
+                tiles,
+                glyphs,
+            );
+            record.data.check(&mut check)?;
+        }
+        Ok(())
+    }
+
+    fn validate(&self, catalog: &Catalog) -> Result {
+        for record in &self.entries {
+            let mut check = FieldCheck::validate(&record.source, catalog);
+            record.data.references(&mut check)?;
+        }
+        Ok(())
+    }
+
+    fn validate_game(&self, catalog: &Catalog) -> Result {
+        for record in &self.entries {
+            record.data.validate(catalog).map_err(|error| match error {
+                Error::Invalid { object, cause } => Error::refused(
+                    "T0605",
+                    format!("{} field {object}", record.source),
+                    cause,
+                    "Correct the record to meet the content validator.",
+                ),
+                other @ Error::Refused(_) => Error::refused(
+                    "T0605",
+                    &record.source,
+                    other.to_string(),
+                    "Correct the record to meet the content validator.",
+                ),
+            })?;
+        }
+        Ok(())
+    }
+}
+
+#[doc(hidden)]
+#[derive(Default)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// let _ = thrum::__derive::ContentCatalog::default();
+/// ```
+pub struct Catalog {
+    types: Vec<(TypeId, Box<dyn Table>)>,
+    pub(crate) tiles: BTreeMap<u128, crate::Tilemap>,
+}
+
+impl Catalog {
+    fn table_mut<T: ContentType>(&mut self) -> &mut Records<T> {
+        let id = TypeId::of::<T>();
+        let index = self
+            .types
+            .iter()
+            .position(|(known, _)| *known == id)
+            .unwrap_or_else(|| {
+                self.types.push((id, Box::new(Records::<T>::default())));
+                self.types.len() - 1
+            });
+        self.types[index]
+            .1
+            .any_mut()
+            .downcast_mut()
+            .expect("known content type")
+    }
+
+    fn table<T: ContentType>(&self) -> Option<&Records<T>> {
+        self.types
+            .iter()
+            .find(|(id, _)| *id == TypeId::of::<T>())
+            .and_then(|(_, table)| table.any().downcast_ref())
+    }
+
+    pub(crate) fn compile(
+        sources: Vec<Source>,
+        fixtures: Vec<Fixture>,
+        glyphs: impl Fn(char) -> bool,
+    ) -> Result<Arc<Self>> {
+        fields::scope(|| Self::compile_inner(sources, fixtures, glyphs))
+    }
+
+    fn compile_inner(
+        sources: Vec<Source>,
+        fixtures: Vec<Fixture>,
+        glyphs: impl Fn(char) -> bool,
+    ) -> Result<Arc<Self>> {
+        let mut result = Self::default();
+        for source in sources {
+            (source.load)(&source.folder, &mut result)?;
+        }
+        for fixture in fixtures {
+            (fixture.0)(&mut result)?;
+        }
+        for (_, table) in &mut result.types {
+            table.bind(&mut result.tiles, &glyphs)?;
+        }
+        for (_, table) in &result.types {
+            table.validate(&result)?;
+        }
+        let mut declarations = IDS.lock().expect("content declarations").clone();
+        declarations.sort_by_key(|id| (id.location, id.constant));
+        for id in declarations {
+            result.check_id(
+                (id.kind)(),
+                id.name,
+                &format!("{} at {}", id.constant, id.location),
+            )?;
+        }
+        for (_, table) in &result.types {
+            table.validate_game(&result)?;
+        }
+        Ok(Arc::new(result))
+    }
+
+    fn check_id(&self, kind: TypeId, name: &str, source: &str) -> Result {
+        let mut names = self
+            .types
+            .iter()
+            .find(|(id, _)| *id == kind)
+            .into_iter()
+            .flat_map(|(_, table)| table.names());
+        if names.any(|found| found == name) {
+            return Ok(());
+        }
+        let nearest = self
+            .types
+            .iter()
+            .find(|(id, _)| *id == kind)
+            .and_then(|(_, table)| nearest(name, table.names()));
+        Err(Error::refused(
+            "T0602",
+            source,
+            missing("record", name, nearest),
+            "Use the name of an existing RON record or add that record.",
+        ))
+    }
+
+    pub(crate) fn read<T: ContentType>(&self) -> Content<'_, T> {
+        Content {
+            table: self.table(),
+        }
+    }
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let mut row: Vec<_> = (0..=b.chars().count()).collect();
+    for (y, a) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = y + 1;
+        for (x, b) in b.chars().enumerate() {
+            let above = row[x + 1];
+            row[x + 1] = (diagonal + usize::from(a != b))
+                .min(above + 1)
+                .min(row[x] + 1);
+            diagonal = above;
+        }
+    }
+    row[row.len() - 1]
+}
+
+pub(crate) fn nearest<'a>(name: &str, choices: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    choices.min_by_key(|choice| (distance(name, choice), *choice))
+}
+
+pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {
+    nearest.map_or_else(
+        || format!("unknown {kind} {name:?}"),
+        |nearest| format!("unknown {kind} {name:?}; nearest name is {nearest:?}"),
+    )
+}
+
+pub(crate) struct Source {
+    folder: PathBuf,
+    load: fn(&Path, &mut Catalog) -> Result,
+}
+
+impl Source {
+    pub(crate) fn of<T: ContentType>(folder: impl AsRef<Path>) -> Self {
+        let folder = folder.as_ref();
+        let folder = if folder.is_absolute() || folder.starts_with("assets") {
+            folder.to_path_buf()
+        } else {
+            Path::new("assets/content").join(folder)
+        };
+        Self {
+            folder,
+            load: load::<T>,
+        }
+    }
+}
+
+type Insert = Box<dyn FnOnce(&mut Catalog) -> Result + Send + Sync>;
+
+pub(crate) struct Fixture(Insert);
+
+impl Fixture {
+    pub(crate) fn of<T: ContentType>(name: String, data: T) -> Self {
+        Self(Box::new(move |catalog| {
+            insert(
+                catalog,
+                Record {
+                    id: Id::new(&name),
+                    source: format!("fixture {name}"),
+                    name,
+                    data,
+                },
+            )
+        }))
+    }
+}
+
+fn load<T: ContentType>(folder: &Path, catalog: &mut Catalog) -> Result {
+    let fs_error = |error: std::io::Error| {
+        Error::refused(
+            "T0600",
+            folder.display().to_string(),
+            error.to_string(),
+            "Put the content folder under assets/content or correct its path.",
+        )
+    };
+    catalog.table_mut::<T>();
+    let mut paths = std::fs::read_dir(folder)
+        .map_err(fs_error)?
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<std::io::Result<Vec<_>>>()
+        .map_err(fs_error)?;
+    paths.sort();
+    for path in paths {
+        if path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
+            continue;
+        }
+        let source = path.display().to_string();
+        let name = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .ok_or_else(|| {
+                Error::refused(
+                    "T0600",
+                    &source,
+                    "record name is not UTF-8",
+                    "Rename the content file.",
+                )
+            })?
+            .to_owned();
+        let text = std::fs::read_to_string(&path).map_err(|error| {
+            Error::refused(
+                "T0600",
+                &source,
+                error.to_string(),
+                "Make the content file readable UTF-8.",
+            )
+        })?;
+        let data = T::decode(ContentInput::new(&text)).map_err(|error| {
+            let code = if error.code() == "T0401" {
+                "T0601"
+            } else {
+                error.code()
+            };
+            Error::refused(
+                code,
+                &source,
+                error.to_string(),
+                "Correct the named field in the RON record.",
+            )
+        })?;
+        insert(
+            catalog,
+            Record::<T> {
+                id: Id::new(&name),
+                name,
+                source,
+                data,
+            },
+        )?;
+    }
+    Ok(())
+}
+
+fn insert<T: ContentType>(catalog: &mut Catalog, record: Record<T>) -> Result {
+    let records = &mut catalog.table_mut::<T>().entries;
+    if records.iter().any(|known| known.name == record.name) {
+        return Err(Error::refused(
+            "T0600",
+            &record.source,
+            "duplicate record name",
+            "Use a unique name for each record of this type.",
+        ));
+    }
+    records.push(record);
+    Ok(())
+}
+
+/// A read-only view of the game's records of one type.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Content)] struct Enemy;
+/// fn enemy_count(enemies: Content<Enemy>) -> usize { enemies.iter().count() }
+/// ```
+pub struct Content<'t, T> {
+    table: Option<&'t Records<T>>,
+}
+
+impl<T> Clone for Content<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for Content<'_, T> {}
+
+impl<'t, T: ContentType> Content<'t, T> {
+    /// Read a record by its checked ID.
+    ///
+    /// # Panics
+    /// The ID was supplied by a test without a matching fixture or file.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # #[derive(Content)] struct Enemy { hp: u32 }
+    /// fn hp(enemies: Content<Enemy>, bat: Id<Enemy>) -> u32 { enemies.get(bat).hp }
+    /// ```
+    pub fn get(self, id: Id<T>) -> &'t T {
+        self.by_id(id)
+            .unwrap_or_else(|| panic!("missing content ID for {}", type_name::<T>()))
+    }
+
+    pub(crate) fn by_id(self, id: Id<T>) -> Option<&'t T> {
+        let table = self.table?;
+        table
+            .by_id
+            .get(&id.key)
+            .map(|&index| &table.entries[index].data)
+    }
+
+    fn entries(self) -> &'t [Record<T>] {
+        self.table.map_or(&[], |table| &table.entries)
+    }
+
+    /// Look up a name read at runtime.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # #[derive(Content)] struct Enemy;
+    /// fn find_bat(enemies: Content<Enemy>) -> Option<Id<Enemy>> { enemies.find("bat") }
+    /// ```
+    pub fn find(self, name: &str) -> Option<Id<T>> {
+        let entries = self.entries();
+        entries
+            .binary_search_by(|record| record.name.as_str().cmp(name))
+            .ok()
+            .map(|index| entries[index].id)
+    }
+
+    /// Visit records in name order.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # #[derive(Content)] struct Enemy;
+    /// fn count(enemies: Content<Enemy>) -> usize { enemies.iter().len() }
+    /// ```
+    pub fn iter(self) -> impl ExactSizeIterator<Item = (Id<T>, &'t T)> {
+        self.entries()
+            .iter()
+            .map(|record| (record.id, &record.data))
+    }
+}
+
+// SAFETY: The catalog is immutable throughout the lifetime of a rule.
+#[expect(unsafe_code, reason = "trusted SDK content adapter")]
+unsafe impl<T: ContentType> Param for Content<'_, T> {
+    type State = Arc<Catalog>;
+    type Item<'t> = Content<'t, T>;
+
+    fn describe(_: &str, _: &mut ParameterList) {}
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        state.clone_from(&context.candidate.content);
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        state.read()
+    }
+    fn journal(state: &mut Self::State, _: &mut crate::__derive::Context<'_, '_>) -> Result {
+        state.clone_from(&EMPTY);
+        Ok(())
+    }
+}
+
+static EMPTY: std::sync::LazyLock<Arc<Catalog>> = std::sync::LazyLock::new(Arc::default);
+impl<T: ContentType> ReadOnly for Content<'_, T> {}
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// let _ = thrum::__derive::ValidateContent::validate(|_: &u32| Ok(()), &5, &thrum::__derive::ContentCatalog::default());
+/// ```
+pub trait ValidateContent<T, M> {
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _ = thrum::__derive::ValidateContent::validate(|_: &u32| Ok(()), &5, &thrum::__derive::ContentCatalog::default());
+    /// ```
+    fn validate(self, value: &T, catalog: &Catalog) -> Result;
+}
+
+macro_rules! validators {
+    ($(($($kind:ident),*)),+ $(,)?) => {$(
+        impl<F, T, $($kind: ContentType,)*> ValidateContent<T, ($($kind,)*)> for F
+        where F: FnOnce(&T, $(Content<'_, $kind>),*) -> Result
+        {
+            fn validate(self, value: &T, _catalog: &Catalog) -> Result {
+                self(value, $(_catalog.read::<$kind>()),*)
+            }
+        }
+    )+};
+}
+
+validators!((), (A), (A, B), (A, B, C), (A, B, C, D));

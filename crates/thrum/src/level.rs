@@ -1,0 +1,1017 @@
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, Weak},
+};
+
+use smallvec::SmallVec;
+use thrum_sim2d::{FixedCollision, Shape};
+
+use crate::{
+    Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
+    content::Catalog,
+    data::DataWriter,
+    rule::params::{Context, Param, ParameterList, ReadContext, ReadOnly},
+    runtime::Requests,
+    space::{BodyPath, Filter, Geometry, planar},
+    vec2,
+};
+
+mod tiles;
+pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
+
+/// The handle of one piece of a scene's level recipe.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Resource)] struct Gate(Option<LevelPiece>);
+/// ```
+#[derive(Data, Copy, Eq)]
+pub struct LevelPiece(u64);
+
+#[derive(Data, Copy)]
+enum SolidPiece {
+    Map(u128, Vec2),
+    Rect(Rect, Layer),
+    Segment(Vec2, Vec2, Layer),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Piece {
+    id: LevelPiece,
+    solid: SolidPiece,
+    sheet: Option<Arc<str>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Recipe {
+    next: u64,
+    pieces: Vec<Piece>,
+}
+
+impl Recipe {
+    pub(crate) fn encode(&self, writer: &mut DataWriter<'_, '_>) {
+        self.next.write(writer);
+        (self.pieces.len() as u64).write(writer);
+        for piece in &self.pieces {
+            piece.id.write(writer);
+            piece.solid.write(writer);
+            piece.sheet.is_some().write(writer);
+            if let Some(sheet) = &piece.sheet {
+                (sheet.len() as u64).write(writer);
+                writer.0.bytes(sheet.as_bytes());
+            }
+        }
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.pieces.len()
+    }
+
+    pub(crate) fn used(&self) -> bool {
+        self.next != 0
+    }
+
+    pub(crate) fn leave(&mut self) {
+        self.pieces.clear();
+    }
+}
+
+type PointKey = (u32, u32);
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum SolidKey {
+    Map(u128, PointKey),
+    Rect(PointKey, PointKey, Layer),
+    Segment(PointKey, PointKey, Layer),
+}
+
+// History retains this reference beside the recipe. Equality and state
+// encoding are owned by the recipe, so rebuilding never changes the world.
+#[derive(Clone, Default)]
+pub(crate) struct Derived(pub(crate) Arc<Built>);
+
+impl PartialEq for Derived {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Cache {
+    entries: BTreeMap<(usize, Vec<SolidKey>), Weak<Built>>,
+    pins: BTreeMap<u64, Vec<Arc<Built>>>,
+    builds: u64,
+}
+
+impl Cache {
+    pub(crate) fn builds(&self) -> u64 {
+        self.builds
+    }
+
+    pub(crate) fn retain_tick(&mut self, tick: u64, built: &Arc<Built>) {
+        let retained = self.pins.entry(tick).or_default();
+        if !retained.iter().any(|prior| Arc::ptr_eq(prior, built)) {
+            retained.push(Arc::clone(built));
+        }
+    }
+
+    pub(crate) fn discard_before(&mut self, oldest: u64) {
+        while self
+            .pins
+            .first_key_value()
+            .is_some_and(|(&tick, _)| tick < oldest)
+        {
+            self.pins.pop_first();
+        }
+    }
+
+    fn build(
+        &mut self,
+        scene: usize,
+        recipe: &Recipe,
+        tiles: &Tileset,
+        content: &Catalog,
+    ) -> Result<Arc<Built>> {
+        let point = |p: Vec2| (p.x.0.to_bits(), p.y.0.to_bits());
+        let key = (
+            scene,
+            recipe
+                .pieces
+                .iter()
+                .map(|piece| match piece.solid {
+                    SolidPiece::Map(id, origin) => SolidKey::Map(id, point(origin)),
+                    SolidPiece::Rect(rect, layer) => {
+                        SolidKey::Rect(point(rect.min), point(rect.max), layer)
+                    }
+                    SolidPiece::Segment(from, to, layer) => {
+                        SolidKey::Segment(point(from), point(to), layer)
+                    }
+                })
+                .collect(),
+        );
+        if let Some(built) = self.entries.get(&key).and_then(Weak::upgrade) {
+            return Ok(built);
+        }
+        let built = Arc::new(Built::compile(recipe, tiles, content)?);
+        self.builds += 1;
+        self.entries.retain(|_, cached| cached.strong_count() != 0);
+        self.entries.insert(key, Arc::downgrade(&built));
+        Ok(built)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Fixed {
+    shape: Shape,
+    layer: Layer,
+    one_way: bool,
+    tiles: Option<TileSpan>,
+}
+
+#[derive(Clone, Copy)]
+struct TileSpan {
+    first: Cell,
+    count: u32,
+    size: Num,
+}
+
+#[derive(Default)]
+pub(crate) struct Built {
+    index: FixedCollision,
+    solids: Vec<Fixed>,
+    marks: BTreeMap<Mark, Vec<Vec2>>,
+    bounds: Rect,
+}
+
+fn min(a: Vec2, b: Vec2) -> Vec2 {
+    vec2(a.x.min(b.x), a.y.min(b.y))
+}
+fn max(a: Vec2, b: Vec2) -> Vec2 {
+    vec2(a.x.max(b.x), a.y.max(b.y))
+}
+
+impl Built {
+    fn compile(recipe: &Recipe, tiles: &Tileset, content: &Catalog) -> Result<Self> {
+        let mut out = Self::default();
+        let mut bounds = None;
+        let mut cover = |rect: Rect| {
+            bounds = Some(bounds.map_or(rect, |existing: Rect| {
+                Rect::new(min(existing.min, rect.min), max(existing.max, rect.max))
+            }));
+        };
+        for piece in &recipe.pieces {
+            match piece.solid {
+                SolidPiece::Rect(rect, layer) => {
+                    out.rectangle(rect, layer, false, None);
+                    cover(rect);
+                }
+                SolidPiece::Segment(from, to, layer) => {
+                    out.solids.push(Fixed {
+                        shape: Shape::Capsule {
+                            start: planar(from),
+                            end: planar(to),
+                            radius: Num::ZERO.0,
+                        },
+                        layer,
+                        one_way: false,
+                        tiles: None,
+                    });
+                    cover(Rect::new(min(from, to), max(from, to)));
+                }
+                SolidPiece::Map(key, origin) => {
+                    let map = &content.tiles[&key];
+                    let (width, height) = map.size();
+                    cover(Rect::new(origin, origin + vec2(width, height) * tiles.size));
+                    out.map(map, origin, tiles);
+                }
+            }
+        }
+        out.bounds = bounds.unwrap_or_default();
+        out.index =
+            FixedCollision::new(out.solids.iter().map(|fixed| fixed.shape)).map_err(|error| {
+                Error::refused(
+                    "T0609",
+                    "level collision",
+                    error.to_string(),
+                    "Use finite fixed shapes within the 2D query domain.",
+                )
+            })?;
+        Ok(out)
+    }
+
+    fn rectangle(&mut self, rect: Rect, layer: Layer, one_way: bool, tiles: Option<TileSpan>) {
+        self.solids.push(Fixed {
+            shape: Shape::Box {
+                minimum: planar(if one_way {
+                    vec2(rect.min.x, rect.max.y)
+                } else {
+                    rect.min
+                }),
+                maximum: planar(rect.max),
+            },
+            layer,
+            one_way,
+            tiles,
+        });
+    }
+
+    fn map(&mut self, map: &Tilemap, origin: Vec2, tiles: &Tileset) {
+        // Coalesce a contiguous horizontal face for the solver. Exact tile
+        // overlap results can still map the span back to its original cells.
+        let mut run: Option<(Cell, Cell, Layer, bool)> = None;
+        let finish = |out: &mut Self, (first, last, layer, one_way)| {
+            let half = vec2(tiles.size, tiles.size) / 2;
+            let left = origin + map.centre(first) * tiles.size;
+            let right = origin + map.centre(last) * tiles.size;
+            out.rectangle(
+                Rect::new(left - half, right + half),
+                layer,
+                one_way,
+                Some(TileSpan {
+                    first,
+                    count: last.0 - first.0 + 1,
+                    size: tiles.size,
+                }),
+            );
+        };
+        for (cell, glyph) in map.cells() {
+            let meaning = tiles.glyphs.get(&glyph);
+            if let Some(mark) = meaning.and_then(|glyph| glyph.mark) {
+                self.marks
+                    .entry(mark)
+                    .or_default()
+                    .push(origin + map.centre(cell) * tiles.size);
+            }
+            let solid = meaning.and_then(|glyph| glyph.solid);
+            if let Some((_, last, layer, one_way)) = &mut run
+                && last.1 == cell.1
+                && last.0 + 1 == cell.0
+                && solid == Some((*layer, *one_way))
+            {
+                *last = cell;
+                continue;
+            }
+            if let Some(run) = run.take() {
+                finish(self, run);
+            }
+            if let Some((layer, one_way)) = solid {
+                run = Some((cell, cell, layer, one_way));
+            }
+        }
+        if let Some(run) = run {
+            finish(self, run);
+        }
+    }
+}
+
+type Hits = SmallVec<[Hit; 4]>;
+
+/// Read-only queries of a scene's fixed collision.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn can_see(level: Level2d, end: Vec2) -> bool {
+///     level.ray(Vec2::ZERO, end).first_hit().is_none()
+/// }
+/// ```
+#[derive(Clone, Copy)]
+pub struct Level2d<'t> {
+    built: &'t Built,
+    count: usize,
+    requests: Option<&'t Mutex<Requests>>,
+    dt: Num,
+}
+
+impl<'t> Level2d<'t> {
+    pub(crate) const fn view(
+        built: &'t Built,
+        count: usize,
+        requests: Option<&'t Mutex<Requests>>,
+        dt: Num,
+    ) -> Self {
+        Self {
+            built,
+            count,
+            requests,
+            dt,
+        }
+    }
+
+    /// Sweep a point against the level.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn clear(tiles: Level2d, to: Vec2) -> bool { tiles.ray(Vec2::ZERO, to).first_hit().is_none() }
+    /// ```
+    pub fn ray(&self, from: Vec2, to: Vec2) -> Swept<'t> {
+        self.sweep_circle(from, to, 0)
+    }
+
+    /// Sweep a circle against the level.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn blocked(tiles: Level2d, to: Vec2) -> bool { tiles.sweep_circle(Vec2::ZERO, to, 0.25).first_hit().is_some() }
+    /// ```
+    pub fn sweep_circle(&self, from: Vec2, to: Vec2, radius: impl Into<Num>) -> Swept<'t> {
+        Swept::fixed(
+            *self,
+            BodyPath::straight(from, to, Geometry::Circle(radius.into())),
+        )
+    }
+
+    /// Advance a character's own collider against the level.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn walk(tiles: Level2d, from: Vec2, body: &Collider2d, step: Vec2) -> Vec2 {
+    ///     tiles.move_shape(from, body, step).on(Layer::new("floor")).position
+    /// }
+    /// ```
+    pub fn move_shape(&self, from: Vec2, shape: &Collider2d, step: Vec2) -> Move2d<'t> {
+        Move2d::fixed(*self, from, *shape, step)
+    }
+
+    /// Find fixed tiles touching the given shape.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn hurt(tiles: Level2d, at: Vec2, body: &Collider2d) -> bool {
+    ///     tiles.touching(at, body).on(Layer::new("spikes")).any()
+    /// }
+    /// ```
+    pub fn touching(&self, at: Vec2, shape: &Collider2d) -> FoundTiles<'t> {
+        FoundTiles {
+            level: *self,
+            body: *shape,
+            at,
+            layers: None,
+        }
+    }
+
+    /// Find the first solid layer at a point in recipe order.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn occupied(tiles: Level2d, at: Vec2) -> bool { tiles.solid_at(at).is_some() }
+    /// ```
+    pub fn solid_at(&self, point: Vec2) -> Option<Layer> {
+        self.touching(point, &Collider2d::circle(0))
+            .first()
+            .map(|tile| tile.layer)
+    }
+
+    /// Locate the only occurrence of a mark. If it is missing or repeated, the tick is refused.
+    ///
+    /// # Panics
+    /// A mark is missing or repeated when called outside a rule.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn start(tiles: Level2d) -> Vec2 { tiles.mark(Mark::new("start")) }
+    /// ```
+    pub fn mark(&self, mark: Mark) -> Vec2 {
+        let marks = self.built.marks.get(&mark).map_or(&[][..], Vec::as_slice);
+        if let &[one] = marks {
+            return one;
+        }
+        let error = Error::refused(
+            "T0608",
+            format!("mark {:?}", mark.0),
+            format!(
+                "found {} occurrences where exactly one is required",
+                marks.len()
+            ),
+            "Give this level exactly one such mark, or read Level2d::marks.",
+        );
+        assert!(self.requests.is_some(), "{error}");
+        self.refuse(error);
+        Vec2::ZERO
+    }
+
+    /// Visit occurrences of a mark in map and row order.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn flags(tiles: Level2d) -> usize { tiles.marks(Mark::new("flag")).count() }
+    /// ```
+    pub fn marks(&self, mark: Mark) -> impl Iterator<Item = Vec2> + '_ {
+        self.built.marks.get(&mark).into_iter().flatten().copied()
+    }
+
+    /// Bounds of the maps and fixed shapes in world space.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn far_edge(tiles: Level2d) -> Num { tiles.bounds().max.x }
+    /// ```
+    pub const fn bounds(&self) -> Rect {
+        self.built.bounds
+    }
+
+    /// Number of current map and shape pieces in the recipe.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn empty(tiles: Level2d) -> bool { tiles.piece_count() == 0 }
+    /// ```
+    pub const fn piece_count(&self) -> usize {
+        self.count
+    }
+
+    fn refuse(&self, error: Error) {
+        if let Some(requests) = self.requests {
+            requests
+                .lock()
+                .expect("level request")
+                .error
+                .get_or_insert(error);
+        }
+    }
+
+    pub(crate) const fn dt(self) -> Num {
+        self.dt
+    }
+
+    pub(crate) fn hits(&self, path: &BodyPath, filter: &Filter) -> Hits {
+        if self.built.solids.is_empty() {
+            return Hits::new();
+        }
+        let mut hits = SmallVec::<[(usize, Hit); 4]>::new();
+        let (lower, upper) = path.bounds();
+        self.built
+            .index
+            .visit(planar(lower), planar(upper), |index| {
+                let fixed = self.built.solids[index];
+                if !filter.includes_layer(fixed.layer) {
+                    return;
+                }
+                match path.fixed_contact(fixed.shape, fixed.one_way) {
+                    Ok(Some(contact)) => {
+                        hits.push((index, Hit::at(contact, None, fixed.layer, self.dt)));
+                    }
+                    Ok(None) => {}
+                    Err(error) => self.refuse(crate::space::spatial_error(error)),
+                }
+            });
+        hits.sort_unstable_by_key(|&(index, _)| index);
+        hits.into_iter().map(|(_, hit)| hit).collect()
+    }
+}
+
+/// A fixed shape touched by an overlap.
+#[derive(Clone, Copy, Debug)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn is_spike(tile: thrum::Tile) -> bool { tile.layer == Layer::new("spikes") }
+/// ```
+pub struct Tile {
+    /// Cell of the map, if this shape came from a map.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn cell(tile: thrum::Tile) -> Option<thrum::Cell> { tile.cell }
+    /// ```
+    pub cell: Option<Cell>,
+    /// The solid layer.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn layer(tile: thrum::Tile) -> Layer { tile.layer }
+    /// ```
+    pub layer: Layer,
+}
+
+/// Fixed tiles covered by an overlap, optionally filtered by layer.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn count(found: thrum::FoundTiles) -> usize { found.iter().count() }
+/// ```
+pub struct FoundTiles<'t> {
+    level: Level2d<'t>,
+    body: Collider2d,
+    at: Vec2,
+    layers: Option<Layers>,
+}
+
+impl FoundTiles<'_> {
+    /// Search the selected layers.
+    #[must_use]
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn danger(tiles: thrum::FoundTiles) -> bool { tiles.on(Layer::new("spikes")).any() }
+    /// ```
+    pub fn on(mut self, layers: impl Into<Layers>) -> Self {
+        self.layers = Some(layers.into());
+        self
+    }
+
+    /// Whether the shape touches any matching fixed collision.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn blocked(found: thrum::FoundTiles) -> bool { found.any() }
+    /// ```
+    pub fn any(&self) -> bool {
+        self.first().is_some()
+    }
+
+    /// First matching tile in recipe order.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn first(found: thrum::FoundTiles) -> Option<thrum::Tile> { found.first() }
+    /// ```
+    pub fn first(&self) -> Option<Tile> {
+        self.iter().next()
+    }
+
+    /// Visit matching tiles in recipe order.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn count(found: thrum::FoundTiles) -> usize { found.iter().count() }
+    /// ```
+    pub fn iter(&self) -> impl Iterator<Item = Tile> + use<> {
+        let mut result = SmallVec::<[(usize, Tile); 8]>::new();
+        let at = self.at + self.body.offset;
+        let path = BodyPath::straight(at, at, self.body.geometry);
+        let (lower, upper) = path.bounds();
+        let shape = self.body.shape(at);
+        self.level
+            .built
+            .index
+            .visit(planar(lower), planar(upper), |index| {
+                let fixed = self.level.built.solids[index];
+                if self
+                    .layers
+                    .as_ref()
+                    .is_some_and(|layers| !layers.contains(fixed.layer))
+                    || !shape.intersects_shape(fixed.shape)
+                {
+                    return;
+                }
+                let mut push = |cell| {
+                    result.push((
+                        index,
+                        Tile {
+                            cell,
+                            layer: fixed.layer,
+                        },
+                    ));
+                };
+                if let Some(span) = fixed.tiles
+                    && let Shape::Box { minimum, maximum } = fixed.shape
+                {
+                    let size = span.size.0;
+                    let from = ((lower.x.0 - minimum.x) / size)
+                        .floor()
+                        .to_i32()
+                        .saturating_sub(1);
+                    let to = ((upper.x.0 - minimum.x) / size)
+                        .ceil()
+                        .to_i32()
+                        .saturating_add(1);
+                    let first = u32::try_from(from).unwrap_or(0);
+                    let end = u32::try_from(to).unwrap_or(0).min(span.count);
+                    for offset in first..end {
+                        let mut cell_min = minimum;
+                        let mut cell_max = maximum;
+                        cell_min.x = minimum.x + Num::from(offset).0 * size;
+                        cell_max.x = if offset + 1 == span.count {
+                            maximum.x
+                        } else {
+                            minimum.x + Num::from(offset + 1).0 * size
+                        };
+                        if shape.intersects_shape(Shape::Box {
+                            minimum: cell_min,
+                            maximum: cell_max,
+                        }) {
+                            push(Some((span.first.0 + offset, span.first.1)));
+                        }
+                    }
+                } else {
+                    push(None);
+                }
+            });
+        result.sort_unstable_by_key(|&(index, tile)| (index, tile.cell));
+        result.into_iter().map(|(_, tile)| tile)
+    }
+}
+
+impl IntoIterator for FoundTiles<'_> {
+    type Item = Tile;
+    type IntoIter = std::vec::IntoIter<Tile>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter().collect::<Vec<_>>().into_iter()
+    }
+}
+
+#[doc(hidden)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// let _scratch = <Level2d as thrum::__derive::Param>::State::default();
+/// ```
+pub struct LevelLoan {
+    built: Arc<Built>,
+    count: usize,
+    requests: Option<Arc<Mutex<Requests>>>,
+    dt: Num,
+}
+
+pub(crate) static EMPTY_LEVEL: std::sync::LazyLock<Arc<Built>> =
+    std::sync::LazyLock::new(Arc::default);
+
+impl Default for LevelLoan {
+    fn default() -> Self {
+        Self {
+            built: Arc::clone(&EMPTY_LEVEL),
+            count: 0,
+            requests: None,
+            dt: Num::ZERO,
+        }
+    }
+}
+
+// SAFETY: Only the immutable compiled collision is lent for the rule.
+#[expect(unsafe_code, reason = "trusted SDK fixed-collision adapter")]
+unsafe impl Param for Level2d<'_> {
+    type State = LevelLoan;
+    type Item<'t> = Level2d<'t>;
+
+    fn describe(_: &str, _: &mut ParameterList) {}
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        state
+            .built
+            .clone_from(&context.candidate.state.level_built.0);
+        state.count = context.candidate.state.level.pieces.len();
+        state.requests = Some(Arc::clone(&context.candidate.requests));
+        state.dt = context.tick.dt();
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        Level2d::view(
+            &state.built,
+            state.count,
+            state.requests.as_deref(),
+            state.dt,
+        )
+    }
+    fn journal(state: &mut Self::State, _: &mut Context<'_, '_>) -> Result {
+        *state = Self::State::default();
+        Ok(())
+    }
+}
+impl ReadOnly for Level2d<'_> {}
+
+#[doc(hidden)]
+#[derive(Default)]
+struct LevelEdits {
+    recipe: Option<Recipe>,
+    spawns: Vec<(LevelPiece, Placed)>,
+}
+
+#[doc(hidden)]
+#[derive(Default)]
+///
+/// ```
+/// use thrum::prelude::*;
+/// let _scratch = <LevelMut2d as thrum::__derive::Param>::State::default();
+/// ```
+pub struct LevelEditLoan {
+    edits: LevelEdits,
+    prior: Arc<Recipe>,
+    tiles: Arc<Tileset>,
+    content: Arc<Catalog>,
+    limit: usize,
+    tick: u64,
+    requests: Arc<Mutex<Requests>>,
+}
+
+/// Edit a scene's level at the rule barrier.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn add_gate(mut level: LevelMut2d) {
+///     level.add_rect(Rect::centered(vec2(5, 3), 1, 4), Layer::new("walls"));
+/// }
+/// ```
+pub struct LevelMut2d<'t> {
+    edits: &'t mut LevelEdits,
+    prior: &'t Recipe,
+    tiles: &'t Tileset,
+    content: &'t Catalog,
+    limit: usize,
+    requests: &'t Mutex<Requests>,
+}
+
+impl LevelMut2d<'_> {
+    fn recipe(&mut self) -> &mut Recipe {
+        self.edits.recipe.get_or_insert_with(|| self.prior.clone())
+    }
+
+    fn refuse(&self, error: Error) {
+        self.requests
+            .lock()
+            .expect("level edits")
+            .error
+            .get_or_insert(error);
+    }
+
+    fn add(&mut self, solid: SolidPiece, sheet: Option<Arc<str>>) -> LevelPiece {
+        let limit = self.limit;
+        let recipe = self.recipe();
+        if recipe.pieces.len() >= limit {
+            self.refuse(Error::refused(
+                "T0607",
+                "level recipe",
+                format!("all {limit} piece slots are in use"),
+                "Remove a piece or raise the scene's level_shapes limit.",
+            ));
+            return LevelPiece(0);
+        }
+        let Some(next) = recipe.next.checked_add(1) else {
+            self.refuse(Error::invalid("level piece", "piece handles are exhausted"));
+            return LevelPiece(0);
+        };
+        recipe.next = next;
+        let id = LevelPiece(next);
+        recipe.pieces.push(Piece { id, solid, sheet });
+        id
+    }
+
+    /// Replace the recipe with a map at the origin, staging its glyph spawns.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn start(mut level: LevelMut2d, map: &Tilemap) { level.load(map); }
+    /// ```
+    pub fn load(&mut self, map: &Tilemap) -> TileLoad<'_> {
+        self.clear();
+        self.stage_map(map, Vec2::ZERO)
+    }
+
+    /// Add a map beside the existing pieces.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn extend(mut level: LevelMut2d, map: &Tilemap) -> LevelPiece {
+    ///     level.add_tiles(map, vec2(16, 0)).piece()
+    /// }
+    /// ```
+    pub fn add_tiles(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
+        self.stage_map(map, origin)
+    }
+
+    fn stage_map(&mut self, map: &Tilemap, origin: Vec2) -> TileLoad<'_> {
+        let mut piece = LevelPiece(0);
+        if let Some(key) = map.key.filter(|key| self.content.tiles.contains_key(key)) {
+            let mut placements = SmallVec::<[Placed; 8]>::new();
+            for (cell, glyph) in map.cells() {
+                if glyph == ' ' {
+                    continue;
+                }
+                let Some(meaning) = self.tiles.glyphs.get(&glyph) else {
+                    self.refuse(Error::refused(
+                        "T0604",
+                        "tile map",
+                        format!("unknown glyph {glyph:?} at {cell:?}"),
+                        "Declare it in the scene's Tileset.",
+                    ));
+                    break;
+                };
+                if meaning.spawn.is_some() {
+                    placements.push(Placed {
+                        at: origin + map.centre(cell) * self.tiles.size,
+                        cell,
+                        glyph,
+                    });
+                }
+            }
+            let sheet = Arc::from(self.tiles.sheet.as_str());
+            piece = self.add(SolidPiece::Map(key, origin), Some(sheet));
+            if piece.0 != 0 {
+                self.edits
+                    .spawns
+                    .extend(placements.into_iter().map(|placed| (piece, placed)));
+            }
+        } else {
+            self.refuse(Error::refused(
+                "T0606",
+                "tile map",
+                "this map has no identity in the game's content",
+                "Keep the map in a Content record or register it with TestSetup::with_content.",
+            ));
+        }
+        let recipe = self.recipe();
+        TileLoad {
+            piece,
+            sheet: recipe
+                .pieces
+                .last_mut()
+                .filter(|entry| entry.id == piece)
+                .and_then(|entry| entry.sheet.as_mut()),
+        }
+    }
+
+    /// Add a solid rectangle.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn gate(mut level: LevelMut2d) -> LevelPiece {
+    ///     level.add_rect(Rect::centered(vec2(2, 2), 1, 2), Layer::new("walls"))
+    /// }
+    /// ```
+    pub fn add_rect(&mut self, rect: Rect, layer: Layer) -> LevelPiece {
+        self.add(SolidPiece::Rect(rect, layer), None)
+    }
+
+    /// Add a solid segment.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn ramp(mut level: LevelMut2d) -> LevelPiece {
+    ///     level.add_segment(vec2(0, 0), vec2(4, 2), Layer::new("ramps"))
+    /// }
+    /// ```
+    pub fn add_segment(&mut self, from: Vec2, to: Vec2, layer: Layer) -> LevelPiece {
+        self.add(SolidPiece::Segment(from, to, layer), None)
+    }
+
+    /// Remove a live piece once. The recipe slot is immediately reusable.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn open(mut level: LevelMut2d, gate: LevelPiece) -> bool { level.remove(gate) }
+    /// ```
+    pub fn remove(&mut self, piece: LevelPiece) -> bool {
+        let recipe = self.recipe();
+        let Some(index) = recipe.pieces.iter().position(|entry| entry.id == piece) else {
+            return false;
+        };
+        recipe.pieces.remove(index);
+        self.edits.spawns.retain(|(entry, _)| *entry != piece);
+        true
+    }
+
+    /// Clear the maps, marks and fixed collision from the recipe.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn empty(mut level: LevelMut2d) { level.clear(); }
+    /// ```
+    pub fn clear(&mut self) {
+        self.recipe().leave();
+        self.edits.spawns.clear();
+    }
+}
+
+/// A staged tile map and its optional drawing sheet override.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn handle(load: thrum::TileLoad) -> LevelPiece { load.piece() }
+/// ```
+pub struct TileLoad<'t> {
+    piece: LevelPiece,
+    sheet: Option<&'t mut Arc<str>>,
+}
+
+impl TileLoad<'_> {
+    /// Change the map's drawing sheet by its stable asset name.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn build(mut level: LevelMut2d, map: &Tilemap) { level.load(map).drawn_with("snow"); }
+    /// ```
+    pub fn drawn_with(self, sheet: impl Into<Arc<str>>) -> LevelPiece {
+        if let Some(current) = self.sheet {
+            *current = sheet.into();
+        }
+        self.piece
+    }
+
+    /// The recipe piece this map added.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn handle(load: thrum::TileLoad) -> LevelPiece { load.piece() }
+    /// ```
+    pub const fn piece(&self) -> LevelPiece {
+        self.piece
+    }
+}
+
+// SAFETY: Each invocation lends only its own exclusive edit batch.
+#[expect(unsafe_code, reason = "trusted SDK level edit adapter")]
+unsafe impl Param for LevelMut2d<'_> {
+    type State = LevelEditLoan;
+    type Item<'t> = LevelMut2d<'t>;
+
+    fn describe(name: &str, list: &mut ParameterList) {
+        list.writer::<LevelEdits>(name);
+    }
+    fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        let candidate = context.candidate;
+        state.edits.recipe = None;
+        state.edits.spawns.clear();
+        state.prior.clone_from(&candidate.state.level);
+        state.tiles.clone_from(&candidate.tiles);
+        state.content.clone_from(&candidate.content);
+        state.limit = candidate.level_limit;
+        state.tick = context.tick.number().0;
+        state.requests.clone_from(&candidate.requests);
+        Ok(())
+    }
+    fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
+        LevelMut2d {
+            edits: &mut state.edits,
+            prior: &state.prior,
+            tiles: &state.tiles,
+            content: &state.content,
+            limit: state.limit,
+            requests: &state.requests,
+        }
+    }
+    fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        if let Some(recipe) = state.edits.recipe.take()
+            && recipe != *context.candidate.state.level
+        {
+            let candidate = &mut *context.candidate;
+            let built = candidate.level_cache.build(
+                candidate.state.scene,
+                &recipe,
+                &candidate.tiles,
+                &candidate.content,
+            )?;
+            if !Arc::ptr_eq(&built, &candidate.state.level_built.0) {
+                if candidate.state.level.used() {
+                    candidate
+                        .level_cache
+                        .retain_tick(state.tick, &candidate.state.level_built.0);
+                }
+                candidate.level_cache.retain_tick(state.tick, &built);
+                candidate.state.level_built.0 = built;
+            }
+            candidate.state.level = Arc::new(recipe);
+        }
+        context
+            .candidate
+            .glyphs
+            .extend(state.edits.spawns.drain(..).map(|(_, placed)| placed));
+        Ok(())
+    }
+}
+
+pub(crate) fn edits(signature: &crate::rule::access::Signature) -> bool {
+    use crate::rule::access::Parameter;
+    use std::any::TypeId;
+    signature.0.iter().any(|parameter| {
+        matches!(parameter,
+        Parameter::Exclusive(_, access) if access.id == TypeId::of::<LevelEdits>())
+    })
+}

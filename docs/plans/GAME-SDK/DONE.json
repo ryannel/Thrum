@@ -451,7 +451,7 @@
     {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Skylark's rules read like worked example D. A game author gives the move the hero's own collider and the level from the file. Each contact answers where and when the hero met something. WP2's published 2D contact tolerance applies. A rewind restores the actual level, contacts and hero state at the chosen tick.",
       "items": [
         {

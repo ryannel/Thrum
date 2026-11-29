@@ -205,9 +205,17 @@ impl<D: QueryData, F: Filter> Query<'_, D, F> {
     /// ```
     pub fn par_each(&mut self, run: impl Fn(D::Item<'_>) + Send + Sync) {
         let columns = &self.columns;
-        self.executor.for_each_query_row(self.rows, |row| {
-            run(D::item(columns, row.entity, row.physical, &mut row.data));
-        });
+        if let Some(writes) = crate::space::path::writes() {
+            self.executor.for_each_query_row(self.rows, |row| {
+                crate::space::path::scope(writes.clone(), || {
+                    run(D::item(columns, row.entity, row.physical, &mut row.data));
+                });
+            });
+        } else {
+            self.executor.for_each_query_row(self.rows, |row| {
+                run(D::item(columns, row.entity, row.physical, &mut row.data));
+            });
+        }
     }
 
     fn index(&self, entity: Entity) -> Option<usize> {
@@ -512,6 +520,7 @@ fn write_component<'a, T: Component>(
     column: &RuleColumn<Stored<T>>,
     row: usize,
     pending: &'a mut Option<T>,
+    entity: Entity,
 ) -> Option<&'a mut T> {
     if !buffers_writes::<T>() {
         // SAFETY: A non-transform row cannot be read through the family view.
@@ -521,6 +530,11 @@ fn write_component<'a, T: Component>(
     }
     if pending.is_none() {
         *pending = read_optional(column, row).copied();
+    }
+    if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>()
+        && let Some(value) = pending.as_ref()
+    {
+        crate::space::path::lend(value, entity);
     }
     pending.as_mut()
 }
@@ -534,6 +548,15 @@ fn journal_component<T: Component, R>(
     project: impl Fn(&mut R) -> &mut Option<T>,
     context: &mut Context<'_, '_>,
 ) -> Result {
+    if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>()
+        && context.candidate.state.space_cell.is_some()
+    {
+        for row in rows.iter_mut() {
+            if let Some(value) = project(&mut row.data).as_ref() {
+                crate::space::path::submit(value, row.entity, context.candidate);
+            }
+        }
+    }
     let writes = rows.iter_mut().filter_map(|row| {
         project(&mut row.data)
             .take()
@@ -594,8 +617,8 @@ macro_rules! component_data {
             fn read<'a>(column: &Self::Columns, _: Entity, row: usize, data: &'a Self::Owned) -> <Self as QueryData>::Read<'a> {
                 $read_expr(column, row, data$(.$borrow())?)
             }
-            fn item<'a>(column: &Self::Columns, _: Entity, row: usize, prior: &'a mut Self::Owned) -> <Self as QueryData>::Item<'a> {
-                $item_expr(column, row, prior)
+            fn item<'a>(column: &Self::Columns, entity: Entity, row: usize, prior: &'a mut Self::Owned) -> <Self as QueryData>::Item<'a> {
+                $item_expr(column, row, prior, entity)
             }
             $($journal)?
         }
@@ -603,11 +626,11 @@ macro_rules! component_data {
 }
 
 component_data!([&T]; Component; false; true; (); &'a T; &'a T;
-    |column, row, &()| read_required(column, row); |column, row, &mut ()| read_required(column, row); );
+    |column, row, &()| read_required(column, row); |column, row, &mut (), _| read_required(column, row); );
 component_data!([Option<&T>]; Component; false; false; (); Option<&'a T>; Option<&'a T>;
-    |column, row, &()| read_optional(column, row); |column, row, &mut ()| read_optional(column, row); );
+    |column, row, &()| read_optional(column, row); |column, row, &mut (), _| read_optional(column, row); );
 component_data!([&mut T]; WritableComponent; true; true; Option<T>; &'a T; &'a mut T;
-    read_writable_required, as_ref; |column, row, prior| write_component(column, row, prior).expect("matched component");
+    read_writable_required, as_ref; |column, row, prior, entity| write_component(column, row, prior, entity).expect("matched component");
     fn journal<R>(rows: &mut [Row<R>], project: impl Fn(&mut R) -> &mut Self::Owned, context: &mut Context<'_, '_>) -> Result {
         journal_component(rows, project, context)
     }

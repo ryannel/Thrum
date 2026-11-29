@@ -297,7 +297,7 @@ unsafe impl<T: Data> Param for &T {
 // SAFETY: This is a private scratch copy until the only exclusive write is journaled.
 #[expect(unsafe_code, reason = "trusted SDK control adapter")]
 unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
-    type State = Option<(thrum_core::Handle, T)>;
+    type State = Option<(Entity, thrum_core::Handle, T)>;
     type Item<'t> = &'t mut T;
     fn describe(name: &str, list: &mut ParameterList) {
         list.character::<T>(name, true);
@@ -313,14 +313,23 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
             .expect("control world")
             .handle(entity.stable())
             .expect("live character");
-        *state = Some((handle, value));
+        *state = Some((entity, handle, value));
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
-        &mut state.as_mut().expect("prepared control component").1
+        let (entity, _, value) = state.as_mut().expect("prepared control component");
+        if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>() {
+            crate::space::path::lend(value, *entity);
+        }
+        value
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
-        let (handle, value) = state.take().expect("prepared control component");
+        if let Some((entity, _, value)) = state.as_ref()
+            && context.candidate.state.space_cell.is_some()
+        {
+            crate::space::path::submit(value, *entity, context.candidate);
+        }
+        let (_, handle, value) = state.take().expect("prepared control component");
         let permit = context.bindings.write::<T>();
         // SAFETY: The registered control projection exclusively owns this character
         // row, and all references to the world from the rule have ended.

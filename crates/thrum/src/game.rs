@@ -65,6 +65,9 @@ struct Description {
     columns: Vec<Column>,
     resources: Vec<ValueRef>,
     prefabs: Vec<Authored>,
+    content: Vec<crate::content::Source>,
+    fixtures: Vec<crate::content::Fixture>,
+    settings: Vec<Result>,
     capacity: u32,
     rate: u32,
     rules_module: Option<RulesModule>,
@@ -140,6 +143,9 @@ impl Game {
             columns: Vec::new(),
             resources: Vec::new(),
             prefabs: Vec::new(),
+            content: Vec::new(),
+            fixtures: Vec::new(),
+            settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
             rules_module: None,
@@ -188,6 +194,9 @@ impl Game {
             rate,
             prefabs,
             rules_module,
+            content,
+            fixtures,
+            settings,
         } = self.description;
         if rate == 0 || rate > 1_000_000_000 {
             return Err(Error::refused(
@@ -213,6 +222,14 @@ impl Game {
                     "Add its description with Game::scene(..).",
                 )
             })?;
+        settings.into_iter().collect::<Result<()>>()?;
+        for scene in &scenes {
+            scene.tiles.validate()?;
+        }
+        let prefabs = Catalog::compile(prefabs)?;
+        let content = crate::content::Catalog::compile(content, fixtures, |glyph| {
+            scenes.iter().any(|scene| scene.tiles.names(glyph))
+        })?;
         let global: Vec<TypeId> = resources.iter().map(|value| value.id()).collect();
         let (mut program, registry, systems) = Program::compile(
             Names(names),
@@ -220,7 +237,8 @@ impl Game {
             columns,
             &global,
             rate,
-            Catalog::compile(prefabs)?,
+            prefabs,
+            content,
             capacity as usize,
             rules_module,
         )?;
@@ -331,6 +349,19 @@ macro_rules! settings {
                 part.apply(self)
             }
 
+            #[doc = example!("Register a shared setting resource at its defaults.", "# #[derive(Settings)] struct Feel { #[toggle] ready: bool }", concat!("# let builder = ", $builder, ";"), "let _builder = builder.settings::<Feel>();")]
+            pub fn settings<T: crate::Settings>(mut self) -> Self {
+                let defaults = T::default();
+                self.$description.settings.push(defaults.validate());
+                self.resource(defaults)
+            }
+
+            #[doc = example!("Read RON records of this type from assets/content.", "# #[derive(Content)] struct Enemy;", concat!("# let builder = ", $builder, ";"), r#"let _builder = builder.content::<Enemy>("enemies");"#)]
+            pub fn content<T: crate::ContentType>(mut self, folder: impl AsRef<std::path::Path>) -> Self {
+                self.$description.content.push(crate::content::Source::of::<T>(folder));
+                self
+            }
+
             #[doc = example!("Provide a game resource that persists across scenes.", "# #[derive(Resource)] struct Score(u32);", concat!("# let builder = ", $builder, ";"), "let _builder = builder.resource(Score(0));")]
             pub fn resource(mut self, value: impl Resource) -> Self {
                 self.$description.resources.push(Arc::new(value));
@@ -396,6 +427,27 @@ pub struct TestSetup {
 }
 
 impl TestSetup {
+    /// Add an authored record in memory for a windowless test.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy { speed: Num }
+    /// let game = Game::new("Arena").scene(|_: &mut Scene| {}).test_setup()
+    ///     .with_content("bat", Enemy { speed: num(4.0) }).start().unwrap();
+    /// assert_eq!(game.content(test_id::<Enemy>("bat")).unwrap().speed, 4);
+    /// ```
+    pub fn with_content<T: crate::ContentType>(
+        mut self,
+        name: impl Into<String>,
+        value: T,
+    ) -> Self {
+        self.game
+            .description
+            .fixtures
+            .push(crate::content::Fixture::of(name.into(), value));
+        self
+    }
+
     /// Retain this many ticks for rewinding and replay in the test.
     ///
     /// ```
@@ -437,20 +489,102 @@ pub struct TestGame {
 }
 
 impl TestGame {
+    #[cfg(test)]
+    pub(crate) fn stored_paths(&self) -> usize {
+        self.candidate
+            .space
+            .lock()
+            .expect("motion scratch")
+            .path_count()
+    }
+
+    /// Read the fixed collision and marks of the committed scene.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.level2d().piece_count(), 0);
+    /// ```
+    pub fn level2d(&self) -> crate::Level2d<'_> {
+        let state = &self.authority.state;
+        crate::Level2d::view(
+            &state.level_built.0,
+            state.level.count(),
+            None,
+            crate::Num::ratio(1, u64::from(self.authority.program.rate())),
+        )
+    }
+
+    /// Count the fixed collision builds during this test run.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// assert_eq!(game.level_builds(), 0);
+    /// ```
+    pub fn level_builds(&self) -> u64 {
+        self.candidate.level_cache.builds()
+    }
+
+    /// Read a record from the same immutable content a rule sees.
+    ///
+    /// # Errors
+    /// The ID does not resolve in the game's content or the test fixtures.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Content)] struct Enemy;
+    /// fn enemy(game: &thrum::TestGame, id: Id<Enemy>) -> Result<&Enemy> { game.content(id) }
+    /// ```
+    pub fn content<T: crate::ContentType>(&self, id: crate::Id<T>) -> Result<&T> {
+        self.authority
+            .program
+            .content
+            .read()
+            .by_id(id)
+            .ok_or_else(|| {
+                Error::refused(
+                    "T0602",
+                    type_name::<T>(),
+                    format!("no record for {id:?}"),
+                    "Use a declared ID or add the fixture with TestSetup::with_content.",
+                )
+            })
+    }
+
+    /// Change shared settings between ticks.
+    ///
+    /// # Errors
+    /// The setting is unregistered or has an invalid value.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Settings)] struct Feel { #[toggle] assist: bool }
+    /// let mut game = Game::new("Room").settings::<Feel>().scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.set_settings(Feel { assist: true }).unwrap();
+    /// ```
+    pub fn set_settings<T: crate::Settings>(&mut self, value: T) -> Result {
+        value.validate()?;
+        self.set_resource(value)
+    }
+
     #[doc = harness_example!("Advance the game by one tick.", "game.step().unwrap();", "assert_eq!(game.events::<Point>(), [Point]);")]
     /// # Errors
     /// A rule or transition refused the tick.
     pub fn step(&mut self) -> Result {
+        self.candidate
+            .level_cache
+            .discard_before(self.history.oldest_tick());
         let carried_arrivals = self.authority.state.entry_characters.len();
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
-        self.history
-            .step(
-                &mut self.runtime,
-                &mut self.authority,
-                &mut self.candidate,
-                &self.inputs,
-            )
-            .map_err(history_error)?;
+        let stepped = self.history.step(
+            &mut self.runtime,
+            &mut self.authority,
+            &mut self.candidate,
+            &self.inputs,
+        );
+        self.candidate.end_motion();
+        stepped.map_err(history_error)?;
         self.collect_step_events(carried_arrivals);
         self.inputs.roster.clear();
         self.sampler.finish();
@@ -614,11 +748,15 @@ impl TestGame {
     /// assert_eq!(game.digest(), before);
     /// ```
     pub fn replay_next(&mut self) -> Result<bool> {
+        self.candidate
+            .level_cache
+            .discard_before(self.history.oldest_tick());
         let carried_arrivals = self.authority.state.entry_characters.len();
-        let stepped = self
-            .history
-            .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate)
-            .map_err(history_error)?;
+        let stepped =
+            self.history
+                .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate);
+        self.candidate.end_motion();
+        let stepped = stepped.map_err(history_error)?;
         if stepped {
             self.collect_step_events(carried_arrivals);
             self.sampler.resume(&self.authority.state.input);

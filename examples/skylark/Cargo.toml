@@ -1,0 +1,18 @@
+[package]
+name = "skylark"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A precision platformer authored with the Thrum SDK"
+autotests = false
+
+[dependencies]
+thrum = { path = "../../crates/thrum", default-features = false }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true
