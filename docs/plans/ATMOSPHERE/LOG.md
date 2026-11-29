@@ -1274,3 +1274,14 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   The clean repair candidate passed 38 M1 and four M2 comparisons on Metal
   and 481 exact submissions in each of the four Chrome sets.
   [Full verifier record](../../../.orchestrate/evidence/ATMOSPHERE/WP15/verified-matrices/record.json)
+
+- 2026-11-29 WP14 resumed after WP15. The rebased candidate matches the 42 registered Metal
+  samples and 1,924 Chrome submissions with occlusion off. The fixed Metal Sun still now repeats
+  across both recipes after a submission-counted occlusion warmup. The refined receiver normal
+  reduced smooth-slope differences while the held Metal pairs retained their contact cues.
+  [Target evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP14/exact-resume.md)
+- WP14.8 remains open. The exact on images have isolated one-step increases on flat geometry
+  outside the contact darkening, including 30 scene-linear pixels at the near-plane checkpoint.
+  Two alternative shader compositions retained these increases. Planner proposal for WP14.8 is to
+  decide whether an isolated one-stored-step rounding difference on neutral geometry is allowed.
+  [Coordinates and images](../../../.orchestrate/evidence/ATMOSPHERE/WP14/exact-native-refined-deltas/)
