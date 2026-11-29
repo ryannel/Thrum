@@ -980,3 +980,9 @@
   only. The unchanged Nextest commands passed in 0.477 s for
   [WP12.2](../../../.orchestrate/evidence/GAME-SDK/WP12/WP12.2-launch-fix.log) and 0.503 s for
   [WP12.3](../../../.orchestrate/evidence/GAME-SDK/WP12/WP12.3-launch-fix.log), excluding the Cargo build.
+
+- 2026-11-30 WP12's second review fixes make rays enter a tiled wall at row and map joins, with
+  tangential travel along an exterior face still clear. Startup checks fixture IDs in compiled prefab
+  defaults and nested parts before any consuming rule. RON accepts quoted marks, layers, parts and
+  bounded text. Misspelled enum values now suggest the nearest declared variant. WP12.3 and WP12.6
+  passed their original commands on the Mac. [Second review evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/second-review.md)

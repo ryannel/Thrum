@@ -480,8 +480,8 @@
           "statement": "A typed RON record and its cross-record validator run through game().test() before the first tick. A valid record reads a decimal as Num, resolves an optional ID and lets its validator count a map's glyphs. Reject a bad field type, an unknown glyph, a missing ID declared only for an untaken rule branch, an unresolved prefab, a record the glyph-count validator rejects and a level whose validator asks for Content of an enemy type with no matching enemy. Report the stable code, offending file or declaration, field where applicable, cause and fix, with the nearest existing name for a misspelling. A raw float in a Content field fails to compile. A fixture added with with_content is read through test_id and content and its value reaches a game.run closure. Guard: valid and refused content through the public SDK.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-second-review.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -510,8 +510,8 @@
           "statement": "A box and a circle use their own collider in a character move. They land on the floor, stop at a wall and pass up through a one-way tile before landing on it. moved.slide removes the velocity into the surface and preserves the tangent. A shape at rest beside the wall reports wall(). Floor, wall and ceiling normals point toward the mover. A Space2d ray and motion_of sweep over the level and a collider report the earliest contact as their order is reversed. The level hit has no entity. A move on its own layer hits itself at zero unless except(me) selects the other collider. A teleport marks the tick and skips a collider between its old and new places. Guard: small fixed and mixed-layer queries.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-second-review.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
