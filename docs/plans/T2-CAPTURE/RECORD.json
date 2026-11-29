@@ -398,7 +398,7 @@
         {
           "verdict": "fail",
           "commit": "fa199f2965971f0b796d341eb9946d8b66e2a14e",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-2.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "fail"
@@ -437,6 +437,38 @@
             "turns": 1
           },
           "at": "2026-11-29T16:41:14Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "69b063a96dae97f867e398517464d06a8e44842b",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A packaging failure prevents retrying an intact capture",
+              "repeat": true
+            }
+          ],
+          "summary": "Both WP5 items pass. WP5 still fails because a temporary failure to launch the default spool decoder permanently invalidates an intact capture. Restoring FFmpeg now recovers a failed preview, but restoring `zstd` still leaves deferred verification at exit 1.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 98480,
+            "cached": 1449856,
+            "output": 7812,
+            "turns": 1
+          },
+          "at": "2026-11-29T18:00:21Z"
         }
       ],
       "authorised": {
