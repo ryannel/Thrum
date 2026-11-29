@@ -315,6 +315,17 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     };
     let mut runtime =
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game runtime");
+    if let Ok(value) = std::env::var("THRUM_WATER_RENDER_SCALE") {
+        let percent = value.parse().expect("render scale percent");
+        let scale = thrum_render::synthetic::RenderScale::STEPS
+            .into_iter()
+            .find(|scale| scale.percent() == percent)
+            .expect("prepared render scale");
+        runtime
+            .host_mut()
+            .set_render_scale(scale)
+            .expect("portable TAAU render scale");
+    }
     let reconstruction = runtime.host().reconstruction();
     if temporal {
         assert_eq!(
@@ -835,6 +846,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         frame["sample"] = super::sample_json(sample);
         frame["sample"]["history_identity"] = json!(sample.history_identity);
         frame["sample"]["jitter_phase"] = json!(sample.jitter_phase);
+        frame["sample"]["render_extent"] = json!(sample.render_extent);
         if let Some(camera) = dive_positions.remove(&serial) {
             frame["camera"] = json!(camera);
         }
