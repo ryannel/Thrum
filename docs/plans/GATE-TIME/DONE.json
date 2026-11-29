@@ -993,7 +993,7 @@
     {
       "id": "WP20",
       "name": "The required guards, script suites and lints take less of a landing\u2019s wall time",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP20.1",
@@ -1001,24 +1001,36 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_check_step_schedule/)'",
           "ask": "Does the fixture compare the dispatched steps to the required inventories and propagate a failure on either side, including when the other side succeeds? For the steps that overlap, do their actual scratch and report paths allow it?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP20/coverage.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md"
         },
         {
           "id": "WP20.2",
           "statement": "The WP20 runner shortens the median whole-command wall time of the matched narrow and broad selections against WP19 under ordinary builder load. Record: per-step intervals, inventories, exits and command timings for both selections and both routes.",
           "ask": "From dispatch and completion times, which fixed step left the critical path or lost repeated setup? Do both arms run the same controls, suites, lints and selected tests? With waits and overlapping work counted once, is the new median lower?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP20/record.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The game-gate suite shares the caller\u2019s Cargo build directory with workspace checks",
+          "item": "WP20.1",
+          "repeat": false
+        },
+        {
+          "name": "The passing broad timing pair has unmatched test contention",
+          "item": "WP20.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP21",

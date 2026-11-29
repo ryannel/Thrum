@@ -1843,7 +1843,46 @@
     },
     "WP20": {
       "definitions": "f3aa246212f8e556ed862146f3abb7165721731b471a25d06a891df0307d6b7d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f57991e0aa4c25a1087b325d652d7e25a7df5098",
+          "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md",
+          "items": {
+            "WP20.1": "fail",
+            "WP20.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The game-gate suite shares the caller\u2019s Cargo build directory with workspace checks",
+              "item": "WP20.1",
+              "repeat": false
+            },
+            {
+              "name": "The passing broad timing pair has unmatched test contention",
+              "item": "WP20.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails both items. The new schedule preserves the selected tests and reports failures from either lane, but a supported caller-local Cargo setting makes the script suite and workspace write into the same build directory. The narrow median fell by 126.1 seconds. The only passing broad pair had materially different competition during test execution.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 99629,
+            "cached": 3236992,
+            "output": 11929,
+            "turns": 1
+          },
+          "at": "2026-11-29T18:50:04Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
