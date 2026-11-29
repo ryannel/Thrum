@@ -1,6 +1,27 @@
-fn ambient_half(colour: vec3<f32>) -> vec3<f32> {
-    return vec3(unpack2x16float(pack2x16float(colour.rg)),
-                unpack2x16float(pack2x16float(vec2(colour.b, 0.0))).x);
+struct AmbientHalfColour {
+    nearest: vec3<f32>,
+    down: vec3<f32>,
+}
+
+fn ambient_half(colour: vec3<f32>) -> AmbientHalfColour {
+    let rg = pack2x16float(colour.rg);
+    let b = pack2x16float(vec2(colour.b, 0.0));
+    let nearest = vec3(unpack2x16float(rg), unpack2x16float(b).x);
+    let bits = vec3(rg & 0xffffu, rg >> 16u, b);
+    let down = bits - select(vec3(0u), vec3(1u), nearest > colour);
+    return AmbientHalfColour(nearest, vec3(unpack2x16float(down.r | (down.g << 16u)),
+                                           unpack2x16float(down.b).x));
+}
+
+fn ambient_highlight_peak(before: vec3<f32>, after: vec3<f32>) -> f32 {
+    let peak = max(before.r, max(before.g, before.b));
+    let ratio = after / select(before, vec3(1.0), before == vec3(0.0));
+    let required = peak * max(ratio.r, max(ratio.g, ratio.b));
+    var packed = pack2x16float(vec2(required, 0.0));
+    if any(after * peak > before * unpack2x16float(packed).x) {
+        packed += 1u;
+    }
+    return unpack2x16float(packed).x;
 }
 
 fn ambient_output(aerial: vec3<f32>, loss: vec3<f32>,
@@ -18,21 +39,14 @@ fn ambient_output(aerial: vec3<f32>, loss: vec3<f32>,
     }
     let before = ambient_half(upper);
     let after = ambient_half(lower);
-    let peak = max(before.r, max(before.g, before.b));
-
     // Neutral Highlights can lift a weaker channel when the peak fades faster
     // than that channel. Reduce only the peak's occlusion enough to keep every
     // stored channel/peak ratio bounded by the unoccluded ratio. Do this on
-    // binary16 values, since storage rounding itself can change those ratios.
-    let ratio = after / select(before, vec3(1.0), before == vec3(0.0));
-    let required = peak * max(ratio.r, max(ratio.g, ratio.b));
-    var packed = pack2x16float(vec2(required, 0.0));
-    let rounded = unpack2x16float(packed).x;
-    if any(after * peak > before * rounded) {
-        packed += 1u;
-    }
-    let kept_peak = unpack2x16float(packed).x;
+    // binary16 values for both attachment conversion modes: Metal truncates
+    // positive colours, while a target can also round them to nearest.
+    let kept_peak = max(ambient_highlight_peak(before.nearest, after.nearest),
+                        ambient_highlight_peak(before.down, after.down));
     // Leave conversion to the colour attachment, just as on the off path.
-    let adjusted = select(lower, max(lower, vec3(kept_peak)), before == vec3(peak));
+    let adjusted = select(lower, max(lower, vec3(kept_peak)), upper == vec3(upper_peak));
     return vec4(min(upper, adjusted), 1.0);
 }
