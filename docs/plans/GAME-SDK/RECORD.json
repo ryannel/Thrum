@@ -1013,7 +1013,7 @@
         {
           "verdict": "fail",
           "commit": "5aaa138fce136af648980506700743f93bc92057",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review-1.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "pass",
@@ -1084,6 +1084,62 @@
             "turns": 1
           },
           "at": "2026-11-29T22:01:45Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d5a72c18f287f114945523a92df68dab2b7ac77a",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "fail",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "fail",
+            "WP12.7": "pass",
+            "WP12.8": "pass",
+            "WP12.9": "pass",
+            "WP12.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A ray passes through a solid wall at a tile-row boundary",
+              "item": "WP12.6",
+              "different": "The earlier box move lost tangential motion along a flat face. That move now succeeds. A point ray crossing the face at a row join instead misses the wall and hits the actor behind it.",
+              "repeat": false
+            },
+            {
+              "name": "A missing fixture ID survives startup",
+              "repeat": true
+            },
+            {
+              "name": "Content rejects documented world-data field types",
+              "repeat": true
+            },
+            {
+              "name": "A misspelled RON enum value omits its nearest name",
+              "item": "WP12.3",
+              "different": "The earlier misspelled field key now suggests its declared spelling. This failure is in enum decoding for the value of a correctly named field.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails two of ten items. A ray aimed through the middle of a solid tiled wall can hit an actor behind it, and a misspelled enum value in a RON field omits the nearest valid name. Skylark\u2019s windowless platforming rules, timed motion, penetration correction and rewind proofs pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 140204,
+            "cached": 4536448,
+            "output": 13300,
+            "turns": 1
+          },
+          "at": "2026-11-29T23:34:59Z"
         }
       ],
       "authorised": {
