@@ -72,7 +72,7 @@ words, at the display's full refresh.
 
 ## Research and selection
 
-What each source was read for, and how far.
+The original river study follows. The WP6 decision after the 29 November trials draws on the waterfall-specific sources below.
 
 - **Uncharted 4** ([Gonzalez-Ochoa, SIGGRAPH 2016 course](https://advances.realtimerendering.com/s2016/index.html),
   all 86 slides and their notes read as extracted text). A river's motion is ocean wave grids carried along a
@@ -186,12 +186,27 @@ falling body, the airborne water and the receiving surface.
   overlap. Neither source gives a transferable millisecond price for a middle fall.
   [Keen, Surface Shading and Water VFX](https://static.graphicsprogrammingconference.com/public/2025/slides/water-simulation-and-rendering-in-enshrouded/Mantler-Koenen-water-simulation-rendering-in-enshrouded.pdf) · [Season's waterfall breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420)
 
-**Selection for WP6.** Use the prepared flow to place a wet crest, moving three-dimensional mesh packets
-and local impact spray over the live pool. The finite, closed shape of each packet is Thrum's choice.
-It gives every mass its own silhouette and depth as the camera crosses the bank. A baked fall clip
-would need to follow a changing gauge and receiver. A live particle solve would duplicate the paths
-and add stepped state for pause, rewind and capture. The record already gives the trajectory and age
-needed to draw each packet directly. [Middle-gauge geometry](#middle-gauge-geometry)
+**WP6 decision after the 29 November closed-packet trials.** The retained Metal and Chrome takes show broad
+horizontal cuts in the descent. At 3.52 s on Metal and 3.53 s on Chrome, thinning spray exposes the underside
+of the middle strand. Tapering opened holes, rolling broke the path-envelope test even where face depth was
+correct, and moving the surveyed shoulder took the brink outside the map's accepted footprint. A longer-lived
+plume only delayed the reveal. [Builder's paired trials and survey](../../../.orchestrate/evidence/RIVERS/WP6/shoulder-session.md)
+
+| Source | Production evidence and its use here |
+|---|---|
+| *The Last of Us Part II* | For the museum, Kristal Nembhard describes combining a modeled water mesh and shader with placed waterfall effects. Quinn Kazamaki describes a waterfall particle shader that moves from transmitting water through opaque froth to mist. Use those three appearances across the turn, descent and impact. [Museum waterfall](https://kristalnembhard.artstation.com/projects/0nXNzy) · [Kazamaki, Water Effects interview](https://80.lv/articles/how-naughty-dog-created-the-immersive-world-of-the-last-of-us-part-ii) |
+| *Uncharted 4* | Raymond Popka describes packing flow direction, intensity and wave height for rivers, correcting simulated flow by drawing curves and exporting normals and alpha. This supports authoring the flow across the approach and lip. The interview describes river surfaces. [Naughty Dog production interview](https://www.sidefx.com/community/fx-adventures-in-uncharted-4-a-thiefs-end/) |
+| *Horizon Forbidden West* | On PDF p. 2 rock divides broad, shaded descents. On p. 38 broken patches of foam spread over a much wider disturbed surface. Malan attributes the impacts to localized baked water effects and explicitly leaves the descending water out of the talk. Use the two views for the whole-look bar and give Thrum's receiver its own animation. [Guerrilla, pp. 2 and 38](https://advances.realtimerendering.com/s2022/SIGGRAPH2022-Advances-Water-Malan.pdf#page=38) |
+| *Ghost of Tsushima* | Tyler Smith's waterfall shots document shaping cliffs and arranging rocks around the water. Sucker Punch describes particles that read the flow sufficiently for leaves to travel over falls. The useful cues are a fall shaped by its banks and motion continuous across the lip. The authors give no waterfall material recipe. [Terrain artist's waterfall shots](https://tsmith3d.artstation.com/projects/48NPak) · [Sucker Punch VFX account](https://blog.playstation.com/2021/01/12/how-stunning-visual-effects-bring-ghost-of-tsushima-to-life/) |
+| *Red Dead Redemption 2* | Cumberland Falls is a reference for how much of the river, rock and landing a player sees together. Rockstar documents waterfall lighting fixes. Neither the footage nor the release notes establish a mesh, particle technique or per-fall cost. [Cumberland Falls game footage](https://www.youtube.com/watch?v=1sJhuaSBfhI) · [Rockstar title update 1.14](https://support.rockstargames.com/articles/78njjHNb0mFdpy2mIJcqJU/red-dead-redemption-2-title-update-1-14-notes-ps4-xbox-one-pc-stadia) |
+| Published real-time techniques | *Season*'s VFX artist describes a low-density body, masked displaced foam, a stretched vertical UV for apparent acceleration, mesh LOD and eroding splash particles. Lazzaro's 2026 Snoqualmie study exposes the side silhouette and treats outflow as part of the effect. Use these local, bounded draws with Thrum's water lighting. [Shipped Season breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420) · [Snoqualmie real-time study](https://realtimevfx.com/t/realistic-waterfall-based-on-snoqualmie-falls/31632) |
+
+**Selection.** Build one continuous shaped sheet with flowing material detail, one raised whitewater layer,
+local GPU spray and mist, and an animated receiving pool. The long direction of the mesh follows the fall
+so moving foam can run from the crest into the boil without crossing mesh end caps. The dense core backs
+openings in the foam, the shaped flanks give side-view depth, and the pool covers the submerged end even
+when the spray clears. This is Thrum's synthesis of the evidence above. Its cost must be measured here.
+[Candidate](#middle-gauge-geometry) · [Cost account](#cost-account)
 
 ### Judged from first principles
 
@@ -219,7 +234,7 @@ needed to draw each packet directly. [Middle-gauge geometry](#middle-gauge-geome
 | R2 | **Relief the solve resolves, and two flow bands carried by the current at a gain from the bed's friction** | **Selected** |
 | R5 | A card with a scrolling texture | Fails: one speed from lip to foot |
 | R5 | Stepped particles for the whole discharge | The prepared path already gives each parcel's position at presentation time. |
-| R5 | **Wet crest feeding separate closed mesh packets, with spray at their contacts** | **Selected**. The [fall record drives the geometry](#middle-gauge-geometry) and [the plunge](#the-plunge) drives the receiving pool. |
+| R5 | **Flow-mapped sheet with displaced foam, local GPU spray and an animated receiver** | **Selected**. [The visible sheet](#middle-gauge-geometry) joins the wet lip to the displayed pool. [The plunge](#the-plunge) supplies foam and waves. |
 | R5, a heavy fall | A fourth tuning of the one sheet | Fails: three passes left the curtain and the hard ends ([the heavy fall](#the-heavy-fall-at-the-highest-gauge)) |
 | R5, a heavy fall | A simulated particle system for the falling water (Jedi's small streams) | Needs state stepped each frame and an owner the engine does not have, and a pause and a capture's time would need rules of their own. Not selected |
 | R5, a heavy fall | A baked simulation played back (Horizon's impacts) | Needs a fluid pipeline and an asset for each fall and each discharge, and does not answer the gauge. Not selected |
@@ -555,8 +570,8 @@ standing in the current foams by [`WATERS`' contact births](../WATERS/DESIGN.md#
 
 **The crest.** Start with the last wet cross-section of the upper reach. Its depth, width and outgoing
 velocity give the tongue a full shoulder where water gathers against the brink. Carry that cross-section
-forward along the recorded launch tangent, then turn its surface normal and taper its thickness along the
-first descending path samples. Join the upstream surface continuously. Across the lip, the recorded wet
+forward from the wet launch tangent, then turn its surface normal and taper its thickness into the shaped
+descent. Join the upstream surface continuously. Across the lip, the recorded wet
 width and discharge taper the shoulder to the rock on each flank. Let thin parts transmit the rock and catch
 a moving glint. A round cap of constant radius across the whole bank would recreate the weir in the review.
 
@@ -583,101 +598,72 @@ closed forms were tested with, and the closed forms hold for any values.
 
 #### Middle-gauge geometry
 
-**Change the test island's brink.** In the builder's island, `river_height` applies the same downstream
-step across the wet channel. The last trial varied the rendered crest, but from the bank the water still
-leaves one nearly straight shelf. On the fall selection of `examples/water`, give the brink a projecting
-rock shoulder and a recessed notch on its flank. Make the features wide enough for the surveyed bed
-cells to resolve. The middle gauge should feed two unequal adjacent tongues, one leaving farther downstream
-than the other, both landing in the same flowing reach. Shape the approach so the trickle gathers in
-the low notch and the flood wets the shoulder. Keep the bank-to-side sightline clear through to the foot.
-Regenerate the ground **and** solve its fall products from that bed. Show the launch points and contact
-positions in plan view from the prepared middle-gauge record, and use the same keyed bed and river on
-Metal and in the browser package. This is local to the fall scene under ruling 6. The small straight-lip
-mechanical fixture still exercises an ordinary fall without special scenery.
+**Shape the sheet.** On the fall selection, span the wet approach, rounded lip, descent and submerged return
+with a low-poly strip shaped in three dimensions. Keep a broad near tongue and a recessed far tongue around
+the notch, with rounded flanks turned toward the side view. Carry the core continuously behind broken
+whitewater. Reduce the wet width into separate rivulets at trickle. Fit the turn and taper to the wet rock,
+using the existing keyed island and its prepared receiver as the starting scene.
 
-**Give each mass a front, flanks and a back.** Keep a continuous wet surface over each wetted crest only
-as far as its short clear turn. Below it the visible body consists entirely of separate, elongated, closed
-mesh packets. Each has a broad irregular shoulder, rounded cross-section and tapered tail. A packet starts
-inside the wet turn and overlaps the water leaving before and after it. Use unequal groups of neighbouring
-wet paths to set widths, with stable IDs for the groups and staggered departure times. For a segment of
-width `w` and a departure interval `Δt`, the water represented is `q w Δt`. Partition this share across
-the packets using that segment. Aeration can widen the visible envelope. At display time `t`, place the
-head at path age `t − departure` and the tail at the age of the last water in that packet. Their
-separation grows as the water accelerates. Change the packet's cross-section through its
-life and tuck the tail behind the next shoulder so the flow has weight between departures. At low
-discharge the occupied widths narrow to broken streams. Vary occupancy continuously through the gauges.
-The flood's additional body and airborne treatment belong to WP11.
+The presentation may curve across surveyed paths, protrude past the chart edge in air and spread within the
+wet receiving reach. The map supplies the wetted launch region, discharge and plunge line at the current
+gauge. Those are anchors. Interpolate or artist-shape the mesh between them at finer resolution than the
+survey. For a fall with no authored shape, generate the strip and its flow direction from the wet lip and
+receiver anchors. A modelled rock nose can shape the visible lip between cells. This releases the optical silhouette
+from the six trajectories, their individual contact patches and the chart footprint. Those constraints made
+a change to one shoulder either fail a 0.55 m test or require shifting the hydraulic brink an entire cell.
+Keep the existing valid hydraulic bed for this candidate. Check banks for dry-rock leaks and both receiving
+stages for a floating foot. Queries, wet/dry selection, tick births and impulses still use the prepared map.
+No other module needs a different definition of a brink.
 
-Across a wet group the recorded launch points, tangents and speeds give different trajectories. Shape
-each packet around its trajectory in the local across-flow and outward directions. Give successive
-shoulders unequal outward bulges, bounded by the local wet width and rock clearance, starting inside the
-crest and returning to their own contact footprint. Even on a straight brink this puts near and far
-shoulders at different depths. From the flank one can hide the side of another, then reveal it as it
-passes. There is no mesh spanning the air between groups below the crest. Smooth normals around the
-closed perimeter and keep enough silhouette vertices at the 2 m view for a rounded turn. Use the leased
-pattern at wet-lip distance and departure time for fine streaks inside a mass.
+**Move water through the shape.** Use across-lip distance and downhill travel time as the sheet coordinates.
+Integrate distance divided by local speed along the visible curve, using launch speed and the gain from the
+drop. Scroll the material in that time coordinate so a feature covers more metres per second toward the foot.
+Steer it across folds with a flow map prepared on the sheet. Sample a coarse foam mask and fine normal detail
+at different scales and phases from a mipmapped tile. The coarse layer grows from intermittent white creases at
+the wet lip to broad opaque froth. Give that single masked overlay enough vertices for its low-frequency
+displacement to change the silhouette. Keep the transmitting wet edges thin and the core diffusely lit by the
+water's Sun and sky. This puts most of the apparent motion in shading and limits geometry work to the outline.
 
-**Bury each arrival in the boil.** At the packet's own intersection with the displayed receiving water,
-carry its head through the locally displaced pool surface. Continue the geometry below the wave trough
-within the wet bed, tapering its visible crown into foam across a short, uneven contact patch. Use the
-local surface height and the receiver's aeration to extinguish the submerged geometry inside the boil.
-Where the path meets the bank at the waterline, let the contact spread onto the wet side of the rock. The
-receiver's foam and submerged air supply the colour and motion there. Phase a dense splash and finer,
-short-lived mist-like spray around that contact as described in [the plunge](#the-plunge). When a plume
-lifts, the viewer should see the next arriving shoulder or churning water. A common bottom cut or
-a clear air gap between a packet and the moving water would expose the seam again.
+**Join the pool.** Use the displayed plunge line and locally displaced receiver height to extend the sheet below
+the passing trough. Spread the contact irregularly along the wet side and fade it within the aerated water.
+The pool surface carries a localized outward-turning normal pattern and torn foam that enter the current and
+wash downstream. Use the existing air and foam stocks for their extent, and retain the interaction waves.
+At the same contact draw one bounded batch of GPU-evaluated particles. A seeded ballistic arc and particle age
+give coarse spray an outward rise and return. Finer, softer particles expand and fade as local impact mist.
+During a lull the eye should see water churning over the submerged foot. This is the local spray of decision 24.
 
-**Why the previous trials failed.** Noise and transparency left the cliff visible through a shared face.
-Removing coverage cut holes into it. Displacing that face further folded the same triangles into facets.
-Separate open faces still revealed their edges at grazing angles. Soft spray hid the lower rim only while
-it covered the seam. Here a gap opens between two independently moving silhouettes, the nearest rounded
-flank supplies the depth, and each arrival intersects the boil even between spray bursts. Use an untextured
-body with spray off as a builder diagnostic after the first whole-fall take. It should already show the
-occlusion and submerged contacts as the camera moves. [Three target trials](../../../.orchestrate/evidence/RIVERS/WP6/packet-trials.md)
-
-**Light and coverage.** The recorded path carries water from lip to receiver. At a pixel the nearest
-drawn opaque face supplies depth, a nearer rock occludes that face, and a gap through the sheet keeps
-the background depth. In covered water the white share sets the
-balance between the water type's transmitting, reflective film and diffusely lit aerated water. After the
-short clear turn, the dense core reaches opaque coverage. The Sun and sky then light the water itself,
-with soft darker recesses between the clumps. The bank's colour cannot shine through its white core.
-Keep a wet glint and limited transmission on the thin edges. Light both faces using the shared water
-lighting, including its cloud factor. WP7 owns the lent terrain shadow under ruling 7.
-
-Derive the coarse lighting normal from the deformed packet. Use sky fill and diffuse Sun on aerated
-faces, so a turning shoulder has a light and a shaded side. Reserve directional wet highlights for
-clear water. Give spray soft sky fill and a sunlit fringe whose intensity follows the shared lighting.
-Draw the solid body first in the water contribution before the gather. Limit blending to the thin wet
-film and feathered edges. Their colour also reaches the gather so the calmer pool can reflect the fall.
-WP6.1 and WP6.2 hold the depth, unjittered motion, reactive coverage and pause/capture contracts. The
-material reads the appearance at the displayed time and the same parcel at the previous presentation
-for motion. Evaluate both positions with the same departure identity and each presentation's gauge and
-plunge line. At birth or history reset use the frame's history convention so a recycled mesh never
-points back to its previous occupant's foot. The falling material, including its thin coverage, reaches
-the gather. For pre-gather contact use the receiver's displayed height and wave displacement, available
-before its surface draw. The drawing adds no map answers, births or impulses.
+**What the renderer owes its readers.** Draw the sheet's opaque and thin regions and local spray ahead of
+the water gather. Opaque coverage writes the nearest visible face, a nearer rock wins, and a genuine opening
+shows the scene behind it. Thin water contributes colour, material motion and reactive coverage. Reproject
+the same moving foam feature or continuing particle at the previous presentation, including the previous gauge
+and receiver height. Use the frame history convention for new particles, pause and capture. Drive the receiver
+material from the game's display time. [WP6.1 depth proof](#proof-and-builder-handoff) · [The plunge](#the-plunge)
 
 #### Waterfall inspection
 
-The reviewer makes fresh T2 `realtime` takes of the running island on **both M3 Max Metal and hardware
-Chrome WebGPU**, with the interaction windows on the pool. Use the normal player framing and playback speed.
-Retain the submitted sequence and elapsed times. Still crops locate defects. Give the first answer before
-examining crops or item results, and give it again after a fix. Use the same list on both targets.
+**First gate, WP6.14.** Build one integrated candidate on the unmerged branch. From that revision make two T2
+`realtime` takes of the running island, one on M3 Max Metal and one on hardware Chrome WebGPU, at gauge 0.5
+and noon with the interaction windows on the pool. Use the same bank-to-side camera track and normal player
+framing. Keep the approach, drop and receiving water in frame for the full five-second move, including a
+clear view of the middle contact as the spray lifts. Supply both full-speed movies, submitted times and
+revision to the owner together. The owner judges the whole look before station crops, formal contract work
+or an unloaded timing sitting. Record the answer against these exact takes in WP6.14.
 
-1. **Whole fall.** At the middle gauge (0.5), approach from the bank at noon and track to the side with
-   the crest, descent and pool visible together. Would this pass as a waterfall in *Horizon Forbidden
-   West*, seen at this scale? Give a yes or no in a sentence for each target. Name the view and moment
-   that gives it away on a no. Keep the entire fall framed as the camera reaches the flank. At normal
-   speed can you follow one heavy mass in front of another and into the moving boil, including the
-   moment a plume lifts? A perforated face or a lower rim traceable across contacts fails the whole.
-   A no in any review round is a Must Fix even when the other answers are yes.
+1. **Whole fall.** At 1×, would this pass as a waterfall in *Horizon Forbidden West* at this scale, from bank
+   to flank? Can the eye follow water gathering, rolling over the rock, gaining speed and disappearing into a
+   moving pool as the mist parts? A slab joint across the drop, a window through the core or a hard dark rim
+   above the boil can each give it away. The owner's yes on both hosts opens the following inspections and cost
+   proof. While awaiting it, hand off the clips as `BLOCKED needs_human_feedback`. On a no on either host,
+   record the target, time and reason, keep the take and stop WP6 unmerged for the lead. The attempt ends there.
+   A new visual candidate needs new direction. Reviewers play the accepted whole first, then use these views.
+
 2. **Turn at the brink.** At 2 m and 5 m in front and from beside, follow the approach over the lip at
    the low (0.25) and middle gauges. Check the high (1) lip as well. Can you see water gather, roll
    out and narrow into the drop, with glimpses of rock through the thin tongue and an irregular wet edge
    against each bank? A flat strip or glass tube capped at the bank fails.
 3. **Body and motion.** Hold the middle front view, then move beside and behind it. Can you follow
-   unequal thick clumps as they descend, stretch, split and expose moving gaps, with nearer water
-   obscuring farther water? Past the crest, the lower body hides the cliff. A full-width tinted image
+   broad folds of whitewater descending and stretching around the rock, with near and far
+   tongues distinct as the view moves? Past the crest, the lower body hides the cliff. A full-width tinted image
    of the grass, a comb of parallel threads, stationary scallops or uniformly sliding streaks fail.
    At low flow a few separate streams carry the same sense of weight. At 60 m and 200 m the core and
    broken outline read together without crawling pinstripes.
@@ -1041,8 +1027,7 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
   Spray launched at a quarter to four tenths of that rises 0.16 m to 0.4 m: above the pool's waves at the
   foot, and well inside a reach of half the fall's height. Outer layers 0.3 m apart at the foot stand 0.06 rad
   apart from beside at 5 m, about 70 pixels of a frame 1280 wide at a 60° view, so layers passing over one
-  another can be seen. The look is unrun. Nothing of the layered fall was drawn before WP11, whose first takes
-  are the first look, and [a stop rule](#the-heavy-fall-at-the-highest-gauge) bounds it.
+  another can be seen. The look is unrun. WP11 provides the first takes of the additional flood layers, and [a stop rule](#the-heavy-fall-at-the-highest-gauge) bounds it.
 - **R6.** Part 3, in section, for cells both samples wet; parts 8 and 10, in plan, for what is wet between
   two samples: a hollow behind a ridge, and a reach that goes from dry to running. Both work on levels
   written by hand. The solver's own samples of a valley, and its own lip that starts to run, are unrun; WP3
@@ -1123,7 +1108,7 @@ Estimates, unmeasured.
 | Samples in the map | Every read of a chart with more than one sample | Two layers in place of one, and the wetting gauge | Three reads on river pixels; none elsewhere |
 | Flow bands | Frame, at their cadence while a chart with a flow gain is inside a view's reach; and every frame that answers a query point over such a chart, wherever the camera is | Two transforms of 256² and their mips | About half the cascades' cost again; two more layer reads in the surface where a gain is not zero. With a float on a river the cadence saves only repeat frames, half the frames at a 60 Hz tick and 120 Hz |
 | Births from loss | Tick | One read of the chart's loss in the foam's births | Inside the foam's pass |
-| Crest, falling packets and impact spray | Per visible fall per presentation | Crest vertices plus visible wet groups × live departures × vertices per packet, and a bounded set of splash instances per contact. Fragment work follows projected area and overlap. | Instance shared geometry, depth-test the dense bodies first and filter fine detail by projected size. See the WP6 cost record below. |
+| Shaped sheet, whitewater and impact spray | Per visible fall per presentation | One core, one masked foam overlay and one local particle batch. The pool shades its existing surface. Fragment cost follows projected coverage and overlap. | Depth-test the core first, mip the tile and reduce silhouette detail and spray at distance. See the WP6 cost record below. |
 | A heavy fall's layers and spray | Frame, while a fall above the profile's threshold is in view | The sheet's pixels once more for each outer layer, and the spray's cards along the plunge line, masked and depth-tested | Unmeasured. Several times the sheet's cost on the fall's own pixels and nothing elsewhere; WP11.6 records it |
 | Plunges | Tick | A record and a birth for each segment | Negligible |
 | The current ladder | Tick, for each region whose currents differ | One more transform back for each carriage current beyond the first at each ladder depth, inside the profile's 16 solves a level; choosing the currents is CPU work when regions are labelled | Up to four times a still region's step where a pool and a riffle share a window; nothing on still water or a uniform current. WP6.8 records it |
@@ -1161,8 +1146,7 @@ disjoint interval, excluding the intervening work and nested or overlapping pass
 completion and Chrome callbacks have their own clock labels. Record Chrome GPU times where supported,
 and the queried capability and paired submission/completion or callback measurements otherwise. Show
 the whole-frame headroom or overrun against 8.33 ms beside the incremental cost on each host. If the
-new drawing causes or worsens a sustained miss beyond the repeat spread, reduce the measured cost,
-then repeat the look and the pair. Identify any overrun present in both arms separately. Certification
+new drawing causes or worsens a sustained miss beyond the repeat spread, record the failed budget and stop the candidate. Identify any overrun present in both arms separately. Certification
 of panel cadence belongs to presentation.
 
 **Measure projected spray overlap.** Replay the exact submitted spray primitives, instance count,
@@ -1175,11 +1159,19 @@ the measurements. This shows the raster footprint even for a large card with a n
 WP6.8's checker validates the measured counts and ratios, scene and renderer identities, host activity
 records, matched pairs and tripwire dispositions. An estimate from the number of cards cannot pass.
 
-Size the reusable packet slots at preparation from the maximum wet width, departure rate and travel
-time over the profile. Instance a common closed mesh, animate it from the path and age, cull outside
-the view and restrict blended spray to the contact footprints. At distance merge unresolved droplets
-and simplify rounded sections while retaining the separate silhouettes. This keeps the added work on
-visible water and avoids a full-frame pass or stepped particle simulation.
+**Candidate budget.** At middle gauge allow one core with thin edges, one displaced foam overlay and up to
+128 visible spray and mist quads combined per fall. Cull the batch with the fall, share immutable geometry
+and textures, and put the boil in the receiver's existing shading. Zero new full-screen passes. The quad
+cap bounds airborne geometry to 256 triangles. Large quads can still cover many pixels, hence the measured
+overlap on each host. Report observed instance counts and passes beside that replay.
+
+The runtime allowance is the control's measured headroom in the 8.33 ms whole-frame budget at the matched
+67% workload. If the control already overruns, the allowance for additional sustained frame time is zero
+within the paired repeat spread. Apply the existing WP6.8 tripwire separately to tick and intervening frames
+on each host. Include the pool material, texture assets and spray in the identity of B and restore A's
+corresponding shading in the control. Replace packet-specific file and buffer names in the cost inventory with
+the resources actually drawn. If the accepted candidate exceeds the limits or causes or worsens a sustained budget miss
+beyond the spread, retain the figures and stop unmerged. An inconclusive or loaded run earns no speed claim.
 
 ## Risks
 
@@ -1195,7 +1187,7 @@ visible water and avoids a full-frame pass or stepped particle simulation.
 4. **A curtain seen from the bank.** The 28 November takes show the cliff through the middle body,
    thin regularly spaced strands and a hard foam band. Check the [waterfall inspection](#waterfall-inspection)
    in motion. If the bank dominates, inspect the body coverage before tuning its colour. If the front reads
-   well and the flank fails, inspect the crest's cross-section, packet silhouettes and the spray's depth.
+   well and the flank fails, record the view of the crest, sheet silhouette and spray at which the illusion breaks.
    The [flood refinements](#the-heavy-fall-at-the-highest-gauge) have a separate stop rule.
 
 5. **A seam where a river meets a lake, a fall's foot or the sea.** Early sign: WP4's joins. The map's joins are
@@ -1335,13 +1327,16 @@ dependencies. In addition:
     makes foam.
   - *The sheet on Metal (WP6.1).* In `falls_gpu`, replace the five fixed path-depth assertions. On the
     small fall, use the trickle and flood at both receiving stages. In the region between crest and
-    pool, select opaque clump interiors from their drawn coverage. Compare the submitted depth there
-    with the projected depth of the nearest bowed face covering the pixel centre. The test can obtain
+    pool, select opaque sheet interiors from their drawn coverage. Compare the submitted depth there
+    with the projected depth of the nearest drawn opaque face covering the pixel centre. The test can obtain
     that reference by rasterizing the displaced faces with their opaque mask and ordinary hardware depth.
     At the trickle, also select a visible opening between strands by coverage. Its depth must match
-    the same frame with falls off. Put opaque rock in front of a selected clump and read the rock's
+    the same frame with falls off. Put opaque rock in front of a selected face and read the rock's
     colour and depth there. Require each selection to contain a pixel. For motion near the lip and foot,
-    sample visible streaks in those regions. At the dry gauge the sheet contributes no coverage.
+    track features selected from submitted coverage there. Remove the checkpoint's 0.55 m path-envelope
+    assertion, packet-ID reference draw and fixed ballistic pixel probes. Use the submitted sheet and foam
+    triangles for the independent depth reference. A legitimate open sheet and authored optical contact
+    can pass. Far depth written over nearer rock, missing motion, and a dry lip drawing water still fail.
   - *The heavy fall on Metal (WP11.4).* Keep WP6.1's coverage and rock case on its profile without a
     heavy threshold. The flood case runs on each recipe that draws the highest gauge and samples its
     own submitted coverage and openings. Depth within the recipe's declared distance of the
@@ -1408,6 +1403,17 @@ dependencies. In addition:
     WP7.12 selects the heavy fall's cases by their name, `heavy_fall`, and fails if there are none.
     The two share one file, `river_shade_gpu`, a module of the package's one test binary, `it`.
 - **Maturity.** A ledger row for `E1.rivers` is added in WP4 and kept current.
+
+### WP6 contract checks
+
+After WP6.14 passes on both hosts, use the submitted-coverage proof above for `falls_gpu`.
+For WP6.1 compare prepared shader text, passes and allocations on the 0 and 0.65 m/s charts,
+WP6.10's pool and riffle, and WP6.12's one-cell cliff (`receiver_bank(1, false)` with interaction off).
+Reuse the cliff's Metal map readings at both receiver stages. Exercise the
+[moving-foot reproduction](../../../.orchestrate/evidence/RIVERS/WP6-review.md) and its undrowned twin.
+
+For WP6.10, name the body the interaction windows follow and attach both five-second Metal tests with
+falls off. Run them with `THRUM_REQUIRE_GPU=1 cargo test --release --locked --offline -p water-scene --test current_ladder_gpu -- --ignored --nocapture --test-threads=1`.
 
 ## Open questions
 

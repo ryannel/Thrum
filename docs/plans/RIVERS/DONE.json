@@ -620,13 +620,27 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West\u2019s bank view and plunge pool at island-stream scale. In the running Metal and hardware Chrome game, at normal speed, the whole middle fall must read from the bank through the flank as separate heavy masses vanishing into a moving boil. DESIGN.md\u2019s Waterfall inspection sets the remaining views and gauges.",
+      "quality_bar": "Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool, at island-stream scale. The owner judges the whole middle fall in motion from bank through flank on Metal and hardware Chrome before the station views and cost sitting.",
       "items": [
         {
+          "id": "WP6.14",
+          "statement": "The owner accepts the complete middle-gauge waterfall in the two normal-speed takes of the single sheet-and-foam candidate.",
+          "inspect": "1. Play each host\u2019s full T2 realtime take at 1\u00d7, with crest, descent and pool together from bank to flank, including the spray lull. Would this whole waterfall pass in Horizon Forbidden West at this scale? 2. Match the owner\u2019s recorded yes for Metal and hardware Chrome to these take paths and renderer revision. A no on either host ends this candidate unmerged. Record the failing view and time.",
+          "needs": {
+            "type": "human_feedback",
+            "what": "Judge the whole middle-gauge waterfall from both linked takes before detailed inspections and cost qualification."
+          },
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
           "id": "WP6.1",
-          "statement": "The sheet follows the recorded paths from lip to receiving level. On the small Metal fall at both receiving stages, the dry lip draws no sheet. At trickle and flood, an opaque clump writes the depth of its nearest drawn face and nearer rock shows its own colour and depth. An opening between trickle strands keeps the background depth. Both solid and translucent portions draw before the water gather so the pool reads their colour as it reads the land. With falls omitted, the sheet and plunge contribute zero shader text, passes or storage. Relative to the same map and profile before WP6, the only differences are ruling 1's GPU map calculation where a brink needs it and ruling 5's weighted interaction shader, carriage solves and per-cell carriage storage where interaction is on and currents vary within one wet region. Where neither applies, shader text, pass lists and storage match exactly.",
+          "statement": "On the small Metal fall at both receiving stages, the dry lip draws no sheet. At trickle and flood, opaque sheet or foam coverage writes the depth of its nearest drawn face and nearer rock shows its own colour and depth. An opening between trickle strands keeps the background depth. Both solid and translucent portions draw before the water gather so the pool reads their colour as it reads the land. With falls omitted, the sheet and plunge contribute zero shader text, passes or storage. Relative to the same map and profile before WP6, the only differences are ruling 1's GPU map calculation where a brink needs it and ruling 5's weighted interaction shader, carriage solves and per-cell carriage storage where interaction is on and currents vary within one wet region. Where neither applies, shader text, pass lists and storage match exactly.",
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test falls_gpu",
-          "ask": "Does falls_gpu select clumps and an opening from visible coverage independently of the depth under test, compare clump depth with the displaced face, opening depth with the falls-off frame, and colour and depth with the foreground rock? Does the gather's input colour include both solid sheet and a visible translucent portion over the rock? With falls omitted, do prepared shader text, pass lists and storage allocations and sizes match pre-WP6 exactly on the still and uniform sampled charts, differ only by carriage on WP6.10's pool and riffle, and differ only by the brink map calculation on WP6.12's one-cell cliff with a receiving reach and interaction off? On that cliff at both receiving stages, do GPU body and depth agree with WP6.12's CPU answers at the lip, down the rock and on its flanks? Would these comparisons catch sheet or plunge work inside an existing shader, pass or allocation?",
+          "ask": "Does falls_gpu select opaque water and an opening from visible coverage independently of the depth under test, compare covered depth with an independent projection of the nearest submitted opaque face, opening depth with the falls-off frame, and colour and depth with the foreground rock? Does the gather's input colour include both solid sheet and a visible translucent portion over the rock? With falls omitted, do prepared shader text, pass lists and storage allocations and sizes match pre-WP6 exactly on the still and uniform sampled charts, differ only by carriage on WP6.10's pool and riffle, and differ only by the brink map calculation on WP6.12's one-cell cliff with a receiving reach and interaction off? On that cliff at both receiving stages, do GPU body and depth agree with WP6.12's CPU answers at the lip, down the rock and on its flanks? Would these comparisons catch sheet or plunge work inside an existing shader, pass or allocation?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -659,14 +673,14 @@
         },
         {
           "id": "WP6.4",
-          "statement": "On Metal the whole middle-gauge fall passes the bank-to-side track. The revised island's wet rock shoulder and recessed notch feed unequal tongues. Water masses turn, accelerate, overlap in depth and enter the boil at distinct places. The trickle, all three crests and the middle flow in daylight and low sun meet the waterfall inspection.",
-          "inspect": "1. At 1\u00d7 on the middle-gauge T2 realtime track, answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. Give the verdict and a view and time. A no fails this item. 2. In the front and flank views identify a near mass hiding and revealing a farther one. Can you follow their arrivals when the spray parts? A hole in one face, angular open edges, or a rim spanning the contacts fails. 3. Judge the turn, body and lighting at the gauges, distances and views in points 2\u20134.",
+          "statement": "On Metal the low and middle falls roll over wet rock and accelerate. Broad folds of whitewater have depth from the flank and enter the moving pool. All three crests and the middle flow in daylight and low sun meet the waterfall inspection.",
+          "inspect": "1. Play the WP6.14 whole Metal take at 1\u00d7 and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. In points 2\u20134, does the thin crest roll into shaded whitewater that gains speed toward the foot? Do near and far tongues hold their depth as the camera moves? Check the trickle gaps, low-sun lighting and the outline at distance. Give the view and time of a failure.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "ask": "Do the ground drawn in the fall selection and the packaged fall record come from the same revised bed on both hosts? At the middle gauge do its launch points and contacts show the offset shoulder and notch in plan view? Below the wet turn, can the closed packets move and occlude one another with the shared backing face fully absent?"
+          "ask": "Does the displayed sheet join the wet upper reach to the displayed receiver across the gauge range, with the authoritative map still supplying query answers, tick births and impulses? Do the native scene and browser package load the same island and river keys?"
         },
         {
           "id": "WP6.5",
@@ -693,7 +707,7 @@
           "id": "WP6.7",
           "statement": "In hardware Chrome the low and middle falls, all three crests, and the middle and high receiving pools meet the same waterfall inspection as on the Mac. Guard: the fall case reads submitted WebGPU motion and pool foam.",
           "check": "node scripts/check_water_browser.mjs --case fall",
-          "inspect": "1. In hardware Chrome WebGPU play the browser\u2019s own T2 realtime middle-gauge bank-to-side track at 1\u00d7. Answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. A no fails this item. 2. From the flank, does a near mass pass in front of another and disappear into the boil while the mist-like spray parts, with no common rim? 3. Answer points 2\u20136 at the same gauges, distances and light as on Metal, including the low-sun side and the drying pool. Cite the browser sequence and time for any failure.",
+          "inspect": "1. Play the WP6.14 hardware Chrome T2 realtime take at 1\u00d7 and judge point 1 of DESIGN.md\u2019s Waterfall inspection first. 2. At the flank, does accelerating whitewater enter a churning receiver even when spray clears? 3. Inspect points 2\u20136 at the Metal gauges, distances and light, including the low-sun side and the drying pool. Cite the browser sequence and time of a failure.",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -703,7 +717,7 @@
         },
         {
           "id": "WP6.8",
-          "statement": "Beside the historical 2560\u00d71440 comparison with WP5, Metal and hardware Chrome each have an unloaded, capture-off 67% previous/revised comparison on the same wet island, including the renderer accepted by visual inspection. The record reports the 8.33 ms whole-frame comparison, paired cost and repeat spread by clock, and measured projected overlap of the submitted spray on both arms. The fall checker validates the measurements and tripwire dispositions in DESIGN.md \u00a7 Cost account.",
+          "statement": "On the owner-accepted revision the middle fall stays inside the candidate geometry and frame budgets in DESIGN.md\u2019s Cost account. The historical 2560\u00d71440 WP5 comparison accompanies capture-off 67% A/B and B/A measurements and matched untimed spray-overlap replays on Metal and hardware Chrome.",
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",
@@ -711,7 +725,7 @@
           "evidence": "",
           "verdict": "",
           "review": "",
-          "ask": "Do the source and product identities isolate the drawing change, with identical revised terrain and river in both arms? Do the host records show an unloaded A/B and B/A, separate GPU brackets from completion and callback intervals, and distinguish a baseline miss from a regression? Are the summed and distinct spray pixel counts obtained from the submitted geometry on each host, with their ratio checked and the diagnostic outside the timed runs?"
+          "ask": "Do the identities cover the actual sheet, textures, mist and receiving-pool material for the matched island in both arms? Do draw records show one core, one foam overlay, at most 128 spray and mist quads combined per visible middle fall and zero added full-screen passes? Do the unloaded tick and intervening pairs distinguish whole-frame headroom or an inherited miss from a sustained regression, with submitted spray samples and distinct pixel counts measured outside timing?"
         },
         {
           "id": "WP6.10",
