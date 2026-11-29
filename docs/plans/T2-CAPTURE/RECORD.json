@@ -355,7 +355,7 @@
         {
           "verdict": "fail",
           "commit": "e9344722a504ffae332154aabcf13c668792fc9b",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-1.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "fail"
@@ -394,6 +394,49 @@
             "turns": 1
           },
           "at": "2026-11-29T14:58:03Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "fa199f2965971f0b796d341eb9946d8b66e2a14e",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "A packaging failure prevents retrying an intact capture",
+              "repeat": false
+            },
+            {
+              "name": "An incomplete interval hides an extra spool frame with no submission",
+              "item": "WP5.2",
+              "different": "The previous raw byte count disagreed with its own payload. Here both payloads, all hashes and both byte counts are correct, but only one of the two writer frames has a submitted image.",
+              "repeat": false
+            },
+            {
+              "name": "The corrupt-spool test bypasses deferred hash verification",
+              "item": "WP5.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails. A temporary FFmpeg failure now prevents an intact capture from being verified or packaged on retry, and an incomplete interval can turn an extra spool frame with no submission into exit 75. The delayed capture behaves correctly, but its regression test still passes when deferred hash verification is disabled.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 96084,
+            "cached": 1523712,
+            "output": 7381,
+            "turns": 1
+          },
+          "at": "2026-11-29T16:41:14Z"
         }
       ],
       "authorised": {
