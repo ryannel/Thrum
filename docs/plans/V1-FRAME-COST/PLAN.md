@@ -17,17 +17,17 @@
 
 Start with the earlier 67% sitting, the optimized witness pair and the failed WP17 release. Bisect the relevant commits, then reproduce the difference at the same submitted poses with per-pass and per-draw GPU timings. Carry the measured explanation through current main. [Regression design](DESIGN.md#forward-regression-first)
 
-## WP6 The owning module removes the cost identified by the regression hunt
+## WP6 Both Apple routes show the result of the regression hunt on the shipping frame
 
-Prove the isolated repair in the draws WP5 identified and measure its whole-frame return with the shipped features on. A full recovery of the historical forward increase would cover the valley median deficit and leave 1.08 ms on the exit. [Recovery budget](DESIGN.md#recovery-budget-on-the-m3-max)
+Measure the owner repair and its whole-frame return. If WP5 attributes the full historical increase to reproduced conditions, WP6 can record zero code recovery once both complete governed Apple routes show headroom at 67%, with tails accounted for and no repeatable frame-side miss. [Recovery budget](DESIGN.md#recovery-budget-on-the-m3-max)
 
 ## WP3 Horizon reuse earns its scoped saving or the shipped frame redraws the layer
 
-Resolve the submitted readback, per-slot storage and unmatched pairs from review in the bounded disposition above. Credit only measured integrated savings. [WP3 findings](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
+For the one retention attempt, compare repaired reuse with pre-trial redraw on the same WP6 integration. The control bypasses reuse bookkeeping. Verify submitted readback and per-slot storage on the shipping choice. [WP3 findings](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 
 ## WP7 Both routes cover the remaining frame cost at 67% output
 
-Use the measured remainder after WP6 and the WP3 decision. Repair the limiting work in its owner. The combined target relative to the failed sitting is at least 2.08 ms of median GPU span on the valley and 4.30 ms on the exit. Follow ordinary missed intervals and tails to their cause even if the medians fit.
+Use receipts for the horizon path WP3 selected, taking a fresh whole-route account wherever coverage is missing. Trace ordinary missed intervals and tails even if the medians fit. Repair a reproduced deficit in its owner and reconcile the result against the failed sitting's 2.08 ms valley and 4.30 ms exit median deficits.
 
 ## WP4 WP17 receives the integrated frame and its measured cost on both routes
 

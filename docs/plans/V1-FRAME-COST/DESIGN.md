@@ -7,7 +7,7 @@ On the integrated release at `b8df49131`, the GPU span at 67% was 10.41/13.37 ms
 The poses and host conditions differed. WP1's held single-lookup control on the exit accounted for only
 0.06–0.10 ms and its valley result changed sign with run order. WP2 rejected the 16 m outline change on look.
 WP3's horizon-height reuse remains under review. The next work is to explain the forward regression and
-repair its cause on the shipped path.
+repair any remaining frame-side deficit on the shipped path.
 [WP17 handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md) ·
 [matched ticks](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/forward-cost-follow-up.md) ·
 [Sun cost and trials](../../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md)
@@ -101,8 +101,9 @@ the whole frame. WP1 and WP5 measure cost. WP2 contributes zero. Budget zero who
 | Populated exit | 12.63 / 18.99 ms | 4.30 / 10.66 ms | 3.22 ms | 9.41 ms, still 1.08 ms over |
 
 WP6 targets the reproducible forward increase. WP7 targets the remaining critical work, provisionally
-**at least 1.08 ms more on the exit** even with full forward recovery. Together the repairs must cover
-**at least 2.08 ms valley and 4.30 ms exit** of median whole-frame GPU deficit against the failed sitting.
+**at least 1.08 ms more on the exit** even with full forward recovery in that planning case. Reconcile
+the failed sitting's median GPU deficits of **2.08 ms valley and 4.30 ms exit** with measured code
+recovery and any reproduced difference in conditions. Credit each to its observed cause.
 Rebudget from measured spans after each change. The optional 0.163 ms is median exit *producer* work,
 with zero valley skips. Give it frame credit only if the integrated comparison resolves that gain.
 Tails and frame-side misses have their own account. Adding median pass savings cannot predict either.
@@ -133,17 +134,18 @@ fragments or texture traffic where available. Charge pass-wide attachment work a
 separately. Run the same instrumentation on both arms and repeat the pass and frame measurements with
 capture off. A capture replay can change scheduling.
 
-Name the commit(s), changed execution and owning module. Revert or reapply the isolated change in both
-orders and show the draw and pass delta follows it. Reconcile the two historical deltas with the measured
+For a source contribution, name the commits, changed execution and owning module. Revert or reapply
+the isolated change in both orders and show the draw and pass delta follows it. Reconcile the two historical deltas with the measured
 contributions, interactions, residual and repeat spread per route. If workload, observer or host conditions
 explain part or all of the apparent jump, vary the identified condition on the same binary to reproduce
 its effect and bound the remaining source delta. Different historical loads, a source diff, or a ranking
 alone cannot settle attribution. Repeat a drifting block with its control. If spread is wide enough to hide the original multi-millisecond difference, the comparison is
-inconclusive. A material unexplained share keeps WP5 open. Deliver a specific repair, owner, affected consumers and expected pass and frame return
-from the matched evidence. If the historical cause has already disappeared, identify how and target the
-largest reproduced **current** frame-side deficit.
+inconclusive. A material unexplained share keeps WP5 open. If a frame-side deficit persists, identify the
+largest reproduced current cause, its repair owner, affected consumers and expected pass and frame return.
+If conditions explain the entire historical increase, use the current governed routes to establish whether
+there is a repair to make.
 
-**WP6 repairs the measured cause.** Land the change in the existing owner, following the
+**WP6 accounts for the current deficit.** For a reproduced deficit, land the change in the existing owner, following the
 [build ownership ruling](../ARCHITECTURE.md#v1-frame-cost). The emitting draw and its consumers determine
 whether the fix belongs in forward shading, the feature producer, cooked draw, visibility or the frame
 runtime. Preserve intervening features and any independent WP17 admission change. Verify the predicted
@@ -151,26 +153,42 @@ draw and pass change on the isolated parent/fix pair, then measure the complete 
 owning fix already landed, identify its commit and establish the same causal and integrated comparisons.
 Book only the observed whole-frame return. A rejected visual compromise leaves the repair open.
 
-**WP3 gets one bounded disposition after the forward repair.** The reuse candidate is in the integrated
-tree and failed review. Hold its state fixed across each current-parent/repair pair. Allow one focused repair and paired comparison on the forward-fixed parent. Otherwise remove
-the reuse change alone, preserving the forward repair and restoring the pre-trial redraw path.
+WP6 may close with zero code recovery when WP5 reproduces the full historical increase from workload,
+observation or host conditions within repeat spread and the current build already fits. Establish this on
+both complete Apple tile routes at 67% with the shipping governor, capture-off cadence and submission timings.
+Show headroom against 8.33 ms, GPU span p50/p95 and worst hitch, and trace the tails and ordinary misses to
+CPU work, GPU work or host timing. A repeatable frame-side miss on either route requires an owner repair.
+For zero code recovery, identify the unchanged shipping paths on Mac Portable and Chrome. The existing
+look reviews apply to the same shipping builds and inputs on each recipe.
+
+**WP3 gets one bounded disposition on the WP6 integration.** The reuse candidate is in the integrated
+tree and failed review. Hold its state fixed across a WP6 repair pair. For the one retention attempt,
+compare two arms built on the same WP6 result, including any forward fix. The control runs the pre-trial
+redraw path on every eligible submission on both routes, bypassing the trial's caster-revision tracking and
+reuse-key construction, lookup and commit. The candidate runs repaired reuse. Keep the rest of the frame
+identical and tie the source paths and draw/skip counts to each build. If reuse drops, restore that redraw
+path on the WP6 integration.
 For either disposition, read the actual Sun map from an eligible in-flight submission through
 `FrameHost::submitted_shadow_witness`. Verify that each frame slot counts the map once in
 `storage_report` and `FrameExtent` on both Mac recipes (2048×2048×20 Depth32Float is 320 MiB at the
 reviewed settings). For retention, replace the drifting Apple tile valley block with its control in the
-missing order, verify the opposite order on comparable code, and keep the governed Chrome results
+missing order, verify the opposite order on the same pair, and keep the governed Chrome results
 alongside both-order 1158×749/tier 2 pairs on valley and exit. Compare CPU encode/submit on the zero-skip
 valley, air/forward consumers, span, tails and misses against repeat spread. Inconclusive non-regression,
 a broken contract or further repair means ship redraw and credit zero. A drop needs evidence of the
 restored shipping path and contracts. The rejected candidate needs no further timing campaign.
 [WP3 review](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 
-**WP7 closes the measured remainder.** Use the post-fix account to join ordinary missed intervals and
-tail submissions to the limiting CPU or GPU stage. On the failed exit, 996 ordinary intervals missed with
+**WP7 closes the measured remainder.** Start with both complete governed Apple tile routes at 67% on
+the shipping path WP3 selected. Reuse WP6 or WP3 receipts only where their release inputs and executed
+horizon path match that integration. Take a fresh whole-route account for missing coverage, including
+restored redraw on the exit if the earlier take skipped draws. Apply the same identity rule to Portable
+comparisons. Fresh measurements after a drop cover the shipping redraw build alone.
+Join ordinary missed intervals and tail submissions to the limiting CPU or GPU stage. On the failed exit, 996 ordinary intervals missed with
 both slots occupied and 248 at encode/submit. Trace whether the latter did CPU work or waited on the GPU.
 Choose the largest independently recoverable contribution on the limiting route. Show its measured ceiling
 against the residual before changing its owner. Compare one change at a time under the same landing rules
-as WP6. If both routes already have headroom and the account explains the tails, retain that evidence and
+as WP6. If both routes already have headroom, the account explains the tails and neither has a reproducible frame-side miss, retain that evidence and
 make no further change. If a material frame-side deficit survives a repair, return the measured residual to the lead to schedule the next
 owner fix ahead of the open recovery gate, with its expected return. The WP1 ranking is evidence for this choice
 only where the remaining critical path supports it.
@@ -227,7 +245,10 @@ entry. Verify the shipped governor setting and effective timing in both arms. Re
 in the control and at least one from a measured submission in the instrumented take.
 In their respective work packages, extend the same offline verification for the `regression`, `repair`,
 `horizon-decision`, `residual` and `integrated` stages. Recompute deltas from identified pairs and reject missing draw timings for attribution,
-unmatched workloads used as equal-work proof, and reuse credit on a dropped trial. Check the integrated
+unmatched workloads used as equal-work proof, and reuse credit on a dropped trial. For retention, verify both
+arms share the WP6 integration and the control's horizon execution counts show redraw throughout. Verify a
+zero-recovery repair record against WP5 attribution and both shipping Apple route accounts. Match residual
+receipts to the selected horizon path before accepting headroom. Check the integrated
 candidate against the exact release in both Apple route receipts. Raw run records, the ranked table and
 captures live under `.orchestrate/evidence/V1-FRAME-COST/`. Compact inputs read by the check go under
 `tests/fixtures/v1-frame-cost/`. At closeout move intermediate record-only inputs into the working folder

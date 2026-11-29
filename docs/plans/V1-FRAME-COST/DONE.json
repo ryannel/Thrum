@@ -124,8 +124,8 @@
         },
         {
           "id": "WP5.2",
-          "statement": "On each route the paired measurements explain the forward increase by an isolated source change, a reproduced condition on the same binary, or their measured combination. The record names the implicated commits and draws for the source share, bounds the residual, and identifies the current repair owner, affected consumers and expected recovery.",
-          "ask": "Trace the earlier and failed binaries through the tested commit range and merge parents to the current code. Does reversing or reapplying the isolated change reverse its draw and pass cost beyond repeat spread? For a workload, observation or load effect, does varying that condition on one binary reproduce its share? Reconcile the +3.48/+3.22 ms with those pairs. Is the residual bounded by the measured uncertainty and is the proposed repair supported on the current path?",
+          "statement": "On each route, matched measurements attribute the historical forward increase to an isolated source change, a reproduced condition on one binary, or their combination, with the residual bounded by repeat spread. The current account identifies the repair owner, consumers and expected return for a reproduced deficit, identifies the fixing commit for an intervening repair, or documents full attribution to conditions and headroom on both complete governed Apple routes.",
+          "ask": "Reconcile +3.48 ms valley and +3.22 ms exit with the tested binaries, commits and draws. For each source contribution, does reversing or reapplying the change reproduce its draw and pass delta? For each workload, observer or host contribution, does varying that condition on one binary reproduce its share? Trace the result through current main. Does current evidence support the proposed repair, an identified intervening fix, or the zero-code-recovery outcome defined for WP6?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -138,13 +138,13 @@
     },
     {
       "id": "WP6",
-      "name": "The owning module removes the cost identified by the regression hunt",
+      "name": "Both Apple routes show the result of the regression hunt on the shipping frame",
       "status": "not_started",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "The isolated owner fix reduces the identified cost against its matched parent. The Apple diagnosis includes the predicted draw or limiting-stage delta at the same submitted pose. On Apple tile and Mac Portable, both full routes for each affected recipe have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, frame-side misses, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched repair comparison and observed return by route.",
+          "statement": "Both complete governed Apple tile routes at 67% have current capture-off and detailed receipts with build and workload identities, host samples, repeat spread, GPU span and cadence p50/p95, worst hitch, and submission-linked tails and ordinary misses. For zero code recovery, these receipts establish headroom against 8.33 ms on both routes with no repeatable frame-side miss, link to WP5's full attribution to conditions, and identify the unchanged Mac Portable path. For an owner repair, the isolated pair shows the predicted draw or limiting-stage reduction at matched poses. Both routes on each affected Mac recipe have capture-off and detailed parent/fix pairs in both orders with those same measurements, pass and consumer costs and CPU stages. Divergent workloads have fixed-workload comparisons. An excluded recipe has a verified selection boundary. Record: Mac repair comparison or current route evidence for zero code recovery.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost repair",
           "target": "mac-metal",
           "builder_result": "open",
@@ -154,7 +154,7 @@
         },
         {
           "id": "WP6.2",
-          "statement": "On hardware Chrome Portable, both full routes affected by the change have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing and GPU timestamp resolution, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched repair comparison and observed return by route.",
+          "statement": "For a repair affecting hardware Chrome Portable, both complete routes have capture-off and detailed parent/fix pairs in both orders with release and workload identities, host samples, pass and consumer costs, CPU stages, GPU span and cadence p50/p95, callback spacing, timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A Mac-only repair identifies the selection boundary on Chrome. For zero code recovery, the record identifies the unchanged shipping Wasm and shader inputs and links the WP5 explanation and WP6.1 route receipts. Record: Chrome repair comparison or unchanged shipping path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost repair",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -164,8 +164,8 @@
         },
         {
           "id": "WP6.3",
-          "statement": "The production path includes the repair identified by WP5 in the owner of the changed work, preserves its correctness contract and records the remaining deficit on each Apple route.",
-          "ask": "Trace from the shipped entry point to the change and its consumers. Does the isolated comparison demonstrate the WP5 mechanism in both orders, with the shipped features, owner's guards and Portable fallback intact? If already repaired, identify the fixing commit and verify the same comparison. What whole-frame gain survives and what still misses on each Apple route?",
+          "statement": "WP6 credits an owner repair by its measured whole-frame return on each Apple route, or records zero code recovery when WP5 explains the historical increase by conditions and the current routes meet the WP6.1 headroom and interval criteria.",
+          "ask": "For an owner repair, including one already landed, trace the fixing commit through the shipping entry point and consumers. Do its two-order comparison, owner guards and Portable fallback support the credited gain and remaining deficit on each route? For zero code recovery, does WP5 reproduce the full historical increase within spread, and do WP6.1's current shipping receipts explain the tails and ordinary misses on both routes without a reproducible frame-side deficit?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -204,7 +204,7 @@
       "items": [
         {
           "id": "WP3.1",
-          "statement": "If reuse ships, the forward-fixed parent and reuse candidate have matched receipts and pass and feature accounts. Both Mac recipes cover both routes in both orders. The drifting Apple tile valley order has a matched replacement with its control. The zero-skip valley encode and submit costs, exit reader, GPU span, tails and misses are compared against parent repeat spread. If dropped, the shipping revision restores the pre-trial redraw path and the record assigns zero saving on both routes. Record: verified horizon decision and its applicable route receipts.",
+          "statement": "For retention, both complete routes on both Mac recipes have both-order comparisons of pre-trial redraw and repaired reuse built on the same WP6 integration. The control bypasses caster-revision and reuse-key bookkeeping and draws every eligible submission. Counts identify the candidate's exit skips and zero-skip valley. The paired accounts include a matched replacement for the drifting Apple tile valley block and compare valley encode/submit, air and forward reader costs, GPU span, tails and misses against redraw repeat spread. For removal, the shipping revision restores pre-trial redraw on that integration and records zero saving on both routes. Record: Mac horizon decision and applicable route receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost horizon-decision",
           "target": "mac-metal",
           "builder_result": "open",
@@ -214,7 +214,7 @@
         },
         {
           "id": "WP3.2",
-          "statement": "If reuse ships, the forward-fixed parent and reuse candidate have matched receipts and pass and feature accounts. Both hardware Chrome routes retain governed pairs and separate two-order pairs fixed at 1158\u00d7749 and tier 2. Reader, CPU stages, GPU span and tails are compared at equal work. If dropped, the shipping revision restores the pre-trial redraw path and the record assigns zero saving on both routes. Record: verified horizon decision and its applicable route receipts.",
+          "statement": "For retention, both hardware Chrome routes have governed pairs and separate two-order pairs fixed at 1158\u00d7749 and tier 2. Each pair compares pre-trial redraw and repaired reuse on the same WP6 integration. The control bypasses caster-revision and reuse-key bookkeeping and draws every eligible submission. Counts and equal-work comparisons show the candidate's skips, reader and CPU-stage costs, GPU span and tails. For removal, the shipping revision restores pre-trial redraw on that integration and records zero saving on both routes. Record: Chrome horizon decision and applicable route receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost horizon-decision",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -225,7 +225,7 @@
         {
           "id": "WP3.3",
           "statement": "The shipping revision retains horizon reuse only after both matched comparisons establish integrated non-regression and the submitted readback and allocation proofs pass. Otherwise it restores redraw and the recovery account assigns zero.",
-          "ask": "Trace the horizon producer and its air and forward readers on the shipping revision. For retention, do counted exit skips and the matched costs support the limited claim, including CPU cost on the zero-skip valley? For removal, does the production path redraw the layer, preserve the WP6 repair and restore the applicable parent look?",
+          "ask": "For retention, trace the horizon producer and its air and forward readers from both build identities on the WP6 integration. Does the redraw control bypass the trial's caster-revision tracking and reuse-key construction, lookup and commit? Do the exit skips and both routes' matched costs establish integrated non-regression, including encode/submit where both arms redraw the valley? For removal, does the shipping path restore pre-trial redraw and its applicable look while preserving the WP6 result?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -275,7 +275,7 @@
       "items": [
         {
           "id": "WP7.1",
-          "statement": "The comparison measures the next identified critical-stage repair, or reuses the post-WP6 and WP3 receipts when both routes already fit and have no repeatable frame-side miss. On Apple tile and Mac Portable, both full routes for each affected recipe have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, frame-side misses, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched residual comparison and observed return by route.",
+          "statement": "Both complete governed Apple tile routes at 67% have capture-off and detailed receipts for the WP3-selected shipping path. Release and workload identities and horizon execution counts tie reused receipts to that path. Fresh whole-route measurements cover either missing row. The account gives CPU stages, GPU span and cadence p50/p95, worst hitch, repeat spread and causes of tails and ordinary misses. Headroom on both routes with no reproducible frame-side miss closes the residual without a repair. For a residual repair, both routes on each affected Mac recipe have matched capture-off and detailed parent/fix pairs in both orders, including release and workload identities, host samples, pass and consumer deltas, CPU stages, GPU span and cadence p50/p95, misses, repeat spread and fixed-workload comparisons where governors diverge. An excluded recipe has a verified selection boundary. Record: Mac residual cost and headroom on the selected path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost residual",
           "target": "mac-metal",
           "builder_result": "open",
@@ -285,7 +285,7 @@
         },
         {
           "id": "WP7.2",
-          "statement": "The comparison measures the next identified critical-stage repair, or reuses the post-WP6 and WP3 receipts when both routes already fit and have no repeatable frame-side miss. On hardware Chrome Portable, both full routes affected by the change have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing and GPU timestamp resolution, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched residual comparison and observed return by route.",
+          "statement": "On hardware Chrome Portable, the residual account for both routes identifies the shipping Wasm, shader inputs, workload and WP3-selected horizon execution. It uses matching governed receipts or a fresh whole-route account where coverage is missing. For a residual repair affecting Chrome, both routes have capture-off and detailed parent/fix pairs in both orders with host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing, GPU timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A repair outside Chrome identifies its selection boundary. Record: Chrome residual comparison or applicable shipping receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost residual",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -295,8 +295,8 @@
         },
         {
           "id": "WP7.3",
-          "statement": "The post-repair Apple routes have measured headroom against 8.33 ms and the comparison accounts for ordinary frame-side misses and tails. Any reproducible remaining deficit has to be repaired before WP4.",
-          "ask": "For each Apple route, trace the remaining GPU span or late interval through submission, slot occupancy, encode/submit and present. Does the selected owner change recover the missing time with the shipping settings and owner guards intact? If already within budget, do the receipts establish that disposition on both routes? Reconcile the total against 2.08 ms valley and 4.30 ms exit, including tails, repeat spread and overlapping gains.",
+          "statement": "The WP3-selected horizon path, including any WP7 repair, has measured headroom against 8.33 ms on both complete governed Apple routes at 67%. The route accounts explain the tails and ordinary misses. A reproducible frame-side deficit keeps WP7 open.",
+          "ask": "Do the release identities and horizon draw/skip counts on both complete Apple routes match the shipping choice? Trace the tails and ordinary missed intervals through submission, slot occupancy, encode/submit and present. With shipping settings and owner guards intact, do the selected-path receipts show headroom on each route and resolve the frame-side misses, including the return from any residual repair? Reconcile the result against 2.08 ms valley and 4.30 ms exit, repeat spread and overlapping gains.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
