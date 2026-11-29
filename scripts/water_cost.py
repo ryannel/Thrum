@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The first-frame and island records are test data later checks compare with; record writes a new take to the
 # working folder, and promoting it is copying it over the fixture.
 RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
-           'gale': ROOT / 'tests/fixtures/waters/gale-cost-prior.json',
+           'gale': ROOT / 'examples/water/tests/fixtures/gale-cost-prior.json',
            'island': ROOT / 'tests/fixtures/waters/island-cost.json',
            'wake': ROOT / '.orchestrate/evidence/WATERS/M6/cost.json',
            'foam': ROOT / '.orchestrate/evidence/WATERS/M7/cost.json',
