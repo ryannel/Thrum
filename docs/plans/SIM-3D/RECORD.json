@@ -662,6 +662,32 @@
         "by": "plan",
         "task": "Plan the next work packages of module SIM-3D, up to WP4: write their items in its done-when file. Its plan names them al",
         "at": "2026-11-29T02:52:32Z"
+      },
+      "ready_for_review": {
+        "commit": "35485221e3d43849e8e830e30bfa739cc9097434",
+        "checked": "99867639525074dcfeba23d9dc878e091dcc3706",
+        "at": "2026-11-29T04:16:19Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 235332,
+          "cached": 36138752,
+          "output": 70638,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 235332,
+          "cached": 36138752,
+          "output": 70638,
+          "turns": 1
+        }
       }
     },
     "WP4": {
