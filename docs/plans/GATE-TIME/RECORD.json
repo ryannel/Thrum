@@ -1733,7 +1733,7 @@
         {
           "verdict": "fail",
           "commit": "fbae742419b1efb1c507ae803919fc03ad918586",
-          "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP19-review-1.md",
           "items": {
             "WP19.1": "fail",
             "WP19.2": "fail"
@@ -1772,6 +1772,32 @@
             "turns": 1
           },
           "at": "2026-11-29T05:40:06Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9dfa388c4d40a158f8192ee8c31de68beafbc644",
+          "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md",
+          "items": {
+            "WP19.1": "pass",
+            "WP19.2": "pass"
+          },
+          "summary": "WP19 passes both items. On the two Mac transitions, the median workspace test build fell from 299.50 s to 92.645 s and the median configured check fell from 1,666.965 s to 1,045.435 s with matching test inventories. The three previous Must Fix findings are resolved, including the caller verdict, the disk reservation and the preparation of the broad timing pair.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 89713,
+            "cached": 1751808,
+            "output": 8308,
+            "turns": 1
+          },
+          "at": "2026-11-29T14:13:31Z"
         }
       ],
       "authorised": {
@@ -1806,6 +1832,13 @@
           "turns": 7,
           "incomplete_turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9dfa388c4d40a158f8192ee8c31de68beafbc644",
+        "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md",
+        "checked": "cc4d980dde4a9d6f9cd91da766ebd59e65dda617",
+        "at": "2026-11-29T14:13:31Z"
       }
     },
     "WP20": {

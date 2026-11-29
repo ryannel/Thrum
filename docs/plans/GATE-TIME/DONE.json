@@ -963,7 +963,7 @@
     {
       "id": "WP19",
       "name": "Successive Rust landings reuse compiled artifacts within the Mac\u2019s disk budget",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP19.1",
@@ -973,7 +973,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-1.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md"
         },
         {
@@ -983,29 +983,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-2.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Verification overrides the debug setting inherited by Cargo tests",
-          "item": "WP19.1",
-          "repeat": false
-        },
-        {
-          "name": "Cold admission underbudgets the supported full-debug build",
-          "item": "WP19.1",
-          "repeat": false
-        },
-        {
-          "name": "Broad timing uses an unmatched predecessor build",
-          "item": "WP19.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP20",
