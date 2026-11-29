@@ -101,12 +101,14 @@ fi
     def git(self, *args, root=None):
         return subprocess.check_output(["git", *args], cwd=root or self.root, env=self.env, text=True).strip()
 
-    def run_check(self, *, root=None, **env):
+    def run_check(self, *, root=None, cargo_layout=False, **env):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
-                  " v.FREE_FLOOR = v.COLD_HEADROOM = v.WARM_HEADROOM = 0;"
-                  " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));"
-                  " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
-        return subprocess.run([sys.executable, "-c", runner, str(Path(verify.__file__).parent)],
+                  " v.FREE_FLOOR = v.BUILD_HEADROOM = 0;"
+                  " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));")
+        if not cargo_layout:
+            runner += " v.check_cargo_layout = lambda root: None;"
+        return subprocess.run([sys.executable, "-c", runner + " sys.exit(v.check())",
+                               str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
                               capture_output=True, env=self.env | env, timeout=FIXTURE_TIMEOUT)
 
@@ -130,6 +132,55 @@ fi
         (self.root / "input").write_text("fail\n")
         self.assert_check(self.run_check(), 37, "staged, unstaged or untracked caller changes",
                           f"check cwd={self.root}", "local or committed assertion failed")
+        self.check_cargo_debug_inheritance()
+
+    def check_cargo_debug_inheritance(self):
+        # Cargo exposes the inherited debug level to build scripts and the test
+        # can observe it. Exercise the real shared and ignored-input routes.
+        self.env["RUSTUP_HOME"] = os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup"))
+        cargo = ["rustup", "run", "stable", "cargo"]
+        (self.root / "src").mkdir()
+        (self.root / "src/lib.rs").write_text(
+            '#[test]\nfn inherited() { assert_eq!(env!("CALLER_DEBUG"), "false"); }\n'
+        )
+        (self.root / "build.rs").write_text(
+            'fn main() { println!("cargo::rustc-env=CALLER_DEBUG={}", '
+            'std::env::var("DEBUG").unwrap()); }\n'
+        )
+        (self.root / "dev").write_text(
+            "#!/bin/sh\nexec rustup run stable cargo test --locked --offline --lib\n"
+        )
+        (self.root / ".gitignore").write_text("/target/\n/docs/evidence/\n")
+        manifest = self.root / "Cargo.toml"
+        package = '[package]\nname = "profile_probe"\nversion = "0.1.0"\nedition = "2024"\n'
+        manifest.write_text(package)
+        subprocess.run([*cargo, "generate-lockfile", "--offline"], cwd=self.root, env=self.env,
+                       check=True, capture_output=True, timeout=FIXTURE_TIMEOUT)
+        local_evidence = self.root / "docs/evidence"
+        local_evidence.parent.mkdir()
+        config = Path(self.env["HOME"]) / ".cargo/config.toml"
+        config.parent.mkdir(exist_ok=True)
+        debug = "[profile.dev]\ndebug = false\n"
+        for origin in ("manifest", "Cargo configuration", "environment"):
+            with self.subTest(debug_from=origin):
+                manifest.write_text(package + (debug if origin == "manifest" else ""))
+                config.write_text(debug if origin == "Cargo configuration" else "")
+                overrides = {"CARGO_PROFILE_DEV_DEBUG": "false"} if origin == "environment" else {}
+                self.git("add", ".")
+                self.git("commit", "--quiet", "--allow-empty", "-m", f"Debug setting from {origin}")
+                ordinary = subprocess.run(["./dev", "check"], cwd=self.root, env=self.env | overrides,
+                                          capture_output=True, text=True, timeout=FIXTURE_TIMEOUT)
+                passed = "test inherited ... ok"
+                self.assert_check(ordinary, 0, passed)
+                self.assert_check(self.run_check(cargo_layout=True, **overrides), 0,
+                                  "candidate=", f"base={self.base}", passed)
+                local_evidence.mkdir()
+                proof = local_evidence / "local.txt"
+                proof.touch()
+                self.assert_check(self.run_check(cargo_layout=True, **overrides), 0,
+                                  "checkout-local ignored path docs/evidence", passed)
+                proof.unlink()
+                local_evidence.rmdir()
 
     def test_retains_common_build_products(self):
         cap = 512 * 1024
@@ -154,21 +205,39 @@ fi
         with (self.cache / "lock").open("r+b") as lease:
             fcntl.flock(lease, fcntl.LOCK_EX)
             with patch.object(verify.shutil, "disk_usage") as disk_usage:
+                # The former line-table allowance would admit this full-debug
+                # build, even with the cache empty. Test the exact new boundary.
+                full_debug_bytes = 13_222_957_056
+                former_admission = verify.FREE_FLOOR + 10 * verify.GIB
+                self.assertLess(former_admission - full_debug_bytes, verify.FREE_FLOOR)
+                disk_usage.return_value.free = former_admission
+                with self.assertRaisesRegex(verify.Unavailable, "low free space"):
+                    verify.admit_space(self.cache, self.checkout)
+                self.assertFalse(self.target.exists())
+                required = verify.FREE_FLOOR + verify.BUILD_HEADROOM
+                self.assertGreaterEqual(verify.BUILD_HEADROOM, full_debug_bytes)
+                disk_usage.return_value.free = required - 1
+                with self.assertRaisesRegex(verify.Unavailable, "low free space"):
+                    verify.admit_space(self.cache, self.checkout)
+                disk_usage.return_value.free = required
+                self.assertEqual((0, required), verify.admit_space(self.cache, self.checkout))
+                self.target.mkdir()
+                (self.target / "cached").touch()
                 disk_usage.return_value.free = verify.FREE_FLOOR - 1
                 with self.assertRaisesRegex(verify.Unavailable, "low free space"):
                     verify.admit_space(self.cache, self.checkout)
-        self.assertFalse(self.target.exists())
+                self.assertFalse(self.target.exists())
         self.assertEqual("next\n", (self.root / "target/debug/deps/libcommon.rlib").read_text())
 
     def test_verification_debug_defaults_keep_caller_overrides(self):
         self.assert_check(self.run_check(), 0, "dev=line-tables-only test=line-tables-only")
         self.assert_check(self.run_check(RUSTFLAGS="-Cdebuginfo=1", CARGO_PROFILE_TEST_DEBUG="2"),
                           0, f"check cwd={self.root}", "check RUSTFLAGS=-Cdebuginfo=1",
-                          "dev=line-tables-only test=2")
+                          "dev= test=2")
         config = Path(self.env["HOME"]) / ".cargo/config.toml"
         config.parent.mkdir()
         config.write_text("[profile.dev]\ndebug = true\n")
-        self.assert_check(self.run_check(), 0, "dev= test=line-tables-only")
+        self.assert_check(self.run_check(), 0, "dev= test=\n")
         (self.root / "Cargo.toml").write_text('[profile.test]\ndebug = "full"\n')
         self.assert_check(self.run_check(), 0, f"check cwd={self.root}", "dev= test=\n")
 
@@ -274,7 +343,7 @@ fi
             "FIXTURE_READY": str(gate / "ready"), "FIXTURE_RELEASE": str(gate / "release"),
         }
         inner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
-                 " v.FREE_FLOOR = v.COLD_HEADROOM = v.WARM_HEADROOM = 0;"
+                 " v.FREE_FLOOR = v.BUILD_HEADROOM = 0;"
                  " v.check_cargo_layout = lambda root: None; sys.exit(v.check())")
         outer = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                  " v.merge_check_archive.spawn_collector = lambda *_: None;"

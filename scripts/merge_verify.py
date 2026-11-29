@@ -17,9 +17,9 @@ import merge_check_archive
 GIB = 1024 ** 3
 CAP = 8 * GIB
 FREE_FLOOR = 30_000_000_000
-# A full line-table build with draw-probe and the 2D controls used 9.17 GiB.
-COLD_HEADROOM = 10 * GIB
-WARM_HEADROOM = 2 * GIB
+# The measured full-debug check with draw-probe and the 2D controls used
+# 12.31 GiB. Reserve room for a fresh build even with unrelated warm outputs.
+BUILD_HEADROOM = 14 * GIB
 MAIN = "refs/remotes/origin/main"
 COMMAND = ("./dev", "check")
 PROFILE_CONTROLS = "/tmp/sim2d/profile-controls/*/target/"
@@ -138,7 +138,10 @@ def inherited_config(root, names):
 
 def verification_environment(root, env):
     """Default configured checks to line tables, including caller-local checks."""
-    profiles = {"dev", "test"}
+    profiles = ("dev", "test")
+    variables = tuple(f"CARGO_PROFILE_{profile.upper()}_DEBUG" for profile in profiles)
+    if any(variable in env for variable in variables):
+        return env
     cargo_home = root / env.get("CARGO_HOME", str(Path.home() / ".cargo"))
     try:
         configs = [root / "Cargo.toml", cargo_home / "config", cargo_home / "config.toml",
@@ -157,14 +160,13 @@ def verification_environment(root, env):
         overrides = config.get("profile", {})
         if "include" in config or not isinstance(overrides, dict):
             return env
-        for profile in tuple(profiles):
+        for profile in profiles:
             settings = overrides.get(profile, {})
             if not isinstance(settings, dict) or "debug" in settings:
-                profiles.discard(profile)
-    result = env.copy()
-    for profile in sorted(profiles):
-        result.setdefault(f"CARGO_PROFILE_{profile.upper()}_DEBUG", "line-tables-only")
-    return result
+                # Cargo's test profile inherits dev settings. Preserve the
+                # caller's whole dev/test choice, including inherited values.
+                return env
+    return env | dict.fromkeys(variables, "line-tables-only")
 
 
 def check_local_cargo_config(root):
@@ -355,17 +357,15 @@ def enforce_retention(cache, checkout, retained, free):
     return retained, free
 
 
-def required_free_space(retained):
-    return FREE_FLOOR + max(WARM_HEADROOM, COLD_HEADROOM - retained)
-
-
 def admit_space(cache, checkout):
     retained, free = enforce_retention(cache, checkout, *space(cache, checkout))
-    if free < required_free_space(retained) and retained:
+    required = FREE_FLOOR + BUILD_HEADROOM
+    if free < required and retained:
         reset(checkout, f"admission, retained={retained} bytes, available={free} bytes")
         retained, free = space(cache, checkout)
-    if free < required_free_space(retained):
-        raise Unavailable(f"low free space, retained={retained} bytes, available={free} bytes")
+    if free < required:
+        raise Unavailable(f"low free space, retained={retained} bytes, available={free} bytes, "
+                          f"required={required} bytes")
     return retained, free
 
 

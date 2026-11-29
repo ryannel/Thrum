@@ -125,12 +125,13 @@ one detached worktree under `$(git rev-parse --git-common-dir)/orchestrate/merge
 normal `target/` there. The cache holds an exclusive lease through the check and cleanup, with one candidate
 at a time. Every check reruns its guards and selected tests. Cargo decides which builds are fresh.
 
-Admission reserves up to 10 GiB for build growth above a 30 GB free-space floor. When the cache exceeds 8 GiB, cleanup
+Admission reserves 14 GiB for build growth above a 30 GB free-space floor, with room for a measured full-debug
+check alongside any retained artifacts. When the cache exceeds 8 GiB, cleanup
 first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
 disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
 the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
-inputs send verification to the caller's worktree. Both routes default the dev and test profiles to line-table
-debug information, which preserves source locations and leaves explicit caller debug settings in force.
+inputs send verification to the caller's worktree. Both routes use line tables when neither the dev nor the test
+profile sets a debug level. An explicit setting leaves Cargo to resolve the debug levels and their inheritance.
 Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain `./dev check` and
 scheduled main-branch checks keep their usual build directories and profiles.
 
