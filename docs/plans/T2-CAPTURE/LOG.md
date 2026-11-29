@@ -136,3 +136,8 @@
   keep packaging errors separate from capture failure. The mac-metal checks passed, including
   corruption introduced after deferred capture, a rejected deferred-hash mutation and successful
   retry after a real FFmpeg failure. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-round-2.md).
+
+- 2026-11-29 WP5 third review fix keeps the retained archive retryable when the independent zstd decoder cannot
+  start. The mac-metal CLI proof restored the decoder and verified the same archive, rejected changed bytes
+  for the writer hash, and returned exit 75 for the intact incomplete capture.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-round-3.md).
