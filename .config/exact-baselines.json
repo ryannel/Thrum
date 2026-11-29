@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Enable screen-space ambient occlusion in the showcase"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Require a reported incomplete condition before propagating capture exit 75"
       },
-      "pin": "618cc997134bf7812b1121c7d69ae4822ae43bf29896b810b59e2e18b2a53b4b"
+      "pin": "f88dbac2408d259fbe34c51dc9bcda4bad60f77eec4c49ea230829b2307278bd"
     },
     {
       "id": "chrome-day-sdr",
@@ -56,12 +56,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Enable screen-space ambient occlusion in the showcase"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Require a reported incomplete condition before propagating capture exit 75"
       },
-      "pin": "bb45094f80ac38bf47e27144dd77f638ca378f9dd038c1e6a616fe623a945ca3"
+      "pin": "b980e2856d64e59e701b723cd654b1f56d94f061d07886948ebf104e4f38a57a"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -77,12 +77,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Enable screen-space ambient occlusion in the showcase"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Require a reported incomplete condition before propagating capture exit 75"
       },
-      "pin": "4e04a7d0cea02919d60242a0ac7c76e7b0ca63fd42f318d6c52528e9083313e0"
+      "pin": "64ba9857c5e6c48251c122253ae826add5d81d233fe51d73654f508d3b9865ea"
     },
     {
       "id": "chrome-night-sdr",
@@ -98,12 +98,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Enable screen-space ambient occlusion in the showcase"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Require a reported incomplete condition before propagating capture exit 75"
       },
-      "pin": "210a2028cb5815347bb4569ac6e8ba14491b437e57b68ec284d50eace284e308"
+      "pin": "6403bc17d48b2eccfa6417094f71d6a5eb5b5253654f2750c7524751057f2802"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -119,12 +119,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Enable screen-space ambient occlusion in the showcase"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Require a reported incomplete condition before propagating capture exit 75"
       },
-      "pin": "f03555f47b342639f6fcea0ac43468e790957ecb1ef23cef32878eea22c068b4"
+      "pin": "1504e9f528c608592531aef8224be40e1a8712f7a89ed4117c2233fbf13864d8"
     }
   ],
   "retired": []
