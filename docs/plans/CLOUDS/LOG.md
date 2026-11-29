@@ -1518,3 +1518,6 @@ The cost record calls for an isolated ground pass with matching slice values.
   clouds-absent arms exceed 8.33 ms. With two 9 ms absent arms, a 9 ms candidate with negligible cloud cost can advance. A 19 ms
   candidate with a repeatable 10 ms cloud trace fails even when 2 m passes. The same rule applies
   at 2 m. A repeatable cloud-caused rise from 7 to 9 ms still fails. WP25 judges presented cadence.
+
+- 2026-11-30 WP17.7 retained WP17.10’s diagnosis and selected one candidate after the plume failed the horizon and cost screens.
+  The owner judges the whole look first. The clean 67% bracket set the 1.00 ms cloud budget. [Decision and receipts](../../../.orchestrate/evidence/CLOUDS/WP17/local-volume-replan.md).

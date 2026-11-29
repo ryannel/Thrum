@@ -411,7 +411,7 @@ What each source was read for, and how far.
 - **Not read:** the Red Dead Redemption 2 course notes (Bauer 2019; not found to fetch), the 2015 Nubis
   talk, and the Broadsides cloud shaders beyond their names and sizes. Nothing below rests on them.
 
-The later [WP17 form selection](#form-selected-from-shipped-skies) revisits this research after both branched clusters failed.
+The later [WP17 form selection](#form-selected-from-shipped-skies) revisits this research after the branched clusters and connected plume failed.
 
 Five reproductions were run for this design, the second for its revision, the third for the first-principles
 judgement, the fourth after its second review and the fifth for mist, fog and low cloud; a sixth followed that
@@ -900,7 +900,7 @@ optical depth less the deck's own and is never below zero. The model gives the m
 the same four values; a game's query is unchanged. Every reader draws the deck from the deck's own column at
 every distance and takes the greater of its density and the heaped one at each point, as the model does:
 near the camera the heaped density is made from [the weather volume](#the-weather-volume)'s heaped profile,
-and past it the [far column form](#distant-heaped-density) distributes the heaped part in height.
+and past it WP24 uses the column form. The [WP17 candidate](#form-selected-from-shipped-skies) samples the heaped formations in their own coordinates.
 
 **A placed shape is in neither.** The field's column, which a game reads, adds a
 [placed shape's](#placed-volumes) footprint to the weather's, and its base and top may be the shape's. The
@@ -1042,8 +1042,9 @@ in the air frame, so wind costs nothing.
   says there ([stepping across empty air](#the-weather-map)).
 - **The far column form.** WP24 spreads the heaped optical depth from the condensation level to the
   highest puff with the type's vertical profile. Its integral is right, but under an elevated puff it
-  fills clear air down to the base. WP17 carries the puff chords into the [distant heaped density](#distant-heaped-density).
+  fills clear air down to the base. The first WP17 trials carried the puff chords into the [distant heaped density](#distant-heaped-density).
   Both reconstructions supply the same quantities to the band and its consumers.
+  The column bounds and map-state examples below describe those column recipes. For the WP17 candidate, the far heaped field uses local texture samples at the same keys as the near volume, as specified in [Form selected from shipped skies](#form-selected-from-shipped-skies).
 - **The band between them.** The density a reader makes from the volume's profile and the column form's
   density are two forms of one condensate, blended across a band inside the volume's edge with weights that
   sum to one. The blend is of the two densities, as the two keys' is, and never of the profile with
@@ -1165,6 +1166,8 @@ uniform peach interiors. The 2 m away view has straight-ended banks on Metal and
 
 #### Diagnosis before the next candidate (WP17.10)
 
+The [completed diagnostic record](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md) holds these pairs and their original predictions on `7110ef734`. Use it for replay when checking the new candidate.
+
 Reproduce the three defects on that baseline. Use the saved pan subject, held backlit crown and
 away bank at 2 m and 40 m. For each pair freeze the camera, seed/site/generation, weather and
 published keys, air-frame travel, solar direction, exposure, sample positions, extents and history
@@ -1185,102 +1188,136 @@ Before changing production form, save the diagnosis under `.orchestrate/evidence
 with its date, diagnostic checkpoint, replay inputs and paired frames. Give **one row per observed defect** naming its first causal stage, any demonstrated
 interaction, the decisive on/off pair and the counterfactual that rules out its nearest rival.
 For the far bank identify which of the horizontal footprint, vertical profile, erosion and blend
-creates the visible face, changes it or carries it through. For each row select the corresponding change below
-and predict what will change on those same rays. A second reader must be able to replay the pair and
+creates the visible face, changes it or carries it through. For each row record the predicted repair on those same rays. A second reader must be able to replay the pair and
 recover the attribution. If a pair removes the entire cloud, changes two inputs together or leaves
 two explanations standing, refine the control. If still unresolved, return the conflicting views
 for replanning before making a candidate.
 
 #### Form selected from shipped skies
 
-Guerrilla's *Burning Shores* work separates modelling a connected, freeform mass in three dimensions
-from adding fine density at draw time. Its 2024 account explains why low-resolution density plus
-detail can preserve a billow, and why shadowed interiors need their own light transport. Gaijin
-traced visible repetition to reusing one pattern across the weather map and varied its orientation
-and offset by patch. Sucker Punch retained depth for distant cloud motion and a separate light-space
-shadow representation. Those results inform three different decisions here: how to build a heap,
-how to vary it, and what depth information must survive sampling. The *Burning Shores* gameplay
-views and the Rockstar sunset remain the visual references. [Guerrilla, Nubis³ modelling and lighting](https://advances.realtimerendering.com/s2023/Nubis%20Cubed%20%28Advances%202023%29.pdf)
-· [Schneider, 2024 synthesis](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Abstract.pdf)
-· [Gaijin, 2026 cloud repetition comparison](https://warthunder.com/en/news/10317-development-eagles-shadow-new-rendering-part-1-en)
-· [Sucker Punch, 2025 sky and shadows](https://blog.playstation.com/2025/10/23/ghost-of-yotei-tech-deep-dive/).
+**Starting evidence.** Retain WP17.10 at `7110ef734`, including its ordered-air reference. The
+connected plume closed the fork, and shared Sun-path visibility restored a recessed core at fixed
+exposure. The plume still failed the noon pan on Metal and Chrome. Its source actually occupies
+the old face ray at 56.8 km, while the full CPU erosion leaves nearby rays clear that the GPU map
+fills. Bypassing the 640 m level still shows the face. The original 1,600 m footprint diagnosis
+holds on its recorded checkpoint. The later controls leave the cause of individual new faces open.
+Resume at `build/clouds@0974da5f51b2`. The failed form is a comparison. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) · [Matched diagnosis](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md) · [Plume controls and timings](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/README.md).
 
-**Selected source for a fork in the density.** Generate bounded, freeform voxel profiles offline
-from buoyant plumes with unequal, laterally entraining updrafts. Bake the broad connected mass,
-undercuts and recessed shoulders into a scalar 3D profile. The cell seed chooses a plume and its
-horizontal orientation and proportions within the cell bounds. Fresh silhouettes can then have
-an unbroken shoulder, a saddle or a low spreading flank without inheriting a leader surrounded by
-vertical stacks. Wind, rise through the condensation base and strength remain functions of the
-generation. Apply air-frame detail erosion after composing the profiles. Use original, reproducible
-plumes. The procedural fair arm still runs at zero placed share.
+| Published work | What the authors demonstrated | Decision for the valley |
+|---|---|---|
+| Horizon Forbidden West and Burning Shores | Schneider's 2022 talk describes the original Nubis renderer rotating fresh samples through 4×4 blocks and reconstructing 1080p from 480×270 fresh rays. Nubis³ uses freeform voxels, distance bounds for empty-space skipping and accelerated light sampling. From the ground those volumes form the distant sky. | Retain 3D density through the silhouette. Use a conservative bound to skip work and spread fresh view rays across submissions. [Forbidden West, slide 40](https://media.gdcvault.com/GDC%2B2022/Speaker%2BSlides/TheReal-timeVolumetricSuperstormsOfHorizonForbiddenWest_Schneider_Andrew.pdf#page=40) · [Guerrilla, Nubis³](https://www.guerrilla-games.com/read/nubis-cubed) |
+| Microsoft Flight Simulator | Asobo describes layered weather inputs controlling coverage, scatter and density, with additional shape from a 3D texture. The developers distinguish the spatial resolution of weather data from the detail visible within a formation. | Use weather to place and evolve banks across the horizon. Sample their internal form at the ray position. Asobo's account supplies no verified per-pass 120 Hz budget or reconstruction cadence. [Asobo weather Q&A](https://forums.flightsimulator.com/t/live-dev-q-a-march-2nd-2022/503504) |
+| Red Dead Redemption 2 | Bauer's slides 14–18 build cloud shape from placement, a height profile and displaced 3D noise. Slides 49–57 march beyond the near frustum volume, refine steps on cloud entry, reconstruct half-resolution results over four frames, use scene depth at edges and time-slice shadows. The reported PS4 raymarch and reconstruction cost 1.31 and 0.232 ms in the measured scene. | Keep far march and lighting work proportional to occupied volume and projected detail. Carry depth through reconstruction to protect mountain silhouettes. [Rockstar, SIGGRAPH slides 14–18 and 49–57](https://advances.realtimerendering.com/s2019/slides_public_release.pptx?download=1) |
+| Recent real-time work | Sucker Punch stores visible depth moments with cloud opacity to obscure distant peaks and casts shadows from light space. Muth's 2026 WebGPU implementation jitters a half-resolution trace and variance-clips reprojected history before compositing premultiplied light and transmittance. | Carry cloud depth and transport through the low-resolution pass. Use the existing shared Sun-path product for lighting. Keep Thrum's exact surface stops where cloud intersects geometry. [Ghost of Yōtei](https://blog.playstation.com/2025/10/23/ghost-of-yotei-tech-deep-dive/) · [Muth, §3.4.9](https://www.cg.tuwien.ac.at/research/publications/2026/muth-2026-clouds/muth-2026-clouds-thesis.pdf) |
 
-This is a CLOUDS-internal change of source if WP17.10 implicates it. WP23's sphere bounds, chords
-and deepest-puff tests describe the puff source. For the voxel source, CPU and GPU read the same
-profile values and transform. Traverse all crossed voxel intervals, including short grazing
-intervals. At fixed horizontal coordinates a trilinear profile is piecewise linear in height.
-Use those breakpoints, the condensation base, strength, overlaps and the existing density curve
-to bound the uneroded column integral conservatively. Keep the public query, full/coarse density,
-shared keys, empty-column and cell-life guarantees. Compare an overhang, grazing column and
-overlap to independent point integration, and both GPU paths to the same model. Preserve existing
-puff-specific guards on their source and apply behavioural guards to the selected source. When the
-source already contains the required mass, retain it and repair the first downstream loss instead.
+Olajos, Doggett and Goswami's 2026 mesh-based neural renderer also removes the cost of marching.
+Its thickness estimate spans the first and last surfaces along a ray, which the authors show can
+misrepresent separated volumes. The valley needs the clear interval between two banks for both
+view and Sun rays. This is why the candidate keeps density at depth. [Paper, §5.1](https://www.diva-portal.org/smash/get/diva2%3A2091314/FULLTEXT01.pdf).
 
-| Loss demonstrated by WP17.10 | Change for that loss and why it should disappear |
-|---|---|
-| Volume loses a connected shoulder | Sample the source profile at a spacing that resolves the measured cleft and shoulder in that level. Use the same footprint on both sides of a part face and the same published key pair. The source-to-volume opacity pair must recover the shoulder. |
-| Map footprint stamps a rectangular bank | In the affected level refine the horizontal spacing of the contributing columns until the resolved bank crosses several independent footprints. Use world-anchored samples and reconstruct the vertical profile at each tap before filtering. Clear and cloudy columns then describe the bank's lateral outline. Verify the clear neighbour and the weighted integral at the actual spacing. If instead vertical compression loses a gap, place cumulative-depth knots to resolve the measured empty interval, conserving the column's total optical depth. |
-| Handover introduces a face | Register both endpoints to the same air-frame coordinates and match their resolved bank profile through the overlap. Place the transition where both can resolve that profile, blending extinction with complementary weights constant up the column. Repeat the forced endpoints and move the camera through the band. A shared outline should recede continuously. |
-| Light flattens a crown with resolved depth | If shadow depth is lost, recover the measured local Sun-depth gradient across the lobes in the shared Sun path/local beam. If diffuse fill washes it out, attenuate that fill by optical depth into the body using the same incident sky. Thin edges then transmit light and thick cores retain shade. Check the same three rays at fixed exposure, then the ordinary sunset. If only reconstruction loses relief, correct the depth/history rejection or resolve at the stage that first lost it. |
+**One candidate.** Use a sparse set of freeform **3D density volumes for distant heaped clouds**
+and a reduced-resolution, interleaved view march for the valley. The existing near weather volume
+resolves the close crowns. Both representations sample the same seeded formations at the same two
+published weather keys. The source profiles and lighting repair from the plume trial can be reused
+where they reproduce the connected shoulder and shaded core. The change that matters at the
+horizon is how the renderer reaches, samples and lights each formation.
 
-Keep this bounded to the stages implicated by the pairs. Reuse baked profiles across cells, skip
-empty support, and update map and volume data on their existing schedules. Measure the profile bytes,
-fill work, affected map footprints and trace reads. A full-resolution sky volume stretching to the
-horizon would charge for empty air at every distance. Work outside these mechanisms, including a loss first found in display mapping, returns to the planner with its pair. The two earlier trials are closed. After the
-diagnosis, allow **one** production candidate implementing the recorded decisions. Replay the causal
-pairs on the diagnostic checkpoint. On the candidate revisit the same subjects and rays and test the
-recorded predictions with controls its form supports. For a plume replacing the satellite stacks,
-compare source and sampled opacity through the former tips and cleft, then inspect the repaired
-shoulder in the player view. Judge the whole sky independently in gameplay on Metal and Chrome.
-A failed prediction, whole look or clean cost screen leaves WP17 open with the checkpoint, failed
-views and timings for replanning.
+- **Far shape.** For each live formation retain its transform, strength and padded density texture in
+  local coordinates. The seed varies their orientation and proportions. Broad lobes, undercuts and
+  recessed shoulders survive at the selected mip wherever they cover several player pixels. Density fades to zero inside the texture border on every exposed side. Sample
+  neighbouring formations wherever their support overlaps, including across cell boundaries. A sparse
+  index of their conservative bounds at both keys locates ray intervals out to the geometric horizon.
+  Build empty-space bounds once per reusable profile, including the erosion-free support and filter
+  apron. A step inside its bounding box can then skip empty regions without stepping over a thin lobe.
+  A rectangular tile, brick or bounding box can skip empty space. Entering one contributes zero
+  optical depth until the ray encounters actual density. Integrate disjoint occupied intervals in
+  depth order, combining overlaps by the model's density rule. Filter local density to the ray
+  footprint, retain resolved gaps and shoulders at distance, and stop on opacity or scene depth.
+  This removes the operation that spreads one heaped column's mass across a coarse map square.
+  Refining that grid or hiding its faces in haze would still leave the silhouette dependent on it.
+- **One field.** In the existing handover blend the near weather volume and the far local volumes
+  with complementary weights on extinction. Apply the deck, ground and placed contributions once.
+  View, Sun path, overlay and medium coefficients read the same coarse/full density rules. The
+  committed CPU query still uses the original profiles, transforms, erosion and cell life at the
+  requested state. The far sampling guarantee now refers to local texture footprints at the published
+  keys. A clear footprint at both keys gives zero. A wholly unsupported interval stays clear even if
+  its indexing cell contains a cloud elsewhere. Keep the WP24 map-profile controls on that recipe.
+- **View and compose.** At the 67% test extent of 1286×724, resolve the cloud layer at half that
+  extent per axis (643×362). Trace one fresh ray per 2×2 layer block over a four-frame cycle, about
+  58,400 rays per phase before depth and occupancy rejection. The failed arm already traced about
+  129,600 at stride two on a 960×540 layer. The remaining saving must come from skipping empty
+  intervals, filtered texture reads and reuse of lighting. Reproject cloud transport and front depth
+  using unjittered camera motion and wind. Clamp to fresh neighbours and reject history on disocclusion,
+  depth mismatch, cut, resize or invalid weather history. Use current depth-compatible samples on
+  rejection. Classify clear, sky and mixed-depth blocks during resolve. Clear blocks need no cloud
+  blend, sky interiors use filtered premultiplied transport, and mixed blocks use their recorded
+  surface stops. Compose once at scene render extent with the required motion and reactive outputs.
+  The game's normal TAAU carries that frame to display extent.
+- **Other passes.** Use the sparse bounds for the Sun-path integration as well. Reuse valid light-space
+  tiles, refreshing changed or newly exposed tiles in bounded strips within the existing direction,
+  travel and weather-age guarantees. Apply the same scheduling to weather keys and the sky overlay
+  within their own validity bounds. Include all refreshes in the capture-off window. The failed 2 m
+  arm's near, middle and far Sun paths measured 5.16, 7.67 and 7.78 ms individually. Cutting only
+  view-ray count cannot pay for those passes. Keep WorldLight and cloud shadows active.
+
+**First gate belongs to the owner.** Show the unmarked 1× player pan from the near crown across
+the middle heaps to the horizon, at both 2 m and 40 m, and the held cloudy sunset, on Metal and
+Chrome. Present the clips to the owner in chat at normal framing and speed, with the checkpoint
+and settings. Use the gameplay scale and normal reconstruction. The owner answers the
+[whole-look question](#cloudscape-inspection) before crops, ray comparisons, timing qualification or
+fixture work. Record their answer against this digest. An unanswered gate waits for human feedback.
+A no ends the attempt with the failed view. An agent's review cannot supply the owner's yes.
+
+After a yes, inspect the fixed gameplay views toward, across and away from the Sun at both heights.
+Compare the old fork, backlit crown, 56.8 km face and adjacent gap rays at the
+recorded world directions and distances (layer coordinates changed). At both heights compare
+direct-source transport and the production far samples with matched erosion, keys and solar input.
+An occupied face ray may stay occupied. Its clear neighbours must open while nearby cloudy rays
+retain a bank with an irregular shoulder. Check fresh and warmed transport, an oblique pan across
+the spatial index, and a camera translation through the handover for box faces, popping or history
+trails. Probe a near heap, the blend, an elevated far heap and its clear neighbour in the shared
+view and Sun densities against the model at their source states. Preserve the ordered-air reference,
+the repaired shoulder and low-Sun relief. The candidate qualifies only with these controls and
+the cost screen below. A failed screen ends the attempt. Save the checkpoint, clips and available
+receipts locally for replanning. Only a qualified digest advances to WP17.5 and WP25.
 
 #### Gameplay cost (WP17.7)
 
-Candidate 2 measured **152.729 ms at 2 m and 106.765 ms at 40 m** median whole-frame GPU time under
-load. Even the clouds-absent runs took 23.202 and 17.593 ms. Those records motivate a clean
-comparison. WP17's named quiet sitting covers the 1× gameplay look and its capture-off cost on
-the M3 Max. Schedule WP17 alone. Build and warm before measuring, stop captures and other GPU
-work, and record machine load before and during each arm. At both heights bracket the diagnostic
-baseline and the candidate with clouds-absent runs in the same release Apple 1920×1080 window
-at **67% render scale on both axes**, 120 Hz, with warmed TAAU. Hold the away camera, seed, solar
-angle, wind, key schedule, governor settings and resolved render/layer extents fixed. Save sample
-counts and whole-frame GPU timestamps after the same warm-up exclusion (first ten completed
-samples), named passes, work counts and allocations. Match each timed sky arm to its 67% player
-view by settings and form digest. Also inspect the candidate toward and across the Sun there.
+**Allocate 1.00 ms of the 8.33 ms frame to all cloud GPU work.** The clean 2 m clouds-absent
+medians were 7.201 and 7.170 ms, leaving about 1.13 ms against the slower one. The 40 m controls
+were 6.598 and 6.665 ms. This allocation is a Thrum design target for the fair valley on M3 Max.
+The failed form took 77.022 and 76.602 ms. Trace measured 15.428 and 15.760 ms, compose 15.989
+and 16.080 ms. These are separate pass observations. [Clean brackets](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-timings.tsv) · [Named passes at 2 m](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-2m-bracket-3/candidate/summary.json) · [40 m](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-40m-bracket-3/candidate/summary.json).
 
-Compare the warmed whole-frame medians with **8.33 ms** separately at 2 m and 40 m. Record the
-candidate and both flanking clouds-absent medians, with comparable non-cloud work. Repeat a
-contaminated bracket or one whose absent arms disagree about crossing the interval. A candidate
-that fits clears that height. For a candidate over the interval, compare the named pass timings
-with the absent arms and diagnostic renderer. Measure elapsed cloud work on the frame's critical
-path, counting overlapping time only once.
+| GPU work per submitted frame | Allocation |
+|---|---:|
+| Near and far cloud trace together | 0.45 ms |
+| Cloud reconstruction and scene compose together | 0.20 ms |
+| All other cloud work, including weather and occupancy updates, Sun paths, ground and far transmittance, overlay and cloud-induced work in shared passes | 0.35 ms |
 
-- If both absent arms fit, repeat the clean bracket. A repeatable crossing caused by clouds rejects the form.
-- If both absent arms already exceed 8.33 ms, record that baseline loss for the platform and
-  performance work. Report the candidate's change from both absent medians and the median time
-  spent on critical-path cloud work. If that cloud time alone exceeds 8.33 ms, repeat the clean
-  bracket. A repeatable cloud overrun rejects the form even with the baseline loss. Otherwise the
-  height can qualify with the baseline loss recorded.
+After the owner's yes, run the quiet warmed release Apple window at 1920×1080 on the built-in
+120 Hz display, 67% scene render scale on each axis, ordinary TAAU, capture off. At 2 m and
+40 m separately bracket the candidate with clouds off before and after. Hold camera (away from
+the Sun), seed, wind, solar setting, weather progression, output, governor and non-cloud settings
+fixed. Match the timed candidate's active recipe, internal extents, refresh cycle and digest to its
+player view. Compare the same eyes and scene to the archived plume receipts. Record load, exclude
+the first ten completed samples and cover whole weather-key, shadow and view refresh cycles after
+warm-up. Save timestamps by submission, counts of fresh rays, steps, tile updates and resource
+bytes. Record peak refresh frames alongside steady-state results so work cannot disappear between samples.
 
-For example, two 9 ms absent medians and a 9 ms candidate with negligible critical-path cloud
-work can qualify. With the same absent medians, a 19 ms candidate whose critical path includes
-a repeatable 10 ms cloud trace fails. Keep both measurements whenever a bracket is repeated.
-Only a form that clears both heights and passes the appearance and shared-density inspections
-supplies its digest to WP17.5.
-[WP25's wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
-judges lost refreshes and stalls from presented times.
+Evaluate each group on each submission before aggregating. Use elapsed GPU intervals, counting
+overlap once in each group and once in the combined cloud interval. Account for positive incremental
+work in shared passes against the flanking runs. Where overlap cannot be established, charge the
+executed times serially. Use the mean across complete cycles for each allocation and the combined
+1.00 ms limit, including idle phases as zero and charging every refresh. Compare the warmed
+whole-frame GPU median to 8.33 ms at each height. Repeat a contaminated bracket or a marginal
+crossing once under clean conditions. A confirmed allocation or whole-frame miss at either height
+stops the candidate. If the clouds-absent game cannot supply a clean fitting baseline, record the
+baseline loss and leave qualification open. WP25 still owns the [presented-cadence verdict](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 
 ### Distant heaped density
+
+The following eight-interval column is the archived plume comparison. The [WP17 candidate](#form-selected-from-shipped-skies) replaces its far heaped contribution with local 3D volumes.
 
 **Carry a small vertical profile of heaped optical depth in each contributing map texel.** Divide
 the height between the condensation level and that texel's heaped top into eight intervals. During
@@ -2780,7 +2817,7 @@ WP17.7 records the digest from the submitted gameplay arm beside its visual verd
 Each of WP17.5's five sky arms emits its active digest with the timing samples. Save those receipts
 and investigate their tripped wires. The check compares each saved and fresh sky digest with the
 qualified digest recorded from WP17.7. Review that value against the original gameplay verdict.
-Both records also identify the active `far_form` (`baseline` or `vertical-profile`). Pair the absent
+Both records identify the qualified far representation as `far_form: local-volumes`. Include its local density, occupancy, lighting and temporal sampling inputs in the form digest. Pair the absent
 arm and five sky arms by selection, refresh stride and local light sample count. Compare resource
 names and byte counts in each pair. GPU times may vary between runs. Keep WP3.9 beside the new
 record as the pre-volume negative control.

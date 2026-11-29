@@ -23,9 +23,9 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: finished excludes the Broadsides game's ten genera, squall and warm front, rain, a cloud a simulation writes, a cloud held against the wind, and lamps glowing in fog.
 - Assumption: time-lapse runs from 1× to 60×, and "continuous to the horizon" means about 200 km.
 - Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; the [WP17 form comparison](DESIGN.md#wp17-cloud-form) screens gameplay cost. WP20 and WP25 decide presented cadence by [their rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
-- Assumption: what the game loses with clouds absent stops nothing here; it is listed for `PLATFORM-RUNTIME-MAC` and the performance phase.
+- Assumption: WP20 and WP25 report clouds-absent lost refreshes for `PLATFORM-RUNTIME-MAC` and the performance phase. WP17.7 needs a fitting clouds-absent GPU bracket to qualify its candidate.
 - Assumption: only the fair preset's sky is held to the refresh. The broken and overcast skies' cost and the finished sky's presented cadence are recorded and investigated (WP12.5, WP12.6), and the rest is the performance phase's.
-- Assumption: a fork traced to the shared density warrants one trial of freeform voxel plumes. [WP17 form selection](DESIGN.md#form-selected-from-shipped-skies).
+- Assumption: the clean 2 m clouds-absent bracket leaves room to allocate 1.00 ms of the 8.33 ms frame to the fair sky. [WP17.7 pass budgets](DESIGN.md#gameplay-cost-wp177).
 - Assumption: the cloudy sunset is the cloud-enabled valley's ordinary sunset framing with fair or overcast weather. The matching cloud-off view is its control.
 - Assumption: the game queries committed weather. Clear samples throughout the contributing filter footprints at their retained states guarantee a clear drawn column. [Near and far sampling guarantees](DESIGN.md#the-weather-volume).
 - Assumption: the weather volume uses a fixed fill cadence at every governor setting. [Weather volume](DESIGN.md#the-weather-volume).
@@ -115,15 +115,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 
-Do WP17.10 first on unmerged `build/clouds` at `7110ef734`. Start every inspection with the
-[whole-look question](DESIGN.md#cloudscape-inspection). Use the [failed views](../../../.orchestrate/evidence/CLOUDS/WP17/revised/README.md)
-and the [matched controls](DESIGN.md#wp17-cloud-form) to record the cause of each defect and the
-predicted repair before building one candidate. Keep trial changes local until it qualifies.
-Apply [WP17.7's 67% cost comparison](DESIGN.md#gameplay-cost-wp177) at both heights in the named quiet sitting.
-A repeatable cloud-caused crossing rejects the form. Where clouds-absent frames already miss,
-record the baseline loss and reject the form if critical-path cloud work alone repeatedly exceeds 8.33 ms.
-Use the [life and motion proof](DESIGN.md#how-the-module-is-proved) for the two accelerated rates.
-Refresh WP17.5's first-frame fixture for the renderer that qualifies in WP17.7.
+Resume `build/clouds` at `0974da5f51b2` with [WP17.10’s diagnosis](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md).
+Build [one candidate](DESIGN.md#form-selected-from-shipped-skies) at the 67% floor within the
+[1.00 ms cloud budget](DESIGN.md#gameplay-cost-wp177). Show the owner the unmarked Metal and Chrome
+gameplay pans and sunset first. Record their verdict against the candidate digest. After a yes,
+verify the density and motion controls and measure capture-off cost at 2 m and 40 m. Owner rejection,
+a failed control or a confirmed budget miss ends the trial. Keep the failed checkpoint and receipts
+for replanning. Only a qualified digest advances to WP17.5 and WP25.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 
