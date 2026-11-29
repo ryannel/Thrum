@@ -1014,6 +1014,32 @@
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
         "at": "2026-11-28T17:04:25Z"
+      },
+      "ready_for_review": {
+        "commit": "08516161fdcb94ba00b732c37ed1f32e8e588a06",
+        "checked": "848b64b1fe2ec5c65a992ea5ccedf1347936792b",
+        "at": "2026-11-29T21:52:48Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 703897,
+          "cached": 129538048,
+          "output": 176289,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 703897,
+          "cached": 129538048,
+          "output": 176289,
+          "turns": 3
+        }
       }
     },
     "WP3": {
