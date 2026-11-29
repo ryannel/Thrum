@@ -391,14 +391,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The native valley references reproduce the merged Sun cascades (ATMOSPHERE WP15): Not Started · [plan](ATMOSPHERE/PLAN.md)
+- The native valley references reproduce the merged Sun cascades (ATMOSPHERE WP15): In Progress · [plan](ATMOSPHERE/PLAN.md)
 - The restored WP16 underwater light is verified on Metal and in Chrome (WATERS WP26): In Progress · [plan](WATERS/PLAN.md)
 - The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings (CLOUDS WP17): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A planner needs to specify how the middle-gauge packets can overlap in depth and disappear into the moving boil while preserving the recorded flow paths and frame contract. The lead finds the missing fact, or asks you for it
 - Successive Rust landings reuse compiled artifacts within the Mac’s disk budget (GATE-TIME WP19): Ready for Review · [plan](GATE-TIME/PLAN.md)
 - A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does (GAME-SDK WP2): Ready for Review · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
-- A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate (SIM-3D WP3): Not Started · [plan](SIM-3D/PLAN.md)
-- A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets (AUDIO WP4): In Progress · [plan](AUDIO/PLAN.md)
+- A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate (SIM-3D WP3): In Progress · [plan](SIM-3D/PLAN.md)
+- A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets (AUDIO WP4): Ready for Review · [plan](AUDIO/PLAN.md)
 - The cost of both routes is accounted for on all three V1 rows at the 67% workload (V1-FRAME-COST WP1): Not Started · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
@@ -527,7 +527,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 25 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP15 of 13 · Not Started |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP15 of 13 · In Progress |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Done 25 Nov |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 27 Nov |
@@ -557,6 +557,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP2 of 19 · Ready for Review |
-| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | WP3 of 5 · Not Started |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP4 of 4 · In Progress |
+| 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | WP3 of 5 · In Progress |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP4 of 4 · Ready for Review |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP1 of 4 · Not Started |
