@@ -14,10 +14,10 @@
   },
   "game_sdk_crowd": {
     "scope": "GAME-SDK WP2 portable crowd, player roster, action maps and control",
-    "implementation": "The SDK admits packed action frames and roster changes at tick boundaries. Character spawns, possession and departures land between rules. Checked games declare their rules module at the entry point. A separate rules library resolves to an unambiguous Cargo target at compile time.",
-    "correctness": "Mac CPU guards exercise action edges under frame loss, seat reuse, bot replacement, control access, atomic refusals, character arrivals, detached rules checks, and straight-path contacts and replay. The four-player crowd compares its 64- and 10,000-body timelines against the straight retained digests and replays eight ticks on each target.",
+    "implementation": "The SDK admits packed action frames and roster changes at tick boundaries. Character spawns, possession and departures land between rules. The Game returned by the entry point carries the rules declaration, and the source checker verifies that value before checking its module. A separate rules library resolves to an unambiguous Cargo target at compile time.",
+    "correctness": "Mac CPU guards exercise action edges under frame loss, composed player tables, repeated seat departures, phase control access, spatial rollback, same-tick character arrivals, detached rules checks, and straight-path contacts and replay. The four-player crowd compares its 64- and 10,000-body timelines against the straight retained digests and replays eight ticks on each target.",
     "visuals": "Function-only conformance uses the headless SDK arena.",
-    "device": "Mac, Chrome and the iPhone simulator match the 10,000-body digest fold. Mac paired release takes under load measure 3.90–4.22 times the reference median tick duration and flag warmed SDK allocations, with rewinds, replay and per-layer builds recorded.",
+    "device": "Mac, Chrome and the iPhone simulator match the 10,000-body digest fold. Mac paired release takes under load measured 6.71–8.99 times the reference median tick duration and allocations in 26 of 72 SDK ticks, with rewind, replay and per-layer builds recorded. A separate alternating comparison of the reviewed and fixed executables showed substantial timing variation under concurrent load.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP2/index.md"
   },
   "game_ui": {

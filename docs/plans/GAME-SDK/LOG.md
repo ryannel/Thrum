@@ -920,3 +920,10 @@
 - In the Example E comparison, the recorded crowd uses explicit `num(..)` factors and `.iter()` on
   spatial results. The headless arena drives a fixed population and scripted respawns with the same
   control, steering, motion sweep and pickup ordering. [Source inspection](../../../.orchestrate/evidence/GAME-SDK/WP2/revision-WP2.9-example-review.md).
+
+### WP2 review fixes
+
+- Mac guards passed composed player tables through seat reuse, retained both values for two departures from one seat, and observed a respawn between phase expiry rules. Activating a phase with a conflicting control refuses the change and preserves the committed world.
+- Spatial queries preserve the committed pose across a refused rebuild and retry. Touching excludes its subject and the explicitly excluded neighbour. Both tick-start query routes consider only the selected layer's rows, and inverse direction runs in the portable number profile.
+- The rules checker reads the declaration from the `Game` returned by the compiled entry point. The Mac external suite passed with library and single-file binary targets and refused declarations attached only to a test or a discarded game.
+- All three targets again matched the retained 10,000-body fold `be13a737a8817b55`. The paired Mac cost check recorded both tripwires under load. The alternating comparison with the reviewed executable showed substantial timing variation. [Item evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md).
