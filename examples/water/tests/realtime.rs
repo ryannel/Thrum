@@ -236,7 +236,15 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else {
         super::proof_game(true)
     };
-    let (extent, interval, opportunities, max_submissions) = if footfall {
+    let temporal = std::env::var_os("THRUM_WATER_TAAU").is_some();
+    let temporal_pan = temporal && route == "optics-pan" && floating.is_some();
+    let (extent, interval, opportunities, max_submissions) = if temporal_pan {
+        // Offer a submission on each display opportunity. The portable recipe
+        // invalidates water history across gaps of more than one world tick.
+        ([2560, 1440], 4.0, 120.0, DIVE_SUBMISSIONS)
+    } else if temporal && dive && route == "under-light" {
+        ([2560, 1440], 5.0, 120.0, DIVE_SUBMISSIONS)
+    } else if footfall {
         // The moving take samples the same game at the browser proof's
         // extent to keep the capture observer from hiding intermediate fronts.
         let extent = if walking { [960, 540] } else { [1280, 720] };
@@ -300,7 +308,6 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else {
         ([2560, 1440], 1.0, 120.0, MAX_SUBMISSIONS)
     };
-    let temporal = std::env::var_os("THRUM_WATER_TAAU").is_some();
     let game = if temporal {
         game.with_temporal_sampling(true)
     } else {
@@ -688,7 +695,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
         if route == "optics-pan" {
             if floating.is_some() {
-                let yaw = 112.0f64.mul_add((elapsed / interval).clamp(0.0, 1.0), -56.0);
+                let span = if temporal_pan { 48.0_f64 } else { 112.0 };
+                let yaw = span.mul_add((elapsed / interval).clamp(0.0, 1.0), -span * 0.5);
                 runtime.parameters(&format!(r#"{{"camera.optics_height":{optics_height},"camera.optics_pan":{yaw},"sun.elevation":6}}"#))
                     .expect("fleet pan");
             } else if island.is_some() {
