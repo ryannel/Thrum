@@ -1356,7 +1356,7 @@
         {
           "verdict": "fail",
           "commit": "f4d5c78b7817fb59c2f5a6f2febe550db056439b",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review-1.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "fail",
@@ -1413,6 +1413,48 @@
             "turns": 1
           },
           "at": "2026-11-29T15:43:05Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "f4f29c9a5ed04b8ebf570d9802746061b57a0e67",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "pass",
+            "WP14.7": "pass",
+            "WP14.8": "fail",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Adjacent smooth-ground pixels darken beyond the occlusion radius",
+              "item": "WP14.8",
+              "different": "The former finding concerned the exposed upper flank of the sphere. Its witness pixels now match. This finding concerns connected terrain pixels behind cubes, outside the requested radius.",
+              "repeat": false
+            }
+          ],
+          "summary": "Nine of ten items pass. The shaded props now read as standing on the ground on Metal and Chrome, and the five findings from the previous review are resolved. WP14.8 still fails because the refreshed references darken adjacent pixels on smooth ground several metres from the nearest object, beyond the showcase's 1 m occlusion radius.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 311940,
+            "cached": 26605312,
+            "output": 68037,
+            "turns": 1
+          },
+          "at": "2026-11-29T19:32:04Z"
         }
       ],
       "authorised": {
