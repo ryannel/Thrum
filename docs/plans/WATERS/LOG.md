@@ -2213,3 +2213,19 @@
   sleep. The check now prevents idle sleep during Chrome's fixture run and
   records the pending route, frame and page diagnostics on failure.
   [Timeout and hardware reruns](../../../.orchestrate/evidence/WATERS/WP26/restored/chrome-visuals.md)
+
+### WP20 pitching crest finish
+
+- 2026-11-29 Recorded the starting crest cues from same-state Metal and Chrome
+  submissions. The bend patch traced a folded strip through the foam cover.
+  Foam cover produced the close lip tabs, strands and bands and the square
+  caps at the handoff.
+- Carried foam around the resolved fold and tapered the distant cover along the
+  modeled front. The original fixed bend and gale witnesses cleared. The
+  five held Metal depth readbacks are byte-identical to the starting build,
+  and the surf-frame contract test passed.
+- The longer gale handoff still shows a square foam cap around 13.16 seconds
+  on Metal and Chrome. The third look reached WP20's stop. WP20.2 and
+  WP20.3 remain open, and the candidate checkpoint is local.
+  [Matched failure](../../../.orchestrate/evidence/WATERS/WP20/look-three/gale-square-cap-metal-chrome.png) ·
+  [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
