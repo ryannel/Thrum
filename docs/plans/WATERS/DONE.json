@@ -2126,8 +2126,8 @@
           "ask": "Does each repair made in this work package change a stage that a diagnosis in WP20.1's or WP20.4's record names as a cause of its cue? Is the throw still in the section and in the drawn sheet wherever the mesh resolves the fold? For each repair that changes which surface wins depth on Metal, at a cue whose diagnosis in WP20.1's record names depth as a cause, does `surf_frame_gpu` hold a case that fails without it?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP20/review-repair-1/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         },
@@ -2136,8 +2136,8 @@
           "statement": "In Chrome the same crests are drawn whole. With submitted engine time advancing through each capture, WP20.2's views show none of the five cues, matched to portable Metal. A repair that changes which surface wins depth in Chrome, at a cue whose diagnosis in WP20.4's record names depth as a cause, is shown in Chrome's own depth: the record holds that diagnosis's depth reading taken again on the repaired build, from a Chrome submission at the same view, engine time and pixels, and the submitted depth there is the model's nearest surface, where the diagnosis read another branch. With no such repair the record owes no reading.",
           "inspect": "Use Chrome T2 `fixed` stills and `realtime` motion at WP20.2's views, matched to portable Metal, and the depth readings of the repaired build beside WP20.4's diagnoses. 1. The receipts show advancing submitted engine time throughout each motion capture. 2. Points 1 to 6 of WP20.2 hold in Chrome. 3. For each repair that changes which surface wins depth in Chrome, at a cue whose diagnosis in WP20.4's record names depth as a cause, the repaired build's reading is from a Chrome submission at that diagnosis's view, engine time and pixels, and shows the submitted depth at the model's nearest surface where the diagnosis showed another branch. Record any visible differences at the matched views.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP20/review-repair-1/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         },

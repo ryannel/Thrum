@@ -48,10 +48,10 @@ fn surf_shore_face(point: vec2<f32>) -> f32 {
     let d = surf_cache[base + size.x + 1u];
     let wave = mix(mix(a.current.xyz, b.current.xyz, f.x), mix(c.current.xyz, d.current.xyz, f.x), f.y);
     if wave.z < 1.0e-5 { return 0.0; }
-    // Filter the crest phase before applying the face profile so the narrow
-    // bright line can travel continuously between the bed lattice nodes.
+    // Filter the crest phase before applying the foam profile so the
+    // front travels continuously between the bed lattice nodes.
     let phase = atan2(wave.y, wave.x) - BREAKING_FOAM_CENTRE;
-    if abs(phase) >= BREAKING_FOAM_HALF_WIDTH { return 0.0; }
+    if phase >= BREAKING_FOAM_FACE_REACH || phase <= -BREAKING_FOAM_WAKE_REACH { return 0.0; }
     // Read one along-crest envelope for the whole cross-section. Starting
     // each probe at its fragment lets the direction across the face
     // change where the along-crest envelope ends.
@@ -69,5 +69,6 @@ fn surf_shore_face(point: vec2<f32>) -> f32 {
     let neighbourhood = min(surf_shore_strength(crest - far, size, offset),
         surf_shore_strength(crest + far, size, offset));
     let continuity = clamp(0.14 * wave.z + 0.34 * nearby + 0.52 * neighbourhood, 0.0, 1.0);
-    return breaking_front_cover(phase, wave.z, continuity);
+    let breakup = mix(0.24, 1.0, smoothstep(0.24, 0.76, foam_noise(point * 0.52)));
+    return breaking_front_cover(phase, wave.z, continuity, breakup);
 }

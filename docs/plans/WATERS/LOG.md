@@ -2240,3 +2240,13 @@
   diagnostic submission on both targets.
   [Repaired captures](../../../.orchestrate/evidence/WATERS/WP20/look-seven/README.md) ·
   [Paired cost](../../../.orchestrate/evidence/WATERS/WP20/look-seven/cost.md).
+
+- 2026-11-29 The first review found hairline breaking fronts at the handoff
+  in both winds and on both targets. The new foam profile spreads over the
+  falling face and trails the lip in broken whitewater. Both layers narrow
+  and fade as the front loses continuation.
+- In all five views on portable Metal and hardware Chrome, the original cues
+  stayed clear. The handoff shows a visible breaking face with a connected
+  bore and tapered ends in both winds. The Metal frame contract passed and
+  the six held depths match the prior run byte for byte.
+  [Matched target proof](../../../.orchestrate/evidence/WATERS/WP20/review-repair-1/README.md).

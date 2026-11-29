@@ -1226,9 +1226,10 @@ fn shader_source(
                 + include_str!("foam/film.wgsl")
                 + if flow { include_str!("foam/river_appearance.wgsl") } else { "" }
         } else {
-            "const FOAM_ENABLED: bool = false;
+            // The surf helpers are parsed even when the fragment skips foam.
+            concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
              fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _r: SurfaceRow, _v: f32, _d: f32,
-                 _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }"
+                 _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },
     )
