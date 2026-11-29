@@ -3315,7 +3315,7 @@
       }
     },
     "WP20": {
-      "definitions": "0b26411bc89ed446f4bcaf8e040087a05e8b67fdbe30d1b2b33280932a90fb6c",
+      "definitions": "bbedaffe158349c20edf17a2efb1289eb10ac4e7ef733f65fd72a17d4adf1cf5",
       "reviews": [
         {
           "verdict": "fail",
@@ -3407,34 +3407,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-25T13:03:00Z"
-      },
-      "ready_for_review": {
-        "commit": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
-        "checked": "0291a5d5deb411dd2d8121ec56cf5ae86ebfd331",
-        "at": "2026-11-29T14:28:49Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 280160,
-          "cached": 36057088,
-          "output": 45536,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 1185817,
-          "cached": 188577664,
-          "output": 273002,
-          "turns": 3
-        }
+        "task": "Unblock WATERS WP20 and revise the surf and shoreline look against the whole look, not only WP20's items. The builder's ",
+        "at": "2026-11-29T15:26:57Z"
       }
     },
     "WP21": {
@@ -4193,11 +4167,15 @@
     {
       "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; the branch build/waters at 4a94a3cdd370 holds the restored WP16 renderer plus the capability test, fixed capture route, cost baseline and comparison tooling.\n\nThe lead's decision, within the approved scope: the one authorised volume attempt failed the motion and keel-shadow cues, which makes four failed looks on underwater light. Stop iterating on it now. Close WP26 on the restored WP16 renderer and what passed (WP26.1, .6, .8, .9, the tooling and tests that hold on WP16), with the remaining items restated so a reviewer can judge them on that renderer. Move the separated low-Sun shafts and the darker water beside the keel into WP27 with the receiver caustic net, as one bounded spike whose first step is a diagnosis, not a look; a negative or inconclusive spike may close on its stopping evidence. Fix the probes that assume the divisor-2 shaft rectangle only if they stay in WP26. Change nothing outside WATERS's plan and design.",
       "at": "2026-11-28T23:44:27Z"
+    },
+    {
+      "task": "Unblock WATERS WP20 and revise the surf and shoreline look against the whole look, not only WP20's items. The builder's handoff, .orchestrate/evidence/WATERS/WP20-handoff.md, says three bounded repairs of the gale handoff front each moved a blunt edge to a new time (13.16 s, then 3.263 s) and the plan stops after three failed looks; its work is unmerged on build/waters at 57a7594c9.\n\nThe lead judged the whole frame of the latest review (.orchestrate/evidence/WATERS/WP20-review/30c260f/gale-shoulder.jpg in the Waters worktree) and it fails the whole-look question: would this pass as surf on a beach in a shipped high-end game? No:\n- breaking waves read as isolated white sticks and commas on flat water, not as continuous lines of surf rolling along the shore; nothing gives a breaking wave its height or silhouette;\n- the shallow-water foam is a uniform, regular scatter of white blotches that reads as a repeating texture, not as foam left by broken waves;\n- the breaking front is a soft white bar with a hook, not a curling wave.\nEach item can pass while the coast as a whole fails, which is why another bounded repair of the shoulder will not fix it.\n\nDecide the representation of breaking surf and shoreline foam from how shipped high-end games of the last few years do it, not from the code that exists, and say in the design why it removes each defect above. Write the whole-look inspection list first in every visual item of the work packages you write, keep the 67% render-scale cost bar for 120 Hz with an unloaded measurement, and keep what already passes (the close crest without tabs, strands or bands). If you keep WP20 as it is, end with `KEEP WATERS WP20: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-29T15:26:57Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T23:44:27Z"
+    "at": "2026-11-29T15:26:57Z"
   },
   "design_history": [
     {

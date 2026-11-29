@@ -2103,7 +2103,7 @@
     {
       "id": "WP20",
       "name": "Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "Horizon Forbidden West\u2019s exposed beaches for the shape, height and travelling peel of a breaker seen from shore and above. The Last of Us Part II\u2019s beach for the connection between a collapse, the foam running up the sand and the remnants left by retreat. The ordinary full frame in player-speed motion decides each look on each target.",
       "items": [
@@ -2114,8 +2114,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP20.2",
@@ -2127,8 +2127,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP20.3",
@@ -2137,18 +2137,18 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP20.4",
           "statement": "The hardware Chrome depth diagnosis from the builder\u2019s handoff remains the starting record. If the new strip exposes a wrong depth winner in Chrome, the repaired submission puts the nearest branch at those pixels. Record: the archived Chrome receipts and, for a corrected depth fault, its matched before/after readback.",
           "ask": "Do the starting depth readings come from the archived Chrome submissions? For any corrected depth-winner fault, do before and after use the same pose, engine time and pixels on hardware Chrome, with the corrected submitted depth matching the nearest branch of the new sheet?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP20/README.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP20.5",
@@ -2161,37 +2161,8 @@
           "review": ""
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Blunt shoulder on the gale handoff front on Metal",
-          "item": "WP20.2",
-          "different": "The distant face has regained its width and trailing whitewater. The wide face ends abruptly beside a thin continuation at the 13.16255 s gale handoff.",
-          "repeat": false
-        },
-        {
-          "name": "Blunt shoulder on the gale handoff front in Chrome",
-          "item": "WP20.3",
-          "different": "The hairline through the body of the front is gone. A broad white patch now ends in a shoulder beside a thin continuation on successive Chrome submissions.",
-          "repeat": false
-        },
-        {
-          "name": "Metal crest diagnoses use separate GPU submissions",
-          "item": "WP20.1",
-          "repeat": false
-        }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The WATERS plan needs to authorize another bounded repair for the gale handoff.",
-        "work": {
-          "commit": "57a7594c99d0ffcb84c33fd7fa8bf578f534874a",
-          "branch": "build/waters",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/WATERS/WP20-handoff.md"
-      }
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",
