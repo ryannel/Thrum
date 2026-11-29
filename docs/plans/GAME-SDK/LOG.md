@@ -965,3 +965,5 @@
   16-byte transform, sparse path lifetimes, sheet-independent collision reuse and replay.
   The [level guide](../../sdk/levels.md) shows the tile-map load's `.piece()` accessor and the Rust 2024
   owned return syntax for a glyph spawn that borrows rule parameters.
+  The merge gate timed out when one existing prefab startup test compiled and linked four games in
+  sequence. Each case now runs independently with the same fixture and diagnostic assertions.
