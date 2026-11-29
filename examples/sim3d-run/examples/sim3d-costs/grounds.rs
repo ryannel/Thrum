@@ -176,8 +176,10 @@ pub(super) fn measure(rows: &mut Vec<Value>, load: &impl Fn(&str) -> Vec<u8>) {
                 .mesh(0, &source, MeshPlacement::IDENTITY)
                 .expect("build cost mesh")
         });
-        rows.push(json!({"kind": "mesh_piece", "ground": mesh.name, "triangles": mesh.triangles,
-                         "vertices": vertices, "ms": ms}));
+        rows.push(
+            json!({"kind": "mesh_piece", "ground": mesh.name, "triangles": mesh.triangles,
+                         "vertices": vertices, "ms": ms}),
+        );
         measure_moves(rows, mesh.name, &piece, low, high);
     }
     let low = v(-32, 0, -32);
