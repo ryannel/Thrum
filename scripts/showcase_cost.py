@@ -16,6 +16,18 @@ from showcase_cost_capture import OUTPUT, PANEL, ROOT, ROUTES, ROWS
 from showcase_frames import read_flushed_rows
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/baseline.json'
+FIRST_FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/first.json'
+# WP2's trial draws the 16 m cascade once. Its three shifted outlines leave
+# the graph and the 4 m and 8 m cascades keep their four drawings.
+REMOVED_OUTLINES = frozenset(f'synthetic Sun cascade 2 outline {sample}' for sample in (1, 2, 3))
+KEPT_OUTLINES = frozenset(f'synthetic Sun cascade {cascade} outline {sample}'
+                          for cascade in (0, 1) for sample in (1, 2, 3))
+BUILDS = ('parent', 'candidate')
+PAIR_ARMS = [(round_number, build, arm) for round_number in (1, 2)
+             for build in BUILDS for arm in ('control', 'detailed')]
+# Measures compared per row. Each is a (source, key, statistic) path into a take summary.
+COMPARED = ('removed outline work', 'Sun shadow products', 'forward opaque (shared)', 'GPU span',
+            'present interval', 'scene encode and submit')
 UNMEASURED_VALLEY = {'camera culling stats', 'contribution upload',
                      'timestamp query resolve/readback'}
 # The shipped valley and exit use the graph's atmosphere charts without a
@@ -585,6 +597,21 @@ def negative_controls(data):
 
 
 def check(stage, target):
+    if stage == 'first':
+        data = read(FIRST_FIXTURE)
+        verify_first(data)
+        controls = first_negative_controls(data)
+        recipes = ('mac-apple', 'mac-portable') if target == 'mac-metal' else ('chrome',)
+        for recipe in recipes:
+            for scene in ROUTES:
+                for name, entry in data['rows'][f'{recipe}/{scene}']['comparison'].items():
+                    if 'p50_delta_by_round' in entry:
+                        print(f'{recipe}/{scene} {name} ({entry["arm"]}): candidate-parent p50 '
+                              f'{entry["p50_delta_by_round"]} p95 {entry["p95_delta_by_round"]} ms, '
+                              f'parent repeat spread p50 {entry["p50_parent_repeat_spread"]} ms')
+        print(f'PASS: {target} {len(recipes) * 2} rows, parent and candidate complete routes in alternating '
+              f'order, the three 16 m outlines removed in every candidate batch, and {controls} rejection controls')
+        return
     if stage != 'baseline':
         raise ValueError(f'No verified {stage} cost comparison is available')
     data = read(FIXTURE)
@@ -593,6 +620,188 @@ def check(stage, target):
     rows = 4 if target == 'mac-metal' else 2
     print(f'PASS: {target} {rows} capture-off baseline rows, paired repeat controls, '
           'source execution states and seven rejection controls')
+
+
+def route_summary(receipt, samples):
+    """Whole-route measures of one take, from every retained submission."""
+    coverage = receipt['coverage']
+    summary = {'present interval': receipt['present_intervals']['ms'],
+               'callback interval': receipt['callbacks']['ms'],
+               'cpu_ms': receipt['cpu_ms']}
+    if samples:
+        removed = [sum(sample['source_passes_ns'].get(name) or 0 for name in REMOVED_OUTLINES) / 1e6
+                   for sample in samples if sample['source_passes_ns'] is not None]
+        summary.update({
+            'removed outline work': distribution(removed),
+            'GPU span': coverage['gpu_span_ms'],
+            'feature_ms': coverage['feature_ms'],
+            'executions': {name: {key: entry[key] for key in ('executed', 'timed', 'unmeasured', 'skipped', 'absent')}
+                           for name, entry in coverage['pass'].items()},
+            'batches': coverage['batches_in_samples'],
+            'missing_batches': coverage['missing_batches_in_samples'],
+            'unmeasured_group': coverage['unmeasured_group'],
+        })
+    return summary
+
+
+def measure(summary, name):
+    if name == 'removed outline work' or name == 'GPU span' or name == 'present interval':
+        return summary.get(name)
+    if name == 'scene encode and submit':
+        return summary['cpu_ms'].get(name) or summary['cpu_ms'].get('surface encode and submit')
+    return summary.get('feature_ms', {}).get(name)
+
+
+def comparison(row):
+    """Parent and candidate per round, with the repeat spread of each build."""
+    result = {}
+    for name in COMPARED:
+        arm = 'control' if name == 'present interval' else 'detailed'
+        entry = {}
+        for build in BUILDS:
+            values = [measure(row[f'{number}-{build}-{arm}']['summary'], name) for number in (1, 2)]
+            entry[build] = [{'p50': value['p50'], 'p95': value['p95']} if value and value['n'] else None
+                            for value in values]
+        if all(value is not None for build in BUILDS for value in entry[build]):
+            for statistic in ('p50', 'p95'):
+                parent = [value[statistic] for value in entry['parent']]
+                candidate = [value[statistic] for value in entry['candidate']]
+                entry[f'{statistic}_delta_by_round'] = [round(c - q, 6) for c, q in zip(candidate, parent)]
+                entry[f'{statistic}_parent_repeat_spread'] = round(max(parent) - min(parent), 6)
+        entry['arm'] = arm
+        result[name] = entry
+    return result
+
+
+def first_account(session, fixture):
+    identity = read(session / 'session.json')
+    compiled = {'session': session.name, 'identity': identity, 'rows': {}}
+    compact = {'stage': 'first', 'session': session.name, 'builds': identity['builds'],
+               'removed_passes': sorted(REMOVED_OUTLINES), 'kept_outlines': sorted(KEPT_OUTLINES),
+               'unaffected_rows': {},
+               'affected_scope': 'SUN_OUTLINE_RADIUS in thrum-render shader_constants.rs sets the outline count '
+                                 'for every recipe and both routes, so all six rows are affected.',
+               'rows': {}}
+    for recipe, scene in ROWS:
+        row = f'{recipe}/{scene}'
+        takes, reduced = {}, {}
+        for number, build, arm in PAIR_ARMS:
+            key = f'{number}-{build}-{arm}'
+            record, samples = take(session / f'{number}-{recipe}-{scene}-{build}-{arm}', recipe, scene, arm)
+            record['summary'] = route_summary(record, samples)
+            takes[key] = record
+            reduced[key] = token(record, samples) | {'summary': record['summary']}
+        compact['rows'][row] = reduced
+        compiled['rows'][row] = takes
+        compact['rows'][row]['comparison'] = comparison(reduced)
+        compiled['rows'][row]['comparison'] = compact['rows'][row]['comparison']
+    verify_first(compact)
+    showcase.write_json(session / 'account.json', compiled)
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    showcase.write_json(fixture, compact)
+
+
+def verify_first(data):
+    require(data['stage'] == 'first' and bool(data['session']) and
+            set(data['rows']) == {f'{recipe}/{scene}' for recipe, scene in ROWS} and not data['unaffected_rows'],
+            'Missing or extra trial row')
+    require(set(data['removed_passes']) == REMOVED_OUTLINES and set(data['kept_outlines']) == KEPT_OUTLINES,
+            'The trial names other passes')
+    builds = data['builds']
+    require(set(builds) == set(BUILDS), 'Missing parent or candidate build')
+    for label in BUILDS:
+        found = builds[label]
+        require(found['dirty'] is False and found['built_by_this_run'] is True and
+                re.fullmatch(r'[0-9a-f]{40}', found['commit']) and
+                all(re.fullmatch(r'[0-9a-f]{64}', found[key]) for key in ('wasm_sha256', 'v1_game_sha256')),
+                f'Invalid {label} build identity')
+    require(builds['parent']['commit'] != builds['candidate']['commit'] and
+            builds['parent']['v1_game_sha256'] != builds['candidate']['v1_game_sha256'] and
+            builds['parent']['wasm_sha256'] != builds['candidate']['wasm_sha256'],
+            'Parent and candidate are the same build')
+    configs = showcase.exit_rows()
+    for recipe, scene in ROWS:
+        row = data['rows'][f'{recipe}/{scene}']
+        require(set(row) == {f'{n}-{b}-{a}' for n, b, a in PAIR_ARMS} | {'comparison'},
+                f'{recipe}/{scene}: missing or extra trial arm')
+        digests = set()
+        for number, build, arm in PAIR_ARMS:
+            run = row[f'{number}-{build}-{arm}']
+            entry = f'{recipe}/{scene}/{number}-{build}-{arm}'
+            check_arm(run, recipe, scene, arm, builds[build], configs[recipe]['expect'])
+            digests.add(run['meta']['registry_digest'])
+            summary = run['summary']
+            require(summary['present interval'] == run['present_intervals']['ms'],
+                    f'{entry}: summary cadence differs from the take')
+            if arm != 'detailed':
+                continue
+            executions = summary['executions']
+            batches = summary['batches']
+            require(batches > 0, f'{entry}: no timed batches')
+            for name in KEPT_OUTLINES:
+                require(executions.get(name, {}).get('executed') == batches,
+                        f'{entry}: a 4 m or 8 m outline did not draw in every batch')
+            removed = [executions.get(name, {}).get('executed', 0) for name in REMOVED_OUTLINES]
+            if build == 'parent':
+                require(removed == [batches] * 3, f'{entry}: the parent skipped a 16 m outline')
+            else:
+                require(removed == [0] * 3 and summary['removed outline work']['p95'] == 0,
+                        f'{entry}: the candidate drew a 16 m outline')
+            for sample in run['samples']:
+                drawn = REMOVED_OUTLINES & set(sample['source_passes_ns'])
+                require(drawn == (REMOVED_OUTLINES if build == 'parent' else set()),
+                        f'{entry}: a retained submission contradicts the trial')
+        require(len(digests) == 1, f'{recipe}/{scene}: registry digest changed between arms')
+        require(row['comparison'] == comparison(row), f'{recipe}/{scene}: comparison does not match its takes')
+    earlier_end = None
+    for number, order, builds_order, arms in (
+            (1, ROWS, BUILDS, ('detailed', 'control')),
+            (2, list(reversed(ROWS)), tuple(reversed(BUILDS)), ('control', 'detailed'))):
+        for recipe, scene in order:
+            for arm in arms:
+                for build in builds_order:
+                    meta = data['rows'][f'{recipe}/{scene}'][f'{number}-{build}-{arm}']['meta']
+                    start, end = (datetime.fromisoformat(meta[key]) for key in ('observed_start', 'observed_end'))
+                    require(start < end and (earlier_end is None or earlier_end <= start),
+                            'Takes overlapped or departed from the alternating, reversed comparison')
+                    earlier_end = end
+
+
+def first_negative_controls(data):
+    variants = []
+    missing = deepcopy(data)
+    del missing['rows']['mac-apple/exit']
+    variants.append(('missing row', missing))
+    same = deepcopy(data)
+    same['builds']['candidate'] = same['builds']['parent']
+    variants.append(('same build on both arms', same))
+    drawn = deepcopy(data)
+    run = drawn['rows']['mac-apple/valley']['1-candidate-detailed']
+    run['summary']['executions']['synthetic Sun cascade 2 outline 1'] = {
+        'executed': run['summary']['batches'], 'timed': run['summary']['batches'],
+        'unmeasured': 0, 'skipped': 0, 'absent': 0}
+    variants.append(('candidate draws a removed outline', drawn))
+    kept = deepcopy(data)
+    del kept['rows']['chrome/exit']['2-candidate-detailed']['summary']['executions']['synthetic Sun cascade 1 outline 3']
+    variants.append(('candidate drops an 8 m outline', kept))
+    order = deepcopy(data)
+    row = order['rows']['mac-portable/exit']
+    row['1-parent-detailed']['meta'], row['1-candidate-detailed']['meta'] = (
+        row['1-candidate-detailed']['meta'], row['1-parent-detailed']['meta'])
+    variants.append(('arms out of alternating order', order))
+    forged = deepcopy(data)
+    forged['rows']['mac-apple/exit']['comparison']['GPU span']['candidate'][0]['p50'] -= 1
+    variants.append(('comparison differs from its takes', forged))
+    unaffected = deepcopy(data)
+    unaffected['unaffected_rows']['chrome/valley'] = 'claimed'
+    variants.append(('unsupported unaffected row', unaffected))
+    for name, malformed in variants:
+        try:
+            verify_first(malformed)
+        except (ValueError, KeyError):
+            continue
+        raise ValueError(f'Negative control accepted: {name}')
+    return len(variants)
 
 
 def diagnostic_account(session, *, legacy_atmosphere=False):
@@ -621,8 +830,11 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--fixture', type=Path)
     mode.add_argument('--diagnostic', action='store_true')
+    mode.add_argument('--first', type=Path, metavar='FIXTURE', help='account for a WP2 parent and candidate session')
     args = parser.parse_args()
-    if args.diagnostic:
+    if args.first:
+        first_account(args.session, args.first)
+    elif args.diagnostic:
         diagnostic_account(args.session, legacy_atmosphere=args.legacy_atmosphere)
     else:
         account(args.session, args.fixture, legacy_atmosphere=args.legacy_atmosphere)

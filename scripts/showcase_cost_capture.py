@@ -92,7 +92,7 @@ def prepare():
     return stores
 
 
-def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None):
+def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None):
     from apple_governor_proof import awake_display
 
     row = showcase.exit_rows()[recipe]
@@ -101,6 +101,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         pose = route['keys'][0]
         route = dict(route, keys=[dict(pose, tick=0), dict(pose, tick=240)],
                      cuts=[], checkpoints=[])
+    web_root = web_root or showcase.WEB
+    wasm = web_root / showcase.WASM.name
     output = session / name
     output.mkdir()
     route_file = output / 'route.json'
@@ -110,7 +112,7 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
     if recipe == 'chrome':
         command = ['node', 'scripts/capture_v1_browser.mjs', '--control', 'off',
                    '--frame-cost', arm, '--scene', 'day' if scene == 'valley' else 'exit',
-                   '--route-file', str(route_file), '--web-root', str(showcase.WEB),
+                   '--route-file', str(route_file), '--web-root', str(web_root),
                    '--cook', str(showcase.COOK), '--assets-source', str(stores / scene / 'source'),
                    '--wasm-receipt', 'on', '--output', str(output / 'browser')]
         for key, value in row['select'].items():
@@ -136,8 +138,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         command = [str(binary or showcase.GAME)]
     showcase.write_json(output / 'launch.json', {
         'command': command, 'arm': arm, 'row': recipe, 'route': scene, 'at': utc(),
-        'artifact_sha256': showcase.sha256(showcase.WASM if recipe == 'chrome' else Path(command[0])),
-        'held_pose': held,
+        'artifact_sha256': showcase.sha256(wasm if recipe == 'chrome' else Path(command[0])),
+        'held_pose': held, 'build': build,
         'authored_route_sha256': showcase.sha256(ROUTES[scene]),
         'selections': row['expect'], 'requested_ticks': [route['origin_tick'], end],
         'switches': {key: value for key, value in (switches or {}).items() if key.startswith('THRUM_')},
@@ -149,7 +151,7 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         manifest = json.loads((output / 'browser/manifest.json').read_text())
         if not manifest['observer_only'] or manifest['records'] or manifest['encoded_bytes']:
             raise ValueError(f'{name}: browser did not keep image capture off')
-        if manifest['instantiated_wasm_sha256'] != showcase.sha256(showcase.WASM):
+        if manifest['instantiated_wasm_sha256'] != showcase.sha256(wasm):
             raise ValueError(f'{name}: Chrome loaded a different Wasm')
         for child in (output / 'browser').iterdir():
             if child.is_dir():
@@ -183,6 +185,47 @@ def session_identity():
     }
 
 
+def stage_build(folder):
+    """Copy the built release and proving Wasm aside as one arm of a paired trial."""
+    found = showcase.identities(web=True, built=True)
+    if found['dirty']:
+        raise ValueError('Commit the source before staging a paired build')
+    folder.mkdir(parents=True)
+    shutil.copy2(showcase.GAME, folder / 'v1-game')
+    shutil.copytree(showcase.WEB, folder / 'web')
+    staged = {'v1_game_sha256': showcase.sha256(folder / 'v1-game'),
+              'wasm_sha256': showcase.sha256(folder / 'web' / showcase.WASM.name)}
+    if staged != {key: found[key] for key in staged}:
+        raise ValueError('The staged copy differs from the build')
+    found['shader_sha256'] = {str(path.relative_to(ROOT)): showcase.sha256(path)
+                              for path in sorted((ROOT / 'crates').rglob('*.wgsl'))}
+    found['shader_constants_sha256'] = showcase.sha256(ROOT / 'crates/thrum-render/src/shader_constants.rs')
+    showcase.write_json(folder / 'artifacts.json', found)
+
+
+def pair_identity(builds):
+    identity = {'builds': {}, 'host_before': host_state(), 'rustc': command_text(['rustc', '-Vv']),
+                'native_flags': ['--release', '--locked', '--offline', '--features', 'v1-game/creation-counters'],
+                'web_flags': ['--release', '--locked', '--offline', '--features', 'proving'],
+                'evaluator': showcase.identities(web=False, built=False)['commit'],
+                'input_sha256': {name: showcase.sha256(ROOT / name) for name in (
+                    'Cargo.lock', 'scripts/showcase_cost_capture.py', 'scripts/showcase_cost.py',
+                    'scripts/capture_v1_browser.mjs', 'examples/v1-game/web/capture.mjs')}}
+    for label, folder in builds:
+        found = json.loads((folder / 'artifacts.json').read_text())
+        if (showcase.sha256(folder / 'v1-game') != found['v1_game_sha256'] or
+                showcase.sha256(folder / 'web' / showcase.WASM.name) != found['wasm_sha256']):
+            raise ValueError(f'{label}: staged artifacts changed since staging')
+        identity['builds'][label] = found
+    parent, candidate = (identity['builds'][label] for label in ('parent', 'candidate'))
+    if parent['v1_game_sha256'] == candidate['v1_game_sha256'] or parent['wasm_sha256'] == candidate['wasm_sha256']:
+        raise ValueError('The parent and candidate artifacts are identical')
+    identity['source_diff'] = command_text([
+        'git', 'diff', parent['commit'], candidate['commit'], '--stat', '--', 'crates', 'examples', 'Cargo.lock'
+    ]).splitlines()
+    return identity
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name', help='new scratch session directory name')
@@ -190,8 +233,41 @@ def main():
     mode.add_argument('--one', nargs=3, metavar=('ROW', 'ROUTE', 'ARM'), help='one smoke take')
     mode.add_argument('--fixed', action='store_true', help='all rows at fixed half-scale and tier two')
     mode.add_argument('--lookup-binary', type=Path, help='paired held Mac takes with a lookup-only comparison build')
+    mode.add_argument('--stage-build', action='store_true', help='copy the current release aside as NAME')
+    mode.add_argument('--pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
+                      help='alternating complete-route parent and candidate takes on all six rows')
+    mode.add_argument('--held-pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
+                      help='alternating held-view fixed-workload parent and candidate takes on both Mac rows')
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.stage_build:
+        stage_build(SCRATCH / args.name)
+        return
+    if args.pair or args.held_pair:
+        pair = tuple(zip(('parent', 'candidate'), (path.resolve() for path in (args.pair or args.held_pair))))
+        stores = prepare()
+        session = SCRATCH / args.name
+        session.mkdir()
+        print(session, flush=True)
+        identity = pair_identity(pair)
+        identity['mode'] = 'complete routes' if args.pair else 'held view, fixed workload'
+        showcase.write_json(session / 'session.json', identity)
+        if args.pair:
+            blocks = [(1, ROWS, (pair, ('detailed', 'control'))),
+                      (2, list(reversed(ROWS)), (tuple(reversed(pair)), ('control', 'detailed')))]
+        else:
+            mac = [row for row in ROWS if row[0] != 'chrome']
+            blocks = [(1, mac, (pair, ('fixed',))), (2, list(reversed(mac)), (tuple(reversed(pair)), ('fixed',)))]
+        for round_number, order, (builds, arms) in blocks:
+            for recipe, scene in order:
+                for arm in arms:
+                    for label, folder in builds:
+                        run_arm(session, f'{round_number}-{recipe}-{scene}-{label}-{arm}', recipe, scene, arm,
+                                stores, held=bool(args.held_pair), binary=folder / 'v1-game',
+                                web_root=folder / 'web', build=label)
+        identity['host_after'] = host_state()
+        showcase.write_json(session / 'session.json', identity)
+        return
     stores = prepare()
     session = SCRATCH / args.name
     session.mkdir()
