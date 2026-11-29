@@ -443,7 +443,7 @@ fn build_scene(
     );
     let world_fleet = Arc::clone(&fleet);
     let camera_swell = demo
-        .filter(|demo| demo.view == WakeView::Waterline)
+        .filter(|demo| demo.view == WakeView::Waterline || !lake && demo.view == WakeView::Vista)
         .map(|_| fallback.layers[0].clone());
     let world_mailbox = mailbox.clone();
     let game = SkyGame::new(controls, initial, move |controls, sky| {
@@ -480,7 +480,7 @@ fn build_scene(
             .slerp(body.rotation, f64::from(alpha));
         let mut camera = camera(&body, view_choice.load(Ordering::Relaxed), level, demo);
         let [height, pan, vista] = *presented_angles.lock().expect("optics angles");
-        if vista != 40.0 {
+        if vista < 40.0 {
             camera.position[1] += vista - 40.0;
             camera.target[1] += (vista - 40.0) * 0.3;
         }
@@ -494,8 +494,11 @@ fn build_scene(
             camera.vertical_fov_degrees /= 1.0 + distance / 24.0;
         }
         crate::island::pan_camera(&mut camera, pan, 0.0);
-        if let Some(swell) = &camera_swell {
-            keep_camera_above_swell(&mut camera, swell, fleet.tick, alpha);
+        let follow = vista_height.map_or(1.0, |_| ((10.0 - vista) / 9.0).clamp(0.0, 1.0));
+        if let Some(swell) = &camera_swell
+            && follow > 0.0
+        {
+            keep_camera_above_swell(&mut camera, swell, fleet.tick, alpha, follow);
         }
         camera
     })
@@ -695,14 +698,16 @@ fn keep_camera_above_swell(
     swell: &thrum_sea_model::LongWaves,
     tick: u64,
     alpha: f32,
+    follow: f32,
 ) {
     let time = (tick as f64 - 1.0 + f64::from(alpha)).max(0.0) * STEP.as_secs_f64();
     let point = [camera.position[0], camera.position[2]].map(f64::from);
     // The dry-side inspection rides above the local swell. Shorter waves
     // still pass below the eye and the still-water height sets the floor.
-    let rise = swell
-        .evaluate(point, time)
-        .map_or(0.0, |wave| wave.height.max(0.0) as f32);
+    let rise = follow
+        * swell
+            .evaluate(point, time)
+            .map_or(0.0, |wave| wave.height.max(0.0) as f32);
     camera.position[1] += rise;
     camera.target[1] += rise;
 }

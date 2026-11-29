@@ -93,22 +93,48 @@ mod tests {
         let mut quality = settings();
         let authored = Budget::read(optics, Some(&quality));
         assert_eq!(authored.steps, REFLECTION_STEPS);
-        assert_eq!(authored.optics.reflection_reach, optics.reflection_reach);
-        assert_eq!(authored.optics.slope_allowance, optics.slope_allowance);
-        assert_eq!(authored.optics.mirror_limit, optics.mirror_limit);
-        assert_eq!(authored.sight_depth, optics.sight_depth());
+        assert_eq!(
+            authored.optics.reflection_reach.to_bits(),
+            optics.reflection_reach.to_bits()
+        );
+        assert_eq!(
+            authored.optics.slope_allowance.to_bits(),
+            optics.slope_allowance.to_bits()
+        );
+        assert_eq!(
+            authored.optics.mirror_limit.to_bits(),
+            optics.mirror_limit.to_bits()
+        );
+        assert_eq!(
+            authored.sight_depth.to_bits(),
+            optics.sight_depth().to_bits()
+        );
 
         for knob in quality.knobs().to_vec() {
-            quality.set(&knob.name, *knob.range.start()).unwrap();
+            quality
+                .set(&knob.name, *knob.range.start())
+                .expect("minimum quality value");
         }
         assert_eq!(quality.commit(), QualityInvalidation::None);
         let reduced = Budget::read(optics, Some(&quality));
         assert_eq!(reduced.steps, 12);
-        assert_eq!(reduced.optics.reflection_reach, 27.0);
-        assert_eq!(reduced.optics.slope_allowance, 6.0);
-        assert_eq!(reduced.optics.mirror_limit, 0.03125);
-        assert_eq!(reduced.sight_depth, optics.sight_depth() * 0.25);
-        assert_eq!(reduced.optics.extinction, optics.extinction);
-        assert_eq!(reduced.optics.downwelling, optics.downwelling);
+        assert_eq!(
+            reduced.optics.reflection_reach.to_bits(),
+            27.0_f32.to_bits()
+        );
+        assert_eq!(reduced.optics.slope_allowance.to_bits(), 6.0_f32.to_bits());
+        assert_eq!(reduced.optics.mirror_limit.to_bits(), 0.03125_f32.to_bits());
+        assert_eq!(
+            reduced.sight_depth.to_bits(),
+            (optics.sight_depth() * 0.25).to_bits()
+        );
+        assert_eq!(
+            reduced.optics.extinction.map(f32::to_bits),
+            optics.extinction.map(f32::to_bits)
+        );
+        assert_eq!(
+            reduced.optics.downwelling.map(f32::to_bits),
+            optics.downwelling.map(f32::to_bits)
+        );
     }
 }
