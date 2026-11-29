@@ -1848,6 +1848,32 @@
         "by": "plan",
         "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
         "at": "2026-11-28T17:18:44Z"
+      },
+      "ready_for_review": {
+        "commit": "cb683092de64ed7287be3d7a2e2caa39708a9669",
+        "checked": "cb683092de64ed7287be3d7a2e2caa39708a9669",
+        "at": "2026-11-29T18:43:36Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 462961,
+          "cached": 104448256,
+          "output": 114625,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 462961,
+          "cached": 104448256,
+          "output": 114625,
+          "turns": 3
+        }
       }
     },
     "WP21": {
