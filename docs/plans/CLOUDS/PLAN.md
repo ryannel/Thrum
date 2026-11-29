@@ -119,7 +119,9 @@ keep the checkpoint and clips, leave WP26.2 open and return the trial for replan
 
 Resume the exact candidate accepted in WP26. Use WP17.10's retained diagnosis. Run WP17.7's controls
 and [capture-off cost screen](DESIGN.md#gameplay-cost-wp177) before the remaining inspections and
-WP17.5's fixture. A failed control, a confirmed budget miss or a recurring cloud-caused GPU overrun
+WP17.5's fixture. A failed control or a confirmed GPU budget miss ends the trial. If both budgets
+fit and cloud refreshes repeatedly push submissions over 8.33 ms, compare presented cadence at
+the affected height with the flanking clouds-absent runs. A confirmed cloud-caused cadence failure
 ends the trial at that checkpoint. Only a qualified digest advances to WP17.5 and WP25.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them

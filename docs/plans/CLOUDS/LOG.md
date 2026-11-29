@@ -1528,3 +1528,7 @@ The cost record calls for an isolated ground pass with matching slice values.
   3. The local-volume rule now gives extinction in m⁻¹ from the model at the filtered footprints and retained keys for the view and Sun path. The far and handover probes compare partially transmitting segments against their expected optical depths and reject doubled extinction. WP12.8 carries that rule into the public guide.
   4. The three pass allocations guide engineering. The combined 1.00 ms limit and frame screen decide qualification. The review's 0.50 ms trace with 0.83 ms total cloud work and steady 8.03 ms frames passes the GPU screen.
   Took the WP17.5 suggestion so the fixture can identify the same production form across all five arms. The digest covers shared code, data and defaults. Each arm records its effective stride and light sample count separately.
+
+- 2026-11-30 Resolved Must Fix 1 from the design review at `bffae7602dcc`.
+  [WP17.7](DESIGN.md#gameplay-cost-wp177) keeps both GPU budgets and judges recurring cloud refresh peaks by presented cadence at the affected height.
+  The smooth case passed and the recurring stall failed. [Calculated schedules and verdicts](../../../.orchestrate/evidence/CLOUDS/WP17/refresh-peak-cadence.md).

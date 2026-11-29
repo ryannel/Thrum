@@ -1334,15 +1334,26 @@ executed times serially. Report each group's mean against its planning allocatio
 Work may move between groups. The deciding limits at each height are 1.00 ms for the combined
 mean over complete cycles (idle phases count as zero) and 8.33 ms for the warmed whole-frame GPU median.
 
-Also check submissions that exceed 8.33 ms during a cloud refresh, including WorldLight. Compare
-the corresponding scene ticks in both off arms and use the named GPU intervals to identify whether cloud work
-on the critical path pushed a fitting frame over 8.33 ms. Two warmed occurrences of the same
-cloud-caused crossing at either height reject the candidate even when both aggregates fit.
-For a single suspect occurrence, repeat its complete cycle in a clean bracket to decide recurrence.
 Repeat a contaminated bracket or a marginal budget crossing once under clean conditions. A
-confirmed combined or whole-frame miss stops the trial. If the off brackets cannot establish a
-clean fitting baseline or attribution remains unresolved, record the reason and leave qualification
-open. WP25 owns the [presented-cadence verdict](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) for its sky-only wind series.
+confirmed miss of either GPU budget stops the trial. When both budgets fit, inspect refresh
+submissions over 8.33 ms, including WorldLight. Use the named critical-path intervals and the
+corresponding scene ticks in both off arms to identify a cloud-caused crossing. For a single
+suspect occurrence, repeat its complete cycle in a clean bracket to decide recurrence.
+
+Two warmed occurrences of the same crossing trigger a presented-time measurement at the affected
+height. With two frames in flight, an 8.50 ms submission can still present on its intended refresh.
+Repeat the off/on/off bracket with the same candidate, settings and refresh workload, including
+WorldLight and cloud shadows in the on arm. Use the Mac's capture-off presented-time witness with
+GPU timing off in all three arms. Cover the same warmed scene interval in each arm, including at
+least two occurrences of the suspect update in the on arm. From the joined drawable times, apply
+the [existing cadence rule](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+The candidate may lose at most one more refresh than the worse control, and its longest stall
+may exceed the worse control's longest stall by at most one refresh. A bracket that holds passes
+the peak check. If it fails, use the scene ticks and presented intervals to attribute excess losses
+to the recurring cloud refresh. A confirmed cloud-caused cadence failure at either height ends
+the trial. If the off arms cannot establish a clean fitting baseline, the witness is incomplete or
+attribution remains unresolved, record the reason and leave qualification open. WP25 owns the
+sky-only wind series.
 
 ### Distant heaped density
 
