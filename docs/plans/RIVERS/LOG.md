@@ -624,3 +624,11 @@
   - Empty foot and stamped pool foam. WP6.5 now judges spray lifting and returning around separate contacts, a patchy boil, and foam thinning continuously downstream through the join. The plunge line and existing stocks still own the sources.
   - Whole look. The [waterfall inspection](DESIGN.md#waterfall-inspection) opens with a binding bank-to-side judgement in motion on each target. WP6.7 applies it in Chrome alongside the WebGPU guard. WP11 keeps the flood body and its ends.
   - Frame cost. WP6.8 adds matched capture-off 67% pairs on both targets, with the 120 Hz whole-frame interval, overlap and geometry costs visible. Preparation, current carriage and the fall-free inventory keep their existing proofs.
+
+- 2026-11-29 RIVERS design review, Must Fix 1. WP6.1 measures the nearest opaque clump face on Metal,
+  compares a visible opening with the falls-off background, and checks foreground rock in colour and
+  depth. The path governs travel from lip to pool. WP11 carries forward this revised sheet proof.
+  [Opening in the retained Metal trial](../../../.orchestrate/evidence/RIVERS/WP6/strand-pass/falls-metal.log)
+- 2026-11-29 RIVERS design review, Must Fix 2. WP11.4 places its ledge between the displaced core and
+  outer faces on one ray. At that pixel the ledge must show over the core with the outer layers suppressed,
+  then outer water must cover the ledge and write a nearer depth when the layers draw.

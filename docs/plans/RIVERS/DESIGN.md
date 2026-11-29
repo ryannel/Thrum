@@ -562,7 +562,9 @@ occasional openings. From the flank, the bulging faces pass behind each other. B
 recorded path down to the receiver. Tune pattern scales in world space so joining two lip cells makes no
 joint, and filter the fine band as it falls below a pixel.
 
-**Light and coverage.** A gap exposes rock at its own depth. In covered water the white share sets the
+**Light and coverage.** The recorded path carries water from lip to receiver. At a pixel the nearest
+drawn opaque face supplies depth, a nearer rock occludes that face, and a gap through the sheet keeps
+the background depth. In covered water the white share sets the
 balance between the water type's transmitting, reflective film and diffusely lit aerated water. After the
 short clear turn, the dense core reaches opaque coverage. The Sun and sky then light the water itself,
 with soft darker recesses between the clumps. The bank's colour cannot shine through its white core.
@@ -677,8 +679,8 @@ committed map.
 beside it and from the bank as a curtain, and its strands end hard at the pool. Three bounded attempts left both
 as they were: the sheet's optics and light; the island profile's lengths and tear thickness, which draw the
 flood 0.97 to 0.99 white at its foot; and strands parted by the time they left the lip, each with its own
-contact and spray at the pool, which also opened a gap at one of five places WP6's test fixes on the sheet's
-path and was taken out
+contact and spray at the pool, which opened a gap at one of the five path samples in the former depth
+criterion. That trial was taken out
 ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md),
 [the trial](../../../.orchestrate/evidence/RIVERS/WP6/strand-pass/README.md)). All three tuned one mechanism, a
 single surface along the water's path with a pattern thresholded on it and a cut at the pool's level, so a
@@ -1227,12 +1229,18 @@ dependencies. In addition:
   - *In Chrome (WP11.5).* The curtain from beside and the strand ends from the bank are judged in Chrome's own
     `realtime` takes. The script's case alone would pass WP6's sheet, which reaches the pool, speeds up and
     makes foam.
-  - *The frame (WP11.4).* WP6's test reads depth at five places fixed on the sheet's ballistic path, which is
-    the sheet's outline and not the contract: an outer layer in front of one of them, or a true opening at
-    one, fails it. The heavy fall's case runs on each recipe that draws the highest gauge, takes its places
-    from that recipe's own coverage in the
-    frame, and holds depth where the water hides the scene and the scene's depth at an opening. The sheet's
-    case stays as it is, on its own profile, which gives no threshold and so draws the sheet alone. Depth within the recipe's declared distance of the
+  - *The sheet on Metal (WP6.1).* In `falls_gpu`, replace the five fixed path-depth assertions. On the
+    small fall, use the trickle and flood at both receiving stages. In the region between crest and
+    pool, select opaque clump interiors from their drawn coverage. Compare the submitted depth there
+    with the projected depth of the nearest bowed face covering the pixel centre. The test can obtain
+    that reference by rasterizing the displaced faces with their opaque mask and ordinary hardware depth.
+    At the trickle, also select a visible opening between strands by coverage. Its depth must match
+    the same frame with falls off. Put opaque rock in front of a selected clump and read the rock's
+    colour and depth there. Require each selection to contain a pixel. For motion near the lip and foot,
+    sample visible streaks in those regions. At the dry gauge the sheet contributes no coverage.
+  - *The heavy fall on Metal (WP11.4).* Keep WP6.1's coverage and rock case on its profile without a
+    heavy threshold. The flood case runs on each recipe that draws the highest gauge and samples its
+    own submitted coverage and openings. Depth within the recipe's declared distance of the
     path is not enough at a covered place: a layer drawn 4.75 m from the camera could write the path's 5 m, pass
     in front of a ledge at 4.9 m and leave a depth behind it. So the case also stands an opaque test surface
     0.05 m nearer the camera than the depth it read at each covered place, and the frame drawn must show the
@@ -1241,15 +1249,14 @@ dependencies. In addition:
     at these cameras. The surface stands in front and not behind, so a recipe that thins its water against
     the scene behind it passes.
 
-    That surface is placed from the depth the frame wrote, so it cannot catch a layer that is depth-tested
-    and written at the core's depth: a layer shaped 4.75 m off but tested and written at the core's 5 m
-    gives way to a ledge at 4.95 m, which is all that case asks, where the layer as drawn should cover the
-    ledge. So one ordering is placed from the geometry and from no depth read in a frame. At a height where
-    the test's profile stands the outer layers at least 0.2 m off the core, a second surface stands in front
-    of the fall record's path by half that stand-off, between the core and the outer layer. The frame must
-    show water over part of it, with a depth nearer than the surface's. A layer kept at the core's depth is
-    hidden behind the surface and fails. A layer drawn in front with no depth of its own, or with the
-    core's, fails the first surface. Part of the surface is enough, because an outer layer has gaps.
+    For the second surface, use the test profile where the outer stand-off is at least 0.2 m. At a
+    covered pixel above the spray, take the nearest opaque core and outer faces along the same camera ray
+    from their displaced geometry. Place a ledge halfway between those faces in camera depth, with
+    the outer face nearer. Draw the same camera, time, core and ledge twice, suppressing only the outer
+    layers in the control. Require a ray whose pixel shows the ledge's colour and depth in the control
+    and outer water with depth in front of the ledge in the full draw.
+    A core clump already in front of the ledge disqualifies that pixel in the control. Testing the layer
+    at the occluded core would leave the ledge visible, and writing the core depth would fail the depth read.
   - *The spray's motion (WP11.4).* A clump with missing motion can rise and
     fall back in WP11.3's takes and still tell the reconstructor it stood still. The case finds the spray by
     drawing the same frame with the profile's amount of spray set to nothing: the spray's places are those
