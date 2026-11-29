@@ -158,7 +158,12 @@ def verification_environment(root, env):
             return env
         # Let Cargo resolve includes and report invalid configuration itself.
         overrides = config.get("profile", {})
-        if "include" in config or not isinstance(overrides, dict):
+        configured_env = config.get("env", {})
+        if ("include" in config or not isinstance(overrides, dict)
+                or not isinstance(configured_env, dict)):
+            return env
+        # Cargo also supplies [env] to xtask and its nested Cargo commands.
+        if configured_env.keys() & variables:
             return env
         for profile in profiles:
             settings = overrides.get(profile, {})

@@ -236,6 +236,8 @@ fi
                           "dev= test=2")
         config = Path(self.env["HOME"]) / ".cargo/config.toml"
         config.parent.mkdir()
+        config.write_text('[env]\nCARGO_PROFILE_DEV_DEBUG = "false"\n')
+        self.assert_check(self.run_check(), 0, "dev= test=\n")
         config.write_text("[profile.dev]\ndebug = true\n")
         self.assert_check(self.run_check(), 0, "dev= test=\n")
         (self.root / "Cargo.toml").write_text('[profile.test]\ndebug = "full"\n')
