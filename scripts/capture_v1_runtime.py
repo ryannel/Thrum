@@ -5,6 +5,7 @@ Run under the repository's gpu lock. The game must be built first. Each session
 has a 16 GiB allowance; output must be new. Live lossless encoding runs on the writer; PNG/movie packaging is deferred.
 """
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -25,6 +26,18 @@ from capture_progress import ProgressDeadline, runtime_steps
 
 ROOT = Path(__file__).resolve().parents[1]
 LONG_WEATHER_CASES = ('clouds-cycle', 'clouds-life', 'clouds-light-cycle', 'clouds-growth')
+
+
+class CapturePackagingError(RuntimeError):
+    """A PNG or preview could not be built from the retained source."""
+
+
+@contextmanager
+def packaging():
+    try:
+        yield
+    except Exception as error:
+        raise CapturePackagingError(str(error)) from error
 
 
 def console_observation():
@@ -123,7 +136,8 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         raise ValueError('missing original frame hashes')
     frame_dir = output / 'png'
     if not verify_only:
-        frame_dir.mkdir(exist_ok=True)
+        with packaging():
+            frame_dir.mkdir(exist_ok=True)
     begin = time.monotonic_ns()
     by_id = {row['submission_id']: row for row in runtime['images']}
     for record, raw in zip(records, decoded_frames(source, encoding, report['frame_sha256'], frame_bytes,
@@ -131,7 +145,9 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         identity = record['submission_id']
         record['rgba_sha256'] = hashlib.sha256(raw).hexdigest()
         if not verify_only:
-            assert package(raw, frame_dir / f'{identity:06}.png', *manifest['extent']) == record['rgba_sha256']
+            with packaging():
+                if package(raw, frame_dir / f'{identity:06}.png', *manifest['extent']) != record['rgba_sha256']:
+                    raise ValueError('packaged PNG differs from its verified source frame')
         record['submit_ns'] = by_id[identity]['submit_ns']
         if manifest['timebase'] == 'fixed':
             record['sample_ns'] = next(row['scenario_ns'] for row in runtime['opportunities'] if row['submission_id'] == identity)
@@ -141,9 +157,12 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         'encoding': encoding, 'decoded_frames_verified': len(records), 'timebase': 'ordinal; use submission records',
         'equality': 'independent zstd CLI + XOR reconstruction equals each original pre-encoding writer SHA-256'}
     if records and not verify_only:
-        preview(output, manifest, runtime, records)
+        with packaging():
+            preview(output, manifest, runtime, records)
+    if not verify_only:
+        manifest.pop('packaging_failure', None)
     manifest['deferred_packaging_total_ns'] = time.monotonic_ns() - begin
-    manifest.update(complete=True, packaging_pending=False)
+    manifest.update(complete=True, packaging_pending='packaging_failure' in manifest)
 
 
 def preview(output, manifest, runtime, records):
@@ -164,10 +183,10 @@ def preview(output, manifest, runtime, records):
                       f"duration {duration_us / 1e6:.6f}"]
         lines += [f"file 'png/{ordered[-1]['submission_id']:06}.png'", "option framerate 1000000"]
         (output / "timeline.ffconcat").write_text("\n".join(lines) + "\n")
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "concat", "-safe", "0", "-i",
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i",
                         str(output / "timeline.ffconcat"), "-fps_mode", "vfr", "-c:v", "libx264",
                         "-crf", "16", "-pix_fmt", "yuv420p", str(output / "preview-1x.mp4")], check=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(output / "preview-1x.mp4"),
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(output / "preview-1x.mp4"),
                         "-vf", "fps=4,scale=480:270,tile=4x4", "-frames:v", "1",
                         str(output / "contact.png")], check=True)
         pts = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
@@ -204,6 +223,11 @@ def validate_runtime(runtime, spool_bytes, frame_bytes=FRAME_BYTES):
     capture_off = runtime['scenario'] == 'off' or runtime.get('observer_only')
     if capture_off and (images or spool_bytes):
         raise ValueError("capture-off row produced pixels")
+    writer_omissions = runtime.get('writer_omissions', 0)
+    if type(writer_omissions) is not int or not 0 <= writer_omissions <= len(images):
+        raise ValueError('invalid writer omission count')
+    if spool_bytes is not None and spool_bytes != (len(images) - writer_omissions) * frame_bytes:
+        raise ValueError('retained frames do not match the runtime/record join')
     if not runtime['complete']:
         conditions = []
         if not runtime.get('interval_complete', True):
@@ -220,8 +244,7 @@ def validate_runtime(runtime, spool_bytes, frame_bytes=FRAME_BYTES):
         raise CaptureUnjudged('; '.join(conditions) or 'runtime complete: false')
     if capture_off:
         return []
-    if (len(set(image_ids)) != len(image_ids) or set(image_ids) != set(submitted)
-            or spool_bytes != len(images) * frame_bytes):
+    if len(images) != len(submitted) or writer_omissions:
         raise ValueError("incomplete runtime/record join")
     return [{"submission_id": identity, "offset": index * frame_bytes}
             for index, identity in enumerate(image_ids)]
@@ -248,6 +271,8 @@ def validate_source(output, manifest, runtime):
                 raise ValueError('capture-off row produced pixels')
         else:
             hashes = report['frame_sha256']
+            if 'frames' in report and report['frames'] != len(hashes):
+                raise ValueError('writer frame count differs from writer hashes')
             if report['bytes'] != len(hashes) * frame_bytes:
                 raise ValueError('raw byte count differs from writer frame payload')
             if not runtime['complete']:
@@ -256,7 +281,7 @@ def validate_source(output, manifest, runtime):
                     pass
     elif runtime['complete'] or 'Err' not in runtime['writer_result']:
         raise ValueError('runtime has no successful writer report')
-    return validate_runtime(runtime, report['bytes'] if report is not None else 0, frame_bytes)
+    return validate_runtime(runtime, report['bytes'] if report is not None else None, frame_bytes)
 
 
 def run(args):
@@ -267,15 +292,18 @@ def run(args):
             finalize(output, manifest, verify_only=args.verify_only)
         except CaptureUnjudged as error:
             manifest.update(complete=False, capture_complete=False, could_not_judge=True, failure=str(error),
-                            incomplete_conditions=str(error))
+                            packaging_pending=False, incomplete_conditions=str(error))
+        except CapturePackagingError as error:
+            manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
         except Exception as error:
-            manifest.update(complete=False, capture_complete=False, could_not_judge=False, failure=str(error))
+            manifest.update(complete=False, capture_complete=False, could_not_judge=False,
+                            packaging_pending=False, failure=str(error))
             manifest.pop('incomplete_conditions', None)
         save_manifest(output, manifest)
         if not manifest['complete']:
             if manifest.get('could_not_judge'):
                 raise SystemExit(75)
-            raise SystemExit(manifest.get('failure', 'incomplete'))
+            raise SystemExit(manifest.get('failure') or manifest.get('packaging_failure') or 'incomplete')
         return
     if output.exists():
         raise ValueError("output must be a new directory")
@@ -459,8 +487,11 @@ def run(args):
     except CaptureUnjudged as error:
         manifest.update(complete=False, capture_complete=False, could_not_judge=True,
                         incomplete_conditions=str(error), failure=str(error))
+    except CapturePackagingError as error:
+        manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
     except Exception as error:
-        manifest.update(complete=False, capture_complete=False, could_not_judge=False, failure=str(error))
+        manifest.update(complete=False, capture_complete=False, could_not_judge=False,
+                        packaging_pending=False, failure=str(error))
     finally:
         if process is not None and process.poll() is None:
             process.kill()
@@ -475,15 +506,16 @@ def run(args):
     if not manifest["complete"] and not (args.defer and manifest.get("capture_complete")):
         if manifest.get('could_not_judge'):
             raise SystemExit(75)
-        raise SystemExit(manifest.get("failure", "incomplete"))
+        raise SystemExit(manifest.get('failure') or manifest.get('packaging_failure') or 'incomplete')
 
 
 def save_manifest(output, manifest):
     manifest['retained_bytes'] = sum(p.stat().st_size for p in output.rglob('*') if p.is_file())
     if manifest['retained_bytes'] > ALLOWANCE:
         manifest.update(complete=False, capture_complete=False, could_not_judge=False,
-                        failure='session output allowance exceeded')
+                        packaging_pending=False, failure='session output allowance exceeded')
         manifest.pop('incomplete_conditions', None)
+        manifest.pop('packaging_failure', None)
     temporary = output / 'manifest.partial.json'
     temporary.write_text(json.dumps(manifest, indent=2) + '\n')
     temporary.replace(output / 'manifest.json')

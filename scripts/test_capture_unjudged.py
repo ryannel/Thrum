@@ -115,8 +115,8 @@ sys.exit(exit_code)
         child_log = args.output / 'stderr.txt'
         return code, manifest, stdout.getvalue() + detail + (child_log.read_text() if child_log.exists() else '')
 
-    def finalize_capture(self, name):
-        return self.run_driver(argparse.Namespace(output=self.root / name, finalize=True, verify_only=True))
+    def finalize_capture(self, name, *, verify_only=True):
+        return self.run_driver(argparse.Namespace(output=self.root / name, finalize=True, verify_only=verify_only))
 
     def finalize_command(self, name):
         output = self.root / name
@@ -165,17 +165,25 @@ sys.exit(exit_code)
                 self.assertEqual(source.read_bytes(), RGBA)
                 self.assertEqual(manifest['extent'], [2, 2])
                 self.assertEqual(bool(manifest.get('capture_complete')), not corrupt)
-                finalized = self.assert_verdict(self.finalize_capture(name), expected, condition)
                 if not corrupt:
+                    finalized = self.assert_verdict(self.finalize_capture(name), 0)
                     self.assertTrue(finalized['complete'])
                     self.assertEqual(finalized['records'][0]['rgba_sha256'], digest)
+
+        name = 'changed-spool'
+        manifest = self.assert_verdict(
+            self.run_capture(name, self.frame_runtime(), pixels=RGBA, clock=(0, 31)), 0)
+        self.assertTrue(manifest['packaging_pending'])
+        self.assertTrue(manifest['capture_complete'])
+        self.assertFalse(manifest['complete'])
+        (self.root / name / manifest['spool_file']).write_bytes(RGBA[::-1])
+        self.assert_verdict(self.finalize_capture(name), 1, HASH_FAILURE)
 
     def test_real_capture_command(self):
         submitted = {'submitted': True, 'submission_id': 1}
         cases = [
             ('complete', 0, None, self.runtime()),
             ('ring', 75, 'ring_omissions: 1', self.runtime(complete=False, ring_omissions=1)),
-            ('writer-omission', 75, 'writer_omissions: 1', self.runtime(complete=False, writer_omissions=1)),
             ('writer-deadline', 75, 'writer deadline',
              self.runtime(complete=False, writer_result={'Err': 'writer deadline'})),
             ('interval', 75, 'interval incomplete', self.runtime(complete=False, interval_complete=False)),
@@ -255,6 +263,72 @@ sys.exit(exit_code)
         runtime['images'].append({'submission_id': 2, 'submit_ns': 3, 'map_observed_ns': 4})
         self.assert_verdict(self.run_capture('omission', runtime, pixels=RGBA), 75, 'writer_omissions: 1')
         self.assert_verdict(self.finalize_command('omission'), 75, 'writer_omissions: 1')
+
+    def test_retained_frames_must_join_images_before_interval_verdict(self):
+        condition = 'retained frames do not match the runtime/record join'
+        for complete in (True, False):
+            for frame_count in (0, 2):
+                with self.subTest(complete=complete, frame_count=frame_count):
+                    correct = self.frame_runtime(complete=complete)
+                    incorrect = self.frame_runtime(complete=complete)
+                    extra = RGBA[::-1]
+                    frames = [RGBA, extra][:frame_count]
+                    pixels = b''.join(frames)
+                    incorrect['writer_result']['Ok'].update(
+                        bytes=len(pixels), encoded_bytes=len(pixels), frames=frame_count,
+                        frame_sha256=[hashlib.sha256(frame).hexdigest() for frame in frames])
+                    self.assert_verdict(self.run_capture(f'incorrect-{complete}-{frame_count}', incorrect,
+                                                        pixels=pixels), 1, condition)
+                    name = f'changed-{complete}-{frame_count}'
+                    self.assert_verdict(self.run_capture(name, correct, pixels=RGBA), 0 if complete else 75)
+                    output = self.root / name
+                    (output / 'runtime.json').write_text(json.dumps(incorrect))
+                    (output / 'frames.rgba').write_bytes(pixels)
+                    self.assert_verdict(self.finalize_capture(name), 1, condition)
+
+    def test_preview_encoder_failure_can_be_retried(self):
+        name = 'retry-preview'
+        self.assert_verdict(self.run_capture(name, self.frame_runtime(interval_end_ns=8_333_334),
+                                            pixels=RGBA), 0)
+
+        def encode(command, *, check):
+            self.assertTrue(check)
+            self.assertEqual(command[0], 'ffmpeg')
+            self.assertIn('-nostdin', command)
+            self.assertIn('-y', command)
+            Path(command[-1]).write_bytes(b'preview output')
+
+        def fail_contact_sheet(command, *, check):
+            if command[-1].endswith('contact.png'):
+                raise subprocess.CalledProcessError(7, command)
+            encode(command, check=check)
+
+        with patch.object(capture.subprocess, 'run', side_effect=fail_contact_sheet):
+            code, manifest, diagnostic = self.finalize_capture(name, verify_only=False)
+        self.assertEqual(code, 1, (manifest, diagnostic))
+        self.assertIn('returned non-zero exit status 7', manifest['packaging_failure'])
+        self.assertIn('returned non-zero exit status 7', diagnostic)
+        self.assertNotIn('failure', manifest)
+        self.assertTrue(manifest['capture_complete'])
+        self.assertTrue(manifest['packaging_pending'])
+        self.assertFalse(manifest['complete'])
+        self.assertTrue((self.root / name / 'preview-1x.mp4').is_file())
+
+        with patch.object(capture.subprocess, 'run') as encoder:
+            manifest = self.assert_verdict(self.finalize_capture(name), 0)
+            encoder.assert_not_called()
+        self.assertEqual(manifest['records'][0]['rgba_sha256'], hashlib.sha256(RGBA).hexdigest())
+        self.assertTrue(manifest['packaging_pending'])
+        self.assertIn('returned non-zero exit status 7', manifest['packaging_failure'])
+        pts = b'{"frames":[{"best_effort_timestamp_time":"0"},{"best_effort_timestamp_time":"0.008333"}]}'
+        with patch.object(capture.subprocess, 'run', side_effect=encode) as encoder, \
+                patch.object(capture.subprocess, 'check_output', return_value=pts):
+            manifest = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
+            self.assertEqual(encoder.call_count, 2)
+        self.assertTrue(manifest['complete'])
+        self.assertFalse(manifest['packaging_pending'])
+        self.assertNotIn('packaging_failure', manifest)
+        self.assertTrue((self.root / name / 'contact.png').is_file())
 
 
 class MatrixExit(unittest.TestCase):
