@@ -191,7 +191,7 @@
     {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SIM-2D:WP3",
         "GAME-SPLIT:WP1"
@@ -208,8 +208,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.1.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -223,8 +223,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.2.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -259,7 +259,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.4.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
         {
@@ -342,7 +342,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.9.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
         {
@@ -357,8 +357,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.10.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -372,8 +372,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review-fixes-WP2.11.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -393,52 +393,41 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "A refused layer rebuild leaks positions into the next tick",
-          "item": "WP2.2",
-          "repeat": false
-        },
-        {
-          "name": "A test-only declaration passes the undeclared game entry point",
-          "item": "WP2.10",
-          "repeat": false
-        },
-        {
-          "name": "Activating a control phase skips character\u2013query conflict validation",
-          "item": "WP2.4",
-          "repeat": false
-        },
-        {
-          "name": "A second departure erases the first leaver\u2019s value",
-          "item": "WP2.11",
-          "repeat": false
-        },
-        {
-          "name": "A phase-expiry respawn lands one tick late",
-          "item": "WP2.11",
-          "repeat": false
-        },
-        {
-          "name": "PerPlayer inside a resource array misses roster updates",
           "item": "WP2.1",
+          "name": "Input for a departed player changes the new occupant\u2019s buttons",
+          "different": "The nested PerPlayer resource now follows the roster. This defect is in the harness sampler and corrupts a different player\u2019s admitted input.",
           "repeat": false
         },
         {
-          "name": "Excluding a neighbour makes touching return the querying entity",
           "item": "WP2.2",
+          "name": "The spatial index drops an exact rectangle corner overlap",
+          "different": "This occurs with a stationary, valid rectangle and an unfiltered query. The earlier defects required a refused rebuild or an explicit exclusion.",
           "repeat": false
         },
         {
-          "name": "Layer-filtered tick-start queries scan every collider",
-          "item": "WP2.9",
+          "item": "WP2.11",
+          "name": "A phase-entry respawn reaches the next rule one tick late",
+          "different": "The expiry then_run route now lands its respawn in time. A respawn requested in the incoming phase\u2019s on_enter sequence still waits until the next tick.",
           "repeat": false
         },
         {
-          "name": "Direction-to-angle arithmetic lives outside the rules profile",
-          "item": "WP2.9",
+          "item": "WP2.11",
+          "name": "Phase entry cannot read the character arrival that just landed",
+          "different": "This is the initial character made by scene entry. The character is already visible to the first phase\u2019s enter function, but its event is deferred.",
+          "repeat": false
+        },
+        {
+          "name": "Scene entry runs every on_enter function before the player spawn line",
+          "repeat": false
+        },
+        {
+          "item": "WP2.10",
+          "name": "The one-file rules checker loses Cargo package metadata",
+          "different": "The checker now reads the actual game declaration. Recompiling a valid binary target without its Cargo environment rejects the declared game before the probe can read it.",
           "repeat": false
         }
       ]

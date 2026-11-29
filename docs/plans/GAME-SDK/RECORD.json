@@ -436,7 +436,7 @@
         {
           "verdict": "fail",
           "commit": "e07115ce1175a9721f7041483587e93d64b232ad",
-          "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP2-review-1.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "fail",
@@ -515,6 +515,78 @@
             "turns": 1
           },
           "at": "2026-11-28T23:42:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "b1065c7ba39aea264156212fb42e8fdfdf4c2534",
+          "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+          "items": {
+            "WP2.1": "fail",
+            "WP2.2": "fail",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass",
+            "WP2.10": "fail",
+            "WP2.11": "fail",
+            "WP2.12": "pass"
+          },
+          "findings": [
+            {
+              "item": "WP2.1",
+              "name": "Input for a departed player changes the new occupant\u2019s buttons",
+              "different": "The nested PerPlayer resource now follows the roster. This defect is in the harness sampler and corrupts a different player\u2019s admitted input.",
+              "repeat": false
+            },
+            {
+              "item": "WP2.2",
+              "name": "The spatial index drops an exact rectangle corner overlap",
+              "different": "This occurs with a stationary, valid rectangle and an unfiltered query. The earlier defects required a refused rebuild or an explicit exclusion.",
+              "repeat": false
+            },
+            {
+              "item": "WP2.11",
+              "name": "A phase-entry respawn reaches the next rule one tick late",
+              "different": "The expiry then_run route now lands its respawn in time. A respawn requested in the incoming phase\u2019s on_enter sequence still waits until the next tick.",
+              "repeat": false
+            },
+            {
+              "item": "WP2.11",
+              "name": "Phase entry cannot read the character arrival that just landed",
+              "different": "This is the initial character made by scene entry. The character is already visible to the first phase\u2019s enter function, but its event is deferred.",
+              "repeat": false
+            },
+            {
+              "name": "Scene entry runs every on_enter function before the player spawn line",
+              "repeat": false
+            },
+            {
+              "item": "WP2.10",
+              "name": "The one-file rules checker loses Cargo package metadata",
+              "different": "The checker now reads the actual game declaration. Recompiling a valid binary target without its Cargo environment rejects the declared game before the probe can read it.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP2 fails four of twelve items. A departed player's input changes their successor's buttons, an indexed query loses an exact rectangle overlap, character spawns and events arrive out of order, and the one-file rules checker rejects a valid game. The 10,000-body crowd produced the same retained digest on Mac, Chrome and the iPhone simulator, and all nine earlier Must Fix findings are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 191166,
+            "cached": 6510464,
+            "output": 15376,
+            "turns": 1
+          },
+          "at": "2026-11-29T05:43:24Z"
         }
       ],
       "authorised": {
