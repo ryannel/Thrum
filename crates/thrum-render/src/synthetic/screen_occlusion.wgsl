@@ -116,6 +116,14 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     // the closest point along that footprint and cap extreme slopes.
     let footprint_axis = select(dx, dy, dot(dy, dy) > dot(dx, dx));
     let perspective_size = max(length(right), length(down));
+    // Once the radius spans less than a half-resolution texel, there is no
+    // reliable contact sample. Fade before that limit so smooth distant
+    // terrain does not acquire a line as it moves through the sampling grid.
+    let resolved_radius = 1.0 - smoothstep(frame.radius / 5.0, frame.radius / 2.0, perspective_size);
+    if resolved_radius == 0.0 {
+        textureStore(gathered, texel, vec4(1.0, depth.y, oct_encode(normal)));
+        return;
+    }
     let undersampled = smoothstep(frame.radius / 18.0, frame.radius / 8.0, perspective_size);
     let footprint_size = length(footprint_axis);
     let footprint = footprint_axis / max(footprint_size, 1e-5);
@@ -189,7 +197,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let edge_distance = min(min(pixel.x, pixel.y), min(f32(frame.extent.x) - pixel.x, f32(frame.extent.y) - pixel.y));
     let contact_strength = 0.14 * (1.0 + 1.5 * undersampled);
     let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
-        * smoothstep(0.0, 16.0, edge_distance);
+        * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
     textureStore(gathered, texel, vec4(visibility, depth.y, oct_encode(normal)));
 }
 
