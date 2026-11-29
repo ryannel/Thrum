@@ -131,22 +131,44 @@ of both native matrices. The four Chrome captures still check all 481 records pe
 Wasm hashes. The same entry serves planned refreshes and GAME-SPLIT WP4.7. The `verify` coverage query still
 answers for exact images. Merges run the CPU reference guard.
 
-Keep the four-hour schedule. The 45-minute watchdog bounds how long the scheduled command waits for
-the full verifier's result for the checked-out commit. One verifier runs independently of that
-wait, in its own clean checkout pinned to the requested revision. It owns the build, captures, scratch and
-device locks through cleanup. For scheduled runs, move lock acquisition from the waiting command to the
-verifier so a retry can join it while it holds capacity. The quiet batch counts this verifier as competing
-work through cleanup, even between attempts. Direct callers of `verify --full` keep their existing lock
-convention. The scheduler still owns retries, coverage and bisect.
+Keep the four-hour schedule and the 45-minute command watchdog. The scheduler takes one exclusive
+resource, `exact-images-result`, before it starts the command timer. Its FIFO queue lets a retry wait for
+a specific comparison to finish. The verifier worker runs independently in a clean checkout pinned to
+the requested commit and owns its scratch, GPU and Chrome capacity through cleanup. The quiet batch
+counts the worker as competing work throughout. Direct callers of `verify --full` keep their lock convention.
 
-Before the watchdog expires, the waiting command returns 75 if the verifier is still advancing. The next
-attempt for that revision rejoins the same run, including a fixed arm already in progress. A later tip or
-bisect revision waits its turn and requires its own result. Keep the run identity and terminal record across
-attempts. After a named failure is delivered, the scheduler's confirmation attempt starts a fresh run.
-Across builds and captures, supervise the active operation for lack of progress. For fixed work, a newly
-completed sample or checkpoint is progress. Repeated status output cannot renew the wait for that step.
-A wedged or lost child, crash, unreadable result or comparison failure yields its named failure, including
-when it occurs between waits. Only a complete record for the requested revision can return 0.
+The scheduled command normally returns the completed result in its first attempt. Two handoffs cover a slow run.
+
+1. If the worker is still advancing near the watchdog, it queues for `exact-images-result` while the waiting
+   command still holds that resource. Ticket acknowledgement is independent of GPU or Chrome admission.
+   Once the worker acknowledges its live ticket, the command returns 75.
+   The worker takes its turn ahead of the retry and releases the resource after it publishes its terminal
+   record and cleans up. The retry then collects the result. While waiting for the resource the scheduler
+   stays on the same commit, consumes no further timed attempts and grants no coverage.
+2. On the first named failure, the collecting command queues a fresh worker on the same resource and waits
+   for its ticket acknowledgement before returning 1. That worker repeats the whole verification on the
+   same commit with fresh captures. The scheduler's next attempt collects this second result. A second
+   mismatch gives the scheduler two failures and starts its bisect from the earlier pass. A passing
+   confirmation returns 0. Each delivery identifies the scheduler flight, requested SHA and worker run,
+   so collecting one failure twice cannot confirm it.
+
+For example, a run yielding at minute 44 and finishing at 51 gives exits `75, 0` on success.
+If its last comparison differs and the fresh run repeats it at minute 102, the exits are `75, 1, 1`
+on the original SHA, even if main advances between observations. A worker must survive the timed
+command's process-group cleanup. Supervise builds and captures for lack of progress. For fixed work,
+only a newly completed sample or checkpoint renews that wait. A wedged or lost child, crash, unreadable
+record or comparison failure gives its named failure, including between attempts. Only a complete
+passing record for the requested revision can return 0.
+
+At activation, pin the scheduled dispatcher independently of the checkout under test. For example, the
+command in `ORCHESTRATE.md` can load a self-contained dispatcher by its tracked Git blob ID. Orchestrate
+reuses that command and resource declaration at each bisect midpoint. For both sides of activation,
+the dispatcher gives the worker the midpoint SHA and the worker supplies GPU and Chrome capacity before
+calling that checkout's own `python3 scripts/exact_baselines.py verify --full`. A pre-WP4 midpoint
+therefore runs its combined matrices and returns their historical verdict, including 75 for a validated
+incomplete capture. At and after WP4 the same invocation selects fixed comparisons. Each checkout
+supplies its own verifier, registry, inputs and comparisons. If the pinned dispatcher cannot be loaded,
+the configured command reports the dispatch problem and exits 75. The scheduler owns verdicts and attribution.
 
 The other entry takes a clean main revision, builds the native release binary and cooker and runs the two
 matrices' realtime selections. It needs Metal and the full authored sequences because elapsed-time route

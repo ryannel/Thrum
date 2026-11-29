@@ -286,3 +286,13 @@
   through the configured command, retry and verdict. A CPU planning probe using orchestrate 3.4.0's
   process runner and verdict function returned 75 at checkpoint 32 and 0 at checkpoint 51 from one worker.
   The plan marks the superseded schedule figures as historical.
+- 2026-11-29 Final design review, Must Fix 1. WP4 queues the advancing worker and then an independent
+  confirmation ahead of their respective collectors. WP4.1 requires the scheduler to record two late
+  mismatches against the original SHA and start its bisect even after main advances.
+- 2026-11-29 Final design review, Must Fix 2. WP4 pins the dispatcher independently of the bisect checkout.
+  Its worker supplies GPU and Chrome capacity to each revision's own `verify --full`. WP4.1 requires
+  a passing legacy-only midpoint and attribution to the first changed image at activation.
+- 2026-11-29 Planner's CPU probe exercised orchestrate 3.4.0's FIFO locks, retries and bisect with
+  detached fixture workers. Main advanced in both cases. The requested SHA passed with exits `75, 0`
+  or failed with `75, 1, 1`. The bisect passed the legacy midpoint under both device locks and named
+  the activation commit that changed the fixture bytes.
