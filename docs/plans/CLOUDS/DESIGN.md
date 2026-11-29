@@ -278,7 +278,7 @@ on each round. Use the following questions to locate a failure in that sky.
 The beach and island gameplay views in *Horizon Forbidden West: Burning Shores* set the bar for
 massing, depth and relief. Their coastal sunset and the low Sun over the riders in *Red Dead
 Redemption 2* show how much of a cloud's shape is still legible against a coloured sky. Judge in
-words in the running game. [Guerrilla's four gameplay views, slide 188](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=188)
+words in the running game. [Guerrilla's four gameplay views, slide 188](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=193)
 · [Rockstar's low-Sun landscape](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_d1a8f5a69155c3186c65d1da90491fcfd43663d9.1920x1080.jpg).
 
 | Look at | What must read in the player view |
@@ -1189,14 +1189,31 @@ camera, wind and quality knobs fixed in both arms. Match each capture to its tim
 recipe, output, render and layer extents, and cloud settings. Record load, whole-frame and affected
 pass times, work counts and allocated bytes. Inspect the candidate at native output size toward and
 across the Sun as well, so near crowns and backlit edges survive the same gameplay reconstruction.
-Adopt only on the [cloudscape inspection](#cloudscape-inspection), the shared-field probes below
-and capture-off cost consistent with the 8.33 ms frame interval. A cheaper arm that still misses
-the interval has not established headroom. The earlier 40 m arms measured about 182 and 179 ms
-median whole-frame GPU time after the first submission under their recorded load. Start cost work
-at the map fill, binning the existing chords once, skipping empty work and accumulating their
-height distribution in the same sweep. WP17.5 records first-frame cost on the retained renderer.
+Apply the [cloudscape inspection](#cloudscape-inspection) and the shared-field probes below.
+Screen cost against the 8.33 ms interval using the median whole-frame GPU time after warm-up at
+each height. A missing measurement leaves the screen incomplete. For a miss, repeat the affected
+view capture-off with the candidate and clouds absent in the same window at the same render extent.
+Bracket the candidate with the absent arm. Use the existing renderer comparison, load, named pass
+times and submitted work to locate the extra cost.
+
+- If both absent runs fit the interval, non-cloud work is comparable, and the repeat shows the
+  candidate crossing the interval with the excess accounted for by cloud work on the frame's
+  critical path at either height, reject that candidate. Use the remaining attempt, if available, on the identified
+  cause. After two rejected candidates, stop under the attempt limit.
+- If the comparison cannot attribute the miss (for example, non-cloud work alone exceeds the
+  interval or varies enough to explain the difference), record the timings, load and unresolved
+  cost at that height. If neither height shows an attributable overrun and the visual and density
+  inspections pass, advance the candidate to WP25 with this open cost question.
+- If the warmed median fits at both heights, record that the cost screen passed.
+
 [WP25's quiet wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
-decides presented cadence.
+decides presented cadence for the retained renderer.
+
+The earlier 40 m arms measured about 182 and 179 ms median whole-frame GPU time after the first
+submission under their recorded load. Both arms drew clouds. Start the investigation at map fill,
+checking that the existing chords are binned once, empty work skipped and the height distribution
+accumulated in the same sweep. Record the retained form's digest with the visual verdict for
+[WP17.5's first-frame measurement](#cost-account).
 
 ### Distant heaped density
 
@@ -1438,8 +1455,11 @@ depth, the beam's lobe), keeps one term for every consumer, and says in the evid
 - **Cloudy sunset in the valley.** In the cloud-enabled game, the sunset presets use the visible sky
   selection and the preset's normal weather and placed share. Keep the ordinary sunset camera.
   Check the submitted selection, coverage, Sun elevation and exposure, then follow opacity and
-  scattered light into the composite if clouds disappear. The WP24 valley receipt reports cloud
-  shade off. It provides a clear control. The cloudy sunset must carry the shapes through the
+  scattered light into the composite if clouds disappear. The gradient in the archived WP24 sunset records the appearance.
+  Its `cloud_shade` field describes the diagnostic stand-in. A separate [overcast runtime
+  receipt](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-overcast-runtime.json) records production
+  Sky at coverage 1.0 with that stand-in disabled. Use WP17.9’s fresh matched Sky and off receipts
+  to establish the production selection in each sunset control image. The cloudy sunset must carry the shapes through the
   same atmosphere and exposure used for the land. [Valley receipt](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-capture.json).
 - **Night.** With no Moon in scope, clouds are lit by the night sky alone and read as dark shapes that hide
   stars.
@@ -2659,13 +2679,15 @@ to find the cause and what was fixed or left as a follow-up in the log. Stutter 
 step that does not match its frame's display time, is judged in the `realtime` inspections.
 
 The ambition is the display's full refresh, and whole-frame tuning is the later performance phase. **No timing
-figure decides whether an item passes, whether a work package is Done or whether the next one starts**, with
+figure alone decides whether an item passes, whether a work package is Done or whether the next one starts**, with
 one exception: WP20 holds the weather sky to the display's refresh in the game as a player runs it, by the
 refreshes it loses and the longest it stalls beyond the same game without clouds, both from the OS-reported
 presented times
 ([below](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)), and WP25 holds the puff form to
 the same rule. What the game loses without clouds decides nothing there, and pass times stay tripwires there
-too.
+too. WP17.7 applies this rule by investigating an 8.33 ms miss and rejecting a form only on
+the [matched evidence of attributable cloud work](#wp17-cloud-form). An inconclusive shared run
+advances with its investigation if the visual and density inspections pass.
 `cloud_cost.py check` measures the scene again and fails only on a missing measurement or a missing
 investigation. It holds the committed record and its own fresh measurement to one list: for the scene named,
 a run with clouds absent and a run with clouds visible, at one view; and from the visible run, the cloud
@@ -2690,11 +2712,20 @@ of the weather volume in one frame as a time above zero. A record with a speed m
 with no largest fill, is turned away too (WP24.5).
 
 WP17.5 takes the first-frame record after WP17.7 accepts the gameplay renderer, with the shared keys and their
-staging allocation. Identify the measured renderer revision and base its tripwire investigations on
-those measurements. In both the saved fixture and the fresh result report `far_form` from the active
-renderer (`baseline` or `vertical-profile`). For the absent arm and the five existing sky arms,
-`check` repeats the saved settings. Match arms by selection, refresh stride and local light sample count. Each pair must have identical resource names and byte counts. GPU times are measured
-on each run and can vary. Keep WP3.9 beside the new record as the pre-volume negative control.
+staging allocation. Each candidate reports a SHA-256 digest derived from the production inputs that
+distinguish its form. These include the crown and density source used in the build, the map-fill
+shader and its source inputs, and the resolved form selectors or parameters that choose between attempts. Hash the
+same inputs in the gameplay and cost builds. A change to crown placement or map-fill work changes
+the digest even with identical allocations and far form. An unrelated merge preserves it.
+
+WP17.7 records the digest from the submitted gameplay arm beside its visual verdict and checkpoint.
+Each of WP17.5's five sky arms emits its active digest with the timing samples. Save those receipts
+and investigate their tripped wires. The check compares each saved and fresh sky digest with the
+qualified digest recorded from WP17.7. Review that value against the original gameplay verdict.
+Both records also identify the active `far_form` (`baseline` or `vertical-profile`). Pair the absent
+arm and five sky arms by selection, refresh stride and local light sample count. Compare resource
+names and byte counts in each pair. GPU times may vary between runs. Keep WP3.9 beside the new
+record as the pre-volume negative control.
 
 ## Risks
 
