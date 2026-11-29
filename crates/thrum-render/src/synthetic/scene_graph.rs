@@ -1252,9 +1252,7 @@ impl super::SyntheticTargetInputs {
                         wgpu::TextureUsages::empty()
                     },
             },
-            // The target owns the maps: a horizon height layer whose inputs are unchanged
-            // stays from the frame that drew it.
-            ResourceScope::Imported { initialized: true },
+            ResourceScope::Transient,
         )?;
         // Every caster pass interpolates translations by the history
         // serials' presentation alpha.

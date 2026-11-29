@@ -1650,16 +1650,6 @@ impl SceneContribution for CookedAssets {
         self.live.as_ref()?.drawn()?.shadow_bounds
     }
 
-    fn shadow_caster_revision(&self) -> Option<u64> {
-        // A binding's caster meshes and placements are fixed; a swap draws another binding.
-        Some(
-            self.live
-                .as_ref()
-                .and_then(|live| live.drawn())
-                .map_or(0, |bound| bound.revision),
-        )
-    }
-
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(live) = &self.live
             && let Some(bound) = live.drawn()

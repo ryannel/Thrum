@@ -884,9 +884,6 @@ impl PreparedSynthetic {
                 create_route_pipeline(module, "compacted_vertex", primitive, CameraDraw::Forward)
             });
         }
-        if let Some(route) = &bucket_route {
-            instance_upload.set_height_aloft(route.aloft_slots(), &scene.instances);
-        }
         let dry_pipelines = dry_shader.as_ref().map(|module| {
             [Some(wgpu::Face::Back), None].map(|cull_mode| {
                 create_route_pipeline(

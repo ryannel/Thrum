@@ -572,14 +572,6 @@ impl BucketRoute {
         &self.caster_draws
     }
 
-    /// Each logical slot whose mesh the horizon height layer leaves out.
-    pub(super) fn aloft_slots(&self) -> Vec<bool> {
-        self.slot_meshes
-            .iter()
-            .map(|mesh| self.aloft.contains(mesh))
-            .collect()
-    }
-
     pub(super) fn height_caster_draws(&self) -> &[CasterDraw] {
         self.height_caster_draws
             .as_deref()

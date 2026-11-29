@@ -683,13 +683,6 @@ impl SceneContribution for SceneContributions {
             entry.draw_shadow(pass);
         }
     }
-    fn shadow_caster_revision(&self) -> Option<u64> {
-        // Known only when every member knows its own; members draw in list order.
-        self.entries.iter().try_fold(0_u64, |combined, entry| {
-            let revision = entry.shadow_caster_revision()?;
-            Some(combined.rotate_left(21) ^ revision.wrapping_mul(0x9e37_79b9_7f4a_7c15))
-        })
-    }
     fn submitted(&mut self, history_advanced: bool) {
         for entry in &mut self.entries {
             entry.submitted(history_advanced);

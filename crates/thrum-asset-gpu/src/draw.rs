@@ -54,12 +54,7 @@ pub(crate) struct Bound {
     pub(crate) continued: Cell<bool>,
     draw_counts: (usize, usize, usize),
     indirect_meshlets: u32,
-    /// Distinct for each binding, so a Sun caster draw names the set it appends.
-    pub(crate) revision: u64,
 }
-
-/// Bound revisions start at one: zero names a contribution with no casters.
-static NEXT_BOUND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl Bound {
     pub(crate) fn ray_instances(
@@ -669,7 +664,6 @@ impl Pipelines {
             continued: Cell::new(false),
             draw_counts,
             indirect_meshlets,
-            revision: NEXT_BOUND.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         }
     }
 

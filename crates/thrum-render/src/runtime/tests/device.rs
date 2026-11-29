@@ -454,6 +454,136 @@ fn pending_slots(host: &mut Host) {
     assert_eq!(host.pending_frames(), IN_FLIGHT);
 }
 
+#[cfg(all(target_os = "macos", feature = "creation-counters"))]
+#[test]
+fn submitted_sun_map_is_readable_and_counted_once_per_slot() {
+    use crate::capabilities::{DeviceProfile, DeviceRestriction, Recipe};
+    use thrum_test_support::readback::{self, Mip};
+
+    for (name, profile, recipe) in [
+        ("apple-tile", DeviceProfile::Native, Recipe::AppleTile),
+        ("portable", DeviceProfile::Portable, Recipe::Portable),
+    ] {
+        let Some(gpu) = crate::test_device::open(
+            "submitted Sun map storage",
+            Some(wgpu::Backend::Metal),
+            profile,
+            &DeviceRestriction::default(),
+        ) else {
+            return;
+        };
+        let capabilities = gpu.capabilities.with_recipe_override(name).unwrap();
+        assert_eq!(capabilities.recipe(), Ok(recipe));
+        pollster::block_on(async {
+            let mut control = culled_host(
+                &capabilities,
+                &gpu.queue,
+                Policy::default(),
+                CullMode::Direct,
+                false,
+            )
+            .await;
+            let control_report = control.storage_report();
+            let control_frame = control
+                .advance(Duration::ZERO)
+                .unwrap()
+                .encode_scene()
+                .unwrap();
+            let baseline = control_frame.frame_extent().unwrap();
+            drop(control_frame);
+            drop(control);
+
+            let mut host = host(&capabilities, &gpu.queue, Policy::default()).await;
+            assert!(host.submitted_shadow_witness().is_none());
+            let storage = host.storage_report();
+            let mut witnesses = Vec::new();
+            for index in 0..IN_FLIGHT {
+                // Leave the first submission in flight while preparing the second slot.
+                let (report, advanced) = host.admit_world(Duration::ZERO).unwrap();
+                let frame = super::super::AdvancedFrame {
+                    host: Some(&mut host),
+                    report: Some(report),
+                    tick_cpu: advanced.tick_cpu,
+                    wall_start: super::super::Instant::now(),
+                    recovered_publication: advanced.recovered_publication,
+                }
+                .encode_scene()
+                .unwrap();
+                let extent = frame.frame_extent().expect("prepared frame extent");
+                assert!(frame.submit(None).unwrap().submitted);
+                assert_eq!(host.pending_frames(), index + 1);
+                let witness = host.submitted_shadow_witness().expect("in-flight Sun map");
+                assert!(
+                    !witnesses.contains(witness),
+                    "each slot owns a different map"
+                );
+                assert!(witness.usage().contains(wgpu::TextureUsages::COPY_SRC));
+                assert_eq!(witness.format(), wgpu::TextureFormat::Depth32Float);
+                assert_eq!((witness.mip_level_count(), witness.sample_count()), (1, 1));
+                let size = witness.size();
+                assert_eq!(
+                    (size.width, size.height, size.depth_or_array_layers),
+                    (2048, 2048, 20)
+                );
+                let pixel = witness
+                    .format()
+                    .block_copy_size(Some(wgpu::TextureAspect::DepthOnly))
+                    .unwrap();
+                let bytes = u64::from(size.width)
+                    * u64::from(size.height)
+                    * u64::from(size.depth_or_array_layers)
+                    * u64::from(pixel);
+                let allocation = (baseline.target_textures + 1, baseline.target_bytes + bytes);
+                assert_eq!((extent.target_textures, extent.target_bytes), allocation);
+                let slot_report = |report: &str, allocation| {
+                    let slot = format!("slot={index}\n");
+                    assert!(
+                        report
+                            .split_once(&slot)
+                            .unwrap()
+                            .1
+                            .split("\nslot=")
+                            .next()
+                            .unwrap()
+                            .lines()
+                            .any(|line| line.starts_with(&format!(
+                                "unique textures/nominal bytes={allocation:?} "
+                            )))
+                    );
+                };
+                slot_report(
+                    &control_report,
+                    (baseline.target_textures, baseline.target_bytes),
+                );
+                slot_report(&storage, allocation);
+                let depth =
+                    readback::texture(&gpu.device, &gpu.queue, witness, Mip::layer(0, 0), 0..4);
+                assert!(f32::from_le_bytes(depth.try_into().unwrap()).is_finite());
+                println!(
+                    "{recipe:?} slot {index} submission {}: {size:?} {:?}, map bytes {bytes}, control {}/{}, storage_report and FrameExtent {}/{}",
+                    extent.submission,
+                    witness.format(),
+                    baseline.target_textures,
+                    baseline.target_bytes,
+                    allocation.0,
+                    allocation.1
+                );
+                witnesses.push(witness.clone());
+            }
+            let samples = metal::drain_samples(&mut host);
+            for sample in samples {
+                let timings = sample.gpu_pass_ns.expect("real Metal timings");
+                assert!(
+                    timings
+                        .passes()
+                        .iter()
+                        .any(|pass| pass.name.as_ref() == "synthetic Sun horizon heights")
+                );
+            }
+        });
+    }
+}
+
 /// Metal-only device tests and the fixtures only they use.
 mod metal {
     use super::*;

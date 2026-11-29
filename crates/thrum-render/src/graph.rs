@@ -1067,17 +1067,6 @@ impl GraphTextures {
 }
 
 impl CompiledGraph {
-    /// The allocation properties of an imported resource its owner creates.
-    pub(crate) fn imported_descriptor(&self, resource: &ResourceId) -> Option<&ResourceDescriptor> {
-        if !Arc::ptr_eq(&resource.owner, &self.owner) {
-            return None;
-        }
-        self.resources
-            .get(resource.index)
-            .filter(|resource| matches!(resource.scope, ResourceScope::Imported { .. }))
-            .map(|resource| &resource.descriptor)
-    }
-
     /// Logical load and store bytes for each pass's declared attachments.
     ///
     /// This counts complete declared subresources once per operation. It does not

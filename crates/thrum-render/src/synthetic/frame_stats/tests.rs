@@ -179,23 +179,10 @@ fn the_horizon_height_pass_reports_in_the_far_shadow_bucket() {
     )
     .unwrap();
     assert_eq!(&[values.shadow_near(), values.shadow_far()], &[1.0, 2.0]);
-    // A retained height layer records no horizon pass; the cascades still match.
-    let retained = timings(&["synthetic Sun shadow near", "synthetic Sun shadow far"]);
-    let (values, _, _) = pass_durations(
-        &retained,
-        false,
-        SceneTimingLayout {
-            shadows: Shadows::Unculled,
-            cascades: 2,
-            ..TRANSFORMS
-        },
-    )
-    .unwrap();
-    assert_eq!(&[values.shadow_near(), values.shadow_far()], &[1.0, 1.0]);
-    let missing_far = timings(&["synthetic Sun shadow near", "synthetic Sun horizon heights"]);
+    let missing = timings(&["synthetic Sun shadow near", "synthetic Sun shadow far"]);
     assert!(
         pass_durations(
-            &missing_far,
+            &missing,
             false,
             SceneTimingLayout {
                 shadows: Shadows::Unculled,

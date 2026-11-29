@@ -685,7 +685,7 @@ struct SceneContext<'a> {
     readback: Option<&'a mut PixelReadback>,
     contribution: Option<&'a mut (dyn SceneContribution + 'static)>,
     contribution_frame: ContributionFrame,
-    cooked_shadow_fit: Option<(bool, [u8; shadow::CASTER_VIEW_BYTES])>,
+    cooked_shadow_fit: Option<bool>,
     exposure_side: usize,
     overlay_written: bool,
 }
@@ -721,9 +721,8 @@ impl SceneContext<'_> {
     }
 
     /// Write this recording's Sun fit once, before the first pass that reads
-    /// the caster views; whether the cooked contribution draws into it, and
-    /// the height layer's caster view.
-    fn shadow_fit(&mut self) -> Result<(bool, [u8; shadow::CASTER_VIEW_BYTES]), RenderError> {
+    /// the caster views; whether the cooked contribution draws into it.
+    fn shadow_fit(&mut self) -> Result<bool, RenderError> {
         let shadow = self
             .prepared
             .shadow
@@ -757,32 +756,8 @@ impl SceneContext<'_> {
         result?.then_some(()).ok_or(RenderError::GraphPassMismatch)
     }
 
-    /// The horizon height layer's inputs this recording, or `None` when a
-    /// drawn contribution cannot say whether its casters changed.
-    fn height_key(
-        &self,
-        target: u64,
-        view: [u8; shadow::CASTER_VIEW_BYTES],
-        draw_contribution: bool,
-    ) -> Option<shadow::HeightKey> {
-        let contribution = match self.contribution.as_deref() {
-            Some(contribution) if draw_contribution => Some(contribution.shadow_caster_revision()?),
-            _ => None,
-        };
-        let (casters, moving) = self.prepared.instance_upload.height_casters();
-        Some(shadow::HeightKey {
-            target,
-            generation: self.generation,
-            view,
-            casters,
-            alpha: moving.then(|| self.prepared.history.presentation_alpha().to_bits()),
-            two_sided: self.prepared.instance_upload.two_sided_count() != 0,
-            contribution,
-        })
-    }
-
     fn shadow(&mut self, index: usize, pass: &CompiledPass) -> Result<(), RenderError> {
-        let (draw_contribution, height_view) = self.shadow_fit()?;
+        let draw_contribution = self.shadow_fit()?;
         let shadow = self
             .prepared
             .shadow
@@ -793,15 +768,6 @@ impl SceneContext<'_> {
             .shadow
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
-        // An unchanged height layer stays in the target's retained Sun maps.
-        if index == shadow::HEIGHT_LAYER
-            && shadow.height_retained(
-                shadow_target.id,
-                self.height_key(shadow_target.id, height_view, draw_contribution),
-            )
-        {
-            return Ok(());
-        }
         let (cascade, _) = shadow::layer_sample(index, shadow::MAPS);
         let prepared = &self.prepared;
         let arena = &prepared.mesh_arena;
@@ -1732,9 +1698,6 @@ impl PreparedSynthetic {
 
     /// Advance retained camera, transform and exposure sides after successful submission.
     pub fn commit_frame(&mut self) {
-        if let Some(shadow) = &self.shadow {
-            shadow.commit_height();
-        }
         if let Some(atmosphere) = self.atmosphere.as_mut() {
             atmosphere.commit();
         }
@@ -2373,12 +2336,7 @@ impl OffscreenTarget {
                 .pack_aux(width, height),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let (shadow, air_shadow) = prepared.prepare_target_shadows(
-            device,
-            &textures,
-            &ids,
-            &night.as_ref().unwrap_or(&day).readback,
-        )?;
+        let (shadow, air_shadow) = prepared.prepare_target_shadows(device, &textures, &ids)?;
         let prepass_depth = ids
             .prepass_depth
             .as_ref()
