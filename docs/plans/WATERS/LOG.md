@@ -2351,3 +2351,12 @@
 - 2026-11-30 WP10 design review, Must Fix 1. WATERS writes lens crossings to the reactive attachment
   on Metal and Chrome even on the first wholly dry submission. WP10.14 checks the exposed hull colour,
   depth and motion, full rejection at the newly dry pixel and continuing history at its dry neighbour.
+- 2026-11-30 WP10's paired cost check passed on portable Metal. The sea and lake records repeat the
+  2560×1440 gale views with the craft in each arm. The sea's completion brackets survived a timestamp
+  refusal. The lake retained timestamps and named pass timings. Both retain the previous record and
+  tripwire investigations. [WP10.11 cost](../../../.orchestrate/evidence/WATERS/WP10/gale-cost-65c1e420eaa1.json).
+- The worktree adds five startup winds to the shared routes, lake stage views, a 1–40 m sea vista and
+  live budgets for screen-space optics. Metal exercised the optics, caustics and shaft controls at both
+  ends of their ranges with the same pipelines. WP10.10 also requires mirror-view count and extent,
+  whose runtime consumer belongs to WP14. The full WP10 checks and visual review remain open.
+  [WP10 handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).

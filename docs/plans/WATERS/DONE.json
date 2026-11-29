@@ -2188,7 +2188,7 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2307,8 +2307,8 @@
           "ask": "Do the matched checkpoint and candidate GPU timestamps include each cut's preparation and downstream passes, the water-absent control and the whole-frame span? Do the retained routes on both hosts preserve the glitter, split waterline, moving bed net and shafts for the cuts credited with a saving?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/gale-cost-65c1e420eaa1.json",
           "verdict": "",
           "review": ""
         },
