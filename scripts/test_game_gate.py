@@ -96,6 +96,10 @@ dependencies = ["engine"]
         return result
 
     def test_worktree_build_and_command_preserve_source(self):
+        # An explicit Cargo build directory selects caller-local merge verification.
+        # A detached game must not write there or reuse another invocation's engine.
+        caller_build = self.root / "caller-build"
+        self.env["CARGO_BUILD_BUILD_DIR"] = str(caller_build)
         before = self.snapshot()
         self.gate("test")  # sibling engine returns 1; only the linked worktree returns 2
         record = json.loads(self.record.read_text())
@@ -110,6 +114,7 @@ dependencies = ["engine"]
         (self.games / "sample/Cargo.lock").unlink()
         self.gate("test", options=("--allow-dirty",))
         self.assertFalse((self.games / "sample/Cargo.lock").exists())
+        self.assertFalse(caller_build.exists())
 
     def test_override_missing_dirty_and_failure_codes(self):
         self.env["THRUM_GAMES"] = str(self.root / "missing")

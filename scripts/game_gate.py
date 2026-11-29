@@ -108,7 +108,10 @@ def run(args, engine=ROOT):
             elif args.command == "boundary":
                 code = 0
             else:
-                env = dict(os.environ, CARGO_TARGET_DIR=str(stage / "target"), RUSTC_WRAPPER="")
+                # Keep final artifacts and intermediates inside this staging run.
+                target = str(stage / "target")
+                env = dict(os.environ, CARGO_TARGET_DIR=target,
+                           CARGO_BUILD_BUILD_DIR=target, RUSTC_WRAPPER="")
                 cargo = ["rustup", "run", "stable", "cargo"]
                 build = subprocess.run([*cargo, "build", "--offline", "--manifest-path", str(game / "Cargo.toml")], cwd=game, env=env)
                 record["build_exit_code"] = build.returncode
