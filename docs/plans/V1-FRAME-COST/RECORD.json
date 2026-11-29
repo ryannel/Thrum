@@ -218,7 +218,62 @@
     },
     "WP3": {
       "definitions": "a4f2b13a09d57cac87767db325cc1bb8fe84fd4fde5fe1879f1369acf064cd17",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2d4a1a199881e04a41f867e26fd92e4fe06c94af",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md",
+          "items": {
+            "WP3.1": "fail",
+            "WP3.2": "fail",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Submitted Sun map readback loses the retained texture",
+              "repeat": false
+            },
+            {
+              "name": "Per-slot storage omits the retained Sun map array",
+              "repeat": false
+            },
+            {
+              "name": "Apple tile valley lacks a matched replacement for the drifting pair",
+              "item": "WP3.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome compares different drawn workloads without the fixed-workload pair",
+              "item": "WP3.2",
+              "repeat": false
+            },
+            {
+              "name": "The decision to ship lacks integrated non-regression",
+              "item": "WP3.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails. Reusing the Sun horizon height layer preserved the submitted image and removed about 0.163 ms of median exit work on both Mac recipes. Moving the Sun maps broke their public readback and hid 320 MiB per frame slot from the storage report. The paired timings also leave integrated non-regression unresolved on Apple tile valley and Chrome.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 208368,
+            "cached": 14809600,
+            "output": 31188,
+            "turns": 1
+          },
+          "at": "2026-11-29T15:57:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 2",
