@@ -740,8 +740,8 @@
             ".config/architecture.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
           "verdict": "",
           "review": ""
         },
@@ -766,8 +766,8 @@
             ".config/architecture.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.2.log",
           "verdict": "",
           "review": ""
         },
@@ -795,8 +795,8 @@
             "examples/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.3.log",
           "verdict": "",
           "review": ""
         },
@@ -821,8 +821,8 @@
             ".config/architecture.toml"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.4.log",
           "verdict": "",
           "review": ""
         },
@@ -847,8 +847,8 @@
             ".config/architecture.toml"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.5.log",
           "verdict": "",
           "review": ""
         },
@@ -879,8 +879,8 @@
             "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.6.json",
           "verdict": "",
           "review": ""
         },
@@ -910,8 +910,8 @@
             "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.7.json",
           "verdict": "",
           "review": ""
         },
@@ -920,8 +920,8 @@
           "statement": "A guide, `docs/SIM3D.md`, linked from the creator guide, tells a game maker how to use 3D collision without reading engine source: the shapes and how a turned or scaled box is given; the query domain and what is refused; the contact tolerance, what touching means and the precision at boundaries; the pair tests and the three ways a sweep meets a thing; the collider index's queries, orders and counts; fixed collision's pieces, layers, ground height, heightfield triangles and source bytes; the move's settings, answers, legs and their times; the stated limits (a gap too tight to ride, a low lip rolled over, the 4,096-unit motion, no rigid bodies, no turning or carrying); and how to run the conformance command and the walk on the three targets.",
           "ask": "Do the commands the guide gives run as written at the claimed commit? Does each topic the statement lists appear, with the numbers the crate's public constants hold? Could a game maker write a rule that moves a character and casts a ray from the guide and the public API's documentation alone?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
           "verdict": "",
           "review": ""
         },
@@ -930,8 +930,8 @@
           "statement": "The maturity ledger's `sim3d` entry says what this module proved and what it did not.",
           "ask": "Does the entry keep implementation, correctness, device and performance apart, and give the cost figures as taken under load? Does it name as not run a physical iPhone, an x86 processor, Android and any browser other than Chrome, and claim no speed for the simulator?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
           "verdict": "",
           "review": ""
         }

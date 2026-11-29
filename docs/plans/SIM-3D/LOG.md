@@ -159,3 +159,12 @@
   four legs and the largest contact count was three. The public limits are 12 legs and
   16 contacts, with the latter exercised by an initial-overlap overflow test.
   [Target proofs and capacity counts](../../../.orchestrate/evidence/SIM-3D/WP4/README.md).
+- 2026-11-29 WP5 runs a registered sphere, capsule and cuboid walk through fixed collision and a collider
+  index. Mac development and release, Chrome Wasm and iPhone simulator function matched all 15,691 vectors
+  and all 16 corrected walk digests. The Mac serial and forced-parallel walks match, and both digest guards
+  identify the changed tick. The creator guide now includes a runnable move and ray example.
+- 2026-11-29 For the SDK planner, each 2,000-move batch exceeded a 60 Hz tick on both targets. Two release
+  runs taken under load measured 54.72–267.37 ms on Mac and 65.19–258.17 ms in Chrome, with
+  2,000 final floor reports per ground and zero warmed allocations. The figures are for the recorded
+  ground-contact workloads, with the visit counts and retained SIM-2D comparisons alongside.
+  [Target proofs and cost records](../../../.orchestrate/evidence/SIM-3D/WP5/README.md).
