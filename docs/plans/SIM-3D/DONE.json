@@ -357,7 +357,7 @@
     {
       "id": "WP3",
       "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
       "items": [
         {
@@ -412,8 +412,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/flat-cuboid/WP3.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -516,13 +516,19 @@
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Ground height misses the closed edge of a tilted flat cuboid",
+          "name": "Ground height drops a solid cuboid edge when the ray starts at the domain ceiling",
           "item": "WP3.3",
-          "different": "The ray misses a point on the closed edge of a zero-thickness cuboid because its computed plane no longer contains that edge. Both prior positive-thickness cases now pass.",
+          "different": "The supplied solid half-edges are exactly perpendicular. Rounding their projected slab distances separates coincident crossings on a long ray. The earlier transverse flat-cuboid edge now hits.",
+          "repeat": false
+        },
+        {
+          "name": "Solid cuboid clipping loses a placed edge after nonuniform scale",
+          "item": "WP3.3",
+          "different": "A regular profile scale rounds the half-edges of an accepted solid box. Using them as face normals cuts off its edge even on a short ray. The earlier zero-thickness plane case now hits.",
           "repeat": false
         }
       ]

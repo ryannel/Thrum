@@ -715,7 +715,7 @@
         {
           "verdict": "fail",
           "commit": "670e151b626d1d3ec74000caf1b8f1b278c31b01",
-          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review-2.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -751,6 +751,52 @@
             "turns": 1
           },
           "at": "2026-11-29T07:29:05Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1d5694083b93e5e274dc9a45001722e4014160a5",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Ground height drops a solid cuboid edge when the ray starts at the domain ceiling",
+              "item": "WP3.3",
+              "different": "The supplied solid half-edges are exactly perpendicular. Rounding their projected slab distances separates coincident crossings on a long ray. The earlier transverse flat-cuboid edge now hits.",
+              "repeat": false
+            },
+            {
+              "name": "Solid cuboid clipping loses a placed edge after nonuniform scale",
+              "item": "WP3.3",
+              "different": "A regular profile scale rounds the half-edges of an accepted solid box. Using them as face normals cuts off its edge even on a short ray. The earlier zero-thickness plane case now hits.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 passes seven of eight items. WP3.3 fails because a ground query can miss the closed edge of a solid cuboid and select terrain more than ten units below it. The previously reported tilted flat cuboid now returns the expected edge and corner heights.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 118865,
+            "cached": 3195904,
+            "output": 11913,
+            "turns": 1
+          },
+          "at": "2026-11-29T09:53:13Z"
         }
       ],
       "authorised": {
