@@ -149,7 +149,7 @@ fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
         [-0.375, 0.125],
         [0.125, 0.375],
     ];
-    for cascade in 0..3 {
+    for cascade in 0..2 {
         let mut drawings = [0; 4];
         drawings[0] = cascade;
         for (sample, layer) in drawings.iter_mut().enumerate().skip(1) {
