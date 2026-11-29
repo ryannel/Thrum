@@ -279,3 +279,5 @@
   [Run record](../../../.orchestrate/evidence/BASELINE-GUARD/WP3/record.json) ·
   [Wasm identity tests](../../../.orchestrate/evidence/BASELINE-GUARD/WP3/wasm-identity.log) ·
   [Reference guard](../../../.orchestrate/evidence/BASELINE-GUARD/WP3/reference-guard.log)
+
+- 2026-11-29 WP4 planned after exact-images on `527712a99d67` recorded an incomplete Apple tile route and passed on the same commit. All registered images stay on the existing schedule. The lead's quiet batch takes the realtime arms after APPLE-TILE WP14.

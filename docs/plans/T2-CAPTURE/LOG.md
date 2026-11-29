@@ -118,3 +118,5 @@
   shutdown cases passed. The signed launcher left no profile or browser after faults on both sides
   of spawn before DevTools. Hardware Chrome probes passed ordinary close and both control-disconnect
   cases. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/M4/profile-ownership.md).
+
+- 2026-11-29 WP5 planned after the 26 November workspace hash case expired at 30 seconds. The repeated 180-second and 3,000-second messages in successful runs are injected negative controls in WP3.3. WP5 retains them and removes host timing and probe costs from the CPU suite.

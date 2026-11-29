@@ -4,8 +4,7 @@ Engine capture for every visual work package. [Design](DESIGN.md) · [brief](BRI
 [log](LOG.md) · [module list](../ARCHITECTURE.md)
 
 ## Open for the human
-- Assumption: the motion arms that fail are not on a fixed clock, as the request assumed. They step on real elapsed time, so waiting for the ring means fewer frames, drawn later, and every frame that is drawn is kept. That is safe here because those arms compare no pixels. The other choice takes the motion arms out of the main-branch check, which also ends the dependence on load but stops running motion on main.
-- Assumption: only the motion arms of the exact-images check wait for the ring. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait.
+- Assumption: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait.
 - Assumption: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame.
 - Assumption: a validated Chrome capture can pass after TERM or KILL during requested shutdown if all owned processes are confirmed gone, cleanup succeeds, and the launcher records both denied permission preflights.
 
@@ -48,3 +47,12 @@ LaunchServices path shared by `scripts/capture_v1_browser.mjs` and `scripts/capt
 Coordinate the change with the cleanup helper in `scripts/check_v1_browser.mjs` and its direct-child and
 LaunchServices callers. Drive the shutdown cases deterministically with stand-in processes so the proof
 doesn't depend on recreating the machine load. The shared `exact-images` run on main supplies WP4.3.
+
+## WP5 Capture verdicts remain reliable when builders load the Mac
+
+Start with the genuine `test_real_capture_command` hash-case timeout in the 26 November workspace run
+`20261126-151256-a644e5a534f4-48091-129`. The later 180-second and 3,000-second messages also appear in
+passing runs. [The design](DESIGN.md#capture-verdict-tests-under-builder-load-wp5) distinguishes those
+deliberate controls from the cost of exercising them. Keep the suite in xtask's ordinary discovery. Record the
+suite duration and load before and after the change using the targeted unittest run. Use those observations
+to report the cost removed without making elapsed seconds a correctness assertion.

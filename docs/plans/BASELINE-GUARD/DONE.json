@@ -193,6 +193,48 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-TILE:WP14",
+        "T2-CAPTURE:WP5"
+      ],
+      "quality_bar": "The normal exact-image verdict depends on all registered samples and identities. The separately scheduled elapsed-time verdict requires a complete run on the reserved Mac.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The normal full verifier dispatches the complete fixed selections of M1 and M2 and all four registered Chrome comparisons. A progressing fixed matrix can finish beyond its former total stage deadline under an injected clock. A byte or identity mismatch, wrong Wasm receipt, missing arm, crash or stalled child fails by name. The ordinary entry starts zero realtime arms. Guard: a CPU verifier test records dispatch and exercises progress, completion and refusal through the normal entry.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "The recurring quiet job defers a busy window before device work, admits a drained and reserved window once, and runs both realtime selections on one main revision. Complete, explicitly incomplete and corrupt results produce respectively a pass, an unjudged record with the condition, and a failure. Losing the reservation leaves timing unjudged and never masks a known integrity failure. Release qualification requires exact and motion passes on its own revision. Guard: scheduler and runner tests drive busy, admitted, interrupted, incomplete, corrupt, and wrong-revision cases with a controlled scheduler and child.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace the recurring trigger from the lead's schedule through reservation, child invocation and result publication. Does it drain competing work and exclude new starts for the run, leave a missed window due, and release capacity on exit? Can either ordinary check accidentally start or claim this motion run?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "One clean candidate's fixed-only verifier record contains the native comparisons and all 481 records in each of the four Chrome sets, bound to the proving Wasm. Its log and the quiet schedule's dispatch record account for every prior matrix arm. The registered reference blobs and equality rules survive both landings. Record: one candidate exact run, the selected commands for an admitted quiet batch on a fixture, and the reference guard's pin audit.",
+          "check": "python3 .orchestrate/evidence/BASELINE-GUARD/WP4/check_coverage.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

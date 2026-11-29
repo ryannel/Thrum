@@ -18,6 +18,9 @@ to the commit that made it. [Design](DESIGN.md) · [done-when file](DONE.json), 
 - Assumption: the exact images keep being drawn from the build with `proving` on, on the Mac and in Chrome, because the capture page exists only there. No exact baseline draws the normal bundle, the one without test hooks. `GAME-SPLIT` WP3.3 checks what that bundle ships, not its pixels.
 - Assumption: `GAME-SPLIT` WP3 is not held for the wrong Wasm hashes in the verifier's record. Its builder may not change the verifier, the fault moved no image, and the fix is WP3 here. The other choice keeps `GAME-SPLIT` WP3 failing review until WP3 here has merged.
 
+- Assumption: one daily opportunity in the lead's quiet batch covers motion on a changed main tip. A release
+  runs the motion check on its own revision. The ordinary exact-image schedule stays at four hours.
+
 ## WP1 A change that alters a registered exact image, on the Mac or in Chrome, is refused before it reaches main: done
 [review](../../../.orchestrate/evidence/BASELINE-GUARD/WP1-review.md)
 
@@ -47,3 +50,11 @@ in your report; do not shorten or split the run. Copy the run's `record.json` an
 verifier or the capture script. A failure in that run that is not yours is judged by the rulings on
 [a frame that varies under load](../ARCHITECTURE.md#a-frame-that-varies-under-load) and
 [a fixed capture that stalls](../ARCHITECTURE.md#a-fixed-capture-that-stalls).
+
+## WP4 Exact images run on busy main and elapsed motion runs in a scheduled quiet window
+
+Use [the two schedules](DESIGN.md#scheduling-exact-images-and-motion-wp4) and the selectors delivered by
+APPLE-TILE WP14, together with the exit tests delivered by T2-CAPTURE WP5. Keep the exact-image command used
+by refreshes and GAME-SPLIT WP4.7. Register the quiet entry and its release invocation before separating the live routes. Test admission, dispatch and record
+handling without waiting for a scheduled run. The [ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion)
+covers the affected pins and the dispatch fixture.

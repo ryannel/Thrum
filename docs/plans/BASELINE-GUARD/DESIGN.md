@@ -122,6 +122,39 @@ It takes every input from the checkout and its own fresh outputs. One run takes 
 ([58 passing records](../../../.orchestrate/evidence/BASELINE-GUARD/WP2-replan/proof-regime.md#measured-this-session): native
 matrices 410 s and 369 s, the four Chrome sets about 140 s).
 
+### Scheduling exact images and motion (WP4)
+
+After [APPLE-TILE WP14](../APPLE-TILE/DESIGN.md#fixed-comparisons-and-realtime-motion-wp14), `verify --full`
+continues to draw every registered reference at its original size. Step 3 above selects the fixed comparisons
+of both native matrices. The four Chrome captures still check all 481 records per set and their instantiated
+Wasm hashes. The same entry serves planned refreshes and GAME-SPLIT WP4.7. The `verify` coverage query still
+answers for exact images. Merges run the CPU reference guard. Keep the current four-hour exact-image schedule
+and its outer watchdog. Inside the verifier, progress across fixed arms cannot become a failure merely because
+their total passed a wall-clock budget. A crash, lost child, unreadable result or stuck operation still ends the run
+with its diagnostic. Exercise supervision with injected time and progress.
+
+The other entry takes a clean main revision, builds the native release binary and cooker and runs the two
+matrices' realtime selections. It needs Metal and the full authored sequences because elapsed-time route
+motion and recovery from a render stall can only be observed while the engine runs. Record the revision,
+binary and cooked root, recipe, scenario, load and verdict for each arm, with the same source, timing and
+cleanup records the combined run produced. The two tiers publish distinct results. A release needs passing
+records from both on its release revision.
+
+The current hourly `main-check --due` runs alongside builders. Give the lead's recurring daily quiet batch
+a separate command for native motion and register its trigger and release invocation in the project settings.
+Keep a pending changed main tip until the batch can run it. At release, select the release revision explicitly. The lead reserves the Mac for the batch,
+drains builders and competing checks and holds new starts through completion. Acquire device capacity only
+inside the reservation. A timer firing, low sampled load or a free GPU slot alone cannot admit a run.
+A busy or interrupted window leaves a pending revision and reason visible for the next window. A validated
+incomplete capture stays unjudged (75) with its named condition and retained evidence. A genuine difference,
+process deadline or crash stays a failure. Never let a pending or unjudged run cover a release or trigger a
+culprit bisect. Schedule and exercise the quiet entry before switching the ordinary verifier in the same
+landing. The builder proves dispatch and outcomes on its own checkout with a controlled schedule and child
+processes. The first scheduled live motion record is owned by the lead's batch and gates no builder.
+
+The [tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion) authorizes this scheduling
+change. Keep comparison pins current and preserve the existing reference, disk-space and failed-capture guards.
+
 ### The Wasm a Chrome capture runs
 
 Since `GAME-SPLIT` WP3 the browser build is two bundles. `examples/v1-game/web/build.sh` builds the **normal
@@ -348,7 +381,8 @@ guard in `./dev check`, a tree read and two reads of the registry. The times are
   fields, and which baselines are registered, stay as they are. WP3 changes the five pins and refreshes and
   nothing else there.
 - Do not change what `verify` without `--full` answers or the item text other modules carry, and do not edit
-  `ORCHESTRATE.md`: the settings line is the planner's.
+  `ORCHESTRATE.md` except to register WP4's quiet batch trigger and release procedure alongside its
+  implemented command. The existing `exact-images` settings line still selects every registered image.
 - Tests of the guard and any demonstration of a merge run against a scratch repository whose remote is a local
   bare repository, never the real remote.
 

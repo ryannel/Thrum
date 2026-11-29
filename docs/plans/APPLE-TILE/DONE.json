@@ -484,6 +484,33 @@
       ],
       "failed_reviews": 2,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP14",
+      "name": "The native matrices can run exact checkpoints and elapsed motion separately",
+      "status": "not_started",
+      "quality_bar": "Every retained native byte and sample identity and every elapsed motion scenario has the same authority and failure semantics as the combined matrices.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "The fixed selection runs every M1 route, repeat, Sun and night comparison and every M2 letterbox comparison listed in the design. The realtime selection runs M1 variants and route and M2 render-stall and route under each of the two recipes, with wait admission and full verification. The combined default still executes both sets. Guard: CPU stand-ins at the device boundary compare actual named calls, options, checkpoints, finalization and their counts with the pre-split inventory for each selection.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_arm_inventory",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP14.2",
+          "statement": "A slow but advancing fixed arm completes on the same samples across the former total child deadlines. Changed bytes or sample identity, an omitted checkpoint, a child crash and a child that stops making progress each fail. A declared incomplete realtime capture remains unjudged. The fixed arm never requests realtime admission. Guard: deterministic clock and child controls exercise both matrices and native capture supervision without waiting for the old deadlines.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_completion_and_refusals",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do the selectors call the existing comparisons and motion finalizer with the original inputs and fidelity? Are child cleanup and the production deadlines for realtime faults still effective?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

@@ -221,8 +221,29 @@ nothing about the commit, so it is reported apart from a failure, with exit stat
 seconds, and any fixed ring empties under a sustained deficit. A lock or a quiet machine: the competing tests take
 no lock. A fixed clock for these arms: `route` and the stall control need elapsed time. A retry inside the capture
 or the verifier: [BASELINE-GUARD](../BASELINE-GUARD/DESIGN.md) forbids one, and the script already retries a whole
-run. Taking the motion arms out of the check would also remove the dependence on load, at the price of no longer
-running motion on main; [the plan](PLAN.md#open-for-the-human) holds that choice for the human.
+run. WP3 kept the motion arms inside the full verifier. BASELINE-GUARD WP4 moves those same arms to a quiet run
+on main, with the same admission and completeness checks.
+
+## Capture verdict tests under builder load (WP5)
+
+The runner in `tools/xtask` discovers `test_capture_unjudged.py` during both merge and workspace checks.
+T2-CAPTURE WP3.3 owns the cases. On 26 November at `a644e5a534f4` the suite failed while its 30-second
+parent wait ran the hash fixture. Each fixture run currently starts the capture driver, which probes Swift
+permissions, the console and load on the host. The hash case also emits a 1920×1080 frame. These observations
+and that extent add cost to a test whose result comes from the submitted record, source bytes and child exit.
+
+Drive the real capture, deferred finalization, matrix/adapter and verifier result paths. Supply host observations
+and child completion at their boundaries. Give the fixture a tiny source inventory and a controlled disk-space
+reading so matrix provenance and preflight exercise their real logic without hashing the checkout or requiring
+16 GiB of free disk. Use a single 2×2 RGBA frame for the hash control. Advance a test clock
+across the old caller deadline while delivering a valid result, and inject timeout and incomplete results
+directly to exercise their different exits. Keep a child exit/manifest integration case. Test success, all
+existing refusals and retention using unittest assertions. Capture expected child diagnostics in the passing
+cases so an actual assertion failure identifies its case in the suite log.
+
+The 180-second capture exception and 3,000-second verifier exception are raised deliberately by WP3.3's
+matrix and verifier fixtures. Their expected exits remain permanent guards. Real elapsed motion belongs to
+the [separate main schedule](../BASELINE-GUARD/DESIGN.md#scheduling-exact-images-and-motion-wp4).
 
 ## Owned Chrome shutdown after capture
 

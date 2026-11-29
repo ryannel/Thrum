@@ -1471,6 +1471,25 @@ a loaded machine and to exit 75 when it is incomplete.
 - **Not part of this.** `.orchestrate/evidence/APPLE-TILE/WP10/window-proof.py` ending "CUA app selection timed out" is
   a wait for a computer-use action in the attended window proof. It stays with `APPLE-TILE` WP10's sitting.
 
+<a id="ruling-on-exact-images-and-realtime-motion"></a>
+
+**Exact images and realtime motion on main, 29 November 2026.** Three work packages implement the owner's
+20–21 November test-tier decisions for native captures.
+
+| Owner | Work and handoff |
+|---|---|
+| T2-CAPTURE WP5 | Owns the capture exit tests that xtask discovers in `scripts/test_capture_unjudged.py`. Tests drive the production capture, matrix and verifier verdicts with small CPU fixtures and controlled completions. |
+| APPLE-TILE WP14 | Exposes the existing M1/M2 fixed and realtime arms separately to the native adapter. Direct matrix callers and the verifier still get both by default at this landing. |
+| BASELINE-GUARD WP4, after APPLE-TILE WP14 and T2-CAPTURE WP5 | Routes all registered comparisons through `exact-images` and the elapsed-time arms through a separately scheduled quiet Mac run on main. Activates both routes together. Owns their run records and the schedule handoff to the lead. |
+
+WP14 may also adapt T2’s fixed/still child supervision where its inner deadline would defeat the
+matrix change. Elapsed-time capture keeps the existing fault and deadline behavior. WP14 may repin
+the native comparison files it changes. WP4 may repin the verifier and its adapter,
+wire the quiet job into the project's schedule, and adapt the verifier dispatch fixture in T2's suite
+for the two callers. Each landing records this anchor, its module and its own work package against
+each affected pin. All five baseline definitions, reference bytes, checkpoint selections and equality
+rules remain binding. The [capture verdicts](#ruling-on-a-capture-that-drops-frames) apply in both tiers.
+
 <a id="ruling-on-the-wasm-a-chrome-capture-runs"></a>
 
 **Ruling on the Wasm a Chrome capture runs (with `GAME-SPLIT`, `T2-CAPTURE`, `APPLE-TILE` and `BASELINE-GUARD`),

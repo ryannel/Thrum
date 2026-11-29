@@ -72,6 +72,12 @@ allow, and keep it out of ordinary builds where the code lets you. The witness's
 candidate today and must go on doing so, by the declaration the design gives it, while the second provider's
 twin keeps its history through a refused acquisition.
 
+## WP14 The native matrices can run exact checkpoints and elapsed motion separately
+
+[The matrix selections](DESIGN.md#fixed-comparisons-and-realtime-motion-wp14) are the interface for
+BASELINE-GUARD WP4. Keep the combined run as the default for existing callers. Apply the native pin update
+in this landing under [the ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion).
+
 Stop rules, for every work package:
 - D2.5, D10.5 and D12.3 need attended setup: an unlocked active Mac session and Screen Recording permission for the
   OS capture process. Missing setup leaves those rows open while unblocked work proceeds; never automate a grant.

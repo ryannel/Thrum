@@ -476,6 +476,29 @@ selected direct/indirect paths and path-independent history. No draw.rs classifi
 commissioned here; keep any mechanical execution/creation-site adaptation narrow, merge sequentially and rerun
 G5's affected parity/history witnesses. G4 seam 3 handles later forward target changes in that file.
 
+## Fixed comparisons and realtime motion (WP14)
+
+The registered native baseline uses the release Metal renderer on the cooked route. A fixed run advances by
+route tick, sample and submission completion. Still captures use their authored Sun and night parameters.
+A slow completed sample has the same identity and bytes. Preserve the native-size references and all repeated
+runs. A smaller world can exercise the selection logic but cannot produce these registered images.
+
+Expose two selections through the existing M1 and M2 runners. Keep the current combined selection for direct
+callers, including its failure precedence. Share each arm's implementation across selections.
+
+| Matrix | Fixed comparison selection | Realtime selection, under both Portable and Apple tile |
+|---|---|---|
+| M1 | Complete route in SDR and scene-linear under Portable, Apple tile and the Portable repeat, with each sample/exposure identity. Both recipes at Sun and night in SDR and scene-linear. | Variants and route |
+| M2 | Both recipes at mirror-light, with the retained 1000×800 letterbox bytes and identity for BGRA8 and BGRA8-sRGB. | Render-stall and route |
+
+Use completion or observable forward progress for fixed capture supervision. The native child has a 120-second
+budget. The T2 wrapper allows 180 seconds and its capture child allows 90. Each counts total elapsed time,
+even while the child makes progress. Bound a wedged operation and report its last completed step. Keep the capture service's production
+faults visible. Only the realtime selection measures elapsed host time. It keeps the original extents,
+`wait` admission, scenarios, complete intervals, submitted-image joins, lossless verification and viewing
+outputs. WP14 makes selection available under [the tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion).
+BASELINE-GUARD WP4 chooses it for the scheduled runs.
+
 ## Proof and builder handoff
 
 Moved from the module plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape.
