@@ -5,6 +5,9 @@ mod index;
 mod inputs;
 mod movement;
 mod seeded;
+mod walk;
+
+pub use walk::walk;
 
 use std::fmt::Write;
 

@@ -3112,11 +3112,15 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 name = "sim3d-run"
 version = "0.1.0"
 dependencies = [
+ "gltf",
  "serde_json",
  "thrum-core",
  "thrum-sim3d",
  "thrum-test-support",
+ "walk-3d",
  "wasm-bindgen",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]
@@ -3985,6 +3989,14 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "walk-3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-core",
+ "thrum-sim3d",
+]
 
 [[package]]
 name = "walkdir"

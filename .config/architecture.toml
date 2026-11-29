@@ -41,7 +41,12 @@ allowed_workspace_dependencies = ["thrum-core"]
 
 [packages.sim3d-run]
 manifest = "examples/sim3d-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-support", "walk-3d"]
+
+[packages.walk-3d]
+manifest = "examples/walk-3d/Cargo.toml"
+rule_package = true
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
 
 [packages.crowd-2d]
 manifest = "examples/crowd-2d/Cargo.toml"
@@ -503,8 +508,8 @@ target_cost = "Builds astc-encoder C++ and bindgen bindings (needs libclang) for
 [external_dependencies.gltf]
 requirement = "=1.4.1"
 license = "MIT OR Apache-2.0"
-purpose = "Authoring-only glTF 2.0 and GLB import for the mesh cooker"
-target_cost = "Cooker only; JSON and buffer import plus its image dependency"
+purpose = "glTF 2.0 and GLB import for the mesh cooker and tracked SIM-3D cost meshes"
+target_cost = "Cooker: JSON and buffer import plus its image dependency. SIM-3D cost runner only: geometry reader without image import."
 
 [external_dependencies.image]
 requirement = "=0.25.10"

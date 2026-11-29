@@ -715,7 +715,7 @@
     {
       "id": "WP5",
       "name": "A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As reproducible as Box2D 3.1, which pins one scene to one hash on every processor it supports, and Photon Quantum's deterministic 3D character: one recorded walk, one digest a tick, equal on all three targets, with a changed digest caught. Costs on record as a baseline, each time beside what it visited. A guide that lets a game maker use the queries and the move as Rapier's character-controller guide does, without reading engine source.",
       "items": [
         {

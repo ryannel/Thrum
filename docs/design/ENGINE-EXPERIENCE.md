@@ -4,7 +4,9 @@ To build a 2D scene, follow the [sprite scene guide](../SPRITE-SCENES.md). For s
 inside the game frame, follow the [game interface guide](../GAME-INTERFACE.md).
 
 For authoritative 2D games, [portable rules](../SIM2D-RULES.md) documents the working
-number profile, spatial queries, package guard and three-target trace runner.
+number profile, spatial queries, package guard and three-target trace runner. For authoritative
+3D games, the [collision and kinematic movement guide](../SIM3D.md) covers fixed levels,
+collider queries, character moves and the recorded walk.
 
 For your first working scene, start with the [starter's copy-and-register steps](../../examples/starter/README.md#make-your-own-scene).
 Today a scene is a package in the engine workspace. Those steps show both root configuration edits, followed by
