@@ -3895,7 +3895,35 @@
     },
     "WP27": {
       "definitions": "66c3b393b42072013bb00dd9427ab7e24da9cd8c563b51a9873b24b8cd904b9b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "3ea62fde1b3151276f06a6e7bb208204f74004b5",
+          "review": ".orchestrate/evidence/WATERS/WP27-review.md",
+          "items": {
+            "WP27.1": "pass",
+            "WP27.2": "pass",
+            "WP27.3": "pass"
+          },
+          "summary": "WP27 passes as a diagnostic stop. At both hull stations the finer field still has open streaks, the low-Sun sea loses beam separation at two stages, and the lake keel shadow remains difficult to distinguish in ordinary moving water. The matched comparisons support ending the spike before a prototype.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 121230,
+            "cached": 3454336,
+            "output": 11845,
+            "turns": 1
+          },
+          "at": "2026-11-29T22:54:11Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; th",
@@ -3927,6 +3955,13 @@
           "output": 43678,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3ea62fde1b3151276f06a6e7bb208204f74004b5",
+        "review": ".orchestrate/evidence/WATERS/WP27-review.md",
+        "checked": "371737481df8121798fd4d176f904662b97b01d8",
+        "at": "2026-11-29T22:54:11Z"
       }
     },
     "WP28": {
