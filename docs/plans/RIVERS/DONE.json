@@ -713,7 +713,7 @@
         },
         {
           "id": "WP6.8",
-          "statement": "The revision that passes WP6.14 meets the middle-fall geometry limits and earns a conclusive frame-budget pass on Metal and hardware Chrome under the Cost account. The historical 2560\u00d71440 WP5 comparison accompanies the unloaded, capture-off 67% A/B and B/A pairs and matched untimed spray-overlap replays.",
+          "statement": "The revision that passes WP6.14 meets the middle-fall geometry limits and earns a conclusive frame-budget pass for tick and intervening frames on Metal and hardware Chrome. The unloaded, capture-off 67% A/B and B/A pairs use the Cost account's paired-median rule. A failure attributed to Chrome submission-to-completion latency requires a reproducible candidate-caused deadline miss. The matched untimed spray-overlap replays and historical 2560\u00d71440 WP5 comparison accompany the measurements.",
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",
@@ -721,7 +721,7 @@
           "evidence": "",
           "verdict": "",
           "review": "",
-          "ask": "Do both arms identify the actual sheet, textures, mist and pool material on the matched island? Do the draws show one core, one foam overlay, at most 128 spray and mist quads per visible middle fall, zero added full-screen passes and the untimed replay\u2019s total and distinct pixel counts? For tick and intervening frames on each host, does the checker derive the verdict from the paired clocks as specified? At zero repeat spread, verify that it rejects both the Chrome GPU and Metal completion regressions in the Cost account, and returns inconclusive when paced Chrome callbacks hide execution cost and the other measurements cannot resolve it."
+          "ask": "Do both arms identify the sheet, textures, mist and pool material drawn on the matched island? Do the draws show one core, one foam overlay, at most 128 spray and mist quads per visible middle fall and zero added full-screen passes? Does each untimed replay report total and distinct pixel counts? For both frame classes, does the checker pass the on-time two-frame Chrome schedule in the Cost account, fail the Chrome GPU and Metal completion-interval regressions independently, and return inconclusive for the unresolved paced Chrome case?"
         },
         {
           "id": "WP6.10",

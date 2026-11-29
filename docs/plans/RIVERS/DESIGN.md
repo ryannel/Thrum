@@ -1146,7 +1146,8 @@ timestamps bracketing the actual fall draws on Metal. For draws separated by oth
 disjoint interval, excluding the intervening work and nested or overlapping pass times. Whole-frame
 completion and Chrome callbacks have their own clock labels. Record Chrome GPU times where supported,
 and the queried capability and paired submission/completion or callback measurements otherwise. Show
-the headroom or overrun for each clock against 8.33 ms beside its paired change. Identify any overrun
+the headroom or overrun for frame work and intervals against 8.33 ms beside each paired change. Report
+submission-to-completion latency separately because it includes time in flight. Identify any overrun
 present in both arms separately. Certification of panel cadence belongs to presentation.
 
 **Measure projected spray overlap.** Replay the exact submitted spray primitives, instance count,
@@ -1171,20 +1172,29 @@ within the paired repeat spread. Include the pool material, texture assets and s
 corresponding shading in the control. Replace packet-specific file and buffer names in the cost inventory with
 the resources actually drawn.
 
-For tick and intervening frames separately on each host, the checker compares each clock's p50 across
-both pair orders. A clock shows a sustained regression if B exceeds 8.33 ms in both pairs and both B−A
-increases exceed that clock's repeat spread (the larger of the two within-arm differences, in absolute ms).
-Evaluate CPU preparation on both hosts. On Metal, also evaluate the whole-frame completion interval and GPU
-span. On Chrome, use the callback interval, CPU frame-call time and each available execution measurement
-(GPU span and submission-to-completion time). A reproducible candidate-caused miss on any of these clocks
-fails WP6.8 even when another clock stays flat.
+For tick and intervening frames separately on each host, compare p50 CPU preparation in both pair orders.
+On Metal also compare the interval between successive frame completions and the whole-frame GPU span.
+On Chrome compare the callback interval, CPU frame-call time and whole-frame GPU span where available.
+Any of these measures fails the budget if B exceeds 8.33 ms in both pairs and both B−A increases exceed
+that measure's repeat spread (the larger of the two within-arm differences, in absolute ms).
 
-For example, at zero spread, a Chrome GPU span rising from 7 to 11 ms fails at an unchanged 16.67 ms
-callback. A Metal completion interval rising from 8 to 12 ms fails at an unchanged 7 ms GPU span.
-When Chrome callbacks are display-paced and the available execution measurements cannot resolve the
-candidate's headroom or added overrun, record the budget as inconclusive. The checker requires a conclusive
-pass for both frame classes on both hosts. Retain the measurements with their verdicts. A failed budget
-or geometry limit ends the candidate unmerged.
+Chrome can have two frames in flight. Use submission-to-completion latency to explain where time went.
+To establish a miss from latency, match each completion to that frame's target deadline. Compare p50
+lateness (completion time minus deadline) across the same pairs and frame classes. A positive p50 in B
+in both pairs, with both B−A increases beyond its repeat spread, establishes a candidate-caused miss.
+Without matched deadlines, latency alone leaves the budget unresolved.
+
+With zero repeat spread and other costs held steady, the checker gives these verdicts in both frame classes.
+
+| Paired observation (A to B) | Budget verdict |
+|---|---|
+| Chrome GPU span rises from 7 to 11 ms at a steady 16.67 ms callback. | Fail |
+| Metal completions move from 8 to 12 ms apart at a steady 7 ms GPU span. | Fail |
+| Across 120 Chrome frames, GPU span rises from 6.5 to 7.5 ms and submission-to-completion latency from 8.5 to 9.5 ms. Completions stay one refresh apart and every frame meets its second-refresh deadline. | Pass |
+| Paced Chrome callbacks hide execution cost and the other measurements cannot settle headroom or added overrun. | Inconclusive |
+
+The checker requires a conclusive pass for both frame classes on both hosts. Retain the measurements
+with their verdicts. A failed budget or geometry limit ends the candidate unmerged.
 
 ## Risks
 
