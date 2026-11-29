@@ -26,6 +26,15 @@ fn optics_extent() -> vec2<u32> {
     return vec2<u32>(view_aux.viewport_inv_viewport.xy);
 }
 
+fn gather_texel(pixel: vec2<u32>) -> vec2<u32> {
+    return pixel / optics.trace_budget.y;
+}
+
+fn gather_source_pixel(texel: vec2<u32>) -> vec2<u32> {
+    let stride = optics.trace_budget.y;
+    return min(texel * stride + stride / 2u, optics_extent() - 1u);
+}
+
 fn optics_mask(pixel: vec2<u32>) -> u32 {
     let extent = optics_extent();
     let cell = pixel * min(extent, vec2(32u, 18u)) / extent;

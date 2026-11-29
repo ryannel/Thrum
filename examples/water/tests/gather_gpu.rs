@@ -36,6 +36,20 @@ fn gather_admits_visible_bodies_and_preserves_the_waterless_graph() {
         .filter(|(unregistered, registered)| registered[0] > unregistered[0] + 0.02)
         .count();
     assert!(changed > 14, "a registered panel must appear below its source rectangle: {changed} pixels");
+    let knob = "water.gather_resolution_divisor";
+    for (divisor, expected) in [(2, None), (1, Some(&reflected))] {
+        let pipelines = rig.host.pipeline_creation_count().expect("creation ledger");
+        rig.host.set_quality_knob(knob, divisor).expect("gather resolution");
+        rig.frame();
+        assert_eq!(rig.host.pipeline_creation_count(), Some(pipelines));
+        let (_, pixels) = rig.scene_colour();
+        if let Some(expected) = expected {
+            assert_eq!(&pixels, expected, "restoring full resolution restores reflection");
+        } else {
+            assert_ne!(pixels, reflected, "the output must sample the coarse lattice");
+            assert!(empty.iter().zip(&pixels).any(|(a, b)| b[0] > a[0] + 0.02));
+        }
+    }
     assert!(opaque.publish(&[]));
     assert_eq!(rig.scene_colour().1, empty, "no source may read the previous frame's capture");
     rig.host.set_scene_contribution(Box::<thrum_render::contribution::SceneContributions>::default()).expect("detach");

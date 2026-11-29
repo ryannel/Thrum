@@ -1,6 +1,6 @@
 
 fn fall_coverage(hit: GatherHit) -> f32 {
-    return textureLoad(gathered_radiance, hit.pixel, 0).a;
+    return textureLoad(gathered_radiance, gather_texel(hit.pixel), 0).a;
 }
 
 fn source_matches(hit: GatherHit, body: OpticsBody) -> bool {

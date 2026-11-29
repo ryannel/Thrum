@@ -391,8 +391,9 @@ impl Shallows {
             optics: profile,
             sight_depth: sight,
             steps,
+            gather_divisor,
         } = budget;
-        packed.trace_budget[0] = steps;
+        packed.trace_budget = [steps, gather_divisor, 0, 0];
         let [r, g, b] = profile.extinction;
         packed.extinction_sight = [r, g, b, sight];
         let [r, g, b] = profile.downwelling;

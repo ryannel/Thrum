@@ -6,7 +6,8 @@
 @compute @workgroup_size(8, 8)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     if any(id.xy >= optics.dispatch.zw) { return; }
-    let pixel = optics.dispatch.xy + id.xy;
+    let texel = vec2<i32>(optics.dispatch.xy + id.xy);
+    let pixel = gather_source_pixel(vec2<u32>(texel));
     if !optics_source(pixel) { return; }
     let address = vec2<i32>(pixel);
     let raw_depth = textureLoad(opaque_depth, address, 0);
@@ -26,6 +27,6 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
             distance = path;
         }
     }
-    textureStore(captured_radiance, address, vec4(min(radiance, vec3(65504.0)), 0.0));
-    textureStore(captured_distance, address, vec4(distance, 0.0, 0.0, 0.0));
+    textureStore(captured_radiance, texel, vec4(min(radiance, vec3(65504.0)), 0.0));
+    textureStore(captured_distance, texel, vec4(distance, 0.0, 0.0, 0.0));
 }

@@ -411,6 +411,16 @@ impl Gather {
                 }
             }
         }
+        // The attachments reserve the full extent. Each frame writes only the
+        // active lattice, and all its readers use the same divisor and mask.
+        let divisor = budget.gather_divisor;
+        let [x, y, width, height] = inputs.dispatch;
+        let low = [x / divisor, y / divisor];
+        let high = [
+            (x + width).div_ceil(divisor),
+            (y + height).div_ceil(divisor),
+        ];
+        inputs.dispatch = [low[0], low[1], high[0] - low[0], high[1] - low[1]];
         self.dispatch = [
             inputs.dispatch[2].div_ceil(8),
             inputs.dispatch[3].div_ceil(8),
