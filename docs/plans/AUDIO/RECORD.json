@@ -725,7 +725,33 @@
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
         "at": "2026-11-28T15:19:57Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "35485221e3d43849e8e830e30bfa739cc9097434",
+        "checked": "35485221e3d43849e8e830e30bfa739cc9097434",
+        "at": "2026-11-29T04:15:46Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 594725,
+          "cached": 109242880,
+          "output": 165694,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 594725,
+          "cached": 109242880,
+          "output": 165694,
+          "turns": 2
+        }
+      }
     }
   },
   "tasks": [
