@@ -3,6 +3,7 @@
 mod fixed;
 mod hull;
 mod index;
+mod movement;
 mod pair;
 mod predicates;
 mod query;
@@ -18,6 +19,11 @@ pub use fixed::{
 };
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,
+};
+pub use movement::{
+    MAX_MOVE_CONTACTS, MAX_MOVE_LEGS, MAX_MOVE_MOTION, MOVE_SKIN_DENOMINATOR, MoveContact,
+    MoveIndex, MoveLeg, MoveResting, MoveResult, MoveScene, MoveSettings, MoveSurface, MoveTarget,
+    Surface, move_shape,
 };
 pub use pair::{Penetration, depth, distance, overlap};
 pub use ray::{RayHit, ray};

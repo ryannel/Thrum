@@ -22,6 +22,7 @@ INDEX_INPUTS = FIXTURES / "index-inputs.txt"
 INDEX_RETAINED = FIXTURES / "index-vectors.txt"
 FIXED_INPUTS = FIXTURES / "fixed-inputs.txt"
 FIXED_RETAINED = FIXTURES / "fixed-vectors.txt"
+MOVE_RETAINED = FIXTURES / "move-vectors.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
@@ -106,17 +107,20 @@ def retain():
     rows = retained.splitlines(keepends=True)
     split = next((i for i, row in enumerate(rows) if row.startswith("index/")), len(rows))
     fixed_start = next((i for i, row in enumerate(rows) if row.startswith("fixed/")), len(rows))
-    if not 0 < split < fixed_start < len(rows):
-        raise ValueError("Mac release must return pair, index and fixed vectors in family order")
+    move_start = next((i for i, row in enumerate(rows) if row.startswith("move/")), len(rows))
+    if not 0 < split < fixed_start < move_start < len(rows):
+        raise ValueError("Mac release must return pair, index, fixed and move vectors in family order")
     RETAINED.write_text("".join(rows[:split]))
     INDEX_RETAINED.write_text("".join(rows[split:fixed_start]))
-    FIXED_RETAINED.write_text("".join(rows[fixed_start:]))
+    FIXED_RETAINED.write_text("".join(rows[fixed_start:move_start]))
+    MOVE_RETAINED.write_text("".join(rows[move_start:]))
     return {"source": identity(), "inputs_sha256": digest(INPUTS),
             "index_inputs_sha256": digest(INDEX_INPUTS), "artifact_sha256": digest(artifact),
             "reference_sha256": digest(RETAINED), "index_reference_sha256": digest(INDEX_RETAINED),
             "fixed_inputs_sha256": digest(FIXED_INPUTS), "fixed_reference_sha256": digest(FIXED_RETAINED),
             "vectors": len(rows), "index_vectors": fixed_start - split,
-            "fixed_vectors": len(rows) - fixed_start}
+            "fixed_vectors": move_start - fixed_start, "move_vectors": len(rows) - move_start,
+            "move_reference_sha256": digest(MOVE_RETAINED)}
 
 
 def family_size(output, family):
@@ -130,7 +134,8 @@ def require_output_family(output, family, label):
 
 def vectors(target, reference, required_family):
     source = identity()
-    expected = reference.read_text() + INDEX_RETAINED.read_text() + FIXED_RETAINED.read_text()
+    expected = (reference.read_text() + INDEX_RETAINED.read_text()
+                + FIXED_RETAINED.read_text() + MOVE_RETAINED.read_text())
     require_output_family(expected, required_family, "retained")
     if target == "mac-metal":
         compare(INPUTS.read_text(), render_inputs("hand_worked_inputs"))
@@ -146,13 +151,13 @@ def vectors(target, reference, required_family):
             compare(expected, actual)
             report.append({"target": target, "profile": profile, "result": "pass",
                            "vector_count": len(actual.splitlines()), "fixed_vector_count": family_size(actual, "fixed"),
-                           "artifact_sha256": digest(artifact),
+                           "move_vector_count": family_size(actual, "move"), "artifact_sha256": digest(artifact),
                            "actual_sha256": hashlib.sha256(actual.encode()).hexdigest(), **details})
     return {"source": source, "inputs_sha256": digest(INPUTS),
             "index_inputs_sha256": digest(INDEX_INPUTS), "reference_sha256": digest(reference),
             "index_reference_sha256": digest(INDEX_RETAINED),
             "fixed_inputs_sha256": digest(FIXED_INPUTS), "fixed_reference_sha256": digest(FIXED_RETAINED),
-            "required_family": required_family, "runs": report}
+            "move_reference_sha256": digest(MOVE_RETAINED), "required_family": required_family, "runs": report}
 
 
 def main():
@@ -162,7 +167,7 @@ def main():
     run = commands.add_parser("vectors", help="compare an actual target with the retained vectors")
     run.add_argument("--target", required=True, choices=TARGETS)
     run.add_argument("--reference", default=RETAINED, type=Path)
-    run.add_argument("--require-family", choices=("fixed",))
+    run.add_argument("--require-family", choices=("fixed", "move"))
     args = parser.parse_args()
     try:
         report = retain() if args.command == "retain" else vectors(args.target, args.reference, args.require_family)

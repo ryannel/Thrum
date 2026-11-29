@@ -3,6 +3,7 @@
 mod fixed;
 mod index;
 mod inputs;
+mod movement;
 mod seeded;
 
 use std::fmt::Write;
@@ -86,6 +87,7 @@ pub fn vector_rows() -> String {
     seeded::append_seeded(&mut output);
     index::append_index(&mut output);
     fixed::append_fixed(&mut output);
+    movement::append_move(&mut output);
     output
 }
 

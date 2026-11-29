@@ -185,7 +185,7 @@ impl FixedLevel {
         })
     }
 
-    fn visit(
+    pub(crate) fn visit(
         &self,
         bounds: Bounds,
         layers: u64,

@@ -10,6 +10,9 @@ fn retained_fixed_words_match_and_a_changed_word_names_its_case() {
         .find("fixed/")
         .map(|start| &actual[start..])
         .expect("fixed output");
+    let (actual, _) = actual
+        .split_once("move/")
+        .expect("move output follows fixed");
     assert_eq!(difference(FIXED, actual), None);
 
     let id = "fixed/height/first-half";
@@ -21,9 +24,9 @@ fn retained_fixed_words_match_and_a_changed_word_names_its_case() {
     );
 }
 
-type Difference<'a> = (&'a str, usize, Option<&'a str>, Option<&'a str>);
+pub(crate) type Difference<'a> = (&'a str, usize, Option<&'a str>, Option<&'a str>);
 
-fn difference<'a>(expected: &'a str, actual: &'a str) -> Option<Difference<'a>> {
+pub(crate) fn difference<'a>(expected: &'a str, actual: &'a str) -> Option<Difference<'a>> {
     let mut actual = actual.lines();
     for retained in expected.lines() {
         let answer = actual.next().unwrap_or_default();

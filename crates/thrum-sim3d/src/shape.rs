@@ -58,6 +58,12 @@ pub enum QueryError {
     TriangleMover,
     /// The nonzero half-edges of a cuboid are not perpendicular.
     SkewedCuboid,
+    /// The kinematic up direction is not a unit vector.
+    MoveUpNotUnit,
+    /// The kinematic slope limit is outside zero through one.
+    MoveSlopeOutsideRange,
+    /// The kinematic step height or snap distance is negative.
+    MoveDistanceNegative,
 }
 
 impl fmt::Display for QueryError {
@@ -70,6 +76,9 @@ impl fmt::Display for QueryError {
             Self::HalfGapMotionTooLong => "half-gap sweep exceeds 4,096 units",
             Self::TriangleMover => "a triangle cannot be the mover",
             Self::SkewedCuboid => "cuboid half-edges must be perpendicular",
+            Self::MoveUpNotUnit => "move up must be a unit vector",
+            Self::MoveSlopeOutsideRange => "move slope cosine must be between zero and one",
+            Self::MoveDistanceNegative => "move step height and snap distance must be nonnegative",
         })
     }
 }
