@@ -1795,12 +1795,12 @@
       }
     },
     "WP12": {
-      "definitions": "ed99e6e75d1ce43aad34c0e3066f2326574f5c8275dcffee847d148980b86a30",
+      "definitions": "dd90c58b67cd452a192ee164f54550a28851a796696fa9949da7f9cebb9f6b6f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-28T20:09:17Z"
+        "task": "Revise CLOUDS for the whole look. Under the new rule in ORCHESTRATE.md (every visual review first asks whether the featu",
+        "at": "2026-11-29T02:11:29Z"
       }
     },
     "WP13": {
@@ -2722,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "bc03695a90ec44636cef60dac6c958e44789dd47369a9aba26aecbe87a171740",
+      "definitions": "96f97315440fc7a54873c089f9e113da186b172a1f4051e052a5ea8fdd854887",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-28T20:09:17Z"
+        "task": "Revise CLOUDS for the whole look. Under the new rule in ORCHESTRATE.md (every visual review first asks whether the featu",
+        "at": "2026-11-29T02:11:29Z"
       }
     },
     "WP18": {
@@ -3489,11 +3489,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix findings.",
       "at": "2026-11-28T20:09:17Z"
+    },
+    {
+      "task": "Revise CLOUDS for the whole look. Under the new rule in ORCHESTRATE.md (every visual review first asks whether the feature would pass in a shipped high-end game), the lead audited the captures the plan treats as approved, e.g. .git/orchestrate/evidence/CLOUDS/WP17/approved/gameplay-horizon-native-crops.png and CLOUDS/WP24-review/mac-valley-sunset.png. Findings:\n- Near and mid clouds read as soft-edged boxes and stacked slabs: flat tops, vertical sides, horizontal seams, and a blur over everything, with no billowing cauliflower tops, crisp sunlit edges, dark bases or silver lining. This is not only the far horizon WP17 already covers.\n- The sunset presets show no visible clouds at all, just a gradient sky, so the most photogenic time of day has nothing in it.\nWrite a whole-look inspection list for the cloudscape (form at each distance, lighting at noon and low sun, the sunset sky, motion), set from shipped high-end games' skies, and bring the plan and the WP17 items in line with it, with one approach and a bounded number of attempts for the form problem. Keep the 67%/120 Hz cost bar and the shared query/trace/Sun-path contract. Keep one authority for each rule; change nothing outside CLOUDS's plan and design.",
+      "at": "2026-11-29T02:11:29Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T20:09:17Z"
+    "at": "2026-11-29T02:11:29Z"
   },
   "design_history": [
     {
