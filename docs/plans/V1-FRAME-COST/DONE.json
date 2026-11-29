@@ -108,14 +108,14 @@
     },
     {
       "id": "WP5",
-      "name": "The increase in forward opaque time is traced to its cause on both routes",
+      "name": "The cost of mapped Sun visibility is measured on both Apple routes",
       "status": "blocked",
-      "quality_bar": "The WP17 67% release witnesses at common ticks on this M3 Max. A cause must reproduce the difference under the matched controls in the design.",
+      "quality_bar": "The WP17 exact-phase historical timings and the completed WP5 stock/bypass repeats on this M3 Max at the 67% pixel workload. The comparison identifies the cost of the mapped Sun lookup on each route.",
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The earlier sitting, optimized witnesses, failed release and current integration are identified by game source, executable, shader, route and cooked inputs. The valley and exit endpoint comparisons in both orders retain matched submitted poses, extent, tier, host samples, GPU pass and individual forward draw timings, counts, capture-off controls, sample sizes and repeat spread. The record reconciles each route's forward increase, including pass-wide work and the residual. Record: per-route attribution from release receipts and Metal counter or timed frame captures.",
-          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost regression",
+          "statement": "The receipt account identifies the historical endpoints and pinned integration, and gives the matched tick count, historical forward increase and both completed stock-minus-bypass forward deltas for the valley and exit. Interrupted takes are identified separately.",
+          "ask": "Using the exact-phase and stock/bypass receipts in the WP5 handoff or a compact extract, do the paired forward timings reproduce the two rows in the design? Check the submitted phase, tick set, pose, extent and tier for the comparison and use the completed exit retakes.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -124,8 +124,8 @@
         },
         {
           "id": "WP5.2",
-          "statement": "On each route, matched measurements attribute the historical forward increase to an isolated source change, a reproduced condition on one binary, or their combination, with the residual bounded by repeat spread. The current account identifies the repair owner, consumers and expected return for a reproduced deficit, identifies the fixing commit for an intervening repair, or documents full attribution to conditions and headroom on both complete governed Apple routes.",
-          "ask": "Reconcile +3.48 ms valley and +3.22 ms exit with the tested binaries, commits and draws. For each source contribution, does reversing or reapplying the change reproduce its draw and pass delta? For each workload, observer or host contribution, does varying that condition on one binary reproduce its share? Trace the result through current main. Does current evidence support the proposed repair, an identified intervening fix, or the zero-code-recovery outcome defined for WP6?",
+          "statement": "The handoff identifies ATMOSPHERE\u2019s mapped Sun visibility lookup as the dominant measured repair target for the ordinary, compacted and cooked opaque draws. It records the unresolved historical attribution and leaves shipping recovery to the WP6 repair comparison.",
+          "ask": "Does the pinned diagnostic change bypass mapped visibility in those forward consumers while keeping the Sun-map producers active? Do the two route accounts support a repair of the receiver lookup, given that the earlier source also used maps and the bypass changes lighting?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -148,13 +148,13 @@
     },
     {
       "id": "WP6",
-      "name": "Both Apple routes show the result of the regression hunt on the shipping frame",
+      "name": "A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return",
       "status": "not_started",
-      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "quality_bar": "The shipping parent at matched workload, ATMOSPHERE\u2019s WP13 approved Sun-shadow review, SHOWCASE\u2019s valley and exit cues and APPLE-PRESENTATION\u2019s full-screen MetalFX cues. Judge return on the two complete governed Apple routes at the 67% floor.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "Both complete governed Apple tile routes at 67% have current capture-off and detailed receipts with build and workload identities, host samples, repeat spread, GPU span and cadence p50/p95, worst hitch, and submission-linked tails and ordinary misses. For zero code recovery, these receipts establish headroom against 8.33 ms on both routes with no repeatable frame-side miss, link to WP5's full attribution to conditions, and identify the unchanged Mac Portable path. For an owner repair, the isolated pair shows the predicted draw or limiting-stage reduction at matched poses. Both routes on each affected Mac recipe have capture-off and detailed parent/fix pairs in both orders with those same measurements, pass and consumer costs and CPU stages. Divergent workloads have fixed-workload comparisons. An excluded recipe has a verified selection boundary. Record: Mac repair comparison or current route evidence for zero code recovery.",
+          "statement": "The shipping parent and cheaper mapped Sun lookup have capture-off and detailed pairs in both orders on the complete governed Apple tile valley and exit routes at 67% output. The receipts identify builds, workloads, host samples, forward and consumer costs, CPU stages, whole GPU span and cadence p50/p95, repeat spread, worst hitch and submission-linked tails and ordinary misses. Matched poses show the forward change. Divergent governed workloads also have fixed-workload comparisons. Both routes on Mac Portable have the same comparisons if affected, or a verified selection boundary. Record: Mac parent/repair receipts and whole-frame return per Apple route.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost repair",
           "target": "mac-metal",
           "builder_result": "open",
@@ -164,7 +164,7 @@
         },
         {
           "id": "WP6.2",
-          "statement": "For a repair affecting hardware Chrome Portable, both complete routes have capture-off and detailed parent/fix pairs in both orders with release and workload identities, host samples, pass and consumer costs, CPU stages, GPU span and cadence p50/p95, callback spacing, timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A Mac-only repair identifies the selection boundary on Chrome. For zero code recovery, the record identifies the unchanged shipping Wasm and shader inputs and links the WP5 explanation and WP6.1 route receipts. Record: Chrome repair comparison or unchanged shipping path.",
+          "statement": "A repair affecting hardware Chrome Portable has capture-off and detailed parent/repair pairs in both orders on both complete routes, with release and workload identities, host samples, pass and consumer costs, CPU stages, GPU span and cadence p50/p95, callback spacing, timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A Mac-only repair identifies the shipping selection boundary on Chrome. Record: Chrome repair comparison or evidence of the excluded path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost repair",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -174,8 +174,8 @@
         },
         {
           "id": "WP6.3",
-          "statement": "WP6 credits an owner repair by its measured whole-frame return on each Apple route, or records zero code recovery when WP5 explains the historical increase by conditions and the current routes meet the WP6.1 headroom and interval criteria.",
-          "ask": "For an owner repair, including one already landed, trace the fixing commit through the shipping entry point and consumers. Do its two-order comparison, owner guards and Portable fallback support the credited gain and remaining deficit on each route? For zero code recovery, does WP5 reproduce the full historical increase within spread, and do WP6.1's current shipping receipts explain the tails and ordinary misses on both routes without a reproducible frame-side deficit?",
+          "statement": "The shipping change implements a cheaper mapped Sun visibility lookup in ATMOSPHERE and preserves its owner guards and Portable fallback. Each Apple route\u2019s recovery and remaining deficit are based on the observed whole-frame return of the look-approved repair at 67%.",
+          "ask": "Trace the repaired lookup through the ordinary, compacted and cooked opaque consumers. With the same horizon path on parent and repair, what whole-frame return do the two-order comparisons resolve on each Apple route against spread? Does the account carry the remaining deficit against 8.33 ms to WP7 and give the diagnostic bypass zero recovery credit?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -185,7 +185,7 @@
         {
           "id": "WP6.4",
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on Apple tile and Mac Portable.",
-          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "inspect": "1. At 1x in matched parent and repaired T2 realtime takes, does each whole route still read as the approved showcase? 2. In the ATMOSPHERE Sun-shadow cue windows, do moving shadow edges stay steady, sunlit feet keep contact and small shadows fade gradually with distance? Identify the matching fixed frames and motion cues. For identical submitted output, trace the matching views to the parent review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -195,7 +195,7 @@
         {
           "id": "WP6.5",
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on hardware Chrome Portable.",
-          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "inspect": "1. At 1x in matched parent and repaired T2 realtime takes, does each whole route still read as the approved showcase? 2. In the ATMOSPHERE Sun-shadow cue windows, do moving shadow edges stay steady, sunlit feet keep contact and small shadows fade gradually with distance? Identify the matching fixed frames and motion cues. For identical submitted output, trace the matching views to the parent review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

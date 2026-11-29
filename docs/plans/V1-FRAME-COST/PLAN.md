@@ -13,13 +13,13 @@
 
 [16 m Sun outline trial review](../../../.orchestrate/evidence/V1-FRAME-COST/WP2-review.md)
 
-## WP5 The increase in forward opaque time is traced to its cause on both routes
+## WP5 The cost of mapped Sun visibility is measured on both Apple routes
 
-Start with the earlier 67% sitting, the optimized witness pair and the failed WP17 release. Bisect the relevant commits, then reproduce the difference at the same submitted poses with per-pass and per-draw GPU timings. Carry the measured explanation through current main. [Regression design](DESIGN.md#forward-regression-first)
+Resume from `build/v1-frame-cost-wp5` at `02f1b11bdfba`. Close from the exact-phase historical receipts and the completed stock/bypass pairs on the pinned integration. Record the two repeat values per route and what they establish about ATMOSPHERE’s receiver lookup. A compact fixture can be extracted from these receipts if cheap. Per-draw Metal replay and exact attribution of the historical increase are retired. The roughly 46 GiB of Metal traces under `tmp/v1-frame-cost/wp5/` may be discarded. [Builder handoff](../../../.orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md) · [Measurement and limits](DESIGN.md#forward-regression-first)
 
-## WP6 Both Apple routes show the result of the regression hunt on the shipping frame
+## WP6 A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return
 
-Measure the owner repair and its whole-frame return. If WP5 attributes the full historical increase to reproduced conditions, WP6 can record zero code recovery once both complete governed Apple routes show headroom at 67%, with tails accounted for and no repeatable frame-side miss. [Recovery budget](DESIGN.md#recovery-budget-on-the-m3-max)
+Repair ATMOSPHERE’s mapped Sun visibility lookup for the ordinary, compacted and cooked opaque draws. Compare the shipping parent and repaired frame on the complete governed Apple tile valley and exit routes at the 67% output floor. Credit the whole-frame return measured on each route and carry its remaining deficit to WP7. [Repair and visual cues](DESIGN.md#forward-regression-first)
 
 ## WP3 Horizon reuse earns its scoped saving or the shipped frame redraws the layer
 
