@@ -323,7 +323,16 @@
               "pass": "MetalFX temporal",
               "ns": 720833.4282040596
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -443,7 +452,13 @@
               "pass": "MetalFX temporal",
               "ns": 761416.7407155037
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -566,7 +581,13 @@
               "pass": "MetalFX temporal",
               "ns": 681916.7174398899
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -669,12 +690,24 @@
                 "max": 0.203917
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -697,6 +730,30 @@
                 "p50": 0.257792,
                 "p95": 0.270625,
                 "max": 0.270625
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -748,8 +805,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -763,8 +820,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -778,8 +835,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -793,8 +850,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -832,6 +889,18 @@
                 "p50": 0.0295,
                 "p95": 0.031875,
                 "max": 0.031875
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -1711,7 +1780,19 @@
               "pass": "MetalFX temporal",
               "ns": 712124.9800547957
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -1824,7 +1905,17 @@
               "pass": "MetalFX temporal",
               "ns": 711124.9724403024
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -1943,7 +2034,13 @@
               "pass": "MetalFX temporal",
               "ns": 693125.0682100654
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -2046,12 +2143,24 @@
                 "max": 0.846792
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -2076,12 +2185,36 @@
                 "max": 0.349458
               }
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 0": {
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -2095,8 +2228,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -2110,8 +2243,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -2125,8 +2258,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -2140,8 +2273,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -2155,8 +2288,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -2170,8 +2303,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -2209,6 +2342,18 @@
                 "p50": 0.029042,
                 "p95": 0.030834,
                 "max": 0.030834
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -3088,7 +3233,19 @@
               "pass": "MetalFX temporal",
               "ns": 697083.305567503
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -3199,7 +3356,19 @@
               "pass": "MetalFX temporal",
               "ns": 864375.033415854
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -3309,7 +3478,20 @@
               "pass": "MetalFX temporal",
               "ns": 731999.9858736992
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere aerial perspective",
               "atmosphere reflection mip 6",
@@ -3405,6 +3587,18 @@
                 "max": 0.872875
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -3424,8 +3618,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -3435,12 +3629,108 @@
                 "max": 0.249084
               }
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 0": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 1": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 2": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 3": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 4": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 5": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 6": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -3454,8 +3744,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -3478,6 +3768,18 @@
                 "p50": 0.031709,
                 "p95": 0.198083,
                 "max": 0.198083
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -4359,7 +4661,19 @@
               "pass": "MetalFX temporal",
               "ns": 926250.0097975135
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -4469,7 +4783,20 @@
               "pass": "MetalFX temporal",
               "ns": 1035791.7053624988
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere reflection mip 3",
               "atmosphere reflection mip 4",
@@ -4577,7 +4904,21 @@
               "pass": "MetalFX temporal",
               "ns": 702874.967828393
             },
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere reflection mip 2",
               "contribution compute",
@@ -4672,12 +5013,24 @@
                 "max": 1.633042
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4691,8 +5044,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4702,12 +5055,60 @@
                 "max": 0.271416
               }
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 0": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 1": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 2": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4721,8 +5122,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4736,8 +5137,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4747,12 +5148,36 @@
                 "max": 0.209542
               }
             },
+            "atmosphere reflection mip 5": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 6": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere sky view": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -4775,6 +5200,18 @@
                 "p50": 0.033666,
                 "p95": 0.055167,
                 "max": 0.055167
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -5661,7 +6098,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -5783,7 +6225,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -5905,7 +6352,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -5993,6 +6445,18 @@
                 "max": 1.877333
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -6021,6 +6485,30 @@
                 "p50": 0.300125,
                 "p95": 0.309,
                 "max": 0.309
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -6156,6 +6644,18 @@
                 "p50": 0.032084,
                 "p95": 0.034334,
                 "max": 0.034334
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -7070,7 +7570,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -7192,7 +7697,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -7314,7 +7824,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -7402,6 +7917,18 @@
                 "max": 1.982333
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -7430,6 +7957,30 @@
                 "p50": 0.265708,
                 "p95": 0.293042,
                 "max": 0.293042
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -7565,6 +8116,18 @@
                 "p50": 0.0385,
                 "p95": 0.062541,
                 "max": 0.062541
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -8479,7 +9042,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -8601,7 +9169,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -8723,7 +9296,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -8811,6 +9389,18 @@
                 "max": 3.264958
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -8839,6 +9429,30 @@
                 "p50": 0.309208,
                 "p95": 0.38975,
                 "max": 0.38975
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -8974,6 +9588,18 @@
                 "p50": 0.063833,
                 "p95": 1.329625,
                 "max": 1.329625
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -9887,7 +10513,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -10009,7 +10640,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -10131,7 +10767,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -10219,6 +10860,18 @@
                 "max": 2.361292
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -10247,6 +10900,30 @@
                 "p50": 0.24775,
                 "p95": 0.266042,
                 "max": 0.266042
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -10382,6 +11059,18 @@
                 "p50": 0.03175,
                 "p95": 0.353791,
                 "max": 0.353791
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -11270,7 +11959,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -11394,7 +12088,13 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -11517,7 +12217,13 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -11607,12 +12313,24 @@
                 "max": 1.31072
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -11635,6 +12353,30 @@
                 "p50": 0.065536,
                 "p95": 0.065536,
                 "max": 0.065536
+              }
+            },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "atmosphere reflection mip 0": {
@@ -11771,6 +12513,18 @@
                 "p50": 0.065536,
                 "p95": 0.065536,
                 "max": 0.065536
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -12713,7 +13467,18 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -12832,7 +13597,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -12957,7 +13727,12 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -13048,6 +13823,18 @@
                 "max": 1.245184
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 3,
               "timed": 3,
@@ -13078,6 +13865,30 @@
                 "max": 0.065536
               }
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 0": {
               "executed": 3,
               "timed": 3,
@@ -13098,8 +13909,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13113,8 +13924,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13128,8 +13939,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13143,8 +13954,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13158,8 +13969,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13173,8 +13984,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -13212,6 +14023,18 @@
                 "p50": 0.065536,
                 "p95": 0.065536,
                 "max": 0.065536
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {
@@ -14096,7 +14919,19 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -14213,7 +15048,13 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -14325,7 +15166,21 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere reflection mip 1",
               "contribution compute",
@@ -14407,12 +15262,24 @@
                 "max": 1.441792
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14426,8 +15293,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -14437,12 +15304,36 @@
                 "max": 0.065536
               }
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 0": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 1,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14457,8 +15348,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -14472,8 +15363,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14487,8 +15378,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14502,8 +15393,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14517,8 +15408,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14532,8 +15423,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -14547,8 +15438,8 @@
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -14573,6 +15464,18 @@
                 "max": 0.131072
               },
               "zero_bound_ns": 65536
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
             },
             "camera culling stats": {
               "executed": 3,
@@ -15468,7 +16371,19 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 1",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere sky view",
               "atmosphere diffuse irradiance",
@@ -15578,7 +16493,20 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere aerial perspective",
               "atmosphere reflection mip 1",
@@ -15686,7 +16614,21 @@
               "timestamp query resolve/readback": null
             },
             "native_pass": null,
-            "source_skips": [],
+            "source_skips": [
+              "atmosphere DFG integration",
+              "atmosphere aerial perspective",
+              "atmosphere diffuse irradiance",
+              "atmosphere ground irradiance",
+              "atmosphere multiple scattering",
+              "atmosphere reflection mip 0",
+              "atmosphere reflection mip 2",
+              "atmosphere reflection mip 3",
+              "atmosphere reflection mip 4",
+              "atmosphere reflection mip 5",
+              "atmosphere reflection mip 6",
+              "atmosphere sky view",
+              "atmosphere transmittance"
+            ],
             "timed_order": [
               "atmosphere reflection mip 1",
               "contribution compute",
@@ -15768,12 +16710,24 @@
                 "max": 1.179648
               }
             },
+            "atmosphere DFG integration": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere aerial perspective": {
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -15787,8 +16741,8 @@
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 1,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -15799,12 +16753,48 @@
               },
               "zero_bound_ns": 65536
             },
+            "atmosphere ground irradiance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere multiple scattering": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 0": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere reflection mip 1": {
               "executed": 2,
               "timed": 2,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 1,
+              "skipped": 1,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.6666666666666666,
               "measurements_ms": {
@@ -15814,12 +16804,72 @@
                 "max": 0.131072
               }
             },
+            "atmosphere reflection mip 2": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 3": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 4": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 5": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
+            "atmosphere reflection mip 6": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
+              }
+            },
             "atmosphere sky view": {
               "executed": 1,
               "timed": 1,
               "unmeasured": 0,
-              "skipped": 0,
-              "absent": 2,
+              "skipped": 2,
+              "absent": 0,
               "zero_at_resolution": 0,
               "executions_per_reported_batch": 0.3333333333333333,
               "measurements_ms": {
@@ -15842,6 +16892,18 @@
                 "p50": 0.065536,
                 "p95": 0.131072,
                 "max": 0.131072
+              }
+            },
+            "atmosphere transmittance": {
+              "executed": 0,
+              "timed": 0,
+              "unmeasured": 0,
+              "skipped": 3,
+              "absent": 0,
+              "zero_at_resolution": 0,
+              "executions_per_reported_batch": 0.0,
+              "measurements_ms": {
+                "n": 0
               }
             },
             "camera culling stats": {

@@ -327,7 +327,7 @@ impl FrameTimingBatch {
                     .first_late_pass()
                     .and_then(|name| self.queries.effect_boundary(name));
                 self.queries.move_frame_results(record);
-                record.effect_passes(target.effect_pass_names());
+                record.skippable_passes(target.skippable_pass_names(self.readback));
                 record.set_effect_boundary(boundary);
                 record.unmeasured(target.untimed_pass_names(self.readback, presented));
             }

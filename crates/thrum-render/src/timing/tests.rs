@@ -129,11 +129,24 @@ fn named_scene_timings_preserve_optional_pass_identity_and_unavailable_transfers
         submission_order: 2,
     });
     record.unmeasured(["contribution upload".into()].into_iter());
-    record.effect_passes(["effect 0: skipped".into()].into_iter());
+    record.skippable_passes(
+        [
+            "effect 0: skipped",
+            "atmosphere aerial perspective",
+            "synthetic tone encode",
+        ]
+        .into_iter()
+        .map(Arc::from),
+    );
     assert_eq!(
         named.execution("effect 0: skipped"),
         Some(PassExecution::NotRun)
     );
+    assert_eq!(
+        named.execution("atmosphere aerial perspective"),
+        Some(PassExecution::NotRun)
+    );
+    assert_eq!(named.execution("atmosphere chart overlay lighting"), None);
     assert_eq!(
         named.execution("synthetic tone encode"),
         Some(PassExecution::Timed(0.0))

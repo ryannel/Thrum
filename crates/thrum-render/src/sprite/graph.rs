@@ -671,7 +671,7 @@ impl SpriteTarget {
         } else {
             plan.pre_acquire_passes.unwrap_or(usize::MAX)
         };
-        record.effect_passes(
+        record.skippable_passes(
             plan.pass_bindings()
                 .filter(|(_, pass)| matches!(pass.key, Some(PassKey::Effect(_))))
                 .map(|(_, pass)| Arc::clone(&pass.name)),

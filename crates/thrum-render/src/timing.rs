@@ -153,7 +153,7 @@ impl TimingRecord {
         self.unmeasured.extend(names);
     }
 
-    pub(crate) fn effect_passes(&mut self, names: impl Iterator<Item = Arc<str>>) {
+    pub(crate) fn skippable_passes(&mut self, names: impl Iterator<Item = Arc<str>>) {
         for name in names {
             if !self.passes.iter().any(|pass| pass.name == name) {
                 self.not_run.push(name);

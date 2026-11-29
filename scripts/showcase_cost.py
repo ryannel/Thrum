@@ -18,6 +18,13 @@ from showcase_frames import read_flushed_rows
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/baseline.json'
 UNMEASURED_VALLEY = {'camera culling stats', 'contribution upload',
                      'timestamp query resolve/readback'}
+# The shipped valley and exit use the graph's atmosphere charts without a
+# sky overlay contribution. These stages remain declared when cached.
+SHIPPING_ATMOSPHERE = frozenset({
+    'atmosphere transmittance', 'atmosphere multiple scattering', 'atmosphere ground irradiance',
+    'atmosphere sky view', 'atmosphere diffuse irradiance', 'atmosphere aerial perspective',
+    'atmosphere DFG integration', *(f'atmosphere reflection mip {mip}' for mip in range(7)),
+})
 NATIVE_INTERVAL = re.compile(r'Timed\(\[([0-9.]+), ([0-9.]+)\]\)')
 ARMS = [(round_number, arm) for round_number in (1, 2) for arm in ('control', 'detailed')]
 
@@ -85,9 +92,12 @@ def mac_inputs(folder, recipe, first, last):
                                    and row['headroom'] == (2 if edr else 1)
                                    for row in active_display), 'Mac display format or headroom changed')
     states = [row['governor'] for row in route_frames]
+    governed = states[0]['state'] is not None
+    require(all((state['state'] is not None) == governed for state in states),
+            'Mac governor selection changed within the route')
     selection = {'recipe': prepared['recipe'].removeprefix('Ok(').removesuffix(')'),
                  'reconstruction': prepared['reconstruction'], 'display': 'Edr' if edr else 'Sdr',
-                 'governor': states[0]['state'] is not None, 'culling': prepared['culling']}
+                 'governor': governed, 'culling': prepared['culling']}
     metadata = {
         'selection': selection, 'adapter': prepared['adapter'], 'registry_digest': prepared['registry_digest'],
         'cooked_root': content['cooked_root'], 'cooked_generation': content['generation'],
@@ -227,8 +237,13 @@ def intervals(opportunities):
             'cause': 'Unresolved from cadence alone. Join raw callback, slot and CPU stage records by sequence.'}
 
 
-def normalized(sample):
+def normalized(sample, *, legacy_atmosphere=False):
     passes = sample['gpu_pass_ns']
+    skips = sample['gpu_not_run']
+    if legacy_atmosphere and passes is not None:
+        # The retained WP1 releases reported effect skips only. Recover omitted
+        # skips in completed batches from the authored routes' declared graph.
+        skips = sorted(set(skips) | SHIPPING_ATMOSPHERE.difference(passes))
     native = sample.get('native_segment')
     segment = None
     if native:
@@ -238,7 +253,7 @@ def normalized(sample):
     return {
         'submission': sample['submission'], 'tick': sample['tick'], 'alpha': sample['alpha'],
         'callback': sample['callback_or_sequence'], 'completion_callback': sample['completion_callback_or_sequence'],
-        'source_passes_ns': passes, 'native_pass': segment, 'source_skips': sample['gpu_not_run'],
+        'source_passes_ns': passes, 'native_pass': segment, 'source_skips': skips,
         'timed_order': sample['gpu_pass_order'], 'span_ns': sample['gpu_span_ns'],
         'envelope_ms': sample['envelope_ms'], 'extent': sample['render_extent'],
         'tier': sample.get('tier', (sample.get('quality') or {}).get('tier', 0)),
@@ -256,7 +271,7 @@ def feature(name):
     text = name.lower()
     if 'sun' in text or 'caster' in text:
         return 'Sun shadow products'
-    if text.startswith('atmosphere reflection') or any(
+    if text == 'atmosphere dfg integration' or text.startswith('atmosphere reflection') or any(
             word in text for word in ('chart', 'sky view', 'irradiance', 'transmittance', 'scattering')):
         return 'atmosphere charts and reflection'
     if 'aerial' in text:
@@ -343,7 +358,7 @@ def pass_account(samples, precision):
     }
 
 
-def take(folder, recipe, scene, arm, *, held=False):
+def take(folder, recipe, scene, arm, *, held=False, legacy_atmosphere=False):
     route = read(folder / 'route.json' if held else ROUTES[scene])
     first, last = window(route)
     args = chrome_inputs(folder, first, last) if recipe == 'chrome' else mac_inputs(folder, recipe, first, last)
@@ -358,7 +373,8 @@ def take(folder, recipe, scene, arm, *, held=False):
     require([(first, last), (route['cooked_root'], route['cooked_generation'])] ==
             [tuple(meta['route_ticks']), (meta['cooked_root'], meta['cooked_generation'])], 'Cooked identity drift')
     require(bool(raw_samples) == (arm in ('detailed', 'fixed')), f'{folder.name}: wrong detailed record count')
-    samples = sorted(map(normalized, raw_samples), key=lambda row: row['submission'])
+    samples = sorted((normalized(sample, legacy_atmosphere=legacy_atmosphere) for sample in raw_samples),
+                     key=lambda row: row['submission'])
     actual_precision = 0
     if recipe == 'chrome':
         for sample in samples:
@@ -401,7 +417,7 @@ def token(receipt, samples):
     }
 
 
-def account(session, fixture):
+def account(session, fixture, *, legacy_atmosphere=False):
     identity = read(session / 'session.json')
     compiled = {'session': session.name, 'identity': identity, 'rows': {}}
     compact = {'stage': 'baseline', 'session': session.name, 'builds': identity['source'], 'rows': {}}
@@ -411,7 +427,7 @@ def account(session, fixture):
         reduced = {}
         for round_number, arm in ARMS:
             name = f'{round_number}-{recipe}-{scene}-{arm}'
-            record, samples = take(session / name, recipe, scene, arm)
+            record, samples = take(session / name, recipe, scene, arm, legacy_atmosphere=legacy_atmosphere)
             takes[f'{round_number}-{arm}'] = record
             reduced[f'{round_number}-{arm}'] = token(record, samples)
         compiled['rows'][row] = takes
@@ -430,12 +446,14 @@ def check_sample(sample, first, last, entry):
     require(isinstance(source, dict) and source and sample['span_ns'] is not None and
             math.isfinite(sample['span_ns']) and sample['span_ns'] > 0 and sample['envelope_ms'] > 0,
             f'{entry}: missing timed route sample')
+    skips = set(sample['source_skips'])
     require(len(sample['timed_order']) == len(set(sample['timed_order'])) and
             set(sample['timed_order']) == {name for name, ns in source.items() if ns is not None} and
             all(ns is None or (math.isfinite(ns) and ns >= 0) for ns in source.values()) and
-            set(sample['source_skips']).isdisjoint(source), f'{entry}: inconsistent source execution states')
-    require(all(0 < axis <= output for axis, output in zip(sample['extent'], OUTPUT, strict=True)),
-            f'{entry}: impossible drawn extent')
+            len(skips) == len(sample['source_skips']) and skips.isdisjoint(source),
+            f'{entry}: inconsistent source execution states')
+    require(all(name in skips or source.get(name) is not None for name in SHIPPING_ATMOSPHERE),
+            f'{entry}: a declared atmosphere stage lacks an execution or skip')
 
 
 def check_arm(run, recipe, scene, arm, builds, selection):
@@ -469,12 +487,18 @@ def check_arm(run, recipe, scene, arm, builds, selection):
     require(run['callbacks']['ms']['n'] > 0 and run['present_intervals']['ms']['n'] > 0 and
             sum(bucket['count'] for bucket in run['workload']) == meta['presented_submissions'],
             f'{entry}: missing cadence or drawn workload')
+    workload = Counter()
     for bucket in run['workload']:
         extent, tier = bucket['value']
-        extent = list(extent)
-        require(tier in (0, 1, 2) and (selection['governor'] or tier == 0) and bucket['count'] > 0 and
-                any(extent == [(axis * scale + 50) // 100 for axis in OUTPUT] for scale in (50, 67, 75, 85, 100)),
-                f'{entry}: invalid drawn workload')
+        key = tuple(extent), tier
+        if selection['governor']:
+            require(tier in (0, 1, 2) and any(
+                key[0] == tuple((axis * scale + 50) // 100 for axis in OUTPUT)
+                for scale in (50, 67, 75, 85, 100)), f'{entry}: invalid drawn workload')
+        else:
+            require(key == (tuple(OUTPUT), 0), f'{entry}: unlike static drawn workload')
+        require(key not in workload and bucket['count'] > 0, f'{entry}: invalid workload bucket')
+        workload[key] = bucket['count']
     samples = run['samples']
     require(len({sample['submission'] for sample in samples}) == len(samples) <= meta['detailed_records'],
             f'{entry}: duplicate or excess samples')
@@ -482,6 +506,9 @@ def check_arm(run, recipe, scene, arm, builds, selection):
         require(meta['gpu_timestamp_quantum_ns'] > 0, f'{entry}: missing Chrome timestamp precision')
     for sample in samples:
         check_sample(sample, first, last, entry)
+    retained_workload = Counter((tuple(sample['extent']), sample['tier']) for sample in samples)
+    require(all(count <= workload[key] for key, count in retained_workload.items()),
+            f'{entry}: retained sample extent or tier contradicts its take')
     require(run['compact_account'] == pass_account(samples, meta['gpu_timestamp_quantum_ns']),
             f'{entry}: pass account does not match source timing states')
 
@@ -529,6 +556,18 @@ def negative_controls(data):
     unlike = deepcopy(data)
     unlike['rows'][entry]['1-control']['meta']['output_extent'][0] -= 1
     variants.append(('unlike output workload', unlike))
+    static = deepcopy(data)
+    static['rows']['mac-portable/valley']['1-control']['workload'][0]['value'][0] = [1158, 749]
+    variants.append(('unlike static drawn workload', static))
+    sample_mismatch = deepcopy(data)
+    sample_mismatch['rows']['mac-portable/valley']['1-detailed']['samples'][0]['extent'] = [1158, 749]
+    variants.append(('sample outside its drawn workload', sample_mismatch))
+    missing_skip = deepcopy(data)
+    run = missing_skip['rows'][entry]['1-detailed']
+    name = next(name for name in run['samples'][0]['source_skips'] if name in SHIPPING_ATMOSPHERE)
+    run['samples'][0]['source_skips'].remove(name)
+    run['compact_account'] = pass_account(run['samples'], run['meta']['gpu_timestamp_quantum_ns'])
+    variants.append(('missing declared atmosphere skip', missing_skip))
     for name, value in [('dropped executed entry', None), ('fabricated zero', 0)]:
         changed = deepcopy(data)
         account_row = changed['rows'][entry]['1-detailed']['compact_account']['pass']
@@ -553,15 +592,16 @@ def check(stage, target):
     negative_controls(data)
     rows = 4 if target == 'mac-metal' else 2
     print(f'PASS: {target} {rows} capture-off baseline rows, paired repeat controls, '
-          'source execution states and four rejection controls')
+          'source execution states and seven rejection controls')
 
 
-def diagnostic_account(session):
+def diagnostic_account(session, *, legacy_atmosphere=False):
     identity = read(session / 'session.json')
     rows = {}
     for folder in sorted(path for path in session.iterdir() if (path / 'launch.json').is_file()):
         launch = read(folder / 'launch.json')
-        receipt, samples = take(folder, launch['row'], launch['route'], 'fixed', held=launch['held_pose'])
+        receipt, samples = take(folder, launch['row'], launch['route'], 'fixed',
+                                held=launch['held_pose'], legacy_atmosphere=legacy_atmosphere)
         require(all(extent == (1158, 749) and tier == 2
                     for extent, tier in (bucket['value'] for bucket in receipt['workload'])),
                 f'{folder.name}: fixed-workload diagnostic selected another extent or tier')
@@ -576,14 +616,16 @@ def diagnostic_account(session):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('session', type=Path)
+    parser.add_argument('--legacy-atmosphere', action='store_true',
+                        help='recover cached graph stages for the retained WP1 release receipts')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--fixture', type=Path)
     mode.add_argument('--diagnostic', action='store_true')
     args = parser.parse_args()
     if args.diagnostic:
-        diagnostic_account(args.session)
+        diagnostic_account(args.session, legacy_atmosphere=args.legacy_atmosphere)
     else:
-        account(args.session, args.fixture)
+        account(args.session, args.fixture, legacy_atmosphere=args.legacy_atmosphere)
 
 
 if __name__ == '__main__':

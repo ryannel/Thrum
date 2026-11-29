@@ -15,8 +15,17 @@ impl OffscreenTarget {
             .max(self.effects.names.len())
     }
 
-    pub(crate) fn effect_pass_names(&self) -> impl Iterator<Item = Arc<str>> + '_ {
-        self.effects.names.iter().cloned()
+    pub(crate) fn skippable_pass_names(
+        &self,
+        readback: bool,
+    ) -> impl Iterator<Item = Arc<str>> + '_ {
+        self.effects.names.iter().cloned().chain(
+            self.graph(readback)
+                .plan()
+                .pass_bindings()
+                .filter(|(_, pass)| matches!(pass.key, Some(PassKey::Atmosphere(_))))
+                .map(|(_, pass)| Arc::clone(&pass.name)),
+        )
     }
     pub(crate) fn untimed_pass_names(
         &self,
