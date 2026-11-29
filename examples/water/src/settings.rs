@@ -293,7 +293,7 @@ mod tests {
             let report = controls
                 .apply_file(&format!(r#"{{"sky.solar_time":{hour}}}"#))
                 .expect("solar time parameter file");
-            assert!(report.problems.is_empty());
+            assert_eq!(report.problems, Vec::new());
             sky.sun_azimuth_degrees = 180.0;
             apply_solar_time(&controls, &mut sky);
             assert!((sky.sun_elevation_degrees - expected).abs() < 0.000_02);
