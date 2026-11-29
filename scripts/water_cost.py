@@ -29,7 +29,7 @@ RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
            'rain-footfall': ROOT / '.orchestrate/evidence/PUDDLES/WP8/rain-footfall-cost.json',
            'under': ROOT / 'tests/fixtures/waters/dive-cost-prior.json',
            'under-light': ROOT / 'tests/fixtures/waters/under-light-wp15.json',
-           'shallow-beams': ROOT / 'tests/fixtures/waters/shallow-beams-wp16.json',
+           'shallow-beams': ROOT / 'examples/water/tests/fixtures/shallow-beams-wp16.json',
            'optics': ROOT / 'tests/fixtures/waters/optics-cost-prior.json'}
 WORKING = ROOT / '.orchestrate/evidence/WATERS'
 # The island record taken before the records moved to fixtures names the first-frame record by its old path,
