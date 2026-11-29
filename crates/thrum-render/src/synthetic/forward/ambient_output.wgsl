@@ -16,12 +16,15 @@ fn ambient_half(colour: vec3<f32>) -> vec3<f32> {
 fn ambient_output(direct: vec3<f32>, indirect: AmbientColours, emission: vec3<f32>,
                   world_position: vec3<f32>, pixel: vec4<f32>) -> vec4<f32> {
     let unoccluded = bounded_radiance(direct + indirect.unoccluded + emission);
-    let occluded = bounded_radiance(direct + indirect.occluded + emission);
-    let aerial = aerial_colours(unoccluded, occluded, world_position, pixel);
+    let aerial = aerial_colour(unoccluded, world_position, pixel);
     let scale = scene_storage_scale();
-    let upper = clamp(aerial.unoccluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF));
-    let lower = min(upper, clamp(aerial.occluded * scale, vec3(0.0), vec3(MAX_FINITE_HALF)));
-    if all(lower == upper) { return vec4(upper, 1.0); }
+    let stored = aerial * scale;
+    let upper = clamp(stored, vec3(0.0), vec3(MAX_FINITE_HALF));
+    let loss = max(vec3(0.0), indirect.unoccluded - indirect.occluded);
+    if all(loss == vec3(0.0)) { return vec4(upper, 1.0); }
+    // Aerial scatter and direct and emissive radiance have no occlusion loss.
+    let lower = clamp(stored - ambient_transmission(world_position, pixel) * loss * scale,
+                      vec3(0.0), upper);
     let upper_peak = max(upper.r, max(upper.g, upper.b));
     if scene_exposure.x * scene_exposure.y >= upper_peak / 0.76 {
         return vec4(lower, 1.0);

@@ -344,25 +344,19 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     };
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
     let source = if ambient {
-        // Keep the forward pass's aerial lookup and shadow march shared between
-        // the two colours. Only the final transmission product depends on them.
-        let (_, tail) = source
-            .split_once("fn aerial_colour(colour: vec3<f32>,")
-            .expect("forward aerial colour");
-        let (aerial, _) = tail
-            .split_once("\n}\n")
-            .expect("end of forward aerial colour");
-        let aerial = aerial.replacen("-> vec3<f32>", "-> AmbientColours", 1);
-        let (body, result) = aerial.rsplit_once("    return ").expect("aerial result");
-        let unoccluded = result.trim_end_matches(';');
-        let occluded = unoccluded.replace("colour", "occluded");
-        let closure = if variant.atmosphere.present() {
-            overlay::forward_environment(variant.lighting, true)
+        let (closure, transmission) = if atmosphere {
+            (
+                overlay::forward_environment(variant.lighting, true),
+                wgsl!("synthetic/forward/ambient_transmission.wgsl"),
+            )
         } else {
-            wgsl!(@bytes "synthetic/raytrace/ambient_plain.wgsl")
+            (
+                wgsl!(@bytes "synthetic/raytrace/ambient_plain.wgsl"),
+                "fn ambient_transmission(world_position: vec3<f32>, pixel: vec4<f32>) -> vec3<f32> { return vec3(1.0); }\n",
+            )
         };
         format!(
-            "{source}\nfn aerial_colours(colour: vec3<f32>, occluded: vec3<f32>,{body}    return AmbientColours({unoccluded}, {occluded});\n}}\n{closure}{}{}{}{}",
+            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\n{transmission}\n{closure}{}{}{}{}",
             wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
