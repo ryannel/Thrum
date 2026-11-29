@@ -131,3 +131,8 @@
   counts before the incomplete-interval verdict, and require a reported condition to propagate exit 75.
   Both mac-metal items, the 11-test verdict suite, adjacent suites and the exact-baseline guard passed.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-fix.md).
+
+- 2026-11-29 WP5 second review fixes check the retained-frame join before an incomplete verdict and
+  keep packaging errors separate from capture failure. The mac-metal checks passed, including
+  corruption introduced after deferred capture, a rejected deferred-hash mutation and successful
+  retry after a real FFmpeg failure. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-round-2.md).
