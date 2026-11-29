@@ -906,7 +906,33 @@
     },
     "WP15": {
       "definitions": "b72dd7281c661e65a108ee5d7ab4b518214cdf7a0971de531aa908c907afae81",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "848b64b1fe2ec5c65a992ea5ccedf1347936792b",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP15-review.md",
+          "items": {
+            "WP15.1": "pass"
+          },
+          "summary": "WP15 passes. On the M3 Max, all three cancellation cases outlasted the old startup and teardown limits, returned the requested signal and left neither recorded descendant running. A driver that exited before readiness surfaced the worker\u2019s diagnostic, and a driver that returned the expected status while leaving both descendants alive failed the probe.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 69191,
+            "cached": 1186560,
+            "output": 6121,
+            "turns": 1
+          },
+          "at": "2026-11-29T21:55:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect ",
@@ -938,6 +964,13 @@
           "output": 24034,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "848b64b1fe2ec5c65a992ea5ccedf1347936792b",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP15-review.md",
+        "checked": "08516161fdcb94ba00b732c37ed1f32e8e588a06",
+        "at": "2026-11-29T21:55:02Z"
       }
     }
   },
