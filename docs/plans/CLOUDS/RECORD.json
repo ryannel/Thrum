@@ -1,27 +1,14 @@
 {
   "module": "CLOUDS",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/CLOUDS/design-review.md",
-    "commit": "eb40504ed22254f50ac7f7bcafe38dd5eb16deb4",
-    "hash": "5a6dd419ae1a65b4c0d6683da2c81d65b5895057bfd6881386f7a00f13692efb",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 76369,
-      "cached": 777600,
-      "output": 4737,
-      "turns": 1
-    },
-    "at": "2026-11-29T03:20:01Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "44fb369c206dd50c5dd9fb468b757604ce56c0467aeb4c89446bed04c6401b9f",
+    "after": [
+      ".orchestrate/evidence/CLOUDS/design-review-42.md",
+      ".orchestrate/evidence/CLOUDS/design-review.md"
+    ],
+    "at": "2026-11-29T03:22:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -2722,12 +2709,12 @@
       }
     },
     "WP17": {
-      "definitions": "e6419c73ecf26ad68195fda72e4adfa53cf03d0e061db8fab6dcf641260755fe",
+      "definitions": "c0bd3c4b60733f6387c863479cc04afdfc4cad8e6f363320c04f97bdc0b0eb63",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-11-29T03:17:23Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-11-29T03:22:16Z"
       }
     },
     "WP18": {
@@ -3505,11 +3492,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-11-29T03:17:23Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-29T03:22:16Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T03:17:23Z"
+    "at": "2026-11-29T03:22:16Z"
   },
   "design_history": [
     {
@@ -4565,6 +4556,29 @@
         "turns": 1
       },
       "at": "2026-11-29T03:13:39Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/CLOUDS/design-review.md",
+      "commit": "eb40504ed22254f50ac7f7bcafe38dd5eb16deb4",
+      "hash": "5a6dd419ae1a65b4c0d6683da2c81d65b5895057bfd6881386f7a00f13692efb",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 76369,
+        "cached": 777600,
+        "output": 4737,
+        "turns": 1
+      },
+      "at": "2026-11-29T03:20:01Z"
     }
   ]
 }
