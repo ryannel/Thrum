@@ -12,7 +12,7 @@ import tempfile
 import time
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 SUITE_BUILDS = ROOT / "target/game-rules-tests"
 SUITE_PACKAGES = {"arena-rules", "checked-game-rules", "external-game", "arena_rules"}
 PROFILE_PACKAGES = {"checked-game-rules", "crowd-sdk", "profile-control"}
