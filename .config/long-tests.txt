@@ -20,6 +20,8 @@ v1-game exit_scene release
 v1-game field_occlusion_gpu release
 v1-game simulation release # parallel_movers_match_the_straight_corrected_run_after_churn_and_refusal: faults at 100,000 entities across four mover chunks and widely separated reused slots can escape the two-chunk merge-tier rollback and publication checks
 thrum-water-model shore_blend release
+# ambient_gpu native early time: a displacement or slope error confined to one texel of a
+# production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
 
 # Tests behind a Cargo feature. `./dev check` builds and lints the tests of each package named here

@@ -1,9 +1,8 @@
 //! Metal ambient field conformance.
 use crate::support;
 
-// The full grid at each clock age is one test, so the runner spreads them over the cores. The
-// frame script this test also ran is `frames_gpu`'s test, which ran the same function.
 #[test]
+#[ignore = "long: compares every production long-wave cache texel and the native early-time field"]
 fn metal_ambient_matches_independent_model_early() {
     support::conformance(false, support::Age::Early, "ambient");
 }
