@@ -2193,3 +2193,19 @@
   keel view shows a readable water-to-water shadow. The paired 67% results did
   not attribute a sustained cost increase to the remedy. WP16's renderer was
   restored under the design's stop. [Motion and cost receipts](../../../.orchestrate/evidence/WATERS/WP26/volume-candidate/README.md).
+
+### WP26 restored renderer verification
+
+- 2026-11-29 Replayed WP16’s 3 m noon sea checkpoint through the fixed route and
+  confirmed the camera, engine time and separated shafts on Metal. The reviewed
+  WP16 receiver and portable Chrome submissions supply the remaining visual controls.
+  [Metal inspection](../../../.orchestrate/evidence/WATERS/WP26/restored/metal-visuals.md)
+- All 11 configured Metal tests passed. The Metal and hardware Chrome probes read
+  the active shaft rectangle at divisors 2 and 4 and kept the shadow tolerance and
+  dry, wet and split controls.
+  [Metal results](../../../.orchestrate/evidence/WATERS/WP26/restored/metal-machine.md) ·
+  [Chrome results](../../../.orchestrate/evidence/WATERS/WP26/restored/chrome-visuals.md)
+- The paired 1440p cost check passed at the restored lake and sea stations. Its
+  shaft totals stayed below the 25% tripwire, and the record accounts for each
+  frame over 8.33 ms under shared load.
+  [Cost record and limits](../../../.orchestrate/evidence/WATERS/WP26/restored/cost.md)

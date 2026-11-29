@@ -2043,8 +2043,8 @@
           "inspect": "Compare WP16.7\u2019s submitted stills and motion against its six inspection questions at the stations it names. Replay one of those fixed checkpoints on the restored build through THRUM_WATER_FIXED_CHECKPOINTS. Do the recorded parameters, camera and engine time match the requested checkpoint, and does the submitted frame show the expected shafts or glow?",
           "ask": "Does the WP26 diff against its base leave production rendering, the example\u2019s water settings and ordinary shaft defaults at WP16?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-visuals.md",
           "verdict": "",
           "review": ""
         },
@@ -2054,8 +2054,8 @@
           "inspect": "Use the reviewed WP16.6 stills and realtime submissions for its ten questions. Do the pond and beach have fine moving lines, the lake and noon offshore beds softer moving light, and the lit hull and float moving highlights? Do its shadow, calm, night, cloud and window-travel controls hold? At the original low-Sun offshore station, does the bed study identify the uncovered region?",
           "ask": "Do the archived receipts match the retained receiver shaders, water settings, station geometry and bed elevations?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-visuals.md",
           "verdict": "",
           "review": ""
         },
@@ -2066,8 +2066,8 @@
           "ask": "Do the centre, fade and outside-window cases read the active centre at divisors 2 and 4 and keep their bed/water alignment tolerance? Does the caustics-only test show light varying on the lit panel, identical light along open-water rays with both effects disabled as the control, and no shaft pass or shaft-only resource?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/restored/metal-machine.md",
           "verdict": "",
           "review": ""
         },
@@ -2078,8 +2078,8 @@
           "inspect": "Compare the WP16.11 noon lake and sea fixed and realtime submissions with portable Metal at the same poses. 1. Does submitted time advance as highlights travel across the bed, hull and float? 2. Do the 3 m and 10 m sea views retain shafts, the submerged 1 m views retain the noon glow, and the calm water stay even?",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/restored/chrome-visuals.md",
           "verdict": "",
           "review": "",
           "ask": "Do the shaft readback, centre sample and expected dry/wet counts use the active extent at divisors 2 and 4? Does the dry beach still require every active pixel dry with zero radiance, the wet control fully wet, and the split view both dry and lit wet lanes?"
@@ -2091,8 +2091,8 @@
           "ask": "Do both stations have matched poses and light-on/off receipts, named pass timings, shaft totals and an investigation for every tripwire? Does the record distinguish the restored run from the rejected candidate\u2019s 1440p and 67% measurements?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP26/restored/cost.md",
           "verdict": "",
           "review": ""
         }
