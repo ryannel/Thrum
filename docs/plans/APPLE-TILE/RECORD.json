@@ -798,7 +798,7 @@
         {
           "verdict": "fail",
           "commit": "72467d92b43e541b364abc99362a2c7d6db36ea8",
-          "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP14-review-1.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "fail"
@@ -832,6 +832,32 @@
             "turns": 1
           },
           "at": "2026-11-29T14:38:17Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9b4fb457991486798d34b59dc36ca14455806203",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass"
+          },
+          "summary": "Both WP14 items pass. The M1 and M2 selections preserve the original arm order and first-fault verdicts, and all 42 fixed comparisons matched their retained bytes on M3 Max Metal. I observed progress before tick 180 and verified that cancelling the matrix stopped its active capture.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 117553,
+            "cached": 7672704,
+            "output": 20422,
+            "turns": 1
+          },
+          "at": "2026-11-29T18:10:33Z"
         }
       ],
       "authorised": {
@@ -869,6 +895,13 @@
           "output": 83599,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9b4fb457991486798d34b59dc36ca14455806203",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md",
+        "checked": "3ba01ed1a6f756370632476be470ab7dcd7c1b2c",
+        "at": "2026-11-29T18:10:33Z"
       }
     }
   },

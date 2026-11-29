@@ -488,7 +488,7 @@
     {
       "id": "WP14",
       "name": "The native matrices can run exact checkpoints and elapsed motion separately",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Every retained native byte and sample identity and every elapsed motion scenario has the same authority and failure semantics as the combined matrices.",
       "items": [
         {
@@ -509,24 +509,12 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP14/round-2/WP14.2.md",
           "ask": "Do the selectors call the existing comparisons and motion finalizer with the original inputs and fidelity? Are child cleanup and the production deadlines for realtime faults still effective?",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Fixed route progress is invisible before tick 180",
-          "item": "WP14.2",
-          "repeat": false
-        },
-        {
-          "name": "Fixed capture child survives matrix cancellation",
-          "item": "WP14.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
