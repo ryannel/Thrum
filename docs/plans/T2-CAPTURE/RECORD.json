@@ -351,7 +351,51 @@
     },
     "WP5": {
       "definitions": "48d0784a325403840671d5a47fd98f6db4a662a8f89410e7ab062899ee7e2229",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "e9344722a504ffae332154aabcf13c668792fc9b",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Deferred verification can certify a failed child",
+              "item": "WP5.2",
+              "repeat": false
+            },
+            {
+              "name": "An incomplete interval hides a wrong raw byte count",
+              "item": "WP5.2",
+              "repeat": false
+            },
+            {
+              "name": "Exit 75 is propagated with an empty condition",
+              "item": "WP5.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5.1 passes. A delayed valid frame and the corrupt-spool control reached the intended production verdicts on the M3 Max. WP5.2 fails because deferred verification certified a capture whose child exited 1, and two other invalid records took the retry path.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 81537,
+            "cached": 1575040,
+            "output": 9055,
+            "turns": 1
+          },
+          "at": "2026-11-29T14:58:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other ",
