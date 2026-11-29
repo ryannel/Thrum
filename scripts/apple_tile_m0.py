@@ -58,7 +58,7 @@ def run_native(args, directory, name, route, source='sdr', extra=None):
     environment.update(extra or {})
     with (directory / f'{name}.log').open('wb') as log:
         returncode = run_fixed_child([str(args.binary)], name=name, seconds=120,
-                                     steps={output / 'route.jsonl': 'completed route samples'},
+                                     steps={output / 'route-progress.txt': 'completed fixed route ticks'},
                                      env=environment, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     if returncode:
         raise ValueError(f'{name} failed with exit {returncode}; see its log')

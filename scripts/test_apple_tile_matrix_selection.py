@@ -8,7 +8,9 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -23,7 +25,8 @@ from t2_writer_probe import package
 RECIPES = ('portable', 'apple-tile')
 CHECKPOINTS = ('start', 'mirror-light')
 IDENTITY = {'submission': 3, 'exposure_gpu_words': [0] * 8}
-ROUTE = {'origin_tick': 1, 'keys': [{'tick': 2}], 'checkpoints': [{'name': name} for name in CHECKPOINTS],
+REGISTERED_ORIGIN = json.loads(common.ROUTE.read_text())['origin_tick']
+ROUTE = {'origin_tick': REGISTERED_ORIGIN, 'keys': [{'tick': 2}], 'checkpoints': [{'name': name} for name in CHECKPOINTS],
          'render_extent': [2, 2], 'overlay': 'fixture'}
 
 
@@ -200,6 +203,10 @@ class MatrixSelection(unittest.TestCase):
             for fault in (None, 'stalled', 'crash'):
                 with self.subTest(engine_mode=mode, fault=fault), tempfile.TemporaryDirectory() as temporary:
                     self.check_engine_child(Path(temporary), mode, fault)
+        for arm, cancellation in [('route', signal.SIGTERM), ('still', signal.SIGTERM),
+                                  ('still', signal.SIGINT)]:
+            with self.subTest(arm=arm, cancellation=cancellation.name), tempfile.TemporaryDirectory() as temporary:
+                self.check_fixed_cancellation(Path(temporary).resolve(), arm, cancellation)
 
     def check_fixed_matrix(self, owner, fixtures, fault):
         # Keep the real route receipt validator, identity checks and byte comparator.
@@ -223,10 +230,12 @@ class MatrixSelection(unittest.TestCase):
                 self.assertNotIn('THRUM_CAPTURE_RUNTIME', env)
                 output = Path(env['THRUM_CAPTURE_SCENE'])
                 output.mkdir()
-                log = output / 'route.jsonl'
-                rows = [route_receipt(env['THRUM_RECIPE']), *({'tick': tick} for tick in range(1, 4))]
+                route_log = output / 'route.jsonl'
+                route_log.write_text(json.dumps(route_receipt(env['THRUM_RECIPE'])) + '\n')
+                log = output / 'route-progress.txt'
+                rows = iter(range(1, REGISTERED_ORIGIN + 3))
                 fault_here = fault if not jobs and fault != 't2-stalled' else None
-                interval = 50
+                interval = .85
             else:
                 self.assertIn('--defer', command)
                 self.assertEqual(command[command.index('--mode') + 1], 'still')
@@ -234,7 +243,7 @@ class MatrixSelection(unittest.TestCase):
                 output = Path(command[command.index('--output') + 1])
                 output.mkdir()
                 log = output / 'frames.zst'
-                rows = [{'encoded': index} for index in range(3)]
+                rows = iter(range(3))
                 fault_here = fault if fault == 't2-stalled' else None
                 interval = 85
             process = MagicMock(pid=9001)
@@ -247,11 +256,16 @@ class MatrixSelection(unittest.TestCase):
                 clock += interval
                 if fault_here == 'crash':
                     return 7
-                if fault_here in ('stalled', 't2-stalled') and clock > start + interval:
+                if fault_here in ('stalled', 't2-stalled') and log.exists():
+                    clock += 180
                     raise subprocess.TimeoutExpired(command, timeout)
-                if rows:
+                index = next(rows, None)
+                if index is not None:
                     with log.open('a') as stream:
-                        stream.write(json.dumps(rows.pop(0)) + '\n')
+                        stream.write(f'{index}\n')
+                    if is_route and index >= REGISTERED_ORIGIN:
+                        with route_log.open('a') as stream:
+                            stream.write(json.dumps({'tick': index}) + '\n')
                     raise subprocess.TimeoutExpired(command, timeout)
                 elapsed.append((is_route, clock - start))
                 if is_route:
@@ -303,6 +317,11 @@ class MatrixSelection(unittest.TestCase):
             self.assertEqual(len(report['comparisons']), 20 if owner is m1 else 4)
             self.assertTrue(all(seconds > (120 if is_route else 180) for is_route, seconds in elapsed))
             self.assertEqual(len(elapsed), 14 if owner is m1 else 4)
+            self.assertGreater((REGISTERED_ORIGIN - 1) * .85, 120)
+            for capture_run in report['runs'].values():
+                if 'samples' in capture_run:
+                    self.assertEqual([row['tick'] for row in capture_run['samples']],
+                                     list(range(REGISTERED_ORIGIN, REGISTERED_ORIGIN + 3)))
         elif fault == 'realtime-incomplete':
             self.assertEqual(code, 75, report)
             self.assertIn('ring_omissions: 1', report['incomplete_capture'])
@@ -311,7 +330,7 @@ class MatrixSelection(unittest.TestCase):
             self.assertFalse(report.get('could_not_judge', False))
             expected = {'bytes': 'exact retained comparison failed', 'identity': 'identity',
                         'missing': 'omitted checkpoint mirror-light', 'crash': 'failed with exit 7',
-                        'stalled': 'last completed step: completed route samples (',
+                        'stalled': 'last completed step: completed fixed route ticks (',
                         't2-stalled': 'last completed step: encoded frame spool ('}
             self.assertIn(expected[fault], report['failures'][0])
         if selection == 'fixed':
@@ -322,6 +341,66 @@ class MatrixSelection(unittest.TestCase):
             killpg.assert_not_called()
         for job in jobs:
             job.__exit__.assert_called_once()
+
+    def check_fixed_cancellation(self, root, arm, cancellation):
+        # Model the lock runner: signal the matrix's group, including when a
+        # fixed child has descendants in a separate group.
+        worker = """
+import json, os, time
+from pathlib import Path
+ready = Path(os.environ['WP14_PROBE']) / 'ready'
+temporary = ready.with_suffix('.partial')
+temporary.write_text(json.dumps([os.getppid(), os.getpid()]))
+temporary.replace(ready)
+time.sleep(30)
+"""
+        child = f"""#!{sys.executable}
+import subprocess, sys
+raise SystemExit(subprocess.call([sys.executable, '-c', {worker!r}]))
+"""
+        binary = root / 'engine'
+        binary.write_text(child)
+        binary.chmod(0o700)
+        wrapper = root / 'scripts' / 'capture_v1_runtime.py'
+        wrapper.parent.mkdir()
+        wrapper.write_text(child)
+        driver = """
+import argparse, os, sys
+from pathlib import Path
+import apple_tile_m0 as native
+root = Path(os.environ['WP14_PROBE'])
+native.ROOT = root
+args = argparse.Namespace(binary=root / 'engine', store=root)
+if sys.argv[1] == 'route':
+    native.run_native(args, root, 'capture', {'overlay': 'proof'})
+else:
+    native.run_t2(args, root, 'capture', {'mode': 'still'})
+"""
+        environment = dict(os.environ, PYTHONPATH=str(common.ROOT / 'scripts'), WP14_PROBE=str(root))
+        with (root / 'driver.log').open('w+') as log:
+            with subprocess.Popen([sys.executable, '-c', driver, arm], env=environment, start_new_session=True,
+                                  stdout=log, stderr=log) as process:
+                groups = {process.pid}
+                try:
+                    ready = root / 'ready'
+                    deadline = time.monotonic() + 5
+                    while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    log.seek(0)
+                    self.assertTrue(ready.is_file(), log.read())
+                    children = json.loads(ready.read_text())
+                    groups.update(os.getpgid(pid) for pid in children)
+                    os.killpg(process.pid, cancellation)
+                    self.assertIn(process.wait(timeout=3), (-cancellation, 128 + cancellation))
+                    states = subprocess.run(['ps', '-p', ','.join(map(str, children)), '-o', 'stat='],
+                                            capture_output=True, text=True).stdout.split()
+                    self.assertTrue(all(state.startswith('Z') for state in states), states)
+                finally:
+                    for group in groups:
+                        try:
+                            os.killpg(group, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
 
     def check_engine_child(self, root, mode, fault):
         binary = (root / 'engine').resolve()

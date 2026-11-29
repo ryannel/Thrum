@@ -2,7 +2,7 @@
 //! in-tick phase, with the camera installed one tick before the origin.
 //! Checkpoints retain exact stored bytes from the selected submitted-image stage.
 
-use std::{fs::File, path::Path, time::Duration};
+use std::{fs::File, io::Write, path::Path, time::Duration};
 
 use thrum_core::ClockConfig;
 use thrum_render::{
@@ -135,6 +135,8 @@ pub(super) fn record(
         std::fs::create_dir(&windows_dir).map_err(|error| error.to_string())?;
     }
     let mut log = File::create(directory.join("route.jsonl")).map_err(|error| error.to_string())?;
+    let mut progress =
+        File::create(directory.join("route-progress.txt")).map_err(|error| error.to_string())?;
     write_json_line(
         &mut log,
         &serde_json::json!({
@@ -310,6 +312,8 @@ pub(super) fn record(
                 frame.tick
             ));
         }
+        // The supervisor also needs to see completed submissions before the route origin.
+        writeln!(progress, "{}", frame.tick).map_err(|error| error.to_string())?;
         if frame.tick < route.origin_tick {
             continue;
         }
