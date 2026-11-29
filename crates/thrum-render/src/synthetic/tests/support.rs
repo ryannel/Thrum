@@ -51,9 +51,11 @@ pub(in crate::synthetic) fn sun_depth_differences(
 ) -> Vec<u32> {
     let [layers, culled_layers] = [direct, culled].map(|target| {
         target
-            .textures
-            .texture(target.ids.shadow.as_ref().expect("Sun shadow resource"))
-            .expect("Sun shadow texture")
+            .shadow
+            .as_ref()
+            .expect("Sun shadow target")
+            .array_view
+            .texture()
             .depth_or_array_layers()
     });
     assert_eq!(layers, culled_layers);

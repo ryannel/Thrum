@@ -23,7 +23,7 @@ use crate::shader_constants::{
 pub(super) const SIZE: u32 = 2048;
 pub(super) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub(super) const SAMPLE_BYTES: usize = size_of::<ShadowCascades>();
-const CASTER_VIEW_BYTES: usize = size_of::<ShadowView>();
+pub(super) const CASTER_VIEW_BYTES: usize = size_of::<ShadowView>();
 /// The caster view uniform's bytes, for graph ranges.
 pub(super) const CASTER_VIEW_RANGE: u64 = CASTER_VIEW_BYTES as u64;
 /// Sun cascades, then the top-down caster height map.
@@ -248,12 +248,47 @@ pub(super) struct ShadowPrepared {
     inputs: FitInputs,
     fitted: Box<FittedShadow>,
     pub(super) sample_buffer: wgpu::Buffer,
+    height: std::sync::Arc<std::sync::Mutex<HeightRetention>>,
 }
+
+/// Everything the horizon height layer's drawing reads, for one target's
+/// layer. Equal keys draw identical depth: the caster view bytes (snapped
+/// projection and caster height span), the device generation, the drawn
+/// instance rows' revision, the presentation alpha when a drawn row
+/// interpolates, the two-sided pipeline choice and the contribution's caster
+/// revision when it draws.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct HeightKey {
+    pub(super) target: u64,
+    pub(super) generation: u64,
+    pub(super) view: [u8; CASTER_VIEW_BYTES],
+    pub(super) casters: u64,
+    pub(super) alpha: Option<u32>,
+    pub(super) two_sided: bool,
+    pub(super) contribution: Option<u64>,
+}
+
+/// The submitted height layer contents of each target, and the drawing this
+/// recording encoded. A recording that draws forgets its target's retained
+/// contents until its submission commits; a discarded recording leaves the
+/// target to draw again.
+#[derive(Default)]
+struct HeightRetention {
+    retained: Vec<HeightKey>,
+    pending: Option<HeightKey>,
+}
+
+/// Retained entries kept for distinct targets, such as both frame slots.
+const RETAINED_TARGETS: usize = 4;
+
+static NEXT_SHADOW_TARGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 #[derive(Clone)]
 pub(super) struct ShadowTarget {
     views: Vec<wgpu::TextureView>,
     pub(super) array_view: wgpu::TextureView,
+    /// Distinguishes this target's retained height layer from other targets'.
+    pub(super) id: u64,
 }
 
 impl ShadowPrepared {
@@ -398,6 +433,7 @@ impl ShadowPrepared {
             view_layout,
             inputs,
             fitted: Box::new(fitted),
+            height: std::sync::Arc::default(),
             sample_buffer,
         })
     }
@@ -450,7 +486,13 @@ impl ShadowPrepared {
 
     /// Upload the fit for this recording, including retries after discarded encoders.
     /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
-    pub(super) fn write_recording(&self, bounds: Option<ShadowBounds>, cascades: bool) -> bool {
+    /// Returns whether the contributed fit applies, and the height layer's caster view.
+    pub(super) fn write_recording(
+        &self,
+        bounds: Option<ShadowBounds>,
+        cascades: bool,
+    ) -> (bool, [u8; CASTER_VIEW_BYTES]) {
+        self.lock_height().pending = None;
         let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
         let fitted = cooked.as_ref().unwrap_or(&self.fitted);
         let (count, outlines) = if cascades {
@@ -468,7 +510,42 @@ impl ShadowPrepared {
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
-        cooked.is_some()
+        let height = fitted.caster_view(HEIGHT_LAYER, MAPS);
+        let mut view = [0; CASTER_VIEW_BYTES];
+        view.copy_from_slice(bytemuck::bytes_of(&height));
+        (cooked.is_some(), view)
+    }
+
+    fn lock_height(&self) -> std::sync::MutexGuard<'_, HeightRetention> {
+        self.height
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether `key`'s target already holds this height layer from a
+    /// submitted recording. Otherwise this recording draws it: the target's
+    /// contents are unknown until [`Self::commit_height`]. A `None` key always
+    /// draws.
+    pub(super) fn height_retained(&self, target: u64, key: Option<HeightKey>) -> bool {
+        let mut height = self.lock_height();
+        if key.is_some_and(|key| height.retained.contains(&key)) {
+            return true;
+        }
+        height.retained.retain(|entry| entry.target != target);
+        height.pending = key;
+        false
+    }
+
+    /// The submitted recording's height layer is now its target's contents.
+    pub(super) fn commit_height(&self) {
+        let mut height = self.lock_height();
+        if let Some(key) = height.pending.take() {
+            height.retained.retain(|entry| entry.target != key.target);
+            if height.retained.len() == RETAINED_TARGETS {
+                height.retained.remove(0);
+            }
+            height.retained.push(key);
+        }
     }
 
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -584,7 +661,45 @@ impl ShadowTarget {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        Self { views, array_view }
+        Self {
+            views,
+            array_view,
+            id: NEXT_SHADOW_TARGET.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+
+    /// The target's own Sun map array, retained across frames so an
+    /// unchanged height layer need not draw again.
+    pub(super) fn allocate(
+        device: &wgpu::Device,
+        descriptor: &crate::graph::ResourceDescriptor,
+    ) -> Option<Self> {
+        let &crate::graph::ResourceDescriptor::Texture {
+            width,
+            height,
+            layers,
+            format,
+            usage,
+            ..
+        } = descriptor
+        else {
+            return None;
+        };
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("synthetic Sun maps"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: layers,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage,
+            view_formats: &[],
+        });
+        Some(Self::new(&texture))
     }
 }
 
@@ -805,6 +920,7 @@ fn caster_depth_bounds(
 #[cfg(test)]
 mod tests {
     mod disk;
+    mod height_reuse;
     mod horizon;
     mod nested;
     mod observer;

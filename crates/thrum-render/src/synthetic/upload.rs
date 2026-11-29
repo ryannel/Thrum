@@ -86,6 +86,30 @@ pub(super) struct InstanceUpload {
     active_shadow_clamps: usize,
     two_sided: Vec<bool>,
     active_two_sided: usize,
+    height: HeightCasters,
+}
+
+/// What the horizon height layer reads from the instance table. Its revision
+/// advances when a grounded row's bytes, any row's activation or the cast
+/// widths change; aloft rows are outside the layer. `moving` counts grounded
+/// active rows whose translation interpolates by the presentation alpha.
+struct HeightCasters {
+    aloft: Vec<bool>,
+    moving: Vec<bool>,
+    moving_count: usize,
+    revision: u64,
+}
+
+impl HeightCasters {
+    fn interpolates(&self, slot: usize, row: &InstanceRecord) -> bool {
+        !self.aloft[slot] && row.is_active() && row.previous[3][..3] != row.current[3][..3]
+    }
+
+    fn set(&mut self, slot: usize, row: &InstanceRecord) {
+        let moving = self.interpolates(slot, row);
+        self.moving_count = self.moving_count + usize::from(moving) - usize::from(self.moving[slot]);
+        self.moving[slot] = moving;
+    }
 }
 
 impl InstanceUpload {
@@ -125,7 +149,40 @@ impl InstanceUpload {
             active_shadow_clamps: 0,
             two_sided,
             active_two_sided,
+            height: HeightCasters {
+                aloft: vec![false; count],
+                moving: vec![false; count],
+                moving_count: 0,
+                revision: 0,
+            },
         }
+        .with_height_casters(instances)
+    }
+
+    fn with_height_casters(mut self, instances: &[InstanceRecord]) -> Self {
+        self.recount_height_casters(instances);
+        self
+    }
+
+    fn recount_height_casters(&mut self, instances: &[InstanceRecord]) {
+        for (slot, row) in instances.iter().enumerate().take(self.height.aloft.len()) {
+            self.height.set(slot, row);
+        }
+        self.height.revision = self.height.revision.wrapping_add(1);
+    }
+
+    /// Mark the logical slots whose rows the horizon height layer leaves out.
+    pub(super) fn set_height_aloft(&mut self, aloft: Vec<bool>, instances: &[InstanceRecord]) {
+        if aloft.len() == self.height.aloft.len() {
+            self.height.aloft = aloft;
+            self.recount_height_casters(instances);
+        }
+    }
+
+    /// The horizon height layer's instance inputs: a revision of the rows it
+    /// draws, and whether any of them moves with the presentation alpha.
+    pub(super) fn height_casters(&self) -> (u64, bool) {
+        (self.height.revision, self.height.moving_count != 0)
     }
 
     pub(super) fn refresh_cast_widths(
@@ -134,6 +191,7 @@ impl InstanceUpload {
         boxes: Option<&[super::CasterBox]>,
     ) {
         set_cast_widths(&mut self.packed, &self.physical_to_slot, boxes);
+        self.height.revision = self.height.revision.wrapping_add(1);
         if !self.packed.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.packed));
         }
@@ -230,6 +288,10 @@ impl InstanceUpload {
             let logical = slot as usize;
             let new_active = instances[logical].is_active();
             let old_physical = self.slot_to_physical[logical];
+            if new_active != self.active_slots[logical] || !self.height.aloft[logical] {
+                self.height.revision = self.height.revision.wrapping_add(1);
+            }
+            self.height.set(logical, &row);
             if new_active != self.active_slots[logical] {
                 let boundary = if new_active {
                     let boundary = self.active_count;

@@ -23,7 +23,12 @@ impl OffscreenTarget {
             self.graph(readback)
                 .plan()
                 .pass_bindings()
-                .filter(|(_, pass)| matches!(pass.key, Some(PassKey::Atmosphere(_))))
+                .filter(|(_, pass)| {
+                    matches!(
+                        pass.key,
+                        Some(PassKey::Atmosphere(_) | PassKey::HorizonHeights)
+                    )
+                })
                 .map(|(_, pass)| Arc::clone(&pass.name)),
         )
     }
@@ -179,7 +184,9 @@ pub(crate) fn validate_pass_timings(
             PassKey::Display => layout.sdr_tone == Some(key),
             _ => true,
         }))
-        .map(PassKey::constant_name);
+        .map(PassKey::constant_name)
+        .peekable();
+    let horizon = PassKey::HorizonHeights.constant_name();
     // A scene contribution adds one timed compute pass that the graph may order anywhere before
     // forward; it is reported on its own and the fixed scene sequence is matched without it.
     // The Sun air shadow heights pass, present with shadows under atmosphere lighting, is likewise
@@ -265,6 +272,10 @@ pub(crate) fn validate_pass_timings(
                 continue;
             }
             stages = None;
+            // A retained horizon height layer leaves its pass unrecorded.
+            if names.peek() == Some(&horizon) && pass.name.as_ref() != horizon {
+                names.next();
+            }
             match names.next() {
                 Some(expected) if expected == pass.name.as_ref() => {}
                 None if presented

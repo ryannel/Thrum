@@ -897,6 +897,14 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// Append the selected casters to a cascade pass with its view bound at group 0.
     fn draw_shadow(&self, _pass: &mut wgpu::RenderPass<'_>) {}
 
+    /// Identity of what [`Self::draw_shadow`] draws this recording, for the scene's retained
+    /// horizon height layer. Equal values must append the same caster geometry and placements
+    /// for the same view; `Some(0)` means no casters. `None`, the default, is unknown, and the
+    /// scene then draws its height layer again every frame.
+    fn shadow_caster_revision(&self) -> Option<u64> {
+        None
+    }
+
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.
     /// This is where a contribution commits what [`Self::encode_upload`] staged; the default

@@ -104,11 +104,14 @@ impl super::SyntheticTargetInputs {
         device: &wgpu::Device,
         textures: &GraphTextures,
         ids: &TargetResources,
+        plan: &crate::graph::CompiledGraph,
     ) -> Result<(Option<ShadowTarget>, Option<AirShadowTarget>), RenderError> {
         let shadow = match (&self.shadow, &ids.shadow) {
-            (Some(_prepared_shadow), Some(id)) => Some(ShadowTarget::new(
-                textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
-            )),
+            (Some(_prepared_shadow), Some(id)) => Some(
+                plan.imported_descriptor(id)
+                    .and_then(|descriptor| ShadowTarget::allocate(device, descriptor))
+                    .ok_or(RenderError::GraphPassMismatch)?,
+            ),
             (None, None) => None,
             _ => return Err(RenderError::GraphPassMismatch),
         };
