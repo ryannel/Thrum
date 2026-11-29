@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "The cost of both routes is accounted for on all three V1 rows at the 67% workload",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The shipped V1 frame as launched on each recipe, measured at the WP17 failure's pixel workload. Use the failed sitting's per-pass and interval accounts and WP13.8's paired device measurements as the standard for traceability.",
       "items": [
         {

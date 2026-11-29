@@ -31,6 +31,36 @@
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 2",
         "at": "2026-11-28T23:35:30Z"
+      },
+      "ready_for_review": {
+        "commit": "433ee27b04094af4e98e2448d8d344f6e925ef5e",
+        "checked": "a55825018d75fa110619526f74d6b6f53ca24072",
+        "at": "2026-11-29T05:36:42Z",
+        "reused": [
+          "WP1.1",
+          "WP1.2"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 633095,
+          "cached": 122343168,
+          "output": 158698,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 633095,
+          "cached": 122343168,
+          "output": 158698,
+          "turns": 3
+        }
       }
     },
     "WP2": {
