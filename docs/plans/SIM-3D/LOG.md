@@ -110,3 +110,9 @@
   zero pieces and adding the replacement built one. Mac development and release and Chrome Wasm release
   reproduced all 15,613 retained rows bit for bit, including 66 fixed-collision rows.
   [Target proofs and source inspection](../../../.orchestrate/evidence/SIM-3D/WP3/README.md).
+- 2026-11-29 WP3 review fixes cuboid rays that rounded a gap between slab limits away or lost a small
+  origin offset before projection. Mesh placements and heightfield constructors check the unrounded
+  extents at the closed domain faces. The Mac regressions cover both edges of the tilted ledge, the
+  steep face at y = 4.5, and flush and sub-grid overruns in placement and source packets. Mac development,
+  Mac release and Chrome Wasm matched all 15,639 rows. The 26 new rows preserve every earlier answer.
+  [Review fix evidence](../../../.orchestrate/evidence/SIM-3D/WP3/review-fix/README.md).
