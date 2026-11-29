@@ -1270,3 +1270,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `native/sdr-1/pre-cut.png` | `9804b281c63d4cf86b2d3ba2af0fe0df493abb56e490c529e02d8a97329eb125` | `11a43179fd644ac38e00162678a3a3b849aaef885f4057b0c30c55e60e71706c` |
   | `native/sdr-1/pre-cut.surface-bgra8.gz` | `142af8c1df57c01f83d6186b95a2d4545ea4707b5da095035bd65952b4a137ac` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `206cbcfc07af0af5efea1b385282b887da844c141d013fe4db3fdb5f5119d12e` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` |
+
+  The clean repair candidate passed 38 M1 and four M2 comparisons on Metal
+  and 481 exact submissions in each of the four Chrome sets.
+  [Full verifier record](../../../.orchestrate/evidence/ATMOSPHERE/WP15/verified-matrices/record.json)
