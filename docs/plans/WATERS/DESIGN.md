@@ -2468,7 +2468,8 @@ decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
   section of WP13 and the net and shafts of WP16 among them, get a fresh opinion before review. After three looks
   that fail the same cue, record them in the log and end `BLOCKED`. WP26 reached that stop. Its resumption and WP27
   follow the [bounded decisions below](#light-under-water-that-wp16-left-wp26). WP20 reached that stop
-  on a fragment-width repair. Its next build starts with the [connected front and shore foam](#breaking-surf-seen-from-the-beach-wp20).
+  on the whole beach as well as the earlier width repair. Its [one remaining candidate](#breaking-surf-seen-from-the-beach-wp20)
+  parks on the first failed whole-beach look on either target.
 - **GPU.** Every GPU check holds the `gpu` lock. Scratch goes in `tmp/waters-<work-package>/`, selected evidence in
   `.orchestrate/evidence/WATERS/`.
 - **Exact baselines.** Water adds crates and an example beside the existing scenes and moves no retained image.
@@ -2672,19 +2673,31 @@ of work, the passage of one breaker from swell to spent wash.
 [Reviewed frame](../../../.orchestrate/evidence/WATERS/WP20-review/30c260f/gale-shoulder.jpg) ·
 [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
 
-**What shipped.** In *Horizon Forbidden West*, Guerrilla sweeps a deforming cross-section along a curved
-wavefront. Neighbouring sections reach the plunge at different times. In the oblique coast view one can
-follow the rising water into the part already folding. The wireframe view shows where the extra triangles
-buy that silhouette. Riot's *2XKO* shows a procedural route to a rolling barrel at Scuttler's Strand using
-three-dimensional vertex displacement. Thrum takes the continuous front and the geometric roll. The
-realistic beach in Horizon sets the visual bar. [Guerrilla, SIGGRAPH 2022, wavefront and wireframe views](https://advances.realtimerendering.com/s2022/SIGGRAPH2022-Advances-Water-Malan.pdf) ·
-[Riot, Unreal Fest 2025, Rolling Shore Waves](https://www.youtube.com/watch?v=hc9uqdIpYCs).
+**What earns geometry, and what earns history.** Guerrilla used one hand-animated breaker cross-section
+in *Horizon Forbidden West*. A small displacement texture supplies the forward and upward motion. A
+different animation phase along each curved wavefront lets one shoulder stand while the next section
+plunges. Guerrilla reports visible foam popping at insufficient triangle density and describes raising
+tessellation locally. In *2XKO*, Riot gets a barrel at Scuttler’s Strand with procedural 3D vertex
+displacement. Even its stylised stage gives the inside of the lip a silhouette that survives a change
+in colour. These are two ways to author a fold that can be evaluated cheaply at selected vertices.
+[Guerrilla, SIGGRAPH 2022, slides on cross-section deformation and triangle density](https://advances.realtimerendering.com/s2022/SIGGRAPH2022-Advances-Water-Malan.pdf) ·
+[Riot, Rolling Shore Waves in 2XKO](https://forums.unrealengine.com/t/talks-and-demos-rolling-shore-waves-in-2xkos-scuttlers-strand/2705287).
 
-In *The Last of Us Part II*, Naughty Dog projects displacement, churn and foam from the curling wave.
-At the sand, the foam and wet material follow the rush up the beach and the water running back. That
-connection to the individual breaker sets the bar for the wash. The stock transport below is Thrum's
-implementation choice. [Wataru Ikeda, Curl Wave at Beach](https://media.gdcvault.com/GDC%2B2021/GDC21_Creative%2Band%2BExperimental%2BVFX%2Bin%2BThe%2BLast%2Bof%2BUs%2BPart%2BII.pdf) ·
-[Quinn Kazamaki, Beach Waves](https://quinnkay.artstation.com/projects/ELLvPK).
+At the beach in *The Last of Us Part II*, Ikeda projects a baked curl, churn and foam into existing
+ocean buffers. Kazamaki describes carrying the effect onto the sand with foam projections and a wet
+sand material through run-up, drainage and seepage. The visual reference is the player’s ability to
+follow whitewater from the impact through that reversal. [Ikeda, Curl Wave at Beach](https://media.gdcvault.com/GDC%2B2021/GDC21_Creative%2Band%2BExperimental%2BVFX%2Bin%2BThe%2BLast%2Bof%2BUs%2BPart%2BII.pdf) ·
+[Kazamaki, Beach Waves](https://quinnkay.artstation.com/projects/ELLvPK).
+
+Two published results inform the choice. Thürey et al. attach sheets to active breaking segments
+and generate foam where a sheet lands. This localises both the expensive geometry and its source
+of whitewater. Zhang et al. (2026) preserve a nearshore displacement profile at full weight across
+the curl and blend at its margins. Their GPU timings are for their own UE scene on an RTX 4060 Ti.
+For Thrum, sweep one shared parametric section along a traced crest, keep the fold at full strength
+in its resolved interior, and use its moving impact footprint to deposit the wash. This gives the
+frame and game query the same surface and gives foam a history after the strip leaves the beach.
+[Thürey et al., Real-time Breaking Waves for Shallow Water Simulations](https://matthias-research.github.io/pages/publications/breakingWaves.pdf) ·
+[Zhang et al., nearshore displacement and transition weights, §§2.2–3](https://www.mdpi.com/2220-9964/15/12/522).
 
 **Where the line comes from.** Trace a crest of the incoming, refracted long swell through neighbouring
 shore transects at a common unwrapped phase. Interpolate the cross-shore position between samples of
@@ -2697,9 +2710,18 @@ rolling lines with natural gaps between sets and a visible shoulder where the wh
 
 **Where the height comes from.** In a narrow strip about that curve, sample the water sheet along
 and across the front, including the trough, steep face, forward-thrown lip, underside and back.
-Use the accepted close breaker section for the resolved fold. Fit the surface mesh to these samples
-where the ordinary rings would flatten it. Stitch the strip into the surrounding sheet at common
-positions and draw it once. Shade the curved water face from its surface normal, with fresh whitewater
+At the late gale witness, adjacent sections at breaking indices 2.74–3.99 already had zero throw
+in the island profile. Change its shared table so those passing sections progress from shoulder
+through overhang to impact before the bore flattens into the swash. Preserve the accepted close
+pitch and single wet edge. The dense 1 m trial shows the relief available at this witness, and its
+23.50 ms median tick surf-cache pass under shared load puts whole-ring refinement out of scope.
+[Matched section and mesh trials](../../../.orchestrate/evidence/WATERS/WP20/connected-front/strip-feasibility/README.md).
+
+Generate connected rows of vertices in material coordinates along the visible crest, with cross-shore
+vertices at the turns of the profile so triangles describe the underside. Replace the covered faces
+of the ordinary rings in that footprint. The strip perimeter meets their common edges on the same
+sheet, with full throw inside and the ordinary mesh spacing at the seam. Shade the curved water
+face from its surface normal, with fresh whitewater
 travelling over the lip and down into the bore. From beach level the lip occludes water behind it. From
 above, lit shoulder, turning face and lower turbulent bore give the wave relief before it turns white.
 This removes the soft bar and hook even at the handoff, where the old lattice supplied colour alone.
@@ -2713,7 +2735,10 @@ the previous presentation of the same material point. Keep the single wet edge, 
 and the calm control. This uses the agreed wave-theory surf, within WATERS, without a fluid bake or spray.
 
 **Where the foam goes.** Use the breaking part of the curve to sweep a finite area of fresh film across
-the falling face and bore on each tick. Feed submerged air under the lip. Redistribute the existing
+the falling face and bore on each tick. Join adjacent impact points from the previous and current
+tick into swept quadrilaterals. Their shared ends and taper give a single patch with finite width.
+Rasterise their wet area into the film stocks, with each event's weights normalised at each resolution
+before saturation and ageing. Feed submerged air under the lip. Redistribute the existing
 wet lost-power budget over the swept footprint, conserving its integral and retaining the weak wash
 from unresolved waves. The bore spreads a patch shoreward. Across the swash band use the sheet's
 signed thickness-change rate to find the cross-shore speed of its equal-thickness line. On the rise
@@ -2724,6 +2749,13 @@ the slower film and exposes part of the patch. That lace stays at its bed positi
 rewetted, while the part still afloat opens into holes and travels back with the draining sheet.
 Younger dense sheets, older remnants and open water between sets give different scales and densities at neighbouring
 points of equal depth. Fine bubble detail only modulates the cover that arrived there.
+
+For WP20.1, name one arrival by its unwrapped crest phase, adjacent transects and engine ticks.
+Record its booked and deposited film plus air separately on the fine, coarse and bed-aligned grids
+over the same world footprint. They are three estimates of one event. Check the cut and edge blend
+against that event. In the ordinary motion, mark a beach landmark and the times of impact, furthest
+run-up and retreat in the receipt so the reviewer can find the same patch unaided. Inspect the
+background between arrivals separately for persistent, evenly spaced flecks.
 
 Carry that broad cover beyond the camera-following foam windows on a coarse, bed-aligned grid of the
 prepared surf shore. Keep only cells in the reachable break and swash band across the body's stages.
@@ -2741,14 +2773,26 @@ cells that hold the foam history. Refine only the visible shore length at the pr
 Bound coarse history by prepared shore cells and births by the cells swept in a tick. Share the front
 evaluation between geometry and deposition. Cull geometry outside the view, interpolate on repeat frames and
 allocate the shore work only for its enabled capabilities. Account for active cells, vertices, bytes
-and named GPU passes in the gale. Widening the per-fragment search or refining the whole ocean would
-charge for pixels and vertices outside the break.
+and named GPU passes in the gale. Size the strip buffer from the maximum visible spans and rows
+the recipe admits. When demand exceeds it, coarsen the least projected spans first. Carry the
+front attributes on the strip so the water shader can drop the neighbour search there.
 
-WP20's named unloaded sitting is the final cost decision. Build both revisions before the lead's quiet
+**One candidate, one visual decision.** Resume the unmerged work at `b8e28e789768`. Start at the
+gale handoff with the shared profile and local mesh together. Compare foam-hidden fixed frames at
+3.263 s and 13.16255 s with the matched trials to isolate relief. Build the swept wash into that
+same candidate. For the decision, play the ordinary uncropped T2 realtime takes at 1× on portable
+Metal and hardware Chrome, each from its own advancing submissions. Judge the whole beach first,
+then inspect WP20.2–3’s matched witnesses and controls. The close fold, a foam-hidden still or a
+stock readback alone cannot pass the look. If the builder, fresh look or reviewer rejects the whole
+beach on either target, **park WP20 on that first rejection**. Record the revision, target, time
+and visible failure in the handoff, leave the items open and stop before timing or another renderer pass.
+
+WP20's named unloaded sitting follows visual acceptance on both targets. Build both revisions before the lead's quiet
 window. Take the timings once competing builds, GPU runs and captures have drained. On M3 Max use
 portable Metal, capture off, 2316×1497 actual internal and output extent
 (67% of 3456×2234 in each dimension), with the ordinary water settings and reconstruction off. Pair
-the reviewed renderer and the candidate at the gale handoff and 2 m seaward gale stations. Warm the runs,
+the reviewed renderer (`07792832b` with the handoff’s timing-driver patch) and the visually accepted
+candidate at the gale handoff and 2 m seaward gale stations. Warm the runs,
 alternate baseline/candidate/candidate/baseline over matched engine times and separate tick and repeat
 frames. Record CPU submission time, whole GPU frame span, the surf, surface and foam passes, per-arm
 medians and p95s, plus surf-disabled and water-absent controls. Record other jobs and CPU/GPU activity
@@ -2757,9 +2801,9 @@ The extent and direct-render settings follow the [earlier WATERS 67% setup](../.
 
 Compare the whole-frame cost directly with **8.33 ms for 120 Hz**. An over-budget result needs the
 absolute miss and its attribution, including any miss already present in the controls. A repeatable
-surf-induced overrun rules out the candidate. Reduce the measured work and recheck the same views
-and scale. If a pre-existing overrun persists, the record must show whether the revision reduces,
-preserves or worsens it and return the unmet full-frame target to the lead. Parity above budget cannot
+surf-induced overrun rules out the candidate. Keep the 67% floor and report the failing station,
+frame kind and pass to the lead. If a pre-existing overrun persists, the record must show whether
+the revision reduces, preserves or worsens it and return the unmet full-frame target to the lead. Parity above budget cannot
 pass the 120 Hz bar. Repeat a noisy pair in the quiet window before deciding. Submitted timings
 measure rendering cost. Presented cadence has its own sitting in WP11.
 

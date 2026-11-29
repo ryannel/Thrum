@@ -2216,6 +2216,13 @@
 
 ### WP20 pitching crest finish
 
+- 2026-11-29 The unmerged `b8e28e789768` handoff reached the whole-beach stop on Metal and Chrome.
+  One candidate follows the shipped cross-section and impact-to-wash techniques. It resolves the fold
+  on the visible crest strip and deposits that crest’s swept footprint into the existing foam stocks.
+  Its first failed whole look parks WP20. Passing both targets admits the unloaded 67% comparison.
+  [Decision and sources](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) ·
+  [Section and mesh trials](../../../.orchestrate/evidence/WATERS/WP20/connected-front/strip-feasibility/README.md).
+
 - 2026-11-29 Recorded the starting crest cues from same-state Metal and Chrome
   submissions. The bend patch traced a folded strip through the foam cover.
   Foam cover produced the close lip tabs, strands and bands and the square

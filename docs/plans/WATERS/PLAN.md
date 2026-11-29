@@ -97,13 +97,21 @@ Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](..
 
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-Resume `build/waters` with the evidence checkpoint `57a7594c9`. It holds the completed diagnoses.
-The three rejected renderer patches are archived. Start the [connected front and its foam trail](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
-at the trade and gale handoff, carrying one breaker from raised shoulder to spent wash before judging its ends.
-Use the accepted close lip as the control. Every fix round starts with the ordinary whole beach in motion on
-both targets. A failed whole look is Must Fix even when every crop passes. The earlier three-look stop applied
-to tuning the old front's width. Book the named unloaded measurement with the lead for the finished candidate.
-[Handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+Resume the unmerged `build/waters` checkpoint `b8e28e789768`. Keep the cut and birth-budget guards,
+matched cameras, accepted close lip and WP20.4’s archived Chrome depth record. The whole beach reached
+the three-look stop on both targets. The [design](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
+permits one candidate.
+
+1. Start at the gale handoff. Resolve the shared pitching section on a strip fitted along one traced
+   crest. Compare the two foam-hidden witnesses with the dense-ring relief reference. Carry that
+   crest’s swept impact into a patch that runs up, drains past a fixed beach point and leaves lace.
+   Account for that arrival on both moving windows and the bed-aligned stock. [Handoff and reproducers](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+2. Judge the ordinary full beach at 1× in portable Metal and hardware Chrome. On the first failed
+   whole look on either target, record the failing take and park WP20 with the visual items open.
+   A passing look proceeds through the matched close, bend, handoff, distant and calm controls.
+3. After both targets pass, book WP20.5’s named unloaded M3 Max comparison with the lead.
+   Compare each station and frame kind with 8.33 ms at the 67% floor. Record any miss and its
+   attribution for the lead.
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
