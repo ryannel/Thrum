@@ -396,7 +396,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "The exported heightfield triangles reproduce the source grid, cell size and origin in the documented order, with stable triangle IDs for query hits. On a 2 by 2 grid with unit spacing, origin zero and height four only at (1,1), the height at (¼,¾) is one and at (¾,½) is two. Check the shared diagonal, an outside point, the outer edges and a shared edge of neighbouring cells. On these probes ground height equals the first downward ray's hit height bit for bit, including absence. With a turned mesh or a box above the terrain, selecting its layer gives its top, selecting terrain alone gives terrain height, and selecting both gives the higher surface. Guard: small CPU tests in `./dev check`.",
+          "statement": "The exported heightfield triangles reproduce the source grid, cell size and origin in the documented order, with stable triangle IDs for query hits. On a 2 by 2 grid with unit spacing, origin zero and height four only at (1,1), the height at (\u00bc,\u00be) is one and at (\u00be,\u00bd) is two. Check the shared diagonal, an outside point, the outer edges and a shared edge of neighbouring cells. On these probes ground height equals the first downward ray's hit height bit for bit, including absence. With a turned mesh or a box above the terrain, selecting its layer gives its top, selecting terrain alone gives terrain height, and selecting both gives the higher surface. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^fixed_ground::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -499,7 +499,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
@@ -577,7 +579,7 @@
         },
         {
           "id": "WP4.5",
-          "statement": "With step height zero, the design's unit cuboid moves from x = −1 to +1 over two level box tops in one unblocked leg and ends supported by the second. A level walk across coplanar mesh triangles also keeps its forward travel. Run both at the origin and near a domain corner. Raising the second box by more than the contact tolerance blocks the cuboid. In a narrowing passage, a seam with room to ride clears, and a passage less than one and a half tolerances wider than the mover may stop it. In either case setting out leaves the mover clear of the opposing face. Guard: small CPU tests in `./dev check`.",
+          "statement": "With step height zero, the design's unit cuboid moves from x = \u22121 to +1 over two level box tops in one unblocked leg and ends supported by the second. A level walk across coplanar mesh triangles also keeps its forward travel. Run both at the origin and near a domain corner. Raising the second box by more than the contact tolerance blocks the cuboid. In a narrowing passage, a seam with room to ride clears, and a passage less than one and a half tolerances wider than the mover may stop it. In either case setting out leaves the mover clear of the opposing face. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_seams::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -611,7 +613,7 @@
         },
         {
           "id": "WP4.7",
-          "statement": "The reported path covers [0,1] continuously in time and position from the given start to the returned end. Check free travel, zero motion, the design's diagonal wall slide and head-on stop, a climbed step with a rise and descent, and a downhill snap. For the diagonal slide the first leg ends at the wall near one third of the tick and the remainder travels along the wall. For the head-on stop, approach ends near one quarter and the mover rests for the remainder. Use the fraction of the actual half-gap cast for each comparison. Using the actual leg lengths and first-contact time, check the proportional times of rise, crossing and descent, and of the last travelled leg and snap. Locate a probe halfway up the rise from the returned times and positions and recover its finite speed. Each contact is at the reported mover position and time on the accepted path within the contact tolerance. Exercise the design’s leg-joining rule with a nonzero displacement whose two assigned times round to the same profile number. The joined path preserves its start and end and covers the available time. Only a final rest can spend time standing still. Guard: small CPU tests in `./dev check`.",
+          "statement": "The reported path covers [0,1] continuously in time and position from the given start to the returned end. Check free travel, zero motion, the design's diagonal wall slide and head-on stop, a climbed step with a rise and descent, and a downhill snap. For the diagonal slide the first leg ends at the wall near one third of the tick and the remainder travels along the wall. For the head-on stop, approach ends near one quarter and the mover rests for the remainder. Use the fraction of the actual half-gap cast for each comparison. Using the actual leg lengths and first-contact time, check the proportional times of rise, crossing and descent, and of the last travelled leg and snap. Locate a probe halfway up the rise from the returned times and positions and recover its finite speed. Each contact is at the reported mover position and time on the accepted path within the contact tolerance. Exercise the design\u2019s leg-joining rule with a nonzero displacement whose two assigned times round to the same profile number. The joined path preserves its start and end and covers the available time. Only a final rest can spend time standing still. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_path::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -672,7 +674,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
