@@ -378,10 +378,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS's design: Design Changes Requested · [design](RIVERS/DESIGN.md) · [plan](RIVERS/PLAN.md)
 - The required guards, script suites and lints take less of a landing’s wall time (GATE-TIME WP20): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP20-review.md)
 - A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window (GAME-SDK WP12): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
-- A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return (V1-FRAME-COST WP6): Ready for Review · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP6-review.md)
+- Horizon reuse earns its scoped saving or the shipped frame redraws the layer (V1-FRAME-COST WP3): Not Started · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 
 ### Recently done
 
+- A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return (V1-FRAME-COST WP6), 29 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP6-review.md)
 - One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel (WATERS WP27), 29 Nov · [review](../../.orchestrate/evidence/WATERS/WP27-review.md)
 - The full early-time Metal sea comparison runs in the long tier (WATERS WP28), 29 Nov · [review](../../.orchestrate/evidence/WATERS/WP28-review.md)
 - Fixed capture cancellation waits for its worker to be ready (APPLE-TILE WP15), 29 Nov · [review](../../.orchestrate/evidence/APPLE-TILE/WP15-review.md)
@@ -552,4 +553,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP12 of 20 · In Progress |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP6 of 7 · Ready for Review |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP3 of 7 · Not Started |
