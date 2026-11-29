@@ -211,3 +211,10 @@
   1,045.435 s. The full package check passed.
   [Caller and disk proof](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-1.md) ·
   [Matched timings](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-2.md)
+- 2026-11-29 WP20 runs the repository and baseline guards and script suites beside the serial
+  Cargo steps. Narrow and whole-workspace checks passed on mac-metal, including the applicable
+  draw-probe cases and the failure-path fixture. Narrow median wall time fell from
+  584.0 s to 457.9 s (21.6% lower) and the matched caller-local broad pair from
+  1,143.2 s to 836.4 s (26.8% lower). Cached broad retry failures remain in the record.
+  [Coverage](../../../.orchestrate/evidence/GATE-TIME/WP20/coverage.md) ·
+  [Timing evidence](../../../.orchestrate/evidence/GATE-TIME/WP20/record.md)
