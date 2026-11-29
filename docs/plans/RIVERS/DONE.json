@@ -615,7 +615,7 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -773,17 +773,7 @@
           "review": ""
         }
       ],
-      "diagnosed_for_planner_finding": true,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "A planner needs to resolve the middle-gauge overlap and plunge contact while preserving the recorded paths and chart footprint.",
-        "work": {
-          "commit": "c30ff91ad4d953d011596e22467dcd9d9ade080f",
-          "branch": "build/rivers",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
-      }
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP11",

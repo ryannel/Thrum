@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "c98d07255cbbce2213939d105cfe3ebc67972f917e9adf703ed852b12ab9ab79",
+      "definitions": "e055683625b619f431704e8aa7a9f7f0fce2f2fa0881a3764b4749322ab197f0",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Unblock RIVERS WP6. The builder rebuilt the middle-gauge waterfall against the redesign approved earlier tonight, tried ",
-        "at": "2026-11-29T05:59:24Z"
+        "task": "Unblock RIVERS WP6. The builder wrote: A planner needs to resolve the middle-gauge overlap and plunge contact while pres",
+        "at": "2026-11-29T23:20:41Z"
       },
       "human_feedback": [
         {
@@ -1592,11 +1592,15 @@
     {
       "task": "Unblock RIVERS WP6. The builder rebuilt the middle-gauge waterfall against the redesign approved earlier tonight, tried three revisions, and every one still fails the whole-fall view from the side: the fall reads as one connected surface with a continuous lower rim, and openings read as holes in it. The builder's handoff, .orchestrate/evidence/RIVERS/WP6-handoff.md, lists what was tried (noise, transparency, soft spray, independent open faces, extra relief on the connected mesh) and why each traded a curtain for holes or facets. Its work is on build/rivers at 3831eb794 (unmerged; read it with `git show`).\n\nThe handoff names the real question: the connected fall face, and perhaps the flat test-island lip, may be the wrong representation, so another tweak of it will fail the same way. Decide the representation, not another parameter change:\n1. Establish from shipped high-end games of the last few years how a mid-size waterfall is built so that it reads as separate heavy masses of water that overlap in depth and vanish into the plunge-pool boil, with mist, and how that is lit and costed in real time. Choose the approach that best fits Thrum's recorded flow paths and frame contract, from current practice rather than from the code that exists, and say in the design why it removes each defect the handoff names.\n2. If the lip or test island is part of the cause, change the test scene too.\n3. Keep WP6's whole-fall question first in every inspection, keep the high-gauge body with WP11, and keep the 67% render-scale cost bar for 120 Hz with a clean (unloaded) matched measurement, including the spray-overlap measurement WP6.8 still lacks.\n\nIf the plan is kept as it is, end with `KEEP RIVERS WP6: builder: <where the plan provides it>`.",
       "at": "2026-11-29T05:59:24Z"
+    },
+    {
+      "task": "Unblock RIVERS WP6. The builder wrote: A planner needs to resolve the middle-gauge overlap and plunge contact while preserving the recorded paths and chart footprint. Handoff: .orchestrate/evidence/RIVERS/WP6-handoff.md; unmerged work on build/rivers at c30ff91ad4d9. The owner's recorded feedback: \"keep trying, pass it to a planner and see if they can help\", and today the owner asked to push on.\n\nSeveral rounds of closed-packet sheet geometry (tapered, rolling, interleaved shoulders, lingering spray) have each failed the whole look on Metal and Chrome. Before planning another round, research how shipped games of the reference tier draw a waterfall that reads well within budget (The Last of Us Part II, Uncharted 4, Horizon Forbidden West, Red Dead Redemption 2, Ghost of Tsushima, and current published real-time waterfall techniques): typically a sheet mesh with flow-mapped, scrolling layered textures, a white-water foam layer that accelerates down the fall, GPU particle spray and mist at the base, and a churning pool with its own foam and normal motion. Choose the representation from that research, not from what the branch has; drop the recorded-path and contract constraints where they force a look that fails, and say why. Plan one bounded candidate with a whole-look gate first (I judge the whole look myself), a stated cost budget, and a stop if it fails. A plan you keep ends with `KEEP RIVERS WP6: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-29T23:20:41Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T05:59:24Z"
+    "at": "2026-11-29T23:20:41Z"
   },
   "design_history": [
     {
