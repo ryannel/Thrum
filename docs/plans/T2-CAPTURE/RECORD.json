@@ -537,7 +537,7 @@
         {
           "verdict": "fail",
           "commit": "31e1246f2136095c2fd0c126fad923dc305a3e99",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-6.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass"
@@ -565,6 +565,38 @@
             "turns": 1
           },
           "at": "2026-11-29T20:36:41Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "9a4e4c40be7a2d0009c9f18820dfe3e993866eee",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A temporary source read denial permanently invalidates a completed capture",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5.1 and WP5.2 pass. The previous PNG packaging finding is fixed. WP5 fails because one attempt to verify an unreadable runtime report or spool permanently invalidates an intact capture, even after read access is restored.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 98195,
+            "cached": 1344640,
+            "output": 8007,
+            "turns": 1
+          },
+          "at": "2026-11-29T21:39:15Z"
         }
       ],
       "authorised": {
