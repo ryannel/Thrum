@@ -176,6 +176,7 @@ pub(crate) fn build_open_sea(
         .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
         .default(90.0)
         .add()?;
+    let solar_time = settings::solar_time(&mut controls)?;
     let height = controls
         .slider("camera.height", "Camera height", 1.0..=40.0)
         .default(clouds.map_or(2.0, clouds::Selection::height))
@@ -258,6 +259,7 @@ pub(crate) fn build_open_sea(
             sky.temporal_inputs = true;
             sky.sun_elevation_degrees = c.get(sun);
             sky.sun_azimuth_degrees = c.get(azimuth);
+            solar_time(c, sky);
             let angle = c.get(bearing).to_radians();
             let h = c.get(height);
             let eye = sea_camera_position(h, c.get(bearing));

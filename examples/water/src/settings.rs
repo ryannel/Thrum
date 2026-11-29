@@ -6,6 +6,43 @@
 //! variables, which say where a proof writes and what it records, are not parsed here.
 use crate::floating::{WakeDemo, WakeView, WhitewaterDemo};
 use crate::island::{DiveSite, Wind};
+use thrum_app::sky::{Controls, Display, Sky};
+
+/// Register the solar clock while retaining the direct lighting controls used
+/// to match capture checkpoints. The most recently edited control sets the Sun.
+pub(crate) fn solar_time(
+    controls: &mut Controls,
+) -> Result<impl Fn(&Controls, &mut Sky) + use<>, Box<dyn std::error::Error>> {
+    let direct = ["sun.elevation", "sun.azimuth"].map(|key| controls.find(key));
+    let time = controls
+        .slider("sky.solar_time", "Solar time", 0.0..=24.0)
+        .default(12.0)
+        .step(0.05)
+        .display(Display::plain(2, "h"))
+        .add()?;
+    Ok(move |controls: &Controls, sky: &mut Sky| {
+        let last_direct_edit = direct
+            .into_iter()
+            .flatten()
+            .map(|id| controls.revision_of(id))
+            .max()
+            .unwrap_or(0);
+        if controls.revision_of(time.id()) > last_direct_edit {
+            place_sun(controls.get(time), sky);
+        }
+    })
+}
+
+fn place_sun(hour: f32, sky: &mut Sky) {
+    // An equinox orbit with a 60-degree noon elevation, oriented along the
+    // inspection's authored noon bearing. Positive hour angles are westward.
+    let angle = (hour.rem_euclid(24.0) - 12.0) * (std::f32::consts::PI / 12.0);
+    let (along, meridian) = angle.sin_cos();
+    let (up, across) = 60.0_f32.to_radians().sin_cos();
+    sky.sun_elevation_degrees = (up * meridian).asin().to_degrees();
+    sky.sun_azimuth_degrees =
+        (sky.sun_azimuth_degrees + along.atan2(across * meridian).to_degrees()).rem_euclid(360.0);
+}
 
 /// Each setting's page query name and environment variable.
 const FOAM: (&str, &str) = ("foam", "THRUM_WATER_FOAM");
@@ -232,6 +269,45 @@ impl Settings {
 mod tests {
     use super::*;
     use std::f32::consts::{FRAC_PI_2, PI};
+
+    #[test]
+    fn solar_time_file_advances_the_sun_and_direct_lighting_can_take_over() {
+        let mut controls = Controls::new();
+        let manual = controls
+            .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
+            .default(45.0)
+            .add()
+            .expect("direct Sun control");
+        let apply_solar_time = solar_time(&mut controls).expect("solar time control");
+        let mut sky = Sky {
+            exposure_compensation_ev: 0.0,
+            temporal_inputs: false,
+            sun_elevation_degrees: 45.0,
+            sun_azimuth_degrees: 180.0,
+            camera: thrum_app::sky::Camera::look_at([0.0, 2.0, 0.0], [1.0, 0.0, 0.0], 60.0),
+            exposure_zones: false,
+        };
+        apply_solar_time(&controls, &mut sky);
+        assert_eq!(sky.sun_elevation_degrees.to_bits(), 45.0_f32.to_bits());
+        for (hour, expected) in [(0, -60.0), (6, 0.0), (12, 60.0), (18, 0.0), (24, -60.0)] {
+            let report = controls
+                .apply_file(&format!(r#"{{"sky.solar_time":{hour}}}"#))
+                .expect("solar time parameter file");
+            assert!(report.problems.is_empty());
+            sky.sun_azimuth_degrees = 180.0;
+            apply_solar_time(&controls, &mut sky);
+            assert!((sky.sun_elevation_degrees - expected).abs() < 0.000_02);
+            if hour == 6 {
+                assert!((sky.sun_azimuth_degrees - 90.0).abs() < 0.000_02);
+            } else if hour == 18 {
+                assert!((sky.sun_azimuth_degrees - 270.0).abs() < 0.000_02);
+            }
+        }
+        controls.set(manual, -5.0).expect("direct edit");
+        sky.sun_elevation_degrees = controls.get(manual);
+        apply_solar_time(&controls, &mut sky);
+        assert_eq!(sky.sun_elevation_degrees.to_bits(), (-5.0_f32).to_bits());
+    }
 
     fn floating(query: &str) -> Floating {
         match Settings::from_query(query) {

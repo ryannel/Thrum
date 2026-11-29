@@ -854,6 +854,9 @@ fn build_island(
                 .add()
         })
         .transpose()?;
+    let solar_time = (!yard && clouds.is_none())
+        .then(|| crate::settings::solar_time(&mut controls))
+        .transpose()?;
     let tide = surf_route
         .then(|| {
             controls
@@ -923,6 +926,9 @@ fn build_island(
             (_, _, true) => 224.0,
             _ => 228.0,
         };
+        if let Some(solar_time) = &solar_time {
+            solar_time(c, sky);
+        }
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
         let mut map = display_map.lock().expect("island map");

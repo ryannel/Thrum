@@ -371,6 +371,7 @@ fn dive_camera_game(
         .slider("sun.elevation", "Sun elevation", -18.0..=80.0)
         .default(60.0)
         .add()?;
+    let solar_time = crate::settings::solar_time(&mut controls)?;
     let step = Duration::from_secs_f64(STEP_SECONDS);
     let initial_camera = camera(eye_at_surface, initial_depth, 45.0, 90.0, 105.0);
     let presentation_camera = Arc::new(Mutex::new((initial_camera, 0.0)));
@@ -395,6 +396,7 @@ fn dive_camera_game(
         *edited_camera.lock().expect("dive camera") = (sky.camera, controls.get(surface_follow));
         sky.sun_elevation_degrees = controls.get(sun);
         sky.sun_azimuth_degrees = 228.0;
+        solar_time(controls, sky);
         sky.temporal_inputs = true;
     })
     .with_ground(None)

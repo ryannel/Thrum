@@ -1970,9 +1970,18 @@ try {
         [2,40].map(height=>[name+'-'+height,{'camera.height':height,'camera.bearing':90,'camera.pitch':sun===60?-33.024:-18.004,'sun.elevation':sun}]));
       checkpoints.push(['submerged-noon-6',{'camera.height':6,'camera.bearing':90,'camera.pitch':-33.024,'sun.elevation':60}]);
     }
-    for(const [index,[name,params]] of checkpoints.entries()){
-      await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(params))})`);
-      const frame=await capture(name,causticWindow&&index>0?0:1000/60);
+    const checkpointFile=process.env.THRUM_WATER_FIXED_CHECKPOINTS;
+    if(checkpointFile){
+      const authored=JSON.parse(await fs.readFile(checkpointFile,'utf8'));
+      checkpoints=authored.map(([name,parameters,seconds])=>[name,JSON.parse(parameters),seconds]);
+      result.controls=await evaluate('JSON.parse(game.controls_json()).controls');
+    }
+    for(const [index,[name,params,seconds]] of checkpoints.entries()){
+      const refusal=await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(params))})`);
+      assert(!refusal,`${name}: ${refusal}`);
+      const advance=seconds===undefined ? (causticWindow&&index>0?0:1000/60) : seconds*1000-now;
+      assert(advance>=0,`${name}: checkpoint precedes the browser clock`);
+      const frame=await capture(name,advance);
       frame.camera_controls=params;
     }
   } else if(mode==='fixed' && surfInspection){

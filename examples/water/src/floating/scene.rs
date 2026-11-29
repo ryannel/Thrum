@@ -404,6 +404,7 @@ fn build_scene(
         .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
         .default(elevation)
         .add()?;
+    let solar_time = crate::settings::solar_time(&mut controls)?;
     let chase_control = controls
         .slider("camera.chase", "Side / Chase", 0.0..=1.0)
         .default(f32::from(chase))
@@ -463,6 +464,7 @@ fn build_scene(
         ];
         sky.sun_elevation_degrees = controls.get(sun);
         sky.sun_azimuth_degrees = azimuth;
+        solar_time(controls, sky);
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
     })

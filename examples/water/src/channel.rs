@@ -197,6 +197,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .default(48.0)
         .display(Display::plain(1, "°"))
         .add()?;
+    let solar_time = crate::settings::solar_time(&mut controls)?;
     let stage_map = Arc::clone(&map);
     let game = SkyGame::new(controls, VIEWS[2], move |c, sky| {
         #[expect(
@@ -208,6 +209,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         sky.camera = VIEWS[index];
         sky.sun_elevation_degrees = c.get(sun);
         sky.sun_azimuth_degrees = 165.0;
+        solar_time(c, sky);
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
         let mut map = stage_map.lock().expect("channel map");
