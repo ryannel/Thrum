@@ -262,9 +262,22 @@ def main():
             for recipe, scene in order:
                 for arm in arms:
                     for label, folder in builds:
-                        run_arm(session, f'{round_number}-{recipe}-{scene}-{label}-{arm}', recipe, scene, arm,
-                                stores, held=bool(args.held_pair), binary=folder / 'v1-game',
-                                web_root=folder / 'web', build=label)
+                        name = f'{round_number}-{recipe}-{scene}-{label}-{arm}'
+                        for attempt in range(1, 4):
+                            try:
+                                run_arm(session, name, recipe, scene, arm, stores, held=bool(args.held_pair),
+                                        binary=folder / 'v1-game', web_root=folder / 'web', build=label)
+                                break
+                            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as error:
+                                # Retain an interrupted take as such and repeat it in place.
+                                kept = session / f'{name}-interrupted-{attempt}'
+                                (session / name).rename(kept)
+                                identity.setdefault('interrupted', []).append(
+                                    {'take': name, 'kept': kept.name, 'at': utc(), 'error': str(error)[-400:]})
+                                showcase.write_json(session / 'session.json', identity)
+                                print(f'{utc()} {name} interrupted: {error}', flush=True)
+                                if attempt == 3:
+                                    raise
         identity['host_after'] = host_state()
         showcase.write_json(session / 'session.json', identity)
         return
