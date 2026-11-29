@@ -15,7 +15,7 @@ from showcase_cost import (
     AIR_HEIGHTS, BUILDS, HORIZON, PAIR_ARMS, check_arm, distribution, mac_route_refreshes,
     normal_refreshes, read, read_flushed_rows, require, take, token, window,
 )
-from showcase_cost_capture import ROOT, ROUTES, ROWS, check_chrome_route_coverage, chrome_route_presents
+from showcase_cost_capture import ROOT, ROUTES, ROWS, check_route_coverage, chrome_route_presents
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/repair.json.gz'
 FORWARD = 'synthetic forward opaque'
@@ -224,9 +224,8 @@ def verify_take(run, recipe, scene, arm, build):
     cadence = [right[0] - left[0] for left, right in zip(active, active[1:])]
     require(cadence and len(cadence) + 1 == meta['presented_submissions'] and min(cadence) > 0 and
             summary['cadence_ms'] == distribution(cadence) == run['present_intervals']['ms'], 'Invalid cadence data')
-    if recipe == 'chrome':
-        check_chrome_route_coverage([(row[0], row[2]) for row in presents], first, last)
-    else:
+    check_route_coverage(recipe, [(row[0], row[2]) for row in presents], first, last)
+    if recipe != 'chrome':
         refreshes = run['route_refreshes']
         require(all(left[0] < right[0] for left, right in zip(refreshes, refreshes[1:])) and
                 Counter(place for _, place in refreshes) == meta['refresh_outcomes'] and

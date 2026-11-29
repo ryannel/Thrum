@@ -24,8 +24,9 @@ PANEL = [3456, 2234]
 ROUTES = {'valley': showcase.MOVING_ROUTE, 'exit': showcase.EXIT_FLYTHROUGH}
 ROWS = [(recipe, route) for recipe in ('mac-apple', 'mac-portable', 'chrome') for route in ROUTES]
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-CHROME_MAX_PRESENT_GAP_MS = 500
-CHROME_MAX_PRESENT_TICK_GAP = 30
+# A route whose clock advances across a long hole has not sampled the intervening views.
+# Allow native scheduling tails up to one second and browser rAF gaps up to half a second.
+ROUTE_GAP_LIMITS = {'mac-apple': (1_000, 60), 'mac-portable': (1_000, 60), 'chrome': (500, 30)}
 
 
 def utc():
@@ -100,16 +101,15 @@ def chrome_route_presents(runtime):
     return [row for prior, row in zip(callbacks, callbacks[1:]) if row['presented'] > prior['presented']]
 
 
-def check_chrome_route_coverage(presents, first, last):
-    """Reject an interrupted route even if its world clock reached the last tick."""
+def check_route_coverage(recipe, presents, first, last):
+    gap_ms, gap_ticks = ROUTE_GAP_LIMITS[recipe]
     spans = [(left, right) for left, right in zip(presents, presents[1:])
              if left[1] < last and right[1] > first]
     if not spans or spans[0][0][1] > first or spans[-1][1][1] < last:
-        raise ValueError('Chrome presents do not bracket the authored route')
+        raise ValueError(f'{recipe}: presents do not bracket the authored route')
     for (left_ms, left_tick), (right_ms, right_tick) in spans:
-        if (right_ms - left_ms > CHROME_MAX_PRESENT_GAP_MS or
-                right_tick - left_tick > CHROME_MAX_PRESENT_TICK_GAP):
-            raise ValueError(f'Chrome present gap {right_ms - left_ms:.1f} ms, ticks {left_tick}–{right_tick}')
+        if right_ms - left_ms > gap_ms or right_tick - left_tick > gap_ticks:
+            raise ValueError(f'{recipe}: present gap {right_ms - left_ms:.1f} ms, ticks {left_tick}–{right_tick}')
 
 
 def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None,
@@ -181,8 +181,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
                 shutil.rmtree(child)  # The unneeded browser profile and cooked copy.
         if locks_held:
             presents = chrome_route_presents(json.loads((output / 'browser/runtime.json').read_text()))
-            check_chrome_route_coverage([(row['raf_ms'], row['tick']) for row in presents],
-                                        route['origin_tick'], end)
+            check_route_coverage(recipe, [(row['raf_ms'], row['tick']) for row in presents],
+                                 route['origin_tick'], end)
     else:
         frames = read_flushed_rows(output / 'frames.jsonl')
         presentations = [frame for frame in frames if frame['presented']]
@@ -191,6 +191,9 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
             raise ValueError(f'{name}: unexpected Mac output extents {observed}')
         if not presentations[0]['world_tick'] < route['origin_tick'] < end < presentations[-1]['world_tick']:
             raise ValueError(f'{name}: Mac presents did not bracket the full route')
+        if locks_held:
+            check_route_coverage(recipe, [(row['present_media'] * 1000, row['world_tick']) for row in presentations],
+                                 route['origin_tick'], end)
     print(f'{utc()} {name} complete', flush=True)
 
 
