@@ -21,7 +21,10 @@
       "output": 3910,
       "turns": 1
     },
-    "at": "2026-11-29T18:05:18Z"
+    "at": "2026-11-29T18:05:18Z",
+    "items_owed": [
+      "WP28"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3902,6 +3905,15 @@
         "at": "2026-11-28T23:44:27Z"
       },
       "ends_stretch": true
+    },
+    "WP28": {
+      "definitions": "14b4e39297953f002ad7d59d4c90323ed69a60cf09e36109ebfb704073ac62de",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect ",
+        "at": "2026-11-29T21:05:04Z"
+      }
     }
   },
   "tasks": [
@@ -4184,11 +4196,15 @@
     {
       "task": "Park WATERS WP20 so the module can move on. WP20's one bounded candidate failed its first whole-beach look on portable Metal at 1x (handoff .orchestrate/evidence/WATERS/WP20-handoff.md; unmerged work on build/waters at 4643da8d1450), which the plan says parks it. The lead agrees on look: the gale handoff still shows isolated folded white sheets along the shore instead of continuous lines of surf, with speckled shallows and no visible wash from impact to run-up and back.\n\nRecord WP20 as parked in the plan, keeping its branch, evidence and findings as the starting point for a later revisit, and stop it holding the module: WATERS WP27 (the caustic, shaft and keel-shadow spike) has no dependencies and should be the next work package to build. Don't plan a new surf candidate now. A plan you keep ends with `KEEP WATERS WP20: builder: <where the plan provides it>` only if WP20 stays the next package; otherwise say which package is next.\n",
       "at": "2026-11-29T18:35:17Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect is running). Run record: .git/orchestrate/main-checks/workspace-tests/runs/1795983837201-17eb0a5b0165.json, logs beside it. Two different failures in two attempts, each passing in the other attempt, so both look load-sensitive rather than broken:\n1. scripts/test_apple_tile_matrix_selection.py, test_completion_and_refusals (arm='route', cancellation='SIGTERM'): the ready file never appeared (line 390, check_fixed_cancellation). APPLE-TILE WP14 (just Done) split fixed comparisons and realtime motion in this area.\n2. thrum-sea::it ambient_gpu::metal_ambient_matches_independent_model_early timed out at 30 s while ~190 GPU tests ran on a loaded machine, and again alone at 10 s.\nFind the cause of each and plan the fix in the owning module as its next work package: make the test independent of machine load (wait on the event, not a wall-clock budget) or move it to the long tier, per the tiered-tests rule. Don't raise timeouts as the fix.\n",
+      "at": "2026-11-29T21:05:04Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T18:35:17Z"
+    "at": "2026-11-29T21:05:04Z"
   },
   "design_history": [
     {

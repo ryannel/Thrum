@@ -22,7 +22,10 @@
       "output": 2320,
       "turns": 1
     },
-    "at": "2026-11-29T13:36:00Z"
+    "at": "2026-11-29T13:36:00Z",
+    "items_owed": [
+      "WP15"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -903,6 +906,16 @@
         "checked": "3ba01ed1a6f756370632476be470ab7dcd7c1b2c",
         "at": "2026-11-29T18:10:33Z"
       }
+    },
+    "WP15": {
+      "definitions": "b72dd7281c661e65a108ee5d7ab4b518214cdf7a0971de531aa908c907afae81",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect ",
+        "at": "2026-11-29T21:05:04Z"
+      },
+      "ends_stretch": true
     }
   },
   "decisions": [
@@ -964,11 +977,15 @@
     {
       "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-29T13:34:11Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect is running). Run record: .git/orchestrate/main-checks/workspace-tests/runs/1795983837201-17eb0a5b0165.json, logs beside it. Two different failures in two attempts, each passing in the other attempt, so both look load-sensitive rather than broken:\n1. scripts/test_apple_tile_matrix_selection.py, test_completion_and_refusals (arm='route', cancellation='SIGTERM'): the ready file never appeared (line 390, check_fixed_cancellation). APPLE-TILE WP14 (just Done) split fixed comparisons and realtime motion in this area.\n2. thrum-sea::it ambient_gpu::metal_ambient_matches_independent_model_early timed out at 30 s while ~190 GPU tests ran on a loaded machine, and again alone at 10 s.\nFind the cause of each and plan the fix in the owning module as its next work package: make the test independent of machine load (wait on the event, not a wall-clock budget) or move it to the long tier, per the tiered-tests rule. Don't raise timeouts as the fix.\n",
+      "at": "2026-11-29T21:05:04Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T13:34:11Z"
+    "at": "2026-11-29T21:05:04Z"
   },
   "design_history": [
     {
