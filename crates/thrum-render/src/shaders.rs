@@ -204,10 +204,13 @@ macro_rules! wgsl {
             "\n// thrum-wgsl-source: synthetic_environment.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic_environment.wgsl"),
             $crate::shaders::wgsl!(@environment_terms $decode),
-            "    return diffuse+ao*environment*ess;\n}\n",
+            "    return ",
+            $crate::shaders::wgsl!(@unoccluded_environment),
+            ";\n}\n",
             "\n// thrum-wgsl-end\n",
         )
     };
+    (@unoccluded_environment) => { "diffuse+ao*environment*ess" };
     (@ambient_environment) => {
         $crate::shaders::wgsl!(@ambient_environment_terms "    let environment=decode_sky_light(encoded,aerial_frame.sun_lux.w*aerial_frame.colour_pre_exposure.rgb);\n")
     };
@@ -215,6 +218,9 @@ macro_rules! wgsl {
         concat!(
             $crate::shaders::wgsl!(@bytes "synthetic/raytrace/ambient_environment_entry.wgsl"),
             $crate::shaders::wgsl!(@environment_terms $decode),
+            "\n    let unoccluded = ",
+            $crate::shaders::wgsl!(@unoccluded_environment),
+            ";\n",
             $crate::shaders::wgsl!(@bytes "synthetic/raytrace/ambient_environment_result.wgsl"),
         )
     };
