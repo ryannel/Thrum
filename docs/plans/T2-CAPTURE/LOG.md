@@ -156,3 +156,8 @@
   The mac-metal replay removed a file-size limit and an injected disk-full error, verified the original writer
   hashes and rebuilt the outputs. The same saved OS error before capture completion still fails.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/storage-retry.md).
+
+- 2026-11-29 WP5 records deferred source read errors separately from failed captures and source mismatches.
+  On mac-metal, restoring access to the runtime report, raw spool or ZstdDelta spool let the same command
+  verify the writer hash without editing the manifest. Both item checks and the adjacent spool suite passed.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/source-access.md).
