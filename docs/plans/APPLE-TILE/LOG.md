@@ -726,3 +726,4 @@
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `206cbcfc07af0af5efea1b385282b887da844c141d013fe4db3fdb5f5119d12e` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` |
 
 - 2026-11-29 WP14 planned to separate fixed comparisons from realtime motion in both native matrices. All existing arms remain available while BASELINE-GUARD WP4 changes their schedule.
+- 2026-11-29 WP14 design review, Must Fix 1. The design records where M1 and M2 interleave motion and fixed comparisons. WP14.1 now checks dispatch order and the M2 case where an incomplete Portable capture exits 75 before a later Apple tile mismatch can be judged. Completing that capture exposes the mismatch and exits 1.

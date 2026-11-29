@@ -483,8 +483,13 @@ route tick, sample and submission completion. Still captures use their authored 
 A slow completed sample has the same identity and bytes. Preserve the native-size references and all repeated
 runs. A smaller world can exercise the selection logic but cannot produce these registered images.
 
-Expose two selections through the existing M1 and M2 runners. Keep the current combined selection for direct
-callers, including its failure precedence. Share each arm's implementation across selections.
+Expose two selections through the existing M1 and M2 runners. Each selection runs its arms from the combined
+default in their original order and shares their implementation. M1 first runs all six fixed routes, then runs
+the Sun and night stills followed by variants and route motion for Portable, then for Apple tile. M2 runs both
+letterbox formats followed by render-stall and route motion for Portable, then repeats that sequence for Apple
+tile. The default stops at the first fault in that order. If Portable render-stall declares an incomplete capture
+and Apple tile BGRA8 would differ, M2 reports the Portable capture as unjudged (exit 75). If that capture
+completes and the intervening arms pass, M2 reports the Apple tile comparison failure (exit 1).
 
 | Matrix | Fixed comparison selection | Realtime selection, under both Portable and Apple tile |
 |---|---|---|
