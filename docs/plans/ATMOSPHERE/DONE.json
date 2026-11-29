@@ -980,8 +980,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/ambient_occlusion_selection/)' --no-tests=fail",
           "ask": "Read the tests and the composed forward shader. Do the tests call the production resolution function and compose the production shader text, not copies in the test? Is there one function that reads occlusion at a fragment and one that applies it, used by both methods? Does the shared read take the history's validity, written extent and stride from the frame record the writing method fills, with nothing in it fixed to half extent? Does it convert a fragment's previous position from pixels of the frame being drawn to pixels of the written extent before it divides by the stride, and does the screen-space pass's own reprojection convert the same way? Does the applied value reach indirect light only: never the Sun's light, a lamp's or emitted light?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/refined-package-check.log",
           "verdict": "",
           "review": ""
         },
@@ -992,8 +992,8 @@
           "lock": "gpu",
           "ask": "Read the tests. Is each expected answer taken from geometry the test states or from another run of the scene, and never from the pass's own output for the same case? Would the radius case fail a gather that ignored the radius asked? Would the first thin-occluder case fail if every depth sample were treated as solid to any depth behind it, and the second if the filter or the read leaked across the post's silhouette? Would the fallback case fail if the scene were ready with no occlusion drawn? Would the failed-preparation case fail if the second candidate prepared no occlusion, or reported another radius or no reason? Would the traced-extents case fail if the read took the history for half extent when it was written at full? Would the scale-step case fail if the history were dropped at the step, and would it fail a read that added the motion, in pixels of the new frame, to a history laid out by the old frame's extent: is the named patch open ground more than twice the radius from any box, and does the contact stand far enough from the frame's origin for the two addresses to lie apart? Would the one-method cases fail if both passes were recorded?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/refined-package-check.log",
           "verdict": "",
           "review": ""
         },
@@ -1074,8 +1074,8 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib -E 'test(/occlusion_launch/)' --no-tests=fail",
           "ask": "Read `examples/v1-game`. Does the test call the function the launches call, not a copy? Do the Mac's window and capture launches, `create_browser_game` and `create_route_game` each take the occlusion request from that one function, with no other place that sets it for a launch? Could the capture page show occlusion while the page a player opens does not, or the reverse? Does a route's `start` reach the game's setup on the Mac and in Chrome with no option added to `scripts/capture_v1_browser.mjs`?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/refined-package-check.log",
           "verdict": "",
           "review": ""
         }
