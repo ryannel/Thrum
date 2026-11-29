@@ -3320,7 +3320,7 @@
         {
           "verdict": "fail",
           "commit": "39ff2a4a0c0f3c7502577ebb40d9f7e9922b83f2",
-          "review": ".orchestrate/evidence/WATERS/WP20-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP20-review-1.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "fail",
@@ -3356,6 +3356,53 @@
             "turns": 1
           },
           "at": "2026-11-29T12:37:31Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "30c260f863b0a0f695a92455564677e057882dcb",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md",
+          "items": {
+            "WP20.1": "fail",
+            "WP20.2": "fail",
+            "WP20.3": "fail",
+            "WP20.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Blunt shoulder on the gale handoff front on Metal",
+              "item": "WP20.2",
+              "different": "The distant face has regained its width and trailing whitewater. The wide face ends abruptly beside a thin continuation at the 13.16255 s gale handoff.",
+              "repeat": false
+            },
+            {
+              "name": "Blunt shoulder on the gale handoff front in Chrome",
+              "item": "WP20.3",
+              "different": "The hairline through the body of the front is gone. A broad white patch now ends in a shoulder beside a thin continuation on successive Chrome submissions.",
+              "repeat": false
+            },
+            {
+              "name": "Metal crest diagnoses use separate GPU submissions",
+              "item": "WP20.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails at the gale handoff on Metal and Chrome. The repair restores the width of the breaking face and the whitewater behind it, but at 13.16255 s the bright face ends in a broad shoulder with a thin curl leaving one corner. The Metal diagnosis also obtains its three views of the starting frame from separate GPU submissions. [Matched whole frames and native-size crops](WP20-review/30c260f/gale-shoulder.jpg)",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 180000,
+            "cached": 13185920,
+            "output": 34425,
+            "turns": 1
+          },
+          "at": "2026-11-29T14:47:45Z"
         }
       ],
       "authorised": {
