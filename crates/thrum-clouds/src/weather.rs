@@ -1,11 +1,17 @@
 use crate::{Error, WeatherVolume, WeatherVolumeProfile, weather_volume::geometry};
-use thrum_cloud_model::{Field, Parameters, Profile, State, Type};
+use thrum_cloud_model::{Field, HeapedForm, Parameters, Profile, State, Type};
 use thrum_render::{
     contribution::{EffectState, EffectStep, EffectTime},
     runtime::DeviceSite,
 };
 
 pub(crate) const PASS: &str = "cloud weather map";
+const OPTICAL_SECTIONS: u32 = 3;
+
+/// The retained heaped reconstruction read from the weather map past the volume.
+pub const fn far_form() -> &'static str {
+    "local density volumes"
+}
 
 /// Presentation resolution and refresh bound, in weather seconds.
 #[derive(Clone, Debug)]
@@ -157,8 +163,31 @@ impl WeatherMap {
         profile: WeatherProfile,
         volume: WeatherVolumeProfile,
     ) -> Result<Self, Error> {
-        let volume = WeatherVolume::new(device, seed, model, types.clone(), volume)?;
-        let field = Field::new(seed, model, types.clone()).map_err(Error::Model)?;
+        Self::new_with_heaped_form(
+            device,
+            seed,
+            model,
+            types,
+            profile,
+            volume,
+            HeapedForm::default(),
+        )
+    }
+
+    pub(crate) fn new_with_heaped_form(
+        device: &DeviceSite,
+        seed: u32,
+        model: Profile,
+        types: Vec<Type>,
+        profile: WeatherProfile,
+        volume: WeatherVolumeProfile,
+        form: HeapedForm,
+    ) -> Result<Self, Error> {
+        let volume =
+            WeatherVolume::new_with_heaped_form(device, seed, model, types.clone(), volume, form)?;
+        let field = Field::new(seed, model, types.clone())
+            .map_err(Error::Model)?
+            .with_heaped_form(form);
         if profile.size == 0
             || profile.texels.is_empty()
             || profile.texels.iter().any(|x| !x.is_finite() || *x <= 0.0)
@@ -169,7 +198,8 @@ impl WeatherMap {
         }
         let limits = device.limits();
         if profile.size > limits.max_texture_dimension_2d
-            || profile.texels.len() > limits.max_texture_array_layers as usize / 3
+            || profile.texels.len()
+                > limits.max_texture_array_layers as usize / OPTICAL_SECTIONS as usize
             || limits.max_storage_textures_per_shader_stage < 3
         {
             return Err(Error::DeviceLimit("weather map texture limits"));
@@ -191,7 +221,11 @@ impl WeatherMap {
                 size: wgpu::Extent3d {
                     width: profile.size,
                     height: profile.size,
-                    depth_or_array_layers: if i == 1 { 3 * layers } else { layers },
+                    depth_or_array_layers: if i == 1 {
+                        OPTICAL_SECTIONS * layers
+                    } else {
+                        layers
+                    },
                 },
                 mip_level_count: 1,
                 sample_count: 1,
@@ -440,6 +474,7 @@ impl WeatherMap {
                         bin_width,
                         sampled_centres: true,
                         height_origin: kind.base,
+                        apron: 0.0,
                     },
                     stamp,
                 )?;
@@ -454,11 +489,13 @@ impl WeatherMap {
             uniform.regions = [regions[0], regions[1], stride, first];
             self.source_bytes +=
                 (self.geometry.len() * size_of::<geometry::Word>() + size_of::<Uniform>()) as u64;
-            queue.write_buffer(
-                &self.puff_sources[level],
-                0,
-                bytemuck::cast_slice(&self.geometry),
-            );
+            if !self.geometry.is_empty() {
+                queue.write_buffer(
+                    &self.puff_sources[level],
+                    0,
+                    bytemuck::cast_slice(&self.geometry),
+                );
+            }
             queue.write_buffer(&self.uniforms[level], 0, bytemuck::bytes_of(&uniform));
         }
         self.pending.stamp = Some(stamp);

@@ -43,6 +43,7 @@ fn atmosphere_lighting(
     camera_altitude_m: f32,
     haze: Option<thrum_render::atmosphere::Aerosol>,
     medium: Option<MediumSource>,
+    cloud_air_shadow: bool,
 ) -> FrameLighting {
     let frame = AtmosphereFrame::new(
         sun.toward_sun,
@@ -58,6 +59,13 @@ fn atmosphere_lighting(
     let frame = haze.map_or(frame, |aerosol| {
         frame.with_aerosol(aerosol).with_view_volume()
     });
+    // The shared Sun path shades the air's direct solar source when the
+    // visible world-light sky contributes cloud illumination.
+    let frame = if cloud_air_shadow {
+        frame.with_view_volume()
+    } else {
+        frame
+    };
     let frame = match medium {
         None => frame,
         Some(MediumSource::Ground) => frame
@@ -1178,8 +1186,15 @@ impl SceneSource<PublishedPage> for GameScene {
         let haze = self.ground_aerosol.get();
         #[cfg(feature = "proving")]
         let haze = self.haze.or(haze);
-        let lighting = lighting
-            .unwrap_or_else(|| atmosphere_lighting(sun, camera_altitude_m, haze, self.medium));
+        let lighting = lighting.unwrap_or_else(|| {
+            atmosphere_lighting(
+                sun,
+                camera_altitude_m,
+                haze,
+                self.medium,
+                crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
+            )
+        });
         let view = if self.valley_stars
             && self.camera.is_some()
             && matches!(lighting, FrameLighting::Atmosphere(_))

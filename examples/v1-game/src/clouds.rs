@@ -155,12 +155,14 @@ pub enum CloudSelection {
     Sky,
     /// Weather, shade, visible clouds and world lighting through the sky overlay.
     WorldLight,
+    /// WorldLight with local density volumes for distant heaped clouds.
+    WorldLightLocalVolumes,
     /// Ground condensate with the valley surface, visible sky and world light.
     Ground(GroundWeather),
 }
 
 impl CloudSelection {
-    pub(crate) const NAMES: &str = "off, shade, sky, world-light, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, sea-fog, ground-low-deck or ground-bank-<metres>";
+    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, sea-fog, ground-low-deck or ground-bank-<metres>";
 
     pub(crate) fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -168,6 +170,7 @@ impl CloudSelection {
             "shade" => Self::Shade,
             "sky" => Self::Sky,
             "world-light" => Self::WorldLight,
+            "world-light-local-volumes" => Self::WorldLightLocalVolumes,
             "ground-clear" => Self::Ground(GroundWeather::Clear),
             "ground-half" => Self::Ground(GroundWeather::HalfMist),
             "ground" => Self::Ground(GroundWeather::Mist),
@@ -189,6 +192,18 @@ impl CloudSelection {
 
     pub(crate) fn profile(self, shapes: Option<&PlacedSky>) -> ShadeConfig {
         let mut config = shapes.map_or_else(shade_config, PlacedSky::profile);
+        if self.local_volumes() {
+            config.volume.size = 192;
+            config.weather.size = 128;
+            config.weather.texels = WEATHER_TEXELS.to_vec();
+            config.sun.size = 96;
+            // The same scrolling Sun windows retain their direction, movement
+            // and age admission. Spend the vertical samples close to play.
+            for (level, (texel, slices)) in config.sun.levels.iter_mut().zip(SUN_WINDOWS) {
+                level.texel = texel;
+                level.slices = slices;
+            }
+        }
         if self == Self::Ground(GroundWeather::LowDeck) {
             config.model.pitch = 250.0;
             config.model.puff_fade = 100.0;
@@ -233,17 +248,63 @@ impl CloudSelection {
     }
 
     pub(crate) fn world_light(self) -> bool {
-        matches!(self, Self::WorldLight | Self::Ground(_))
+        matches!(
+            self,
+            Self::WorldLight | Self::WorldLightLocalVolumes | Self::Ground(_)
+        )
+    }
+
+    pub(crate) fn local_volumes(self) -> bool {
+        self == Self::WorldLightLocalVolumes
     }
 
     pub(crate) fn sky_profile(self, extent: [u32; 2]) -> Option<thrum_clouds::SkyProfile> {
         (self == Self::Sky || self.world_light()).then_some(thrum_clouds::SkyProfile {
             extent,
-            step: 15.0,
-            light_samples: 3,
-            refresh_stride: 1,
+            step: if self.local_volumes() { 42.0 } else { 15.0 },
+            light_samples: if self.local_volumes() { 0 } else { 3 },
+            refresh_stride: if self.local_volumes() { 2 } else { 1 },
         })
     }
+}
+
+pub(crate) const HEAPED_FORM: thrum_cloud_model::HeapedForm = thrum_cloud_model::HeapedForm::Plumes;
+const WEATHER_TEXELS: [f64; 4] = [160.0, 480.0, 1200.0, 3200.0];
+const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 32), (320.0, 36), (1200.0, 40)];
+pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
+
+pub(crate) fn form_digest() -> &'static str {
+    static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIGEST.get_or_init(|| {
+        let selection = CloudSelection::WorldLightLocalVolumes;
+        let config = selection.profile(None);
+        let sky = selection.sky_profile([1; 2]).expect("WorldLight has a sky");
+        let settings = config
+            .weather
+            .texels
+            .iter()
+            .map(|v| v.to_bits())
+            .chain(config.volume.voxels.into_iter().map(f64::to_bits))
+            .chain(config.sun.levels.into_iter().flat_map(|level| {
+                [
+                    level.texel.to_bits(),
+                    u64::from(level.slices),
+                    level.maximum_age.to_bits(),
+                ]
+            }))
+            .chain([
+                u64::from(config.seed),
+                u64::from(config.weather.size),
+                u64::from(config.volume.size),
+                u64::from(config.sun.size),
+                u64::from(sky.step.to_bits()),
+                u64::from(sky.refresh_stride),
+                u64::from(sky.light_samples),
+                u64::from(WORLD_LIGHT_AIR_SHADOW),
+            ])
+            .collect::<Vec<_>>();
+        thrum_clouds::form_digest_with_settings(&settings)
+    })
 }
 
 pub(crate) fn with_shade(
@@ -260,8 +321,16 @@ pub(crate) fn with_shade(
     let profile = selection.profile(shapes);
     let shade = thrum_clouds::Shade::new(profile)
         .map_err(|error| error.to_string())?
+        .with_heaped_form(if selection.local_volumes() {
+            HEAPED_FORM
+        } else {
+            thrum_cloud_model::HeapedForm::default()
+        })
         .with_input(input.clone());
     let shade = match sky {
+        Some(profile) if selection.local_volumes() => shade
+            .with_sky_following_extent(profile)
+            .map_err(|error| error.to_string())?,
         Some(profile) => shade.with_sky(profile).map_err(|error| error.to_string())?,
         None => shade,
     };

@@ -68,8 +68,11 @@ pub(super) fn compare(field: &Field, volume: &WeatherVolume, bytes: &[u8]) -> [u
     for level in 0..2 {
         for (keeper, part) in parts.iter().enumerate() {
             let [nx, ny, nz] = volume.part_extent(level, keeper).expect("part");
-            for key in 0..2 {
-                let stamp = part.stamps[usize::from(key as usize == part.newer_key)];
+            for (key, stamp) in [part.older_key, part.newer_key]
+                .into_iter()
+                .zip(part.stamps)
+            {
+                let key = u32::try_from(key).expect("bounded physical key");
                 for z in 0..nz {
                     for x in 0..nx {
                         let mut clear_below = false;
@@ -199,24 +202,18 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
             let (shown, parts) = volume.keys().expect("keys");
             assert_eq!(shown, tick.saturating_sub(4).max(1));
             check_reader(&volume, shown, CAMERA_AIR);
-            for (turn, part) in parts.iter().enumerate() {
-                let newer = part.stamps[1].tick;
-                if tick % 4 == (turn as u64 * 2 + 1) % 4 {
-                    assert_eq!(newer, tick);
-                } else {
-                    assert!(newer < tick);
-                }
-                let older = part.stamps[0].tick;
-                let weight = if newer == older {
-                    0.0
-                } else {
-                    f64::from(u32::try_from(shown.saturating_sub(older)).expect("bounded ticks"))
-                        / f64::from(u32::try_from(newer - older).expect("bounded ticks"))
-                };
+            let expected = match tick {
+                2..=4 => [1, 1],
+                5..=6 => [1, 3],
+                7..=8 => [3, 5],
+                _ => [5, 7],
+            };
+            for part in &parts {
+                assert_eq!(part.stamps.map(|stamp| stamp.tick), expected);
+                let weight = shown_weight(shown, expected[0], expected[1]);
                 assert!((f64::from(part.weight) - weight).abs() <= 1e-6);
             }
         }
-        let before = volume.keys().expect("before short hitch").1;
         for tick in 10..=11 {
             state.step(tick, 1.0 / 60.0).expect("unsubmitted tick");
         }
@@ -225,13 +222,10 @@ fn weather_volume_keeps_each_part_and_apron_at_its_key_ticks() {
         let (shown, after) = volume.keys().expect("two-tick hitch");
         assert_eq!(shown, 7);
         check_reader(&volume, shown, CAMERA_AIR);
-        assert_eq!(
-            after[0].stamps.map(|stamp| stamp.tick),
-            before[0].stamps.map(|stamp| stamp.tick)
-        );
-        assert_eq!(
-            after[1].stamps.map(|stamp| stamp.tick),
-            [before[1].stamps[1].tick, 11]
+        assert!(
+            after
+                .iter()
+                .all(|part| part.stamps.map(|stamp| stamp.tick) == [7, 9])
         );
         let dropped = volume.dropped_ticks();
         for tick in 12..=17 {
@@ -286,7 +280,7 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
             size: 12,
             voxels: vec![50.0, 100.0],
             parts: [2, 1],
-            key_interval: 2,
+            key_interval: 4,
         },
     )
     .expect("volume");
@@ -312,8 +306,8 @@ fn weather_volume_reader_uses_the_keepers_apron_before_blending_keys() {
             ..state.parameters()
         })
         .expect("clear");
-    for tick in 2..=4 {
-        state.step(tick, 20.0).expect("weather ramp");
+    for tick in 2..=6 {
+        state.step(tick, 7.5).expect("weather ramp");
         submit(&mut volume, &device, &queue, &state, CAMERA_AIR);
     }
     let (_, keys) = volume.keys().expect("keys");
@@ -540,41 +534,54 @@ fn heaped_column_keeps_the_other_parts_new_key_out_of_the_face_filter() {
             }
         }
     }
-    let (a, b) = edge.expect("puff centred on both sides of a staggered part face");
+    let (a, b) = edge.expect("puff centred on both sides of a part face");
     let sample = [a[0] + fraction * (b[0] - a[0]), a[1], a[2]];
     let extinction = types[0].extinction();
     let tolerance = 0.00025;
-    for tick in 28..=30 {
+    for tick in 28..=37 {
         state.step(tick, 1.0 / 60.0).expect("ramp tick");
-        submit(&mut volume, &device, &queue, &state, CAMERA_AIR);
+        let (_, bytes) = submit(&mut volume, &device, &queue, &state, CAMERA_AIR);
+        compare(&field, &volume, &bytes);
         let (_, parts) = volume.keys().expect("submitted keys");
         let keeper = parts[0];
         let neighbour = parts[1];
-        assert_ne!(
-            keeper.stamps.map(|stamp| stamp.tick),
-            neighbour.stamps.map(|stamp| stamp.tick)
-        );
+        let expected_ticks = match tick {
+            28 => [17, 21],
+            29..=32 => [21, 25],
+            33..=36 => [25, 29],
+            _ => [29, 33],
+        };
+        assert_eq!(keeper.stamps.map(|stamp| stamp.tick), expected_ticks);
+        assert_eq!(neighbour.stamps.map(|stamp| stamp.tick), expected_ticks);
         let w = f64::from(keeper.weight);
+        assert!((keeper.weight - neighbour.weight).abs() < f32::EPSILON);
         let blend = |[a, b]: [f64; 2]| extinction * ((1.0 - w) * a.powf(0.6) + w * b.powf(0.6));
         let values = keeper
             .stamps
             .map(|stamp| [solve(a, stamp), solve(b, stamp)]);
         let expected = blend(values.map(|[a, b]| a * (1.0 - fraction) + b * fraction));
         let actual = read_density(&volume, &site, &queue, sample);
+        let opposite = [a[0] + (1.0 - fraction) * (b[0] - a[0]), a[1], a[2]];
+        let opposite_expected = blend(values.map(|[a, b]| a * fraction + b * (1.0 - fraction)));
+        let other = read_density(&volume, &site, &queue, opposite);
         assert!(
             (actual - expected).abs() < tolerance,
             "tick {tick}: {actual} vs {expected}"
         );
-        if tick == 29 {
-            assert_eq!(neighbour.stamps[1].tick, tick);
-            assert_eq!(solve(b, neighbour.stamps[1]), 0.0);
-            assert!(w >= 0.5);
+        assert!(
+            (other - opposite_expected).abs() < tolerance,
+            "tick {tick}: {other} vs {opposite_expected}"
+        );
+        if tick == 31 {
             let wrong_clamp = blend(values.map(|[a, _]| a));
-            let wrong_neighbour = blend(std::array::from_fn(|i| {
-                values[i][0] * (1.0 - fraction) + solve(b, neighbour.stamps[i]) * fraction
-            }));
             assert!((actual - wrong_clamp).abs() > tolerance);
-            assert!((actual - wrong_neighbour).abs() > tolerance);
+            assert!(
+                actual > tolerance,
+                "a partial clear staging key cannot show"
+            );
+        }
+        if tick == 37 {
+            assert_eq!(actual, 0.0, "both sides must clear at the shared endpoint");
         }
     }
 }
@@ -617,7 +624,7 @@ fn weather_volume_reseeds_after_a_cut_a_backward_tick_and_a_replaced_device() {
             wind: [0.0; 2],
             time_scale: 1.0,
         },
-        0.048,
+        0.025,
         0,
     )
     .expect("state");
@@ -695,13 +702,9 @@ fn verify_reset_interval(
     };
     let reset_stamp = parts[0].stamps[0];
     let probes: [[f64; 3]; 2] = std::array::from_fn(|keeper| {
-        let turn = 2 * u64::try_from(keeper).expect("two parts") + 1;
         let mut first_turn = state.clone();
-        for tick in reset + 1..=reset + 4 {
+        for tick in reset + 1..=reset + 2 {
             first_turn.step(tick, 1.0 / 60.0).expect("first key state");
-            if tick % 4 == turn {
-                break;
-            }
         }
         let new_stamp = thrum_clouds::RowStamp {
             tick: first_turn.tick(),

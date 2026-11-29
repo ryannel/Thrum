@@ -524,6 +524,7 @@ impl GameSetup {
             }
             crate::CloudSelection::Sky
             | crate::CloudSelection::WorldLight
+            | crate::CloudSelection::WorldLightLocalVolumes
             | crate::CloudSelection::Ground(_) => {
                 return Err(FrameError::InvalidState("2D scene refuses cloud sky"));
             }
@@ -791,10 +792,12 @@ fn cloud_sky_profile(
     capabilities: &DeviceCapabilities,
 ) -> Option<thrum_clouds::SkyProfile> {
     let mut sky = selection.sky_profile(extent)?;
-    if matches!(
-        capabilities.recipe(),
-        Ok(thrum_render::capabilities::Recipe::AppleTile)
-    ) {
+    if !selection.local_volumes()
+        && matches!(
+            capabilities.recipe(),
+            Ok(thrum_render::capabilities::Recipe::AppleTile)
+        )
+    {
         // Trace one member of each 2×2 block and reproject the other three
         // with the cloud's world-space travel between submissions.
         sky.refresh_stride = 2;

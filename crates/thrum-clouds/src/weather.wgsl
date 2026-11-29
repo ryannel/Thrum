@@ -284,9 +284,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let strip_y = id.y - select(0u, p.regions.w, second);
     let offset = select(p.regions.x, p.regions.y, second);
     let column = (vec2<f32>(vec2(id.x, strip_y)) + 0.5) * p.grid.x;
-    let bin = vec2<u32>(floor(column / p.grid.y));
     let deck = deck_at(site, fraction);
-    let heap = heap_at(column, puffs[offset + bin.x + bin.y * p.regions.z].xy, deck);
+    var heap = vec4(0.0);
+    if p.regions.z != 0u {
+        let bin = vec2<u32>(floor(column / p.grid.y));
+        heap = heap_at(column, puffs[offset + bin.x + bin.y * p.regions.z].xy, deck);
+    }
     let q = vec2<i32>(i32(id.x), i32(row));
     let layer = i32(p.rows.w);
     let deck_tau = deck.x * deck.y * p.material.z * (1.0 - 0.5 * (p.material.x + p.material.y));

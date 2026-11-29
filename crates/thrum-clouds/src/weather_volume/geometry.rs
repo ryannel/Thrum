@@ -1,7 +1,18 @@
 use crate::{Error, RowStamp};
-use thrum_cloud_model::{Field, HeapedPuff};
+use thrum_cloud_model::{
+    Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedForm, HeapedPlume, HeapedPuff,
+};
 
 pub(crate) type Word = [u32; 4];
+
+pub(crate) fn shader(source: &str, form: HeapedForm) -> String {
+    let plume = form == HeapedForm::Plumes;
+    let side = HEAPED_PLUME_SIDE;
+    let shared = include_str!("plume.wgsl");
+    format!(
+        "{source}\nconst HEAPED_PLUMES: bool = {plume};\nconst PLUME_SIDE: u32 = {side}u;\n{shared}"
+    )
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct Geometry {
@@ -18,6 +29,7 @@ pub(crate) struct Region {
     pub(crate) bin_width: f64,
     pub(crate) sampled_centres: bool,
     pub(crate) height_origin: f64,
+    pub(crate) apron: f64,
 }
 
 #[expect(
@@ -40,9 +52,23 @@ pub(crate) fn append(
         bin_width,
         sampled_centres,
         height_origin,
+        apron,
     } = *region;
     // Store each sphere once; bins contain compact indices into that array.
     let sides = size.map(|extent| (f64::from(extent) * spacing / bin_width).ceil() as u32);
+    let plume = field.heaped_form() == HeapedForm::Plumes;
+    if plume && words.is_empty() {
+        if HEAPED_PLUME_PROFILES.len().div_ceil(16) > capacity {
+            return Err(Error::DeviceLimit("weather plume profiles"));
+        }
+        for data in HEAPED_PLUME_PROFILES.chunks(16) {
+            let mut bytes = [0; 16];
+            bytes[..data.len()].copy_from_slice(data);
+            words.push(std::array::from_fn(|i| {
+                u32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("four bytes"))
+            }));
+        }
+    }
     let offset = words.len();
     let count = sides[0] as usize * sides[1] as usize;
     if count > capacity - offset {
@@ -67,6 +93,30 @@ pub(crate) fn append(
     // Match the CPU column's site order for equal-strength age ties.
     for x in origin[0]..=limit[0] {
         for z in origin[1]..=limit[1] {
+            if plume {
+                field.visit_heaped_plumes(
+                    [x, z],
+                    stamp.time,
+                    stamp.parameters,
+                    stamp.procedural_share,
+                    |plume| {
+                        if words.len() + 4 > capacity {
+                            overflow = true;
+                        } else {
+                            append_plume(
+                                words,
+                                &mut bins,
+                                sides,
+                                [metres[0], height_origin, metres[1]],
+                                bin_width,
+                                apron,
+                                plume,
+                            );
+                        }
+                    },
+                );
+                continue;
+            }
             field.visit_heaped_puffs(
                 [x, z],
                 stamp.time,
@@ -155,6 +205,63 @@ fn append_sphere(
         (sphere.age as f32).to_bits(),
         ((centre[0] - whole[0]) * 65_536.0).round() as u32,
         ((centre[2] - whole[1]) * 65_536.0).round() as u32,
+    ]);
+    for z in lo[1].max(0.0) as u32..=hi[1].min(last[1]) as u32 {
+        for x in lo[0].max(0.0) as u32..=hi[0].min(last[0]) as u32 {
+            bins[(z * sides[0] + x) as usize].push(index);
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "bounded bin indices and origin-relative plume positions"
+)]
+fn append_plume(
+    words: &mut Vec<Word>,
+    bins: &mut [Vec<u32>],
+    sides: [u32; 2],
+    origin: [f64; 3],
+    bin_width: f64,
+    apron: f64,
+    plume: HeapedPlume,
+) {
+    let centre: [f64; 3] = std::array::from_fn(|axis| plume.origin[axis] - origin[axis]);
+    // The baked volume supports the full rotated horizontal rectangle.
+    let [cos, sin] = plume.heading.map(f64::abs);
+    let [x, z] = plume.half_width;
+    let reach = [cos * x + sin * z + apron, sin * x + cos * z + apron];
+    let position = [centre[0], centre[2]];
+    let lo: [f64; 2] = std::array::from_fn(|i| ((position[i] - reach[i]) / bin_width).floor());
+    let hi: [f64; 2] = std::array::from_fn(|i| ((position[i] + reach[i]) / bin_width).floor());
+    let last = sides.map(|side| f64::from(side - 1));
+    if (0..2).any(|i| lo[i] > last[i] || hi[i] < 0.0) {
+        return;
+    }
+    let index = words.len() as u32;
+    let whole = position.map(f64::floor);
+    let float = |x: f64| (x as f32).to_bits();
+    words.extend([
+        [
+            whole[0] as i32 as u32,
+            float(centre[1]),
+            whole[1] as i32 as u32,
+            float(plume.height),
+        ],
+        [
+            float(plume.strength),
+            float(plume.age),
+            ((position[0] - whole[0]) * 65_536.0).round() as u32,
+            ((position[1] - whole[1]) * 65_536.0).round() as u32,
+        ],
+        [
+            float(plume.heading[0]),
+            float(plume.heading[1]),
+            float(x.recip()),
+            float(z.recip()),
+        ],
+        [(plume.profile * HEAPED_PLUME_SIDE.pow(3)) as u32, 0, 0, 0],
     ]);
     for z in lo[1].max(0.0) as u32..=hi[1].min(last[1]) as u32 {
         for x in lo[0].max(0.0) as u32..=hi[0].min(last[0]) as u32 {

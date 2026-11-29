@@ -1,13 +1,13 @@
 //! CPU puff geometry and point density. The column integral lives alongside them.
-mod column;
+pub(super) mod column;
 #[cfg(test)]
 mod tests;
 
 pub use column::ProceduralColumn;
 
-use crate::{Density, Field, State, Type, smooth};
+use crate::{Cell, Density, Field, HeapedForm, State, Type};
 use std::cell::RefCell;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::TAU;
 
 #[derive(Clone, Copy)]
 struct Puff {
@@ -212,7 +212,6 @@ impl Field {
         clusters
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "generation is a floor")]
     #[expect(
         clippy::too_many_arguments,
         reason = "resolved immutable weather inputs"
@@ -227,17 +226,9 @@ impl Field {
         fade: f64,
         mut visit: impl FnMut(Cluster),
     ) {
-        let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
-        let selection = 0.95 * smooth(coverage / 0.6);
-        for g in [generation.wrapping_sub(1), generation] {
-            let cell = self.cell(i, j, g);
-            let age = (time - cell.birth) / cell.life;
-            let selected = smooth((selection - cell.threshold) / 0.15);
-            let strength = (PI * age).sin().powi(2) * selected * share;
-            if strength > 0.0 && (0.0..1.0).contains(&age) {
-                visit(self.cluster(cell, age, strength, depth, fade));
-            }
-        }
+        self.visit_heaped_generations([i, j], time, coverage, share, |cell, age, strength| {
+            visit(self.cluster(cell, age, strength, depth, fade));
+        });
     }
 
     #[expect(
@@ -245,14 +236,7 @@ impl Field {
         clippy::cast_sign_loss,
         reason = "bounded nonnegative hash counts"
     )]
-    fn cluster(
-        &self,
-        cell: crate::Cell,
-        age: f64,
-        strength: f64,
-        depth: [f64; 2],
-        fade: f64,
-    ) -> Cluster {
+    fn cluster(&self, cell: Cell, age: f64, strength: f64, depth: [f64; 2], fade: f64) -> Cluster {
         let [i, j, g] = cell.identity;
         let hash = |thermal: u32, level: u32, stream: u32| {
             self.random(i, j, g, 100 + thermal * 2048 + level * 16 + stream)
@@ -386,6 +370,9 @@ impl Field {
         if height <= 0.0 {
             return 0.0;
         }
+        if self.heaped_form == HeapedForm::Plumes {
+            return self.plume_profile(point, time, parameters, share);
+        }
         let air = [point[0], point[2]];
         self.with_clusters(
             air,
@@ -427,6 +414,6 @@ impl Field {
     }
 }
 
-fn firm(profile: f64) -> f64 {
+pub(super) fn firm(profile: f64) -> f64 {
     profile.clamp(0.0, 1.0).powf(0.6)
 }

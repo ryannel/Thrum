@@ -644,6 +644,7 @@ async function captureCloudView(view, extent) {
     await wait(2);
   }
   if (query.has('cloud-store')) record.placed_clouds = JSON.parse(game.placed_cloud_report());
+  record.cloud_settings = JSON.parse(game.cloud_capture_settings() ?? 'null');
   record.held_warmup_submissions = Number(game.presented() - warmupStart);
   if (!record.held_warmup_submissions || game.committed_tick() !== heldTick) fail('cloud view warmup missed the held tick');
   if (view.overlay_before !== undefined) {
@@ -678,6 +679,10 @@ async function captureCloudView(view, extent) {
     if (motion && !['pan', 'walk', 'lapse', 'preset', 'cut', 'profile', 'day', 'sweep'].includes(motion.kind)) {
       fail('unknown cloud motion');
     }
+    if (motion?.kind === 'pan' && motion.seconds !== undefined &&
+        (!Number.isFinite(motion.seconds) || motion.seconds <= 0 || motion.seconds > duration - 2)) {
+      fail('pan duration must fit after the opening hold');
+    }
     const phase = (seconds, start, span) => Math.min(1, Math.max(0, (seconds - start) / span));
     const originalEye = view.eye;
     while (timestamp < duration * 1000) {
@@ -688,7 +693,7 @@ async function captureCloudView(view, extent) {
       const seconds = timestamp / 1000;
       let cloudEdit = null;
       if (motion?.kind === 'pan') {
-        const yaw = motion.from + phase(seconds, 2, 0.8) * (motion.to - motion.from);
+        const yaw = motion.from + phase(seconds, 2, motion.seconds ?? 0.8) * (motion.to - motion.from);
         game.set_camera_yaw(yaw * Math.PI / 180);
         cloudEdit = { yaw };
       } else if (motion?.kind === 'walk') {

@@ -1,12 +1,13 @@
 //! Two-key heaped profiles in an air-frame volume.
 mod atlas;
+mod far;
 pub(crate) mod geometry;
 mod keys;
 
 use crate::{Error, RowStamp, weather::resolve_type};
 use atlas::Atlas;
-use keys::Schedule;
-use thrum_cloud_model::{Field, Profile, State, Type};
+use keys::{KEY_COUNT, Schedule};
+use thrum_cloud_model::{Field, HeapedForm, Profile, State, Type};
 use thrum_render::{contribution::EffectTime, runtime::DeviceSite};
 
 pub(crate) const PASS: &str = "cloud weather volume";
@@ -21,9 +22,9 @@ pub struct WeatherVolumeProfile {
     pub size: u32,
     /// Voxel size in metres, from fine to coarse.
     pub voxels: Vec<f64>,
-    /// Part grid. Each part has one turn per interval.
+    /// Part grid. Each part is filled once per staged snapshot.
     pub parts: [u32; 2],
-    /// Committed ticks between successive turns of the same part.
+    /// Committed presentation delay. Snapshots are spaced by half this delay.
     pub key_interval: u32,
 }
 
@@ -45,6 +46,8 @@ pub struct WeatherVolumeKeys {
     pub stamps: [RowStamp; 2],
     /// Fraction toward the newer state.
     pub weight: f32,
+    /// Physical key holding the older state.
+    pub older_key: usize,
     /// Physical key holding the newer state.
     pub newer_key: usize,
 }
@@ -100,7 +103,8 @@ pub struct WeatherVolume {
     packed_extent: [u32; 3],
     view_data: wgpu::Buffer,
     pub(crate) anchor: [f64; 2],
-    view_words: Vec<[u32; 4]>,
+    view_words: [[u32; 4]; VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS],
+    far: Option<far::Far>,
     levels: Vec<Level>,
     prepared: bool,
 }
@@ -110,11 +114,6 @@ impl WeatherVolume {
     ///
     /// # Errors
     /// Rejects invalid weather, volume dimensions and insufficient device limits.
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "checked voxel blocks"
-    )]
     pub fn new(
         device: &DeviceSite,
         seed: u32,
@@ -122,7 +121,25 @@ impl WeatherVolume {
         types: Vec<Type>,
         profile: WeatherVolumeProfile,
     ) -> Result<Self, Error> {
-        let field = Field::new(seed, model, types.clone()).map_err(Error::Model)?;
+        Self::new_with_heaped_form(device, seed, model, types, profile, HeapedForm::default())
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked voxel blocks"
+    )]
+    pub(crate) fn new_with_heaped_form(
+        device: &DeviceSite,
+        seed: u32,
+        model: Profile,
+        types: Vec<Type>,
+        profile: WeatherVolumeProfile,
+        form: HeapedForm,
+    ) -> Result<Self, Error> {
+        let field = Field::new(seed, model, types.clone())
+            .map_err(Error::Model)?
+            .with_heaped_form(form);
         let limits = device.limits();
         if profile.size > limits.max_texture_dimension_2d
             || profile.voxels.is_empty()
@@ -137,11 +154,13 @@ impl WeatherVolume {
         let part_count = profile.parts[0]
             .checked_mul(profile.parts[1])
             .ok_or(Error::DeviceLimit("weather volume part count"))?;
-        if part_count > limits.max_compute_workgroups_per_dimension / 2 {
+        if part_count > limits.max_compute_workgroups_per_dimension / KEY_COUNT as u32 {
             return Err(Error::DeviceLimit("weather volume part dispatch"));
         }
-        if profile.key_interval < part_count {
-            return Err(Error::Unsupported("weather volume needs a tick per part"));
+        if profile.key_interval < 2 || !profile.key_interval.is_multiple_of(2) {
+            return Err(Error::Unsupported(
+                "weather volume needs an even presentation delay",
+            ));
         }
         let atlas = Atlas::new(profile.size, profile.parts)?;
         let key_interval = profile.key_interval;
@@ -159,8 +178,9 @@ impl WeatherVolume {
         let mut layers = 0;
         for spacing in &profile.voxels {
             let count = (depth / (spacing * 4.0)).ceil().max(1.0);
-            if count * 2.0 + f64::from(layers) > f64::from(limits.max_texture_array_layers)
-                || count * 2.0 * f64::from(part_count)
+            if count * KEY_COUNT as f64 + f64::from(layers)
+                > f64::from(limits.max_texture_array_layers)
+                || count * KEY_COUNT as f64 * f64::from(part_count)
                     > f64::from(limits.max_compute_workgroups_per_dimension)
             {
                 return Err(Error::DeviceLimit(
@@ -168,7 +188,7 @@ impl WeatherVolume {
                 ));
             }
             blocks.push((layers, count as u32));
-            layers += count as u32 * 2;
+            layers += count as u32 * KEY_COUNT as u32;
         }
         let packed_extent = [atlas.extent[0], atlas.extent[1], layers];
         let bytes = packed_extent.into_iter().map(u64::from).product::<u64>() * 4;
@@ -183,7 +203,9 @@ impl WeatherVolume {
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
-            source: wgpu::ShaderSource::Wgsl(include_str!("weather_volume/fill.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                geometry::shader(include_str!("weather_volume/fill.wgsl"), form).into(),
+            ),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),
@@ -208,7 +230,7 @@ impl WeatherVolume {
             let geometry_buffer = buffer("weather volume puff geometry", bytes);
             let job_buffer = buffer(
                 "weather volume fill regions",
-                size_of::<Fill>() as u64 * u64::from(part_count) * 2,
+                size_of::<Fill>() as u64 * u64::from(part_count) * KEY_COUNT as u64,
             );
             let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(PASS),
@@ -234,7 +256,7 @@ impl WeatherVolume {
                 blocks,
                 origin: [0; 2],
                 pending_origin: [0; 2],
-                fills: Vec::with_capacity(part_count as usize * 2),
+                fills: Vec::with_capacity(part_count as usize * KEY_COUNT),
                 geometry: Vec::new(),
                 capacity: bytes as usize / size_of::<geometry::Word>(),
                 job_buffer,
@@ -242,11 +264,25 @@ impl WeatherVolume {
                 bind,
             });
         }
-        let view_words = vec![[0; 4]; VIEW_HEADER_WORDS + part_count as usize];
-        let view_data = buffer(
-            "weather volume view",
-            (view_words.len() * size_of::<[u32; 4]>()) as u64,
-        );
+        let view_words = [[0; 4]; VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS];
+        let far_bytes = if form == HeapedForm::Plumes {
+            4 * 1024 * 1024
+        } else {
+            0
+        };
+        let view_bytes = size_of_val(&view_words) as u64 + far_bytes.max(16);
+        if view_bytes > limits.max_storage_buffer_binding_size
+            || view_bytes > limits.max_buffer_size
+        {
+            return Err(Error::DeviceLimit("far cloud density index"));
+        }
+        let far = (far_bytes != 0).then(|| {
+            far::Far::new(
+                usize::try_from(far_bytes / 16).expect("bounded far index"),
+                2.0 * profile.voxels.iter().copied().fold(0.0, f64::max),
+            )
+        });
+        let view_data = buffer("weather volume view", view_bytes);
         Ok(Self {
             profile,
             atlas,
@@ -261,6 +297,7 @@ impl WeatherVolume {
             view_data,
             anchor: [0.0; 2],
             view_words,
+            far,
             levels,
             prepared: false,
         })
@@ -300,7 +337,22 @@ impl WeatherVolume {
             procedural_share: state.procedural_share(),
         };
         self.schedule.begin(time, stamp);
-        let Some((_, parts, writes)) = self.schedule.recording() else {
+        let recording = self.schedule.recording();
+        if let Some(far) = &mut self.far
+            && let Some(keys) = recording
+                .map(|(keys, _, _)| keys)
+                .or_else(|| self.schedule.committed())
+        {
+            far.upload(
+                queue,
+                &self.view_data,
+                &self.field,
+                self.model,
+                keys,
+                state.to_air(camera),
+            )?;
+        }
+        let Some((keys, writes, reset)) = recording else {
             return Ok(());
         };
         for level in &mut self.levels {
@@ -319,19 +371,21 @@ impl WeatherVolume {
             level.fills.clear();
             level.geometry.clear();
             let mut sources = Vec::new();
-            for ((part, keys), writes) in self.atlas.parts.iter().zip(parts).zip(writes) {
-                // A reset gives both slots the same committed state. Every
-                // invocation can write the same packed profiles to both.
-                let paired = *writes == [true; 2];
+            for (index, (part, writes)) in self.atlas.parts.iter().zip(writes).enumerate() {
                 let entering = moved
                     .then(|| {
                         entering_bounds(part, self.profile.size, level.origin, level.pending_origin)
                     })
                     .flatten();
-                for (slot, (&stamp, &full)) in keys.stamps.iter().zip(writes).enumerate() {
-                    if paired && slot == 1 {
+                for (slot, fill) in writes.iter().copied().enumerate() {
+                    // Reset seeds the same profile into both published slots.
+                    if reset && slot == 1 {
                         continue;
                     }
+                    let full = fill.is_some();
+                    let Some(stamp) = fill.or_else(|| keys.stamp(index, slot)) else {
+                        continue;
+                    };
                     let region = if full {
                         Some((
                             level.pending_origin.map(|axis| axis - 1),
@@ -359,6 +413,7 @@ impl WeatherVolume {
                                 bin_width: 8.0 * level.spacing,
                                 sampled_centres: false,
                                 height_origin: 0.0,
+                                apron: 0.0,
                             },
                             stamp,
                         )?;
@@ -403,7 +458,7 @@ impl WeatherVolume {
                         atlas_extent: [
                             self.atlas.extent[0],
                             self.atlas.extent[1],
-                            u32::from(paired),
+                            u32::from(reset),
                             0,
                         ],
                     });
@@ -485,13 +540,11 @@ impl WeatherVolume {
             0,
         ];
         let keys = if self.prepared {
-            self.schedule
-                .recording()
-                .map(|(shown, parts, _)| (shown, parts))
+            self.schedule.recording().map(|(keys, _, _)| keys)
         } else {
             self.schedule.committed()
         };
-        if let Some((shown, parts)) = keys {
+        if let Some(keys) = keys {
             self.view_words[0][3] = self.levels.len() as u32;
             for (index, level) in self.levels.iter().enumerate() {
                 let origin = if self.prepared {
@@ -515,19 +568,25 @@ impl WeatherVolume {
                     level.blocks,
                 ];
             }
-            for (index, part) in parts.iter().enumerate() {
-                let older = resolve_type(&self.types, part.stamps[1 - part.newer].parameters.kind);
-                let newer = resolve_type(&self.types, part.stamps[part.newer].parameters.kind);
-                self.view_words[VIEW_HEADER_WORDS + index] = [
-                    part.blend(shown),
-                    older.extinction() as f32,
-                    newer.extinction() as f32,
-                    part.newer as f32,
-                ]
-                .map(f32::to_bits);
-            }
+            let [older, newer] = keys
+                .published()
+                .map(|stamp| resolve_type(&self.types, stamp.parameters.kind).extinction() as f32);
+            let [a, b] = keys.pair;
+            self.view_words[VIEW_HEADER_WORDS] =
+                [keys.blend(), older, newer, (a + KEY_COUNT * b) as f32].map(f32::to_bits);
+        }
+        if let Some(far) = &self.far {
+            self.view_words[VIEW_HEADER_WORDS + 1..].copy_from_slice(&far.header(
+                anchor,
+                &self.types,
+                self.model,
+            ));
         }
         queue.write_buffer(&self.view_data, 0, bytemuck::cast_slice(&self.view_words));
+    }
+
+    pub(crate) fn local_volumes(&self) -> bool {
+        self.far.is_some()
     }
 
     /// Buffer containing keys, voxel geometry and weights for density readers.
@@ -615,7 +674,7 @@ impl WeatherVolume {
         [x, y, z]: [u32; 3],
     ) -> Option<WeatherVolumeVoxel> {
         let [width, height, depth] = self.part_extent(level, keeper)?;
-        if key >= 2 || x >= width || y >= height || z >= depth {
+        if usize::try_from(key).ok()? >= KEY_COUNT || x >= width || y >= height || z >= depth {
             return None;
         }
         let part = &self.atlas.parts[keeper];
@@ -648,20 +707,22 @@ impl WeatherVolume {
         self.schedule.dropped_ticks()
     }
 
-    /// Most recently submitted shown tick and part keys.
+    /// Most recently submitted shown tick and common published keys.
+    pub fn published_keys(&self) -> Option<(u64, WeatherVolumeKeys)> {
+        let keys = self.schedule.committed()?;
+        let pair = WeatherVolumeKeys {
+            stamps: keys.published(),
+            weight: keys.blend(),
+            older_key: keys.pair[0],
+            newer_key: keys.pair[1],
+        };
+        Some((keys.shown, pair))
+    }
+
+    /// Most recently submitted shown tick and common keys for each part.
     pub fn keys(&self) -> Option<(u64, Vec<WeatherVolumeKeys>)> {
-        let (shown, parts) = self.schedule.committed()?;
-        Some((
-            shown,
-            parts
-                .iter()
-                .map(|keys| WeatherVolumeKeys {
-                    stamps: [keys.stamps[1 - keys.newer], keys.stamps[keys.newer]],
-                    weight: keys.blend(shown),
-                    newer_key: keys.newer,
-                })
-                .collect(),
-        ))
+        let (shown, pair) = self.published_keys()?;
+        Some((shown, vec![pair; self.atlas.parts.len()]))
     }
 }
 

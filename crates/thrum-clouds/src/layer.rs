@@ -105,7 +105,7 @@ pub(crate) struct Uniform {
     bank_noise: [f32; 4],
     density_profile: [f32; 2],
     per_pixel_stops: u32,
-    pad: u32,
+    sparse_stops: u32,
     active_extent: [u32; 2],
     sample_cap: u32,
     field_overlay: u32,
@@ -124,6 +124,13 @@ struct LayerSample {
     raster: [[f32; 4]; 4],
     trace_stride: u32,
     active_extent: [u32; 2],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stops {
+    Centre,
+    PerPixel,
+    SparseSky,
 }
 
 pub(crate) struct Layer {
@@ -149,7 +156,7 @@ pub(crate) struct Layer {
     compose_group: wgpu::BindGroup,
     field_group: [wgpu::BindGroup; 2],
     has_placed_map: bool,
-    per_pixel_stops: bool,
+    stops: Stops,
     profile_extent: [u32; 2],
     follows_extent: bool,
     render_extent: [u32; 2],
@@ -399,7 +406,8 @@ impl Layer {
         let anchor = std::array::from_fn::<_, 2, _>(|i| {
             ((f64::from(frame.camera[[0, 2][i]]) - travel[i]) / 200.0).floor() * 200.0
         });
-        let per_pixel_stops = self.per_pixel_stops;
+        let per_pixel_stops = self.stops != Stops::Centre;
+        let sparse_stops = self.stops == Stops::SparseSky;
         self.render_extent = frame.render_extent;
         let stride = self.quality.stride;
         let active_extent = self.active_extent();
@@ -421,11 +429,11 @@ impl Layer {
             });
         // Without scene motion as a trace input, the current depth is the
         // only verified surface. Use the design's full-trace fallback.
-        let full_trace = per_pixel_stops
+        let full_trace = self.stops == Stops::PerPixel
             || reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
-            || unreliable_sparse_trace;
+            || (unreliable_sparse_trace && !sparse_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
         self.pending = (!frame.time.capture).then_some(LayerSample {
             travel,
@@ -495,7 +503,7 @@ impl Layer {
                 if self.has_placed_map { 1.0 } else { 0.0 },
             ],
             per_pixel_stops: u32::from(per_pixel_stops),
-            pad: 0,
+            sparse_stops: u32::from(sparse_stops),
             active_extent,
             sample_cap: self.quality.cap,
             field_overlay: field_overlay as u32,
@@ -574,7 +582,15 @@ impl Layer {
             pass.set_bind_group(3, &shapes.group, &[]);
         }
         let [width, height] = self.active_extent();
-        let dispatch = [width, height].map(|side| side.div_ceil(8 * self.trace_stride));
+        let dispatch = [width, height].map(|side| {
+            side.div_ceil(
+                8 * if self.stops == Stops::SparseSky {
+                    1
+                } else {
+                    self.trace_stride
+                },
+            )
+        });
         pass.dispatch_workgroups(dispatch[0], dispatch[1], 1);
     }
 
@@ -656,7 +672,7 @@ impl Layer {
     }
 
     fn active_extent(&self) -> [u32; 2] {
-        if self.per_pixel_stops {
+        if self.stops != Stops::Centre {
             return self.render_extent.map(|side| side.div_ceil(2));
         }
         let extent = if self.follows_extent {

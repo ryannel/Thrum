@@ -17,10 +17,56 @@ pub use shade::{CloudSubmission, VolumeSubmission};
 pub use shade::{Shade, ShadeConfig, WeatherInput, WeatherPublisher, WeatherVolumeReadback};
 pub use shapes::{ShapesConfig, ShapesReport};
 pub use sun_path::{SunLevel, SunPath, SunProfile};
-pub use weather::{RowStamp, WeatherMap, WeatherProfile};
+pub use weather::{RowStamp, WeatherMap, WeatherProfile, far_form};
 pub use weather_volume::{
     WeatherVolume, WeatherVolumeKeys, WeatherVolumeProfile, WeatherVolumeVoxel,
 };
+
+/// Stable identity of the heaped form used by the weather map and volume.
+pub fn form_digest() -> &'static str {
+    use sha2::{Digest as _, Sha256};
+    static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIGEST.get_or_init(|| {
+        let mut hash = Sha256::new();
+        let renderer = [
+            far_form(),
+            include_str!("weather.rs"),
+            include_str!("weather.wgsl"),
+            include_str!("weather_volume/geometry.rs"),
+            include_str!("weather_volume/plume.wgsl"),
+            include_str!("weather_volume/fill.wgsl"),
+            include_str!("weather_volume/read.wgsl"),
+            include_str!("weather_volume/density.wgsl"),
+            include_str!("weather_volume/far.rs"),
+            include_str!("layer/trace.wgsl"),
+            include_str!("layer/resolve.wgsl"),
+            include_str!("layer/compose.wgsl"),
+            include_str!("layer/stop_pixels.wgsl"),
+            include_str!("layer/overlay.wgsl"),
+            include_str!("sun_path.wgsl"),
+        ];
+        for source in thrum_cloud_model::heaped_form_sources()
+            .into_iter()
+            .chain(renderer)
+        {
+            hash.update((source.len() as u64).to_le_bytes());
+            hash.update(source);
+        }
+        hash.update(thrum_cloud_model::HEAPED_PLUME_PROFILES);
+        format!("{:x}", hash.finalize())
+    })
+}
+
+/// Identify the rendering form together with the scenario's form selectors.
+pub fn form_digest_with_settings(settings: &[u64]) -> String {
+    use sha2::{Digest as _, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(form_digest());
+    for setting in settings {
+        hash.update(setting.to_le_bytes());
+    }
+    format!("{:x}", hash.finalize())
+}
 
 /// A rejected GPU product configuration.
 #[derive(Debug)]

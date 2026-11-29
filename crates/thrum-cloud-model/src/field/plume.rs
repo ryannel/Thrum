@@ -1,0 +1,440 @@
+//! Baked connected cloud profiles in the same air-frame lattice as the puff source.
+use super::{
+    Cell, Column, Field, ProceduralColumn,
+    puff::{column::Deck, firm},
+};
+use crate::{Parameters, smooth};
+use std::f64::consts::{PI, TAU};
+
+/// Voxel count along each axis of an authored plume.
+pub const HEAPED_PLUME_SIDE: usize = 17;
+const PROFILE_COUNT: usize = 4;
+const PROFILE_VOXELS: usize = HEAPED_PLUME_SIDE.pow(3);
+/// Unsigned normalized voxel values, ordered by profile, height, Z and X.
+pub const HEAPED_PLUME_PROFILES: &[u8; PROFILE_COUNT * PROFILE_VOXELS] =
+    include_bytes!("plume-profiles.bin");
+
+/// Transform and committed envelope of one connected heaped cell.
+#[derive(Clone, Copy, Debug)]
+pub struct HeapedPlume {
+    /// World-aligned bottom centre in the air frame, including the life rise.
+    pub origin: [f64; 3],
+    /// Horizontal half widths in the plume frame.
+    pub half_width: [f64; 2],
+    /// Vertical extent even when the condensation base clips the lower plume.
+    pub height: f64,
+    /// Cosine and sine of the rotation from plume to world frame.
+    pub heading: [f64; 2],
+    /// Index within the shared baked profiles.
+    pub profile: usize,
+    /// Weight of this generation in the committed weather state.
+    pub strength: f64,
+    /// Normalized age of this generation.
+    pub age: f64,
+}
+
+impl HeapedPlume {
+    fn column(self, air: [f64; 2]) -> Option<PlumeColumn> {
+        let dx = air[0] - self.origin[0];
+        let dz = air[1] - self.origin[2];
+        let [cos, sin] = self.heading;
+        let local = [
+            (cos * dx + sin * dz) / self.half_width[0],
+            (cos * dz - sin * dx) / self.half_width[1],
+        ];
+        local.iter().all(|x| x.abs() < 1.0).then(|| PlumeColumn {
+            plume: self,
+            grid: local.map(|x| (x + 1.0) * 8.0),
+        })
+    }
+}
+
+struct PlumeColumn {
+    plume: HeapedPlume,
+    grid: [f64; 2],
+}
+
+impl PlumeColumn {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked normalized coordinates address only the baked profile"
+    )]
+    fn layer(&self, layer: usize) -> f64 {
+        let [x, z] = self
+            .grid
+            .map(|x| (x.floor() as usize).min(HEAPED_PLUME_SIDE - 2));
+        let [fx, fz] = [self.grid[0] - x as f64, self.grid[1] - z as f64];
+        let offset = self.plume.profile * PROFILE_VOXELS
+            + (layer * HEAPED_PLUME_SIDE + z) * HEAPED_PLUME_SIDE
+            + x;
+        let sample = |delta| f64::from(HEAPED_PLUME_PROFILES[offset + delta]) / 255.0;
+        let first = sample(0) + fx * (sample(1) - sample(0));
+        let second = sample(HEAPED_PLUME_SIDE)
+            + fx * (sample(HEAPED_PLUME_SIDE + 1) - sample(HEAPED_PLUME_SIDE));
+        first + fz * (second - first)
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked normalized coordinates address only the baked profile"
+    )]
+    fn at(&self, y: f64) -> f64 {
+        let grid = (y - self.plume.origin[1]) / self.plume.height * 16.0;
+        if !(0.0..16.0).contains(&grid) {
+            return 0.0;
+        }
+        let low = grid.floor() as usize;
+        let lower = self.layer(low);
+        lower + (grid - low as f64) * (self.layer(low + 1) - lower)
+    }
+}
+
+impl Field {
+    #[expect(clippy::cast_possible_truncation, reason = "generation is a floor")]
+    pub(super) fn visit_heaped_generations(
+        &self,
+        [i, j]: [i64; 2],
+        time: f64,
+        coverage: f64,
+        share: f64,
+        mut visit: impl FnMut(Cell, f64, f64),
+    ) {
+        let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
+        let selection = 0.95 * smooth(coverage / 0.6);
+        for g in [generation.wrapping_sub(1), generation] {
+            let cell = self.cell(i, j, g);
+            let age = (time - cell.birth) / cell.life;
+            let selected = smooth((selection - cell.threshold) / 0.15);
+            let strength = (PI * age).sin().powi(2) * selected * share;
+            if strength > 0.0 && (0.0..1.0).contains(&age) {
+                visit(cell, age, strength);
+            }
+        }
+    }
+
+    /// Visit every evolved plume of one air-frame lattice site.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a unit hash selects one of four baked profiles"
+    )]
+    pub fn visit_heaped_plumes(
+        &self,
+        site: [i64; 2],
+        time: f64,
+        parameters: Parameters,
+        share: f64,
+        mut visit: impl FnMut(HeapedPlume),
+    ) {
+        let kind = self.kind(parameters.kind);
+        let share = share * (1.0 - kind.deck);
+        if parameters.coverage <= 0.0 || share <= 0.0 {
+            return;
+        }
+        let depth = self.types[self.types.len() - 1].depth;
+        self.visit_heaped_generations(
+            site,
+            time,
+            parameters.coverage,
+            share,
+            |cell, age, strength| {
+                let [i, j, g] = cell.identity;
+                let random = |stream| self.random(i, j, g, stream);
+                let height =
+                    (depth[0] + (depth[1] - depth[0]) * cell.depth) * (0.78 + 0.22 * random(306));
+                let width = cell.radius.min(self.profile.pitch * 0.65);
+                let (sin, cos) = (TAU * random(301)).sin_cos();
+                visit(HeapedPlume {
+                    origin: [
+                        cell.centre[0],
+                        kind.base + (strength - 1.0) * height,
+                        cell.centre[1],
+                    ],
+                    half_width: [
+                        width * (0.86 + 0.14 * random(302)),
+                        width * (0.79 + 0.21 * random(303)),
+                    ],
+                    height,
+                    heading: [cos, sin],
+                    profile: (random(304) * PROFILE_COUNT as f64) as usize,
+                    strength,
+                    age,
+                });
+            },
+        );
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "site coordinates are floors"
+    )]
+    fn visit_plume_columns(
+        &self,
+        air: [f64; 2],
+        time: f64,
+        parameters: Parameters,
+        share: f64,
+        mut visit: impl FnMut(PlumeColumn),
+    ) {
+        let [x, z] = air.map(|axis| (axis / self.profile.pitch).floor() as i64);
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                self.visit_heaped_plumes(
+                    [x.wrapping_add(dx), z.wrapping_add(dz)],
+                    time,
+                    parameters,
+                    share,
+                    |plume| {
+                        if let Some(column) = plume.column(air) {
+                            visit(column);
+                        }
+                    },
+                );
+            }
+        }
+    }
+
+    pub(super) fn plume_profile(
+        &self,
+        point: [f64; 3],
+        time: f64,
+        parameters: Parameters,
+        share: f64,
+    ) -> f64 {
+        let base = self.kind(parameters.kind).base;
+        let base_profile = ((point[1] - base) / self.profile.puff_fade).clamp(0.0, 1.0);
+        let mut profile = 0.0_f64;
+        if base_profile > 0.0 {
+            self.visit_plume_columns([point[0], point[2]], time, parameters, share, |source| {
+                profile =
+                    profile.max(source.plume.strength * source.at(point[1]).min(base_profile));
+            });
+        }
+        profile
+    }
+
+    pub(super) fn plume_column(
+        &self,
+        air: [f64; 2],
+        time: f64,
+        parameters: Parameters,
+        share: f64,
+        mut column: Column,
+    ) -> ProceduralColumn {
+        let kind = self.kind(parameters.kind);
+        let (deck_coverage, deck_depth) = if kind.deck > 0.0 {
+            self.deck(air, time, parameters, kind)
+        } else {
+            (0.0, 0.0)
+        };
+        let deck = Deck::new(deck_coverage, deck_depth, kind.profile);
+        let mut sources = Vec::new();
+        self.visit_plume_columns(air, time, parameters, share, |source| sources.push(source));
+
+        let mut events = Vec::new();
+        let mut coverage = 0.0_f64;
+        let mut top = 0.0_f64;
+        for source in &sources {
+            let origin = source.plume.origin[1] - kind.base;
+            let stride = source.plume.height / 16.0;
+            let mut lower = source.layer(0);
+            for layer in 0..16 {
+                let upper = source.layer(layer + 1);
+                let start = origin + layer as f64 * stride;
+                let end = origin + (layer + 1) as f64 * stride;
+                if end > 0.0 && lower.max(upper) > 0.0 {
+                    let lo = start.max(0.0);
+                    let clipped = lower + (upper - lower) * ((lo - start) / stride);
+                    // Eight conservative subintervals keep the upper sum
+                    // close to the independent integral even at a graze.
+                    for j in 0..8 {
+                        let a = f64::from(j) / 8.0;
+                        let b = f64::from(j + 1) / 8.0;
+                        let bottom = lo + a * (end - lo);
+                        let high = lo + b * (end - lo);
+                        let max =
+                            (clipped + a * (upper - clipped)).max(clipped + b * (upper - clipped));
+                        let bound = source.plume.strength * max.min(high / self.profile.puff_fade);
+                        if bound > 0.0 {
+                            events.push((bottom, high, bound));
+                        }
+                    }
+                    let cap = self.profile.puff_fade;
+                    let slope = (upper - clipped) / (end - lo);
+                    let crossing = if slope < 0.0 {
+                        ((clipped - lo / cap) / (1.0 / cap - slope) + lo).clamp(lo, end)
+                    } else {
+                        end
+                    };
+                    let peak = source.plume.strength
+                        * (clipped + slope * (crossing - lo)).min(crossing / cap);
+                    if peak > coverage {
+                        coverage = peak;
+                        column.age = source.plume.age;
+                    }
+                    top = top.max(end);
+                }
+                lower = upper;
+            }
+        }
+        events.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut active = Vec::<(f64, f64, f64)>::new();
+        let mut next = events.into_iter().peekable();
+        let mut y = 0.0;
+        let mut excess = 0.0;
+        while next.peek().is_some() || !active.is_empty() {
+            while next.peek().is_some_and(|event| event.0 <= y) {
+                active.push(next.next().expect("pending profile interval"));
+            }
+            active.retain(|event| event.1 > y);
+            let mut end = next.peek().map_or(f64::INFINITY, |event| event.0);
+            let mut max = 0.0_f64;
+            for &(_, high, bound) in &active {
+                end = end.min(high);
+                max = max.max(bound);
+            }
+            if max > 0.0 {
+                excess += deck.excess(y, end, firm(max));
+            }
+            y = end;
+        }
+        let heaped_optical_depth = kind.extinction() * excess;
+        column.coverage = coverage.max(deck_coverage);
+        column.top += top.max(deck_depth);
+        column.optical_depth = kind.extinction() * deck.integral() + heaped_optical_depth;
+        ProceduralColumn {
+            column,
+            deck_thickness: deck_depth,
+            deck_coverage,
+            heaped_top: kind.base + top,
+            heaped_optical_depth,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{HeapedForm, Profile, Type};
+
+    fn weather() -> Field {
+        let kind = Type {
+            base: 1600.0,
+            depth: [1450.0, 3800.0],
+            liquid_water: 0.000_32,
+            droplet_radius: 12e-6,
+            deck: 0.0,
+            profile: [0.25, 0.47],
+        };
+        Field::new(
+            39,
+            Profile {
+                pitch: 4600.0,
+                period: 1800.0,
+                detail_mean: 0.5,
+                erosion: 0.61,
+                puff_fade: 300.0,
+                puff_erosion: 0.85,
+            },
+            vec![Type { deck: 0.15, ..kind }, kind],
+        )
+        .expect("plume field")
+        .with_heaped_form(HeapedForm::Plumes)
+    }
+
+    #[test]
+    fn each_profile_has_one_connected_body() {
+        const SIDE: usize = HEAPED_PLUME_SIDE;
+        for volume in HEAPED_PLUME_PROFILES.as_chunks::<PROFILE_VOXELS>().0 {
+            let start = volume
+                .iter()
+                .position(|&value| value > 0)
+                .expect("nonempty");
+            let mut visited = [false; PROFILE_VOXELS];
+            let mut pending = vec![start];
+            while let Some(index) = pending.pop() {
+                if visited[index] || volume[index] == 0 {
+                    continue;
+                }
+                visited[index] = true;
+                let [x, z, y] = [index % SIDE, index / SIDE % SIDE, index / SIDE / SIDE];
+                if x > 0 {
+                    pending.push(index - 1);
+                }
+                if x + 1 < SIDE {
+                    pending.push(index + 1);
+                }
+                if z > 0 {
+                    pending.push(index - SIDE);
+                }
+                if z + 1 < SIDE {
+                    pending.push(index + SIDE);
+                }
+                if y > 0 {
+                    pending.push(index - SIDE * SIDE);
+                }
+                if y + 1 < SIDE {
+                    pending.push(index + SIDE * SIDE);
+                }
+            }
+            assert!(
+                volume
+                    .iter()
+                    .zip(visited)
+                    .all(|(&value, reached)| value == 0 || reached)
+            );
+        }
+    }
+
+    #[test]
+    fn committed_columns_bound_independent_point_samples() {
+        let field = weather();
+        let parameters = Parameters {
+            coverage: 0.72,
+            kind: 0.85,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        };
+        let time = 591.25;
+        let kind = field.kind(parameters.kind);
+        let cell = field.cell(0, 0, 0);
+        let mut clear_neighbour = false;
+        let mut occupied = 0;
+        for ix in -4..=4 {
+            let air = [
+                cell.centre[0] + f64::from(ix) * 550.0,
+                cell.centre[1] + 650.0,
+            ];
+            let full = field.procedural_parts(air, time, parameters, 1.0);
+            let deck = Deck::new(full.deck_coverage, full.deck_thickness, kind.profile);
+            let extent = full.column.top - full.column.base;
+            let dz = extent / 2048.0;
+            let exact: f64 = (0..2048)
+                .map(|i| {
+                    let h = (f64::from(i) + 0.5) * dz;
+                    let heaped = firm(field.plume_profile(
+                        [air[0], kind.base + h, air[1]],
+                        time,
+                        parameters,
+                        1.0,
+                    ));
+                    deck.at(h).max(heaped) * dz * kind.extinction()
+                })
+                .sum();
+            if full.heaped_optical_depth > 0.0 {
+                occupied += 1;
+            } else {
+                clear_neighbour = true;
+            }
+            assert!(full.column.optical_depth + 1e-8 >= exact, "{air:?}");
+            assert!(
+                full.column.optical_depth <= exact * 1.09 + 0.0005,
+                "{air:?}: {} vs {exact}",
+                full.column.optical_depth
+            );
+        }
+        assert!(clear_neighbour && occupied >= 2);
+    }
+}

@@ -3461,6 +3461,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "pollster",
+ "sha2",
  "thrum-asset",
  "thrum-asset-gpu",
  "thrum-cloud-model",

@@ -29,6 +29,19 @@ fn heap(column: vec2<f32>, lowest: f32, fill: Fill) -> vec4<f32> {
     let site = vec2<u32>(floor(column / fill.puff.z));
     let range = geometry[fill.grid.z + site.x + site.y * fill.grid.w];
     var profile = vec4<f32>(0.0);
+    if HEAPED_PLUMES {
+        let base = clamp((heights - fill.puff.x) / fill.puff.y, vec4(0.0), vec4(1.0));
+        for (var lane = 0u; lane < range.y; lane++) {
+            let index = geometry[range.x + lane / 4u][lane % 4u];
+            let source = plume_column(column, index);
+            if source.strength == 0.0 || source.bounds.x + source.bounds.y <= heights.x ||
+                source.bounds.x > heights.w { continue; }
+            let sampled = vec4(plume_at(source, heights.x), plume_at(source, heights.y),
+                plume_at(source, heights.z), plume_at(source, heights.w));
+            profile = max(profile, source.strength * min(base, sampled));
+        }
+        return profile;
+    }
     for (var lane = 0u; lane < range.y; lane++) {
         let index = geometry[range.x + lane / 4u][lane % 4u];
         let packed_sphere = geometry[index];

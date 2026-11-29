@@ -27,12 +27,21 @@ fn cloud_ground_grid(uv: vec2<f32>) -> vec2<f32> {
     return grid + clamp((grid - previous) / (1.0 - odd_shift), vec2(0.0), vec2(1.0)) * odd_shift;
 }
 
+fn cloud_block_depths(depth: texture_depth_2d, texel: vec2<u32>) -> vec4<f32> {
+    var samples: vec4<f32>;
+    for (var slot = 0u; slot < 4u; slot++) {
+        let pixel = min(texel * 2u + cloud_stop_offset(slot), cloud.render_extent - 1u);
+        samples[slot] = textureLoad(depth, vec2<i32>(pixel), 0);
+    }
+    return samples;
+}
+
 // Only a whole-ray stop can contribute to the sky's spatial or history filter.
 fn cloud_sky_tap(field: texture_2d_array<f32>, metadata: texture_2d_array<f32>,
                  texel: vec2<i32>, weight: f32, total_weight: ptr<function, f32>) -> vec4<f32> {
     let at = clamp(texel, vec2(0), vec2<i32>(cloud.active_extent) - 1);
     for (var slot = 0; slot < 4; slot++) {
-        if textureLoad(metadata, at, slot, 0).w == 0.0 {
+        if textureLoad(metadata, at, slot, 0).w <= 0.0 {
             *total_weight += weight;
             return textureLoad(field, at, slot, 0) * weight;
         }
