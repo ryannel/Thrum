@@ -183,6 +183,7 @@ pub struct Water {
     prepared: Option<prepare::Prepared>,
     rain_quality: Option<QualitySettings>,
     light_quality: Option<QualitySettings>,
+    optics_quality: Option<QualitySettings>,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
     previous: Option<(f64, u64, f64)>,
@@ -376,6 +377,7 @@ impl Water {
             light_quality: profile
                 .caustics
                 .then(|| caustics::quality::settings(profile.shafts)),
+            optics_quality: profile.optics.map(|_| optics::quality_settings()),
             flow,
             flow_query_pending: None,
             previous: None,
@@ -772,6 +774,7 @@ impl SceneContribution for Water {
         self.rain_quality
             .iter()
             .chain(self.light_quality.iter())
+            .chain(self.optics_quality.iter())
             .chain(self.flow.iter().map(|flow| &flow.quality))
             .chain(self.falls.iter().map(|falls| &falls.quality))
             .flat_map(|settings| settings.knobs().iter().cloned())
@@ -789,6 +792,11 @@ impl SceneContribution for Water {
             return flow.quality.set(name, value);
         }
         if let Some(settings) = self.light_quality.as_mut()
+            && settings.knobs().iter().any(|knob| knob.name == name)
+        {
+            return settings.set(name, value);
+        }
+        if let Some(settings) = self.optics_quality.as_mut()
             && settings.knobs().iter().any(|knob| knob.name == name)
         {
             return settings.set(name, value);
@@ -815,11 +823,15 @@ impl SceneContribution for Water {
             .light_quality
             .as_mut()
             .map_or(QualityInvalidation::None, QualitySettings::commit);
+        let optics = self
+            .optics_quality
+            .as_mut()
+            .map_or(QualityInvalidation::None, QualitySettings::commit);
         let falls = self
             .falls
             .as_mut()
             .map_or(QualityInvalidation::None, |falls| falls.quality.commit());
-        invalidation.max(light).max(falls).max(
+        invalidation.max(light).max(optics).max(falls).max(
             self.flow
                 .as_mut()
                 .map_or(QualityInvalidation::None, |flow| flow.quality.commit()),
@@ -974,6 +986,7 @@ impl SceneContribution for Water {
                 underwater_admitted,
                 film,
                 shaft_extent,
+                self.optics_quality.as_ref(),
             );
         }
         if let Some(cache) = &mut p.surf_cache {

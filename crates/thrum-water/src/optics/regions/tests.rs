@@ -72,7 +72,7 @@ fn receiving_rectangles_hold_rays_whose_surface_pixel_is_outside_the_source() {
         for wave in [0_u8, 1] {
             let a = 0.45 * f32::from(wave);
             let inputs = Shallows::default().inputs(
-                config,
+                Budget::read(config, None),
                 &frame,
                 None,
                 &[body],
@@ -137,7 +137,7 @@ fn a_raised_panel_has_separate_source_and_reflected_regions() {
     let high = Vec3::new(1.0, 2.65, 12.25);
     let body = BodyBounds::new(low.to_array(), high.to_array()).expect("test box");
     let inputs = Shallows::default().inputs(
-        config,
+        Budget::read(config, None),
         &frame,
         None,
         &[body],
@@ -212,7 +212,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
     };
     let roughness = MirrorRoughness::new(&spectrum, 4.0, 0.0);
     let inputs = fields.inputs(
-        profile,
+        Budget::read(profile, None),
         &view,
         Some(&map),
         &[],
@@ -230,7 +230,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
     assert_eq!(inputs.reach_slope_scene[2], 0.0);
     assert!(inputs.dispatch[2] < view.render_extent[0]);
     let foamy = fields.inputs(
-        profile,
+        Budget::read(profile, None),
         &view,
         Some(&map),
         &[],
@@ -246,7 +246,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
     spectrum.tail_slope_variance = 0.0025;
     let slight = MirrorRoughness::new(&spectrum, 4.0, 0.0);
     let bare = fields.inputs(
-        profile,
+        Budget::read(profile, None),
         &view,
         Some(&map),
         &[],
@@ -256,7 +256,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
         None,
     );
     let foam = fields.inputs(
-        profile,
+        Budget::read(profile, None),
         &view,
         Some(&map),
         &[],
@@ -273,7 +273,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
         ..profile
     };
     let clear_inputs = fields.inputs(
-        clear,
+        Budget::read(clear, None),
         &view,
         Some(&map),
         &[],
@@ -290,7 +290,7 @@ fn see_through_admission_tracks_sight_depth_and_leaves_deep_map_tiles_uncopied()
 
     map.set_wave_gains(0, [0.25; 4]).expect("sheltered sea");
     let sheltered = fields.inputs(
-        profile,
+        Budget::read(profile, None),
         &view,
         Some(&map),
         &[],
@@ -369,7 +369,7 @@ fn basin_mirror_admission_projects_only_tiles_that_can_mirror_at_their_depth() {
     let mut fields = Shallows::default();
     let mut inputs = |x, profile, roughness| {
         fields.inputs(
-            profile,
+            Budget::read(profile, None),
             &down(x),
             Some(&map),
             &[],
@@ -548,8 +548,16 @@ fn rough_chart_and_basin_copy_only_shallow_tiles() {
             assert!(!tail.can_mirror(mixed_gain, 3.0, profile.mirror_limit));
             println!("{name}: declared gain {body_gain}, minimum wet gain {mixed_gain}");
         }
-        let inputs =
-            Shallows::default().inputs(profile, &view, Some(&map), &[], 0.0, [0.0; 2], tail, None);
+        let inputs = Shallows::default().inputs(
+            Budget::read(profile, None),
+            &view,
+            Some(&map),
+            &[],
+            0.0,
+            [0.0; 2],
+            tail,
+            None,
+        );
         assert_shallow_copy(name, &inputs, &view);
     }
 
@@ -582,7 +590,7 @@ fn rough_chart_and_basin_copy_only_shallow_tiles() {
         ("low again", &low, 0.0),
     ] {
         let inputs = fields.inputs(
-            profile,
+            Budget::read(profile, None),
             &view,
             Some(map),
             &[],
@@ -670,7 +678,7 @@ fn film_admission_preserves_ordinary_readers_when_dry_or_out_of_view() {
     let visible = BodyBounds::new([-1.0, 0.0, 6.0], [1.0, 0.1, 8.0]).unwrap();
     let pack = |boxes: &[BodyBounds], film| {
         Shallows::default().inputs(
-            Optics::default(),
+            Budget::read(Optics::default(), None),
             &view,
             None,
             boxes,
