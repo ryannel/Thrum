@@ -1009,7 +1009,83 @@
     },
     "WP12": {
       "definitions": "27c92b536bace93b5aa6dc28887088c5959928deeb330922f405a3321490ed1b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "5aaa138fce136af648980506700743f93bc92057",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "fail",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "fail",
+            "WP12.7": "fail",
+            "WP12.8": "pass",
+            "WP12.9": "pass",
+            "WP12.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A box stops at an internal seam in a tiled wall",
+              "item": "WP12.6",
+              "repeat": false
+            },
+            {
+              "name": "Initial penetration resolves against an interior tile edge",
+              "item": "WP12.7",
+              "repeat": false
+            },
+            {
+              "name": "A misspelled RON field omits its nearest name",
+              "item": "WP12.3",
+              "repeat": false
+            },
+            {
+              "name": "A scaled child loses part of its post-teleport sweep",
+              "repeat": false
+            },
+            {
+              "name": "A glyph spawn silently drops its sole action map",
+              "repeat": false
+            },
+            {
+              "name": "A missing fixture ID survives startup",
+              "repeat": false
+            },
+            {
+              "name": "Nested content skips its declared validator",
+              "repeat": false
+            },
+            {
+              "name": "Content rejects documented world-data field types",
+              "repeat": false
+            },
+            {
+              "name": "A level mark cannot be stored in world data",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails. A box climbing a continuous tiled wall stops at a seam, and a circle starting inside the same kind of wall receives a correction that leaves it embedded. Seven of ten items pass, including the timed slide and carry examples and Skylark\u2019s 60 Hz platforming rules.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 166179,
+            "cached": 6983424,
+            "output": 16837,
+            "turns": 1
+          },
+          "at": "2026-11-29T22:01:45Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
