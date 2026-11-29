@@ -1043,8 +1043,8 @@
           "check": "python3 scripts/exact_baselines.py guard",
           "ask": "Read the landing's diff of `.config/exact-baselines.json` with `git diff`: does it change only the `pin` and the `refresh` of the baselines whose references moved, each refresh naming `ruling-on-atmosphere-wp14`, `ATMOSPHERE` and `WP14`? Do both logs list each moved reference's old and new SHA-256 and say which sets did not move? Did the landing leave every file the baselines list under `comparisons`, `comparison` and `comparison_files`, and `SHOWCASE`'s two baseline files, as they were?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/reference-refresh.md",
           "verdict": "",
           "review": ""
         },
