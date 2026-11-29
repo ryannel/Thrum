@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp15",
-        "module": "ATMOSPHERE",
-        "milestone": "WP15",
-        "reason": "Reproduce the committed WP13 Sun guard band with a clean native release build"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "APPLE-TILE",
+        "milestone": "WP14",
+        "reason": "Expose fixed comparisons and realtime motion within both native matrices and supervise fixed captures by progress"
       },
-      "pin": "998eda12f6e6d05f3c1920e0d96597b97cddc969628ce65aab58a2683b6c1310"
+      "pin": "fbada7c55f007972e88f1851fa30865001b9a05dbef09b675d4ee82b078285ed"
     },
     {
       "id": "chrome-day-sdr",
