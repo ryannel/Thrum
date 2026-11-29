@@ -1,0 +1,104 @@
+use super::*;
+
+fn ticket(id: u128, run: &str, weight: usize, active: bool) -> Ticket {
+    Ticket {
+        id,
+        run: run.to_owned(),
+        weight,
+        active,
+    }
+}
+
+#[test]
+fn merge_test_capacity_reserves_released_slots_for_the_late_heavy_case() {
+    let mut cases = vec![
+        ticket(1, "a", 4, true),
+        ticket(2, "a", 4, true),
+        ticket(3, "a", 6, true),
+        ticket(4, "a", 1, false),
+        ticket(5, "b", 8, false),
+        ticket(6, "b", 1, false),
+    ];
+    assert_eq!(next_ticket(&cases, 14), None);
+    cases.remove(0);
+    assert_eq!(next_ticket(&cases, 14), None);
+    cases.remove(0);
+    assert_eq!(next_ticket(&cases, 14), Some(5));
+    cases
+        .iter_mut()
+        .find(|case| case.id == 5)
+        .expect("B")
+        .active = true;
+    assert_eq!(next_ticket(&cases, 14), None);
+    cases.retain(|case| case.run == "a");
+    assert_eq!(next_ticket(&cases, 14), Some(4));
+}
+
+#[test]
+fn merge_test_capacity_lease_survives_the_wrapper_until_the_worker_stops() {
+    let path = std::env::temp_dir().join(format!(
+        "thrum-capacity-{}-{}",
+        std::process::id(),
+        timestamp().expect("clock")
+    ));
+    let queue = Queue::open(path.clone()).expect("queue");
+    let lease = queue.admit("a".into(), 8, parent_pid()).expect("admit A");
+    let mut command = Command::new("/bin/sleep");
+    command.arg("5");
+    inherit_lease(&mut command, &lease);
+    let mut worker = command.spawn().expect("launch worker");
+    drop(lease);
+    queue.lock.lock().expect("lock");
+    let active = queue.live_tickets().expect("active worker");
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].weight, 8);
+    assert!(active[0].active);
+    worker.kill().expect("kill worker");
+    worker.wait().expect("reap worker");
+    assert!(
+        queue
+            .live_tickets()
+            .expect("stale ticket reaped")
+            .is_empty()
+    );
+    queue.lock.unlock().expect("unlock");
+    let restored = queue.admit("b".into(), 14, parent_pid()).expect("admit B");
+    drop(restored);
+    fs::remove_dir_all(path).expect("remove fixture");
+}
+
+#[test]
+fn merge_test_capacity_uses_execution_time_for_timeout_and_keeps_assertions_hard() {
+    use crate::nextest::{first_pass_times, passes_after_reruns};
+
+    let case = |result, elapsed, failure| {
+        format!(
+            "<testcase name=\"case\" classname=\"pkg\" time=\"14\">{failure}             <system-out>{FIRST_REPORT}{result} {elapsed} 8 1 5000000001 14000000001\n</system-out></testcase>"
+        )
+    };
+    let pass = first_pass_times(&case("pass", 9_000_000_000_u64, ""), true).expect("pass report");
+    assert_eq!(pass[0].seconds.to_bits(), 9.0_f64.to_bits());
+    assert!(!pass[0].failed);
+    let stopped = first_pass_times(
+        &case(
+            "timeout",
+            10_000_000_000,
+            "<failure type=\"test failure\"></failure>",
+        ),
+        true,
+    )
+    .expect("timeout report");
+    assert!(stopped[0].failed && stopped[0].timed_out);
+    let assertion = first_pass_times(
+        &case(
+            "failure",
+            2_000_000_000,
+            "<failure type=\"test failure\"></failure>",
+        ),
+        true,
+    )
+    .expect("assertion report");
+    assert!(assertion[0].failed && !assertion[0].timed_out);
+    assert!(!passes_after_reruns(&assertion, &[], true));
+    assert!(first_pass_times(&case("pass", 10_000_000_001, ""), true).is_err());
+}

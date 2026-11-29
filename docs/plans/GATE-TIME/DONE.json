@@ -1023,7 +1023,7 @@
     {
       "id": "WP21",
       "name": "Overlapping Rust checks finish sooner under builder load",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP21.1",

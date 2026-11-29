@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -55,6 +56,7 @@ class MergeVerification(unittest.TestCase):
         dev.write_text(r"""#!/bin/sh
 set -eu
 echo "check cwd=$PWD"
+echo "merge capacity ${THRUM_MERGE_CAPACITY_DIR-}"
 printf 'check RUSTFLAGS=%s\n' "${RUSTFLAGS-}"
 printf 'check profile debug dev=%s test=%s\n' "${CARGO_PROFILE_DEV_DEBUG-}" "${CARGO_PROFILE_TEST_DEBUG-}"
 test "$1" = check
@@ -116,6 +118,24 @@ fi
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         for line in lines:
             self.assertIn(line, result.stdout)
+
+    def test_cached_and_fallback_checks_share_first_pass_capacity(self):
+        directory = self.cache.with_name("merge-test-capacity")
+        self.assert_check(self.run_check(), 0, f"check cwd={self.checkout}", f"merge capacity {directory}")
+        self.assert_check(self.run_check(THRUM_MERGE_CACHE="0"), 0, f"check cwd={self.root}",
+                          f"merge capacity {directory}")
+
+    def test_first_pass_passes_nextests_threads_required_to_the_wrapper(self):
+        profile_path = Path(__file__).resolve().parents[1] / ".config/nextest.toml"
+        with profile_path.open("rb") as source:
+            profiles = tomllib.load(source)["profile"]
+        default_weights = [
+            (rule["filter"], [f"--thrum-merge-weight={rule['threads-required']}"])
+            for rule in profiles["default"]["overrides"] if "threads-required" in rule
+        ]
+        merge_weights = [(rule["filter"], rule["run-extra-args"])
+                         for rule in profiles["merge-first"]["overrides"]]
+        self.assertEqual(merge_weights, default_weights)
 
     def test_candidate_verdict_and_isolated_outputs(self):
         self.assert_check(self.run_check(), 0, "cold", f"base={self.base}", f"check cwd={self.checkout}")

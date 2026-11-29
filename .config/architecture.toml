@@ -325,6 +325,12 @@ license = "MIT OR Apache-2.0"
 purpose = "Decode typed game content before play"
 target_cost = "Cold SDK content decoding, outside the tick"
 
+[external_dependencies.libc]
+requirement = "=0.2.191"
+license = "MIT OR Apache-2.0"
+purpose = "Keep Mac merge test capacity leased until the admitted process stops"
+target_cost = "Already locked through the workspace; host-only in tools/xtask"
+
 [external_dependencies.serde_json]
 requirement = "=1.0.154"
 license = "MIT OR Apache-2.0"

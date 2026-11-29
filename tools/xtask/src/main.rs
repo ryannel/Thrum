@@ -9,13 +9,15 @@ use std::{
 };
 
 mod check_schedule;
+#[cfg(target_os = "macos")]
+mod merge_capacity;
 mod merge_retry;
 mod nextest;
 mod selection;
 
 use nextest::{
-    Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, junit_times, passes_after_reruns, rerun_filter,
-    rerun_lines, reruns, run_nextest, serial_args,
+    Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, first_pass_times, junit_times,
+    passes_after_reruns, rerun_filter, rerun_lines, reruns, run_nextest, serial_args,
 };
 
 type TaskResult = Result<(), Box<dyn Error>>;
@@ -525,6 +527,7 @@ struct CheckRecord {
     /// Each test the limit stopped and its second run alone.
     reruns: Vec<Rerun>,
     rerun_limit: RerunLimit,
+    admit_first_pass: bool,
     /// When the check started, before the cargo-nextest version check.
     started: Option<std::time::Instant>,
 }
@@ -544,8 +547,13 @@ impl CheckRecord {
     /// the limit stopped is run once more after the others, alone, with the same build and the
     /// command's serial limit. The pass fails unless each such test passes then.
     fn nextest(&mut self, store: &Path, probe: bool, args: &[&str]) -> TaskResult {
-        let (ran, xml) = run_nextest(store, RerunLimit::Merge, args)?;
-        let mut times = junit_times(&xml);
+        let profile = if self.admit_first_pass {
+            "merge-first"
+        } else {
+            "default"
+        };
+        let (ran, xml) = run_nextest(store, profile, args)?;
+        let mut times = first_pass_times(&xml, self.admit_first_pass)?;
         for test in &mut times {
             test.probe = probe;
         }
@@ -567,7 +575,8 @@ impl CheckRecord {
             // The same build and arguments, with only the stopped tests selected, one at a time.
             let filter = rerun_filter(&stopped);
             let alone = serial_args(args, &filter);
-            let alone_times = match run_nextest(store, self.rerun_limit, &alone) {
+            let serial_start = std::time::Instant::now();
+            let alone_times = match run_nextest(store, self.rerun_limit.profile(), &alone) {
                 Ok((ran, xml)) => {
                     let times = junit_times(&xml);
                     retry_result = ran.and_then(|()| {
@@ -591,6 +600,11 @@ impl CheckRecord {
             };
             again = reruns(&stopped, &alone_times, self.rerun_limit);
             let mut out = std::io::stdout().lock();
+            writeln!(
+                out,
+                "serial retry wall time: {:.3} s",
+                serial_start.elapsed().as_secs_f64()
+            )?;
             for rerun in again.iter().filter(|rerun| !rerun.passed) {
                 writeln!(
                     out,
@@ -746,6 +760,9 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
     let store = root.join(NEXTEST_STORE);
     let mut record = CheckRecord {
         started: Some(started),
+        admit_first_pass: !all
+            && cfg!(target_os = "macos")
+            && env::var_os("THRUM_MERGE_CAPACITY_DIR").is_some(),
         rerun_limit: if all {
             RerunLimit::Workspace
         } else {
@@ -950,6 +967,12 @@ fn main() -> TaskResult {
         && command == "__merge-retry"
     {
         return merge_retry::run_test(gate.parse()?, test);
+    }
+    #[cfg(target_os = "macos")]
+    if let [command, test @ ..] = args.as_slice()
+        && command == "__merge-first"
+    {
+        return merge_capacity::run_test(test);
     }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;

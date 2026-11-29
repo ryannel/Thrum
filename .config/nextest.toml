@@ -31,6 +31,24 @@ final-status-level = "slow"
 # `./dev check` reads this report for its ten slowest tests and the tests it stopped.
 path = "junit.xml"
 
+[profile.merge-first]
+# Admission time is inside the wrapper and outside the ten seconds of test execution.
+# The wrapper stops the admitted process. The outer limit catches a stuck wrapper.
+slow-timeout = { period = "5m", terminate-after = 1, grace-period = "0s" }
+
+[profile.merge-first.junit]
+path = "junit.xml"
+store-success-output = true
+store-failure-output = true
+
+[scripts.wrapper.merge-first]
+command = ["sh", "-c", 'exec "$THRUM_MERGE_FIRST_EXECUTABLE" __merge-first "$@"', "merge-first"]
+target-runner = "within-wrapper"
+
+[[profile.merge-first.scripts]]
+filter = "all()"
+run-wrapper = "merge-first"
+
 [profile.workspace-rerun]
 # Used only for the exact-case serial pass of `./dev check-all` (GATE-TIME mechanism 15).
 slow-timeout = { period = "30s", terminate-after = 1 }
@@ -135,3 +153,26 @@ threads-required = 8
 # Exercises the native executor's pool on independent query rows.
 filter = 'package(thrum) & test(=rules::parallel_query_matches_the_serial_loop)'
 threads-required = 4
+
+# Nextest uses the default profile's threads-required to schedule locally. Pass the
+# same weight to the Mac admission wrapper. The merge verification suite checks the pairing.
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum-river-model)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(=v1-game) & binary(=simulation) & test(=parallel_movers_match_the_straight_corrected_run_in_a_small_world)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_another_thread_delivers)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)'
+run-extra-args = ["--thrum-merge-weight=8"]
+
+[[profile.merge-first.overrides]]
+filter = 'package(thrum) & test(=rules::parallel_query_matches_the_serial_loop)'
+run-extra-args = ["--thrum-merge-weight=4"]

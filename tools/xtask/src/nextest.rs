@@ -50,8 +50,11 @@ fn xml_attribute(tag: &str, attribute: &str) -> Option<String> {
 /// Every test case of a cargo-nextest JUnit report. A case whose failure says it timed out was
 /// stopped by the slow-test limit of `.config/nextest.toml`.
 pub(crate) fn junit_times(xml: &str) -> Vec<TestTime> {
-    let mut times = Vec::new();
-    for case in xml.split("<testcase ").skip(1) {
+    cases(xml).map(|(time, _)| time).collect()
+}
+
+fn cases(xml: &str) -> impl Iterator<Item = (TestTime, &str)> {
+    xml.split("<testcase ").skip(1).filter_map(|case| {
         // The leading space lets the first attribute match like the others.
         let tag = format!(" {}", &case[..case.find('>').unwrap_or(case.len())]);
         let body = &case[..case.find("</testcase>").unwrap_or(case.len())];
@@ -59,23 +62,60 @@ pub(crate) fn junit_times(xml: &str) -> Vec<TestTime> {
             xml_attribute(&tag, "name"),
             xml_attribute(&tag, "classname"),
         ) else {
-            continue;
+            return None;
         };
-        times.push(TestTime {
-            name: format!("{class} {name}"),
-            seconds: xml_attribute(&tag, "time")
-                .and_then(|time| time.parse().ok())
-                .unwrap_or(f64::NAN),
-            timed_out: body.contains("<failure type=\"test timeout\""),
-            failed: body.contains("<failure")
-                || body.contains("<error")
-                || body.contains("<skipped"),
-            probe: false,
-            retry: RetryReport::parse(body),
-        });
-    }
-    times
+        Some((
+            TestTime {
+                name: format!("{class} {name}"),
+                seconds: xml_attribute(&tag, "time")
+                    .and_then(|time| time.parse().ok())
+                    .unwrap_or(f64::NAN),
+                timed_out: body.contains("<failure type=\"test timeout\""),
+                failed: body.contains("<failure")
+                    || body.contains("<error")
+                    || body.contains("<skipped"),
+                probe: false,
+                retry: RetryReport::parse(body),
+            },
+            body,
+        ))
+    })
 }
+
+/// The admitted profile measures execution in its wrapper. A Nextest timeout of the wrapper
+/// itself or a missing/inconsistent execution report makes the entire first pass fail closed.
+pub(crate) fn first_pass_times(xml: &str, admitted: bool) -> Result<Vec<TestTime>, Box<dyn Error>> {
+    if !admitted {
+        return Ok(junit_times(xml));
+    }
+    cases(xml)
+        .map(|(mut time, body)| {
+            let (outcome, seconds) = first_execution(body)
+                .ok_or_else(|| format!("missing first-pass execution report for {}", time.name))?;
+            if time.timed_out || time.failed == (outcome == "pass") {
+                return Err(format!("inconsistent first-pass verdict for {}", time.name).into());
+            }
+            time.seconds = seconds;
+            time.timed_out = outcome == "timeout";
+            Ok(time)
+        })
+        .collect()
+}
+
+fn first_execution(body: &str) -> Option<(&str, f64)> {
+    let (_, report) = body.rsplit_once(FIRST_REPORT)?;
+    let mut fields = report.lines().next()?.split_whitespace();
+    let outcome = fields.next()?;
+    let elapsed = Duration::from_nanos(fields.next()?.parse().ok()?);
+    match outcome {
+        "pass" if elapsed <= FAST_TEST_LIMIT => Some((outcome, elapsed.as_secs_f64())),
+        "timeout" if elapsed >= FAST_TEST_LIMIT => Some((outcome, elapsed.as_secs_f64())),
+        "failure" => Some((outcome, elapsed.as_secs_f64())),
+        _ => None,
+    }
+}
+
+pub(crate) const FIRST_REPORT: &str = "thrum merge first: ";
 
 /// Above this a test is reported as slow; ten seconds is the merge tier's bound for one test, and
 /// `.config/nextest.toml` stops a test that is not exempt at the same time.
@@ -221,10 +261,10 @@ pub(crate) fn serial_args<'a>(args: &[&'a str], filter: &'a str) -> Vec<&'a str>
 /// recovery from the report. Build, configuration and runner errors propagate directly.
 pub(crate) fn run_nextest(
     store: &Path,
-    profile: RerunLimit,
+    profile: &str,
     args: &[&str],
 ) -> Result<(TaskResult, String), Box<dyn Error>> {
-    let junit = store.join(profile.profile()).join("junit.xml");
+    let junit = store.join(profile).join("junit.xml");
     // A report left by an earlier run must not be read as this one's.
     match std::fs::remove_file(&junit) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
@@ -236,7 +276,7 @@ pub(crate) fn run_nextest(
         "--locked",
         "--offline",
         "--profile",
-        profile.profile(),
+        profile,
         "--retries",
         "0",
         "--no-fail-fast",
@@ -244,7 +284,10 @@ pub(crate) fn run_nextest(
     full.extend_from_slice(args);
     let mut command = Command::new(env!("CARGO"));
     command.args(&full);
-    if matches!(profile, RerunLimit::ObservedMerge) {
+    if profile == "merge-first" {
+        command.env("THRUM_MERGE_FIRST_EXECUTABLE", std::env::current_exe()?);
+    }
+    if profile == "merge-rerun" {
         command.env("THRUM_MERGE_RETRY_EXECUTABLE", std::env::current_exe()?);
         command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
     }

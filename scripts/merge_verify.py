@@ -384,9 +384,9 @@ def finish(cache, checkout, incomplete, lease):
         say(f"maintenance deferred to the next run ({error})")
 
 
-def cached_check(root, env):
+def cached_check(root, env, common):
     check_environment(root, env)
-    common = Path(os.fsdecode(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").rstrip(b"\n")))
+    env = capacity_environment(common, env)
     commit = revision(root, common)
     state = common / "orchestrate"
     cache = state / "merge-cargo"
@@ -432,15 +432,21 @@ def cached_check(root, env):
         return status
 
 
+def capacity_environment(common, env):
+    return env | {"THRUM_MERGE_CAPACITY_DIR": str(common / "orchestrate" / "merge-test-capacity")}
+
+
 def check():
     root = Path.cwd()
     env = dict(os.environ)
     env.pop("THRUM_MERGE_VERIFY", None)
+    common = Path(os.fsdecode(git(root, "rev-parse", "--path-format=absolute",
+                                 "--git-common-dir").rstrip(b"\n"))).resolve()
     try:
-        return cached_check(root, env)
+        return cached_check(root, env, common)
     except (Unavailable, OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
         say(f"ordinary check in {root} ({error})")
-    os.execve(COMMAND[0], COMMAND, verification_environment(root, env))
+    os.execve(COMMAND[0], COMMAND, verification_environment(root, capacity_environment(common, env)))
 
 
 def main(command=None):

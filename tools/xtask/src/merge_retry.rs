@@ -238,6 +238,7 @@ fn other_worker(snapshot: &str, gate: u32) -> Option<(u32, u32)> {
             let (program, case) = args.split_once(" --exact ")?;
             if state.starts_with(['T', 'Z'])
                 || program.contains(" __merge-retry ")
+                || program.contains(" __merge-first ")
                 || !case.split_whitespace().any(|arg| arg == "--nocapture")
             {
                 return None;

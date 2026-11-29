@@ -167,6 +167,14 @@ joins a test group in `.config/nextest.toml`, and one that starts a thread pool 
 there, in the landing that adds it. A failed test is never run again, so a test that fails one time in ten
 fails the check.
 
+**Overlapping Mac merge checks share 14 slots during their first test passes.** The configured
+merge command uses the same admission on the shared-cache and caller-local routes, for package,
+whole-workspace and draw-probe tests. Nextest keeps its groups and local thread count. Each test
+waits for its configured weight before it starts, and a wait for a heavier case may leave slots
+idle until enough are free. Admission counts toward the command's wall time. The ten-second
+limit starts at launch. Serial retries, standalone checks and scheduled main-branch checks use
+their usual scheduling.
+
 **A test takes about ten seconds or less, or is a long test.** Ten seconds is measured with the test run alone,
 in the build the check uses. The check stops a test still running at ten seconds, runs each stopped test once
 more alone after the others, and requires a pass within ten seconds. On the Mac, observing another run
