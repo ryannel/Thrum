@@ -357,7 +357,7 @@
     {
       "id": "WP3",
       "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
       "items": [
         {
@@ -395,7 +395,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.2.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
@@ -412,8 +412,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
@@ -433,7 +433,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP3/review-fix/WP3.4.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
@@ -516,27 +516,13 @@
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Ground height selects a box outside its footprint",
+          "name": "Ground height misses the closed edge of a tilted flat cuboid",
           "item": "WP3.3",
-          "repeat": false
-        },
-        {
-          "name": "Ground height understates the top of a steep box face",
-          "item": "WP3.3",
-          "repeat": false
-        },
-        {
-          "name": "Mesh placement admits a corner beyond the domain face",
-          "item": "WP3.2",
-          "repeat": false
-        },
-        {
-          "name": "Heightfield decoding admits a grid extending beyond the domain face",
-          "item": "WP3.4",
+          "different": "The ray misses a point on the closed edge of a zero-thickness cuboid because its computed plane no longer contains that edge. Both prior positive-thickness cases now pass.",
           "repeat": false
         }
       ]

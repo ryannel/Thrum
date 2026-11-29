@@ -661,7 +661,7 @@
         {
           "verdict": "fail",
           "commit": "b2a5e4f09a4342702c7c386ab07a55a7b7f88e27",
-          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review-1.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "fail",
@@ -711,6 +711,46 @@
             "turns": 1
           },
           "at": "2026-11-29T05:43:22Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "670e151b626d1d3ec74000caf1b8f1b278c31b01",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Ground height misses the closed edge of a tilted flat cuboid",
+              "item": "WP3.3",
+              "different": "The ray misses a point on the closed edge of a zero-thickness cuboid because its computed plane no longer contains that edge. Both prior positive-thickness cases now pass.",
+              "repeat": false
+            }
+          ],
+          "summary": "Seven of eight items pass. WP3.3 fails because a downward ray misses the closed edge of a tilted flat cuboid and returns terrain 12 units below it. All four findings from the previous review are fixed on their original inputs.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 107264,
+            "cached": 2169088,
+            "output": 7043,
+            "turns": 1
+          },
+          "at": "2026-11-29T07:29:05Z"
         }
       ],
       "authorised": {
