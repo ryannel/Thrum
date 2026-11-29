@@ -614,13 +614,13 @@
     },
     {
       "id": "WP6",
-      "name": "A waterfall pours over its lip in a smooth tongue, breaks into white strands as it gathers speed and plunges into its pool, which boils, foams and sends out rings",
+      "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
       "status": "ready_for_review",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
       "depends_on": [],
-      "quality_bar": "A waterfall as in Horizon Forbidden West, without its mist: falling water that speeds up and stretches as it drops, glassy at the lip and white below, a trickle as a few strands and a middling flow as a fuller fall of them, and a pool that answers it with foam, pale water and rings. The lip is glassy at every gauge. Below the lip, the heavy fall at the highest gauge is WP11's.",
+      "quality_bar": "Horizon Forbidden West\u2019s falls seen from the bank, at the scale of the island stream. Follow the whole waterfall in motion from crest to pool on Metal and hardware Chrome. DESIGN.md\u2019s Waterfall inspection sets the views, gauges and visual bar for both hosts.",
       "items": [
         {
           "id": "WP6.1",
@@ -659,8 +659,8 @@
         },
         {
           "id": "WP6.4",
-          "statement": "At its lowest and middle gauges the fall reads as falling water. At the lip it is a smooth tongue that shows the rock behind it, at the lowest, the middle and the highest gauge; it whitens down its length and breaks into strands that stretch as they gather speed, with gaps where it is thin; at the lowest gauge it is a few strands and at the middle gauge a fuller fall of them. No pattern slides at one speed, nothing tiles or repeats, and it does not read as a card. Below the lip at the highest gauge the fall draws, and its look there is WP11's and decides nothing here.",
-          "inspect": "`realtime` sequences of the fall from 2 m and 5 m in front, from beside it, from behind it and from 60 m and 200 m off, at the gauge's lowest and middle, at noon, with stills cropped at native size of the lip, the middle and the foot; and one `realtime` sequence from 2 m in front at the gauge's highest, at noon, with a still of the lip cropped at native size. 1. At the lip the water is a smooth tongue and the rock behind shows through it, at the lowest, the middle and the highest gauge. 2. Down its length the fall whitens and breaks into strands, with gaps where it is thin. 3. Followed through a sequence, a streak stretches and moves faster near the foot than near the lip, and no pattern slides at one speed. 4. At the lowest gauge the fall is a few strands; at the middle gauge it is fuller, and still strands with gaps. 5. Nothing tiles or repeats across the fall, and from no view does it read as a card. Points 2 to 5 are judged at the lowest and middle gauges. At the highest gauge only the lip is judged, by point 1: a curtain below it, or strands that end hard, is WP11's cue.",
+          "statement": "On the Mac the middle-gauge waterfall reads as a shipped high-end game's fall in motion. The wet crest turns visibly at all three gauges. The trickle separates into irregular streams and the middle flow has an opaque, clumped body whose shape and acceleration read from the front and side in daylight and low sun.",
+          "inspect": "Use the Mac realtime takes in DESIGN.md \u00a7 Waterfall inspection. 1. Answer the whole-fall question in point 1 before judging components. 2. Judge the crest, falling body and light in points 2\u20134 at their named gauges, views and distances. Record the yes or no and a visible reason for each. A failed whole-fall reading fails this item.",
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-crest/fall-inspection.md",
@@ -669,8 +669,8 @@
         },
         {
           "id": "WP6.5",
-          "statement": "The pool answers the fall: a white boil at the foot, pale water spreading from it, foam drawn off downstream in streaks, and rings that cross the pool and die at its banks. The fall on screen shows in the pool's calmer water. The pool lies against the rock at the foot of the cliff, behind the falling water and to each side of it, with a waterline like any bank's, whether the fall runs or the lip is dry. At the middle gauge there is no hard line where the sheet meets the pool. How the falling water ends at the pool at the highest gauge is WP11's and decides nothing here.",
-          "inspect": "`realtime` sequences of the plunge pool from its bank at 2 m, looking along the foot of the cliff, and from 15 m above, with the interaction windows on the pool, at the gauge's middle and highest; one as the gauge falls to a dry lip and the pool calms. 1. A white boil stands at the foot of the fall and pale water spreads from it. 2. Foam is drawn off downstream in streaks. 3. Rings leave the foot, cross the pool and die at its banks. 4. The fall on screen shows in the pool's calmer water. 5. The pool lies against the rock at the foot of the cliff, behind the falling water and to each side of it, with a waterline like any bank's. 6. As the gauge falls to a dry lip the pool calms and keeps that waterline. 7. At the middle gauge no hard line shows where the sheet meets the pool. At the highest gauge judge points 1 to 5 only: the ends of the falling water there, and any line they draw above or through the boil, are WP11.3's cue and do not decide this item.",
+          "statement": "On the Mac the middle flow lands in spray with visible depth. At middle and high flow the boil grades into pale water, broken foam trails and calmer reflective water. Rings travel to the banks. When the lip closes the pool calms against the rock.",
+          "inspect": "Use the same whole-fall verdict and the Mac realtime bank and overhead takes in DESIGN.md \u00a7 Waterfall inspection. 1. Judge the airborne contact at the middle gauge by point 5. 2. Follow foam through the pool, the rings and reflection, and the waterline through closure by point 6. Name the moment and view for a failed cue.",
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP6/clear-crest/pool-inspection.md",
@@ -690,8 +690,9 @@
         },
         {
           "id": "WP6.7",
-          "statement": "In Chrome the fall draws from lip to pool, its streaks move faster at the foot than at the lip, and the pool below it foams.",
+          "statement": "In hardware Chrome the low and middle falls, all three crests, and the middle and high receiving pools meet the same waterfall inspection as on the Mac. Guard: the fall case reads submitted WebGPU motion and pool foam.",
           "check": "node scripts/check_water_browser.mjs --case fall",
+          "inspect": "On hardware Chrome WebGPU use the browser's own T2 realtime takes for DESIGN.md \u00a7 Waterfall inspection. 1. Give the whole-fall verdict in point 1 at normal playback speed. 2. Answer points 2\u20136 on the same views and gauges as Metal, including the low-sun side and the drying pool. Cite the browser sequence and time for any failure.",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
@@ -701,7 +702,7 @@
         },
         {
           "id": "WP6.8",
-          "statement": "With the fall filling a third of the view the paired cost record is taken again at 2560\u00d71440, beside WP5's. Each tripwire it trips has its investigation beside it. No figure in the record decides this item.",
+          "statement": "The waterfall cost record retains the 2560\u00d71440 comparison with WP5 and the capture-off previous/revised wet-scene pairs on Metal and Chrome at the 67% workload. It shows each host's frame times and incremental drawing cost against the 120 Hz frame, repeat spread where needed and the disposition of each tripwire. Record: the fall case checks the matched conditions, measurements and investigations in DESIGN.md \u00a7 Cost account.",
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",

@@ -618,3 +618,9 @@
   The two released five-second carriage tests passed on Metal. The paired cost records a large
   wet-frame gap and overlapping late timestamps.
   [Target evidence](../../../.orchestrate/evidence/RIVERS/WP6/README.md)
+
+- 2026-11-29 WP6 design revision after the owner's 28 November rejection of the [review takes](../../../.orchestrate/evidence/RIVERS/WP6-review/ef466e/mid-track/motion.mp4).
+  - Glass wall and bead curtain. WP6.4 now judges an opaque, foam-lit body and moving, unequal clumps with real openings. The crest takes its thickness and turn from the approach and tapers against the banks.
+  - Empty foot and stamped pool foam. WP6.5 now judges spray lifting and returning around separate contacts, a patchy boil, and foam thinning continuously downstream through the join. The plunge line and existing stocks still own the sources.
+  - Whole look. The [waterfall inspection](DESIGN.md#waterfall-inspection) opens with a binding bank-to-side judgement in motion on each target. WP6.7 applies it in Chrome alongside the WebGPU guard. WP11 keeps the flood body and its ends.
+  - Frame cost. WP6.8 adds matched capture-off 67% pairs on both targets, with the 120 Hz whole-frame interval, overlap and geometry costs visible. Preparation, current carriage and the fall-free inventory keep their existing proofs.

@@ -10,21 +10,21 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target.
 - Assumption: from the bank, the depth a river writes may stand 4 pixels of a 2560×1440 frame from the surface a float rides (about 2 cm at 6 to 7 m); [the design](DESIGN.md#proof-and-builder-handoff) gives the reasoning. From above the bound stays 1 cm.
-- Assumption: a waterfall has no mist: nothing drifts off it or hangs in the air. It is the weather's (`CLOUDS`). A heavy fall does have spray at its foot, falling back within half the fall's height, which the fall draws itself.
+- Assumption: local spray rising and returning to the plunge pool supplies the mist-like volume at impact. Suspended or drifting mist stays with the weather under [owner decision 24](../ARCHITECTURE.md#owner-decisions).
 - Assumption: "built cohesively" reaches a river's link to its lake, so raising a lake swells its outlet river and its falls, by the outlet's own sill. The whole river answers at once: no rise travels downstream, and nothing floods or bursts.
 - Assumption: a river's flow is still worked out ahead and stored, once for each of a few source levels, never while the game runs. A page in Chrome loads stored rivers and never solves one.
 - Assumption: rivers are not fed by rain. Their sources are springs and lakes the game declares, and a spring's flow is a control.
 - Assumption: rapids have no spray and no standing waves that overturn, and nothing in a river surges by itself: the flow is steady, and what moves is its ripples, its foam and what it carries.
 - Assumption: a fall is one shape, a sheet that follows the water's free path or the rock's face, from 0.75 m to 12 m high, with layers about it where the fall is heavy. A lower drop is a chute in the stream. Only the island's fall, about 4 m, is judged by eye.
 - Assumption: the water a fall lands in stands right up to the rock under it, as a plunge pool does, and its waves wash that rock as they wash a bank. A fall whose foot the water could cover to the lip at any level in its range is refused, whether by its own rise or by a lake backing up the reach below, since a drowned fall is not built.
-- Assumption: until WP11 is Done the island's fall at the stream's highest gauge reads as a curtain, and WP6 closes with it so. In Chrome the heavy fall is judged by eye on the curtain and the strand ends alone.
+- Assumption: keep the [existing flood handoff to WP11](DESIGN.md#waterfall-inspection). WP6 owns the complete middle-gauge look on both hosts.
 - Assumption: use the [selected heavy fall technique](DESIGN.md#research-and-selection) at Horizon Forbidden West’s visual bar. Allow one build and two tuning rounds per cue. If either cue still fails, keep WP6’s fall on main and ask the owner whether to park the look.
 - Assumption: how soon a fall turns white is set by eye for each game's water, and not by the laboratory figure for when a falling sheet breaks up, which draws the island's flood clearer than its middling flow.
 - Assumption: the island shows the solved rivers and the waterfall only when a selection is turned on, until `WATERS` closes, so that `WATERS`' own reviews see the island they were written for.
 - Assumption: this module builds inside `WATERS`' crates under seven rulings, and three of them replace what `WATERS`' design expected: a stream's ripples are made by its flow and not by the wind, a reach follows its source's level, and rings are carried at each water's own current where a pool meets a riffle.
 - Assumption: the module closes without waiting for the governor and MetalFX, which `WATERS`' last work package waits for; its two quality controls are declared for the governor to use.
 - Assumption: a float does not ground on the bed, and running water makes no sound, because the engine has no physics or audio owner.
-- Assumption: cost is recorded on the Mac only, at 2560×1440, and no timing figure decides an item (brief decision 3).
+- Assumption: use the established Mac cost series for the river. WP6 also measures the revised fall at the [67% workload](DESIGN.md#cost-account) on Metal and Chrome.
 - Assumption: use the same quality bar as `WATERS`: what a game reads stays tested (the river in the map and the query, with the flow bands in its answers), and the look of the sheet, the flow bands and the river's caustics is judged by eye.
 
 ## WP1 On the CPU alone, a spring's water runs down a valley, fills a pool to its sill, quickens through a narrows and reaches a lake, and the solved flow is a chart the water map takes
@@ -59,13 +59,15 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/RIVERS/WP5-review.md)
 
-## WP6 A waterfall pours over its lip in a smooth tongue, breaks into white strands as it gathers speed and plunges into its pool, which boils, foams and sends out rings
+## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
 For WP6.1, compare each map and profile against its [fall-free baseline](DESIGN.md#capabilities-recipes-limits-and-knobs). Use the 0 and 0.65 m/s charts, WP6.10’s pool and riffle, and WP6.12’s one-cell cliff with a receiving reach (`receiver_bank(1, false)`). On the cliff, leave interaction off and reuse WP6.12’s Metal map readings at both receiving stages. Compare prepared shader text, pass lists and allocation sizes on all four maps, including changes inside existing passes and allocations.
 
 For WP6.10, keep falls off and name the body the interaction windows follow. Attach the Metal run showing both five-second tests executed. To run them directly, use `THRUM_REQUIRE_GPU=1 cargo test --release --locked --offline -p water-scene --test current_ladder_gpu -- --ignored --nocapture --test-threads=1`.
 
-Use the [review’s moving-foot reproduction](../../../.orchestrate/evidence/RIVERS/WP6-review.md) and a twin whose receiving water stays below the lip throughout the gauge interval. Inspect the low crest at 5 m and from the side, the middle strands from the side, and the high-gauge pool foam from above and from the bank. WP6 owns the high lip and pool cues. WP11 owns the heavy sheet below the lip and its ends.
+Use the [review’s moving-foot reproduction](../../../.orchestrate/evidence/RIVERS/WP6-review.md) and a twin whose receiving water stays below the lip throughout the gauge interval.
+
+For the look, use the [waterfall inspection](DESIGN.md#waterfall-inspection) on both hosts and the [WP6 cost comparison](DESIGN.md#cost-account) on the same revision. Use the 28 November takes to reproduce the defects.
 
 ## WP11 With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today
 

@@ -38,13 +38,10 @@ example's island behind a selection. One part of R5 has a mechanism of its own, 
 
 **Not built**, with the reason:
 
-- **Mist at a fall, and spray from rapids.** Water that drifts off as drops and hangs in the air is a medium,
-  and the engine's one owner of that is the weather (`CLOUDS`) through `ATMOSPHERE`'s view volume, which
-  comes late in the build order. A fall record publishes its power so a mist can be added without a change here.
-  It is the largest thing a shipped waterfall has that this plan does not ([plan](PLAN.md#open-for-the-human)).
-  What a heavy fall does have is spray at its foot: white water thrown up where it lands, which falls back
-  within a set reach of the plunge line. The fall draws it as part of itself, as it draws its sheet, and it is
-  no medium ([the heavy fall](#the-heavy-fall-at-the-highest-gauge)).
+- **Drifting mist at a fall, and spray from rapids.** Decision 24 assigns suspended mist to the weather
+  through the atmosphere's view volume. The fall itself draws short-lived spray where it strikes water.
+  A fall record publishes the power a later weather effect could read. [Owner decision 24](../ARCHITECTURE.md#owner-decisions)
+
 - **Bulk water that moves while the game runs:** a flood wave, a dam break, a rise that travels downstream. A
   river answers its source at once along its whole length ([below](#a-river-answers-its-source)).
 - **Rain as a source, and runoff.** Sources are declared springs and bodies.
@@ -68,7 +65,7 @@ words, at the display's full refresh.
 | **R2** It reads as running: the surface is rough and glittering where it runs fast and shallow, glassy where it is slow and deep, and its detail travels at the water's own speed | Currents of 0.05 to 4 m/s; a dead calm to a gale; from the bank at 2 m, along and across, and from 40 m up; noon and low Sun | Ripples that need wind, or one texture sliding at one speed. Rejected by a calm, where a riffle must still be rough and a pool still, and by tracked detail against the current at two speeds |
 | **R3** It carries what floats: a float goes down with the current, slows in the pool, quickens in the narrows and turns in the shear | A float from the spring to the sea across every join; rest to 4 m/s | A float moved along a path. Rejected by the query's own current at the float, and by a float released off the centre line |
 | **R4** Foam where the flow breaks: white below a ledge, behind a rock and down a steep chute, trailing downstream in streaks that thin and vanish; none on a glide or a pool but what drifts in | Head lost from none to a metre in a step; the same water type as the lake; calm to gale | Foam painted where the artist saw rapids, or foam from the surface's present shape. Rejected by a trail that outlives a source turned off, and by a rock moved in the ground, whose foam must move with it |
-| **R5** A waterfall: a smooth tongue at the lip, a sheet that thins and breaks into white strands as it gathers speed, and a plunge that boils, foams and sends rings across the pool | Falls of 0.75 m to 12 m; 0.005 to 1 m² of water a second for each metre of lip; the pool's level moved through its range; from 2 m to 200 m, in front, beside and behind | A scrolling texture on a card. Rejected by strands that must stretch as they fall, by a trickle that must be strands where a flood is a sheet, and by rings and foam that must stop when the fall is dry |
+| **R5** Water gathers and turns over the rock, tears into accelerating masses of white water and throws spray above a churning pool. The [waterfall inspection](#waterfall-inspection) sets the island's look. | Falls of 0.75 m to 12 m, 0.005 to 1 m²/s per metre of lip, through the receiving level's range. Island views from 2 m to 200 m. | A transparent wall carrying evenly spaced bright lines, or a flat stripe where it hits the pool. Both were visible in the 28 November review. |
 | **R6** A river answers its source: raise the lake and its outlet runs deeper, wider and faster, the fall thickens and the foam grows; lower it and the river thins | The source's level through its declared range; a spring's flow through the range the game declares | One prepared flow with the level added. Rejected by discharge at two lake levels against the outlet's own sill, and by a waterline that must move up the bank |
 | **R7** One water: the river has the lake's light, foam, query, mirror and view from beneath, and no seam where it leaves the lake, lands below a fall or meets the sea | The joins of [WP6](../WATERS/DESIGN.md#cues), with a solved chart; a swell at the mouth; dawn to night; a gorge in shadow | A river drawn by its own shader. Rejected by the surface either side of each join, and by a fall in a gorge's shadow, which the Sun must not light |
 | **R8** Rings on running water: a stone dropped in a pool sends rings that stay with the pool's water, beside a riffle that runs | A pool at 0.2 m/s beside a riffle at 1.5 m/s in one window, with rings on both at once | Rings carried at one speed for the whole window. Rejected by the centre of each set of rings after five seconds |
@@ -122,13 +119,13 @@ What each source was read for, and how far.
 
 **For the heavy fall**, read on 27 November 2026 after three attempts at it failed
 ([record](../../../.orchestrate/evidence/RIVERS/WP11/research.md), which sets apart for each source what it
-identifies and what is inferred). No footage was studied. Each source is an account or a frame study, read as a
+identifies and what is inferred). That study did not examine footage. Each source is an account or a frame study, read as a
 fetched summary unless it says otherwise.
 
 - **Horizon Forbidden West** (Malan's notes again, extracted in full and searched for every mention of a fall,
-  mist, spray and particles). Page 1 says the talk does not cover "the spectacular waterfalls". Slides 31 to 33
+  mist, spray and particles). PDF page 2 says the talk does not cover "the spectacular waterfalls". Slides 31 to 33
   say a library of baked local water effects "provide all the waterfall impacts". How its falling water and its
-  mist are drawn is not published. It sets the bar and gives no technique.
+  mist are drawn is outside Malan's account.
 - **Season: A Letter to the Future**, 2023 ([its VFX artist's account](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420)).
   A fall is several meshes: a water body, a foam layer over it with displaced vertices, "to hide edges", and a
   highlight layer, all masked and none blended. Its foot is many overlapping masked particles and splashes that
@@ -145,9 +142,27 @@ fetched summary unless it says otherwise.
   Frontiers of Pandora or Tears of the Kingdom, and any shipped game that hides a fall's foot with a marched
   volume.
 
-What the identified accounts share: the falling water is more than one surface; white water is textured and
-lit flat, never glossy; something is always drawn in front of the foot, so no account shows where the falling
-water ends; and speed is shown by stretching the pattern down the fall.
+**WP6 reference study, 29 November 2026.** The middle-gauge recording at `ef466e` has bright threads
+travelling over an almost continuous image of the bank. In the low-sun side views on Metal and Chrome,
+the yellow cliff is the largest shape *inside* the fall. Changing thread speed cannot fix that ordering of
+shapes. [Middle track](../../../.orchestrate/evidence/RIVERS/WP6-review/ef466e/mid-track/motion.mp4) ·
+[Metal side](../../../.orchestrate/evidence/RIVERS/WP6-review/ef466e/gale-low-sun/view-1.png) ·
+[Chrome side](../../../.orchestrate/evidence/RIVERS/WP6-review/ef466e/chrome/view-2.png)
+
+- Guerrilla's **Horizon Forbidden West** shows broad light and shaded bodies of falling water against
+  the dark rock (PDF p. 2, lower left). At a smaller impact (p. 38), white surface patches break up over
+  a much wider patch of pale water, with clear water between the patches at its perimeter. Use those
+  relationships at the island's scale. Malan describes a local surface deformation for the impact.
+  The slides do not identify a shader for the falling water. [Guerrilla's water presentation](https://advances.realtimerendering.com/s2022/SIGGRAPH2022-Advances-Water-Malan.pdf#page=38)
+- The **Season** artist separates a coarse displaced foam silhouette from the finer markings travelling
+  inside it, varies instances and reduces displacement with mesh detail at distance. That separation lets
+  the side silhouette and front motion survive independently. Thrum gets their speed from the prepared
+  path. [Season production breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420)
+- The **Snoqualmie Falls** real-time study (2026) shows why a smooth column still gives itself away from
+  the side. Overlapping, displaced water breaks up its outline. The artist builds the crest into the
+  approach and shapes the outflow around the impact, limiting overlapping particles there. Thrum can
+  use a changing cross-section and the receiver's own foam stocks for these jobs. This is a technique
+  study. Horizon supplies the shipped visual bar. [Artist's breakdown](https://realtimevfx.com/t/realistic-waterfall-based-on-snoqualmie-falls/31632)
 
 ### Judged from first principles
 
@@ -175,7 +190,7 @@ water ends; and speed is shown by stretching the pattern down the fall.
 | R2 | **Relief the solve resolves, and two flow bands carried by the current at a gain from the bed's friction** | **Selected** |
 | R5 | A card with a scrolling texture | Fails: one speed from lip to foot |
 | R5 | Particles | The engine has no particle owner; a sheet of a thousand strands is a surface |
-| R5 | **A sheet along the water's own path, patterned by the time each part of it left the lip** | **Selected** |
+| R5 | **Shape the crest and clumps along the recorded paths, advect their pattern by departure time, and throw spray from the plunge line** | **Selected**. The [sheet](#the-falls-sheet) supplies the moving mass and [the plunge](#the-plunge) connects it to the pool. |
 | R5, a heavy fall | A fourth tuning of the one sheet | Fails: three passes left the curtain and the hard ends ([the heavy fall](#the-heavy-fall-at-the-highest-gauge)) |
 | R5, a heavy fall | A simulated particle system for the falling water (Jedi's small streams) | Needs state stepped each frame and an owner the engine does not have, and a pause and a capture's time would need rules of their own. Not selected |
 | R5, a heavy fall | A baked simulation played back (Horizon's impacts) | Needs a fluid pipeline and an asset for each fall and each discharge, and does not answer the gauge. Not selected |
@@ -509,8 +524,12 @@ standing in the current foams by [`WATERS`' contact births](../WATERS/DESIGN.md#
 
 ### The fall's sheet
 
-**Geometry.** A sheet is a strip along the fall's lip, drawn down the record's paths to the level of the body
-below, where it is cut. Its points are the record's, mixed by the gauge.
+**The crest.** Start with the last wet cross-section of the upper reach. Its depth, width and outgoing
+velocity give the tongue a full shoulder where water gathers against the brink. Carry that cross-section
+forward along the recorded launch tangent, then turn its surface normal and taper its thickness along the
+first descending path samples. Join the upstream surface continuously. Across the lip, the recorded wet
+width and discharge taper the shoulder to the rock on each flank. Let thin parts transmit the rock and catch
+a moving glint. A round cap of constant radius across the whole bank would recreate the weir in the review.
 
 **What the water does on the way down**, at a point the water reaches after time `τ` and a drop `z`:
 
@@ -533,21 +552,68 @@ below. So `k`, `m` and `δ_tear` are values of the game's profile. The island's 
 and recorded with the reason, as `c` and the wave share are. The first profile keeps Horeni's, which WP2.4's
 closed forms were tested with, and the closed forms hold for any values.
 
-**Pattern.** Each part of the sheet left the lip at a known time, `a = t − τ`, at a known place along it. The
-sheet reads `WATERS`' foam pattern at (the place along the lip, `a` times the launch speed), on the cascades'
-loop. So every streak falls with the water that carries it, at the water's speed, and stretches as that speed
-grows, with no cross-fade and no state. The white share and the presence threshold the pattern, as cover
-thresholds it on a surface: where the sheet is whole and clear it is a slab of the water type that shows the
-rock behind it; where it is white it is foam; where presence fails there are gaps.
+**Falling water.** Use distance along the wet lip and departure time `a = t − τ` as continuous pattern
+coordinates across segment joins. A coarse band of the leased foam pattern gathers neighbouring flow into
+broad packets. Its moving ridges thicken and bow the cross-section, its troughs taper it and tear openings
+at thin edges. Let adjacent ridges converge and separate as their widths vary along the lip and through successive departures. Finer bands
+stretch inside each packet as the recorded speed grows. On the trickle, exposed rock separates a few
+unequal streams. On the middle flow, the packets overlap in the view and form a substantial body with
+occasional openings. From the flank, the bulging faces pass behind each other. Both faces follow the
+recorded path down to the receiver. Tune pattern scales in world space so joining two lip cells makes no
+joint, and filter the fine band as it falls below a pixel.
 
-**Light and the frame.** The sheet is lit by the water's own functions: the environment's reflection, the true
-Sun through the air, the cloud factor once and the scene's Sun visibility
-([ruling 7](../ARCHITECTURE.md#seam-rulings-for-rivers)), and foam's diffuse light. It is drawn from both sides,
-in a pass of the water's contribution that runs before the water's gather. So the pool mirrors a fall that is on
-screen and shows it through its surface, as it does the land, and the sheet needs no copy of the scene: what
-lies behind a clear sheet shows by blending. It writes scene depth where presence passes one half, motion from
-where each part of the pattern was at the last presentation, and reactive coverage where it is white. A fall is
-a function of time, so a pause holds it and a capture shows it at the capture's time.
+**Light and coverage.** A gap exposes rock at its own depth. In covered water the white share sets the
+balance between the water type's transmitting, reflective film and diffusely lit aerated water. After the
+short clear turn, the dense core reaches opaque coverage. The Sun and sky then light the water itself,
+with soft darker recesses between the clumps. The bank's colour cannot shine through its white core.
+Keep a wet glint and limited transmission on the thin edges. Light both faces using the shared water
+lighting, including its cloud factor. WP7 owns the lent terrain shadow under ruling 7.
+
+Draw the solid body first in the water contribution before the gather. Limit blending to the thin wet
+film and feathered edges. Their colour also reaches the gather so the calmer pool can reflect the fall.
+WP6.1 and WP6.2 hold the depth, unjittered motion, reactive coverage and pause/capture contracts. The
+material reads the appearance at the displayed time and the same parcel at the previous presentation
+for motion. Nothing in the drawing writes the river map or changes the discharge.
+
+#### Waterfall inspection
+
+The reviewer makes fresh T2 `realtime` takes of the running island on **both M3 Max Metal and hardware
+Chrome WebGPU**, with the interaction windows on the pool. Use the normal player framing and playback speed.
+Retain the submitted sequence and elapsed times. Still crops locate defects. Give the first answer before
+examining crops or item results, and give it again after a fix. Use the same list on both targets.
+
+1. **Whole fall.** At the middle gauge (0.5), approach from the bank at noon and track to the side with
+   the crest, descent and pool visible together. Would this pass as a waterfall in *Horizon Forbidden
+   West*, seen at this scale? Give a yes or no in a sentence for each target. Name the view and moment
+   that gives it away on a no. A no in any review round is a Must Fix even when the other answers are yes.
+2. **Turn at the brink.** At 2 m and 5 m in front and from beside, follow the approach over the lip at
+   the low (0.25) and middle gauges. Check the high (1) lip as well. Can you see water gather, roll
+   out and narrow into the drop, with glimpses of rock through the thin tongue and an irregular wet edge
+   against each bank? A flat strip or glass tube capped at the bank fails.
+3. **Body and motion.** Hold the middle front view, then move beside and behind it. Can you follow
+   unequal thick clumps as they descend, stretch, split and expose moving gaps, with nearer water
+   obscuring farther water? Past the crest, the lower body hides the cliff. A full-width tinted image
+   of the grass, a comb of parallel threads, stationary scallops or uniformly sliding streaks fail.
+   At low flow a few separate streams carry the same sense of weight. At 60 m and 200 m the core and
+   broken outline read together without crawling pinstripes.
+4. **Light.** Repeat the middle side track with a low Sun in a gale. Does the crest pick up the sky
+   and the sunward spray catch light while shaded folds keep their shape? Whitewater can warm with the
+   light. A yellow image of the bank inside it, broad plastic gloss or a featureless glowing white
+   silhouette fails.
+5. **Impact.** At the middle gauge, look along the cliff from the 2 m bank, then from 15 m above.
+   Does the water disappear into a moving boil, with spray rising in front of and behind the contact
+   and falling back? Can you see air between outer droplets and the pool and a soft, shifting depth to
+   the dense spray when the camera moves? A row of identical puffs, a flat band or exposed ribbon ends fail.
+6. **Receiving pool.** From those bank and overhead views at middle and high flow, can you follow
+   pale submerged air into darker water and torn patches of foam into thinning downstream streaks,
+   with rings crossing the pool and weakening at the banks? The calmer patches reflect the fall. A
+   stamped white blob pattern, a shared straight edge or a sudden change of foam scale across open water
+   fails. Close the lip. The airborne spray ceases, old foam moves on, the rings subside and the
+   waterline stays against the cliff and both flanks.
+
+WP6 judges the whole middle fall on each host, the low fall, and the high lip and receiving pool as
+specified above. WP11 judges the flood body below the high lip and its airborne contact at that gauge.
+The high-gauge pool in point 6 remains WP6's.
 
 ### The plunge
 
@@ -571,6 +637,22 @@ has at that committed tick:
 
 Rings exist where the interaction windows are, which is round the body the game names
 ([`WATERS`' reach](../WATERS/DESIGN.md#interaction-waves)). A path that lands on bare ground gives neither.
+
+**What the impact looks like.** The displayed plunge line locates the splash. Use the power along it
+to vary the width, loft and density of short-lived spray around individual contacts. Place clumps at
+different depths on both sides, with a dense, churning centre and finer droplets at the perimeter.
+Launch them out and up, then let gravity return them within half the fall's height. Stagger births by
+segment and departure phase. Evaluate current and previous positions from their ages and the line at
+each presentation. A sparse, softly eroded edge over an opaque, foam-lit centre gives a mist-like
+softness in motion. Daylight and sky colour come from the water's light. A dry lip emits nothing.
+This is local impact spray under decision 24.
+
+On the receiver, submerged air supplies the broad pale colour under the boil. Surface foam cover comes
+from the existing stock. Break its boundary up with the flow-carried pattern at two scales, preserving
+dark water between thinning streaks. Evaluate it continuously through the receiving reach's join and
+blend sampling footprints as detail recedes. A mask ending at a row of cells or a camera window produces
+the straight cut seen from above. The existing stock transport carries foam away from the source and
+decays it. Reflection and rings can then show through the calmer water. Spray adds no births or impulses.
 
 **One calculation, made at each reader's time.** Where a segment's path meets the receiving water is one
 calculation: the fall record mixed at a gauge, and the level the water map has under the path (WP6 built it in
@@ -603,9 +685,7 @@ single surface along the water's path with a pattern thresholded on it and a cut
 fourth pass of that kind is not the remedy. The lead parked the look on 27 November 2026. The owner, asked
 whether to leave it parked, said: "keep trying, pass it to a planner and see if they can help." So the research
 and the selection are made here ([research and selection](#research-and-selection)), and WP11 builds what is
-selected, straight after WP6. WP6 closes on the lowest and middle gauges, where the sheet passes. Until WP11 is
-Done the sheet draws the highest gauge as it does: its lip is judged there as at every gauge, a smooth tongue
-that shows the rock behind it (WP6.4), and no item judges its look below the lip.
+selected, straight after WP6. The [waterfall inspection](#waterfall-inspection) assigns the gauges and views.
 
 **What makes the curtain.** Three things, read from the builder's captures
 ([record](../../../.orchestrate/evidence/RIVERS/WP11/research.md)). No attempt changed any of them.
@@ -617,7 +697,7 @@ that shows the rock behind it (WP6.4), and no item judges its look below the lip
 3. *A hem.* The strands end in rounded or pointed tips above the pool, or are cut at its level, with clear air
    or dark water under them, and nothing stands in front of the ends.
 
-**What draws a heavy fall.** Four changes, each the answer to one of those three, and each a function of
+**What draws a heavy fall.** Four flood refinements, each the answer to one of those three, and each a function of
 three things: [the fall record](#what-a-solve-writes), the display's time and the plunge line. The **plunge
 line** is where the paths of a fall's segments meet the receiving water. [The plunge](#the-plunge)'s
 calculation finds it as the game runs, from the level the water map has there, with the drop to it and the
@@ -636,33 +716,18 @@ display's time, where the pool's surface is drawn. The births and impulses keep 
   white, has more gaps than the core, and is pushed in and out along its normal by the pattern's coarsest
   band. From beside, nearer layers pass over farther ones, the outline is the union of several uneven edges,
   and a gap in one layer has water behind it. That is the depth one surface could not have.
-- **White water's light.** Where the white share is high, on the core and on every outer layer, the water is
-  lit as foam is: diffuse light from the Sun and the sky, with no mirror lobe and no shading from the slope of
-  its own folds. Its detail is the pattern's fine streaks. The slab that mirrors the sky and shows the rock is
-  left where the white share is low, which is the tongue at the lip.
+- **White water's light.** Use [the sheet's lighting](#the-falls-sheet) throughout the dense flood core
+  and its outer foam layers. Fine streaks break up the broad diffuse masses. The thin tongue retains
+  its wet highlights.
 - **No end above the pool.** Neither the core nor an outer layer is cut at the receiving level, and none is
   thinned to tips above it. Each runs on below that level, where the pool's surface covers it, with the cover
   it has just above. Over a short height at the receiving level, no more than the pool's own waves stand
   there, its cover thins into the boil's foam. The two are lit by the same functions, so white meets white
   with no line. The receiving level is the plunge line's at the display's time, the level the frame shows
   the pool at.
-- **Spray at the foot.** Along the plunge line the fall throws up spray: clumps of white water that leave the
-  line upward and outward, rise and fall back, and larger, slower, softer ones that stand over the foot. A
-  clump is a function of its index, the display's time and the plunge line at that time. It is born on
-  the pattern's loop, at the place where its segment's path meets the receiving water and on that water's
-  level, and flies a ballistic arc from there, from a launch its index gives. Nothing is stepped. So when
-  the receiving water rises or falls the spray's foot moves with it, between two ticks as on them, and no
-  clump starts under the pool the frame shows or in the air over it. Their number and their launch speed
-  follow the fall's power for each metre of lip, the `ρ g q z` that drives [the plunge](#the-plunge)'s
-  births, with `z` the drop to the receiving level as that plunge line has it, so a dry lip throws none and
-  the flood the most. Every clump lives and dies within the spray
-  reach of the plunge line, a length the profile gives, on the island no more than half the fall's height.
-  Nothing drifts off or hangs, which would be [mist](#purpose-and-scope). The spray stands on both sides of the
-  layers' feet and higher than the fade at the receiving level, so from the bank, from beside and from above it
-  is in front of where the falling water lands. It has foam's light, and no clump shows as a card or a disc.
-
-  WP6's sheet already throws a few such clumps at each contact, and the third attempt moved them and added
-  none. What changes is their job, from drops at a contact to a mass that covers the foot.
+- **Spray at the foot.** Scale up [the plunge's local spray](#the-plunge) with the flood's power.
+  It reaches above the fade at the receiving level and spans the feet of the added outer layers.
+  From beside, the bank and above, the spray buries the ends even where a gap opens in the core.
 
 **Whose technique it is.** Layers with a displaced outer foam layer that hides the body's edges, and many
 overlapping particles at the foot, are what Season: A Letter to the Future (2023) ships. An opaque body under a
@@ -672,15 +737,11 @@ a simulated particle system, is this design's own step, taken so that a fall sta
 stateless emitters are the nearest shipped tool. Horizon Forbidden West sets the bar and publishes no technique
 for its falls.
 
-**How it grows.** All four changes come in from nothing with the fall's discharge for each metre of lip, from
-a threshold the profile gives: the outer layers' stand-off and cover, foam's light in place of the slab's, the
-run below the receiving level, and the spray's amount. Below the threshold a fall is the sheet alone, drawn as
-WP6 built it. So a fall thickens with no jump as its gauge rises (R6), and a trickle stays a few strands. The
-threshold, the stand-off's growth, the spray reach and the spray's amount for the fall's power are values of
-the game's profile. The island's are set by eye against WP11.2 and WP11.3 and recorded with the reason, as
-[the sheet's lengths](#the-falls-sheet) are. A profile that gives no threshold draws every fall as the sheet
-alone and compiles to the shader text, passes and storage it had before WP11. WP6's tests run on such a
-profile and stay as they are, and it is what main keeps if [WP11 stops](#the-heavy-fall-at-the-highest-gauge).
+**How it grows.** Above the heavy-fall threshold, increase the stand-off and cover of the outer layers,
+their extension below the receiving level, and the amount of impact spray continuously with discharge per
+metre of lip. The change starts at zero on top of WP6's finished sheet and local spray. The threshold,
+stand-off growth, spray reach and amount are profile values set by eye at the island's flood and recorded.
+A profile without the threshold keeps the WP6 draws, shader text and storage. WP6's tests use that profile.
 
 **In the frame.** Every layer and the spray are drawn by the pass that draws the sheet
 ([ruling 7](../ARCHITECTURE.md#seam-rulings-for-rivers)), before the water's gather. White water is masked, as
@@ -854,7 +915,7 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
   | Capability | What it adds | Needs |
   |---|---|---|
   | Flow bands | The two bands and their gains on charts | Waves |
-  | Falls | Sheets, a heavy fall's layers and spray, and plunges where the scene has whitewater or interaction waves | A river with a fall record; a foam pattern |
+  | Falls | Sheets with local impact spray, a heavy fall's outer layers, and plunges where the scene has whitewater or interaction waves | A river with a fall record; a foam pattern |
 
   A solved river needs neither: it is then drawn as `WATERS` WP9 draws a chart.
   With falls omitted, the baseline is the same map and profile before WP6, with two independent changes
@@ -889,8 +950,8 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
   is the first run.
 - **R4.** Parts 2 and 6 put the loss at the ledge, the chute and the rock. How much foam that power makes with
   the shallows' constant is unrun; WP5 records it.
-- **R5.** Part 4 is arithmetic, and a section for the depth at a lip. The sheet's look is unrun; WP6 is the
-  first ([risk 4](#risks)).
+- **R5.** Part 4 is arithmetic, and a section for the depth at a lip. The rejected WP6 takes establish the starting look. The revised drawing still needs the
+  [waterfall inspection](#waterfall-inspection).
 - **R5, the heavy fall.** Arithmetic only. On the island's drop of about 2.5 m the water lands at about 7 m/s.
   Spray launched at a quarter to four tenths of that rises 0.16 m to 0.4 m: above the pool's waves at the
   foot, and well inside a reach of half the fall's height. Outer layers 0.3 m apart at the foot stand 0.06 rad
@@ -927,7 +988,7 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
 `upload` takes the gauges with the page's stages. `simulate`, with the cascades and before the query's
 dispatch: the flow bands at `t`, on a frame the display's cadence or
 [a query's demand](#the-flows-own-waves) asks for them. `simulate`, on a frame that advances the tick: births from loss with the foam's births; the plunges'
-births and impulses; the interaction step with each region's current ladder. `after-opaque`: the sheets, with a heavy fall's layers and spray, then
+births and impulses; the interaction step with each region's current ladder. `after-opaque`: the sheets and local spray, with extra layers on a heavy fall, then
 the water's gather and surface as before.
 
 **Creator journey.** A game declares a river: a rectangle, its sources, the bodies it may reach, Manning's `n`
@@ -958,7 +1019,7 @@ scene with no river and neither capability compiles to the shader text, passes a
 4. Births from a chart's loss and at a plunge (WP5 and WP6), which `WATERS`' design already books.
 5. A current ladder in the interaction step (WP6).
 6. A river selection in `examples/water` (WP4).
-7. The sheet is drawn in the water's contribution before its gather (WP6), a heavy fall's layers and spray
+7. The sheet with its local spray is drawn in the water's contribution before its gather (WP6), a heavy fall's layers and spray
    are drawn by that same pass with the same outputs (WP11), and water's direct Sun takes the lent Sun
    visibility (WP7, after `WATERS:WP16` lends it).
 
@@ -977,7 +1038,7 @@ Estimates, unmeasured.
 | Samples in the map | Every read of a chart with more than one sample | Two layers in place of one, and the wetting gauge | Three reads on river pixels; none elsewhere |
 | Flow bands | Frame, at their cadence while a chart with a flow gain is inside a view's reach; and every frame that answers a query point over such a chart, wherever the camera is | Two transforms of 256² and their mips | About half the cascades' cost again; two more layer reads in the surface where a gain is not zero. With a float on a river the cadence saves only repeat frames, half the frames at a 60 Hz tick and 120 Hz |
 | Births from loss | Tick | One read of the chart's loss in the foam's births | Inside the foam's pass |
-| Sheets | Frame, while a fall is in view | A lip's cells × up to 32 points; the sheet's pixels, blended | Small beside the surface; WP6 records it |
+| Sheet and impact spray | Per visible fall per presentation | Wet lip segments × sampled path points, plus a bounded set of splash instances per active contact. Fragment work follows projected area × overlap. | Reuse the lip topology and pattern lease. Depth-test the dense core first. Sample fine detail only while resolved. See the WP6 cost record below. |
 | A heavy fall's layers and spray | Frame, while a fall above the profile's threshold is in view | The sheet's pixels once more for each outer layer, and the spray's cards along the plunge line, masked and depth-tested | Unmeasured. Several times the sheet's cost on the fall's own pixels and nothing elsewhere; WP11.6 records it |
 | Plunges | Tick | A record and a birth for each segment | Negligible |
 | The current ladder | Tick, for each region whose currents differ | One more transform back for each carriage current beyond the first at each ladder depth, inside the profile's 16 solves a level; choosing the currents is CPU work when regions are labelled | Up to four times a still region's step where a pool and a riffle share a window; nothing on still water or a uniform current. WP6.8 records it |
@@ -985,6 +1046,34 @@ Estimates, unmeasured.
 Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#cost-account): `scripts/water_cost.py`, with scenes this
 module adds, and `scripts/river_cost.py` for the solve. No timing figure decides an item
 ([brief](../VISION.md#goal-and-exit-rule), decision 3).
+
+**WP6 cost record.** The M3 Max interval at 120 Hz is 8.33 ms for the entire frame. The existing
+2560×1440 water-on/off pair includes the whole water system. Its shared-load timings and overlapping
+late pass timestamps leave the waterfall's incremental cost unresolved. Retain that series beside WP5.
+[Prior WP6 record](../../../.orchestrate/evidence/RIVERS/WP6/fall-cost.json)
+
+For the look revision, take a capture-off release pair of the *same wet island* with the previous and
+revised fall. Use the middle gauge, the fall filling a third of the view, matched ticks, camera, light,
+recipe, drawn extent and tier. Use the project's **67% output workload** on the Mac (request 120 Hz)
+and its equivalent hardware Chrome canvas. Record output and actual internal resolution separately.
+For example, at a drawn extent of 1158×749 a third of the view is about 0.29 million pixels
+before overdraw. A full extra translucent layer across the core would shade that area again every frame.
+Keep per-host p50/p95 CPU preparation, GPU span and displayed/submitted intervals as available, with
+missed intervals, host load, and fall draws, vertices, uploads and projected spray overlap. Separate
+tick from intervening frames. On Chrome label callback timing and any unavailable GPU timestamps.
+Repeat a pair if load or timestamp overlap obscures the delta. Compare the whole-frame span with the
+refresh interval and attribute the change to the fall where the paired evidence supports it.
+[Output workload](../V1-FRAME-COST/DESIGN.md#the-comparison)
+
+Bound the working set at preparation. Reuse segment geometry between gauge or receiver changes and
+animate packet detail and spray age on the GPU. Skip drawing outside the view. Draw the opaque body
+once, erode the spray masks, and concentrate fine samples and overlap at visible contacts. At distance
+merge subpixel droplets into the filtered spray footprint and reduce cross-section detail smoothly,
+keeping the crest, opaque core and impact silhouette. These choices avoid a new full-frame copy,
+volume march or per-frame simulation. If the paired change adds sustained frame cost incompatible with
+the interval, reduce redundant geometry and overdraw and repeat the same look and timing takes.
+Document remaining baseline overruns separately. WP6.8's record check requires both 67% pairs from the compared revisions as well as the
+1440p series and tripwire dispositions. A historical water-on/off record alone fails that check. The dedicated full-refresh sitting belongs to presentation.
 
 ## Risks
 
@@ -997,14 +1086,12 @@ module adds, and `scripts/river_cost.py` for the solve. No timing figure decides
 3. **Too much foam, or none.** One constant serves a beach and a ledge. Early sign: WP5's record of cover at the
    test valley's stations. The designed remedy is a constant of the water type for flow, recorded with its
    reason. The wrong fix is foam where the surface is steep.
-4. **The sheet reads as a card**: flat, evenly lit, hard at its foot. Early sign: WP6's captures. The designed
-   remedies are the pattern's relief as displacement, the white share and presence with
-   [the profile's lengths](#the-falls-sheet), and the plunge's foam and air at the foot. Three failed looks on
-   one cue go to the log. Mist is the remedy this plan does not have. It happened at the highest gauge: three
-   attempts left a curtain with hard strand ends. The remedy designed for it is
-   [the layered fall with spray at its foot](#the-heavy-fall-at-the-highest-gauge), which WP11 builds under a
-   stop rule. The wrong fix is a fourth tuning of the sheet. If the layered fall fails too, the builder stops
-   and the owner is asked whether to park the look.
+4. **A curtain seen from the bank.** The 28 November takes show the cliff through the middle body,
+   thin regularly spaced strands and a hard foam band. Check the [waterfall inspection](#waterfall-inspection)
+   in motion. If the bank dominates, inspect the body coverage before tuning its colour. If the front reads
+   well and the flank fails, inspect the crest's cross-section, packet silhouettes and the spray's depth.
+   The [flood refinements](#the-heavy-fall-at-the-highest-gauge) have a separate stop rule.
+
 5. **A seam where a river meets a lake, a fall's foot or the sea.** Early sign: WP4's joins. The map's joins are
    `WATERS`'; the solve gives a level at each end that already matches the body there. WP6 found one at the
    fall's foot, where the pool began a cell out from the cliff, and
@@ -1132,22 +1219,11 @@ dependencies. In addition:
   the receiving level, or on the receiving body's shore margin, as no body changes to this rule, and nothing
   else in them does. The island's plunge pool stays a reach, because a basin has no current to carry the foam
   off, which WP6.3 and WP6.5 need.
-- **The fall at the highest gauge (WP6, WP11 and WP7).** WP11 follows WP6. Until it is Done no item judges how
-  the fall looks at the highest gauge, or how its falling water ends at the pool there
-  ([the heavy fall](#the-heavy-fall-at-the-highest-gauge)). WP6.4 takes its views at the lowest and middle
-  gauges. WP6.5 judges the pool at the middle and highest gauges and the sheet's meeting with it at the middle
-  gauge alone. A curtain or a hard strand end seen at the highest gauge is not a finding against WP6. The lip
-  is the exception: WP6.4 judges it at the highest gauge too, in one take and a still, since the rock showing
-  through the tongue was never one of the two parked cues, and WP11.2 holds it on the layered fall. WP11's
-  inspections of the fall and its foot are written from what the three attempts left on screen, and they pass
-  whatever removes it: neither says how the fall is drawn. WP11.1 asks that separately, and only of what the
-  design rests on: that one calculation says where the water lands, for the drawing and for the plunge's
-  sources; that the foot of the drawn fall takes it at the display's time, the births and impulses at the
-  committed tick, and a clump's motion at the last presentation; that everything drawn is made from the fall
-  record, the display's time and the plunge line, with no state of the fall's own stepped; that
-  ruling 7's pass draws it, and that it is more than one surface with spray at its foot and not a fourth
-  tuning of the sheet. A count of layers or of clumps is the builder's and no item names one. Its other proofs
-  are written so that the layered fall can pass them and the sheet alone cannot:
+- **The fall at the highest gauge (WP6, WP11 and WP7).** The [waterfall inspection](#waterfall-inspection)
+  owns the WP6 look and its handoff to WP11. WP11 judges the flood in the side and bank views.
+  WP11.1 checks the flood layers against [the heavy fall design](#the-heavy-fall-at-the-highest-gauge)
+  and each reader against [the plunge calculation](#the-plunge). The following cases distinguish the flood
+  treatment from the base sheet.
   - *In Chrome (WP11.5).* The curtain from beside and the strand ends from the bank are judged in Chrome's own
     `realtime` takes. The script's case alone would pass WP6's sheet, which reaches the pool, speeds up and
     makes foam.
@@ -1174,8 +1250,7 @@ dependencies. In addition:
     show water over part of it, with a depth nearer than the surface's. A layer kept at the core's depth is
     hidden behind the surface and fails. A layer drawn in front with no depth of its own, or with the
     core's, fails the first surface. Part of the surface is enough, because an outer layer has gaps.
-  - *The spray's motion (WP11.4).* The falling water's motion, read above the spray reach, shows that the
-    fall gathers speed and says nothing of the spray. WP6's clumps write no motion, so a clump can rise and
+  - *The spray's motion (WP11.4).* A clump with missing motion can rise and
     fall back in WP11.3's takes and still tell the reconstructor it stood still. The case finds the spray by
     drawing the same frame with the profile's amount of spray set to nothing: the spray's places are those
     the frame covers nearer with spray than without. It takes a clump that stands apart from the others in
@@ -1233,7 +1308,6 @@ dependencies. In addition:
 | What wave share makes rings that read? | WP6.5's look, tuned by eye from 0.1 and recorded. The fall's power is a diagnostic ([the plunge](#the-plunge)), and no item asserts it |
 | How many reaches does a winding river need? | WP4's bytes; [risk 7](#risks) |
 | What whitening length and tear thickness read right on the island's fall? | WP6.4's look at the lowest and middle gauges, tuned by eye from the first profile's and recorded ([the fall's sheet](#the-falls-sheet)) |
-| Does a fall need mist to meet its bar? | No account read answers it. The heavy fall is built with spray at its foot and no mist; WP11.2's and WP11.3's looks say whether that is enough, and mist stays the owner's ([plan](PLAN.md#open-for-the-human)) |
 | Does the layered fall clear the curtain and the hard ends? | WP11's first takes, under [its stop rule](#the-heavy-fall-at-the-highest-gauge) |
 | What threshold, stand-off, spray reach and amount of spray read right on the island's fall? | WP11.2's and WP11.3's looks, tuned by eye and recorded |
 
