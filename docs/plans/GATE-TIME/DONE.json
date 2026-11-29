@@ -993,7 +993,7 @@
     {
       "id": "WP20",
       "name": "The required guards, script suites and lints take less of a landing\u2019s wall time",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP20.1",
