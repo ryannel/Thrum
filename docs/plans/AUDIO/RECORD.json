@@ -789,7 +789,7 @@
         {
           "verdict": "fail",
           "commit": "41a91b79b48f2fba98fc92d206bcdb98a0f2d9a4",
-          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review-2.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "pass",
@@ -837,6 +837,39 @@
             "turns": 1
           },
           "at": "2026-11-29T09:58:25Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "a2dfcccd2467edfb601476799f37406a36c70981",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "pass",
+            "WP4.9": "pass"
+          },
+          "summary": "WP4 passes. All nine items pass, and the four Must Fix findings from the second review are gone: a listening room that finishes opening in a hidden tab stays suspended; replacing an emitter's sound before opening no longer rejects the output; a continuing emitter keeps its original samples across a Chrome reopen; and a native rebuild keeps the loop phase. My own headed-Chrome probes of the code this round touched passed: rapid visibility toggling, closing and reopening while hidden, and two replacements across two reopens. The Mac and Chrome room taps match the shipped products.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 197126,
+            "cached": 6812294,
+            "output": 38398,
+            "cost_usd": 3.707011,
+            "turns": 1
+          },
+          "at": "2026-11-29T12:11:12Z"
         }
       ],
       "authorised": {
@@ -870,6 +903,13 @@
           "output": 290451,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "a2dfcccd2467edfb601476799f37406a36c70981",
+        "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+        "checked": "0b9736ca1556eb4a23d4d34eda37f762b4c3f041",
+        "at": "2026-11-29T12:11:12Z"
       }
     }
   },

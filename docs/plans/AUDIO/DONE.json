@@ -371,7 +371,7 @@
     {
       "id": "WP4",
       "name": "A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "In a normally configured Chrome tab, real worklet pulls carry the same stereo samples as the Mac and simulator. A stalled page and a large transfer leave the mix running. The references are WP2's buffer digest, the three output taps and the measured 500 ms planning probe. Listening acceptance belongs to GAME-SDK WP19.",
       "items": [
         {
@@ -416,7 +416,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/5b098bfd9254f6238455e5d0ab7291f93d840dad/chrome-lifecycle.json",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
@@ -477,26 +477,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The listening room misses a tab hide during worklet setup",
-          "item": "WP4.4",
-          "repeat": false
-        },
-        {
-          "name": "Replacing an emitter sound before opening can reject a working Chrome output",
-          "repeat": false
-        },
-        {
-          "name": "Reopening Chrome switches a continuing emitter to replacement samples",
-          "repeat": false
-        },
-        {
-          "name": "Rebuilding the native buffer mix resets a continuing emitter\u2019s phase",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
