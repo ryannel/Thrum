@@ -147,8 +147,8 @@
           "statement": "The shipping parent and cheaper mapped Sun lookup have capture-off and detailed pairs in both orders on the complete governed Apple tile valley and exit routes at 67% output. The receipts identify builds, workloads, host samples, forward and consumer costs, CPU stages, whole GPU span and cadence p50/p95, repeat spread, worst hitch and submission-linked tails and ordinary misses. Matched poses show the forward change. Divergent governed workloads also have fixed-workload comparisons. Both routes on Mac Portable have the same comparisons if affected, or a verified selection boundary. Record: Mac parent/repair receipts and whole-frame return per Apple route.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost repair",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/mac.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
@@ -157,8 +157,8 @@
           "statement": "A repair affecting hardware Chrome Portable has capture-off and detailed parent/repair pairs in both orders on both complete routes, with release and workload identities, host samples, pass and consumer costs, CPU stages, GPU span and cadence p50/p95, callback spacing, timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A Mac-only repair identifies the shipping selection boundary on Chrome. Record: Chrome repair comparison or evidence of the excluded path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost repair",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/chrome.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
@@ -167,8 +167,8 @@
           "statement": "The shipping change implements a cheaper mapped Sun visibility lookup in ATMOSPHERE and preserves its owner guards and Portable fallback. Each Apple route\u2019s recovery and remaining deficit are based on the observed whole-frame return of the look-approved repair at 67%.",
           "ask": "Trace the repaired lookup through the ordinary, compacted and cooked opaque consumers. With the same horizon path on parent and repair, what whole-frame return do the two-order comparisons resolve on each Apple route against spread? Does the account carry the remaining deficit against 8.33 ms to WP7 and give the diagnostic bypass zero recovery credit?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/lookup.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
