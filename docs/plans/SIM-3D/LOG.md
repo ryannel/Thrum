@@ -151,3 +151,11 @@
   with 3/64 unit of margin in both directions against a 2/64-unit skin. A fixed 45° limit would
   climb in both slope runs, and a fixed 1/2-unit allowance would accept both distance runs for each
   setting. Each would fail the stricter run.
+- 2026-11-29 WP4 exposes a kinematic move over fixed collision and collider indexes. It clips
+  motion, reports the final floor, wall and ceiling, and returns timed paths through slides,
+  steps and snaps. Mac geometry checks passed, including the 600-tick slope hold and the
+  rounded-time leg join. Mac development and release and Chrome Wasm reproduced all 15,691
+  retained vector rows, including nine complete move results. The largest observed path used
+  four legs and the largest contact count was three. The public limits are 12 legs and
+  16 contacts, with the latter exercised by an initial-overlap overflow test.
+  [Target proofs and capacity counts](../../../.orchestrate/evidence/SIM-3D/WP4/README.md).

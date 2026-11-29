@@ -522,7 +522,7 @@
     {
       "id": "WP4",
       "name": "A character walks over hills, climbs steps, is stopped by walls and steep slopes, keeps to the ground downhill, and says what it touched",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The headless move provides the stair climbing and floor following of Jolt's CharacterVirtual and the slide of Godot's move_and_slide, with a continuous timed path the game SDK can follow. Known geometry judges movement and contact, and the retained words judge determinism.",
       "items": [
         {
@@ -539,8 +539,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -558,8 +558,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.2.log",
           "verdict": "",
           "review": ""
         },
@@ -577,8 +577,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.3.log",
           "verdict": "",
           "review": ""
         },
@@ -596,8 +596,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.4.log",
           "verdict": "",
           "review": ""
         },
@@ -615,8 +615,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.5.log",
           "verdict": "",
           "review": ""
         },
@@ -634,8 +634,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.6.log",
           "verdict": "",
           "review": ""
         },
@@ -653,8 +653,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/README.md",
           "verdict": "",
           "review": ""
         },
@@ -678,8 +678,8 @@
             ".config/architecture.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.8.log",
           "verdict": "",
           "review": ""
         },
@@ -703,8 +703,8 @@
             ".config/architecture.toml"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-3D/WP4/WP4.9.log",
           "verdict": "",
           "review": ""
         }
