@@ -310,7 +310,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game runtime");
     let reconstruction = runtime.host().reconstruction();
     if temporal {
-        assert_eq!(reconstruction, thrum_render::synthetic::Reconstruction::Taau);
+        assert_eq!(
+            reconstruction,
+            thrum_render::synthetic::Reconstruction::Taau
+        );
     }
     if let Some((_, site)) = dive_site {
         let (depth, pitch) = held_dive.unwrap_or((-site.crossing_depth(), 0.0));
