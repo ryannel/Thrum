@@ -109,7 +109,7 @@
     {
       "id": "WP5",
       "name": "The cost of mapped Sun visibility is measured on both Apple routes",
-      "status": "blocked",
+      "status": "not_started",
       "quality_bar": "The WP17 exact-phase historical timings and the completed WP5 stock/bypass repeats on this M3 Max at the 67% pixel workload. The comparison identifies the cost of the mapped Sun lookup on each route.",
       "items": [
         {
@@ -134,17 +134,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP5 needs valid per-draw Metal repeats and a matched source or runtime comparison that explains the historical increase on both routes within repeat spread.",
-        "work": {
-          "commit": "02f1b11bdfba7b443bfffd4edcb07ac41a5439d4",
-          "branch": "build/v1-frame-cost-wp5",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",
