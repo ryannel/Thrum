@@ -126,3 +126,8 @@
   hash mismatch in capture and deferred verification. The discovered suite passed all eight tests,
   including the existing timeout controls. Observed suite wall time was 27.46 s before and 2.66 s after
   under different host load. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/README.md).
+
+- 2026-11-29 WP5 review fixes preserve a failed child verdict across finalization, reject wrong raw byte
+  counts before the incomplete-interval verdict, and require a reported condition to propagate exit 75.
+  Both mac-metal items, the 11-test verdict suite, adjacent suites and the exact-baseline guard passed.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-fix.md).
