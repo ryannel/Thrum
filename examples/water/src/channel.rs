@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Display, MeshPlacement, SkyGame};
 use thrum_sea_model::{Forcing, Spectrum};
 use thrum_water::Water;
 use thrum_water_model::{Bed, Body, BodyKind, Chart, End, Map, Stage};
@@ -194,6 +194,11 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .step(0.01)
         .default(0.0)
         .add()?;
+    let sun = controls
+        .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
+        .default(48.0)
+        .display(Display::plain(1, "°"))
+        .add()?;
     let stage_map = Arc::clone(&map);
     let game = SkyGame::new(controls, VIEWS[2], move |c, sky| {
         #[expect(
@@ -203,7 +208,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         )]
         let index = c.get(camera).round() as usize;
         sky.camera = VIEWS[index];
-        sky.sun_elevation_degrees = 48.0;
+        sky.sun_elevation_degrees = c.get(sun);
         sky.sun_azimuth_degrees = 165.0;
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;

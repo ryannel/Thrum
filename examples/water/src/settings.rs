@@ -137,10 +137,7 @@ impl Settings {
     fn parse(get: impl Fn((&str, &str)) -> Option<String>) -> Self {
         if let Some(wind) = get(("dive", "THRUM_WATER_DIVE"))
             .as_deref()
-            .and_then(|name| match name {
-                "breeze" => Some(Wind::Breeze),
-                _ => Wind::named(name),
-            })
+            .and_then(Wind::named)
         {
             let site = match get(LOCATION).as_deref() {
                 Some("sea") => DiveSite::Sea,
@@ -372,11 +369,39 @@ mod tests {
     fn an_unknown_wake_wind_shadows_the_bodies() {
         // The window took the first named route and only then interpreted it.
         assert_eq!(
-            Settings::from_query("?wake=breeze&bodies=gale&island=calm"),
+            Settings::from_query("?wake=unknown&bodies=gale&island=calm"),
             Settings::Island {
                 wind: Wind::Calm,
                 foam: false
             }
         );
+    }
+
+    #[test]
+    fn both_hosts_offer_five_winds_for_sea_and_lake_views() {
+        for (name, wind) in [
+            ("calm", Wind::Calm),
+            ("breeze", Wind::Breeze),
+            ("trade", Wind::Trade),
+            ("strong", Wind::Strong),
+            ("gale", Wind::Gale),
+        ] {
+            assert_eq!(
+                Settings::from_query(&format!("?optics={name}")),
+                Settings::OpticsSea(wind)
+            );
+            assert_eq!(
+                Settings::from_query(&format!("?channel={name}")),
+                Settings::Channel(wind)
+            );
+            assert_eq!(
+                Settings::from_variables(|key| (key == "THRUM_WATER_OPTICS").then(|| name.into())),
+                Settings::OpticsSea(wind)
+            );
+            assert_eq!(
+                Settings::from_variables(|key| (key == "THRUM_WATER_CHANNEL").then(|| name.into())),
+                Settings::Channel(wind)
+            );
+        }
     }
 }
