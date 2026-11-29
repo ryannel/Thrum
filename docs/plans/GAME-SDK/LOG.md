@@ -948,6 +948,8 @@
   [WP20.1 evidence](../../../.orchestrate/evidence/GAME-SDK/WP20/WP20.1.md).
 - The external suite keeps Cargo's intermediate builds in the checkout and deletes each run's scratch
   games and final outputs. Rustdoc uses a build directory per bootstrap crate to preserve ordinary Cargo
-  fingerprints. On successive Mac runs the suite took 47.55 and 48.49 seconds and the 2D profile guard
-  took 5.60 and 5.09 seconds. Neither command rebuilt an engine dependency on either measured run.
+  fingerprints. A first merge check exposed shared Cargo artifacts between concurrent fixtures. The slow
+  fixture now has its own build and output directories, and suite runs in one checkout take turns with
+  their shared cache. On successive Mac runs the suite took 36.58 and 35.81 seconds and the 2D profile
+  guard took 4.57 and 4.58 seconds. Neither command rebuilt an engine dependency on either measured run.
   [WP20.2 compilation and load record](../../../.orchestrate/evidence/GAME-SDK/WP20/WP20.2-warm-rerun.json).
