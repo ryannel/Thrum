@@ -25,7 +25,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; the [WP17 form comparison](DESIGN.md#wp17-cloud-form) screens gameplay cost. WP20 and WP25 decide presented cadence by [their rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 - Assumption: what the game loses with clouds absent stops nothing here; it is listed for `PLATFORM-RUNTIME-MAC` and the performance phase.
 - Assumption: only the fair preset's sky is held to the refresh. The broken and overcast skies' cost and the finished sky's presented cadence are recorded and investigated (WP12.5, WP12.6), and the rest is the performance phase's.
-- Assumption: the [WP17 form trial](DESIGN.md#wp17-cloud-form) reshapes the shared puff cluster.
+- Assumption: a fork traced to the shared density warrants one trial of freeform voxel plumes. [WP17 form selection](DESIGN.md#form-selected-from-shipped-skies).
 - Assumption: the cloudy sunset is the cloud-enabled valley's ordinary sunset framing with fair or overcast weather. The matching cloud-off view is its control.
 - Assumption: the game queries committed weather. Clear samples throughout the contributing filter footprints at their retained states guarantee a clear drawn column. [Near and far sampling guarantees](DESIGN.md#the-weather-volume).
 - Assumption: the weather volume uses a fixed fill cadence at every governor setting. [Weather volume](DESIGN.md#the-weather-volume).
@@ -115,9 +115,11 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 
-Use the [cloudscape inspection](DESIGN.md#cloudscape-inspection) and the [form decision](DESIGN.md#wp17-cloud-form).
-Resume from the [puff handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) and
-[shared-key and far-profile work](../../../.orchestrate/evidence/CLOUDS/WP17/approved/).
+Do WP17.10 first on unmerged `build/clouds` at `7110ef734`. Start every inspection with the
+[whole-look question](DESIGN.md#cloudscape-inspection). Use the [failed views](../../../.orchestrate/evidence/CLOUDS/WP17/revised/README.md)
+and the [matched controls](DESIGN.md#wp17-cloud-form) to record the cause of each defect and the
+predicted repair before building one candidate. Keep trial changes local until it qualifies.
+Take WP17.7's 67% cost comparison in the named quiet sitting at both heights.
 Use the [life and motion proof](DESIGN.md#how-the-module-is-proved) for the two accelerated rates.
 Refresh WP17.5's first-frame fixture for the renderer that qualifies in WP17.7.
 

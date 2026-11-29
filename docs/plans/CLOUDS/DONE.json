@@ -2094,12 +2094,23 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [],
+      "alone": true,
       "quality_bar": "Horizon Forbidden West: Burning Shores for cumulus silhouettes, depth and changing light. Red Dead Redemption 2 for cloud bodies visible in the low-Sun landscape. DESIGN.md \u00a7 Cloudscape inspection supplies the whole-look question and its diagnostic list for every visual item.",
       "items": [
         {
+          "id": "WP17.10",
+          "statement": "Before the next production candidate, the forked towers, weak backlit relief and rectangular far banks on 7110ef734 each have a reproducible causal attribution and a repair prediction grounded in the shipped-sky research.",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Record the baseline verdict. Replay the matched density, horizontal filter, handover and light controls in DESIGN.md \u00a7 Diagnosis before the next candidate, with the same visible subjects and settings in both arms. For each of the three defects, does the cited pair reproduce the reported cause when switched off and back on? Do the crossed far-only and overlap controls distinguish the horizontal footprint, vertical profile and handover? Does the dated diagnosis identify the diagnostic checkpoint, eliminate the nearest rival and predict the result of the selected repair for each defect before production form work begins?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
           "id": "WP17.1",
           "statement": "In the procedural fair sky on Metal, all three distances and noon lighting pass the cloudscape inspection from both valley eye heights.",
-          "inspect": "After the whole-look verdict, capture fixed T2 noon views toward, across and away from the Sun at 2 m and 40 m, at 2560\u00d71440 with placed share zero and no directed shapes. Use the Near cumulus, Middle distance, Far horizon and Noon rows in DESIGN.md. Inspect the whole six frames, then native crown, flank, underside and overlap crops. Locate the levels and their boundaries on a separate copy. Do the identified clouds keep their form and depth through both handovers? WP17.7 repeats the decisive views in the gameplay window.",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Capture fixed T2 noon views toward, across and away from the Sun at 2 m and 40 m, at 2560\u00d71440 with placed share zero and no directed shapes. Use the Near cumulus, Middle distance, Far horizon and Noon rows in DESIGN.md. Inspect the whole six frames, then native crown, flank, underside and overlap crops. Locate the levels and their boundaries on a separate copy. Do the identified clouds keep their form and depth through both handovers? WP17.7 repeats the decisive views in the gameplay window.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2109,7 +2120,7 @@
         {
           "id": "WP17.2",
           "statement": "The Chrome sky passes the same procedural noon, shipped low-Sun and cloudy sunset inspections as Metal, and retains stable edges in ordinary motion.",
-          "inspect": "In the running WebGPU game judge the whole-look question on the 1\u00d7 pan, drift and held sunset. Use WP17.1's six fixed procedural views, WP17.3's three fair 10\u00b0 views and WP17.9's sunset views with the same weather, camera, time and placed share as Metal. Do the corresponding rows of the cloudscape inspection pass in the whole frames and native crops? Do the paired clouds have the same heaps on both targets, and do Chrome's edges pass the Motion row during the pan?",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Judge the 1\u00d7 pan, drift and held sunset in the running WebGPU game. Use WP17.1's six fixed procedural views, WP17.3's three fair 10\u00b0 views and WP17.9's sunset views with the same weather, camera, time and placed share as Metal. Do the corresponding rows of the cloudscape inspection pass in the whole frames and native crops? Do the paired clouds have the same heaps on both targets, and do Chrome's edges pass the Motion row during the pan?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2119,7 +2130,7 @@
         {
           "id": "WP17.3",
           "statement": "With the library at each shipped preset's share, the fair sky recedes to the horizon at noon and shows directional relief at low Sun. Broken banks and the overcast ceiling remain distinct.",
-          "inspect": "Use the cloudscape inspection's Far horizon, Noon and Low Sun rows in fixed T2 Metal views with the warmed gameplay reconstruction. At fair noon inspect the whole horizon and crops at about 12, 25, 40 and 150 km. At 10\u00b0 look toward, across and away from the Sun, including an overlap between procedural and placed clouds. At noon from 2 m and 40 m, do broken and overcast each read as the named weather?",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Use the cloudscape inspection's Far horizon, Noon and Low Sun rows in fixed T2 Metal views with the warmed gameplay reconstruction. At fair noon inspect the whole horizon and crops at about 12, 25, 40 and 150 km. At 10\u00b0 look toward, across and away from the Sun, including an overlap between procedural and placed clouds. At noon from 2 m and 40 m, do broken and overcast each read as the named weather?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2129,7 +2140,7 @@
         {
           "id": "WP17.4",
           "statement": "Under the wholly procedural fair preset at 8\u00d7 and 60\u00d7, three identifiable clouds at each rate form as tufts on their bases, rise into heaps, fray and thin to clear air. Billows change structure without texture sliding through them or a solid cloud sinking into its base.",
-          "inspect": "Hold the 40 m camera and Sun. Identify three unobscured generations at each rate by seed, site and generation, with the tick window and a projection locating each subject. In submitted T2 Metal images, inspect the base, outline and billows at native size from clear before birth through tuft, rise and fraying to clear after death. Where realtime skips a stage, use WP17's fixed replay of the same subject through those ticks with warm history. Do all six complete lives show the stated changes?",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Hold the 40 m camera and Sun. Identify three unobscured generations at each rate by seed, site and generation, with the tick window and a projection locating each subject. In submitted T2 Metal images, inspect the base, outline and billows at native size from clear before birth through tuft, rise and fraying to clear after death. Where realtime skips a stage, use WP17's fixed replay of the same subject through those ticks with warm history. Do all six complete lives show the stated changes?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2150,7 +2161,7 @@
         {
           "id": "WP17.6",
           "statement": "At 60\u00d7 in ordinary play a visitor changes fair weather to clear while a procedural heap spans two weather-volume parts. Its billows thin on both sides without a visible straight cut, flat face, square fragment or pop.",
-          "inspect": "In the T2 realtime Metal view at 40 m with placed share zero and no directed shape, hold a heap within 10 km at least one third of the frame wide, with visible billows on both sides of a known part face. Run the ordinary fair-to-clear control. On a copy mark the projected face. Identify the two parts, the control tick and the submitted transition's shown tick, common key ticks, keyed coverages and blend weight on both sides. Include the unmarked before, thinning and clear submissions with their tick gaps. At ordinary playback speed and in consecutive native crops, does the heap thin coherently across the marked face, without a cut or a piece popping into or out of view? A take that jumps over the thinning cannot answer this item.",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. In the T2 realtime Metal view at 40 m with placed share zero and no directed shape, hold a heap within 10 km at least one third of the frame wide, with visible billows on both sides of a known part face. Run the ordinary fair-to-clear control. On a copy mark the projected face. Identify the two parts, the control tick and the submitted transition's shown tick, common key ticks, keyed coverages and blend weight on both sides. Include the unmarked before, thinning and clear submissions with their tick gaps. At ordinary playback speed and in consecutive native crops, does the heap thin coherently across the marked face, without a cut or a piece popping into or out of view? A take that jumps over the thinning cannot answer this item.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2159,8 +2170,8 @@
         },
         {
           "id": "WP17.7",
-          "statement": "At both eye heights the retained form passes the gameplay appearance and shared-density inspections. Its 67%/120 Hz cost screen has a recorded disposition for each height and identifies the renderer measured by WP17.5.",
-          "inspect": "Judge the whole moving sky first. Compare baseline and candidate away from the Sun at 2 m and 40 m, then the candidate toward and across the Sun at native 1920\u00d71080 output. Do near crowns, middle-distance overlaps, distant banks and lit edges survive warmed TAAU? Match each away image to its capture-off recipe, render and layer extents and settings. For the near puff, volume handover, elevated far puff, clear neighbour and filtered blend, do the committed query at the recorded source state, trace and Sun path agree within the sampling guarantees? At each height apply DESIGN.md \u00a7 WP17 cloud form to the warmed median and, for a miss, the bracketed clouds-absent comparison, named passes and work. Reject an attributable cloud overrun within the two-attempt limit. Carry an inconclusive loaded result on a visually and structurally qualifying arm to WP25 with the open cost question. Record the disposition, checkpoint and gameplay form digest with the visual verdict. Does WP17.5\u2019s qualified digest match that verdict?",
+          "statement": "At both valley eye heights the retained form passes the gameplay appearance and shared-density inspections and its clean capture-off median whole-frame GPU time fits 8.33 ms at 67% render scale. WP17.5 measures the form that qualified.",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Compare baseline and candidate away from the Sun at 2 m and 40 m, then the candidate toward and across the Sun at native 1920\u00d71080 output. Do near crowns, middle-distance overlaps, distant banks and lit edges survive warmed TAAU? Replay WP17.10\u2019s decisive pairs on the candidate. Did each predicted repair appear on the same rays? Match each away image to the capture-off recipe, render and layer extents, cloud settings and form digest. For a near heap, volume handover, elevated far heap, clear neighbour and filtered blend, do the committed query at the source state, trace and Sun path agree within the sampling guarantees? Apply the clean baseline/candidate and clouds-absent brackets in DESIGN.md \u00a7 Gameplay cost (WP17.7). Do both heights fit the interval with uncontaminated load receipts? Record the medians, checkpoint and qualified digest with the visual verdict and compare that digest to WP17.5.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2170,7 +2181,7 @@
         {
           "id": "WP17.8",
           "statement": "During a 1\u00d7 fair-weather pan and drift, and through birth, rise and decay at 8\u00d7 and 60\u00d7, the cloud edges and motion pass the cloudscape inspection.",
-          "inspect": "On Metal play the 1\u00d7 fair pan and drift at gameplay settings, then WP17.4's 8\u00d7 and 60\u00d7 realtime sequences at submitted times. Apply the Motion row first to the whole sky, then to consecutive native edges. For gaps apply the attribution and replay rule in DESIGN.md \u00a7 How the module is proved. Does each sequence resolve the motion it claims, with the clouds at their proper depths and no visible reconstruction trail?",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. On Metal play the 1\u00d7 fair pan and drift at gameplay settings, then WP17.4's 8\u00d7 and 60\u00d7 realtime sequences at submitted times. Apply the Motion row first to the whole sky, then to consecutive native edges. For gaps apply the attribution and replay rule in DESIGN.md \u00a7 How the module is proved. Does each sequence resolve the motion it claims, with the clouds at their proper depths and no visible reconstruction trail?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2180,7 +2191,7 @@
         {
           "id": "WP17.9",
           "statement": "In the cloud-enabled valley, the sunset presets visibly contain lit cloud bodies through sunset and into twilight at their ordinary camera framing.",
-          "inspect": "Run sunset and showcase-sunset-sun from their normal player settings with the fair sky, and repeat the latter with overcast. Record the resolved cloud selection, weather, camera, time and exposure. On Metal use the gameplay reconstruction. Start with the whole view at each preset's saved time. Keep the fair showcase camera and weather while advancing the Sun from +3\u00b0 through 0\u00b0 to \u22126\u00b0. Do the preset frames and the held sequence pass the Sunset to twilight row in DESIGN.md? Pair the fair showcase sunset with the same view with clouds off so a warm atmosphere alone cannot answer the question.",
+          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Run sunset and showcase-sunset-sun from their normal player settings with the fair sky, and repeat the latter with overcast. Record the resolved cloud selection, weather, camera, time and exposure. On Metal use the gameplay reconstruction. Start with the whole view at each preset's saved time. Keep the fair showcase camera and weather while advancing the Sun from +3\u00b0 through 0\u00b0 to \u22126\u00b0. Do the preset frames and the held sequence pass the Sunset to twilight row in DESIGN.md? Pair the fair showcase sunset with the same view with clouds off so a warm atmosphere alone cannot answer the question.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

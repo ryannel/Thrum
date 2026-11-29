@@ -1501,3 +1501,9 @@ The cost record calls for an isolated ground pass with matching slice values.
   1. WP17.7 investigates a gameplay timing miss against matched clouds-absent runs. An attributable cloud overrun rejects the candidate within the two-attempt limit. An inconclusive shared-machine result accompanies a qualifying sky to WP25 for its quiet presented-cadence verdict.
   2. WP17.5 checks the form digest emitted by each saved and fresh sky arm against the one WP17.7 records with its visual verdict. This distinguishes changes to crowns and map fill even at identical resource sizes. The check also prints the fresh timings.
   The gameplay reference now opens PDF page 193. The sunset section identifies what the archived diagnostic flag measured and points to WP17.9’s matched production selections for the control.
+
+- 2026-11-29 WP17 replanned after the [two failed branched clusters](../../../.orchestrate/evidence/CLOUDS/WP17/revised/README.md).
+  WP17.10 now requires matched attribution on the unmerged renderer before a candidate. The
+  [design](DESIGN.md#wp17-cloud-form) selects freeform plumes for a source defect and specifies
+  separate remedies for sampling, handover and lighting losses. WP17.7 requires clean 67% GPU
+  measurements at both heights. Candidate 2’s loaded 152.729 and 106.765 ms remain diagnostic.
