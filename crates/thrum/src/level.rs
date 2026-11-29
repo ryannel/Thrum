@@ -573,8 +573,8 @@ impl FoundTiles<'_> {
     /// ```
     pub fn iter(&self) -> impl Iterator<Item = Tile> + use<> {
         let mut result = SmallVec::<[(usize, Tile); 8]>::new();
-        let at = self.at + self.body.offset;
-        let path = BodyPath::straight(at, at, self.body.geometry);
+        let at = self.body.centre_at(self.at);
+        let path = BodyPath::straight(at, at, self.body.geometry());
         let (lower, upper) = path.bounds();
         let shape = self.body.shape(at);
         self.level

@@ -57,12 +57,21 @@ pub(crate) enum Geometry {
 /// assert_eq!(body, Collider2d::circle(0.5));
 /// ```
 pub struct Collider2d {
-    pub(crate) geometry: Geometry,
-    pub(crate) offset: Vec2,
+    geometry: Geometry,
+    offset: Vec2,
     layer: Layer,
 }
 
 impl Collider2d {
+    // Keep the serialized collider declaration stable across SDK packages.
+    pub(crate) const fn geometry(self) -> Geometry {
+        self.geometry
+    }
+
+    pub(crate) fn centre_at(self, position: Vec2) -> Vec2 {
+        position + self.offset
+    }
+
     /// A circle with the given radius.
     /// ```
     /// use thrum::prelude::*;
