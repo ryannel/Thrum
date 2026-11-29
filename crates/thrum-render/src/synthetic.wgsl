@@ -243,37 +243,68 @@ fn cascade_receiver(index: u32, receiver: ShadowReceiver, size: f32) -> CascadeR
     return CascadeReceiver(uv, p.z, gradient, bias, epsilon, metrics.z, metrics.y, tolerance);
 }
 
+fn receiver_gap(receiver: CascadeReceiver, texel: vec2<f32>, size: f32,
+    phase: vec2<f32>, depth: f32) -> f32 {
+    if depth <= 0.0 || depth <= receiver.depth + receiver.epsilon { return 0.0; }
+    let uv = (texel + 0.5 + phase) / size;
+    let delta = uv - receiver.uv;
+    let gap = depth - receiver.depth - dot(receiver.gradient, delta);
+    let tolerance = receiver.epsilon + receiver.tolerance_per_uv * length(delta);
+    if gap <= max(receiver.bias, tolerance) { return 0.0; }
+    return gap / receiver.metres_to_depth;
+}
+
 fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32,
     phase: vec2<f32>) -> f32 {
     let depth = textureLoad(shadow_maps, texel, i32(index), 0);
-    // Cleared texels and surfaces at or behind the receiver cannot block.
-    if depth <= max(0.0, receiver.depth + receiver.epsilon) { return 0.0; }
-    let uv = (vec2<f32>(texel) + 0.5 + phase) / size;
-    let delta = uv - receiver.uv;
-    let gap = depth - receiver.depth - dot(receiver.gradient, delta);
-    if gap <= receiver.bias { return 0.0; }
-    let tolerance = receiver.epsilon + receiver.tolerance_per_uv * length(delta);
-    if gap <= tolerance { return 0.0; }
-    return gap / receiver.metres_to_depth;
+    return receiver_gap(receiver, vec2<f32>(texel), size, phase, depth);
+}
+
+// Depth gather reads the four original texels of an interior filter cell.
+// Use explicit clamping on the fringe so material sampler addressing never
+// changes the shadow footprint. The mapped Sun uses only mip zero.
+fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f32,
+    lower: f32, upper: f32, phase: vec2<f32>) -> vec4<f32> {
+    let extent = vec2(size - 1.0);
+    var top_left = first;
+    var top_right = first + vec2(1.0, 0.0);
+    var bottom_left = first + vec2(0.0, 1.0);
+    var bottom_right = first + vec2(1.0);
+    var depths: vec4<f32>;
+    if all(first >= vec2(0.0)) && all(bottom_right <= extent) {
+        // WGSL gather order is bottom-left, bottom-right, top-right, top-left.
+        depths = textureGather(shadow_maps, material_sampler, (first + 1.0) / size, i32(layer)).wzxy;
+    } else {
+        top_left = clamp(top_left, vec2(0.0), extent);
+        top_right = clamp(top_right, vec2(0.0), extent);
+        bottom_left = clamp(bottom_left, vec2(0.0), extent);
+        bottom_right = clamp(bottom_right, vec2(0.0), extent);
+        depths = vec4(
+            textureLoad(shadow_maps, vec2<i32>(top_left), i32(layer), 0),
+            textureLoad(shadow_maps, vec2<i32>(top_right), i32(layer), 0),
+            textureLoad(shadow_maps, vec2<i32>(bottom_left), i32(layer), 0),
+            textureLoad(shadow_maps, vec2<i32>(bottom_right), i32(layer), 0));
+    }
+    if all(depths <= vec4(max(0.0, receiver.depth + receiver.epsilon))) { return vec4(1.0); }
+    let gaps = vec4(
+        receiver_gap(receiver, top_left, size, phase, depths.x),
+        receiver_gap(receiver, top_right, size, phase, depths.y),
+        receiver_gap(receiver, bottom_left, size, phase, depths.z),
+        receiver_gap(receiver, bottom_right, size, phase, depths.w));
+    let blocked = select(vec4(false), gaps <= vec4(upper), gaps > vec4(lower));
+    return select(vec4(1.0), vec4(0.0), blocked);
 }
 
 fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
     upper: f32) -> vec2<f32> {
-    let centre = receiver.uv * size;
-    let centre_texel = vec2<i32>(centre);
-    let centre_in_bounds = all(centre >= vec2(0.0)) && all(centre < vec2(size));
+    var nearest = NO_BLOCKER;
     var centre_gap = 0.0;
-    if centre_in_bounds {
-        centre_gap = caster_gap(index, receiver, centre_texel, size, vec2(0.0));
-    }
-    var nearest = select(NO_BLOCKER, centre_gap, centre_gap > lower && centre_gap <= upper);
-    if radius == 0.0 { return vec2(nearest, centre_gap); }
-    for (var tap = 1u; tap < 9u; tap++) {
-        let pixel = centre + SHADOW_DISK[(tap * 4u + 1u) % 32u] * radius;
+    for (var tap = 0u; tap < 9u; tap++) {
+        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
+        let pixel = receiver.uv * size + offset * radius;
         if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let texel = vec2<i32>(pixel);
-        if centre_in_bounds && all(texel == centre_texel) { continue; }
-        let gap = caster_gap(index, receiver, texel, size, vec2(0.0));
+        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
+        if tap == 0u { centre_gap = gap; }
         if gap > lower && gap <= upper { nearest = min(nearest, gap); }
     }
     return vec2(nearest, centre_gap);
@@ -288,17 +319,26 @@ fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, 
     let hi = centre + SUN_MIN_FILTER_RADIUS;
     let first = floor(lo);
     var lit = 0.0;
-    // The 2.5-texel interval intersects three or four texels per axis.
-    // A zero-area fringe has no contribution and needs no depth read.
-    let count = vec2<u32>(ceil(hi) - first);
-    for (var y = 0u; y < count.y; y++) {
-        for (var x = 0u; x < count.x; x++) {
-            let sample = first + vec2(f32(x), f32(y));
-            let weight = max(vec2(0.0), min(hi, sample + 1.0) - max(lo, sample));
-            let texel = vec2<i32>(clamp(sample, vec2(0.0), vec2(size - 1.0)));
-            let gap = caster_gap(layer, receiver, texel, size, phase);
-            lit += weight.x * weight.y * select(0.0, 1.0, gap <= lower || gap > upper);
-        }
+    for (var y = 0u; y < 4u; y += 2u) {
+        let row = first + vec2(0.0, f32(y));
+        let left = filter_cell(layer, receiver, row, size, lower, upper, phase);
+        let right = filter_cell(layer, receiver, row + vec2(2.0, 0.0), size, lower, upper, phase);
+        let weight_x = max(vec4(0.0),
+            min(vec4(hi.x), first.x + vec4(1.0, 2.0, 3.0, 4.0)) -
+            max(vec4(lo.x), first.x + vec4(0.0, 1.0, 2.0, 3.0)));
+        let weight_y = max(vec2(0.0),
+            min(vec2(hi.y), row.y + vec2(1.0, 2.0)) - max(vec2(lo.y), row.y + vec2(0.0, 1.0)));
+        // Accumulate in the original raster order.
+        let top = (weight_x * weight_y.x) * vec4(left.xy, right.xy);
+        let bottom = (weight_x * weight_y.y) * vec4(left.zw, right.zw);
+        lit += top.x;
+        lit += top.y;
+        lit += top.z;
+        lit += top.w;
+        lit += bottom.x;
+        lit += bottom.y;
+        lit += bottom.z;
+        lit += bottom.w;
     }
     let width = 2.0 * SUN_MIN_FILTER_RADIUS;
     return lit / (width * width);
@@ -316,13 +356,15 @@ fn filter_outline(layer: u32, receiver: CascadeReceiver, size: f32, radius: f32,
         let pixel = receiver.uv * size + offset * radius - phase - 0.5;
         let first = floor(pixel);
         let blend = fract(pixel);
-        for (var corner = 0u; corner < 4u; corner++) {
-            let step = vec2(f32(corner & 1u), f32(corner >> 1u));
-            let texel = vec2<i32>(clamp(first + step, vec2(0.0), vec2(size - 1.0)));
-            let weights = mix(1.0 - blend, blend, step);
-            let gap = caster_gap(layer, receiver, texel, size, phase);
-            visible += weights.x * weights.y * select(0.0, 1.0, gap <= lower || gap > upper);
-        }
+        let lit = filter_cell(layer, receiver, first, size, lower, upper, phase);
+        let inverse = 1.0 - blend;
+        let weights = vec4(inverse.x * inverse.y, blend.x * inverse.y,
+                           inverse.x * blend.y, blend.x * blend.y);
+        let coverage = weights * lit;
+        visible += coverage.x;
+        visible += coverage.y;
+        visible += coverage.z;
+        visible += coverage.w;
     }
     return visible / 9.0;
 }
@@ -498,25 +540,3 @@ fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shad
     let orm=textureSampleBias(orm_textures,material_sampler,input.uv,i32(material.texture_layers.z),view.mip_bias);
     let emissive=textureSampleBias(emissive_textures,material_sampler,input.uv,i32(material.texture_layers.w),view.mip_bias);
     // Keep implicit-derivative texture operations before the divergent Sun searches.
-    var n = normalize(input.normal);
-    var v = vec3(0.0,0.0,-1.0);
-    var h = light.half_vector_fresnel.xyz;
-    var fresnel_power = light.half_vector_fresnel.w;
-    if view_aux.flags.x == 1u {
-        v = normalize(view.camera_xyz_time.xyz-input.world_position);
-        let hv = light.direction_to_light.xyz+v;
-        h = v;
-        if dot(hv,hv)>0.000001 { h = normalize(hv); }
-        fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
-    }
-    // Smooth interpolation can put a shading normal behind V on a geometrically
-    // front-facing triangle. Lift it just onto V's visible side, so direct,
-    // local and environment lighting share a valid normal. Reflecting it instead
-    // flips grazing slopes that face the Sun away from a camera looking into it.
-    // Preserve real raster backfaces and the authored normal used above for
-    // geometric shadow bias.
-    if front_facing {
-        let behind = dot(n,v)-0.01;
-        if behind < 0.0 { n = normalize(n-behind*v); }
-    }
-    let direct_sun = sun_irradiance(input.world_position);

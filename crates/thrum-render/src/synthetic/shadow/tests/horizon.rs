@@ -49,6 +49,7 @@ fn a_below_horizontal_sun_is_partially_hidden_by_distant_lower_terrain() {
             &maps.create_view(&wgpu::TextureViewDescriptor::default()),
             [cos, sin, 0.0, 0.0],
             3,
+            false,
         );
         // The reference uses an actual flat mesh, with the same height allowance
         // as the sampled map. The GPU still allows 0.015 for the march's last

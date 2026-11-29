@@ -160,8 +160,8 @@ fn apply_providers(source: String, cloud: bool, shadowed: SunShadows) -> String 
         return source;
     }
     let shaded = source.replace(
-        "direct_sun*sun_factor",
-        "direct_sun*sun_factor*cloud_factor(input.world_position)",
+        "sun_irradiance(input.world_position)*sun_factor",
+        "sun_irradiance(input.world_position)*sun_factor*cloud_factor(input.world_position)",
     );
     format!("{shaded}\n{}", crate::atmosphere::CLOUD_SHADER_SOURCE)
 }

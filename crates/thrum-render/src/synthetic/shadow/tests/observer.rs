@@ -116,6 +116,7 @@ pub(super) fn read_visibility(
     maps: &wgpu::TextureView,
     direction: [f32; 4],
     count: u32,
+    filter_cascades: bool,
 ) -> Vec<f32> {
     let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
@@ -130,6 +131,7 @@ pub(super) fn read_visibility(
             uniform: &uniform,
             cascades: maps,
             shared_height: None,
+            filter_cascades,
         },
         direction,
         count,
@@ -141,6 +143,7 @@ pub(super) struct VisibilityMaps<'a> {
     pub uniform: &'a wgpu::Buffer,
     pub cascades: &'a wgpu::TextureView,
     pub shared_height: Option<&'a wgpu::TextureView>,
+    pub filter_cascades: bool,
 }
 
 pub(super) fn read_drawn_visibility(
@@ -196,13 +199,21 @@ pub(super) fn read_drawn_visibility(
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
+    let mut observation_entries = vec![wgpu::BindGroupEntry {
+        binding: 6,
+        resource: output.as_entire_binding(),
+    }];
+    if maps.filter_cascades {
+        observation_entries.push(wgpu::BindGroupEntry {
+            binding: 5,
+            resource: wgpu::BindingResource::Sampler(&sampler),
+        });
+    }
     let observation = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(2),
-        entries: &[wgpu::BindGroupEntry {
-            binding: 6,
-            resource: output.as_entire_binding(),
-        }],
+        entries: &observation_entries,
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     {

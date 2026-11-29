@@ -185,6 +185,7 @@ fn observe(device: &wgpu::Device, queue: &wgpu::Queue, slope: f32, kind: u8) -> 
         &view,
         [0.0, 0.0, 1.0, slope],
         u32::try_from(SAMPLES * 2).expect("two small sample rows"),
+        true,
     )
 }
 

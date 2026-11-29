@@ -93,6 +93,7 @@ fn observe_using(
         &target.shadow.as_ref().unwrap().array_view,
         [sun.x, sun.y, sun.z, 0.0],
         count,
+        true,
     )
 }
 
@@ -265,6 +266,7 @@ fn sun_cascades_gpu_low_sun_reach_is_radial_and_fades_to_height_map() {
             uniform,
             cascades,
             shared_height: Some(&height_view),
+            filter_cascades: true,
         },
         [sun.x, sun.y, sun.z, 0.0],
         u32::try_from(points.len()).unwrap(),
