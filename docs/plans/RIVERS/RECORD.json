@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "cc0c74d6fb6e86226fdd914b0c8a16cdca5e453e4cd774da29c828fd53d79115",
+      "definitions": "c98d07255cbbce2213939d105cfe3ebc67972f917e9adf703ed852b12ab9ab79",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-29T02:03:06Z"
+        "task": "Unblock RIVERS WP6. The builder rebuilt the middle-gauge waterfall against the redesign approved earlier tonight, tried ",
+        "at": "2026-11-29T05:59:24Z"
       },
       "human_feedback": [
         {
@@ -1588,11 +1588,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-29T02:03:06Z"
+    },
+    {
+      "task": "Unblock RIVERS WP6. The builder rebuilt the middle-gauge waterfall against the redesign approved earlier tonight, tried three revisions, and every one still fails the whole-fall view from the side: the fall reads as one connected surface with a continuous lower rim, and openings read as holes in it. The builder's handoff, .orchestrate/evidence/RIVERS/WP6-handoff.md, lists what was tried (noise, transparency, soft spray, independent open faces, extra relief on the connected mesh) and why each traded a curtain for holes or facets. Its work is on build/rivers at 3831eb794 (unmerged; read it with `git show`).\n\nThe handoff names the real question: the connected fall face, and perhaps the flat test-island lip, may be the wrong representation, so another tweak of it will fail the same way. Decide the representation, not another parameter change:\n1. Establish from shipped high-end games of the last few years how a mid-size waterfall is built so that it reads as separate heavy masses of water that overlap in depth and vanish into the plunge-pool boil, with mist, and how that is lit and costed in real time. Choose the approach that best fits Thrum's recorded flow paths and frame contract, from current practice rather than from the code that exists, and say in the design why it removes each defect the handoff names.\n2. If the lip or test island is part of the cause, change the test scene too.\n3. Keep WP6's whole-fall question first in every inspection, keep the high-gauge body with WP11, and keep the 67% render-scale cost bar for 120 Hz with a clean (unloaded) matched measurement, including the spray-overlap measurement WP6.8 still lacks.\n\nIf the plan is kept as it is, end with `KEEP RIVERS WP6: builder: <where the plan provides it>`.",
+      "at": "2026-11-29T05:59:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T02:03:06Z"
+    "at": "2026-11-29T05:59:24Z"
   },
   "design_history": [
     {
