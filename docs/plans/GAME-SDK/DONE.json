@@ -191,7 +191,7 @@
     {
       "id": "WP20",
       "name": "A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A check whose verdict is the same on a quiet Mac and on one loaded by ten builders, as a correct `cargo test` is: the answer comes from the rules, and only the time from the load. Its cost in a merge's check is what the test tiers ask of a merge-tier suite: a warm run pays for its cases, not for a build of the engine.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
@@ -212,8 +212,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP20/WP20.1.md",
           "verdict": "",
           "review": ""
         },
@@ -233,8 +233,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP20/WP20.2-warm-rerun.json",
           "verdict": "",
           "review": ""
         }

@@ -940,3 +940,14 @@
   commit `b2fbc38ac` shows no commit in the range caused it. The limit came in `90157b0ba`. The suite also took
   200 to 725 s of every merge's check from a cold build of `thrum` per run. WP20 removes the check's own time limits
   and makes warm runs rebuild only what each run writes fresh. WP2 keeps its items, findings and progress.
+
+### WP20 rules check under load
+
+- The declaration probe waits for the game to return. On the Mac the new fixture passed with an 11-second
+  delay, the eight original cases passed with their assertions intact, and all 18 profile entries passed.
+  [WP20.1 evidence](../../../.orchestrate/evidence/GAME-SDK/WP20/WP20.1.md).
+- The external suite keeps Cargo's intermediate builds in the checkout and deletes each run's scratch
+  games and final outputs. Rustdoc uses a build directory per bootstrap crate to preserve ordinary Cargo
+  fingerprints. On successive Mac runs the suite took 47.55 and 48.49 seconds and the 2D profile guard
+  took 5.60 and 5.09 seconds. Neither command rebuilt an engine dependency on either measured run.
+  [WP20.2 compilation and load record](../../../.orchestrate/evidence/GAME-SDK/WP20/WP20.2-warm-rerun.json).
