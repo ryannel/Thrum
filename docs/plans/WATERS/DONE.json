@@ -2125,7 +2125,7 @@
     {
       "id": "WP27",
       "name": "One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Use Subnautica\u2019s shallow sand for joined moving lines and its upward view and Rare\u2019s Sunken Kingdom descent for water between moving bands. Judge the keel shadow in ordinary motion beside lit open water. A negative or inconclusive diagnosis or prototype closes on the cited stopping evidence.",
       "items": [
@@ -2134,8 +2134,8 @@
           "statement": "Before any visual trial, a matched diagnosis accounts for the receiver, shaft and keel evidence and decides whether one portable change has a testable prediction and fits the existing field and shaft budgets.",
           "ask": "At the two receiver stations and deeper beds, which losses precede the production read and which exits lack coverage? At the clear and weak low-Sun sea frames, which stage loses separation? At keel depth, where do the refracted shadow, integrated signed loss and visible open water coincide? Does the decision cite the matched evidence for each answer, mark unresolved causes, and either stop there or identify one discriminating mechanism, its predicted effect on all three cues and its cost?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP27/diagnosis.md",
           "verdict": "",
           "review": ""
         },
@@ -2145,8 +2145,8 @@
           "inspect": "For a diagnostic stop, verify WP27.1\u2019s cited comparisons and the negative, unresolved or over-budget finding. For a prototype, compare ordinary fixed frames and consecutive realtime submissions at the design\u2019s stations. 1. Do bright ridges move with the waves and join around darker cells on the hull and float without shimmer or a window seam? What reads on each deeper bed? 2. Do the low-Sun sea bands stay separate through the previously weak intervals in both winds, and how does the noon lake compare? 3. Can the eye follow darker open water beside lit water across the refracted hull shadow at each keel station? 4. Do the WP16 controls and paired costs support the recommendation? For a parked result identify the first failed or undecidable condition.",
           "ask": "For promotion, can both consumers be traced through the same wave-driven field and refracted Sun visibility? If local refinement is proposed, do receiver and shaft samples at a common exit and depth read the same rungs, energy normalisation and transition across its edge? Does the paired cost support the design\u2019s budget?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP27/diagnosis.md",
           "verdict": "",
           "review": ""
         },
@@ -2155,8 +2155,8 @@
           "statement": "A promotion recommendation includes matched portable Chrome proof of the three cues. A negative or inconclusive result can close on the targets already examined.",
           "inspect": "For promotion, compare submitted Chrome and portable Metal stills and realtime sequences at the receiver, shallow-shaft and keel stations in WP27.2. Do the moving net, continuous beam separation, open-water shadow and WP16 controls agree, with advancing time and no validation errors? For a stop, does the report link the decisive evidence and limit each conclusion to the stations and targets observed?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP27/diagnosis.md",
           "verdict": "",
           "review": ""
         }

@@ -2285,3 +2285,8 @@
   The exact ignored case passed on the M3 Max with a required Metal GPU and overflow checks. Source comparison
   verified the same independent queries, full long-wave cache and spectral cascade coverage and bounds.
   [WP28.1 proof](../../../.orchestrate/evidence/WATERS/WP28/WP28.1.md).
+- 2026-11-29 WP27 closes on the underwater light diagnosis. Registered Metal readouts show open
+  hull streaks at both finer resolutions, mixed recovery on the float and missing offshore bed
+  exits. Low-Sun shaft and keel comparisons leave no single portable mechanism to take through
+  the field and shaft budgets. The spike ends before a prototype. Submitted Chrome frames cover
+  the stated browser views. [Diagnosis and target receipts](../../../.orchestrate/evidence/WATERS/WP27/diagnosis.md).
