@@ -4,6 +4,7 @@ use super::Optics;
 
 const REFLECTION_STEPS: u32 = 48;
 
+#[derive(Clone, Copy)]
 pub(in crate::optics) struct Budget {
     pub(in crate::optics) optics: Optics,
     pub(in crate::optics) steps: u32,
