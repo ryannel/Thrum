@@ -191,7 +191,7 @@
     {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "SIM-2D:WP3",
         "GAME-SPLIT:WP1"
@@ -208,8 +208,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.1-final.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -225,7 +225,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.2-final.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
         {
@@ -359,7 +359,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.10.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
         {
@@ -374,7 +374,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.11-final.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
         {
@@ -393,41 +393,13 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
+          "name": "A bot can take the identity reserved for a joining person",
           "item": "WP2.1",
-          "name": "Input for a departed player changes the new occupant\u2019s buttons",
-          "different": "The nested PerPlayer resource now follows the roster. This defect is in the harness sampler and corrupts a different player\u2019s admitted input.",
-          "repeat": false
-        },
-        {
-          "item": "WP2.2",
-          "name": "The spatial index drops an exact rectangle corner overlap",
-          "different": "This occurs with a stationary, valid rectangle and an unfiltered query. The earlier defects required a refused rebuild or an explicit exclusion.",
-          "repeat": false
-        },
-        {
-          "item": "WP2.11",
-          "name": "A phase-entry respawn reaches the next rule one tick late",
-          "different": "The expiry then_run route now lands its respawn in time. A respawn requested in the incoming phase\u2019s on_enter sequence still waits until the next tick.",
-          "repeat": false
-        },
-        {
-          "item": "WP2.11",
-          "name": "Phase entry cannot read the character arrival that just landed",
-          "different": "This is the initial character made by scene entry. The character is already visible to the first phase\u2019s enter function, but its event is deferred.",
-          "repeat": false
-        },
-        {
-          "name": "Scene entry runs every on_enter function before the player spawn line",
-          "repeat": false
-        },
-        {
-          "item": "WP2.10",
-          "name": "The one-file rules checker loses Cargo package metadata",
-          "different": "The checker now reads the actual game declaration. Recompiling a valid binary target without its Cargo environment rejects the declared game before the probe can read it.",
+          "different": "The stale-input guard now protects a successor\u2019s buttons. This case starts with a live join reservation. A roster edit before admission assigns its promised identity to a bot, so the person enters under a different identity and loses their queued input.",
           "repeat": false
         }
       ]
