@@ -971,7 +971,7 @@
     {
       "id": "WP14",
       "name": "Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Ambient occlusion as Red Dead Redemption 2 grounds rocks, fence posts and wagons in shade and under overcast in its open country, this module's reference since WP6, and as Horizon Forbidden West holds it while flying over open ground: a soft darkening where a thing meets the ground and in creases, darkest at the contact and gone within about the thing's own height, on sky light alone, so sunlit surfaces keep their look; with no dark outline round a silhouette, no grain or shimmer and no trail behind a mover, at rest or in flight. Judged in words from the running game against each item's list and beside the same view with occlusion off, never against a target image. A thing outside the frame darkens nothing: that limit is the traced method's to lift and is not judged.",
       "items": [
         {
@@ -1081,7 +1081,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "May I revise the shader to remove the confirmed within-radius brightening?",
+        "work": {
+          "commit": "678f81d45e2f5ed5de7c67e9d326a20438fe8a7b",
+          "branch": "build/atmosphere",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/ATMOSPHERE/WP14-handoff.md"
+      }
     }
   ]
 }
