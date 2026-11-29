@@ -825,3 +825,6 @@
 - 2026-11-29 WP15 follows WP14. The first workspace-tests attempt at `17eb0a5b0165` reached the fixture’s five-second ready-file assertion with an empty driver log. WP14 commit `9632237a9` introduced that deadline. The second attempt passed the fixture.
   The planner reproduced the route/SIGTERM failure twice. With the probe waiting for readiness or driver exit,
   the worker published its PIDs after 6.926 s and the existing signal and descendant checks passed.
+- WP15 gates the CPU fixture's readiness on the parent and waits for the driver to exit after cancellation.
+  The Mac suite verified route/SIGTERM, still/SIGTERM, still/SIGINT and the diagnostic from a worker failure before readiness.
+  [WP15.1 proof](../../../.orchestrate/evidence/APPLE-TILE/WP15/README.md).

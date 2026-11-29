@@ -519,7 +519,7 @@
     {
       "id": "WP15",
       "name": "Fixed capture cancellation waits for its worker to be ready",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Cancellation is judged from process events even when the scheduler delays a healthy child.",
       "items": [
         {
@@ -528,8 +528,8 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection",
           "ask": "Can the worker stay pending until signalled, and can startup and teardown each take longer than their former local budgets? Does the test observe the ready PIDs before signalling and check for surviving descendants before its own cleanup could mask a failure? Does a pre-readiness exit wake the waiter?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP15/README.md",
           "verdict": "",
           "review": ""
         }

@@ -1,6 +1,6 @@
 """Exercise both native matrix entry points and fixed supervision with CPU fixtures."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 import gzip
 import hashlib
 import json
@@ -203,10 +203,18 @@ class MatrixSelection(unittest.TestCase):
             for fault in (None, 'stalled', 'crash'):
                 with self.subTest(engine_mode=mode, fault=fault), tempfile.TemporaryDirectory() as temporary:
                     self.check_engine_child(Path(temporary), mode, fault)
-        for arm, cancellation in [('route', signal.SIGTERM), ('still', signal.SIGTERM),
-                                  ('still', signal.SIGINT)]:
-            with self.subTest(arm=arm, cancellation=cancellation.name), tempfile.TemporaryDirectory() as temporary:
-                self.check_fixed_cancellation(Path(temporary).resolve(), arm, cancellation)
+
+    def test_route_sigterm_after_readiness(self):
+        self.check_fixed_cancellation('route', signal.SIGTERM)
+
+    def test_still_sigterm_after_readiness(self):
+        self.check_fixed_cancellation('still', signal.SIGTERM)
+
+    def test_still_sigint_after_readiness(self):
+        self.check_fixed_cancellation('still', signal.SIGINT)
+
+    def test_driver_exit_before_readiness_reports_diagnostic(self):
+        self.check_fixed_cancellation('route', None)
 
     def check_fixed_matrix(self, owner, fixtures, fault):
         # Keep the real route receipt validator, identity checks and byte comparator.
@@ -342,33 +350,53 @@ class MatrixSelection(unittest.TestCase):
         for job in jobs:
             job.__exit__.assert_called_once()
 
-    def check_fixed_cancellation(self, root, arm, cancellation):
+    def wait_for_capture_event(self, root, driver, name):
+        event = root / name
+        while not event.is_file():
+            code = driver.poll()
+            if code is not None:
+                # A child can publish the event between the file check and poll.
+                if event.is_file():
+                    break
+                diagnostic = (root / 'driver.log').read_text()
+                capture_log = root / 'capture.log'
+                if capture_log.is_file():
+                    diagnostic += capture_log.read_text()
+                self.fail(f'driver exited {code} before worker {name}:\n{diagnostic}')
+            time.sleep(.01)
+        return json.loads(event.read_text())
+
+    def check_fixed_cancellation(self, arm, cancellation):
         # Model the lock runner: signal the matrix's group, including when a
         # fixed child has descendants in a separate group.
         worker = """
-import json, os, time
+import json, os, signal, sys
 from pathlib import Path
-ready = Path(os.environ['WP14_PROBE']) / 'ready'
-temporary = ready.with_suffix('.partial')
-temporary.write_text(json.dumps([os.getppid(), os.getpid()]))
-temporary.replace(ready)
-time.sleep(30)
+root = Path(os.environ['FIXED_CAPTURE_FIXTURE'])
+pids = [os.getppid(), os.getpid()]
+
+def publish(name):
+    event = root / name
+    temporary = event.with_suffix('.partial')
+    temporary.write_text(json.dumps(pids))
+    temporary.replace(event)
+
+publish('started')
+if sys.stdin.buffer.read(1) != b'R':
+    sys.exit('fixture worker failed before readiness')
+publish('ready')
+while True:
+    signal.pause()
 """
         child = f"""#!{sys.executable}
 import subprocess, sys
 raise SystemExit(subprocess.call([sys.executable, '-c', {worker!r}]))
 """
-        binary = root / 'engine'
-        binary.write_text(child)
-        binary.chmod(0o700)
-        wrapper = root / 'scripts' / 'capture_v1_runtime.py'
-        wrapper.parent.mkdir()
-        wrapper.write_text(child)
         driver = """
 import argparse, os, sys
 from pathlib import Path
 import apple_tile_m0 as native
-root = Path(os.environ['WP14_PROBE'])
+root = Path(os.environ['FIXED_CAPTURE_FIXTURE'])
 native.ROOT = root
 args = argparse.Namespace(binary=root / 'engine', store=root)
 if sys.argv[1] == 'route':
@@ -376,31 +404,65 @@ if sys.argv[1] == 'route':
 else:
     native.run_t2(args, root, 'capture', {'mode': 'still'})
 """
-        environment = dict(os.environ, PYTHONPATH=str(common.ROOT / 'scripts'), WP14_PROBE=str(root))
-        with (root / 'driver.log').open('w+') as log:
-            with subprocess.Popen([sys.executable, '-c', driver, arm], env=environment, start_new_session=True,
-                                  stdout=log, stderr=log) as process:
-                groups = {process.pid}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            binary = root / 'engine'
+            binary.write_text(child)
+            binary.chmod(0o700)
+            wrapper = root / 'scripts' / 'capture_v1_runtime.py'
+            wrapper.parent.mkdir()
+            wrapper.write_text(child)
+            environment = dict(os.environ, PYTHONPATH=str(common.ROOT / 'scripts'), FIXED_CAPTURE_FIXTURE=str(root))
+            with (root / 'driver.log').open('w') as log, subprocess.Popen(
+                [sys.executable, '-c', driver, arm], env=environment, start_new_session=True,
+                stdin=subprocess.PIPE, stdout=log, stderr=log, bufsize=0,
+            ) as process:
+                self.exercise_capture_cancellation(root, process, cancellation)
+
+    def exercise_capture_cancellation(self, root, driver, cancellation):
+        child_group = None
+        try:
+            child, worker = self.wait_for_capture_event(root, driver, 'started')
+            self.assertEqual(os.getpgid(child), child)
+            child_group = child
+            self.assertEqual(os.getpgid(worker), child_group)
+            self.assertFalse((root / 'ready').exists())
+
+            if cancellation is None:
+                driver.stdin.close()
+                with self.assertRaisesRegex(
+                    AssertionError, r'(?s)driver exited 1 before worker ready:.*fixture worker failed before readiness',
+                ):
+                    self.wait_for_capture_event(root, driver, 'ready')
+            else:
+                with suppress(BrokenPipeError):
+                    # If the driver exited during startup, the event wait
+                    # reports its diagnostic.
+                    driver.stdin.write(b'R')
+                self.assertEqual(self.wait_for_capture_event(root, driver, 'ready'), [child, worker])
+                os.killpg(driver.pid, cancellation)
+                self.assertIn(driver.wait(), (-cancellation, 128 + cancellation))
+
+            rows = subprocess.check_output(['ps', '-A', '-o', 'pid=,stat='], text=True).splitlines()
+            states = {int(pid): state for pid, state in (row.split() for row in rows)}
+            survivors = {pid: states[pid] for pid in (child, worker)
+                         if pid in states and not states[pid].startswith('Z')}
+            self.assertEqual(survivors, {})
+        except BaseException:
+            # On failure, let a live driver clean up even if startup never
+            # reported the detached child's group.
+            if driver.poll() is None:
                 try:
-                    ready = root / 'ready'
-                    deadline = time.monotonic() + 5
-                    while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
-                        time.sleep(.01)
-                    log.seek(0)
-                    self.assertTrue(ready.is_file(), log.read())
-                    children = json.loads(ready.read_text())
-                    groups.update(os.getpgid(pid) for pid in children)
-                    os.killpg(process.pid, cancellation)
-                    self.assertIn(process.wait(timeout=3), (-cancellation, 128 + cancellation))
-                    states = subprocess.run(['ps', '-p', ','.join(map(str, children)), '-o', 'stat='],
-                                            capture_output=True, text=True).stdout.split()
-                    self.assertTrue(all(state.startswith('Z') for state in states), states)
-                finally:
-                    for group in groups:
-                        try:
-                            os.killpg(group, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
+                    os.killpg(driver.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                driver.wait()
+            if child_group is not None:
+                try:
+                    os.killpg(child_group, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            raise
 
     def check_engine_child(self, root, mode, fault):
         binary = (root / 'engine').resolve()
