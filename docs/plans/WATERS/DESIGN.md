@@ -789,7 +789,7 @@ Where the map has a current, everything on the surface travels with it.
 
 - **State** is moved exactly: foam drifts with the current, and interaction waves are carried by their window's
   mean current as a phase shift for each wave vector inside the same step. On a beach foam is also carried by
-  the rising sheet of [the swash](#whitewater).
+  the sheet of [the swash](#whitewater).
 - **The foam pattern**, which is a function and has no state to move, is read at a place carried back along the
   current, by two samples half a period apart that cross-fade, so the pattern moves downstream at the current's
   speed and its distortion is renewed before it shows. The period is a profile value.
@@ -1392,7 +1392,7 @@ are visual tuning for WP13.7.
 A cause that loses no power makes no foam. That is what keeps a calm sea and a hull at rest clean.
 
 **Transport.** Stocks move with the surface drift, which is the map's current, the wind's and, on a beach, the
-rising sheet's (below). They gather where the drift converges, up to full cover, past which film is lost as
+swash sheet's (below). They gather where the drift converges, up to full cover, past which film is lost as
 surfacing air is, and spread down their own gradient with a diffusivity that dies with the turbulence that made
 them. This is the dispersal the bar gets from a feedback blur, as a physical term. Drift is followed along the
 flow for the whole step and spreading is a kernel as wide as the step makes it, so a step of up to the catch-up
@@ -1415,8 +1415,9 @@ the grid edge falls relative to the front so the reviewer can look for a seam or
 at that location through the sequence. Match both views and their trade-wind settings on Chrome and portable
 Metal.
 
-**The swash carries foam.** Between the line the waterline draws back to and the line it runs up to, the water
-is a sheet whose thickness, the surface less the ground, rises and falls at each place with each wave. While
+**The swash carries foam.** The original uprush model covers the advancing sheet. Between the line the
+waterline draws back to and the line it runs up to, the sheet's thickness (surface height less ground height)
+rises and falls at each place with each wave. While
 it rises at a place, a line of equal thickness travels over the sand toward thinner water, at the rate of rise
 divided by the slope of the thickness. At the sheet's edge that is the waterline's own velocity. The foam's
 drift gains that velocity wherever the point is wet now and the sheet is rising: never more than
@@ -1427,7 +1428,7 @@ gathered toward the sheet's edge, and leaves it at the top of the swash and on t
 out. The carriage is a function of the surface model alone, its height's rate and slope and the bed's, so
 `thrum-water-model` has it, and it needs no state of its own.
 
-With no wind and no current, parcels laid between the draw-back line and the still waterline end within 0.1 m
+In the uprush-only spike with no wind and no current, parcels laid between the draw-back line and the still waterline end within 0.1 m
 of the run-up line in three waves, on beaches of 1 in 4 and 1 in 10 and in seas of 0.16 to 2.1 m; on a beach
 of 1 in 30, where the bound holds the drift, they are 92% of the way there. Under two wave trains a parcel
 ends 1 cm from the waterline's highest reach. On 0.25 m foam cells a patch laid at the still waterline
@@ -1438,6 +1439,9 @@ backwash carries none back; on a step of several ticks the sheet's drift is take
 on the far level, whose 2 m cells are as wide as a swash, the carriage is not resolved and foam lies where it
 was born; and seaward of the draw-back line nothing carries foam shoreward. A bore's white front travels
 because foam is born along it, and what it leaves behind stays until the swash takes it.
+
+On prepared breaking shores WP20 extends this model to the falling sheet. Its
+[backwash and shore grid](#breaking-surf-seen-from-the-beach-wp20) carry residual film between arrivals.
 
 **Appearance.** Coverage thresholds a ranked pattern, so thin foam is lace and thick foam closes. The pattern is
 sampled by stochastic patches, the change that removed the stamped repeat. The pattern is a cooked 2D product
@@ -2711,16 +2715,24 @@ and the calm control. This uses the agreed wave-theory surf, within WATERS, with
 **Where the foam goes.** Use the breaking part of the curve to sweep a finite area of fresh film across
 the falling face and bore on each tick. Feed submerged air under the lip. Redistribute the existing
 wet lost-power budget over the swept footprint, conserving its integral and retaining the weak wash
-from unresolved waves. The bore spreads a patch shoreward. On retreat the thinning film opens holes,
-separates into irregular lace and strands on exposed wet sand, then ages out. Younger dense sheets,
-older remnants and open water between sets give different scales and densities at neighbouring
+from unresolved waves. The bore spreads a patch shoreward. Across the swash band use the sheet's
+signed thickness-change rate to find the cross-shore speed of its equal-thickness line. On the rise
+keep the bounded uprush. On the fall, carry wet film seaward at a fraction of the retreat speed,
+with the same speed cap. At the shallow margin this sets the cross-shore drift even in an onshore
+wind. Blend back to the ambient drift at the seaward limit of the swash. The retreating edge overtakes
+the slower film and exposes part of the patch. That lace stays at its bed position and fades until
+rewetted, while the part still afloat opens into holes and travels back with the draining sheet.
+Younger dense sheets, older remnants and open water between sets give different scales and densities at neighbouring
 points of equal depth. Fine bubble detail only modulates the cover that arrived there.
 
 Carry that broad cover beyond the camera-following foam windows on a coarse, bed-aligned grid of the
 prepared surf shore. Keep only cells in the reachable break and swash band across the body's stages.
-Step the same birth, drift and ageing rules there on ticks. Blend coarse and fine coverage of the same
-event with weights summing to one through the window edge. The coarse shore record gives a newly
-visible coast its history and keeps a residual sheet in sight after the crest has passed. This replaces
+Step the same birth, drift and ageing rules there on ticks. When either camera window moves, keep the
+stock in its overlap. Before a newly covered shore cell contributes to a draw, initialise its film and air
+from the bed-aligned stock at the same world position and tick endpoint. That sample already includes the
+endpoint's births and ageing. Advance it locally from the following tick. Blend the estimates with weights
+summing to one through the window edge. Even a cut that places the fine window's centre over a spent
+breaker shows the aged patch on the first beach frame. This replaces
 the distributed steady-state shore estimate that could cover the whole beach in similar white marks.
 Open-water whitecaps retain their estimator.
 

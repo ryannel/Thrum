@@ -2257,3 +2257,10 @@
   provide regression controls. Every visual review starts with the beach in motion. The 67% cost
   comparison requires an unloaded M3 Max. [Design and shipped references](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) ·
   [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+
+- 2026-11-29 WP20 design review, Must Fix 1. Wet film moves seaward more slowly than the retreating edge.
+  WP20.2 and WP20.3 follow one patch against a fixed beach point to distinguish its return from the lace
+  that stays on exposed sand and fades.
+- 2026-11-29 WP20 design review, Must Fix 2. Newly covered cells in either foam window inherit the
+  bed-aligned stock at the matching tick endpoint. WP20.1 traces one spent breaker's patch from offshore
+  through a cut to the fine window's centre and into the next tick, between arrivals.
