@@ -580,7 +580,9 @@ rounds of one sweep each, a fixed number of them. Its sweeps are asked to stop w
    snap distance and set on a floor found there. A shape moving up is never pulled down, so a jump is the
    same call.
 7. **Rest.** A shape with part of its step unspent and no way left rests where it is. What lies within the
-   skin of the end is gathered and classed.
+   skin of the end is gathered and classed. For a mover falling parallel to a flat wall, take the final
+   clearance opposite the face interior, more than a tolerance from its edges. A clearance of 3/128 unit
+   is inside the 1/32-unit skin and yields a resting wall. At 3/64 unit the same wall is out of reach.
 
 **Every place is checked.** A leg's end is accepted only where the overlap test says the shape is clear of
 everything it was clear of once it was set out for the leg, and the depth test says it is no deeper in
@@ -719,7 +721,8 @@ retained value changed must fail and name the vector, so a comparison that canno
 runtime: shapes of the three kinds walk a small level of a heightfield, turned and scaled meshes, steps and
 walls of boxes and a gate that is added and removed, steered by a recorded trace, with rays and overlaps among
 them and rewinds of up to 8 ticks. Its world digests are retained from a straight run on the Mac and
-reproduced on the three targets, with witnesses that each behaviour happened.
+reproduced on the three targets, with witnesses that each behaviour happened. The probes counted as
+witnesses clear the tested closed edges and corners by strictly more than one contact tolerance.
 
 `SIM-2D`'s control already shows that this kind of comparison tells a platform's own maths from the profile's;
 this module adds none.
@@ -816,8 +819,12 @@ WP5 records, on the Mac and in Chrome, from two runs with the build and the load
 query at 2,000, 5,000 and 10,000 colliders with 2,000 asking; a piece built from each of the tracked meshes of
 224, 8,192 and 61,664 triangles (`examples/starter`'s rock, `examples/mirror`'s hill and the showcase terrain)
 and from a 65 by 65 heightfield; a level of 257 pieces assembled; and 2,000 moves a tick over each ground.
+Both target checks read the showcase mesh description and its geometry buffer,
+`examples/v1-game/assets/showcase/terrain.gltf` and `examples/v1-game/assets/showcase/terrain.bin`.
 Every row names what it visited beside its time: for a query, the pair tests made and the tree's boxes
-examined, and for a move, the pair tests made.
+examined, and for a move, the pair tests made. Each move row uses its named ground as the only source of
+floor support. Count the timed moves whose public result reports a floor at the end. A valid row has
+2,000 supported moves out of 2,000 on each run.
 
 **Beside `SIM-2D`'s.** The module list asks for "the cost of a query and a move recorded beside `SIM-2D`'s as
 a tripwire", so WP5's record carries `SIM-2D`'s figures on each target and is not complete without them. They
@@ -904,10 +911,13 @@ a missing measurement or a missing `SIM-2D` figure:
   - Within T of a closed edge, corner or face boundary of a shape or a piece, measured in world units, a ray,
     an overlap, the height of the ground and a move may answer either way. Farther than T they answer as the
     geometry says.
-  - Within 2⁻¹² of the slope limit's cosine a surface may be classed either way.
+  - Within 2⁻¹² of the slope limit's cosine a surface may be classed either way. WP4.4 tests slopes
+    on either side of a limit cosine of 3/4, at 4/5 and 3/5.
   - A step whose top lies within the skin, 2T, of the step height above the floor the shape stands on may be
     climbed or refused, because the shape itself may stand anywhere up to T above that floor. A floor whose
     gap below the shape lies within the skin of the snap distance may be snapped to or not.
+    WP4.6 uses a setting of 1/2 unit and distances of 29/64 and 35/64 for both tests. Each is 3T from
+    the setting.
   - Whichever answer is given is the same on every target and in both builds, and the height of the ground
     still equals what the downward ray meets, to the bit, because the two are one computation.
 

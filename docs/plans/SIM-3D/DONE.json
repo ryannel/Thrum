@@ -584,7 +584,7 @@
         },
         {
           "id": "WP4.4",
-          "statement": "Against one wall the mover slides, against two it follows the open crease, and into a closed three-plane corner it stops. On a floor the supplied velocity loses the inward part along up, and on a wall or ceiling along its normal; outgoing velocity is preserved. Check the returned end, blocked flag, contacts in time order and final floor, wall and ceiling reports, with a surface one tolerance inside the two-tolerance skin and a control one tolerance beyond it, and with a non-world-Y up as well as world Y. A slope whose normal's cosine to up is at least 2\u207b\u00b9\u00b2 above the slope limit's cosine is walkable: a grounded mover advances uphill on it and stays in place through 600 fall-only ticks. A slope at least 2\u207b\u00b9\u00b2 in cosine steeper than the limit blocks uphill travel from a floor, and an airborne mover slides down it. An overhang is classified by its normal. Guard: small CPU tests in `./dev check`.",
+          "statement": "Against one wall the mover slides, against two it follows the open crease, and into a closed three-plane corner it stops. On a floor the supplied velocity loses the inward part along up, and on a wall or ceiling along its normal. Outgoing velocity is preserved. Check the returned end, blocked flag, contacts in time order and final floor, wall and ceiling reports with world Y up and with a non-world-Y up. A mover falling parallel to the interior of a flat wall reports a resting wall at a clearance of 3/128 unit and none at 3/64 unit. With the slope limit's cosine set to 3/4, a slope whose normal has cosine 4/5 to up is walkable. A grounded mover advances uphill on it and stays in place through 600 fall-only ticks. On the slope with cosine 3/5, uphill travel from a floor is blocked and an airborne mover slides downhill. An overhang is classified by its normal. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_surfaces::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -622,7 +622,7 @@
         },
         {
           "id": "WP4.6",
-          "statement": "A grounded flat-footed cuboid passes a box step whose top is two tolerances below the configured step height and ends on its top. The same step with climbing disabled, a step two tolerances above the step height, and a low ceiling obstructing the rise each block it. A rejected trial contributes no rise, descent or trial-only contact. A grounded mover follows a descending floor that lies two tolerances inside the snap distance and ends on it. A drop two tolerances beyond reach, a mover that began airborne, and an upward jump do not snap. Check floor, wall and ceiling by the final pose, and use the public pair tests to verify clearance at the accepted leg ends. Guard: small CPU tests in `./dev check`.",
+          "statement": "With step height set to 1/2 unit, a grounded flat-footed cuboid climbs a box top 29/64 unit above its starting floor and ends supported on top. A top 35/64 unit above that floor blocks it. The lower step also blocks it with climbing disabled or with a low ceiling obstructing the rise. A rejected trial contributes no rise, descent or trial-only contact. With snap distance set to 1/2 unit, a grounded mover that travels off its floor snaps to a descending floor across a 29/64-unit gap and ends supported. A 35/64-unit gap, an airborne start and an upward jump each leave the mover unsnapped. Measure the gap below the mover before the snap. Check floor, wall and ceiling by the final pose, and verify clearance at the accepted leg ends with the public pair tests. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_steps::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -720,7 +720,7 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The reference walk is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace. A sphere, a capsule and a cuboid character each walk a small level of a heightfield, a turned and nonuniformly scaled mesh, box steps and walls, and a gate box that is added and later removed between ticks. Their rules ask rays and overlaps of the level and of a collider index of the characters, and the trace rewinds by up to 8 ticks and replays with corrected inputs. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: for each character kind a climbed step, a stop at a wall, a slide along one, a refused steep slope and a snap downhill; a rewind whose replay changed a digest; the gate added and removed; and ray hits on the mesh and the terrain. A witness that a character stands on a surface means within the skin, two tolerances, of it and no deeper than one tolerance in it. Every probe a witness counts lies at least one contact tolerance from each closed edge and corner of what it tests, so no witness rests on which way incidence rounds there. The command fails, naming the tick, when one retained digest is changed. Record: the Mac walk in both builds.",
+          "statement": "The reference walk is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace. A sphere, a capsule and a cuboid character each walk a small level of a heightfield, a turned and nonuniformly scaled mesh, box steps and walls, and a gate box that is added and later removed between ticks. Their rules ask rays and overlaps of the level and of a collider index of the characters, and the trace rewinds by up to 8 ticks and replays with corrected inputs. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: for each character kind a climbed step, a stop at a wall, a slide along one, a refused steep slope and a snap downhill; a rewind whose replay changed a digest; the gate added and removed; and ray hits on the mesh and the terrain. A witness that a character stands on a surface means within the skin, two tolerances, of it and no deeper than one tolerance in it. Every probe a witness counts lies strictly more than one contact tolerance from each closed edge and corner of what it tests, so no witness rests on which way incidence rounds there. The command fails, naming the tick, when one retained digest is changed. Record: the Mac walk in both builds.",
           "check": "python3 scripts/sim3d_conformance.py walk --target mac-metal",
           "ask": "Read the walk package and its runner. Does the walk step through `thrum_core::sim`'s registered runtime, with the gate as a structural edit between ticks and rewinds through its history, and not through a private loop? Were the retained digests made by a straight run with the corrected inputs from the start? Do the rules reach collision only through `thrum-sim3d`'s public queries and move? Is each counted witness the behaviour it names, judged at the precision the statement gives?",
           "reads": [
@@ -846,9 +846,9 @@
         },
         {
           "id": "WP5.6",
-          "statement": "On the Mac the design's cost rows are on record from two separate release runs, with the build and the machine's load: an index build and each query kind at 2,000, 5,000 and 10,000 colliders with 2,000 asking; a piece built from each tracked mesh of 224, 8,192 and 61,664 triangles and from a 65 by 65 heightfield; a level of 257 pieces assembled; and 2,000 moves a tick over each ground. Each row names what it visited: pair tests made and tree boxes examined for a query, pair tests made for a move. The allocations of a warmed build, query and move are counted. `SIM-2D`'s retained index-build and crowd-tick figures stand beside the matching 3D rows, labelled with what differs in what was timed, and the 3D rows that have no 2D figure say so. The record flags each tripwire the design names that a row trips. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Mac cost record.",
+          "statement": "On the Mac the design's cost rows are on record from two separate release runs, with the build and the machine's load: an index build and each query kind at 2,000, 5,000 and 10,000 colliders with 2,000 asking; a piece built from each tracked mesh of 224, 8,192 and 61,664 triangles and from a 65 by 65 heightfield; a level of 257 pieces assembled; and 2,000 moves a tick over each ground. Each row names what it visited: pair tests made and tree boxes examined for a query, pair tests made for a move. Each move row also counts public move results reporting final floor support on the ground named in that row. All 2,000 moves must report it. The allocations of a warmed build, query and move are counted. `SIM-2D`'s retained index-build and crowd-tick figures stand beside the matching 3D rows, labelled with what differs in what was timed, and the 3D rows that have no 2D figure say so. The record flags each tripwire the design names that a row trips. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Mac cost record.",
           "check": "python3 scripts/sim3d_conformance.py costs --target mac-metal",
-          "ask": "Were both runs release builds of the claimed commit, timed through the crate's public API and not a stand-in, with the load recorded? Are the `SIM-2D` figures read from its retained cost records and not measured again? Does a 2,000-move row's pair-test count show the moves met their ground and not an empty level?",
+          "ask": "Were both release runs timed through the crate's public API at the claimed commit, with the load recorded? Do the 2D figures come from SIM-2D's retained records? For each ground, is the support count taken from the final floor reports of the same 2,000 moves that were timed, with support attributable to that ground?",
           "reads": [
             "crates/thrum-sim3d/",
             "crates/thrum-core/",
@@ -866,7 +866,9 @@
             ".config/architecture.toml",
             "tests/fixtures/sim-2d/",
             "examples/starter/",
-            "examples/mirror/"
+            "examples/mirror/",
+            "examples/v1-game/assets/showcase/terrain.gltf",
+            "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "mac-metal",
           "builder_result": "open",
@@ -876,7 +878,7 @@
         },
         {
           "id": "WP5.7",
-          "statement": "In Chrome the same cost rows are on record from two separate runs, with what each visited, the warmed allocation counts, `SIM-2D`'s Chrome figures beside the matching rows with their labels, and the tripwires flagged. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Chrome cost record.",
+          "statement": "In Chrome the same cost rows are on record from two separate runs, with what each visited, the warmed allocation counts, `SIM-2D`'s Chrome figures beside the matching rows with their labels, and the tripwires flagged. For each ground, the row records pair tests and counts the timed moves whose public result reports final floor support on that ground. The cost check requires all 2,000 moves to report it. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Chrome cost record.",
           "check": "python3 scripts/sim3d_conformance.py costs --target chrome-webgpu",
           "reads": [
             "crates/thrum-sim3d/",
@@ -895,7 +897,9 @@
             ".config/architecture.toml",
             "tests/fixtures/sim-2d/",
             "examples/starter/",
-            "examples/mirror/"
+            "examples/mirror/",
+            "examples/v1-game/assets/showcase/terrain.gltf",
+            "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "chrome-webgpu",
           "builder_result": "open",

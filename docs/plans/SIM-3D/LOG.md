@@ -133,3 +133,14 @@
   them on last-bit binary32 incidence at closed edges: items from WP4 state a tolerance there, a slope-limit
   band of 2⁻¹² in cosine and a skin-wide band at the step height and the snap distance. WP4.4 and WP4.6 were
   rewritten to it, so WP4 waits for its design review again.
+- 2026-11-29 Design review, Must Fix 1. WP4.4 checks a fall parallel to a wall face at 3/128 unit
+  clearance, between the contact tolerance and the skin. It requires a resting wall there and none
+  at the 3/64-unit control.
+- 2026-11-29 Design review, Must Fix 2. WP4.4 uses slope cosines 4/5 and 3/5 about a 3/4 limit.
+  WP4.6 puts the step tops and pre-snap gaps three tolerances on either side of their settings.
+  WP5.1 counts witness probes strictly more than one tolerance from the tested edges and corners.
+- 2026-11-29 Design review, Must Fix 3. WP5.6 and WP5.7 require final floor support in all 2,000
+  public move results for each timed ground and run. Only that ground can supply the floor.
+  The separate pair-test count measures the work.
+- 2026-11-29 Design review, Must Fix 4. Both cost checks declare the showcase terrain's glTF and
+  referenced binary in their reads, so changing either input invalidates a previous pass.
