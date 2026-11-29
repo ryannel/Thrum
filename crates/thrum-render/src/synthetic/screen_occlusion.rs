@@ -19,7 +19,7 @@ use crate::{
     pass_key::{PassKey, PipelineRole},
     records::AmbientFrame,
     runtime::DeviceSite,
-    shaders::wgsl,
+    shaders::Shader,
 };
 
 const TILE: u32 = 8;
@@ -138,16 +138,7 @@ impl ScreenOcclusion {
                 write(8, VISIBILITY),
             ],
         ];
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("screen-space occlusion"),
-            source: wgpu::ShaderSource::Wgsl(
-                concat!(
-                    wgsl!("synthetic/raytrace/ambient_common.wgsl"),
-                    wgsl!("synthetic/screen_occlusion.wgsl"),
-                )
-                .into(),
-            ),
-        });
+        let shader = Shader::ScreenOcclusion.compile(device, "screen-space occlusion");
         let stages = [Stage::Depth, Stage::Mip(1), Stage::Gather, Stage::Resolve];
         let layouts = std::array::from_fn(|index| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

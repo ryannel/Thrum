@@ -550,6 +550,10 @@ shader_catalog! {
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
     AmbientVisibility => crate::synthetic::ambient_visibility_shader();
+    ScreenOcclusion => concat!(
+        wgsl!("synthetic/raytrace/ambient_common.wgsl"),
+        wgsl!("synthetic/screen_occlusion.wgsl"),
+    );
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(

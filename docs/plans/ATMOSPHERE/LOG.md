@@ -1345,3 +1345,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   The retained stars and letterbox bars matched their old bytes. WP14.8 passes on the capture source
   named above. [Proof and crops](../../../.orchestrate/evidence/ATMOSPHERE/WP14/exact-resume.md)
   · [Mac item checks](../../../.orchestrate/evidence/ATMOSPHERE/WP14/monotone-r6-items-check.log)
+
+- 2026-11-29 The integrated check found that the screen-space occlusion compute shader was
+  created outside the reflected shader catalog. Its catalog entry uses the same WGSL recipe,
+  device, label, entry points and pipeline descriptors as the capture source.
+  [Shader source comparison](../../../.orchestrate/evidence/ATMOSPHERE/WP14/monotone-shader-source-equivalence.log)
+  · [Catalog and WGSL reflection checks](../../../.orchestrate/evidence/ATMOSPHERE/WP14/monotone-shader-catalog.log)
