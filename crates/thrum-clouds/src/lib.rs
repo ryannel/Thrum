@@ -39,6 +39,7 @@ pub fn form_digest() -> &'static str {
             include_str!("weather_volume/density.wgsl"),
             include_str!("weather_volume/far.rs"),
             include_str!("layer/trace.wgsl"),
+            include_str!("layer/trace_library.wgsl"),
             include_str!("layer/resolve.wgsl"),
             include_str!("layer/compose.wgsl"),
             include_str!("layer/stop_pixels.wgsl"),
