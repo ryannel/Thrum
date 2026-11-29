@@ -506,8 +506,8 @@
           "statement": "A slow but advancing fixed arm completes on the same samples across the former total child deadlines. Changed bytes or sample identity, an omitted checkpoint, a child crash and a child that stops making progress each fail. A declared incomplete realtime capture remains unjudged. The fixed arm never requests realtime admission. Guard: deterministic clock and child controls exercise both matrices and native capture supervision without waiting for the old deadlines.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_completion_and_refusals",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP14/round-2/WP14.2.md",
           "ask": "Do the selectors call the existing comparisons and motion finalizer with the original inputs and fidelity? Are child cleanup and the production deadlines for realtime faults still effective?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md"

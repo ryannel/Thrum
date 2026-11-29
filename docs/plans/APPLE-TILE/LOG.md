@@ -775,3 +775,5 @@
   | `native/sdr-1/pre-cut.surface-bgra8.gz` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` | `df47ef640a24b7d5ac3b75b1923b0308db9c0042fa17130ea6d9d3ee8456ad3a` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `f955ee04c1456727f711e80a69a8416234d2b7d8c35682caa9f90e23f0b4bd11` |
   | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `9f12a309ea07b89459684286d11893c4867e88001e81614e730d6ad67bf490c5` |
+
+- 2026-11-29 WP14 review follow-up. Fixed routes publish completed ticks from world time zero in a separate progress file. The capture supervisor defers cancellation until it has stopped the fixed child group and reaped its leader. Mac controls passed, including real group cancellation. Metal crossed the former deadline before route origin, and both fixed matrices passed all 42 registered exact comparisons. [WP14.2 review follow-up proof](../../../.orchestrate/evidence/APPLE-TILE/WP14/round-2/WP14.2.md).
