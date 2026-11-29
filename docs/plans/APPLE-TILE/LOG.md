@@ -730,3 +730,46 @@
 
 - 2026-11-29 WP14 exposes `--selection fixed` and `--selection realtime` in M1 and M2, with the combined order as the default. Fixed children use progress deadlines and report the last observed capture step on a stall. The native comparison scripts were repinned under the tier ruling.
 - The Mac item checks passed with CPU stand-ins. The scheduled exact-images run covers the registered native-size captures. [WP14.1 arm inventory](../../../.orchestrate/evidence/APPLE-TILE/WP14/WP14.1.md) · [WP14.2 completion and refusals](../../../.orchestrate/evidence/APPLE-TILE/WP14/WP14.2.md).
+
+- 2026-11-29 ATMOSPHERE WP14 regenerates the five registered exact sets for the showcase's screen-space
+  ambient occlusion under [the WP14 ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp14). All five sets
+  moved. The route and submission identities match the retained controls. The signed inspection tracks
+  isolated one-step arithmetic changes and records the brighter Chrome pixels near contact geometry
+  separately under WP14.8. [Capture and signed inspection](../../../.orchestrate/evidence/ATMOSPHERE/WP14/exact-resume.md)
+
+  | Reference under the exact images directory | Old SHA-256 | New SHA-256 |
+  |---|---|---|
+  | `chrome/chrome-prechange-linear-3/manifest.json.gz` | `49c184a7093a4cdcdc1a654aeb8e03d163cfbf41edd475ff40827750edfe23e8` | `69caf6bc5b620b863ae8a5fe302edeb67449ed877173a0d58a55ab119b9d36a1` |
+  | `chrome/chrome-prechange-night-linear/manifest.json.gz` | `c71bee067d8607eb65319358f3babf6dff9cd66be6ca73118e40c82354ea3b9b` | `1fbddad302c22c5049dbf1e9fcda833831746cd0bdcb49dcdf62ed328a411a53` |
+  | `chrome/chrome-prechange-night-sdr/manifest.json.gz` | `3b1acc0b7cd40e190f0df280c24d2a0dc26be84ca628101505f8df8c74959dcb` | `c22c7119a6ff21e2426f6bfd7c0efae222bf978d6c24c403fd40d29699e0cc94` |
+  | `chrome/prechange-chrome-fixed-manifest.json.gz` | `4cae7ba415e3b2af33b5518ab675b5908e2d67078984a51a7bd88b7fcd032d6b` | `51acc4e66498b5c3e7e88a0ce389fcfb8529da1e832abf63fe91e2b95d21f262` |
+  | `native/letterbox-bgra8-1/mirror-light-present.png` | `ffd8ef5607b6ac3c2f91b5564d5d2fa57533623a7ba1e9f24065d02b96045fa4` | `e0d3d2f9537c13c4aabf9d96b318a99531f702075a9baa45225488956fcc40d3` |
+  | `native/letterbox-bgra8-1/mirror-light.surface-bgra8.gz` | `ecedadb8fe1df0753e586b1cb91fc469ac572112ae39bcf5739d39d2f1b120ae` | `dfa99bf1931c0c4b0410b284c0dcb305dbd5d9dc8036f40421db13d95792b74f` |
+  | `native/letterbox-bgra8-srgb-1/mirror-light-present.png` | `ffd8ef5607b6ac3c2f91b5564d5d2fa57533623a7ba1e9f24065d02b96045fa4` | `e0d3d2f9537c13c4aabf9d96b318a99531f702075a9baa45225488956fcc40d3` |
+  | `native/letterbox-bgra8-srgb-1/mirror-light.surface-bgra8.gz` | `ecedadb8fe1df0753e586b1cb91fc469ac572112ae39bcf5739d39d2f1b120ae` | `dfa99bf1931c0c4b0410b284c0dcb305dbd5d9dc8036f40421db13d95792b74f` |
+  | `native/night-linear/checkpoint-0.rgba16f.gz` | `04cee25b73b1572fab5923e64911f98b5c794868c554586c1a9fc4b9663b4307` | `81be9425144b2df5af3368819dfa65c49ecf73167f0eceed89176d18bf39b4ff` |
+  | `native/night-linear-off/checkpoint-0.rgba16f.gz` | `b6f96a68d0e50416efcdd7e3cef6371065751128e3dd3ed32e1770f1122bd29c` | `fe694be62004ac16240e36bcb0a92aa450b3fac94b115854801fb4c1eb17f29a` |
+  | `native/night-sdr/checkpoint-0.png` | `16fcaaca8141bb5ac48bc63e9450e5ec9c54a972066a75eb3359da1b9fa1cfa9` | `b6da76e310bcb9df46b556bd3c344c120fe8893e620a15c2b66a76e688ace6bb` |
+  | `native/night-sdr-off/checkpoint-0.png` | `7661c2462a5226491caf5575d08f39cde7d0290f66d44ed55cba50477490cae9` | `8902106515f2aed4c6cfbc651285da3e065a07df78bfb547b532770b24ebb742` |
+  | `native/scene-linear-1/approach.rgba16f.gz` | `67b3064206b4b3f66e0af72ca4d03e4098a912fd2b12d7159c857e0ec2885dc8` | `ca418568e1d777737ba375aff6f894184be3ca72144e48ce1950c791e15f50e8` |
+  | `native/scene-linear-1/approach.surface-bgra8.gz` | `8a40f379968c3c9434a0d4e0f7b96f0cf0097699537da953eef9cd9166342537` | `b515ccedef13455486188fe7ba02dd4cf13abf5c50afa73409ad8d6787ffb18e` |
+  | `native/scene-linear-1/mirror-light.rgba16f.gz` | `d5143c9f5e51ab7170f6eb1be92851c0c26be916f7c8efe78938eb78570e41e7` | `6cace3cc1be14c3758707662747b891ffaa8a6f83acd04d0c350a4a2b3c2d2b4` |
+  | `native/scene-linear-1/mirror-light.surface-bgra8.gz` | `3b7c4436ec4a85595db94a3ce72e90831dbdb57e5c7591a458756d39d8fa4f4a` | `23e6b1738cb4daadbdacfc2993f4d85757b7b814c59383cd464a2c7b7b37c7dc` |
+  | `native/scene-linear-1/near-plane.rgba16f.gz` | `fbbcdd4378c841f20183e986147e15090bfd712c62fc7821817768ed5597bcc5` | `b25005259bb94cb779950714acf81a8cd64cdfa8326c9cd24cc2a738c573db72` |
+  | `native/scene-linear-1/near-plane.surface-bgra8.gz` | `0b2eb247720fccedea511a8ac8418f7f05b56f7f3e71388459b248285abc7857` | `7b07b9694b46520869b90abe94ff394ef3e1ce136da6199ba734778fb7d18539` |
+  | `native/scene-linear-1/post-cut.rgba16f.gz` | `333f9aa24710f73480b827a427c2fac517a9f588fbc964613d61ef1b5d1d84be` | `1ba2dde371b1b4a7189050980f16f932927391d713af55444324146c5d0a7658` |
+  | `native/scene-linear-1/post-cut.surface-bgra8.gz` | `60145387b5548116f1251f391ae18b9039ed9eeeabda65a5f04dd0f81bd5a7cd` | `60c9869b32e876923bde9602f849ea255a5eb0cdfbee5030fdfdfd02bb2ece96` |
+  | `native/scene-linear-1/pre-cut.rgba16f.gz` | `46bcf38b9b4624bcfd6a52c7df6561fb302ec50bcd6d1f0f4c1acb8eba7cbc3d` | `1395b6d825c194a928a88394ad03a05d9653f65c0b540dbd2c2e2dce619a6c63` |
+  | `native/scene-linear-1/pre-cut.surface-bgra8.gz` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` | `088c6ccdc5298d4c75e35596e33e33a0434e5177e647a4b2a777a968989704c2` |
+  | `native/sdr-1/approach.png` | `84a846432b7e8dd172671df05cd8d0a8a663e68db3b80031e06a050716487efc` | `44743e7f2338ab9b8282bbb969d3c0771da9de1236614895c3ae15a3eefb9b79` |
+  | `native/sdr-1/approach.surface-bgra8.gz` | `8a40f379968c3c9434a0d4e0f7b96f0cf0097699537da953eef9cd9166342537` | `b515ccedef13455486188fe7ba02dd4cf13abf5c50afa73409ad8d6787ffb18e` |
+  | `native/sdr-1/mirror-light.png` | `4c1212be51935ac107c555c000d135cbb197ce4da1a4e68a2cffdade16e4d814` | `b5f832920a1acdcd1d627812932058e3ecf13ce8b4358a6748e88766bf0c3bd1` |
+  | `native/sdr-1/mirror-light.surface-bgra8.gz` | `3b7c4436ec4a85595db94a3ce72e90831dbdb57e5c7591a458756d39d8fa4f4a` | `23e6b1738cb4daadbdacfc2993f4d85757b7b814c59383cd464a2c7b7b37c7dc` |
+  | `native/sdr-1/near-plane.png` | `0393da6c4ee20e9cfb9921a174712689284620c803a09f0ccbf621db5a0ebfc1` | `cad97f6d6a82883a28c9d2a53ceda4370b24805d7d90923a41cce179b14d2866` |
+  | `native/sdr-1/near-plane.surface-bgra8.gz` | `0b2eb247720fccedea511a8ac8418f7f05b56f7f3e71388459b248285abc7857` | `7b07b9694b46520869b90abe94ff394ef3e1ce136da6199ba734778fb7d18539` |
+  | `native/sdr-1/post-cut.png` | `a14db813bdf91153fea22db6b180f630ad2c22891c573df286302e4297cf62ba` | `cc783d44d88e9d36d87813787219944fa52aa7dfbba6a910ebbbf7e02af818ae` |
+  | `native/sdr-1/post-cut.surface-bgra8.gz` | `60145387b5548116f1251f391ae18b9039ed9eeeabda65a5f04dd0f81bd5a7cd` | `60c9869b32e876923bde9602f849ea255a5eb0cdfbee5030fdfdfd02bb2ece96` |
+  | `native/sdr-1/pre-cut.png` | `11a43179fd644ac38e00162678a3a3b849aaef885f4057b0c30c55e60e71706c` | `df8af88b3f118618b1ab56855f95e7d57b24b2dda2a1d99fc07d35f4ff32caac` |
+  | `native/sdr-1/pre-cut.surface-bgra8.gz` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` | `088c6ccdc5298d4c75e35596e33e33a0434e5177e647a4b2a777a968989704c2` |
+  | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `cd75fcbe809ead9b487dd5b271764a2cd5d4f961ec295a6119a6b6f82145d3f7` |
+  | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `3db898230da20aa281d43708b407e92c4d4ac162cde8463e86277e20af465395` |

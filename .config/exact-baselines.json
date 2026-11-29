@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-exact-images-and-realtime-motion",
-        "module": "APPLE-TILE",
+        "anchor": "ruling-on-atmosphere-wp14",
+        "module": "ATMOSPHERE",
         "milestone": "WP14",
-        "reason": "Expose fixed comparisons and realtime motion within both native matrices and supervise fixed captures by progress"
+        "reason": "Enable screen-space ambient occlusion in the showcase"
       },
-      "pin": "fbada7c55f007972e88f1851fa30865001b9a05dbef09b675d4ee82b078285ed"
+      "pin": "c1f7009f962e6813f2d720867755c057b4093874d8abb6f031f2607c7963f15d"
     },
     {
       "id": "chrome-day-sdr",
@@ -56,12 +56,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp13",
+        "anchor": "ruling-on-atmosphere-wp14",
         "module": "ATMOSPHERE",
-        "milestone": "WP13",
-        "reason": "Reserve the full Sun guard band after snapping and outline shifts"
+        "milestone": "WP14",
+        "reason": "Enable screen-space ambient occlusion in the showcase"
       },
-      "pin": "1636ca6b412b4e4793ebc731d99e2d1197b66be1764c2332d24e62abb1b5d635"
+      "pin": "06b8f5fe9fc79ec670b8316b507fe2849df894c999f3d774dfe5f1dbfadb78ec"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -77,12 +77,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp13",
+        "anchor": "ruling-on-atmosphere-wp14",
         "module": "ATMOSPHERE",
-        "milestone": "WP13",
-        "reason": "Reserve the full Sun guard band after snapping and outline shifts"
+        "milestone": "WP14",
+        "reason": "Enable screen-space ambient occlusion in the showcase"
       },
-      "pin": "0fb29044f519c33618415dc274be791cce846cca3e4e6a625d90c226ed41001e"
+      "pin": "fcd42c0553ef0a2283c531c2080e1bbde73d5faf0a48ecf4308e13c2e31d3643"
     },
     {
       "id": "chrome-night-sdr",
@@ -98,11 +98,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wasm-a-chrome-capture-runs",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP3"
+        "anchor": "ruling-on-atmosphere-wp14",
+        "module": "ATMOSPHERE",
+        "milestone": "WP14",
+        "reason": "Enable screen-space ambient occlusion in the showcase"
       },
-      "pin": "232a542053db88234051f5ed50115bda20c28f7eb005187cd811e40a4e6e9cc8"
+      "pin": "d870bd27409ffcad925d84eb90fb097247d793126ea8a979959abc358eb9ef75"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -118,11 +119,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-wasm-a-chrome-capture-runs",
-        "module": "BASELINE-GUARD",
-        "milestone": "WP3"
+        "anchor": "ruling-on-atmosphere-wp14",
+        "module": "ATMOSPHERE",
+        "milestone": "WP14",
+        "reason": "Enable screen-space ambient occlusion in the showcase"
       },
-      "pin": "62c0f2eeece70f5eb0da1defc9dbf88e104d5e32ffece7e122551128d5d8f2a7"
+      "pin": "062ef9983897667df41b33d4f24d98d8164c629b6ab3bc0b1418fd130305ca59"
     }
   ],
   "retired": []
