@@ -534,7 +534,17 @@
           "output": 26177,
           "turns": 1
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "Restore verification and packaging retries for retained pre-WP5 manifests that recorded a temporary tool failure. Prove the retry against the original writer hashes, including after an earlier successful retry, while preserving hard failures for a failed child or a demonstrated source mismatch.",
+          "host": "codex",
+          "at": "2026-11-29T18:50:20Z"
+        }
+      ],
+      "counted_from": "2026-11-29T18:50:20Z",
+      "counted_after": 4
     }
   },
   "tasks": [

@@ -315,14 +315,15 @@
           "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "A packaging failure prevents retrying an intact capture",
           "repeat": true
         }
-      ]
+      ],
+      "diagnoses": 1
     }
   ]
 }
