@@ -8,7 +8,10 @@
       ".orchestrate/evidence/GAME-SDK/design-review-15.md",
       ".orchestrate/evidence/GAME-SDK/design-review.md"
     ],
-    "at": "2026-11-28T20:29:34Z"
+    "at": "2026-11-28T20:29:34Z",
+    "items_owed": [
+      "WP20"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -969,6 +972,15 @@
         "at": "2026-11-28T17:04:25Z"
       },
       "ends_stretch": true
+    },
+    "WP20": {
+      "definitions": "22c213ab02ff9b9a6a4691fe46a08f9ad1624433f5df9efbb2adff65c4eb1a11",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests keeps failing, and the bisect can't name a commit because the same failures appear",
+        "at": "2026-11-29T10:44:08Z"
+      }
     }
   },
   "tasks": [
@@ -1067,11 +1079,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 2 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T20:29:34Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests keeps failing, and the bisect can't name a commit because the same failures appear on the commit it marked good (b2fbc38ac). The failures are all time limits hit while up to ten builders and their merge checks load the Mac: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", and the whole stage timing out after 3000 s), script-suite captures that time out after 180 s, the 2D profile guard, and a game-rules `rules-entry` subprocess timeout. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest test suite possible, long tests on main rather than in merge checks, small worlds and CPU first. So the fix is not longer timeouts. Find which of these tests are real-time or capture-bound, and plan the fix in the owning modules: make them independent of machine load where they can be (fixed-step or offscreen timing instead of wall-clock deadlines), and move the ones that must measure real time out of workspace-tests into a separately scheduled tier that runs only on a quiet machine. Keep every check that guards correctness. Name the owning module and work package for each change.\n",
+      "at": "2026-11-29T10:44:08Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-11-28T20:29:34Z"
+    "host": "claude",
+    "at": "2026-11-29T10:44:08Z"
   },
   "design_history": [
     {
