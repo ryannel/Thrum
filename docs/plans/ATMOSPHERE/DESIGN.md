@@ -2621,6 +2621,16 @@ screen-space method and reports the reason.
   length, the builder ends `BLOCKED` with frames. It does not add a prepass, blur the result until contacts
   go soft, or multiply the finished colour.
 
+### Reproducing the native Sun references (WP15)
+
+The source for the native reference images is the committed WP13 guard-band renderer at `fd0568ae7`.
+Draw them with the registered capture scripts, the verifier’s Rust 1.99.1 release build with
+`draw-probe,thrum-render/creation-counters`, and a fresh cook of the registered valley. Build the repair
+candidate in a separate fresh Cargo target directory and run the registered verifier against those images.
+For each build, record the actual compiler and executable, source revision, route and cooked root.
+The matrix manifest identifies the checkout that invoked it, which can differ from the executable’s source.
+WP14.8 compares its off path against the resulting native set and the four existing Chrome sets.
+
 ### Exact baselines for WP14
 
 WP14 is meant to change the showcase's default output, so [rule 1](../ARCHITECTURE.md#exact-baselines) applies
@@ -2630,6 +2640,9 @@ day and by night, and all five are expected to move: sky light reaches the groun
 that move are on surfaces within about the radius of another surface: the foot of the sphere, the rock and the
 cubes, and creases in the terrain. The sky, the stars and the bars do not move. Scenes of other modules ask
 for no occlusion, so no other exact test is expected to move.
+
+The starting native set is the WP13 guard-band output corrected under the
+[WP15 ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp15). WP15 lands before the off comparison.
 
 **What shows that occlusion alone moved them.** A scene resolved off draws the bytes of a scene that never
 asked, so the claimed commit with the showcase's occlusion turned off must draw the references the landing

@@ -4,23 +4,11 @@
 
 ## Open for the owner
 
-- Assumption: WP3 ends with a CPU diagnosis. The authored-spur replay and an in-game correction remain open under G3s.
-- Assumption: WP4 compares the reconstructed geometry cases in one bounded CPU trial. The original ray inputs and exact finite-disk match remain open under G3s.
-- Assumption: the governor's chart knob (4, 6 and 8 by tier) is the longest a chart refresh may be spread, and the atmosphere chooses each refresh's spread from how fast the Sun, the camera's altitude and the Sun's light are changing. A scrub shortens the spread, to every frame at 1.5° of Sun a frame, at the governor-off cost while it lasts.
-- Assumption: a refresh may let the sky's inputs move 0.2° of Sun, 10 m of altitude or 1% of light, and the Sun's value may tighten toward the horizon, to a rebuild every frame through the sharpest twilight. Other modules may rely on every chart being within three tolerances of the frame at the widest values, 0.6° of Sun.
-- Assumption: WP12.3 counts the saving as kept when four-frame refreshes cover at least three quarters of the frames of the Mac route's moving segment.
-- Assumption: with the governor off, a cloud's reflection under a cloud producer that has stopped writing keeps the old sunlight until the producer next writes, as today. Under the governor it is corrected.
-- Assumption: WP12 judges the knob at 4 in the Mac window and at 8 in Chrome, the longest spread at the slower display. Chrome at 4 is not captured.
-- Assumption: under WP13 a small thing stops casting a shadow where its thickest part, such as a cactus's trunk, would be under about a texel and a half, and every Sun shadow fades out by 2,048 m from the camera into the caster height map's ground shadows. The other choice is every prop casting to the horizon, at more maps or another technique.
-- Assumption: WP13 leaves two faint things out: the soft tip of a small prop's long shadow at a low Sun, and shimmer on a flat sheet the Sun grazes edge-on. The showcase has no sheet that casts.
-- Assumption: WP13 starts from ten 2048² cascades, the three nearest the camera drawn four times a frame, about 320 MB of depth, and the builder tunes them by eye and by the cost record.
-- Assumption: steady edges within 16 m are worth an estimated half a millisecond more of Sun work. Beyond that an edge along the shadow grid still moves a texel at a time, up to 4.6 pixels at full screen. The other choices are every cascade drawn four times, or smoothing over time, which trails behind a balloon's shadow.
-- Assumption: "mind the cost" is a paired cost record with named ways to cut it, not a budget, for the Sun's shadows (WP13.8) and for occlusion (WP14.6), with Apple rows at full screen and the 67% output scale. `APPLE-PRESENTATION` WP17 owns 120 Hz at full screen and waits for neither. If its closing sitting predates one and that record shows the frame slower, the builder asks the lead for the sitting again. The other choice makes WP17 wait.
-- Assumption: WP13 has no selection and no governor knob. A cascade redrawn every few frames would judder under a balloon's shadow at about 20 m/s.
-- Assumption: "the default path" means the showcase. The valley and the exit scene show screen-space ambient occlusion in every launch, on the Mac and in Chrome, and an engine scene that does not ask gets none. The other choice turns it on for every 3D scene. Starter and SDK scenes are `CREATOR`'s and `GAME-SDK`'s.
-- Assumption: the darkening is one frame late, as ray-traced occlusion already is, and follows a thing that arrives or leaves within a few frames. The other choice is a depth prepass, a second draw of the scene every frame.
-- Assumption: a thing outside the picture, or hidden behind another, darkens nothing, and a mirror shows no darkening. Ray-traced occlusion has neither limit.
-- Assumption: a scene that asks for ambient occlusion is never drawn without it. Where rays cannot run it gets the screen-space method, and over a device's binding limits the scene is refused, as today. The valley in Chrome has one sampled texture to spare. The other choice turns occlusion off there with a reason.
+- Assumption: WP14.6 records paired costs and ways to reduce them. `APPLE-PRESENTATION` WP17 owns the full-screen 120 Hz judgement. If WP14 slows the frame measured at its closing sitting, the builder asks the lead to repeat that sitting.
+- Assumption: the valley and exit showcase request screen-space ambient occlusion on Mac and Chrome. Other engine scenes opt in. `CREATOR` and `GAME-SDK` own their scenes’ defaults.
+- Assumption: a one-frame delay is acceptable if the darkening follows an object that arrives or leaves within a few frames.
+- Assumption: off-screen and hidden objects contribute no screen-space occlusion, and mirrors show none. The traced method covers those cases.
+- Assumption: a scene requesting occlusion falls back to screen space where rays cannot run. A device with insufficient bindings refuses the scene.
 
 ## WP5 Other modules read the one sky and Sun, and one cloud optical depth dims direct sunlight once
 
@@ -44,34 +32,18 @@
 
 ## WP13 Sun shadows hold still as the Sun moves, start at the foot of what casts them, and thin out with distance with no line where they stop, on the Mac and in Chrome
 
-Read [the Sun's cascades round the camera](DESIGN.md#the-suns-cascades-round-the-camera-wp13) first, then the
-module list's [seam ruling](../ARCHITECTURE.md#seam-ruling-for-atmosphere-wp13) and
-[baseline ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp13).
+[WP13 review](../../../.orchestrate/evidence/ATMOSPHERE/WP13-review.md)
 
-Start from [the diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP13-diagnosis/README.md): its frames
-are the "before" of each inspection and its `routes/` are the ones the items name, with
-[`exit-props-near.json`](../../../.orchestrate/evidence/ATMOSPHERE/exit-near-props/README.md) in a folder of
-its own. Leave them as they are and keep any changed copy in WP13's evidence folder. A route's
-`render_extent` must equal the take's game grid, so a row that draws another grid needs a copy with only
-that field changed.
+## WP15 The native valley references reproduce the merged Sun cascades
 
-WP13 resumes from `build/atmosphere` at `6a49b48df`, unmerged. Keep that build and add
-[rule 7](DESIGN.md#rule-7) and the 4 m cascade, starting from
-[the cause](../../../.orchestrate/evidence/ATMOSPHERE/WP13-edge-cause/README.md). If an edge is still seen
-to step, take [the design's four steps](DESIGN.md#if-an-edge-still-steps) before you stop. WP13.6 has no
-test and no figure to meet:
-[the diagnostics](DESIGN.md#wp13-diagnostics) only find a step you can see. Make the takes, the cost
-record, the baselines and their difference images again at the commit that is claimed.
-
-WP13.1 and WP13.2 select tests by name: `sun_cascade_layout` and `sun_cascades_gpu`. `WATERS` WP16 builds in
-the same Sun files, so whichever lands second carries the other's change. The cost record goes to
-`.orchestrate/evidence/ATMOSPHERE/WP13/cost.md` and ends with
-[the hand-off to WP17](DESIGN.md#wp13-hand-off-to-wp17). Its full-screen takes force the 67% output scale and
-120 Hz by launch setting, and only they hold the display awake.
+Build from main before applying the saved WP14 branch. Use the [WP15 reference ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp15)
+and the [clean-build procedure](DESIGN.md#reproducing-the-native-sun-references-wp15). The
+[diagnosis](../../../.orchestrate/evidence/ATMOSPHERE/WP15-plan/README.md) identifies the source commit and the two
+failing checkpoints. Keep any difference between the repair candidate and clean WP13 for diagnosis.
 
 ## WP14 Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome
 
-Read [ambient occlusion on the default path](DESIGN.md#ambient-occlusion-on-the-default-path-wp14) first, then
+Rebase the saved WP14 work after WP15 lands. Read [ambient occlusion on the default path](DESIGN.md#ambient-occlusion-on-the-default-path-wp14) first, then
 the module list's [seam ruling](../ARCHITECTURE.md#seam-ruling-for-atmosphere-wp14) and
 [baseline ruling](../ARCHITECTURE.md#ruling-on-atmosphere-wp14).
 

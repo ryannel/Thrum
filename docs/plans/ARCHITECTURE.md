@@ -1126,6 +1126,19 @@ one Sun visibility every scene reads.
   equalities do, needs no change.
 - **Everyone else.** Nothing is owed: the run on main after WP13's landing compares with the new references.
 
+<a id="ruling-on-atmosphere-wp15"></a>
+
+**Correction to the WP13 native refresh, 29 November 2026.** The final guard-band refresh in
+`6d7412a2b` retained native bytes that a clean build of its own source cannot reproduce.
+[The two Metal controls](../../.orchestrate/evidence/ATMOSPHERE/WP15-plan/README.md) place the discrepancy
+at that refresh. Under rule 2, `ATMOSPHERE` WP15 corrects `APPLE-TILE`'s `apple-tile-native` references
+before WP14. The permitted changes are the native fixtures whose stored pixels differ from clean WP13,
+their corresponding retained presentations, the native registry entry's `pin` and `refresh` (naming
+`ruling-on-atmosphere-wp15`, `ATMOSPHERE` and `WP15`), and the cause and old/new file hashes in both
+modules' logs. The existing comparisons, identities and sampling govern the repair. All four Chrome sets
+serve as controls in the full verification. WP14 then proves its off path against this corrected starting
+point before its separate ambient occlusion refresh.
+
 <a id="ruling-on-atmosphere-wp14"></a>
 
 **Ruling on `ATMOSPHERE` WP14 (with `APPLE-TILE` and `SHOWCASE`), 27 November 2026.** WP14 is meant to change
@@ -1147,8 +1160,8 @@ for exists; it is the showcase's default that moves, because the owner asked for
   other field of the registry, the comparisons, their sampling and every script stay as they are. Both
   modules' logs record the cause and each moved reference's old and new SHA-256. `ATMOSPHERE` WP14.7 holds
   this, and WP14.8 has a reviewer see that only occlusion moved them.
-- **After WP13.** WP14 is built after WP13 in the same module, so the references it replaces are the ones
-  WP13's refresh left, and the two refreshes never meet in one landing.
+- **After WP13.** WP14 follows the [WP15 correction](#ruling-on-atmosphere-wp15) to WP13’s native references.
+  Its off comparison uses those corrected native bytes and the four existing Chrome manifests.
 - **`SHOWCASE`'s two thresholded baselines.** The bare valley's six stops and the exit's rows show the same
   contacts and may move past their thresholds. They are not in the verifier and nothing on main compares
   them. WP14's builder does not touch them. `SHOWCASE` replaces them by

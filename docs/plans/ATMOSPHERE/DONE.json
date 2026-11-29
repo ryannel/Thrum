@@ -928,6 +928,45 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP15",
+      "name": "The native valley references reproduce the merged Sun cascades",
+      "status": "not_started",
+      "quality_bar": "The registered valley drawn by the clean WP13 guard-band renderer at fd0568ae7 on the Apple M3 Max. WP13.10 supplies the visual reference for the Sun shadows. The registered native matrices and four Chrome manifests supply the exact pixel and sample identities.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "The corrected native fixtures come from the registered APPLE-TILE captures of a clean fd0568ae7 release build and fresh registered valley cook. Portable SDR approach gives pixel SHA-256 9b4dc860650b7a93b28aef831a35300031312f9c6b212bc6a2446cdfa415b247 and Portable BGRA8 mirror-light gives 6da4ab0e445e1c3b4b90bda50bda1870cbf76f0f0785b3fed29d7b890f2b1e26. The original sample identities match.",
+          "inspect": "Viewed beside the original captures, does the valley still show the grounded Sun shadows accepted in WP13.10? Inspect the full frames and native-size difference masks for each moved checkpoint or still. Do the changes follow shadowed surfaces, contact edges or grazing self-shadow? Do the sky, stars and letterbox bars keep their bytes? Do the source receipt and capture hashes tie every replacement to the clean guard-band build, including both named checkpoints?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.2",
+          "statement": "On the clean repair candidate, a full registered verifier run passes all 38 M1 and four M2 comparisons and all 481 submitted records in each of the four Chrome sets. Both native recipes, the Portable repeat, both letterbox formats and the sample identities pass at the registered settings.",
+          "ask": "Does the successful verify --full record identify the candidate revision, release executable, cooked root and browser artifact, with both complete native matrix manifests and four passing Chrome digest comparisons? Does the build receipt identify a separate fresh target from the WP13 capture used to make the fixtures?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.3",
+          "statement": "The native refresh passes the reference guard. The protected-file diff contains only moved native reference images and their retained presentations plus the apple-tile-native pin and refresh authorized by ruling-on-atmosphere-wp15. The ATMOSPHERE and APPLE-TILE logs give the cause and both file hashes for every replacement.",
+          "check": "python3 scripts/exact_baselines.py guard",
+          "ask": "Does the landing match the WP15 ruling, including each old and new SHA-256 in both logs, all four Chrome pins, the original comparison files, sample identities and the two SHOWCASE baselines?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP14",
       "name": "Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome",
       "status": "not_started",

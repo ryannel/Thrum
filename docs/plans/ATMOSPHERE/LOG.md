@@ -1228,3 +1228,14 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   while p95 fell. Lead, repeat the APPLE-PRESENTATION WP17 closing sitting
   on the merged WP13 frame.
   [Endpoint timings, geometry and refresh receipts](../../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md)
+
+- 2026-11-29 WP15 precedes WP14 to correct WP13’s final native reference refresh (`6d7412a2b`).
+  Restoring only the preceding cascade fit reproduced the archived before executable and both earlier
+  references. Clean builds of the final fit reproduced the WP14 parent’s 17- and 5,594-pixel differences
+  with both Rust 1.99.1 distributions. [Controlled builds and submitted hashes](../../../.orchestrate/evidence/ATMOSPHERE/WP15-plan/README.md)
+
+- 2026-11-29 The completed WP3 and WP4 diagnostics, WP12 chart cadence and WP13 cascade work left the active
+  plan. The [surface Sun trial](DESIGN.md#wp3-surface-sun-visibility), [finite-disk cases](DESIGN.md#wp4-finite-disk-shadow-diagnostic),
+  [cadence tolerances and target settings](DESIGN.md#the-chart-cadence-wp12) and [cascade limits and costs](DESIGN.md#the-suns-cascades-round-the-camera-wp13)
+  retain their scope and assumptions. WP13 resumed from `6a49b48df` after the held sphere exposed a stepping
+  shadow edge. Its four shifted drawings and the 4 m cascade went through the [final review](../../../.orchestrate/evidence/ATMOSPHERE/WP13-review.md).
