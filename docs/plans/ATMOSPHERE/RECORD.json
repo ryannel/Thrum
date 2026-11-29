@@ -1367,6 +1367,32 @@
         "by": "plan",
         "task": "The builder of ATMOSPHERE WP14 says main fails the registered native exact baseline comparisons without its branch: the ",
         "at": "2026-11-29T02:42:17Z"
+      },
+      "ready_for_review": {
+        "commit": "ca7d418f76a6ae05139ccab2e660edf4fd254e63",
+        "checked": "433ee27b04094af4e98e2448d8d344f6e925ef5e",
+        "at": "2026-11-29T05:16:57Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 280578,
+          "cached": 42784128,
+          "output": 58630,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 280578,
+          "cached": 42784128,
+          "output": 58630,
+          "turns": 1
+        }
       }
     }
   },

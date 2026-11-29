@@ -930,7 +930,7 @@
     {
       "id": "WP15",
       "name": "The native valley references reproduce the merged Sun cascades",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The registered valley drawn by the clean WP13 guard-band renderer at fd0568ae7 on the Apple M3 Max. WP13.10 supplies the visual reference for the Sun shadows. The registered native matrices and four Chrome manifests supply the exact pixel and sample identities.",
       "items": [
         {
