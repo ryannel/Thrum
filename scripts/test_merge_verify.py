@@ -150,13 +150,14 @@ fi
         (self.root / "dev").write_text(
             "#!/bin/sh\nexec rustup run stable cargo test --locked --offline --lib\n"
         )
-        (self.root / ".gitignore").write_text("/target/\n/docs/evidence/\n")
+        ignored_evidence = Path("docs", "evidence")
+        (self.root / ".gitignore").write_text(f"/target/\n/{ignored_evidence}/\n")
         manifest = self.root / "Cargo.toml"
         package = '[package]\nname = "profile_probe"\nversion = "0.1.0"\nedition = "2024"\n'
         manifest.write_text(package)
         subprocess.run([*cargo, "generate-lockfile", "--offline"], cwd=self.root, env=self.env,
                        check=True, capture_output=True, timeout=FIXTURE_TIMEOUT)
-        local_evidence = self.root / "docs/evidence"
+        local_evidence = self.root / ignored_evidence
         local_evidence.parent.mkdir()
         config = Path(self.env["HOME"]) / ".cargo/config.toml"
         config.parent.mkdir(exist_ok=True)
@@ -178,7 +179,7 @@ fi
                 proof = local_evidence / "local.txt"
                 proof.touch()
                 self.assert_check(self.run_check(cargo_layout=True, **overrides), 0,
-                                  "checkout-local ignored path docs/evidence", passed)
+                                  f"checkout-local ignored path {ignored_evidence}", passed)
                 proof.unlink()
                 local_evidence.rmdir()
 
