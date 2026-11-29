@@ -1006,6 +1006,15 @@ async fn record(
             .continuous_source_mut()
             .hold_status_capture(status);
     }
+    if let Ok(scale) = crate::content::launch_value("THRUM_CAPTURE_RENDER_SCALE") {
+        if scale != "67" || governed {
+            return Err("the fixed capture render scale requires 67 and the governor off".into());
+        }
+        driver
+            .host_mut()
+            .set_render_scale(thrum_render::synthetic::RenderScale::Percent67)
+            .map_err(|error| error.to_string())?;
+    }
     let (preset_requested, preset_accepted) =
         prepare_parameters(&mut driver, scenario, &mode, haze_take, parity_checkpoint)?;
     if mode == "still"
