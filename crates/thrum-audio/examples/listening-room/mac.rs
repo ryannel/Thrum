@@ -203,15 +203,19 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
+        let mut result = Ok(());
         room.handle.read_outcomes(|outcome| {
-            // An interactive room does not depend on the outcome stream.
-            if args.script {
-                println!(
+            if args.script && result.is_ok() {
+                result = writeln!(
+                    io::stdout().lock(),
                     "outcome {} {:?} {}",
-                    outcome.number.0, outcome.fate, outcome.epoch
+                    outcome.number.0,
+                    outcome.fate,
+                    outcome.epoch
                 );
             }
         });
+        result?;
         thread::sleep(Duration::from_millis(4));
     }
     if let Some(path) = args.tap {

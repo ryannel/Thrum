@@ -9,6 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn main() {
-    eprintln!("The native listening room requires macOS. See docs/SOUND.md for the Chrome launch.");
+fn main() -> std::io::Result<()> {
+    use std::io::Write;
+    writeln!(
+        std::io::stderr().lock(),
+        "The native listening room requires macOS. See docs/SOUND.md for the Chrome launch."
+    )
 }
