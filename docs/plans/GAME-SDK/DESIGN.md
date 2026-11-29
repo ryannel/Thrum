@@ -425,6 +425,17 @@ Each invariant here is a mechanism a builder builds as written
   tick, even if every registered function comes from elsewhere. Without it, the game is a sketch.
   Function paths establish where a registered function belongs. Only the declaration chooses the module,
   so startup works with the game sources removed.
+- **The rules check is judged by what it finds, never by how long it takes.** The 2D profile guard and
+  `scripts/test_game_rules.py` run it in every merge's check and in `workspace-tests` on main, beside up to ten
+  builders and their checks, so a time limit on a step it starts fails it for the load on the Mac and says
+  nothing about the game. The declaration probe's ten-second limit did that from 29 November 2026 and held
+  main failing (`rules-entry` timed out after 10 seconds). So no process the check starts, the Cargo builds,
+  the probe it links or the probe's run, has a time limit of its own. A game whose `game()` never returns is
+  ended by the limit of the command that called the check, as a test that never ends is. The check and its
+  suite also build on what an earlier run built: a warm run rebuilds the game being checked, the suite's
+  scratch games and the probe, never `thrum` and its dependencies, so the suite costs a merge its cases and not
+  a cold build of the engine each run. How the build products are kept, and how concurrent checks from other
+  checkouts share them, is the builder's choice within [the storage rules](../../ASSET-LIFECYCLE.md).
 - **A game's rules are its `rules` module**: `src/rules.rs`, or `src/rules/` and everything under it, or, in
   a game that is one file, a `mod rules { .. }` block in that file. It holds the game's components, scene
   types, action maps, prefab names and rules. [The check](#8-numbers) builds it on its own, a block lifted
@@ -4473,7 +4484,7 @@ measurement or a collapse:
 
 ## The work packages
 
-Nineteen, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+Twenty, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Numbers are names, not the order: WP3, WP5, WP6 and WP7 keep the numbers other
 modules already wait on. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
@@ -4485,6 +4496,7 @@ a module not yet built come after WP7, so nothing `SWARM` waits on waits for the
 |---|---|---|
 | WP1 | Sections 2, 3 and 4 with no window, for [the headless subset](#what-wp1-compiles): the world, rules in written order with each rule's edits landing when it ends, parameter structs, scenes as types, phases with their clock and `resume`, timers, the test harness; the surface and documentation checks | Nothing |
 | WP11 | Prefabs and the tree of section 2: prefab names in `prefabs!` blocks that the program lists for the SDK, variants and what a spawn must bring; `Transform2d` and `Transform3d` as plain data made from integers; children, parts, attaching and disabling, with turns that are quarter turns, which need none of WP2's angle maths (WP2.3 proves `keep_world` under any other angle); `keep_world` with its bound and its refusals; the access check made on what exists | Nothing |
+| WP20 | [The rules check under load](#1-a-game-one-crate-one-package-one-value): no time limit of its own on anything it starts, and warm rebuilds in its suite and the 2D profile guard. Placed before WP2's next round, because its fault fails `workspace-tests` and every work package's Ready for Review on main | Nothing |
 | WP2 | Sections 5 and 8 and `Space2d`: the numbers page and the rules check; action maps and how a button's presses are counted, players as stays in seats, a controlled character, bots; the crowd on the SDK, equal on three targets, with its cost | `SIM-2D:WP3`, Done |
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | Nothing still open |

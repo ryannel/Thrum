@@ -40,6 +40,11 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
+## WP20 A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run
+
+Main's `workspace-tests` fails until this merges, so it comes before WP2's next round. The mechanism is
+[the rules check under load](DESIGN.md#1-a-game-one-crate-one-package-one-value); why is in [the log](LOG.md).
+
 ## WP2 A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does
 
 `crowd-sdk` is a new game at `examples/crowd-sdk`, registered with its conformance entry as `crowd-2d` is:

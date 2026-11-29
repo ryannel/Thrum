@@ -3038,7 +3038,7 @@ No work package on the road to the exit waits on this module: none of `APPLE-PRE
 
 | `GAME-SDK` work package | Waits for | Because |
 |---|---|---|
-| WP1, WP11, WP2, WP12 | `SIM-2D:WP3`, Done. The owner approved the design on 27 November 2026 | New crates, with additions in `thrum-core`, `thrum-sim2d` and the rules profile. No V1 builder works there |
+| WP1, WP11, WP20, WP2, WP12 | `SIM-2D:WP3`, Done. The owner approved the design on 27 November 2026 | New crates, with additions in `thrum-core`, `thrum-sim2d` and the rules profile. No V1 builder works there |
 | WP3 | Nothing still open | It uses `RENDER-2D`, `CONTENT-LOOP`, `CREATOR` and `HOST` as built |
 | WP4 | For its change to the 3D scene's instance passes (ruling 8), the V1 work packages that hold those passes, their motion vectors or their compiled shaders: today `APPLE-PRESENTATION` WP8 to WP12, `RAY-TRACING` WP6 and `MESH-SHADING` WP3 | It uses `CONTENT-LOOP`, `ATMOSPHERE`, `CREATOR` and `HOST` as built, and a model that turns between ticks needs the passes changed |
 | WP5 | `SESSION:WP7` | A game in a match is stepped by a driven world |

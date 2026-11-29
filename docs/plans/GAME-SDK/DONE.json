@@ -189,6 +189,58 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP20",
+      "name": "A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run",
+      "status": "not_started",
+      "quality_bar": "A check whose verdict is the same on a quiet Mac and on one loaded by ten builders, as a correct `cargo test` is: the answer comes from the rules, and only the time from the load. Its cost in a merge's check is what the test tiers ask of a merge-tier suite: a warm run pays for its cases, not for a build of the engine.",
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "The rules check waits for a game's declaration however long a busy Mac takes to give it. No process the check starts, the Cargo builds, the probe it links or the probe's run, has a time limit of its own. A case in `scripts/test_game_rules.py` whose name contains `slow_declaration_probe` shows that a declaration probe taking longer than ten seconds passes the check, and the case adds no more than a few seconds to the suite. Every case the suite held at commit `4c5397d9bae5` still runs and passes, with its refusals and their diagnostics unchanged, and `python3 scripts/sim2d_profile.py check` passes.",
+          "check": "python3 -m unittest discover -s scripts -p test_game_rules.py -k slow_declaration_probe && python3 scripts/test_game_rules.py && python3 scripts/sim2d_profile.py check",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/game_rules.py",
+            "scripts/game_rules_rustc.rs",
+            "scripts/test_game_rules.py",
+            "scripts/sim2d_profile.py",
+            "crates/",
+            "examples/crowd-sdk/",
+            ".config/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "The rules check's suite and the 2D profile guard build on what an earlier run built. Of two runs one after the other in one checkout, the second compiles again only the packages a run writes fresh: the game being checked, the suite's scratch games, the guard's control packages and the declaration probe. `thrum`, the engine crates it is built from and their dependencies are not compiled again. Record: for `python3 scripts/test_game_rules.py` and for `python3 scripts/sim2d_profile.py check`, each of the two runs' compiled packages and wall time, with the load on the Mac during it.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP20/warm_rerun.py",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/game_rules.py",
+            "scripts/game_rules_rustc.rs",
+            "scripts/test_game_rules.py",
+            "scripts/sim2d_profile.py",
+            "crates/",
+            "examples/crowd-sdk/",
+            ".config/",
+            "Cargo.toml",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP2",
       "name": "A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does",
       "status": "in_progress",
