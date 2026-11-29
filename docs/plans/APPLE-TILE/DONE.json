@@ -519,7 +519,7 @@
     {
       "id": "WP15",
       "name": "Fixed capture cancellation waits for its worker to be ready",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Cancellation is judged from process events even when the scheduler delays a healthy child.",
       "items": [
         {
