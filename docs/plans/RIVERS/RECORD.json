@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "e055683625b619f431704e8aa7a9f7f0fce2f2fa0881a3764b4749322ab197f0",
+      "definitions": "b4c8508d3042b1dfa2a0588267974ea2a93611a71eca54f8659ca436c8e330c8",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Unblock RIVERS WP6. The builder wrote: A planner needs to resolve the middle-gauge overlap and plunge contact while pres",
-        "at": "2026-11-29T23:20:41Z"
+        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-11-29T23:47:32Z"
       },
       "human_feedback": [
         {
@@ -1596,11 +1596,15 @@
     {
       "task": "Unblock RIVERS WP6. The builder wrote: A planner needs to resolve the middle-gauge overlap and plunge contact while preserving the recorded paths and chart footprint. Handoff: .orchestrate/evidence/RIVERS/WP6-handoff.md; unmerged work on build/rivers at c30ff91ad4d9. The owner's recorded feedback: \"keep trying, pass it to a planner and see if they can help\", and today the owner asked to push on.\n\nSeveral rounds of closed-packet sheet geometry (tapered, rolling, interleaved shoulders, lingering spray) have each failed the whole look on Metal and Chrome. Before planning another round, research how shipped games of the reference tier draw a waterfall that reads well within budget (The Last of Us Part II, Uncharted 4, Horizon Forbidden West, Red Dead Redemption 2, Ghost of Tsushima, and current published real-time waterfall techniques): typically a sheet mesh with flow-mapped, scrolling layered textures, a white-water foam layer that accelerates down the fall, GPU particle spray and mist at the base, and a churning pool with its own foam and normal motion. Choose the representation from that research, not from what the branch has; drop the recorded-path and contract constraints where they force a look that fails, and say why. Plan one bounded candidate with a whole-look gate first (I judge the whole look myself), a stated cost budget, and a stop if it fails. A plan you keep ends with `KEEP RIVERS WP6: builder: <where the plan provides it>`.\n",
       "at": "2026-11-29T23:20:41Z"
+    },
+    {
+      "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-11-29T23:47:32Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T23:20:41Z"
+    "at": "2026-11-29T23:47:32Z"
   },
   "design_history": [
     {
