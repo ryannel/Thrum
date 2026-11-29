@@ -2089,7 +2089,7 @@
     {
       "id": "WP17",
       "name": "The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2198,7 +2198,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "Replan WP17.7 to address the rectangular horizon banks and gameplay cost after the sole permitted candidate failed both screens.",
+        "work": {
+          "commit": "0974da5f51b2532c64017ce477381e22e890acc3",
+          "branch": "build/clouds",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP17-handoff.md"
+      }
     },
     {
       "id": "WP25",
