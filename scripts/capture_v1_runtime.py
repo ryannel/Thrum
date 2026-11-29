@@ -322,8 +322,8 @@ def run(args):
                             packaging_pending=False, incomplete_conditions=str(error))
         except CapturePackagingError as error:
             manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
-        except SpoolDecoderUnavailable as error:
-            record_decoder_unavailable(manifest, error)
+        except OSError as error:
+            record_verification_failure(manifest, error)
         except Exception as error:
             manifest.update(complete=False, capture_complete=False, could_not_judge=False,
                             packaging_pending=False, failure=str(error))
@@ -512,14 +512,17 @@ def run(args):
         validate_source(output, manifest, runtime)
         manifest.update(capture_complete=True, packaging_pending=True)
         if not args.defer:
-            finalize(output, manifest, runtime, args.verify_only)
+            try:
+                finalize(output, manifest, runtime, args.verify_only)
+            except OSError as error:
+                record_verification_failure(manifest, error)
     except CaptureUnjudged as error:
         manifest.update(complete=False, capture_complete=False, could_not_judge=True,
                         incomplete_conditions=str(error), failure=str(error))
     except CapturePackagingError as error:
         manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
     except SpoolDecoderUnavailable as error:
-        record_decoder_unavailable(manifest, error)
+        record_verification_failure(manifest, error)
     except Exception as error:
         manifest.update(complete=False, capture_complete=False, could_not_judge=False,
                         packaging_pending=False, failure=str(error))
@@ -540,9 +543,9 @@ def run(args):
         raise SystemExit(failure_detail(manifest))
 
 
-def record_decoder_unavailable(manifest, error):
+def record_verification_failure(manifest, error):
     # Any saved hard failure has already refused finalization. Revisit a prior
-    # incomplete verdict only after the decoder can check the retained bytes.
+    # incomplete verdict only after verification can read the retained bytes.
     manifest.pop('failure', None)
     manifest.pop('incomplete_conditions', None)
     manifest.update(complete=False, could_not_judge=False, packaging_pending=True,

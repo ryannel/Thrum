@@ -295,8 +295,9 @@ python3 scripts/capture_v1_runtime.py --output tmp/t2-capture-m0/pan --finalize 
 
 This verifies every full source frame without duplicating PNGs/movie. Omit `--verify-only` to create all PNGs,
 `timeline.ffconcat`, `preview-1x.mp4` and `contact.png`. PNG round trips must match the same original hashes.
-If `zstd` cannot start, finalization exits 1 and records `verification_failure`. Restore the decoder and run the
-same finalization command on the retained archive. The retry also works with older manifests that stored a
+If `zstd` cannot start or finalization cannot read the runtime report or spool, it exits 1 and records
+`verification_failure`. Restore the decoder or source access and run the same finalization command on the
+retained archive. The retry also works with older manifests that stored a
 decoder or packaging error in `failure`. A saved OS error without a filename is retryable if the older driver
 recorded that capture had completed, as can happen when a write to an open PNG runs out of space.
 `--verify-only` checks the original writer hashes and leaves failed packaging pending. Restore access to

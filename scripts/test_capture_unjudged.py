@@ -391,6 +391,44 @@ sys.exit(exit_code)
                     final = self.assert_verdict(self.finalize_command(outcome), 75, 'interval incomplete')
                 self.assertNotIn('verification_failure', final)
 
+    @unittest.skipIf(os.geteuid() == 0, 'root can read files with mode 000')
+    def test_unreadable_retained_source_can_be_retried(self):
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        for member in ('runtime.json', 'frames.rgba', 'frames.zst'):
+            with self.subTest(member=member):
+                compressed = member == 'frames.zst'
+                pixels = encoded if compressed else RGBA
+                runtime = self.frame_runtime(spool_encoding='ZstdDelta' if compressed else 'Raw')
+                writer = runtime['writer_result']['Ok']
+                writer['encoded_bytes'] = len(pixels)
+                captured = self.assert_verdict(self.run_capture(member, runtime, pixels=pixels), 0)
+                output = self.root / member
+                source = output / member
+                report = output / 'runtime.json'
+                spool = output / captured['spool_file']
+                report_bytes = report.read_bytes()
+                original_mode = source.stat().st_mode
+                source.chmod(0)
+                try:
+                    denied = self.finalize_command(member)
+                finally:
+                    source.chmod(original_mode)
+                failed = self.assert_verdict(denied, 1)
+                self.assertIn('Permission denied', denied[2])
+                self.assertIn(member, failed['verification_failure'])
+                self.assertNotIn('failure', failed)
+                self.assertTrue(failed['capture_complete'])
+                self.assertTrue(failed['packaging_pending'])
+
+                verified = self.assert_verdict(self.finalize_command(member), 0)
+                self.assertTrue(verified['complete'])
+                self.assertFalse(verified['packaging_pending'])
+                self.assertNotIn('verification_failure', verified)
+                self.assertEqual(verified['records'][0]['rgba_sha256'], writer['frame_sha256'][0])
+                self.assertEqual(verified['lossless_source_archive']['decoded_frames_verified'], 1)
+                self.assertEqual(report.read_bytes(), report_bytes)
+                self.assertEqual(spool.read_bytes(), pixels)
+
     def test_legacy_tool_launch_failure_can_be_retried(self):
         encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
         changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])

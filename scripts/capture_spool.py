@@ -17,10 +17,14 @@ def decoded_frames(path, encoding, expected, frame_bytes=None, frame_limit=1024)
         raise ValueError('capture record limit exceeded')
     process = None
     if encoding == 'ZstdDelta':
-        try:
-            process = subprocess.Popen(['zstd', '-d', '-q', '-c', str(path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        except OSError as error:
-            raise SpoolDecoderUnavailable(f'could not start independent zstd decoder: {error}') from error
+        # Open the spool here so a source access error never appears as EOF
+        # from a decoder that started successfully but could not open its input.
+        with Path(path).open('rb') as source:
+            try:
+                process = subprocess.Popen(['zstd', '-d', '-q', '-c'], stdin=source,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            except OSError as error:
+                raise SpoolDecoderUnavailable(f'could not start independent zstd decoder: {error}') from error
         stream = process.stdout
     elif encoding == 'Raw':
         stream = Path(path).open('rb')
