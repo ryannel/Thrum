@@ -2103,7 +2103,7 @@
     {
       "id": "WP20",
       "name": "A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "The breakers on the beaches of Horizon Forbidden West, seen from the sand and from just above: the white of a pitching face follows the curl of the water and breaks up as foam does, the underside of the lip is one edge, a front's ends taper into the swell, and nothing straight-sided shows or flashes in the face as the crest passes. The pitch, peel and connected bore are the ones WP13 passed. The reference shows what a cue should look like, and the lists in the items decide.",
       "items": [
@@ -2173,7 +2173,17 @@
           "item": "WP20.1",
           "repeat": false
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "The WATERS plan needs to authorize another bounded repair for the gale handoff.",
+        "work": {
+          "commit": "57a7594c99d0ffcb84c33fd7fa8bf578f534874a",
+          "branch": "build/waters",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP20-handoff.md"
+      }
     },
     {
       "id": "WP10",
