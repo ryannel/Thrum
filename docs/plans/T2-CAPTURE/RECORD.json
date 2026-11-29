@@ -569,7 +569,7 @@
         {
           "verdict": "fail",
           "commit": "9a4e4c40be7a2d0009c9f18820dfe3e993866eee",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-7.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass"
@@ -597,6 +597,38 @@
             "turns": 1
           },
           "at": "2026-11-29T21:39:15Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0d37a9cf1007a7d01d0cbadc3fa218c88bc13223",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A temporary source read denial permanently invalidates a completed capture",
+              "repeat": true
+            }
+          ],
+          "summary": "WP5.1 and WP5.2 pass. WP5 fails on a retained-capture regression outside the items. The current finalizer recovers from a temporary read denial it records itself, but it permanently rejects an intact raw spool when the pre-WP5 finalizer recorded the same denial.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 94561,
+            "cached": 1233408,
+            "output": 6648,
+            "turns": 1
+          },
+          "at": "2026-11-29T22:10:22Z"
         }
       ],
       "authorised": {
