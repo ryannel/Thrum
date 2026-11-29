@@ -620,7 +620,7 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West\u2019s falls seen from the bank, at the scale of the island stream. Follow the whole waterfall in motion from crest to pool on Metal and hardware Chrome. DESIGN.md\u2019s Waterfall inspection sets the views, gauges and visual bar for both hosts.",
+      "quality_bar": "Horizon Forbidden West\u2019s bank view and plunge pool at island-stream scale. In the running Metal and hardware Chrome game, at normal speed, the whole middle fall must read from the bank through the flank as separate heavy masses vanishing into a moving boil. DESIGN.md\u2019s Waterfall inspection sets the remaining views and gauges.",
       "items": [
         {
           "id": "WP6.1",
@@ -659,18 +659,19 @@
         },
         {
           "id": "WP6.4",
-          "statement": "On the Mac the middle-gauge waterfall reads as a shipped high-end game's fall in motion. The wet crest turns visibly at all three gauges. The trickle separates into irregular streams and the middle flow has an opaque, clumped body whose shape and acceleration read from the front and side in daylight and low sun.",
-          "inspect": "Use the Mac realtime takes in DESIGN.md \u00a7 Waterfall inspection. 1. Answer the whole-fall question in point 1 before judging components. 2. Judge the crest, falling body and light in points 2\u20134 at their named gauges, views and distances. Record the yes or no and a visible reason for each. A failed whole-fall reading fails this item.",
+          "statement": "On Metal the whole middle-gauge fall passes the bank-to-side track. The revised island's wet rock shoulder and recessed notch feed unequal tongues. Water masses turn, accelerate, overlap in depth and enter the boil at distinct places. The trickle, all three crests and the middle flow in daylight and low sun meet the waterfall inspection.",
+          "inspect": "1. At 1\u00d7 on the middle-gauge T2 realtime track, answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. Give the verdict and a view and time. A no fails this item. 2. In the front and flank views identify a near mass hiding and revealing a farther one. Can you follow their arrivals when the spray parts? A hole in one face, angular open edges, or a rim spanning the contacts fails. 3. Judge the turn, body and lighting at the gauges, distances and views in points 2\u20134.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "ask": "Do the ground drawn in the fall selection and the packaged fall record come from the same revised bed on both hosts? At the middle gauge do its launch points and contacts show the offset shoulder and notch in plan view? Below the wet turn, can the closed packets move and occlude one another with the shared backing face fully absent?"
         },
         {
           "id": "WP6.5",
-          "statement": "On the Mac the middle flow lands in spray with visible depth. At middle and high flow the boil grades into pale water, broken foam trails and calmer reflective water. Rings travel to the banks. When the lip closes the pool calms against the rock.",
-          "inspect": "Use the same whole-fall verdict and the Mac realtime bank and overhead takes in DESIGN.md \u00a7 Waterfall inspection. 1. Judge the airborne contact at the middle gauge by point 5. 2. Follow foam through the pool, the rings and reflection, and the waterline through closure by point 6. Name the moment and view for a failed cue.",
+          "statement": "On Metal the middle fall disappears into the moving boil as local spray rises and falls at different depths. At middle and high flow the boil grades into pale water, broken foam trails and calmer reflective water. Rings travel to the banks. When the lip closes the pool calms against the rock.",
+          "inspect": "1. At 1\u00d7 answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1, for this revision's middle-gauge bank-to-side take. A no fails this item. 2. From the 2 m bank and 15 m overhead views judge the middle-gauge contact by point 5, including the interval between plumes. 3. Follow the middle and high receiving pools and the waterline through closure by point 6. Record a view and time for each failed cue.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -692,7 +693,7 @@
           "id": "WP6.7",
           "statement": "In hardware Chrome the low and middle falls, all three crests, and the middle and high receiving pools meet the same waterfall inspection as on the Mac. Guard: the fall case reads submitted WebGPU motion and pool foam.",
           "check": "node scripts/check_water_browser.mjs --case fall",
-          "inspect": "On hardware Chrome WebGPU use the browser's own T2 realtime takes for DESIGN.md \u00a7 Waterfall inspection. 1. Give the whole-fall verdict in point 1 at normal playback speed. 2. Answer points 2\u20136 on the same views and gauges as Metal, including the low-sun side and the drying pool. Cite the browser sequence and time for any failure.",
+          "inspect": "1. In hardware Chrome WebGPU play the browser\u2019s own T2 realtime middle-gauge bank-to-side track at 1\u00d7. Answer the whole-fall question in DESIGN.md \u00a7 Waterfall inspection, point 1. A no fails this item. 2. From the flank, does a near mass pass in front of another and disappear into the boil while the mist-like spray parts, with no common rim? 3. Answer points 2\u20136 at the same gauges, distances and light as on Metal, including the low-sun side and the drying pool. Cite the browser sequence and time for any failure.",
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -702,14 +703,15 @@
         },
         {
           "id": "WP6.8",
-          "statement": "The waterfall cost record retains the 2560\u00d71440 comparison with WP5 and the capture-off previous/revised wet-scene pairs on Metal and Chrome at the 67% workload. It shows each host's frame times and incremental drawing cost against the 120 Hz frame, repeat spread where needed and the disposition of each tripwire. Record: the fall case checks the matched conditions, measurements and investigations in DESIGN.md \u00a7 Cost account.",
+          "statement": "Beside the historical 2560\u00d71440 comparison with WP5, Metal and hardware Chrome each have an unloaded, capture-off 67% previous/revised comparison on the same wet island, including the renderer accepted by visual inspection. The record reports the 8.33 ms whole-frame comparison, paired cost and repeat spread by clock, and measured projected overlap of the submitted spray on both arms. The fall checker validates the measurements and tripwire dispositions in DESIGN.md \u00a7 Cost account.",
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
-          "review": ""
+          "review": "",
+          "ask": "Do the source and product identities isolate the drawing change, with identical revised terrain and river in both arms? Do the host records show an unloaded A/B and B/A, separate GPU brackets from completion and callback intervals, and distinguish a baseline miss from a regression? Are the summed and distinct spray pixel counts obtained from the submitted geometry on each host, with their ratio checked and the diagnostic outside the timed runs?"
         },
         {
           "id": "WP6.10",

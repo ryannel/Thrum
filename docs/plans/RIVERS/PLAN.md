@@ -15,10 +15,10 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: a river's flow is still worked out ahead and stored, once for each of a few source levels, never while the game runs. A page in Chrome loads stored rivers and never solves one.
 - Assumption: rivers are not fed by rain. Their sources are springs and lakes the game declares, and a spring's flow is a control.
 - Assumption: rapids have no spray and no standing waves that overturn, and nothing in a river surges by itself: the flow is steady, and what moves is its ripples, its foam and what it carries.
-- Assumption: a fall is one shape, a sheet that follows the water's free path or the rock's face, from 0.75 m to 12 m high, with layers about it where the fall is heavy. A lower drop is a chute in the stream. Only the island's fall, about 4 m, is judged by eye.
+- Assumption: from 0.75 m to 12 m the fall follows the recorded free or rock-bound paths. On the inspection island a short wet crest feeds separate moving masses at middle flow. WP11 adds the flood treatment. A lower drop is a chute in the stream.
 - Assumption: the water a fall lands in stands right up to the rock under it, as a plunge pool does, and its waves wash that rock as they wash a bank. A fall whose foot the water could cover to the lip at any level in its range is refused, whether by its own rise or by a lake backing up the reach below, since a drowned fall is not built.
 - Assumption: keep the [existing flood handoff to WP11](DESIGN.md#waterfall-inspection). WP6 owns the complete middle-gauge look on both hosts.
-- Assumption: use the [selected heavy fall technique](DESIGN.md#research-and-selection) at Horizon Forbidden West’s visual bar. Allow one build and two tuning rounds per cue. If either cue still fails, keep WP6’s fall on main and ask the owner whether to park the look.
+- Assumption: WP11 uses the [selected heavy fall technique](DESIGN.md#research-and-selection) at Horizon Forbidden West’s visual bar. Allow one build and two tuning rounds per flood cue. If either still fails, keep WP6’s fall on main and ask the owner whether to park the flood look.
 - Assumption: how soon a fall turns white is set by eye for each game's water, and not by the laboratory figure for when a falling sheet breaks up, which draws the island's flood clearer than its middling flow.
 - Assumption: the island shows the solved rivers and the waterfall only when a selection is turned on, until `WATERS` closes, so that `WATERS`' own reviews see the island they were written for.
 - Assumption: this module builds inside `WATERS`' crates under seven rulings, and three of them replace what `WATERS`' design expected: a stream's ripples are made by its flow and not by the wind, a reach follows its source's level, and rings are carried at each water's own current where a pool meets a riffle.
@@ -65,9 +65,13 @@ For WP6.1, compare each map and profile against its [fall-free baseline](DESIGN.
 
 For WP6.10, keep falls off and name the body the interaction windows follow. Attach the Metal run showing both five-second tests executed. To run them directly, use `THRUM_REQUIRE_GPU=1 cargo test --release --locked --offline -p water-scene --test current_ladder_gpu -- --ignored --nocapture --test-threads=1`.
 
-Use the [review’s moving-foot reproduction](../../../.orchestrate/evidence/RIVERS/WP6-review.md) and a twin whose receiving water stays below the lip throughout the gauge interval.
+Use the [review’s moving-foot reproduction](../../../.orchestrate/evidence/RIVERS/WP6-review.md) and a twin whose receiving water stays below the lip throughout the gauge interval. For WP6.1 the checkpoint's path-envelope depth witness still needs the independent nearest-face comparison specified in the design. Use the revised submitted geometry for that comparison.
 
-For the look, use the [waterfall inspection](DESIGN.md#waterfall-inspection) on both hosts and the [WP6 cost comparison](DESIGN.md#cost-account) on the same revision. Use the 28 November takes to reproduce the defects.
+Resume from the unmerged `build/rivers` checkpoint `3831eb794`. It restores the receiving-contact renderer after the three side-view trials. Use the [handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md) for the existing mechanical evidence and the Metal and Chrome failure times.
+
+Build the [staggered brink and closed moving packets](DESIGN.md#middle-gauge-geometry) on the fall selection. Re-solve the authored bed and inspect the middle-gauge bank-to-side take at normal speed on each host before judging the crest, spray or pool in isolation. Keep the crest, descent and contact in frame through the side view. A common lower edge when a plume lifts fails the [whole fall](DESIGN.md#waterfall-inspection).
+
+Use the whole-fall revision for [WP6.8's unloaded 67% sitting](DESIGN.md#cost-account). Compare both renderers on the revised island. Budget the quiet window for timing only and collect the separate projected spray-overlap replay outside the timed arms.
 
 ## WP11 With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today
 

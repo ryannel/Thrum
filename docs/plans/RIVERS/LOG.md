@@ -632,3 +632,4 @@
 - 2026-11-29 RIVERS design review, Must Fix 2. WP11.4 places its ledge between the displaced core and
   outer faces on one ray. At that pixel the ledge must show over the core with the outer layers suppressed,
   then outer water must cover the ledge and write a nearer depth when the layers draw.
+- 2026-11-29 WP6 builder unblock. The flank still showed one perforated face and a continuous foot on both hosts. WP6 now builds closed moving water masses below a short crest and re-solves a staggered rock brink on the fall island. Its 67% comparison pairs the old and revised drawing on that same bed in an unloaded sitting and measures the projected overlap of submitted spray. [Decision](DESIGN.md#middle-gauge-geometry) · [Trial evidence](../../../.orchestrate/evidence/RIVERS/WP6/packet-trials.md)
