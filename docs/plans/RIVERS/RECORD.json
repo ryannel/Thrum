@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "cef90a9632fc90540b3dde78634e3b9c0d22d403117bc6e46b30cd488ba8ab12",
+      "definitions": "147b0953aa3ced90901b6aa35f3bab6e75102b9e08d58b43431f5ff18d76f1b1",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-11-28T19:40:33Z"
+        "task": "Revise RIVERS's waterfall look (WP6). The owner, 28 Nov, on seeing the WP6 review captures (.claude/worktrees/rivers/.or",
+        "at": "2026-11-29T01:02:53Z"
       },
       "human_feedback": [
         {
@@ -1213,37 +1213,7 @@
           "items": [],
           "at": "2026-11-27T20:49:45Z"
         }
-      ],
-      "ready_for_review": {
-        "commit": "5100cd53efe5d267eb90a10a5326984d8b694f1e",
-        "checked": "5100cd53efe5d267eb90a10a5326984d8b694f1e",
-        "at": "2026-11-28T22:27:43Z",
-        "reused": [
-          "WP6.2",
-          "WP6.6"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 834465,
-          "cached": 68822272,
-          "output": 118601,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 5066353,
-          "cached": 693617664,
-          "output": 1052345,
-          "turns": 11
-        }
-      }
+      ]
     },
     "WP7": {
       "definitions": "1e13bf39a02c9e2d2a7853662d53f4b40494c61f2e06c32cc6868b5dd8dbf627",
@@ -1610,11 +1580,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-28T19:40:33Z"
+    },
+    {
+      "task": "Revise RIVERS's waterfall look (WP6). The owner, 28 Nov, on seeing the WP6 review captures (.claude/worktrees/rivers/.orchestrate/evidence/RIVERS/WP6-review/ef466e/, e.g. mid-track/view-1.png, gale-low-sun/view-1.png, chrome/view-2.png): \"just saw the waterfall tests and it looks horrible!\" Item-by-item review passes are not enough; the falls must read as a shipped high-end game's waterfall.\n\nThe lead's inspection of those captures:\n- The falling sheet reads as a clear glass or plastic wall: the rock and grass behind show straight through, smeared and tinted yellow. A real fall beyond a short drop is mostly opaque, white, aerated water.\n- The water is drawn as sparse, evenly spaced thin strands like a bead curtain, with no clumping, thickness variation or sheet break-up.\n- The crest has no thickening or curl; the sheet starts as a flat transparent plane, and seen from the side it ends against the bank in a glassy tube, so the fall reads as a small weir.\n- The base has no spray or mist volume. The plunge pool shows a hard-edged band of foam, white cartoon blobs stamped on the surface, and foam ending on a straight line.\n\nRework the falls' design from current shipped-game and real-time practice for waterfalls (the visual building blocks, how they are lit and how they move), with the look judged in motion on the Mac and in Chrome against an inspection list written into the design, at a cost that fits the 67%/120 Hz frame. Restate WP6's look items to match, keep what already works (preparation, river behaviour, the no-falls promise), and keep one authority for each rule. Change nothing outside RIVERS's plan and design.",
+      "at": "2026-11-29T01:02:53Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T19:40:33Z"
+    "at": "2026-11-29T01:02:53Z"
   },
   "design_history": [
     {
