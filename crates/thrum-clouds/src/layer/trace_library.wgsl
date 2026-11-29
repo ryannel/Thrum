@@ -34,8 +34,46 @@ fn cloud_march_sun_depth(point:vec3<f32>,direction:vec3<f32>,reach:f32,
     }
     return depth;
 }
+// Replace the first part of a grazing Sun ray by the coarse density at
+// its actual position. A light-space texel can span several cropped lobes
+// at sunset. Keep the cached path beyond the local segment.
+fn cloud_sparse_sun(point: vec3<f32>, world: vec3<f32>, distance: f32,
+                    footprint: f32, alignment: f32) -> vec2<f32> {
+    let direction = mapping.path_border.xyz;
+    let refine = (1.0 - smoothstep(0.10, 0.17, direction.y))
+        * smoothstep(0.75, 0.94, alignment)
+        * (1.0 - smoothstep(10000.0, 16000.0, distance));
+    if refine == 0.0 {
+        return cloud_sun_depths(world, world.y).xy;
+    }
+    let reach = min(4300.0, max(0.0, (cloud.heights.y - point.y) / direction.y));
+    var marched = 0.0;
+    var local_depth = 0.0;
+    var occupied_until = 0.0;
+    for (var sample = 0u; sample < 30u && marched < reach; sample++) {
+        if marched >= occupied_until {
+            let at = point + direction * marched + vec3(cloud.volume.x, 0.0, cloud.volume.y);
+            let span = weather_ray_interval(at, direction, cloud.bank_noise.w);
+            occupied_until = marched + span.y;
+            if span.x > 0.25 { marched = min(reach, marched + span.x); }
+            if span.x == span.y || marched >= reach { continue; }
+        }
+        let step = min(min(reach, occupied_until) - marched, max(55.0, 0.22 * marched));
+        let tap = point + direction * (marched + 0.5 * step);
+        local_depth += cloud_coarse_column(tap, max(footprint, 0.6 * step)).x * step;
+        marched += step;
+    }
+    let depth = cloud_sun_depths(world + direction * marched, world.y);
+    let local = local_depth + depth.x;
+    let behind = max(0.0, depth.y - depth.z);
+    return mix(depth.zy, vec2(local, local + behind), refine);
+}
+
 fn cloud_local_sun(point:vec3<f32>,world:vec3<f32>,distance:f32,footprint:f32,sun_alignment:f32,placed:bool)->vec2<f32> {
     let samples = cloud.light_samples;
+    if cloud.sparse_stops != 0u && samples == 0u {
+        return cloud_sparse_sun(point, world, distance, footprint, sun_alignment);
+    }
     if samples == 0u { return cloud_sun_depths(world,world.y).xy; }
     let path = mapping.path_border.xyz;
     // At high Sun the local interval is short. Its midpoint resolves the
