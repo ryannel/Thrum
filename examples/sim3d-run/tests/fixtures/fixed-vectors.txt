@@ -90,3 +90,17 @@ fixed/box-ground/steep-above height 40900000
 fixed/box-ground/steep-above-combined height 40900000
 fixed/box-ground/steep-above-short ray 1 - 3de00000 39800000 40900000 00000000 bf7ffffe 39fffffe 00000000 00000000
 fixed/box-ground/steep-above-long ray 1 - 3efff700 39800000 40900000 00000000 bf7ffffe 39fffffe 00000000 00000000
+fixed/flat-ground/box box
+fixed/flat-ground/recipe recipe
+fixed/flat-ground/edge-box height 40000000
+fixed/flat-ground/edge-combined height 40000000
+fixed/flat-ground/edge-short ray 1 - 3ee00000 3f800000 40000000 40400000 3eb7964d 3f37964d bf18fd40 00000000
+fixed/flat-ground/corner-box height 3f800000
+fixed/flat-ground/corner-combined height 3f800000
+fixed/flat-ground/corner-short ray 1 - 3ef00000 40400000 3f800000 40400000 3eb7964d 3f37964d bf18fd40 00000000
+fixed/flat-ground/outside-box height none
+fixed/flat-ground/outside-combined height c1200000
+fixed/flat-ground/outside-short ray 0 1 3f500000 40400800 c1200000 40400000 00000000 3f800000 00000000 00000000
+fixed/flat-ground/stationary ray 1 - 00000000 3f000000 3f800000 3fc00000 3eb7964d 3f37964d bf18fd40 00000000
+fixed/flat-ground/coplanar-edge ray 1 - 3f000000 40400000 3f800000 40400000 3e88d678 3f08d678 3f4d41b3 00000000
+fixed/flat-ground/parallel-outside-plane ray

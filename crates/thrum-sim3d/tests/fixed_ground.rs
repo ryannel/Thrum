@@ -1,7 +1,7 @@
 use thrum_core::profile::Number;
 use thrum_sim3d::{
-    DOMAIN_BOUND, FixedLevel, Heightfield, MeshPlacement, MeshSource, PieceBuilder, RayMode,
-    Vector3,
+    DOMAIN_BOUND, FixedLevel, Heightfield, MeshPlacement, MeshSource, PieceBuilder, RayMode, Shape,
+    Vector3, ray,
 };
 
 use crate::{
@@ -142,9 +142,9 @@ fn downward_casts_respect_the_closed_footprint_of_a_tilted_box() {
             for (top, motion) in [(8, -32), (DOMAIN_BOUND, -2 * DOMAIN_BOUND)] {
                 let start = Vector3::new(x, n(top), n(0));
                 let displacement = v(0, motion, 0);
-                let ledge = thrum_sim3d::Shape::Cuboid { center, half_edges };
+                let ledge = Shape::Cuboid { center, half_edges };
                 assert_eq!(
-                    thrum_sim3d::ray(start, displacement, ledge)
+                    ray(start, displacement, ledge)
                         .expect("valid ray")
                         .map(|hit| hit.point.y),
                     box_height
@@ -209,6 +209,112 @@ fn steep_box_face_matches_its_mesh_and_beats_lower_terrain() {
                 Some(expected),
                 "{x:?} {layers}"
             );
+        }
+    }
+}
+
+#[test]
+fn tilted_flat_box_keeps_its_closed_edges_above_terrain() {
+    let a = v(1, 2, 3);
+    let b = v(2, -1, 0);
+    let mut builder = PieceBuilder::default();
+    let flat = builder
+        .solid_box(0, Vector3::ZERO, [a, b, Vector3::ZERO])
+        .expect("valid flat cuboid");
+    let source = MeshSource::new(
+        vec![a + b, a - b, -a - b, -a + b],
+        vec![[0, 1, 2], [0, 2, 3]],
+    )
+    .expect("valid mesh");
+    let mesh = builder
+        .mesh(1, &source, MeshPlacement::IDENTITY)
+        .expect("valid mesh piece");
+    let terrain = builder
+        .heightfield(
+            2,
+            Heightfield::new(2, 2, n(10), v(-5, -10, -5), vec![n(0); 4]).expect("valid grid"),
+        )
+        .expect("valid terrain");
+    let level = FixedLevel::assemble(&[flat, mesh, terrain]);
+
+    for (x, z, top) in [
+        (a.x, a.z, Some(a.y)),
+        ((a + b).x, (a + b).z, Some((a + b).y)),
+        ((a - b).x, (a - b).z, Some((a - b).y)),
+        (-a.x, -a.z, Some(-a.y)),
+        (ratio(1, 2), ratio(3, 2), Some(n(1))),
+        (n(0), n(0), Some(n(0))),
+        (n(3) + ratio(1, 2048), n(3), None),
+        (n(1), n(3) + ratio(1, 2048), None),
+    ] {
+        for (layers, expected) in [
+            (1, top),
+            (2, top),
+            (4, Some(n(-10))),
+            (5, top.or(Some(n(-10)))),
+        ] {
+            assert_eq!(
+                downward(&level, x, z, layers).first().map(|hit| hit.1),
+                expected
+            );
+        }
+        let mut hits = Vec::new();
+        level
+            .ray(
+                Vector3::new(x, n(16), z),
+                v(0, -32, 0),
+                5,
+                RayMode::First,
+                &mut hits,
+            )
+            .expect("valid short ray");
+        let (piece, y) = top.map_or((2, n(-10)), |y| (0, y));
+        assert_eq!((hits[0].id.piece, hits[0].hit.point.y), (piece, y));
+    }
+}
+
+#[test]
+fn flat_box_rays_distinguish_in_plane_entry_from_parallel_misses() {
+    let a = v(1, 2, 3);
+    let b = v(2, -1, 0);
+    for center in [Vector3::ZERO, v(32720, -32720, 32720)] {
+        let box_shape = Shape::Cuboid {
+            center,
+            half_edges: [a, Vector3::ZERO, b],
+        };
+        for (offset, motion, expected) in [
+            (a / n(2), Vector3::ZERO, Some(n(0))),
+            (a + b, Vector3::ZERO, Some(n(0))),
+            (a * n(2), Vector3::ZERO, None),
+            (v(0, 1, 0), Vector3::ZERO, None),
+            (a * n(2), -a * n(2), Some(ratio(1, 2))),
+            (a * n(2) + b, -a * n(2), Some(ratio(1, 2))),
+            (a * n(2) + b * n(2), -a * n(2), None),
+            (a * n(2) + v(0, 1, 0), -a * n(2), None),
+            (a + b + v(0, 1, 0), v(0, -2, 0), Some(ratio(1, 2))),
+            (a + b - v(0, 1, 0), v(0, 2, 0), Some(ratio(1, 2))),
+            (a + v(0, 1, 0), v(0, -1, 0), Some(n(1))),
+            (
+                a + v(0, 1, 0),
+                Vector3::new(n(0), ratio(-63, 64), n(0)),
+                Some(n(1)),
+            ),
+            (
+                a + v(0, 1, 0),
+                Vector3::new(n(0), ratio(-31, 32), n(0)),
+                None,
+            ),
+        ] {
+            let hit = ray(center + offset, motion, box_shape).expect("valid flat box ray");
+            assert_eq!(
+                hit.map(|hit| hit.fraction),
+                expected,
+                "{center:?}, {offset:?}, {motion:?}"
+            );
+            if let Some(hit) = hit {
+                assert_eq!(hit.depth, n(0));
+                assert_eq!(hit.point, center + offset + motion * hit.fraction);
+            }
         }
     }
 }

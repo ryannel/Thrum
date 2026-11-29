@@ -90,3 +90,17 @@ fixed/box-ground/steep-above height 2 39800000 00000000
 fixed/box-ground/steep-above-combined height 3 39800000 00000000
 fixed/box-ground/steep-above-short ray 3 first 39800000 41000000 00000000 00000000 c2000000 00000000
 fixed/box-ground/steep-above-long ray 3 first 39800000 47000000 00000000 00000000 c7800000 00000000
+fixed/flat-ground/box box 1 cuboid 00000000 00000000 00000000 3f800000 40000000 40400000 40000000 bf800000 00000000 00000000 00000000 00000000
+fixed/flat-ground/recipe recipe 18 22
+fixed/flat-ground/edge-box height 2 3f800000 40400000
+fixed/flat-ground/edge-combined height 3 3f800000 40400000
+fixed/flat-ground/edge-short ray 3 first 3f800000 41800000 40400000 00000000 c2000000 00000000
+fixed/flat-ground/corner-box height 2 40400000 40400000
+fixed/flat-ground/corner-combined height 3 40400000 40400000
+fixed/flat-ground/corner-short ray 3 first 40400000 41800000 40400000 00000000 c2000000 00000000
+fixed/flat-ground/outside-box height 2 40400800 40400000
+fixed/flat-ground/outside-combined height 3 40400800 40400000
+fixed/flat-ground/outside-short ray 3 first 40400800 41800000 40400000 00000000 c2000000 00000000
+fixed/flat-ground/stationary ray 2 first 3f000000 3f800000 3fc00000 00000000 00000000 00000000
+fixed/flat-ground/coplanar-edge ray 2 first 40800000 40400000 40c00000 c0000000 c0800000 c0c00000
+fixed/flat-ground/parallel-outside-plane ray 2 first 40800000 40800000 40c00000 c0000000 c0800000 c0c00000
