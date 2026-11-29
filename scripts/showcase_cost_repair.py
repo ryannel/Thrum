@@ -140,11 +140,12 @@ def compare(row):
         result['fixed GPU span'] = paired_metric(row, 'fixed', 'gpu_span_ms')
     span = result['GPU span']['p50']
     fixed = result.get('fixed GPU span', {}).get('p50')
+    divergent = any(result['detailed workload distance'])
     # Fixed workload is an attribution witness. Only the governed whole-frame
     # observations can earn release recovery credit.
     result['credited_gpu_p50_saving_ms'] = (
         min(span['savings_ms']) if span['resolved_improvement'] and
-        (fixed is None or min(fixed['savings_ms']) > 0) else 0.0
+        (not divergent or fixed is not None and min(fixed['savings_ms']) > 0) else 0.0
     )
     result['diagnostic_bypass_credit_ms'] = 0.0
     return result
