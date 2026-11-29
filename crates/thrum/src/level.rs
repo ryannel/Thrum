@@ -469,10 +469,6 @@ impl<'t> Level2d<'t> {
         }
     }
 
-    pub(crate) const fn dt(self) -> Num {
-        self.dt
-    }
-
     pub(crate) fn hits(&self, path: &BodyPath, filter: &Filter) -> Hits {
         if self.built.solids.is_empty() {
             return Hits::new();

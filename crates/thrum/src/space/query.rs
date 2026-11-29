@@ -782,13 +782,6 @@ pub(super) enum Source<'t> {
 }
 
 impl Source<'_> {
-    pub(super) const fn dt(self) -> Num {
-        match self {
-            Self::Space(space) => space.view.tick_dt,
-            Self::Level(level) => level.dt(),
-        }
-    }
-
     pub(super) fn contacts<'q>(
         &'q self,
         path: &'q BodyPath,
