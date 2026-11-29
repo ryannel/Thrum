@@ -3910,6 +3910,32 @@
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect ",
         "at": "2026-11-29T21:05:04Z"
+      },
+      "ready_for_review": {
+        "commit": "8d39e115eb8d39346f54aaa3d3dc86248b58a36e",
+        "checked": "8d39e115eb8d39346f54aaa3d3dc86248b58a36e",
+        "at": "2026-11-29T22:07:53Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 152174,
+          "cached": 21375232,
+          "output": 22112,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 152174,
+          "cached": 21375232,
+          "output": 22112,
+          "turns": 1
+        }
       }
     }
   },

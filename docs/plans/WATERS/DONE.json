@@ -2103,7 +2103,7 @@
     {
       "id": "WP28",
       "name": "The full early-time Metal sea comparison runs in the long tier",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The long tier detects the same native early-time errors across the production grid that the fast tier previously checked.",
       "items": [
         {
