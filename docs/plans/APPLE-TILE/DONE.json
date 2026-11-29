@@ -497,7 +497,9 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_arm_inventory",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP14.2",
