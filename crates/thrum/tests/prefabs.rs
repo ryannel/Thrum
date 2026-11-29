@@ -52,6 +52,10 @@ fn compile(source: &str, mode: Compile) -> Output {
     if matches!(mode, Compile::Check) {
         rustc.arg("--emit=metadata");
     }
+    if matches!(mode, Compile::Run) {
+        // Keep the throwaway executable small for the host's first-launch assessment.
+        rustc.args(["-C", "strip=symbols"]);
+    }
     for dependency in dependencies {
         rustc
             .arg("-L")

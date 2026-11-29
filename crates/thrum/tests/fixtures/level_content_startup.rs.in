@@ -1,0 +1,75 @@
+use std::path::PathBuf;
+
+use thrum::prelude::*;
+
+#[derive(Content)]
+struct DeclaredRecord {
+    speed: Num,
+}
+
+ids! { const FOUNDRY: Id<DeclaredRecord> = "fondry"; }
+prefabs! { const BAT: Prefab = "bat"; }
+
+#[derive(Content)]
+struct SpawnRecord {
+    enemy: Prefab,
+}
+
+fn use_only_later(tick: Tick, levels: Content<DeclaredRecord>) {
+    if tick.seconds() > seconds(100) {
+        assert!(levels.get(FOUNDRY).speed > 0);
+    }
+}
+
+fn folder(name: &str) -> PathBuf {
+    std::env::current_dir()
+        .expect("fixture starts in the SDK package")
+        .join("tests/fixtures/levels")
+        .join(name)
+}
+
+fn diagnostic(result: Result<thrum::TestGame>, code: &str, parts: &[&str]) {
+    let error = result.err().expect("startup refused invalid content");
+    let text = error.to_string();
+    assert_eq!(error.code(), code, "{text}");
+    for part in parts {
+        assert!(text.contains(part), "{part:?} missing from {text}");
+    }
+}
+
+fn main() {
+    let untaken_id = || {
+        Game::new("Untaken ID")
+            .prefab(BAT, ())
+            .scene(|scene: &mut Scene| scene.rules(use_only_later))
+    };
+    diagnostic(untaken_id().test(), "T0602", &["FOUNDRY", "fondry"]);
+    diagnostic(
+        untaken_id()
+            .content::<DeclaredRecord>(folder("missing-id"))
+            .test(),
+        "T0602",
+        &[
+            "FOUNDRY",
+            "fondry",
+            "nearest name is \"foundry\"",
+            "Use the name",
+        ],
+    );
+    // RON fields resolve before the catalog checks linked ID declarations.
+    diagnostic(
+        Game::new("Unresolved prefab")
+            .prefab(BAT, ())
+            .content::<SpawnRecord>(folder("unresolved-prefab"))
+            .scene(|_: &mut Scene| {})
+            .test(),
+        "T0603",
+        &[
+            "rooftops.ron",
+            "field enemy",
+            "unknown prefab \"bt\"",
+            "nearest name is \"bat\"",
+            "Correct",
+        ],
+    );
+}

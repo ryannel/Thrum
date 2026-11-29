@@ -114,83 +114,18 @@ fn validates_types_glyphs_records_and_cross_record_references() -> Result {
 }
 
 #[test]
-fn an_id_in_an_untaken_branch_is_admitted_at_startup() {
-    let source = format!(
-        r#"
-        use thrum::prelude::*;
-        #[derive(Content)] struct DeclaredRecord {{ speed: Num }}
-        ids! {{ const FOUNDRY: Id<DeclaredRecord> = "fondry"; }}
-        fn use_only_later(tick: Tick, levels: Content<DeclaredRecord>) {{
-            if tick.seconds() > seconds(100) {{
-                assert!(levels.get(FOUNDRY).speed > 0);
-            }}
-        }}
-        fn main() {{
-            let without_source = Game::new("Untaken ID")
-                .scene(|scene: &mut Scene| scene.rules(use_only_later))
-                .test().err().expect("linked declaration without a source");
-            assert_eq!(without_source.code(), "T0602");
-            let error = Game::new("Untaken ID").content::<DeclaredRecord>({:?})
-                .scene(|scene: &mut Scene| scene.rules(use_only_later))
-                .test().err().expect("linked declaration without a matching record");
-            assert_eq!(error.code(), "T0602");
-            println!("{{error}}");
-        }}
-    "#,
-        folder("missing-id").display().to_string()
-    );
-    let output = crate::prefabs::rustc(&source, true);
+fn startup_refuses_unresolved_prefabs_and_ids_even_in_untaken_branches() {
+    let output = crate::prefabs::rustc(include_str!("fixtures/level_content_startup.rs.in"), true);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let message = String::from_utf8_lossy(&output.stdout);
-    for word in [
-        "FOUNDRY",
-        "fondry",
-        "nearest name is \"foundry\"",
-        "Use the name",
-    ] {
-        assert!(message.contains(word), "{message}");
-    }
 }
 
 #[test]
-fn refuses_an_unresolved_prefab_and_raw_float_fields() {
-    use crate::prefabs::rustc;
-    let source = format!(
-        r#"
-        use thrum::prelude::*;
-        prefabs! {{ const BAT: Prefab = "bat"; }}
-        #[derive(Content)] struct SpawnRecord {{ enemy: Prefab }}
-        fn main() {{
-            let error = Game::new("Unresolved prefab").prefab(BAT, ())
-                .content::<SpawnRecord>({:?}).scene(|_: &mut Scene| {{}}).test()
-                .err().expect("refuse unresolved prefab");
-            assert_eq!(error.code(), "T0603");
-            println!("{{error}}");
-        }}
-    "#,
-        folder("unresolved-prefab").display().to_string()
-    );
-    let run = rustc(&source, true);
-    assert!(
-        run.status.success(),
-        "{}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    let message = String::from_utf8_lossy(&run.stdout);
-    for expected in [
-        "rooftops.ron",
-        "field enemy",
-        "unknown prefab \"bt\"",
-        "nearest name is \"bat\"",
-        "Correct",
-    ] {
-        assert!(message.contains(expected), "{message}");
-    }
-    let raw = rustc(
+fn refuses_raw_float_fields() {
+    let raw = crate::prefabs::rustc(
         r"
         use thrum::prelude::*;
         #[derive(Content)] struct Record { speed: f32 }
