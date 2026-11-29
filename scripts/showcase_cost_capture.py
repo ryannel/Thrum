@@ -305,7 +305,7 @@ def main():
                         help='retake one complete comparison row')
     parser.add_argument('--round', type=int, choices=(1, 2), help='retake only one pair order')
     parser.add_argument('--locks-held', action='store_true',
-                        help='the caller holds gpu.alone and, for Chrome, chrome.alone for the selected order')
+                        help='the caller holds the row’s exclusive device lock for the selected order')
     args = parser.parse_args()
     if (args.row and (tuple(args.row) not in ROWS or not (args.pair or args.fixed_pair)) or
             args.round and not args.row or args.fixed_pair and args.row and args.row[0] == 'mac-portable'):
