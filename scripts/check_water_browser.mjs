@@ -905,7 +905,7 @@ async function inspectSurf(evaluate,result,frame) {
 
 const log=await fs.open(path.join(output,'command.log'),'w');
 const command=spawn('./dev',['scene','examples/water','--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:output,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
-let chrome,cdp,sid,failure;
+let chrome,keepAwake,cdp,sid,failure;
 const result={mode,command:'./dev scene examples/water --web',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),target:'chrome-webgpu',extent:[width,height],output,frames:[]};
 result.dirty_diff_sha256=hash(execFileSync('git',['diff','HEAD']));
 result.source_sha256={};
@@ -926,6 +926,12 @@ try {
   const wasm=await fs.readFile(path.join(output,'web/scene_bg.wasm'));result.wasm=hash(wasm);
   const profile=path.join(output,'chrome-profile');await fs.mkdir(profile);
   const chromeLog=await fs.open(path.join(output,'chrome.log'),'w');
+  if(mode==='under-light'){
+    // Even in headless Chrome, a display power transition can interrupt Metal
+    // canvas presentation while this check is switching between fixtures.
+    keepAwake=spawn('/usr/bin/caffeinate',['-d','-i','-w',String(process.pid)],{stdio:'ignore'});
+    await new Promise((resolve,reject)=>{keepAwake.once('spawn',resolve);keepAwake.once('error',reject);});
+  }
   chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[`--user-data-dir=${profile}`,'--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check','--window-size=2560,1600','about:blank'],{stdio:['ignore',chromeLog.fd,chromeLog.fd]});
   const endpoint=await until(async()=>{try{return(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).trim().split('\n');}catch{return null;}},'Chrome port');
   const socket=new WebSocket(`ws://127.0.0.1:${endpoint[0]}${endpoint[1]}`);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});cdp=new Cdp(socket);
@@ -1135,20 +1141,30 @@ try {
     result.extent=[width,height];
   }else if(mode==='under-light'){
     const sample=async(name,search,parameters)=>{
+      result.pending_sample={name,search,parameters};
       if(search!==locationRoute){
         result.instantiated_wasm=await navigate(search);
         now=await lensClockOrigin();
         locationRoute=search;
       }
-      await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(parameters))})`);
+      const refusal=await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(parameters))})`);
+      assert(!refusal,`${name}: ${refusal}`);
       await until(async()=>{
-        if(!await evaluate('game.frame_ready()'))return false;
-        await drive(1000/60);
-        const state=await evaluate('game.report()');
-        if(state.startsWith('Asset load failed:'))throw Error(state);
-        return /^Cooked generation [0-9]+ drawn/.test(state);
-      },'under-light scene content drawn');
-      return capture(name,1000/60);
+        const ready=await evaluate('game.frame_ready()');
+        if(ready)await drive(1000/60);
+        const state=await evaluate(`({
+          report:game.report(),frame:game.frame_info(),visibility:document.visibilityState,
+          problems:document.querySelector('#problems').textContent,faults:__faults,
+        })`);
+        result.pending_sample.state={ready,...state};
+        assert(!state.problems&&!state.faults.length&&!cdp.faults.length
+          &&!state.report.startsWith('Asset load failed:'),
+          `${name}: ${JSON.stringify({...state,console:cdp.faults})}`);
+        return ready&&/^Cooked generation [0-9]+ drawn/.test(state.report);
+      },`${name} scene content drawn`);
+      const frame=await capture(name,1000/60);
+      delete result.pending_sample;
+      return frame;
     };
     let locationRoute=route;
     const field=()=>evaluate("__readUnderLight('Sun-path irradiance field',512,512,13)");
@@ -2143,6 +2159,7 @@ try {
 }catch(error){failure=error;result.passed=false;result.error=String(error);}
 finally{
   if(cdp){try{await cdp.call('Browser.close');}catch{}cdp.socket.close();}chrome?.kill();
+  keepAwake?.kill();
   try{process.kill(-command.pid,'SIGTERM');}catch{}await log.close();
   await fs.writeFile(path.join(output,'run.json'),JSON.stringify(result,null,2)+'\n');
 }

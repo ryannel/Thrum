@@ -2209,3 +2209,7 @@
   shaft totals stayed below the 25% tripwire, and the record accounts for each
   frame over 8.33 ms under shared load.
   [Cost record and limits](../../../.orchestrate/evidence/WATERS/WP26/restored/cost.md)
+- The merged Chrome check stalled at the dry beach as the Mac display went to
+  sleep. The check now prevents idle sleep during Chrome's fixture run and
+  records the pending route, frame and page diagnostics on failure.
+  [Timeout and hardware reruns](../../../.orchestrate/evidence/WATERS/WP26/restored/chrome-visuals.md)
