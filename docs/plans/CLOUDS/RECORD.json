@@ -2722,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "ab263d6647d1071df34cdfdaa275da177aae3f4a5367dad863df4ffd3021f38b",
+      "definitions": "e6419c73ecf26ad68195fda72e4adfa53cf03d0e061db8fab6dcf641260755fe",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock CLOUDS WP17. Both permitted form candidates failed the whole-look inspection, and the design sends this to you. ",
-        "at": "2026-11-29T03:09:00Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-11-29T03:17:23Z"
       }
     },
     "WP18": {
@@ -3276,12 +3276,12 @@
       }
     },
     "WP25": {
-      "definitions": "2c090bf01b2a559916695033d0b445c4041ad9d66cae2fb25cfed68911adc2ba",
+      "definitions": "cc301b10b88208dfb1ae9bf82ac3cc10067961c5d606372d98a876176cd3fc5d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 7 Must Fix find",
-        "at": "2026-11-28T00:55:35Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-11-29T03:17:23Z"
       }
     }
   },
@@ -3501,11 +3501,15 @@
     {
       "task": "Unblock CLOUDS WP17. Both permitted form candidates failed the whole-look inspection, and the design sends this to you. The builder's handoff, .orchestrate/evidence/CLOUDS/WP17-handoff.md, says what was tried; its work is on build/clouds at 7110ef734 (unmerged; read it with `git show`), with failed views under WP17/revised/ and spools under tmp/clouds-wp17/revised/ in the clouds worktree.\n\nWhat the lead sees as the real problem: the two candidates were committed about a minute apart (49fe6e26a, 0247e3442), so they were tweaks of one representation rather than two approaches, and the handoff says the cause of the residual far cue (horizontal map filtering versus the near/far handover) was never established. Clouds' near form has now failed review across several rounds. Another guess at the form will fail the same way.\n\nSo this plan must do two things before any new candidate:\n1. Make WP17's next step a diagnosis with a decisive answer: isolate where the forked towers, weak backlit relief and rectangular far banks come from (density representation, map filtering, handover, lighting), each by a matched on/off view, and record which one it is.\n2. Choose the form approach from current state-of-the-art real-time cloud work (for example the latest Guerrilla Nubis work and other shipped-game sky systems of the last few years), not from what code already exists, and say in the design why it removes each defect the diagnosis names.\n\nKeep the whole-look question first in every inspection, keep the 67% render-scale cost bar for 120 Hz, and note that candidate 2 measured 152.7 ms and 106.8 ms median GPU on a loaded machine: the plan needs a clean cost measurement, not a loaded one. If the plan is kept as it is, end with `KEEP CLOUDS WP17: builder: <where the plan provides it>`.",
       "at": "2026-11-29T03:09:00Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-29T03:17:23Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T03:09:00Z"
+    "at": "2026-11-29T03:17:23Z"
   },
   "design_history": [
     {
