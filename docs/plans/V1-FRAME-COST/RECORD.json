@@ -292,7 +292,34 @@
     },
     "WP5": {
       "definitions": "6b53f44b587f9ae5e90ad72b05c31eedab7c99eea77853527462dbdcd0e0d461",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "9e024ab7914968cbf15dd00373a82835e139f7b0",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "summary": "Both WP5 items pass. Recomputing the M3 Max receipts reproduces the historical forward increases and both stock-minus-bypass repeats on each Apple tile route. The repeats identify ATMOSPHERE\u2019s mapped Sun visibility lookup as the dominant measured repair target, with the Sun-map producers active throughout.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 81936,
+            "cached": 1031808,
+            "output": 6734,
+            "turns": 1
+          },
+          "at": "2026-11-29T20:12:36Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Unblock V1-FRAME-COST WP5. The builder wrote: WP5 needs valid per-draw Metal repeats and a matched source or runtime com",
@@ -323,6 +350,13 @@
           "output": 212073,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9e024ab7914968cbf15dd00373a82835e139f7b0",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP5-review.md",
+        "checked": "f69ab9ffa0a1098a62d7b350085a291d6a334725",
+        "at": "2026-11-29T20:12:36Z"
       }
     },
     "WP6": {

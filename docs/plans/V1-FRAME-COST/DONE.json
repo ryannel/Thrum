@@ -109,7 +109,7 @@
     {
       "id": "WP5",
       "name": "The cost of mapped Sun visibility is measured on both Apple routes",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The WP17 exact-phase historical timings and the completed WP5 stock/bypass repeats on this M3 Max at the 67% pixel workload. The comparison identifies the cost of the mapped Sun lookup on each route.",
       "items": [
         {
@@ -119,8 +119,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md#wp51-m3-max-pass-timings",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -129,8 +129,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md#wp52-atmosphere-receiver-lookup",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP5-review.md"
         }
       ],
       "failed_reviews": 0,
