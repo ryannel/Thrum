@@ -146,3 +146,8 @@
   On mac-metal, the current finalizer rechecked the writer hashes even after the old finalizer had verified the
   archive. Restoring the preview tools allowed packaging to finish. A failed child and a detected source mismatch
   still failed. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/legacy-retry.md).
+
+- 2026-11-29 WP5 handles saved packaging output errors in retained manifests. On mac-metal, restoring access
+  after a pre-WP5 PNG write error allowed an independent verification of the writer hash and a full rebuild on
+  separate copies. A same-length corrupt spool and a previously failed child still failed.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/png-retry.md).

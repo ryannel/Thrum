@@ -116,19 +116,29 @@ def read_exact(stream, length):
     return result
 
 
+def legacy_packaging_failure(failure):
+    """Recognize diagnostics from packaging in manifests written before it had its own field."""
+    return bool(re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(?:ffmpeg|ffprobe)'", failure)
+        or re.fullmatch(
+            r"Command ('?)\['(?:ffmpeg|ffprobe)', .*\]\1 (?:returned non-zero exit status [0-9]+|"
+            r"died with (?:<Signals\.[^>]+>|unknown signal [0-9]+))\.", failure)
+        # The archive may have moved since the error. Match the artifact at the end of the path.
+        or re.fullmatch(
+            r"\[Errno [0-9]+\] [^\n]+: (['\"])(?:.*/)?"
+            r"(?:png(?:/[0-9]{6,}\.png)?|timeline\.ffconcat|preview-1x\.mp4|contact\.png)\1", failure)
+        or failure in ('PNG CRC mismatch', 'invalid unfiltered RGBA scanlines', 'decoded PNG hash mismatch',
+                       'preview changed source-frame coverage', 'preview compressed or quantized the declared sample times'))
+
+
 def finalize(output, manifest, runtime=None, verify_only=False):
     condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
     failure = manifest.get('failure')
     if failure and not condition:
-        # Earlier finalizers kept tool errors in failure even after a retry.
-        launch = re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(zstd|ffmpeg|ffprobe)'", failure)
-        preview_exit = re.fullmatch(
-            r"Command ('?)\['(?:ffmpeg|ffprobe)', .*\]\1 (?:returned non-zero exit status [0-9]+|"
-            r"died with (?:<Signals\.[^>]+>|unknown signal [0-9]+))\.", failure)
-        if not (launch or preview_exit):
-            raise ValueError(failure)
-        if not launch or launch[1] != 'zstd':
+        # An earlier finalizer could leave the old diagnostic after a successful retry.
+        if legacy_packaging_failure(failure):
             manifest['packaging_failure'] = failure
+        elif not re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: 'zstd'", failure):
+            raise ValueError(failure)
         del manifest['failure']
     manifest.pop('verification_failure', None)
     if runtime is None:

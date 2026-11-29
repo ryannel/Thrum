@@ -439,6 +439,55 @@ sys.exit(exit_code)
                 source.write_bytes(encoded)
                 self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
 
+    def test_legacy_png_write_failure_can_be_retried(self):
+        name = 'retained-png'
+        runtime = self.frame_runtime(spool_encoding='ZstdDelta')
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
+        self.assertEqual(len(changed), len(encoded))
+        report = runtime['writer_result']['Ok']
+        report['encoded_bytes'] = len(encoded)
+        manifest = self.assert_verdict(self.run_capture(name, runtime, pixels=encoded), 0)
+        output = self.root / name
+        source = output / 'frames.zst'
+        runtime_path = output / 'runtime.json'
+        submitted_report = runtime_path.read_bytes()
+        manifest_path = output / 'manifest.json'
+        # The old CLI recorded the absolute path before this archive was moved.
+        failed_png = self.root / "owner's capture" / 'png' / '000001.png'
+        failure = str(PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(failed_png)))
+        legacy = dict(manifest, failure=failure, could_not_judge=False)
+        manifest_path.write_text(json.dumps(legacy))
+
+        verified = self.assert_verdict(self.finalize_command(name), 0)
+        self.assertEqual(verified['records'][0]['rgba_sha256'], report['frame_sha256'][0])
+        self.assertTrue(verified['packaging_pending'])
+        self.assertEqual(verified['packaging_failure'], failure)
+        self.assertFalse((output / 'png').exists())
+
+        manifest_path.write_text(json.dumps(legacy))
+        with patch.object(capture, 'preview') as preview:
+            packaged = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
+            preview.assert_called_once()
+        self.assertTrue((output / 'png' / '000001.png').is_file())
+        self.assertFalse(packaged['packaging_pending'])
+        self.assertNotIn('failure', packaged)
+        self.assertNotIn('packaging_failure', packaged)
+        self.assertEqual(packaged['records'][0]['rgba_sha256'], report['frame_sha256'][0])
+        self.assertEqual(source.read_bytes(), encoded)
+        self.assertEqual(runtime_path.read_bytes(), submitted_report)
+
+        manifest_path.write_text(json.dumps(legacy))
+        source.write_bytes(changed)
+        self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+        source.write_bytes(encoded)
+        self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+
+        # A saved read error on source data cannot be cleared by a packaging retry.
+        source_failure = str(PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(source)))
+        manifest_path.write_text(json.dumps(dict(legacy, failure=source_failure)))
+        self.assert_verdict(self.finalize_command(name), 1, source_failure)
+
 
 class MatrixExit(unittest.TestCase):
     def test_both_real_matrix_paths_and_native_adapter(self):
