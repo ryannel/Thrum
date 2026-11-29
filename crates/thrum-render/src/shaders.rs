@@ -113,30 +113,32 @@ macro_rules! wgsl {
     };
     ("synthetic.wgsl") => {
         $crate::shaders::wgsl!(@opaque_forward $crate::shaders::wgsl!(@bytes "synthetic/forward/default_sun.wgsl"),
-            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)\n",
-            $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"))
+            $crate::shaders::wgsl!(@opaque_colour))
     };
     (@ambient_opaque_forward) => {
         $crate::shaders::wgsl!(@opaque_forward $crate::shaders::wgsl!(@bytes "synthetic/forward/default_sun.wgsl"),
-            $crate::shaders::wgsl!(@ambient_indirect), ";\n}\n")
+            $crate::shaders::wgsl!(@opaque_ambient))
     };
     (@sun_path_opaque_forward $sun:expr, default) => {
-        $crate::shaders::wgsl!(@opaque_forward $sun,
-            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)
-", $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"))
+        $crate::shaders::wgsl!(@opaque_forward $sun, $crate::shaders::wgsl!(@opaque_colour))
     };
     (@sun_path_opaque_forward $sun:expr, ambient) => {
-        $crate::shaders::wgsl!(@opaque_forward $sun,
-            $crate::shaders::wgsl!(@ambient_indirect), ";\n}\n")
+        $crate::shaders::wgsl!(@opaque_forward $sun, $crate::shaders::wgsl!(@opaque_ambient))
     };
-    (@ambient_indirect) => {
-        ";
-    let indirect = ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,ambient_contact(input));
-    return ambient_output(colour, indirect, material.emissive_cutoff.rgb*emissive.rgb, input.world_position, input.position)
+    (@opaque_colour) => {
+        "    return vec4(clamp(aerial*scene_storage_scale(),vec3(0.0),vec3(MAX_FINITE_HALF)),1.0);\n"
+    };
+    (@opaque_ambient) => {
+        "    let contact = ambient_contact(input);
+    if contact == 1.0 {
+        return vec4(clamp(aerial*scene_storage_scale(),vec3(0.0),vec3(MAX_FINITE_HALF)),1.0);
+    }
+    let loss = ambient_indirect(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position,contact);
+    return ambient_output(aerial, loss, input.world_position, input.position);
 "
     };
     // One opaque surface body with explicit direct and indirect lighting slots.
-    (@opaque_forward $sun:expr, $indirect:expr, $store:expr) => {
+    (@opaque_forward $sun:expr, $store:expr) => {
         concat!(
             $crate::shaders::wgsl!(@lighting_constants),
             include_str!(concat!(env!("OUT_DIR"), "/cluster.wgsl")),
@@ -153,8 +155,10 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@bytes "synthetic.wgsl"),
             $sun,
             $crate::shaders::wgsl!(@bytes "synthetic/forward/material_lighting.wgsl"),
-            $indirect,
+            "        + indirect_radiance(surface_base,metalness,roughness,n,v,orm.r,input.world_position,input.position)\n",
+            $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_store.wgsl"),
             $store,
+            "}\n",
             $crate::shaders::wgsl!(@bytes "synthetic/forward/opaque_output.wgsl"),
             "\n// thrum-wgsl-end\n",
         )
@@ -226,7 +230,7 @@ macro_rules! wgsl {
     (@ambient_environment_terms $decode:literal) => {
         concat!(
             $crate::shaders::wgsl!(@bytes "synthetic/raytrace/ambient_environment_entry.wgsl"),
-            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return AmbientColours(vec3(0.0), vec3(0.0)); }\n"),
+            $crate::shaders::wgsl!(@environment_terms $decode, "    if nov<=0.0 { return vec3(0.0); }\n"),
             "\n    let unoccluded = ",
             $crate::shaders::wgsl!(@unoccluded_environment),
             ";\n",
