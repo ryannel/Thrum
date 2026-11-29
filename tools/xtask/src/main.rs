@@ -8,6 +8,7 @@ use std::{
     process::Command,
 };
 
+mod check_schedule;
 mod merge_retry;
 mod nextest;
 mod selection;
@@ -736,8 +737,8 @@ const DRAW_PROBE_TESTS: &[&str] = &[
     "adapter_less_public_host_selects_direct",
 ];
 
-/// `./dev check`: every step in turn, stopping at the first that fails, then the time of each
-/// step that ran and the slowest tests. With `all`, as `./dev check-all`, every test binary of the
+/// `./dev check`: run the required steps and report the time of each step that ran and the
+/// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs; without it, those of the packages the change can reach (GATE-TIME mechanism 4).
 fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
     let started = std::time::Instant::now();
@@ -753,7 +754,9 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         ..CheckRecord::default()
     };
     if let Some(filter) = replay {
-        let result = workspace_tests(&mut record, &store, Some(filter), "--no-tests=fail");
+        let result = record.step("tests, side by side", |record| {
+            workspace_tests(record, &store, Some(filter), "--no-tests=fail")
+        });
         record.summary()?;
         return result;
     }
@@ -778,7 +781,9 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> TaskResult {
         })
         .and_then(|()| {
             let chosen = chosen.as_ref().ok_or("the selection step chose nothing")?;
-            check_steps(&mut record, &store, chosen)
+            check_schedule::run(&mut record, game_selected(chosen), |step, record| {
+                run_check_step(step, record, &store, chosen)
+            })
         });
     record.summary()?;
     result
@@ -799,33 +804,34 @@ fn workspace_tests(
     filter: Option<&str>,
     no_tests: &str,
 ) -> TaskResult {
-    record.step("tests, side by side", |record| match filter {
+    match filter {
         None => record.nextest(store, false, &["--workspace"]),
         Some(filter) => record.nextest(store, false, &["--workspace", "-E", filter, no_tests]),
-    })
+    }
 }
 
-fn check_steps(
+fn run_check_step(
+    step: check_schedule::Step,
     record: &mut CheckRecord,
     store: &Path,
     chosen: &selection::Selection,
 ) -> TaskResult {
-    record.step("2D profile guard", |_| {
-        python(&["scripts/sim2d_profile.py", "check"])?;
-        python(&["scripts/sim2d_profile.py", "controls"])
-    })?;
-    record.step("game SDK surface guard", |_| {
-        python(&["scripts/sdk_surface.py", "check"])?;
-        python(&["scripts/sdk_surface.py", "controls"])
-    })?;
-    record.step("exact-baseline reference guard", |_| {
-        python(&["scripts/exact_baselines.py", "guard"])
-    })?;
-    record.step("repository guards", |_| python(&["scripts/repo_check.py"]))?;
-    record.step("script suites", |_| script_suites())?;
-    record.step("rustfmt", |_| cargo(&["fmt", "--all", "--", "--check"]))?;
-    record.step("Clippy, workspace", |_| {
-        cargo(&[
+    use check_schedule::Step;
+
+    match step {
+        Step::Profile2d => {
+            python(&["scripts/sim2d_profile.py", "check"])?;
+            python(&["scripts/sim2d_profile.py", "controls"])
+        }
+        Step::SdkSurface => {
+            python(&["scripts/sdk_surface.py", "check"])?;
+            python(&["scripts/sdk_surface.py", "controls"])
+        }
+        Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
+        Step::RepoGuards => python(&["scripts/repo_check.py"]),
+        Step::ScriptSuites => script_suites(),
+        Step::Format => cargo(&["fmt", "--all", "--", "--check"]),
+        Step::ClippyWorkspace => cargo(&[
             "clippy",
             "--locked",
             "--offline",
@@ -834,62 +840,54 @@ fn check_steps(
             "--",
             "-D",
             "warnings",
-        ])
-    })?;
-    record.step("Clippy, wasm", |_| check_web())?;
-    // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
-    record.step("Clippy, tests behind a feature", |_| lint_feature_tests())?;
-    // Every test binary of the workspace, built once with the workspace's features, each test in
-    // a process of its own; the selection decides only which packages' binaries run.
-    workspace_tests(
-        record,
-        store,
-        selection::nextest_filter(chosen).as_deref(),
-        "--no-tests=pass",
-    )?;
-    record.step("doc tests", |_| {
-        cargo(&["test", "--locked", "--offline", "--workspace", "--doc"])
-    })?;
-    if !game_selected(chosen) {
-        writeln!(
-            std::io::stdout().lock(),
-            "==> draw-probe tests: not run, because the selection leaves out v1-game"
-        )?;
-        return Ok(());
-    }
-    // Qualification-only observations inspect the real bound buffers and commands.
-    record.step("draw-probe tests", |record| {
-        let filter = DRAW_PROBE_TESTS
-            .iter()
-            .map(|name| format!("test(={name})"))
-            .collect::<Vec<_>>()
-            .join(" | ");
-        let before = record.tests.len();
-        record.nextest(
+        ]),
+        Step::ClippyWasm => check_web(),
+        // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
+        Step::ClippyFeatureTests => lint_feature_tests(),
+        // Build once with workspace features; the selection only decides which tests run.
+        Step::WorkspaceTests => workspace_tests(
+            record,
             store,
-            true,
-            &[
-                "-p",
-                "v1-game",
-                "--features",
-                "draw-probe",
-                "--test",
-                "cooked_assets_gpu",
-                "-E",
-                &filter,
-            ],
-        )?;
-        let ran = record.tests.len() - before;
-        // The report was read, so a count other than the list's is a renamed or removed test.
-        if ran != DRAW_PROBE_TESTS.len() {
-            return Err(format!(
-                "the draw-probe pass ran {ran} tests where it names {}; a test it names was renamed or removed",
-                DRAW_PROBE_TESTS.len()
-            )
-            .into());
-        }
-        Ok(())
-    })
+            selection::nextest_filter(chosen).as_deref(),
+            "--no-tests=pass",
+        ),
+        Step::DocTests => cargo(&["test", "--locked", "--offline", "--workspace", "--doc"]),
+        Step::DrawProbe => draw_probe_tests(record, store),
+    }
+}
+
+fn draw_probe_tests(record: &mut CheckRecord, store: &Path) -> TaskResult {
+    // Qualification-only observations inspect the real bound buffers and commands.
+    let filter = DRAW_PROBE_TESTS
+        .iter()
+        .map(|name| format!("test(={name})"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let before = record.tests.len();
+    record.nextest(
+        store,
+        true,
+        &[
+            "-p",
+            "v1-game",
+            "--features",
+            "draw-probe",
+            "--test",
+            "cooked_assets_gpu",
+            "-E",
+            &filter,
+        ],
+    )?;
+    let ran = record.tests.len() - before;
+    // The report was read, so a count other than the list's is a renamed or removed test.
+    if ran != DRAW_PROBE_TESTS.len() {
+        return Err(format!(
+            "the draw-probe pass ran {ran} tests where it names {}; a test it names was renamed or removed",
+            DRAW_PROBE_TESTS.len()
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// `./dev selection`: what `./dev check` selects for this checkout's change and why, or with

@@ -212,7 +212,10 @@ merge doesn't wait for any of them.
 `cargo test -p <package> --test it <file>::` also runs one file's tests, but in one process on several threads,
 not side by side as the check runs them.
 
-**Reading the times the check prints.** It ends, pass or fail, with:
+**Reading the times the check prints.** The exact-baseline guard, repository guards and script suites
+run in order beside the workspace Cargo steps. Each lane finishes or reports its failure before the
+check returns. Step times can overlap, so use the reported total for elapsed wall time. The check
+ends, pass or fail, with:
 
 - `./dev check step times (wall)`: each step's wall time and the total. The tests step includes building and
   listing the test binaries as well as running them, so it is the longest, and it is the step to read first;
