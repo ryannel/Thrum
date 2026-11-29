@@ -794,7 +794,46 @@
     },
     "WP14": {
       "definitions": "1627e5e33165787569ca67aa3a96cd0514313dd519d6609486c499797a494f89",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "72467d92b43e541b364abc99362a2c7d6db36ea8",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Fixed route progress is invisible before tick 180",
+              "item": "WP14.2",
+              "repeat": false
+            },
+            {
+              "name": "Fixed capture child survives matrix cancellation",
+              "item": "WP14.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP14.1 passes. Both selectors preserve the pre-split call order and M2 reports the first fault correctly. WP14.2 fails because the fixed-route watchdog can kill an advancing capture before its first retained sample, and cancelling the matrix can leave its child running after the GPU lock is released.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 119115,
+            "cached": 7597696,
+            "output": 18101,
+            "turns": 1
+          },
+          "at": "2026-11-29T14:38:17Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must ",
