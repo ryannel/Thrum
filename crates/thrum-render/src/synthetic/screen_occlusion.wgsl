@@ -46,32 +46,33 @@ fn depth_mip(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(depth_out, vec2<i32>(id.xy), nearest);
 }
 
-fn derivative(texel: vec2<i32>, axis: vec2<i32>, depth: vec2<f32>, point: vec3<f32>) -> vec3<f32> {
-    let extent = vec2<i32>(ambient_extent(frame));
-    let a = clamp(texel - axis, vec2(0), extent - 1);
-    let b = clamp(texel + axis, vec2(0), extent - 1);
-    let da = textureLoad(linear_depth, a, 0).xy;
-    let db = textureLoad(linear_depth, b, 0).xy;
-    let before = da.x > 0.0 && any(a != texel);
-    let after = db.x > 0.0 && any(b != texel);
-    let aa = texel - 2 * axis;
-    let bb = texel + 2 * axis;
-    let daa = textureLoad(linear_depth, clamp(aa, vec2(0), extent - 1), 0).y;
-    let dbb = textureLoad(linear_depth, clamp(bb, vec2(0), extent - 1), 0).y;
+fn derivative(pixel: vec2<i32>, axis: vec2<i32>, depth: f32, point: vec3<f32>) -> vec3<f32> {
+    let upper = vec2<i32>(frame.extent) - 1;
+    let a = clamp(pixel - axis, vec2(0), upper);
+    let b = clamp(pixel + axis, vec2(0), upper);
+    let da = textureLoad(device_depth, a, 0);
+    let db = textureLoad(device_depth, b, 0);
+    let before = da > 0.0 && any(a != pixel);
+    let after = db > 0.0 && any(b != pixel);
+    let aa = pixel - 2 * axis;
+    let bb = pixel + 2 * axis;
+    let daa = textureLoad(device_depth, clamp(aa, vec2(0), upper), 0);
+    let dbb = textureLoad(device_depth, clamp(bb, vec2(0), upper), 0);
     // Device depth on a single triangle extrapolates linearly in raster space.
-    // Prefer the side that predicts the receiver over the shallower slope.
-    let error_a = select(abs(da.y - depth.y), abs(2.0 * da.y - daa - depth.y),
-        daa > 0.0 && ambient_in_bounds(aa, vec2<u32>(extent)));
-    let error_b = select(abs(db.y - depth.y), abs(2.0 * db.y - dbb - depth.y),
-        dbb > 0.0 && ambient_in_bounds(bb, vec2<u32>(extent)));
+    let error_a = select(abs(da - depth), abs(2.0 * da - daa - depth),
+        daa > 0.0 && ambient_in_bounds(aa, frame.extent));
+    let error_b = select(abs(db - depth), abs(2.0 * db - dbb - depth),
+        dbb > 0.0 && ambient_in_bounds(bb, frame.extent));
+    if before && after && min(error_a, error_b) * 2.0 + 1e-7 >= max(error_a, error_b) {
+        return 0.5 * (point_at(vec2<f32>(b) + 0.5, db) - point_at(vec2<f32>(a) + 0.5, da));
+    }
     if before && (!after || error_a < error_b) {
-        return point - point_at(vec2<f32>(ambient_sample_pixel(a, frame)) + 0.5, da.y);
+        return point - point_at(vec2<f32>(a) + 0.5, da);
     }
     if after {
-        return point_at(vec2<f32>(ambient_sample_pixel(b, frame)) + 0.5, db.y) - point;
+        return point_at(vec2<f32>(b) + 0.5, db) - point;
     }
-    let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
-    return point_at(pixel + vec2<f32>(axis), depth.y) - point;
+    return point_at(vec2<f32>(pixel + axis) + 0.5, depth) - point;
 }
 
 fn oct_encode(n: vec3<f32>) -> vec2<f32> {
@@ -103,12 +104,28 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
     let point = point_at(pixel, depth.y);
-    let dx = derivative(texel, vec2(1, 0), depth, point);
-    let dy = derivative(texel, vec2(0, 1), depth, point);
+    let dx = derivative(vec2<i32>(pixel), vec2(1, 0), depth.y, point);
+    let dy = derivative(vec2<i32>(pixel), vec2(0, 1), depth.y, point);
     let right = point_at(pixel + vec2(1.0, 0.0), depth.y) - point;
     let down = point_at(pixel + vec2(0.0, 1.0), depth.y) - point;
     let normal = normalize(cross(dy, dx));
     let toward_eye = normalize(cross(down, right));
+    // At a grazing angle a raster pixel can span much more surface than
+    // view-plane width. A half-resolution texel reaches one raster pixel
+    // from its centre. For small projected contacts, test distance from
+    // the closest point along that footprint and cap extreme slopes.
+    let footprint_axis = select(dx, dy, dot(dy, dy) > dot(dx, dx));
+    let perspective_size = max(length(right), length(down));
+    let undersampled = smoothstep(frame.radius / 18.0, frame.radius / 8.0, perspective_size);
+    let footprint_size = length(footprint_axis);
+    let footprint = footprint_axis / max(footprint_size, 1e-5);
+    let reach = min(6.0 * frame.radius, footprint_size) * undersampled;
+    // A reconstructed tangent is least reliable on a near, grazing edge
+    // between facets. Require more elevation there before accepting a tap.
+    let grazing = 1.0 - smoothstep(0.1, 0.5, dot(normal, toward_eye));
+    let bias_angle = mix(0.13 + 0.16 * grazing, 0.035, undersampled);
+    let bias_metres = mix(0.0325, 0.0125, undersampled) * frame.radius;
+
     let slices = array(2u, 3u, 4u)[frame.quality];
     let steps = array(4u, 5u, 6u)[frame.quality];
     let seed = fract(f32(id.x) * 0.75487766 + f32(id.y) * 0.56984029 + f32(frame.phase % 32u) * 0.61803399);
@@ -127,22 +144,32 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
             var slice_occlusion = 0.0;
             for (var step = 0u; step < steps; step++) {
                 let offset = (f32(step) + 0.65 + 0.3 * seed) / f32(steps);
-                let distance = max(2.0, max_step * offset * offset);
+                let distance = max(1.0, max_step * offset * offset);
                 let sample_pixel = pixel + direction * (distance * f32(side));
                 if any(sample_pixel < vec2(0.0)) || any(sample_pixel >= vec2<f32>(frame.extent)) { continue; }
                 let level = min(i32(textureNumLevels(linear_depth)) - 1, i32(clamp(floor(log2(distance)) - 3.0, 0.0, 2.0)));
                 let sample_texel = clamp(vec2<i32>(sample_pixel) >> vec2<u32>(u32(level + 1)),
                     vec2(0), vec2<i32>(min(textureDimensions(linear_depth, level), max(vec2(1u), extent >> vec2<u32>(u32(level))))) - 1);
-                if level == 0 && all(sample_texel == texel) { continue; }
-                let sample = textureLoad(linear_depth, sample_texel, level);
-                if sample.x == 0.0 { continue; }
+                var sample = textureLoad(linear_depth, sample_texel, level);
+                if distance < 4.0 {
+                    // A distant contact spans only a few raster pixels. The
+                    // half-resolution representative can miss its silhouette
+                    // completely, so use the original depth for short taps.
+                    let at = vec2<i32>(sample_pixel);
+                    if all(at == vec2<i32>(pixel)) { continue; }
+                    sample = vec4(0.0, textureLoad(device_depth, at, 0), vec2<f32>(at) + 0.5);
+                } else if level == 0 && all(sample_texel == texel) {
+                    continue;
+                }
+                if sample.y == 0.0 { continue; }
                 // Reconstruct the texel that supplied the depth. A min-depth
                 // mip interpreted at the requested tap would bend flat slopes.
-                let delta = point_at(sample.zw, sample.y) - point;
+                let centre_delta = point_at(sample.zw, sample.y) - point;
+                let delta = centre_delta - footprint * clamp(dot(centre_delta, footprint), -reach, reach);
                 let span = length(delta);
                 let height = dot(normal, delta);
-                let receiver_bias = max(0.015 * span, 0.005 * frame.radius);
-                let falloff = (1.0 - smoothstep(0.2 * frame.radius, frame.radius, span))
+                let receiver_bias = max(bias_angle * span, bias_metres);
+                let falloff = (1.0 - smoothstep(mix(0.2, 0.4, undersampled) * frame.radius, frame.radius, span))
                     * smoothstep(receiver_bias, 2.0 * receiver_bias, height);
                 if falloff == 0.0 { continue; }
                 let opposite = max(1e-5, dot(delta, along));
@@ -151,7 +178,8 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
                 let front_angle = atan2(elevation, opposite);
                 let back_angle = atan2(back, opposite);
                 let mask = sectors((back_angle + HALF_PI) * (16.0 / PI), (front_angle + HALF_PI) * (16.0 / PI));
-                let cosine = max(0.0, plane_normal * cos(front_angle) + facing * sin(front_angle));
+                let slice_cosine = plane_normal * cos(front_angle) + facing * sin(front_angle);
+                let cosine = max(0.0, mix(slice_cosine, height / max(span, 1e-5), undersampled));
                 slice_occlusion += falloff * cosine * f32(countOneBits(mask & ~covered));
                 covered |= mask;
             }
@@ -159,7 +187,9 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let edge_distance = min(min(pixel.x, pixel.y), min(f32(frame.extent.x) - pixel.x, f32(frame.extent.y) - pixel.y));
-    let visibility = 1.0 - min(0.72, 0.14 * obscurance / f32(slices)) * smoothstep(0.0, 16.0, edge_distance);
+    let contact_strength = 0.14 * (1.0 + 1.5 * undersampled);
+    let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
+        * smoothstep(0.0, 16.0, edge_distance);
     textureStore(gathered, texel, vec4(visibility, depth.y, oct_encode(normal)));
 }
 

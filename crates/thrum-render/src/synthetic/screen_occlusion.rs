@@ -129,7 +129,12 @@ impl ScreenOcclusion {
                 write(3, DEPTH),
             ],
             vec![sampled(2, COMPUTE, FLOAT), write(3, DEPTH)],
-            vec![uniform, sampled(2, COMPUTE, FLOAT), write(5, GEOMETRY)],
+            vec![
+                uniform,
+                sampled(1, COMPUTE, wgpu::TextureSampleType::Depth),
+                sampled(2, COMPUTE, FLOAT),
+                write(5, GEOMETRY),
+            ],
             vec![
                 uniform,
                 sampled(4, COMPUTE, FLOAT),
@@ -312,10 +317,11 @@ impl Resources {
                 ],
             );
         }
-        declare(
+        let gather = declare(
             Stage::Gather,
             vec![
                 params.clone(),
+                read(depth, 0..1),
                 read(&self.depth, 0..u64::from(self.mips)),
                 write(&self.geometry, 0..1),
             ],
@@ -331,6 +337,7 @@ impl Resources {
             ],
         );
         graph.select_producer(forward, reduce, depth)?;
+        graph.select_producer(forward, gather, depth)?;
         graph.select_producer(forward, resolve, motion)?;
         Ok(resolve)
     }
@@ -394,7 +401,12 @@ impl Target {
             .collect();
         let gather = bind(
             Stage::Gather,
-            &[uniform, view_entry(2, &all_depth), view_entry(5, &geometry)],
+            &[
+                uniform,
+                view_entry(1, source[0]),
+                view_entry(2, &all_depth),
+                view_entry(5, &geometry),
+            ],
         );
         let history = History {
             identity: Arc::new(()),

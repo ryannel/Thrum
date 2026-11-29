@@ -172,6 +172,46 @@ fn portable(test: &str) -> Option<crate::test_device::Opened> {
 }
 
 #[test]
+fn screen_occlusion_gpu_off_creates_only_ordinary_resources() {
+    use thrum_test_support::creation_trace::{Creations, with_default};
+
+    let Some(gpu) = portable("off preparation creation events") else {
+        return;
+    };
+    let creations = Creations::default();
+    let off = with_default(&creations.dispatch(), || {
+        Draw::new(&gpu, scene(), sky_light())
+    });
+    assert_method_passes(&off, false, false);
+    let calls = creations.on(std::thread::current().id());
+    let textures = calls
+        .iter()
+        .filter(|event| event.starts_with("Device::create_texture"))
+        .count();
+    let compute = calls
+        .iter()
+        .filter(|&&event| event == "Device::create_compute_pipeline")
+        .count();
+    // The ordinary fixture prepares four scene textures and six target
+    // attachments. Its two compute pipelines prepare the scene and target.
+    // The trace counts each call, including a create followed by a drop.
+    assert_eq!(
+        (textures, compute),
+        (10, 2),
+        "ordinary target creation events: {calls:?}"
+    );
+    let report = gpu.capabilities.site().ledger().report();
+    assert!(
+        report
+            .named_pipelines
+            .keys()
+            .all(|label| !label.contains("occlusion") && !label.starts_with("ambient ")),
+        "off preparation created an occlusion pipeline: {:?}",
+        report.named_pipelines
+    );
+}
+
+#[test]
 fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground() {
     let Some(gpu) = portable("screen-space occlusion contact") else {
         return;

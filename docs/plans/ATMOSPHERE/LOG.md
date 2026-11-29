@@ -1355,3 +1355,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-11-29 WP14 rebased onto APPLE-TILE’s matrix split. The native pin now covers the
   current registered comparison scripts and the refreshed WP14 images. The APPLE-TILE log
   retains its earlier matrix entries and the WP14 reference hash table.
+
+- 2026-11-29 WP14 review follow-up. Screen-space occlusion reconstructs normals and samples short
+  taps from raster depth. For small projected contacts, it tests radius from the receiver’s
+  half-resolution footprint on the surface. The Metal off fixture counts gross texture and pipeline
+  creation, including objects dropped before preparation returns. [Review evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP14/review-fix/)
