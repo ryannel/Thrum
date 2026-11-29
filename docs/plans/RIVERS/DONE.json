@@ -620,16 +620,12 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool, at island-stream scale. The owner judges the whole middle fall in motion from bank through flank on Metal and hardware Chrome before the station views and cost sitting.",
+      "quality_bar": "Horizon Forbidden West\u2019s broad, shaded descents and broken foam over a wider pale plunge pool, at island-stream scale. A clean-context evaluator judges the whole middle fall in motion from bank to flank on Metal and hardware Chrome before the station views and cost sitting.",
       "items": [
         {
           "id": "WP6.14",
-          "statement": "The owner accepts the complete middle-gauge waterfall in the two normal-speed takes of the single sheet-and-foam candidate.",
-          "inspect": "1. Play each host\u2019s full T2 realtime take at 1\u00d7, with crest, descent and pool together from bank to flank, including the spray lull. Would this whole waterfall pass in Horizon Forbidden West at this scale? 2. Match the owner\u2019s recorded yes for Metal and hardware Chrome to these take paths and renderer revision. A no on either host ends this candidate unmerged. Record the failing view and time.",
-          "needs": {
-            "type": "human_feedback",
-            "what": "Judge the whole middle-gauge waterfall from both linked takes before detailed inspections and cost qualification."
-          },
+          "statement": "The complete middle-gauge waterfall meets the whole-fall bar in both five-second T2 realtime takes of the same sheet-and-foam revision, one on Metal and one on hardware Chrome.",
+          "inspect": "1. Play each full bank-to-flank take at 1\u00d7, with crest, descent and pool together through the spray lull. Would the whole waterfall pass in Horizon Forbidden West at this scale? 2. Record the clean-context evaluator\u2019s yes or no for each take path and renderer revision. A no on either host ends the candidate unmerged. Give the view, time and reason for that verdict.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -717,7 +713,7 @@
         },
         {
           "id": "WP6.8",
-          "statement": "On the owner-accepted revision the middle fall stays inside the candidate geometry and frame budgets in DESIGN.md\u2019s Cost account. The historical 2560\u00d71440 WP5 comparison accompanies capture-off 67% A/B and B/A measurements and matched untimed spray-overlap replays on Metal and hardware Chrome.",
+          "statement": "The revision that passes WP6.14 meets the middle-fall geometry limits and earns a conclusive frame-budget pass on Metal and hardware Chrome under the Cost account. The historical 2560\u00d71440 WP5 comparison accompanies the unloaded, capture-off 67% A/B and B/A pairs and matched untimed spray-overlap replays.",
           "check": "python3 scripts/water_cost.py check --scene fall",
           "lock": "gpu",
           "target": "mac-metal",
@@ -725,7 +721,7 @@
           "evidence": "",
           "verdict": "",
           "review": "",
-          "ask": "Do the identities cover the actual sheet, textures, mist and receiving-pool material for the matched island in both arms? Do draw records show one core, one foam overlay, at most 128 spray and mist quads combined per visible middle fall and zero added full-screen passes? Do the unloaded tick and intervening pairs distinguish whole-frame headroom or an inherited miss from a sustained regression, with submitted spray samples and distinct pixel counts measured outside timing?"
+          "ask": "Do both arms identify the actual sheet, textures, mist and pool material on the matched island? Do the draws show one core, one foam overlay, at most 128 spray and mist quads per visible middle fall, zero added full-screen passes and the untimed replay\u2019s total and distinct pixel counts? For tick and intervening frames on each host, does the checker derive the verdict from the paired clocks as specified? At zero repeat spread, verify that it rejects both the Chrome GPU and Metal completion regressions in the Cost account, and returns inconclusive when paced Chrome callbacks hide execution cost and the other measurements cannot resolve it."
         },
         {
           "id": "WP6.10",

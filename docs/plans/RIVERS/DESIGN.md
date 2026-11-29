@@ -184,7 +184,7 @@ falling body, the airborne water and the receiving surface.
   artist puts vertices where foam deforms the silhouette, reduces displacement with mesh LOD and erodes
   overlapping masked splash particles. These are concrete controls on shading area, vertices and blended
   overlap. Neither source gives a transferable millisecond price for a middle fall.
-  [Keen, Surface Shading and Water VFX](https://static.graphicsprogrammingconference.com/public/2025/slides/water-simulation-and-rendering-in-enshrouded/Mantler-Koenen-water-simulation-rendering-in-enshrouded.pdf) · [Season's waterfall breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420)
+  [Keen, Surface Shading and Water VFX](https://static.graphicsprogrammingconference.com/public/2025/talks/water-simulation-rendering-in-enshrouded/Mantler-Koenen-water-simulation-rendering-in-enshrouded.pdf) · [Season's waterfall breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420)
 
 **WP6 decision after the 29 November closed-packet trials.** The retained Metal and Chrome takes show broad
 horizontal cuts in the descent. At 3.52 s on Metal and 3.53 s on Chrome, thinning spray exposes the underside
@@ -646,15 +646,16 @@ material from the game's display time. [WP6.1 depth proof](#proof-and-builder-ha
 and noon with the interaction windows on the pool. Use the same bank-to-side camera track and normal player
 framing. Keep the approach, drop and receiving water in frame for the full five-second move, including a
 clear view of the middle contact as the spray lifts. Supply both full-speed movies, submitted times and
-revision to the owner together. The owner judges the whole look before station crops, formal contract work
-or an unloaded timing sitting. Record the answer against these exact takes in WP6.14.
+revision to a clean-context evaluator. The evaluator judges the whole look on each host before station crops,
+formal contract work or an unloaded timing sitting. The lead shares the same takes and verdicts with the owner
+for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visual review and human steering](../../design/AI-DEVELOPMENT.md#visual-review-and-human-steering)
 
 1. **Whole fall.** At 1×, would this pass as a waterfall in *Horizon Forbidden West* at this scale, from bank
    to flank? Can the eye follow water gathering, rolling over the rock, gaining speed and disappearing into a
    moving pool as the mist parts? A slab joint across the drop, a window through the core or a hard dark rim
-   above the boil can each give it away. The owner's yes on both hosts opens the following inspections and cost
-   proof. While awaiting it, hand off the clips as `BLOCKED needs_human_feedback`. On a no on either host,
-   record the target, time and reason, keep the take and stop WP6 unmerged for the lead. The attempt ends there.
+   above the boil can each give it away. Record the evaluator's verdict against each take and renderer revision
+   in WP6.14. Two passes open the remaining inspections, contract checks and cost proof immediately. On a no
+   on either host, record the target, time and reason, keep both takes and stop WP6 unmerged for the lead.
    A new visual candidate needs new direction. Reviewers play the accepted whole first, then use these views.
 
 2. **Turn at the brink.** At 2 m and 5 m in front and from beside, follow the approach over the lip at
@@ -778,8 +779,8 @@ display's time, where the pool's surface is drawn. The births and impulses keep 
 ([one calculation, made at each reader's time](#the-plunge)).
 
 - **Layers.** The sheet stays, as the fall's core. About it stand outer layers: on both faces where the water
-  falls free, and on the outer face alone where the rock holds it. An outer layer follows the record's paths as
-  the sheet does, moved off the core along the sheet's normal by a stand-off that is nothing at the lip and
+  falls free, and on the outer face alone where the rock holds it. Each outer layer follows the displayed core,
+  including its shaped flanks. Measure stand-off from that surface along its local normal. It is zero at the lip and
   grows with the length of path fallen. So the lip stays one smooth tongue, and the fall deepens as it drops.
   Each layer reads [the pattern](#the-falls-sheet) as the sheet does, by the time its water left the lip, at
   its own place along the lip, its own scale and a launch speed a little off the core's. Every layer's streaks
@@ -1145,9 +1146,8 @@ timestamps bracketing the actual fall draws on Metal. For draws separated by oth
 disjoint interval, excluding the intervening work and nested or overlapping pass times. Whole-frame
 completion and Chrome callbacks have their own clock labels. Record Chrome GPU times where supported,
 and the queried capability and paired submission/completion or callback measurements otherwise. Show
-the whole-frame headroom or overrun against 8.33 ms beside the incremental cost on each host. If the
-new drawing causes or worsens a sustained miss beyond the repeat spread, record the failed budget and stop the candidate. Identify any overrun present in both arms separately. Certification
-of panel cadence belongs to presentation.
+the headroom or overrun for each clock against 8.33 ms beside its paired change. Identify any overrun
+present in both arms separately. Certification of panel cadence belongs to presentation.
 
 **Measure projected spray overlap.** Replay the exact submitted spray primitives, instance count,
 deformation, view and viewport of the timed samples in a separate untimed diagnostic on each host and
@@ -1167,11 +1167,24 @@ overlap on each host. Report observed instance counts and passes beside that rep
 
 The runtime allowance is the control's measured headroom in the 8.33 ms whole-frame budget at the matched
 67% workload. If the control already overruns, the allowance for additional sustained frame time is zero
-within the paired repeat spread. Apply the existing WP6.8 tripwire separately to tick and intervening frames
-on each host. Include the pool material, texture assets and spray in the identity of B and restore A's
+within the paired repeat spread. Include the pool material, texture assets and spray in the identity of B and restore A's
 corresponding shading in the control. Replace packet-specific file and buffer names in the cost inventory with
-the resources actually drawn. If the accepted candidate exceeds the limits or causes or worsens a sustained budget miss
-beyond the spread, retain the figures and stop unmerged. An inconclusive or loaded run earns no speed claim.
+the resources actually drawn.
+
+For tick and intervening frames separately on each host, the checker compares each clock's p50 across
+both pair orders. A clock shows a sustained regression if B exceeds 8.33 ms in both pairs and both B−A
+increases exceed that clock's repeat spread (the larger of the two within-arm differences, in absolute ms).
+Evaluate CPU preparation on both hosts. On Metal, also evaluate the whole-frame completion interval and GPU
+span. On Chrome, use the callback interval, CPU frame-call time and each available execution measurement
+(GPU span and submission-to-completion time). A reproducible candidate-caused miss on any of these clocks
+fails WP6.8 even when another clock stays flat.
+
+For example, at zero spread, a Chrome GPU span rising from 7 to 11 ms fails at an unchanged 16.67 ms
+callback. A Metal completion interval rising from 8 to 12 ms fails at an unchanged 7 ms GPU span.
+When Chrome callbacks are display-paced and the available execution measurements cannot resolve the
+candidate's headroom or added overrun, record the budget as inconclusive. The checker requires a conclusive
+pass for both frame classes on both hosts. Retain the measurements with their verdicts. A failed budget
+or geometry limit ends the candidate unmerged.
 
 ## Risks
 

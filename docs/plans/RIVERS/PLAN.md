@@ -51,16 +51,15 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 Resume `build/rivers` at `c30ff91ad4d9`. Build the [single waterfall candidate](DESIGN.md#middle-gauge-geometry)
 on the island in the [builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md).
 
-**First deliverable, WP6.14.** Show the owner two five-second, normal-speed bank-to-flank takes of the same
-middle-gauge fall, one on Metal and one on hardware Chrome. Follow [Waterfall inspection, point 1](DESIGN.md#waterfall-inspection).
-Save both clips and receipts, then end the sitting with
-`BLOCKED needs_human_feedback: Does the whole middle-gauge waterfall pass on Metal and on Chrome in these two takes?`
-The lead records the owner's verdict against both take identities. A no on either host ends the attempt.
-Keep the unmerged checkpoint, clips and failing timestamp for the lead.
+**First deliverable, WP6.14.** Give a clean-context evaluator two five-second, normal-speed bank-to-flank takes
+of the same middle-gauge fall, one on Metal and one on hardware Chrome. Record the evaluator's whole-fall
+verdict for each clip and its revision. The lead shares both clips and verdicts with the owner for asynchronous
+steering. A no on either host ends the attempt. Keep the unmerged checkpoint, clips and failing timestamp
+for the lead. [Waterfall inspection, point 1](DESIGN.md#waterfall-inspection)
 
 **After a yes on both hosts**, run the remaining station views and [contract checks](DESIGN.md#wp6-contract-checks).
 Measure the accepted revision in [WP6.8's unloaded 67% comparison](DESIGN.md#cost-account).
-A failed budget ends the attempt unmerged.
+A failed budget ends the attempt unmerged. An inconclusive measurement leaves WP6.8 open.
 
 ## WP11 With the stream in flood the waterfall reads as heavy falling water from the side and the bank, with no curtain and no strand that ends hard at the pool, drawn the way shipped games draw a heavy fall today
 
