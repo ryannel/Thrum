@@ -179,11 +179,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let query = water.query_mailbox().expect("channel query");
     let mut controls = Controls::new();
     let camera = controls
-        .slider(
-            "camera.channel",
-            "Source / Bank / Narrows / Mouth / Top / Cross / Lake shore / Lake high",
-            0.0..=7.0,
-        )
+        .slider("camera.channel", "Channel and lake view", 0.0..=7.0)
         .step(1.0)
         .default(2.0)
         .add()?;

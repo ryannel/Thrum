@@ -417,7 +417,16 @@ fn build_scene(
         .slider("camera.optics_pan", "Optics pan", -85.0..=85.0)
         .default(0.0)
         .add()?;
-    let camera_angles = Arc::new(Mutex::new([0.0_f32; 2]));
+    let vista_height = demo
+        .filter(|demo| demo.view == WakeView::Vista)
+        .map(|_| {
+            controls
+                .slider("camera.height", "Camera height", 1.0..=40.0)
+                .default(40.0)
+                .add()
+        })
+        .transpose()?;
+    let camera_angles = Arc::new(Mutex::new([0.0_f32, 0.0, 40.0]));
     let presented_angles = Arc::clone(&camera_angles);
     let speed_value = Arc::new(Mutex::new((speed, 0.0)));
     let current_speed = Arc::clone(&speed_value);
@@ -447,8 +456,11 @@ fn build_scene(
             craft_control.is_none_or(|control| controls.get(control) > 0.5),
             Ordering::Relaxed,
         );
-        *camera_angles.lock().expect("optics angles") =
-            [controls.get(optics_height), controls.get(optics_pan)];
+        *camera_angles.lock().expect("optics angles") = [
+            controls.get(optics_height),
+            controls.get(optics_pan),
+            vista_height.map_or(40.0, |height| controls.get(height)),
+        ];
         sky.sun_elevation_degrees = controls.get(sun);
         sky.sun_azimuth_degrees = azimuth;
         sky.exposure_compensation_ev = 0.3;
@@ -467,7 +479,11 @@ fn build_scene(
             .rotation
             .slerp(body.rotation, f64::from(alpha));
         let mut camera = camera(&body, view_choice.load(Ordering::Relaxed), level, demo);
-        let [height, pan] = *presented_angles.lock().expect("optics angles");
+        let [height, pan, vista] = *presented_angles.lock().expect("optics angles");
+        if vista != 40.0 {
+            camera.position[1] += vista - 40.0;
+            camera.target[1] += (vista - 40.0) * 0.3;
+        }
         if height > 0.0 {
             let target = glam::Vec3::from_array(camera.target);
             let eye = glam::Vec3::from_array(camera.position);
