@@ -3316,7 +3316,48 @@
     },
     "WP20": {
       "definitions": "0b26411bc89ed446f4bcaf8e040087a05e8b67fdbe30d1b2b33280932a90fb6c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "39ff2a4a0c0f3c7502577ebb40d9f7e9922b83f2",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "fail",
+            "WP20.3": "fail",
+            "WP20.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Distant breaking fronts drawn as hairline threads on Metal",
+              "item": "WP20.2",
+              "repeat": false
+            },
+            {
+              "name": "Distant breaking fronts drawn as hairline threads in Chrome",
+              "item": "WP20.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails. The close cues are gone on both targets: the bend patch, lip tabs, gale strands, upright bands and square crest ends no longer show. The starting diagnoses (WP20.1, WP20.4) are sound. But the repair that removed the square caps narrowed the distant breaking front (beyond about 80 m of the camera) to a uniform hairline. From the handoff view, in both winds and on both targets, the surf now reads as thin white threads drawn on undisturbed blue water, not as breaking waves. That fails the whole-look question, and with it WP20.2 point 6 and WP20.3 point 2.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 238400,
+            "cached": 16509878,
+            "output": 48574,
+            "cost_usd": 6.179752,
+            "turns": 1
+          },
+          "at": "2026-11-29T12:37:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",

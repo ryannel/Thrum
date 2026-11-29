@@ -2103,7 +2103,7 @@
     {
       "id": "WP20",
       "name": "A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The breakers on the beaches of Horizon Forbidden West, seen from the sand and from just above: the white of a pitching face follows the curl of the water and breaks up as foam does, the underside of the lip is one edge, a front's ends taper into the swell, and nothing straight-sided shows or flashes in the face as the crest passes. The pitch, peel and connected bore are the ones WP13 passed. The reference shows what a cue should look like, and the lists in the items decide.",
       "items": [
@@ -2115,8 +2115,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         },
         {
           "id": "WP20.2",
@@ -2126,20 +2126,20 @@
           "ask": "Does each repair made in this work package change a stage that a diagnosis in WP20.1's or WP20.4's record names as a cause of its cue? Is the throw still in the section and in the drawn sheet wherever the mesh resolves the fold? For each repair that changes which surface wins depth on Metal, at a cue whose diagnosis in WP20.1's record names depth as a cause, does `surf_frame_gpu` hold a case that fails without it?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP20/look-seven/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         },
         {
           "id": "WP20.3",
           "statement": "In Chrome the same crests are drawn whole. With submitted engine time advancing through each capture, WP20.2's views show none of the five cues, matched to portable Metal. A repair that changes which surface wins depth in Chrome, at a cue whose diagnosis in WP20.4's record names depth as a cause, is shown in Chrome's own depth: the record holds that diagnosis's depth reading taken again on the repaired build, from a Chrome submission at the same view, engine time and pixels, and the submitted depth there is the model's nearest surface, where the diagnosis read another branch. With no such repair the record owes no reading.",
           "inspect": "Use Chrome T2 `fixed` stills and `realtime` motion at WP20.2's views, matched to portable Metal, and the depth readings of the repaired build beside WP20.4's diagnoses. 1. The receipts show advancing submitted engine time throughout each motion capture. 2. Points 1 to 6 of WP20.2 hold in Chrome. 3. For each repair that changes which surface wins depth in Chrome, at a cue whose diagnosis in WP20.4's record names depth as a cause, the repaired build's reading is from a Chrome submission at that diagnosis's view, engine time and pixels, and shows the submitted depth at the model's nearest surface where the diagnosis showed another branch. Record any visible differences at the matched views.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP20/look-seven/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         },
         {
           "id": "WP20.4",
@@ -2149,12 +2149,24 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP20/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP20-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Distant breaking fronts drawn as hairline threads on Metal",
+          "item": "WP20.2",
+          "repeat": false
+        },
+        {
+          "name": "Distant breaking fronts drawn as hairline threads in Chrome",
+          "item": "WP20.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP10",
