@@ -715,7 +715,7 @@
     {
       "id": "WP5",
       "name": "A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "As reproducible as Box2D 3.1, which pins one scene to one hash on every processor it supports, and Photon Quantum's deterministic 3D character: one recorded walk, one digest a tick, equal on all three targets, with a changed digest caught. Costs on record as a baseline, each time beside what it visited. A guide that lets a game maker use the queries and the move as Rapier's character-controller guide does, without reading engine source.",
       "items": [
         {
@@ -742,8 +742,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -768,8 +768,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -797,8 +797,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.3.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.4",
@@ -823,8 +823,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.4.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.5",
@@ -849,8 +849,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.5.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.6",
@@ -879,10 +879,10 @@
             "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.6.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.7",
@@ -910,20 +910,20 @@
             "examples/v1-game/assets/showcase/terrain.bin"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP5/WP5.7.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.8",
           "statement": "A guide, `docs/SIM3D.md`, linked from the creator guide, tells a game maker how to use 3D collision without reading engine source: the shapes and how a turned or scaled box is given; the query domain and what is refused; the contact tolerance, what touching means and the precision at boundaries; the pair tests and the three ways a sweep meets a thing; the collider index's queries, orders and counts; fixed collision's pieces, layers, ground height, heightfield triangles and source bytes; the move's settings, answers, legs and their times; the stated limits (a gap too tight to ride, a low lip rolled over, the 4,096-unit motion, no rigid bodies, no turning or carrying); and how to run the conformance command and the walk on the three targets.",
           "ask": "Do the commands the guide gives run as written at the claimed commit? Does each topic the statement lists appear, with the numbers the crate's public constants hold? Could a game maker write a rule that moves a character and casts a ray from the guide and the public API's documentation alone?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         },
         {
           "id": "WP5.9",
@@ -932,12 +932,44 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Mac mesh-build scaling goes unflagged",
+          "item": "WP5.6",
+          "repeat": false
+        },
+        {
+          "name": "Chrome mesh-build scaling goes unflagged",
+          "item": "WP5.7",
+          "repeat": false
+        },
+        {
+          "name": "Mac costs accept a missing SIM-2D repeat",
+          "item": "WP5.6",
+          "repeat": false
+        },
+        {
+          "name": "Chrome costs accept a missing SIM-2D repeat",
+          "item": "WP5.7",
+          "repeat": false
+        },
+        {
+          "name": "The guide omits the collider index's required slot order",
+          "item": "WP5.8",
+          "repeat": false
+        },
+        {
+          "name": "The guide omits the half-gap limit on relative motion",
+          "item": "WP5.8",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

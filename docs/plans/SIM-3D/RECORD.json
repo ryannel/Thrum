@@ -920,7 +920,73 @@
     },
     "WP5": {
       "definitions": "79b1b7bc72ed3ac012da29488d2fa047978743ff675d56afad9df188c5dbc3cd",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "01e135886f08dcc6415c91398d1e9722d952a368",
+          "review": ".orchestrate/evidence/SIM-3D/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "fail",
+            "WP5.7": "fail",
+            "WP5.8": "fail",
+            "WP5.9": "pass"
+          },
+          "findings": [
+            {
+              "name": "Mac mesh-build scaling goes unflagged",
+              "item": "WP5.6",
+              "repeat": false
+            },
+            {
+              "name": "Chrome mesh-build scaling goes unflagged",
+              "item": "WP5.7",
+              "repeat": false
+            },
+            {
+              "name": "Mac costs accept a missing SIM-2D repeat",
+              "item": "WP5.6",
+              "repeat": false
+            },
+            {
+              "name": "Chrome costs accept a missing SIM-2D repeat",
+              "item": "WP5.7",
+              "repeat": false
+            },
+            {
+              "name": "The guide omits the collider index's required slot order",
+              "item": "WP5.8",
+              "repeat": false
+            },
+            {
+              "name": "The guide omits the half-gap limit on relative motion",
+              "item": "WP5.8",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails three of nine items. All three targets reproduced the 16 corrected walk digests and the retained collision vectors, but the Mac and Chrome cost checks miss a scaling tripwire and accept incomplete SIM-2D comparisons. The guide's move-and-ray example works, but its input instructions omit two conditions that cause public calls to fail.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 143981,
+            "cached": 4275968,
+            "output": 15177,
+            "turns": 1
+          },
+          "at": "2026-11-29T18:26:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its Must Fix findin",
