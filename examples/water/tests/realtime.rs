@@ -831,8 +831,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     );
     for frame in &mut frames {
         let serial = frame["sample"]["submission"].as_u64().expect("serial");
-        frame["sample"] =
-            super::sample_json(completed.get(&serial).expect("matched GPU completion"));
+        let sample = completed.get(&serial).expect("matched GPU completion");
+        frame["sample"] = super::sample_json(sample);
+        frame["sample"]["history_identity"] = json!(sample.history_identity);
+        frame["sample"]["jitter_phase"] = json!(sample.jitter_phase);
         if let Some(camera) = dive_positions.remove(&serial) {
             frame["camera"] = json!(camera);
         }

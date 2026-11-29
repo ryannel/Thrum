@@ -2,7 +2,9 @@
 
 `./dev scene examples/water` cooks this example's grey calibration float and opens the sea under
 the engine's sky. The game selects its own 60 Hz world, trade wind, longer swell and sea declaration.
-The panel controls the Sun, camera height and bearing, and the sea's stage.
+The panel controls the Sun, camera height and bearing, and the sea's stage. On the sea, lake,
+channel, beach and dive routes, `sky.solar_time` takes hours from 0 to 24 in the panel or a parameter
+file. The latest lighting edit selects the solar clock or the direct Sun angle.
 
 `./dev scene examples/water --web` serves the same scene and cooked float in Chrome with WebGPU.
 The page pauses its world while hidden. If the graphics device is lost, **Recover graphics**
