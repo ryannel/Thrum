@@ -36,10 +36,21 @@ class ExternalRules(unittest.TestCase):
             ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
         # Keep Cargo's intermediate artifacts within this checkout. Final
         # binaries and rustdoc JSON belong to this run's scratch games.
+        build = cls.scratch / "intermediates"
+        if os.name == "posix":
+            import fcntl
+
+            build = ROOT / "target/game-rules-tests"
+            build.mkdir(parents=True, exist_ok=True)
+            lease = (build / "suite.lock").open("a")
+            cls.addClassCleanup(lease.close)
+            # Cargo's lock covers individual builds. Two suites reusing the
+            # same package names must also take turns writing their fixtures.
+            fcntl.flock(lease, fcntl.LOCK_EX)
         cls.environment = dict(os.environ,
                                PATH=os.pathsep.join([str(rustc.parent), os.environ["PATH"]]),
                                CARGO_TARGET_DIR=str(cls.scratch / "build"),
-                               CARGO_BUILD_BUILD_DIR=str(ROOT / "target/game-rules-tests"),
+                               CARGO_BUILD_BUILD_DIR=str(build),
                                CARGO_INCREMENTAL="0")
         cls.environment.setdefault("RUSTC_WRAPPER", "")
 
@@ -70,15 +81,16 @@ class ExternalRules(unittest.TestCase):
         return [sys.executable, str(ROOT / "scripts/game_rules.py"), str(self.game)]
 
     def test_a_slow_declaration_probe(self):
-        # Overlap the real delay with the other cases. Give the concurrent
-        # fixture its own final outputs, while sharing dependency fingerprints.
-        environment = dict(self.environment, CARGO_TARGET_DIR=str(self.scratch / "slow-build"))
+        # Overlap the real delay with the other cases. A distinct package
+        # name keeps this fixture's Cargo units and final outputs separate.
+        self.manifest.write_text(self.manifest.read_text().replace(
+            'name = "external-game"', 'name = "slow-declaration-game"'))
         self.root.write_text(self.root.read_text().replace(
             'thrum::Game::new("Checked")',
             'std::thread::sleep(std::time::Duration::from_secs(11));\n'
             '    thrum::Game::new("Checked")'))
         with (self.game / "check.log").open("w") as output:
-            process = subprocess.Popen(self.source_check_command(), env=environment,
+            process = subprocess.Popen(self.source_check_command(), env=self.environment,
                                        stdout=output, stderr=subprocess.STDOUT)
         self.addClassCleanup(self.finish_slow_declaration_probe, process)
 
