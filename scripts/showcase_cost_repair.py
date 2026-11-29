@@ -335,6 +335,7 @@ def check_repair(target):
 def reject_invalid_receipts(data):
     row = data['rows']['mac-apple/valley']
     fixed = row['1-candidate-fixed']
+    host = fixed['host_samples']
     comparison = row['comparison']
     source = next(name for name, run in row.items() if run.get('miss_links'))
     native = row[source]
@@ -352,6 +353,8 @@ def reject_invalid_receipts(data):
                 {'value': [[1158, 749], 1], 'count': fixed['meta']['presented_submissions']}]}},
             {**row, '2-parent-detailed': row['2-candidate-detailed']},
             {**row, '1-candidate-fixed': {**fixed, 'pair_attempt': '0' * 32}},
+            {**row, '1-candidate-fixed': {**fixed, 'host_samples': {
+                **host, 'competing_wp6_native_games': [1, *host['competing_wp6_native_games'][1:]]}}},
             {**row, source: {**native, 'miss_links': invalid_links}},
             {**row, 'comparison': {**comparison, 'diagnostic_bypass_credit_ms': 1}},
             {**row, 'comparison': {**comparison, 'credited_gpu_p50_saving_ms': 20}},
