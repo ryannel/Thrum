@@ -1462,7 +1462,34 @@
         "task": "Revise ATMOSPHERE WP14.8 so it asks for what the vision asks for. WP14 now passes 9 of 10 items, and the latest review (",
         "at": "2026-11-29T19:36:05Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "5260f9920d792a1461823df2c62005a0daa25ffb",
+        "checked": "5260f9920d792a1461823df2c62005a0daa25ffb",
+        "at": "2026-11-29T19:56:54Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 190157,
+          "cached": 12659072,
+          "output": 23287,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 2514183,
+          "cached": 389386880,
+          "output": 573213,
+          "turns": 7,
+          "incomplete_turns": 2
+        }
+      }
     },
     "WP15": {
       "definitions": "250fc49aa1df133d245e83a5a136b893f8e57e06f8888aad354198be9ae2741c",
