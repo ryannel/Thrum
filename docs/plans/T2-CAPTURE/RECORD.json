@@ -601,7 +601,7 @@
         {
           "verdict": "fail",
           "commit": "0d37a9cf1007a7d01d0cbadc3fa218c88bc13223",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-8.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass"
@@ -629,6 +629,40 @@
             "turns": 1
           },
           "at": "2026-11-29T22:10:22Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "adace0c54ec1ee1999db352c94aec116b1acd7ad",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "A restored legacy incomplete interval loses exit 75",
+              "item": "WP5.2",
+              "different": "The earlier completed-capture access finding is fixed. This capture originally exited 75 and retained its interval condition. A later legacy read denial makes the current finalizer discard that condition after access returns. The source bytes, hashes, counts and submission joins agree.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5.1 passes. WP5.2 fails because retrying an intact, explicitly incomplete pre-WP5 capture can return exit 1 and erase its recorded interval condition after spool access is restored. The previous review's completed-capture finding is fixed for both raw and compressed spools.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 108308,
+            "cached": 1786112,
+            "output": 8219,
+            "turns": 1
+          },
+          "at": "2026-11-29T22:38:39Z"
         }
       ],
       "authorised": {
