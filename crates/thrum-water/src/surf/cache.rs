@@ -384,7 +384,7 @@ impl Cache {
         Self::ring_source(enabled, tidal)
             + &format!("const SURF_SHORE_GRID_ENABLED: bool = {shore};\n")
             + if enabled {
-                include_str!("render.wgsl")
+                concat!(include_str!("front.wgsl"), include_str!("render.wgsl"))
             } else {
                 "fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }

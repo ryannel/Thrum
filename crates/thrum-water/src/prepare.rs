@@ -1099,7 +1099,7 @@ fn shader_source(
         (
             "    @location(1) rest:vec2<f32>, @location(2) velocity:vec3<f32>,\n",
             "f.velocity.xyz",
-            "@fragment fn water_fragment(input:VertexOut)->Output {\n",
+            "@fragment fn water_fragment(input:VertexOut, @builtin(front_facing) faces_camera:bool)->Output {\n",
             "    var row=surface_pixel(input.rest,input.body);\n",
         )
     };
@@ -1227,7 +1227,8 @@ fn shader_source(
                 + if flow { include_str!("foam/river_appearance.wgsl") } else { "" }
         } else {
             "const FOAM_ENABLED: bool = false;
-             fn foam_surface(_p: vec3<f32>, _r: SurfaceRow, _v: f32, _d: f32, _face: f32) -> vec4<f32> { return vec4(0.0); }"
+             fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _r: SurfaceRow, _v: f32, _d: f32,
+                 _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }"
                 .into()
         },
     )

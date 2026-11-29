@@ -21,6 +21,6 @@
             height = next;
         }
     }
-    let shaded = shade_water(surface, row);
+    let shaded = shade_water(surface, row, true);
     return RiverOutput(shaded.colour, shaded.motion, shaded.reactive, depth);
 }

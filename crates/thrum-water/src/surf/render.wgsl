@@ -19,6 +19,18 @@ fn surf_previous(index: u32) -> vec4<f32> {
 }
 fn surf_short_weights(index: u32) -> vec2<f32> { return surf_cache[index].short_weights; }
 
+fn surf_shore_strength(grid: vec2<f32>, size: vec2<u32>, offset: u32) -> f32 {
+    if any(grid < vec2(0.0)) || any(grid > vec2<f32>(size - 1u)) { return 0.0; }
+    let first = min(vec2<u32>(grid), size - 2u);
+    let f = grid - vec2<f32>(first);
+    let base = offset + first.y * size.x + first.x;
+    let a = surf_cache[base].current.z;
+    let b = surf_cache[base + 1u].current.z;
+    let c = surf_cache[base + size.x].current.z;
+    let d = surf_cache[base + size.x + 1u].current.z;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 fn surf_shore_face(point: vec2<f32>) -> f32 {
     let end = arrayLength(&surf_cache) - 1u;
     let size = surf_cache[end].unresolved_throw;
@@ -28,15 +40,32 @@ fn surf_shore_face(point: vec2<f32>) -> f32 {
     let grid = uv * vec2<f32>(size - 1u);
     let first = min(vec2<u32>(grid), size - 2u);
     let f = grid - vec2<f32>(first);
-    let base = end - size.x * size.y + first.y * size.x + first.x;
-    let a = surf_cache[base].current.xyz;
-    let b = surf_cache[base + 1u].current.xyz;
-    let c = surf_cache[base + size.x].current.xyz;
-    let d = surf_cache[base + size.x + 1u].current.xyz;
-    let wave = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    let offset = end - size.x * size.y;
+    let base = offset + first.y * size.x + first.x;
+    let a = surf_cache[base];
+    let b = surf_cache[base + 1u];
+    let c = surf_cache[base + size.x];
+    let d = surf_cache[base + size.x + 1u];
+    let wave = mix(mix(a.current.xyz, b.current.xyz, f.x), mix(c.current.xyz, d.current.xyz, f.x), f.y);
     if wave.z < 1.0e-5 { return 0.0; }
     // Filter the crest phase before applying the face profile so the narrow
     // bright line can travel continuously between the bed lattice nodes.
     let phase = atan2(wave.y, wave.x);
-    return wave.z * smoothstep(-0.20, 0.22, phase) * (1.0 - smoothstep(0.65, 1.12, phase));
+    if abs(phase - 0.21) >= 0.68 { return 0.0; }
+    // Read the envelope on either side along the phase contour. Where
+    // the front runs out, narrow its white cross-section into the swell.
+    // Interpolate the model's directions instead of differentiating
+    // the bilinear phase, whose slope can jump at a lattice boundary.
+    let direction = mix(mix(a.previous.xy, b.previous.xy, f.x),
+        mix(c.previous.xy, d.previous.xy, f.x), f.y);
+    let in_cells = direction * vec2<f32>(size - 1u) / span;
+    let tangent = vec2(-in_cells.y, in_cells.x) / max(length(in_cells), 1e-8);
+    let near = 2.0 * tangent;
+    let far = 7.0 * tangent;
+    let nearby = min(surf_shore_strength(grid - near, size, offset),
+        surf_shore_strength(grid + near, size, offset));
+    let neighbourhood = min(surf_shore_strength(grid - far, size, offset),
+        surf_shore_strength(grid + far, size, offset));
+    let continuity = clamp(0.14 * wave.z + 0.34 * nearby + 0.52 * neighbourhood, 0.0, 1.0);
+    return breaking_front_cover(phase, wave.z, continuity);
 }

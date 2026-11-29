@@ -54,7 +54,8 @@ fn foam_renewal(cycle: u32, salt: f32) -> vec2<f32> {
 fn gaussian_lower_tail(x: f32) -> f32 {
     return 0.5 * (1.0 + sign(x) * sqrt(1.0 - exp(-0.63662 * x * x)));
 }
-fn foam_surface(point: vec3<f32>, row: SurfaceRow, footprint: f32, jacobian: f32, face: f32) -> vec4<f32> {
+fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, footprint: f32, jacobian: f32,
+    face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
     let variance = max(0.001, dot(row.gains * row.gains, foam_settings.jacobian_variance));
     let wind = smoothstep(5.0, 18.0, length(foam_settings.time_wind.zw));
     let caps = wind * gaussian_lower_tail((0.82 - mix(jacobian, 1.0, smoothstep(1.0, 9.0, footprint))) / sqrt(variance));

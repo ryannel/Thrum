@@ -26,14 +26,19 @@
                 + long_loss;
         }
         var face = input.breaking_face_weight;
+        var distant = 0.0;
         if SURF_SHORE_GRID_ENABLED {
             let distance = abs(input.world.xz - view.camera_xyz_time.xz);
-            let blend = smoothstep(80.0, 140.0, max(distance.x, distance.y));
-            if blend > 0.0 {
-                face = mix(face, surf_shore_face(input.world.xz), blend);
+            distant = smoothstep(80.0, 140.0, max(distance.x, distance.y));
+            if distant > 0.0 {
+                face = mix(face, surf_shore_face(input.world.xz), distant);
             }
         }
-        whitewater=foam_surface(input.world,row,max(length(dx),length(dy)),determinant,face);
+        let up = abs(sheet_area.y) / max(length(sheet_area), 1e-20);
+        let incline = (1.0 - smoothstep(0.52, 0.92, up)) * smoothstep(0.004, 0.042, row.loss);
+        let folded = !faces_camera && view.camera_xyz_time.y > row.level;
+        whitewater=foam_surface(input.world,input.rest,row,max(length(dx),length(dy)),determinant,
+            face, select(0.0, incline, input.surf_weight > 0.0), folded, distant);
         covariance*=1.0-0.65*whitewater.w;
     }
     let variance=max(0.0,covariance.x+covariance.z);

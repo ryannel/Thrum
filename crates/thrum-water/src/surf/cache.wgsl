@@ -86,6 +86,13 @@ fn cache_sample(point: vec2<f32>, body: u32, previous: bool, footprint: u32) -> 
     return pair;
 }
 
+fn rendered_breaking_face(sample: SurfPoint) -> f32 {
+    let phase = sample.phase;
+    let wraps_lip = smoothstep(-0.86, -0.42, phase);
+    let falling_face = 1.0 - smoothstep(0.51, 1.31, phase);
+    return breaking_strength(sample) * wraps_lip * falling_face;
+}
+
 fn unresolved_throw(sample: SurfPoint, spacing: f32) -> vec2<f32> {
     // When one cell spans much of the pitching phase, its triangle can
     // bridge the fold as a blade. Retain the steep height profile and its
@@ -122,8 +129,11 @@ fn cache_shore_face(i: u32) {
         let span = vec2<f32>(map.size_count_sea.xy - 1u) * map.origin_spacing_margin.z;
         let point = map.origin_spacing_margin.xy + uv * span;
         let distance = abs(point - cache_settings.anchor);
-        let halo = span / vec2<f32>(size - 1u);
-        if max(distance.x, distance.y) > 76.0 && visible_shore_face(point, halo) {
+        // The distant foam reads along the crest as far as seven cells
+        // and interpolates each reading from its four neighbouring nodes.
+        let halo = 8.0 * span / vec2<f32>(size - 1u);
+        if max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y)) &&
+            visible_shore_face(point, halo) {
             let answer = map_sample(point);
             if answer.body != NO_BODY && answer.has_bed {
                 cache_observe(CACHE_LATTICE_NODE, 1u);
@@ -133,6 +143,9 @@ fn cache_shore_face(i: u32) {
                     let displaced_bed = map_cell(point + sample.displacement.xz);
                     if displaced_bed.inside && answer.row.water.x + sample.displacement.y > displaced_bed.bed {
                         result.current = strength * vec4(cos(sample.phase), sin(sample.phase), 1.0, 0.0);
+                        // This is a shore-lattice sample. The mesh's history lanes
+                        // are spare here and carry the direction of the breaking wave.
+                        result.previous = vec4(strength * sample.direction, 0.0, 0.0);
                     }
                 }
             }
@@ -178,7 +191,7 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
             let fraction = fract(coarse);
             let blend = max(fraction.x, fraction.y);
             pair = cache_sample(a, body, true, CACHE_RING_EDGE);
-            face = breaking_face(pair.now);
+            face = rendered_breaking_face(pair.now);
             throw_now = unresolved_throw(pair.now, coarse_spacing);
             throw_before = unresolved_throw(pair.before, coarse_spacing);
             if blend != 0.0 {
@@ -186,7 +199,7 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
                 let after = cache_sample(b, body, true, CACHE_RING_EDGE);
                 pair.now.displacement = mix(pair.now.displacement, after.now.displacement, blend);
                 pair.now.variance = mix(pair.now.variance, after.now.variance, blend);
-                face = mix(face, breaking_face(after.now), blend);
+                face = mix(face, rendered_breaking_face(after.now), blend);
                 throw_now = mix(throw_now, unresolved_throw(after.now, coarse_spacing), blend);
                 pair.now.short_weight = mix(pair.now.short_weight, after.now.short_weight, blend);
                 pair.before.displacement = mix(pair.before.displacement, after.before.displacement, blend);
@@ -195,7 +208,7 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         } else {
             pair = cache_sample(point, body, true, CACHE_REST);
-            face = breaking_face(pair.now);
+            face = rendered_breaking_face(pair.now);
             throw_now = unresolved_throw(pair.now, spacing);
             throw_before = unresolved_throw(pair.before, spacing);
         }
