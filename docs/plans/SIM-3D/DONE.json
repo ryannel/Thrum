@@ -584,7 +584,7 @@
         },
         {
           "id": "WP4.4",
-          "statement": "Against one wall the mover slides, against two it follows the open crease, and into a closed three-plane corner it stops. On a floor the supplied velocity loses the inward part along up, and on a wall or ceiling along its normal. Outgoing velocity is preserved. Check the returned end, blocked flag, contacts in time order and final floor, wall and ceiling reports, including a surface within the two-tolerance skin and a control beyond it. Classify with a non-world-Y up as well as world Y. On a walkable slope at the inclusive limit a grounded mover advances uphill and stays in place through 600 fall-only ticks. A steeper slope blocks uphill travel from a floor and an airborne mover slides down it. An overhang is classified by its normal. Guard: small CPU tests in `./dev check`.",
+          "statement": "Against one wall the mover slides, against two it follows the open crease, and into a closed three-plane corner it stops. On a floor the supplied velocity loses the inward part along up, and on a wall or ceiling along its normal; outgoing velocity is preserved. Check the returned end, blocked flag, contacts in time order and final floor, wall and ceiling reports, with a surface one tolerance inside the two-tolerance skin and a control one tolerance beyond it, and with a non-world-Y up as well as world Y. A slope whose normal's cosine to up is at least 2\u207b\u00b9\u00b2 above the slope limit's cosine is walkable: a grounded mover advances uphill on it and stays in place through 600 fall-only ticks. A slope at least 2\u207b\u00b9\u00b2 in cosine steeper than the limit blocks uphill travel from a floor, and an airborne mover slides down it. An overhang is classified by its normal. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_surfaces::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -622,7 +622,7 @@
         },
         {
           "id": "WP4.6",
-          "statement": "A grounded flat-footed cuboid passes a box step at the configured step height and ends on its top. The same step with climbing disabled, a step above the limit, and a low ceiling obstructing the rise each block it. A rejected trial contributes no rise, descent or trial-only contact. A grounded mover follows a descending floor within snap distance and ends on it. A drop beyond reach, a mover that began airborne, and an upward jump do not snap. Check floor, wall and ceiling by the final pose, and use the public pair tests to verify clearance at the accepted leg ends. Guard: small CPU tests in `./dev check`.",
+          "statement": "A grounded flat-footed cuboid passes a box step whose top is two tolerances below the configured step height and ends on its top. The same step with climbing disabled, a step two tolerances above the step height, and a low ceiling obstructing the rise each block it. A rejected trial contributes no rise, descent or trial-only contact. A grounded mover follows a descending floor that lies two tolerances inside the snap distance and ends on it. A drop two tolerances beyond reach, a mover that began airborne, and an upward jump do not snap. Check floor, wall and ceiling by the final pose, and use the public pair tests to verify clearance at the accepted leg ends. Guard: small CPU tests in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-sim3d --test it -E 'test(/^move_steps::/)' --no-tests=fail",
           "reads": [
             "crates/thrum-sim3d/",
@@ -711,6 +711,217 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP5",
+      "name": "A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide",
+      "status": "not_started",
+      "quality_bar": "As reproducible as Box2D 3.1, which pins one scene to one hash on every processor it supports, and Photon Quantum's deterministic 3D character: one recorded walk, one digest a tick, equal on all three targets, with a changed digest caught. Costs on record as a baseline, each time beside what it visited. A guide that lets a game maker use the queries and the move as Rapier's character-controller guide does, without reading engine source.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "The reference walk is a registered rule package stepped through `thrum_core::sim`'s registered runtime from a recorded trace. A sphere, a capsule and a cuboid character each walk a small level of a heightfield, a turned and nonuniformly scaled mesh, box steps and walls, and a gate box that is added and later removed between ticks. Their rules ask rays and overlaps of the level and of a collider index of the characters, and the trace rewinds by up to 8 ticks and replays with corrected inputs. On the Mac, development and release builds reproduce the world digest of every tick, retained from a straight release run that had the corrected inputs from the start, and the same digests come from a run with the rules scheduled in parallel. The run counts its witnesses, each above zero: for each character kind a climbed step, a stop at a wall, a slide along one, a refused steep slope and a snap downhill; a rewind whose replay changed a digest; the gate added and removed; and ray hits on the mesh and the terrain. A witness that a character stands on a surface means within the skin, two tolerances, of it and no deeper than one tolerance in it. Every probe a witness counts lies at least one contact tolerance from each closed edge and corner of what it tests, so no witness rests on which way incidence rounds there. The command fails, naming the tick, when one retained digest is changed. Record: the Mac walk in both builds.",
+          "check": "python3 scripts/sim3d_conformance.py walk --target mac-metal",
+          "ask": "Read the walk package and its runner. Does the walk step through `thrum_core::sim`'s registered runtime, with the gate as a structural edit between ticks and rewinds through its history, and not through a private loop? Were the retained digests made by a straight run with the corrected inputs from the start? Do the rules reach collision only through `thrum-sim3d`'s public queries and move? Is each counted witness the behaviour it names, judged at the precision the statement gives?",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "The reference walk runs in `./dev check` on the Mac within the merge tier's ten seconds and fails when a tick's digest differs from the retained file the conformance command reads. The test has no path that regenerates that file. Guard: the walk's retained digests in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/^walk::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "The walk's rule package is registered as one, so the profile's check holds it and its tests to the profile's lints with none suppressed, on native, Wasm and simulator builds in development and release: six passing rows that name `walk-3d`. Guard: the profile's check, in `./dev check`.",
+          "check": "python3 scripts/sim2d_profile.py check --output tmp/sim3d/profile-check.json && python3 -c \"import json; rows = [r for r in json.load(open('tmp/sim3d/profile-check.json'))['rows'] if r['package'] == 'walk-3d']; assert len(rows) == 6 and all(r['result'] == 'pass' for r in rows), rows\"",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "scripts/sim2d_profile.py",
+            "clippy.toml",
+            "examples/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "As Wasm in Chrome, at the closing commit, every retained vector of the pair, index, fixed and move families and every retained walk digest is reproduced bit for bit. Record: the Chrome arm of the three-target run.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family move --target chrome-webgpu && python3 scripts/sim3d_conformance.py walk --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.5",
+          "statement": "In the iPhone simulator, at the closing commit, every retained vector of the pair, index, fixed and move families and every retained walk digest is reproduced bit for bit. Function only: no speed is claimed. Record: the simulator arm of the three-target run.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --require-family move --target ios-sim && python3 scripts/sim3d_conformance.py walk --target ios-sim",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml"
+          ],
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.6",
+          "statement": "On the Mac the design's cost rows are on record from two separate release runs, with the build and the machine's load: an index build and each query kind at 2,000, 5,000 and 10,000 colliders with 2,000 asking; a piece built from each tracked mesh of 224, 8,192 and 61,664 triangles and from a 65 by 65 heightfield; a level of 257 pieces assembled; and 2,000 moves a tick over each ground. Each row names what it visited: pair tests made and tree boxes examined for a query, pair tests made for a move. The allocations of a warmed build, query and move are counted. `SIM-2D`'s retained index-build and crowd-tick figures stand beside the matching 3D rows, labelled with what differs in what was timed, and the 3D rows that have no 2D figure say so. The record flags each tripwire the design names that a row trips. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Mac cost record.",
+          "check": "python3 scripts/sim3d_conformance.py costs --target mac-metal",
+          "ask": "Were both runs release builds of the claimed commit, timed through the crate's public API and not a stand-in, with the load recorded? Are the `SIM-2D` figures read from its retained cost records and not measured again? Does a 2,000-move row's pair-test count show the moves met their ground and not an empty level?",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "tests/fixtures/sim-2d/",
+            "examples/starter/",
+            "examples/mirror/"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.7",
+          "statement": "In Chrome the same cost rows are on record from two separate runs, with what each visited, the warmed allocation counts, `SIM-2D`'s Chrome figures beside the matching rows with their labels, and the tripwires flagged. The command fails on a missing row, count or `SIM-2D` figure and never on a time. Record: the Chrome cost record.",
+          "check": "python3 scripts/sim3d_conformance.py costs --target chrome-webgpu",
+          "reads": [
+            "crates/thrum-sim3d/",
+            "crates/thrum-core/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            "rust-toolchain.toml",
+            "examples/sim3d-run/",
+            "examples/walk-3d/",
+            "scripts/sim3d_conformance.py",
+            "scripts/sim2d_conformance.py",
+            "scripts/sim2d_browser.mjs",
+            "scripts/simulator_lifecycle.py",
+            ".config/architecture.toml",
+            "tests/fixtures/sim-2d/",
+            "examples/starter/",
+            "examples/mirror/"
+          ],
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.8",
+          "statement": "A guide, `docs/SIM3D.md`, linked from the creator guide, tells a game maker how to use 3D collision without reading engine source: the shapes and how a turned or scaled box is given; the query domain and what is refused; the contact tolerance, what touching means and the precision at boundaries; the pair tests and the three ways a sweep meets a thing; the collider index's queries, orders and counts; fixed collision's pieces, layers, ground height, heightfield triangles and source bytes; the move's settings, answers, legs and their times; the stated limits (a gap too tight to ride, a low lip rolled over, the 4,096-unit motion, no rigid bodies, no turning or carrying); and how to run the conformance command and the walk on the three targets.",
+          "ask": "Do the commands the guide gives run as written at the claimed commit? Does each topic the statement lists appear, with the numbers the crate's public constants hold? Could a game maker write a rule that moves a character and casts a ray from the guide and the public API's documentation alone?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.9",
+          "statement": "The maturity ledger's `sim3d` entry says what this module proved and what it did not.",
+          "ask": "Does the entry keep implementation, correctness, device and performance apart, and give the cost figures as taken under load? Does it name as not run a physical iPhone, an x86 processor, Android and any browser other than Chrome, and claim no speed for the simulator?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

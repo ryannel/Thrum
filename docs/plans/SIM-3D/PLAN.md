@@ -18,6 +18,7 @@ was measured before the design was written; its code is a stand-in, so build fro
 - Assumption: a character's move covers at most 4,096 units in one tick. Farther than that is a teleport, which the game writes.
 - Assumption: a character that climbs a step, or is set back down on the ground, covers the climb at one even speed, within the time its travel over the step took. So a trigger on the way up or down is met at a moment and at a speed, and a plain slide or stop keeps the times the game SDK's design gives.
 - Assumption: a character rides about 1 cm (three quarters of the measured 1/64-unit contact tolerance) off the ground and walls it moves along, so the joins between floor pieces never stop it. In a gap less than about 2 cm wider than the character it may stop at a join.
+- Assumption: within the 1/64-unit contact tolerance (about 1.5 cm) of a box's or a model's edge or corner, a ray, the ground height or a move may hit or miss, the same on every device; within about 0.02° of the slope limit a surface may count as floor or wall; and a step or a drop within 1/32 unit of the step height or the snap distance may be taken or not. Farther than that each answers as the geometry says. [Why](DESIGN.md#precision-at-boundaries).
 - Assumption: the devices are the Mac, Chrome and the iPhone simulator, and devices agree for one build of one rule set, as in `SIM-2D`. The simulator proves the code runs there, never speed.
 
 ## WP1 A rule asks whether two 3D shapes touch, where a ray meets one and where a moving one is stopped, and gets the same answer on the Mac, in Chrome and on the iPhone simulator: done
@@ -44,3 +45,12 @@ tie and timed rise that the SDK handoff depends on. WP4.1 uses the path and cont
 named moves to set the public limits. WP5 owns the reference walk, simulator run and cost comparison.
 
 ## WP5 A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide
+
+`SIM-2D`'s reference crowd is the pattern for the walk: `examples/crowd-2d` holds its rules as a registered
+rule package and `examples/crowd-2d-run` runs and retains its trace, and `scripts/sim2d_conformance.py`'s
+`run` and `costs` commands are what `walk` and `costs` here mirror. Call `SIM-2D`'s helpers as they are and
+change none of them. The walk's rules may not read files, so its retained-digest test lives in
+`examples/sim3d-run` beside the vector families, and the items name the rule package `walk-3d`. The cost
+command stays as the module's tooling, as `SIM-2D`'s does, so a later tripwire run has a baseline beside it;
+its record is evidence, not test data. The simulator's run of every vector family is the arm WP2.7 left to
+this work package.

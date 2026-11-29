@@ -506,7 +506,9 @@ refused with an error that names it: farther than that in one tick is a teleport
   triangle, or an index and a slot), the normal, the point, the depth, where the mover stood, the share of the
   step at which it was met and the motion it had left;
 - each contact's **surface**: a floor where the normal is within the slope limit of up, a ceiling where it is
-  within the limit of down, and a wall otherwise;
+  within the limit of down, and a wall otherwise. A normal whose cosine to up, or to down, lies within 2⁻¹²
+  of the limit's cosine, about 0.02° at a 45° limit, may be classed on either side of it
+  ([precision at boundaries](#precision-at-boundaries));
 - **what it rests against when it ends**, moved into or not: the floor, a wall and the ceiling within **the
   skin**, which is twice the contact tolerance;
 - a velocity with the parts that go into those surfaces taken out, by the rule the move itself used.
@@ -895,6 +897,24 @@ a missing measurement or a missing `SIM-2D` figure:
 - **Other modules' files.** `thrum-core`, `thrum-sim2d`, the profile's lints and `SIM-2D`'s scripts stay as
   they are. Where one falls short, the builder writes the proposal in this module's log and ends
   `BLOCKED needs_dependency`.
+- <a id="precision-at-boundaries"></a>**Precision at boundaries, from WP4.** An item states the precision a
+  game needs and does not ask for exact incidence on a closed boundary. WP1 and WP3 failed eleven reviews
+  between them on last-bit binary32 cases, such as a ray from the domain's ceiling grazing a box's edge, that
+  no player could see. So:
+  - Within T of a closed edge, corner or face boundary of a shape or a piece, measured in world units, a ray,
+    an overlap, the height of the ground and a move may answer either way. Farther than T they answer as the
+    geometry says.
+  - Within 2⁻¹² of the slope limit's cosine a surface may be classed either way.
+  - A step whose top lies within the skin, 2T, of the step height above the floor the shape stands on may be
+    climbed or refused, because the shape itself may stand anywhere up to T above that floor. A floor whose
+    gap below the shape lies within the skin of the snap distance may be snapped to or not.
+  - Whichever answer is given is the same on every target and in both builds, and the height of the ground
+    still equals what the downward ray meets, to the bit, because the two are one computation.
+
+  Exactness stays where the design needs it: equal bits across targets and builds, a sweep's rules 1 to 4,
+  and the move's own distances (the half gap, the ride and the tolerance), which mechanism 6 sets a quarter
+  of T apart and decides as the geometry says wherever the geometry is a quarter of T or more from them.
+  WP3's exact closed-edge answers stay as built, guarded by its retained vectors.
 - **A retained vector changes only when its test changes on purpose**, with the cause in the log.
 - **No time and no allocation count stops the build.** A row that trips a tripwire is recorded as measured.
 - **Chrome and the simulator** are taken by the conformance command itself, one turn at a time, as `SIM-2D`'s

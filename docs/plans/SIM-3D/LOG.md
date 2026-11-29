@@ -127,3 +127,9 @@
   Mac ground guard also covers corner casts along oblique rays. Mac development and release
   and Chrome Wasm matched all 15,682 rows. The 29 new fixed rows preserve all prior answers.
   [Target proofs and reviewer probes](../../../.orchestrate/evidence/SIM-3D/WP3/solid-cuboid/README.md).
+- 2026-11-29 Planned WP5's items: the reference walk on the three targets, the simulator arm of every vector
+  family, the Mac and Chrome cost records beside `SIM-2D`'s, the guide and the ledger. Added
+  [precision at boundaries](DESIGN.md#precision-at-boundaries) after WP1 and WP3 failed eleven reviews between
+  them on last-bit binary32 incidence at closed edges: items from WP4 state a tolerance there, a slope-limit
+  band of 2⁻¹² in cosine and a skin-wide band at the step height and the snap distance. WP4.4 and WP4.6 were
+  rewritten to it, so WP4 waits for its design review again.
