@@ -2089,7 +2089,7 @@
     {
       "id": "WP17",
       "name": "The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings",
-      "status": "blocked",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2198,17 +2198,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "Which aerial-composition repair should the remaining WP17 candidate use, and should WP17.10 first compare the current approximation with resolved cloud-and-air transport on the same rays?",
-        "work": {
-          "commit": "a000278a967778e60037442472cdbb457071feaf",
-          "branch": "build/clouds",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/CLOUDS/WP17-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP25",
