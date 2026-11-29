@@ -13,7 +13,8 @@ fn reduced_reach_skips_outer_cache_levels_and_preserves_queries() {
         amplitude: 0.65,
         phase: 0.2,
     }];
-    let query = [[0.5, -0.75], [50_000.35, -49_999.75]];
+    let [x, z] = support::ANCHOR;
+    let query = [[x - 6_000.0, z], [x + 0.10, z + 1.0]];
     let first = h.frame(&spectrum, 1.0, &query, true).expect("initial view");
     let outer_mip = |h: &support::Harness| {
         let texture = h.sea.filtered_texture(1).expect("long cache");
