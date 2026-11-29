@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
 import csv
+from datetime import datetime
 import json
 import math
 from pathlib import Path
@@ -17,7 +18,7 @@ from showcase_frames import read_flushed_rows
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/baseline.json'
 UNMEASURED_VALLEY = {'camera culling stats', 'contribution upload',
                      'timestamp query resolve/readback'}
-NATIVE_INTERVAL = re.compile(r'Timed \{ start: ([0-9.]+), end: ([0-9.]+) \}')
+NATIVE_INTERVAL = re.compile(r'Timed\(\[([0-9.]+), ([0-9.]+)\]\)')
 ARMS = [(round_number, arm) for round_number in (1, 2) for arm in ('control', 'detailed')]
 
 
@@ -93,6 +94,10 @@ def mac_inputs(folder, recipe, first, last):
         'device_generation': content['device_generation'], 'output_extent': OUTPUT, 'canvas_extent': None,
         'backing_extent': PANEL, 'output_scale': 67, 'forced_rate': rate,
         'run_ticks': [frames[0]['world_tick'], frames[-1]['world_tick']],
+        'warmup_presents': sum(row['world_tick'] < first for row in presents),
+        'post_route_presents': sum(row['world_tick'] > last for row in presents),
+        'startup_proxy': {'scope': 'first display callback to first present',
+                          'elapsed_ms': (presents[0]['present_media'] - callbacks[0]['dispatched']) * 1_000},
         'pre_post_present_ticks': [presents[0]['world_tick'], presents[-1]['world_tick']],
         'shell_timing_requested': states[-1]['shell_timing_requested'],
         'effective_scene_timing': states[-1]['effective_scene_timing'],
@@ -107,15 +112,24 @@ def mac_inputs(folder, recipe, first, last):
         'capture': 'off',
     }
     route_presents = [row for row in presents if first <= row['world_tick'] <= last]
-    workload = [(tuple(row['frame_extent']['source']),
-                 row['governor']['state']['tier'] if row['governor']['state'] else 0)
-                for row in route_presents]
+    workload = []
+    for row in route_presents:
+        state = row['governor']['state']
+        scale = state['scale'] if state else 100
+        workload.append((tuple((axis * scale + 50) // 100 for axis in row['output_extent']),
+                         state['tier'] if state else 0))
     by_submission = {}
     for delivery in frames:
         for sample in delivery['governor']['samples']:
             if first <= sample['tick'] <= last:
                 source = source_rows.get(sample['submission'])
                 if source and sample['presented']:
+                    state = source['governor']['state']
+                    expected_extent = [(axis * (state['scale'] if state else 100) + 50) // 100
+                                       for axis in source['output_extent']]
+                    require(sample['render_extent'] == expected_extent and
+                            (sample['quality'] or {}).get('tier') == (state or {}).get('tier'),
+                            'Mac submitted extent or tier differs from its live receipt')
                     finish = delivery['work'][-1][2]
                     start = source['work'][0][1]
                     sample['envelope_ms'] = (finish - start) * 1_000
@@ -163,6 +177,8 @@ def chrome_inputs(folder, first, last):
         'output_extent': state['output_extent'], 'canvas_extent': runtime['canvas_extent'],
         'backing_extent': runtime['canvas_extent'], 'output_scale': 100, 'forced_rate': None,
         'run_ticks': [callbacks[0]['tick'], callbacks[-1]['tick']],
+        'warmup_presents': sum(row['tick'] < first for row in presents),
+        'post_route_presents': sum(row['tick'] > last for row in presents),
         'pre_post_present_ticks': [presents[0]['tick'], presents[-1]['tick']],
         'shell_timing_requested': state['shell_timing_requested'],
         'effective_scene_timing': state['effective_scene_timing'],
@@ -182,6 +198,8 @@ def chrome_inputs(folder, first, last):
             source = by_submission.get(sample['submission'])
             if source is None:
                 continue
+            require(sample['render_extent'] == source['cost']['render_extent'] and
+                    sample['tier'] == source['cost']['tier'], 'Chrome submitted extent or tier differs from its live receipt')
             finish = callbacks[sample['completed_callback']]['returned_ms']
             sample['envelope_ms'] = finish - source['requested_ms']
             sample['callback_or_sequence'] = source['ordinal']
@@ -203,7 +221,7 @@ def chrome_inputs(folder, first, last):
 def intervals(opportunities):
     differences = [(right[0] - left[0], right[1], right[2]) for left, right in zip(opportunities, opportunities[1:])]
     require(differences and all(row[0] > 0 for row in differences), 'Nonmonotonic or absent clock intervals')
-    worst = max(differences)
+    worst = max(differences, key=lambda row: row[0])
     return {'ms': distribution(row[0] for row in differences), 'worst_tick': worst[1],
             'worst_callback_or_sequence': worst[2],
             'cause': 'Unresolved from cadence alone. Join raw callback, slot and CPU stage records by sequence.'}
@@ -225,6 +243,8 @@ def normalized(sample):
         'envelope_ms': sample['envelope_ms'], 'extent': sample['render_extent'],
         'tier': sample.get('tier', (sample.get('quality') or {}).get('tier', 0)),
         'timing_fault': sample['timing_fault'], 'upload_bytes': sample['upload_bytes'],
+        'chart_position': sample.get('chart_position', (sample.get('quality') or {}).get('chart_position')),
+        'chart_update': sample.get('chart_update', (sample.get('quality') or {}).get('chart_update')),
         'culling_counts': sample['culling_counts'],
         'cpu_ns': {stage: sample[field] for stage, field in (
             ('simulation', 'tick_cpu_ns'), ('extract and draw preparation', 'extract_cpu_ns'),
@@ -236,10 +256,19 @@ def feature(name):
     text = name.lower()
     if 'sun' in text or 'caster' in text:
         return 'Sun shadow products'
-    if any(word in text for word in ('aerial', 'chart', 'sky', 'irradiance', 'transmittance', 'scattering')):
-        return 'atmosphere preparation'
-    if 'cull' in text:
+    if text.startswith('atmosphere reflection') or any(
+            word in text for word in ('chart', 'sky view', 'irradiance', 'transmittance', 'scattering')):
+        return 'atmosphere charts and reflection'
+    if 'aerial' in text:
+        return 'aerial perspective'
+    if 'stars' in text:
+        return 'stars'
+    if 'cull' in text or 'camera visibility' in text:
         return 'camera visibility'
+    if 'cluster' in text:
+        return 'local lights'
+    if 'contribution' in text:
+        return 'cooked contribution'
     if 'forward' in text:
         return 'forward opaque (shared)'
     if any(word in text for word in ('temporal', 'reconstruct', 'taau', 'metalfx')):
@@ -254,7 +283,7 @@ def pass_account(samples, precision):
     counted = defaultdict(Counter)
     values = defaultdict(list)
     grouped = defaultdict(list)
-    all_spans = []
+    span_samples = []
     envelopes = []
     for sample in samples:
         passes = sample['source_passes_ns']
@@ -262,7 +291,7 @@ def pass_account(samples, precision):
             continue
         envelopes.append(sample['envelope_ms'])
         if sample['span_ns'] is not None:
-            all_spans.append(sample['span_ns'] / 1e6)
+            span_samples.append(sample)
         measured = defaultdict(float)
         for name in sample['source_skips']:
             counted[name]['skipped'] += 1
@@ -292,30 +321,43 @@ def pass_account(samples, precision):
                           'skipped': counts['skipped'], 'absent': batch_count - sum(
                               counts[key] for key in ('timed', 'unmeasured', 'skipped')),
                           'zero_at_resolution': counts['zero_at_resolution'],
+                          'executions_per_reported_batch': (counts['timed'] + counts['unmeasured']) / batch_count,
                           'measurements_ms': distribution(values[name])}
         if counts['unmeasured']:
             accounts[name]['bound'] = uncertainty['group']
         if counts['zero_at_resolution']:
             accounts[name]['zero_bound_ns'] = precision
+    worst = max(span_samples, key=lambda sample: sample['span_ns'], default=None)
+    feature_ms = {key: distribution(values + [0] * (batch_count - len(values)))
+                  for key, values in sorted(grouped.items())}
     return {
         'batches_in_samples': batch_count, 'missing_batches_in_samples': len(samples) - batch_count,
-        'pass': accounts, 'feature_ms': {key: distribution(value) for key, value in sorted(grouped.items())},
-        'unmeasured_group': uncertainty, 'gpu_span_ms': distribution(all_spans),
-        'span_endpoints': ['first timed GPU pass begin', 'surface consumer end'],
+        'pass': accounts, 'feature_ms': feature_ms,
+        'unmeasured_group': uncertainty,
+        'gpu_span_ms': distribution(sample['span_ns'] / 1e6 for sample in span_samples),
+        'worst_gpu_span_sample': {key: worst[key] for key in ('submission', 'tick', 'alpha', 'callback',
+                                                           'completion_callback')} if worst else None,
+        'span_endpoints': [list(pair) for pair in sorted(
+            {(sample['timed_order'][0], sample['timed_order'][-1]) for sample in span_samples})],
         'gap': 'Unresolved. The retained receipt contains durations and a span; durations can overlap.',
     }
 
 
-def take(folder, recipe, scene, arm):
-    route = read(ROUTES[scene])
+def take(folder, recipe, scene, arm, *, held=False):
+    route = read(folder / 'route.json' if held else ROUTES[scene])
     first, last = window(route)
     args = chrome_inputs(folder, first, last) if recipe == 'chrome' else mac_inputs(folder, recipe, first, last)
     meta, workload, raw_samples, cpu, callbacks, presents = args
+    launch = read(folder / 'launch.json')
+    load = read(folder / 'host-load.json')
     meta.update(detailed_records=len(raw_samples), route_ticks=[first, last], presented_submissions=len(presents),
-                route_sha256=showcase.sha256(ROUTES[scene]))
+                route_sha256=launch['authored_route_sha256'], observed_start=load['start'],
+                observed_end=load['end'])
+    require(launch['route'] == scene and launch['row'] == recipe and launch['arm'] == arm,
+            f'{folder.name}: receipt differs from the requested launch')
     require([(first, last), (route['cooked_root'], route['cooked_generation'])] ==
             [tuple(meta['route_ticks']), (meta['cooked_root'], meta['cooked_generation'])], 'Cooked identity drift')
-    require(bool(raw_samples) == (arm == 'detailed'), f'{folder.name}: wrong detailed record count')
+    require(bool(raw_samples) == (arm in ('detailed', 'fixed')), f'{folder.name}: wrong detailed record count')
     samples = sorted(map(normalized, raw_samples), key=lambda row: row['submission'])
     actual_precision = 0
     if recipe == 'chrome':
@@ -330,16 +372,20 @@ def take(folder, recipe, scene, arm):
             cpu[key].append(ns / 1e6)
     coverage = pass_account(samples, meta['gpu_timestamp_quantum_ns'])
     if samples:
+        coverage['chart_refresh_starts_in_samples'] = sum(
+            sample['chart_position'] is not None and sample['chart_position'][1] == 0
+            for sample in samples)
         coverage['missing_present_samples'] = len(presents) - len(samples)
         require(coverage['missing_present_samples'] >= 0, 'More detailed samples than presents')
         require(coverage['batches_in_samples'] > 0, 'No timed presented submissions')
     measured = {'meta': meta, 'workload': histogram(workload), 'callbacks': intervals(callbacks),
                 'present_intervals': intervals(presents), 'cpu_ms': {key: distribution(value) for key, value in cpu.items()},
                 'coverage': coverage,
+                'workload_transitions': sum(a != b for a, b in zip(workload, workload[1:])),
                 'culling_counts': [distribution(sample['culling_counts'][i] for sample in samples
                                                 if sample['culling_counts'] is not None) for i in range(3)],
                 'upload_bytes': distribution(sample['upload_bytes'] for sample in samples),
-                'host_load': read(folder / 'host-load.json')}
+                'host_load': load}
     return measured, samples
 
 
@@ -417,6 +463,7 @@ def check_arm(run, recipe, scene, arm, builds, selection):
     effective = detailed or selection['governor']
     require(meta['capture'] == 'off' and meta['effective_scene_timing'] is effective and
             meta['shell_timing_requested'] is detailed and (meta['timing_batches'] > 0) is effective and
+            0 <= meta['detailed_records'] <= meta['presented_submissions'] and
             (meta['detailed_records'] > 0) is detailed and bool(run['samples']) is detailed,
             f'{entry}: wrong observer or timing behaviour')
     require(run['callbacks']['ms']['n'] > 0 and run['present_intervals']['ms']['n'] > 0 and
@@ -457,6 +504,16 @@ def verify(data):
             check_arm(run, recipe, scene, arm, builds, configs[recipe]['expect'])
             digests.add(run['meta']['registry_digest'])
         require(len(digests) == 1, f'{recipe}/{scene}: registry digest changed between arms')
+    earlier_end = None
+    for number, order, arms in ((1, ROWS, ('control', 'detailed')),
+                                (2, reversed(ROWS), ('detailed', 'control'))):
+        for recipe, scene in order:
+            for arm in arms:
+                meta = data['rows'][f'{recipe}/{scene}'][f'{number}-{arm}']['meta']
+                start, end = (datetime.fromisoformat(meta[key]) for key in ('observed_start', 'observed_end'))
+                require(start < end and (earlier_end is None or earlier_end <= start),
+                        'Takes overlapped or departed from the serial, reversed comparison')
+                earlier_end = end
     ordinary = data['rows']['mac-apple/valley']['1-detailed']['samples']
     require(any(all(name in sample['source_passes_ns'] and sample['source_passes_ns'][name] is None
                     for name in UNMEASURED_VALLEY) for sample in ordinary),
@@ -499,12 +556,34 @@ def check(stage, target):
           'source execution states and four rejection controls')
 
 
+def diagnostic_account(session):
+    identity = read(session / 'session.json')
+    rows = {}
+    for folder in sorted(path for path in session.iterdir() if (path / 'launch.json').is_file()):
+        launch = read(folder / 'launch.json')
+        receipt, samples = take(folder, launch['row'], launch['route'], 'fixed', held=launch['held_pose'])
+        require(all(extent == (1158, 749) and tier == 2
+                    for extent, tier in (bucket['value'] for bucket in receipt['workload'])),
+                f'{folder.name}: fixed-workload diagnostic selected another extent or tier')
+        require(all(sample['extent'] == [1158, 749] and sample['tier'] == 2 for sample in samples),
+                f'{folder.name}: fixed-workload diagnostic submitted another extent or tier')
+        receipt['meta']['artifact_sha256'] = launch['artifact_sha256']
+        rows[folder.name] = receipt
+    require(rows, 'No fixed-workload diagnostic receipts')
+    showcase.write_json(session / 'account.json', {'identity': identity, 'rows': rows})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('session', type=Path)
-    parser.add_argument('--fixture', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--fixture', type=Path)
+    mode.add_argument('--diagnostic', action='store_true')
     args = parser.parse_args()
-    account(args.session, args.fixture)
+    if args.diagnostic:
+        diagnostic_account(args.session)
+    else:
+        account(args.session, args.fixture)
 
 
 if __name__ == '__main__':

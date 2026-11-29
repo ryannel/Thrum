@@ -116,6 +116,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Enable dynamic quality on a prepared 3D scene with render-scale support.
     /// Returns whether the scene admitted it.
     pub fn enable_governor(&mut self, display: DisplayRecord) -> bool {
+        self.install_governor(Governor::new(self.render_scale, display), display)
+    }
+
+    /// Choose the fixed half-resolution, tier-two diagnostic workload.
+    pub fn fix_frame_cost_quality(&mut self, display: DisplayRecord) -> bool {
+        self.install_governor(Governor::fixed_frame_cost(display), display)
+    }
+
+    fn install_governor(&mut self, policy: Governor, display: DisplayRecord) -> bool {
         if !self
             .prepared
             .three_d()
@@ -124,7 +133,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return false;
         }
         self.governor = Some(GovernorHost {
-            policy: Governor::new(self.render_scale, display),
+            policy,
             display,
             preparing: false,
             frame_transition: (self.generation, self.presenter_generation),

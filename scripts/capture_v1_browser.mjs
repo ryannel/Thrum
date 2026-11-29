@@ -63,7 +63,7 @@ if (!['off', 'flythrough', 'day'].includes(exitRecord) ||
   throw new Error('Exit frame records require the capture-off real-time exit scene');
 }
 const frameCost = args['frame-cost'];
-if (!['off', 'control', 'detailed'].includes(frameCost) ||
+if (!['off', 'control', 'detailed', 'fixed'].includes(frameCost) ||
     (frameCost !== 'off' && (exitRecord !== 'off' || args.mode !== 'realtime' ||
       !['day', 'exit'].includes(args.scene) || args.control !== 'off' || !args['route-file']))) {
   throw new Error('Frame cost requires a capture-off authored route');

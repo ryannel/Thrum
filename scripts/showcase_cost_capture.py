@@ -92,16 +92,20 @@ def prepare():
     return stores
 
 
-def run_arm(session, name, recipe, scene, arm, stores):
+def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None):
     from apple_governor_proof import awake_display
 
     row = showcase.exit_rows()[recipe]
     route = json.loads(ROUTES[scene].read_text())
+    if held:
+        pose = route['keys'][1]
+        route = dict(route, keys=[dict(pose, tick=0), dict(pose, tick=240)],
+                     cuts=[], checkpoints=[])
     output = session / name
     output.mkdir()
     route_file = output / 'route.json'
     showcase.write_json(route_file, dict(route, render_extent=OUTPUT))
-    detailed = arm == 'detailed'
+    detailed = arm in ('detailed', 'fixed')
     end = route['origin_tick'] + route['keys'][-1]['tick']
     if recipe == 'chrome':
         command = ['node', 'scripts/capture_v1_browser.mjs', '--control', 'off',
@@ -124,9 +128,16 @@ def run_arm(session, name, recipe, scene, arm, stores):
                         THRUM_V1_FRAMES='9000', THRUM_SHOWCASE_CONTENT_REPORT=str(output / 'drawn.json'))
         if detailed:
             switches['THRUM_REPORT'] = '1'
-        command = [str(showcase.GAME)]
+        if arm == 'fixed':
+            switches['THRUM_FIXED_FRAME_COST'] = '1'
+        if held:
+            hour = route['start']['solar_hours']
+            switches['THRUM_MAC_SOLAR_SWEEP'] = json.dumps([[route['origin_tick'], end], [hour, hour]])
+        command = [str(binary or showcase.GAME)]
     showcase.write_json(output / 'launch.json', {
         'command': command, 'arm': arm, 'row': recipe, 'route': scene, 'at': utc(),
+        'artifact_sha256': showcase.sha256(showcase.WASM if recipe == 'chrome' else Path(command[0])),
+        'held_pose': held,
         'authored_route_sha256': showcase.sha256(ROUTES[scene]),
         'selections': row['expect'], 'requested_ticks': [route['origin_tick'], end],
         'switches': {key: value for key, value in (switches or {}).items() if key.startswith('THRUM_')},
@@ -175,7 +186,10 @@ def session_identity():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name', help='new scratch session directory name')
-    parser.add_argument('--one', nargs=3, metavar=('ROW', 'ROUTE', 'ARM'), help='one smoke take')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--one', nargs=3, metavar=('ROW', 'ROUTE', 'ARM'), help='one smoke take')
+    mode.add_argument('--fixed', action='store_true', help='all rows at fixed half-scale and tier two')
+    mode.add_argument('--lookup-binary', type=Path, help='paired held Mac takes with a lookup-only comparison build')
     args = parser.parse_args()
     os.chdir(ROOT)
     stores = prepare()
@@ -191,12 +205,23 @@ def main():
         raise ValueError('Commit the release and evaluator inputs before the six-row sitting')
     identity['host_before'] = host_state()
     showcase.write_json(session / 'session.json', identity)
-    for round_number, order, arms in (
-            (1, ROWS, ('control', 'detailed')),
-            (2, reversed(ROWS), ('detailed', 'control'))):
-        for recipe, scene in order:
-            for arm in arms:
-                run_arm(session, f'{round_number}-{recipe}-{scene}-{arm}', recipe, scene, arm, stores)
+    if args.fixed:
+        for recipe, scene in ROWS:
+            run_arm(session, f'{recipe}-{scene}-fixed', recipe, scene, 'fixed', stores)
+    elif args.lookup_binary:
+        for scene in ROUTES:
+            binaries = (('shipping', None), ('single-lookup', args.lookup_binary.resolve()))
+            for round_number, pair in ((1, binaries), (2, reversed(binaries))):
+                for label, binary in pair:
+                    name = f'{round_number}-mac-apple-{scene}-held-{label}'
+                    run_arm(session, name, 'mac-apple', scene, 'fixed', stores, held=True, binary=binary)
+    else:
+        for round_number, order, arms in (
+                (1, ROWS, ('control', 'detailed')),
+                (2, reversed(ROWS), ('detailed', 'control'))):
+            for recipe, scene in order:
+                for arm in arms:
+                    run_arm(session, f'{round_number}-{recipe}-{scene}-{arm}', recipe, scene, arm, stores)
     identity['host_after'] = host_state()
     showcase.write_json(session / 'session.json', identity)
 

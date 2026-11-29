@@ -185,6 +185,7 @@ pub(in crate::window) async fn run(
         menu: None,
         capture_route: None,
         governor_enabled: false,
+        fixed_frame_cost: false,
         capture_eye: None,
         capture_cooked: None,
         cloud_capture: false,

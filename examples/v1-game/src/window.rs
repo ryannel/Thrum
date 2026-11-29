@@ -146,6 +146,9 @@ pub fn run_scene_capture(
 pub struct WindowGovernor {
     /// Enable the governor for a prepared TAAU scene.
     pub enabled: bool,
+    /// Hold the fixed half-scale, tier-two diagnostic workload.
+    #[cfg(feature = "proving")]
+    pub fixed_frame_cost: bool,
     /// Typed override for the display-link request.
     pub frame_rate: Option<thrum_app::MacFrameRate>,
     /// Typed launch setting for the Mac output grid.
@@ -330,6 +333,8 @@ pub fn run_window(
             }),
             governor_enabled: governor.enabled,
             #[cfg(feature = "proving")]
+            fixed_frame_cost: governor.fixed_frame_cost,
+            #[cfg(feature = "proving")]
             capture_eye: None,
             #[cfg(feature = "proving")]
             capture_cooked: None,
@@ -406,6 +411,8 @@ struct WindowGame {
     #[cfg(feature = "proving")]
     capture_route: Option<RouteInput>,
     governor_enabled: bool,
+    #[cfg(feature = "proving")]
+    fixed_frame_cost: bool,
     #[cfg(feature = "proving")]
     capture_eye: Option<[f32; 3]>,
     #[cfg(feature = "proving")]
@@ -541,6 +548,8 @@ fn capture_game_with_route_limit(
         capture_eye: fixed_capture_eye()?,
         hardware: Vec::new(),
         governor_enabled: false,
+        #[cfg(feature = "proving")]
+        fixed_frame_cost: false,
         capture_route: std::env::var_os("THRUM_CAPTURE_RUNTIME_ROUTE")
             .map(std::fs::read_to_string)
             .transpose()
@@ -840,12 +849,20 @@ impl RuntimeSetup for WindowGame {
             }
             std::time::Duration::ZERO
         };
-        if self.governor_enabled
-            && !host.enable_governor(thrum_render::governor::DisplayRecord {
-                interval: std::time::Duration::ZERO,
-                thermal: thrum_render::governor::ThermalState::Nominal,
-            })
-        {
+        let display = thrum_render::governor::DisplayRecord {
+            interval: std::time::Duration::ZERO,
+            thermal: thrum_render::governor::ThermalState::Nominal,
+        };
+        #[cfg(feature = "proving")]
+        let fixed = self.fixed_frame_cost;
+        #[cfg(not(feature = "proving"))]
+        let fixed = false;
+        let admitted = if fixed {
+            host.fix_frame_cost_quality(display)
+        } else {
+            !self.governor_enabled || host.enable_governor(display)
+        };
+        if !admitted {
             return Err("governor requires a prepared TAAU scene".to_owned());
         }
         #[cfg(feature = "proving")]
