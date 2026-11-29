@@ -139,7 +139,7 @@
     {
       "id": "WP6",
       "name": "A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The shipping parent at matched workload, ATMOSPHERE\u2019s WP13 approved Sun-shadow review, SHOWCASE\u2019s valley and exit cues and APPLE-PRESENTATION\u2019s full-screen MetalFX cues. Judge return on the two complete governed Apple routes at the 67% floor.",
       "items": [
         {
@@ -149,7 +149,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/mac.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
         {
@@ -159,7 +159,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/chrome.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
         {
@@ -169,7 +169,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/review-fix/lookup.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md"
         },
         {
@@ -194,34 +194,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Apple exit recovery is credited from a drifting comparison",
-          "item": "WP6.3",
-          "repeat": false
-        },
-        {
-          "name": "The Mac ordinary-miss links cover a different interval from the refresh account",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "The interrupted Mac Portable exit pair retains its old control",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "The reverse Chrome fixed exit comparison loses a quarter of the route",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "The first Chrome valley control pair changes concurrent rendering workload",
-          "item": "WP6.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",

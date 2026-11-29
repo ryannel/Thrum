@@ -365,7 +365,7 @@
         {
           "verdict": "fail",
           "commit": "97ece8d1a064c8985bb887cb51fe4007ca8cd0e0",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review-1.md",
           "items": {
             "WP6.1": "fail",
             "WP6.2": "fail",
@@ -417,6 +417,35 @@
             "turns": 1
           },
           "at": "2026-11-29T21:46:55Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "bf3ac3692a25712b0beaa9a8aa6d3fce61963e10",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass"
+          },
+          "summary": "All five items pass. The mapped Sun filter reads its original depth footprint with fewer texture instructions and preserves the approved shadow edges, contacts and distance fade on all three recipes. The 64 replacement launches resolve the five previous Must Fix findings and support **0 ms of credited median whole-frame recovery** on each governed Apple route at 67%.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 162783,
+            "cached": 5437696,
+            "output": 19543,
+            "turns": 1
+          },
+          "at": "2026-11-29T23:37:51Z"
         }
       ],
       "authorised": {
@@ -449,6 +478,13 @@
           "output": 186898,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "bf3ac3692a25712b0beaa9a8aa6d3fce61963e10",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP6-review.md",
+        "checked": "d5a72c18f287f114945523a92df68dab2b7ac77a",
+        "at": "2026-11-29T23:37:51Z"
       }
     },
     "WP7": {
