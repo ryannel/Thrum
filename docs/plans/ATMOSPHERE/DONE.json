@@ -1063,8 +1063,8 @@
           "statement": "The maturity ledger has a row for screen-space ambient occlusion on the default path, with implementation, correctness, visuals and device measurements apart, the cost labelled as taken under load, and nothing claimed for a target that was not run. The rows that named contact darkening in shade as open on the default path now point to it. The traced occlusion row says that the portable recipe and Chrome draw the screen-space method where it said they resolve occlusion off. The ledger still names as open: occluders off screen, occlusion in a secondary view, and lamp shadows where rays cannot run. The creator's public documentation says how a scene asks for ambient occlusion, what the request resolves to on each recipe and in Chrome, and how to turn it off.",
           "ask": "Does the new row claim only what WP14.1 to WP14.6 proved, on the targets they ran on? Do the rows that held contact darkening in shade open, and the traced occlusion row's line for the browser, now agree with it? Are the three open things named? Could an agent that has read only the public documentation ask for ambient occlusion in a scene, say what it resolves to on the portable recipe, on Apple tile and in Chrome, and turn it off?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/maturity-review.md",
           "verdict": "",
           "review": ""
         },

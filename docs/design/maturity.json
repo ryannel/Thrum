@@ -254,13 +254,13 @@
       "functional_validation": "CPU guards cover selection, shader composition, quality and launch. Metal tests cover contact, open ground, radius, thin geometry, direct-light bytes, traced fallback and extents, submission history, resets, removal and render-scale steps. Chrome index.html reports screen-space occlusion at 1 m in both cooked scenes.",
       "experienced_quality": "Mac Metal held pairs show ground contact under the sphere shadow, at dusk and beside a ridge shadow. Chrome held pairs show corresponding contacts at the same poses. The complete moving inspection is open.",
       "platform_performance": {
-        "mac": "Capture-off paired pass observations on the M3 Max were taken under shared load. The Apple rows forced 67% output and 120 Hz. Cost tripwire trials remain open.",
+        "mac": "Capture-off paired pass observations on the M3 Max were taken under shared load. The Apple rows forced 67% output and 120 Hz. The cost record compares fewer taps, a shorter depth mip chain and quarter-resolution gathering.",
         "browser": "Chrome WebGPU ran the ordinary cooked pages and the held pairs. Capture-off timings were taken under shared load."
       },
       "scope": "Off-screen occluders and ambient occlusion in a secondary view remain open. Local lamp shadows remain open on devices or recipes without ray queries.",
       "evidence": [
         "../../.orchestrate/evidence/ATMOSPHERE/WP14/scale-corner.log",
-        "../../.orchestrate/evidence/ATMOSPHERE/WP14/held/README.md",
+        "../../.orchestrate/evidence/ATMOSPHERE/WP14/held-refined/README.md",
         "../../.orchestrate/evidence/ATMOSPHERE/WP14/ordinary-chrome-pages.json",
         "../../.orchestrate/evidence/ATMOSPHERE/WP14/cost.md"
       ]
