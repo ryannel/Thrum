@@ -1054,7 +1054,7 @@
           "inspect": "First read the builder's logs of the five registered comparisons, run on the claimed commit's code with occlusion off against the references from before the landing: the Mac's with the launch value in the environment, Chrome's with `--route-file` and a copy of the registered route whose `start` turns occlusion off. Then, from the retained Mac references at the starting commit and at the claimed one, make an amplified image of where the bytes differ, for the route's checkpoints and the Sun and night stills, in SDR and in scene-linear. Judge each beside its two frames, whole and in native-size crops. 1. Each of the five logs names the commit whose code it ran, the off value and the old reference's SHA-256 or digest, and reports every registered sample equal. 2. Every difference between an old reference and its replacement lies on a surface with another surface within about the radius: at the foot of the sphere, the rock or a cube, or in a terrain crease. 3. Each is darker in the new reference. 4. None lies in the sky, on a star or in the bars. 5. Level ground and smooth slopes away from any object show no difference apart from scattered single pixels of one stored step. 6. No Sun shadow has moved, changed shape or changed sharpness. 7. The builder's Chrome difference images between captures of the claimed commit with occlusion off and on, for the day and night checkpoints, show the same, with the count of differing pixels and the largest difference for each reference.",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/exact-resume.md",
           "verdict": "",
           "review": ""
         },

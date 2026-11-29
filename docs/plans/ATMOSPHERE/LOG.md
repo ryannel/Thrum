@@ -1328,3 +1328,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `native/sdr-1/pre-cut.surface-bgra8.gz` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` | `088c6ccdc5298d4c75e35596e33e33a0434e5177e647a4b2a777a968989704c2` |
   | `native/sun-linear/checkpoint-0.rgba16f.gz` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` | `cd75fcbe809ead9b487dd5b271764a2cd5d4f961ec295a6119a6b6f82145d3f7` |
   | `native/sun-sdr/checkpoint-0.png` | `cfb2c367926c304aefbd8c059c83852d13027a7664c877179688703ed50c365d` | `3db898230da20aa281d43708b407e92c4d4ac162cde8463e86277e20af465395` |
+
+- 2026-11-29 The lead clarified the WP14.8 allowance for scattered one-stored-step changes on flat
+  surfaces away from other geometry. It covers either sign. Near another surface, the darker rule
+  still applies. The signed Chrome night SDR post-cut inspection found two adjacent one-step brighter
+  sphere pixels about 0.29 m above terrain. Metal SDR post-cut also finds one-step brighter pixels
+  on the rock within 0.8 m of terrain. WP14.8 stays open.
+  [Signed masks, counts and geometry](../../../.orchestrate/evidence/ATMOSPHERE/WP14/exact-resume.md)
