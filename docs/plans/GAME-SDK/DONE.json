@@ -208,8 +208,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.1-final.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -223,8 +223,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.2-final.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -357,8 +357,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.10.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
@@ -372,8 +372,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP2/review2-WP2.11-final.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md"
         },
