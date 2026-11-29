@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from uuid import uuid4
 
 import run_v1_showcase as showcase
 from showcase_frames import read_flushed_rows
@@ -23,6 +24,8 @@ PANEL = [3456, 2234]
 ROUTES = {'valley': showcase.MOVING_ROUTE, 'exit': showcase.EXIT_FLYTHROUGH}
 ROWS = [(recipe, route) for recipe in ('mac-apple', 'mac-portable', 'chrome') for route in ROUTES]
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+CHROME_MAX_PRESENT_GAP_MS = 500
+CHROME_MAX_PRESENT_TICK_GAP = 30
 
 
 def utc():
@@ -92,7 +95,25 @@ def prepare():
     return stores
 
 
-def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None):
+def chrome_route_presents(runtime):
+    callbacks = runtime['opportunities']
+    return [row for prior, row in zip(callbacks, callbacks[1:]) if row['presented'] > prior['presented']]
+
+
+def check_chrome_route_coverage(presents, first, last):
+    """Reject an interrupted route even if its world clock reached the last tick."""
+    spans = [(left, right) for left, right in zip(presents, presents[1:])
+             if left[1] < last and right[1] > first]
+    if not spans or spans[0][0][1] > first or spans[-1][1][1] < last:
+        raise ValueError('Chrome presents do not bracket the authored route')
+    for (left_ms, left_tick), (right_ms, right_tick) in spans:
+        if (right_ms - left_ms > CHROME_MAX_PRESENT_GAP_MS or
+                right_tick - left_tick > CHROME_MAX_PRESENT_TICK_GAP):
+            raise ValueError(f'Chrome present gap {right_ms - left_ms:.1f} ms, ticks {left_tick}–{right_tick}')
+
+
+def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None,
+            pair_attempt=None, locks_held=False):
     from apple_governor_proof import awake_display
 
     row = showcase.exit_rows()[recipe]
@@ -140,11 +161,13 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         'command': command, 'arm': arm, 'row': recipe, 'route': scene, 'at': utc(),
         'artifact_sha256': showcase.sha256(wasm if recipe == 'chrome' else Path(command[0])),
         'held_pose': held, 'build': build,
+        'pair_attempt': pair_attempt, 'locks_held': locks_held,
         'authored_route_sha256': showcase.sha256(ROUTES[scene]),
         'selections': row['expect'], 'requested_ticks': [route['origin_tick'], end],
         'switches': {key: value for key, value in (switches or {}).items() if key.startswith('THRUM_')},
     })
-    command = showcase.locked_capture('chrome' if recipe == 'chrome' else 'gpu', command)
+    if not locks_held:
+        command = showcase.locked_capture('chrome' if recipe == 'chrome' else 'gpu', command)
     with awake_display():
         load_run(output, command, switches)
     if recipe == 'chrome':
@@ -156,6 +179,10 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         for child in (output / 'browser').iterdir():
             if child.is_dir():
                 shutil.rmtree(child)  # The unneeded browser profile and cooked copy.
+        if locks_held:
+            presents = chrome_route_presents(json.loads((output / 'browser/runtime.json').read_text()))
+            check_chrome_route_coverage([(row['raf_ms'], row['tick']) for row in presents],
+                                        route['origin_tick'], end)
     else:
         frames = read_flushed_rows(output / 'frames.jsonl')
         presentations = [frame for frame in frames if frame['presented']]
@@ -165,6 +192,38 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         if not presentations[0]['world_tick'] < route['origin_tick'] < end < presentations[-1]['world_tick']:
             raise ValueError(f'{name}: Mac presents did not bracket the full route')
     print(f'{utc()} {name} complete', flush=True)
+
+
+def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, held, locks_held):
+    names = [f'{prefix}-{label}-{arm}' for label, _ in builds]
+    route = json.loads(ROUTES[scene].read_text())
+    first = route['origin_tick']
+    last = first + (240 if held else route['keys'][-1]['tick'])
+    for attempt in range(1, 4):
+        pair_attempt = uuid4().hex
+        try:
+            for name, (label, folder) in zip(names, builds):
+                run_arm(session, name, recipe, scene, arm, stores, held=held, binary=folder / 'v1-game',
+                        web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held)
+            if locks_held and recipe != 'chrome':
+                thermal = [{row['governor']['platform_thermal']
+                            for row in read_flushed_rows(session / name / 'frames.jsonl')
+                            if first <= row['world_tick'] <= last} for name in names]
+                if not thermal[0] or thermal[0] != thermal[1]:
+                    raise ValueError(f'Mac thermal state differs across the matched pair: {thermal}')
+            return
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as error:
+            for name in names:
+                path = session / name
+                if path.is_dir():
+                    kept = session / f'{name}-interrupted-{attempt}'
+                    path.rename(kept)
+                    identity.setdefault('interrupted', []).append(
+                        {'take': name, 'kept': kept.name, 'at': utc(), 'error': str(error)[-400:]})
+            showcase.write_json(session / 'session.json', identity)
+            print(f'{utc()} {prefix}-{arm} interrupted: {error}', flush=True)
+            if attempt == 3:
+                raise
 
 
 def session_identity():
@@ -245,10 +304,14 @@ def main():
     parser.add_argument('--row', nargs=2, metavar=('RECIPE', 'ROUTE'),
                         help='retake one complete comparison row')
     parser.add_argument('--round', type=int, choices=(1, 2), help='retake only one pair order')
+    parser.add_argument('--locks-held', action='store_true',
+                        help='the caller holds gpu.alone and, for Chrome, chrome.alone for the selected order')
     args = parser.parse_args()
     if (args.row and (tuple(args.row) not in ROWS or not (args.pair or args.fixed_pair)) or
             args.round and not args.row or args.fixed_pair and args.row and args.row[0] == 'mac-portable'):
         parser.error('retakes require a row admitted by the complete-route comparison')
+    if args.locks_held and not (args.row and args.round):
+        parser.error('caller-held locks cover one complete comparison row and order')
     os.chdir(ROOT)
     if args.stage_build:
         stage_build(SCRATCH / args.name)
@@ -278,23 +341,8 @@ def main():
                 if args.row and [recipe, scene] != args.row:
                     continue
                 for arm in arms:
-                    for label, folder in builds:
-                        name = f'{round_number}-{recipe}-{scene}-{label}-{arm}'
-                        for attempt in range(1, 4):
-                            try:
-                                run_arm(session, name, recipe, scene, arm, stores, held=bool(args.held_pair),
-                                        binary=folder / 'v1-game', web_root=folder / 'web', build=label)
-                                break
-                            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as error:
-                                # Retain an interrupted take as such and repeat it in place.
-                                kept = session / f'{name}-interrupted-{attempt}'
-                                (session / name).rename(kept)
-                                identity.setdefault('interrupted', []).append(
-                                    {'take': name, 'kept': kept.name, 'at': utc(), 'error': str(error)[-400:]})
-                                showcase.write_json(session / 'session.json', identity)
-                                print(f'{utc()} {name} interrupted: {error}', flush=True)
-                                if attempt == 3:
-                                    raise
+                    run_pair(session, f'{round_number}-{recipe}-{scene}', recipe, scene, arm, builds, stores,
+                             identity, held=bool(args.held_pair), locks_held=args.locks_held)
         identity['host_after'] = host_state()
         showcase.write_json(session / 'session.json', identity)
         return
