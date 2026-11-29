@@ -953,3 +953,8 @@
   their shared cache. On successive Mac runs the suite took 36.58 and 35.81 seconds and the 2D profile
   guard took 4.57 and 4.58 seconds. Neither command rebuilt an engine dependency on either measured run.
   [WP20.2 compilation and load record](../../../.orchestrate/evidence/GAME-SDK/WP20/WP20.2-warm-rerun.json).
+
+### WP2 queued admissions
+
+- Between-tick roster edits skip seats reserved for the next tick. The Mac input guard shows the joining person keeps their identity, character and one queued press through admission and replay. An immediate bot takes the highest unreserved free seat.
+- After WP20 landed, all eleven runnable WP2 items passed again, and the Example E source inspection passed on the Mac. All three targets matched the retained 10,000-body fold. The paired Mac costs flagged both the tick-time gap and warmed allocations. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md#verification-after-wp20).
