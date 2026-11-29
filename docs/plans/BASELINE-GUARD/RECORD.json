@@ -1,10 +1,10 @@
 {
   "module": "BASELINE-GUARD",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/BASELINE-GUARD/design-review.md",
-    "commit": "a0571bf106bc6e0ca2341d56615ea2b93270f4f2",
-    "hash": "8c7db33249ae15ca4802a4302561073e6260c944c4ac1bf994875e8188fa5647",
+    "commit": "8762bd3118bb5db60ed21d2165c02371fe7f19e9",
+    "hash": "dd048f5498a66e12a67b9aaa81d9067c2f76e987c1ce58c1d81733c7a9c874d0",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -13,18 +13,15 @@
       "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.171.0-alpha.13",
+    "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 81995,
-      "cached": 1584128,
-      "output": 4077,
+      "input": 70129,
+      "cached": 1416576,
+      "output": 7179,
       "turns": 1
     },
-    "at": "2026-11-25T01:20:14Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-11-29T13:40:36Z"
   },
   "work_packages": {
     "WP1": {
@@ -489,6 +486,32 @@
       "at": "2026-11-16T00:22:16Z",
       "items_owed": [
         "WP3"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/BASELINE-GUARD/design-review.md",
+      "commit": "a0571bf106bc6e0ca2341d56615ea2b93270f4f2",
+      "hash": "8c7db33249ae15ca4802a4302561073e6260c944c4ac1bf994875e8188fa5647",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13",
+      "path": "headless",
+      "usage": {
+        "input": 81995,
+        "cached": 1584128,
+        "output": 4077,
+        "turns": 1
+      },
+      "at": "2026-11-25T01:20:14Z",
+      "items_owed": [
+        "WP4"
       ]
     }
   ]
