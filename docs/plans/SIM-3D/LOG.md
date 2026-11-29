@@ -121,3 +121,9 @@
   and stationary rays hit points on the plane. Nearby outside probes still select terrain. The
   14 new conformance rows cover the edge, corner, outside, stationary and coplanar cases.
   [Target proofs and reviewer probe replay](../../../.orchestrate/evidence/SIM-3D/WP3/flat-cuboid/README.md).
+- 2026-11-29 WP3 clips solid cuboids on the faces spanned by the supplied half-edges and
+  compares ray crossings at their shared edge. The Mac review replay hits all 25 closed-edge
+  cases and the nonuniformly scaled ledge, with nearby outside rays selecting terrain. The
+  Mac ground guard also covers corner casts along oblique rays. Mac development and release
+  and Chrome Wasm matched all 15,682 rows. The 29 new fixed rows preserve all prior answers.
+  [Target proofs and reviewer probes](../../../.orchestrate/evidence/SIM-3D/WP3/solid-cuboid/README.md).
