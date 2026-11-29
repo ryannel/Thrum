@@ -26,7 +26,57 @@
   "work_packages": {
     "WP1": {
       "definitions": "28774a00b57787297a7975729c564cf28466dbfeba2ea016bb93d68b872792f3",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ce962199add7829d610ca3732815ff5468ae5c9b",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "fail",
+            "WP1.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Mac verifier accepts an unlike drawn workload",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Mac atmosphere cadence skips are counted as absent",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome atmosphere cadence skips are counted as absent",
+              "item": "WP1.2",
+              "repeat": false
+            },
+            {
+              "name": "Ranked cost ranges omit the exit drift retakes",
+              "item": "WP1.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails. The six hardware runs are genuine, but the verifier accepts a fourfold difference in drawn pixel count on the static Mac Portable row, and both targets report zero skips for an atmosphere pass that the renderer routinely skips. The two leading trials have identifiable owners and measurable costs, but their published ranges omit the exit retakes collected after host drift.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 158067,
+            "cached": 7809408,
+            "output": 23992,
+            "turns": 1
+          },
+          "at": "2026-11-29T05:48:03Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 2",
