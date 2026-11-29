@@ -1,6 +1,7 @@
 """Exercise capture, native-matrix and full-verifier result paths with child stand-ins."""
 import argparse
 from contextlib import redirect_stderr, redirect_stdout
+import errno
 import hashlib
 import io
 import json
@@ -332,6 +333,18 @@ sys.exit(exit_code)
         self.assertNotIn('packaging_failure', manifest)
         self.assertTrue((self.root / name / 'contact.png').is_file())
 
+        # Older manifests stored preview launch errors under the generic failure key.
+        manifest.update(complete=False, packaging_pending=True,
+                        failure=str(FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), 'ffmpeg')))
+        (self.root / name / 'manifest.json').write_text(json.dumps(manifest))
+        with patch.object(capture.subprocess, 'run', side_effect=encode) as encoder, \
+                patch.object(capture.subprocess, 'check_output', return_value=pts):
+            manifest = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
+            self.assertEqual(encoder.call_count, 2)
+        self.assertFalse(manifest['packaging_pending'])
+        self.assertNotIn('failure', manifest)
+        self.assertNotIn('packaging_failure', manifest)
+
     def test_unavailable_zstd_can_be_retried(self):
         encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
         changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
@@ -374,6 +387,54 @@ sys.exit(exit_code)
                 else:
                     final = self.assert_verdict(self.finalize_command(outcome), 75, 'interval incomplete')
                 self.assertNotIn('verification_failure', final)
+
+    def test_legacy_tool_launch_failure_can_be_retried(self):
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
+        self.assertEqual(len(changed), len(encoded))
+        runtime = self.frame_runtime(spool_encoding='ZstdDelta', interval_end_ns=8_333_334)
+        report = runtime['writer_result']['Ok']
+        report['encoded_bytes'] = len(encoded)
+        original_hash = report['frame_sha256'][0]
+        for tool, already_verified in (('zstd', False), ('zstd', True), ('ffmpeg', False), ('ffprobe', False)):
+            with self.subTest(tool=tool, already_verified=already_verified):
+                name = f'{tool}-{already_verified}'
+                manifest = self.assert_verdict(self.run_capture(name, runtime, pixels=encoded), 0)
+                output = self.root / name
+                source = output / 'frames.zst'
+                runtime_path = output / 'runtime.json'
+                submitted_report = runtime_path.read_bytes()
+                # An old retry or an old preview failure may leave verified records with failure.
+                if already_verified or tool != 'zstd':
+                    manifest = self.assert_verdict(self.finalize_command(name), 0)
+                if tool != 'zstd':
+                    manifest.update(complete=False, packaging_pending=True)
+                manifest['could_not_judge'] = False
+                failure = str(FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), tool))
+                manifest['failure'] = failure
+                legacy = json.dumps(manifest)
+                manifest_path = output / 'manifest.json'
+                manifest_path.write_text(legacy)
+
+                verified = self.assert_verdict(self.finalize_command(name), 0)
+                self.assertTrue(verified['capture_complete'])
+                self.assertEqual(verified['records'][0]['rgba_sha256'], original_hash)
+                self.assertEqual(verified['lossless_source_archive']['decoded_frames_verified'], 1)
+                self.assertNotIn('failure', verified)
+                if tool != 'zstd':
+                    self.assertTrue(verified['packaging_pending'])
+                    self.assertEqual(verified['packaging_failure'], failure)
+                else:
+                    self.assertFalse(verified['packaging_pending'])
+                self.assertEqual(source.read_bytes(), encoded)
+                self.assertEqual(runtime_path.read_bytes(), submitted_report)
+
+                # A stale success and its digest cannot stand in for re-reading the spool.
+                manifest_path.write_text(legacy)
+                source.write_bytes(changed)
+                self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+                source.write_bytes(encoded)
+                self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
 
 
 class MatrixExit(unittest.TestCase):

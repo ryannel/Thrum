@@ -141,3 +141,8 @@
   start. The mac-metal CLI proof restored the decoder and verified the same archive, rejected changed bytes
   for the writer hash, and returned exit 75 for the intact incomplete capture.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/review-round-3.md).
+
+- 2026-11-29 WP5 restores retries for older manifests with a saved decoder or preview-tool launch error.
+  On mac-metal, the current finalizer rechecked the writer hashes even after the old finalizer had verified the
+  archive. Restoring the preview tools allowed packaging to finish. A failed child and a detected source mismatch
+  still failed. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/legacy-retry.md).

@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -117,8 +118,16 @@ def read_exact(stream, length):
 
 def finalize(output, manifest, runtime=None, verify_only=False):
     condition = reported_incomplete_condition(manifest, 'incomplete_conditions')
-    if manifest.get('failure') and not condition:
-        raise ValueError(manifest['failure'])
+    failure = manifest.get('failure')
+    if failure and not condition:
+        # Earlier finalizers saved the subprocess launch OSError in failure,
+        # and left it there even if an earlier retry verified the archive.
+        tool = re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(zstd|ffmpeg|ffprobe)'", failure)
+        if tool is None:
+            raise ValueError(failure)
+        if tool[1] != 'zstd':
+            manifest['packaging_failure'] = failure
+        del manifest['failure']
     manifest.pop('verification_failure', None)
     if runtime is None:
         runtime = json.loads((output / 'runtime.json').read_text())
@@ -163,7 +172,7 @@ def finalize(output, manifest, runtime=None, verify_only=False):
     if not verify_only:
         manifest.pop('packaging_failure', None)
     manifest['deferred_packaging_total_ns'] = time.monotonic_ns() - begin
-    manifest.update(complete=True, packaging_pending='packaging_failure' in manifest)
+    manifest.update(complete=True, capture_complete=True, packaging_pending='packaging_failure' in manifest)
 
 
 def preview(output, manifest, runtime, records):
