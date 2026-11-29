@@ -114,3 +114,9 @@
   The device taps check lifecycle and the listening room on their named targets. One-time cost and
   Apple record drivers moved to the working folder. The build and buffer guards remain in-tree.
   [WP4 evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md)
+- 2026-11-29 WP4 fixed the headed Chrome proof driver. It wakes the display for the run, keeps
+  overlapping desktop windows from occluding its tab, waits for the original tab's real visibility
+  event on return, and waits for its Chrome process group to exit before removing the profile.
+  The port measurement, lifecycle sequence, large transfer and listening room passed again on
+  headed Chrome with a minimal shell environment. The transfer and loaded control reported zero
+  underruns. [Rerun evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md)
