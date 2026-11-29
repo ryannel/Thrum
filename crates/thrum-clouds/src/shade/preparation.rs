@@ -117,13 +117,14 @@ impl Shade {
         initialization: &mut Vec<wgpu::CommandBuffer>,
     ) -> Result<Prepared, FrameError> {
         let device = surface.device;
-        let mut weather = WeatherMap::new_with_volume(
+        let mut weather = WeatherMap::new_with_heaped_form(
             device,
             self.config.seed,
             self.config.model,
             self.config.types.clone(),
             self.config.weather.clone(),
             self.config.volume.clone(),
+            self.heaped_form,
         )
         .map_err(|error| frame_prepare_error(&error))?;
         weather.rebuild(surface.generation, 1);

@@ -545,7 +545,7 @@ target_cost = "macOS/iOS thrum-app opt-in capture writer only; native zstd code,
 requirement = "=0.10.9"
 license = "MIT OR Apache-2.0"
 purpose = "Hash original RGBA records for independent decoder equality checks, check authored cloud sources, and derive the reference crowd rule-set identity at build time"
-target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof and cloud library hashing run in host tools and tests"
+target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof and cloud library hashing run in host tools and tests. The cloud renderer computes its form receipt once when a target proof requests it"
 
 [external_dependencies.cpu-time]
 requirement = "=1.0.0"

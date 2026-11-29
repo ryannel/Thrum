@@ -12,8 +12,21 @@ mod shape;
 mod state;
 mod visibility;
 
+/// Production sources that define the heaped field, for renderer qualification.
+pub fn heaped_form_sources() -> [&'static str; 6] {
+    [
+        include_str!("field.rs"),
+        include_str!("field/puff.rs"),
+        include_str!("field/plume.rs"),
+        include_str!("field/puff/column.rs"),
+        include_str!("noise.rs"),
+        include_str!("state.rs"),
+    ]
+}
+
 pub use field::{
-    Cell, Column, Conformance, Density, Field, HeapedPuff, ProceduralColumn, Profile, Sample, Type,
+    Cell, Column, Conformance, Density, Field, HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE,
+    HeapedForm, HeapedPlume, HeapedPuff, ProceduralColumn, Profile, Sample, Type,
 };
 pub use ground::{Affinity, Fog, Ground, GroundProfile, GroundState, Surface, SurfacePoint};
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};

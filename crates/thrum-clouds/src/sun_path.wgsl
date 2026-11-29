@@ -38,8 +38,33 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
     let xy=(vec2<f32>(f32(id.x),f32(row))+0.5)*p.origin.z;
     let dh=(p.physical.y-p.physical.x)/f32(p.rows.z-1u);
     var tau=0.0;var packed=vec4<f32>(0.0);
+    let sparse = weather_volume.far_index.x != 0u;
+    let left = vec3(p.volume.x, 0.0, p.volume.y);
+    let start = vec3(xy.x, p.physical.x, xy.y) + p.direction.xyz * ((p.physical.y - p.physical.x) / p.direction.y);
+    var distance = 0.0;
+    var occupied_until = 0.0;
+    let sample_width = clamp(p.erosion.w * 0.6, 55.0, 240.0);
     for(var slice=0u;slice<p.rows.z;slice++) {
-        if slice>0u {
+        if sparse && slice > 0u {
+            let end = f32(slice) * dh / p.direction.y;
+            while distance < end {
+                if distance >= occupied_until {
+                    let span = weather_ray_interval(start - p.direction.xyz * distance + left, -p.direction.xyz, p.bank_noise.w);
+                    occupied_until = distance + span.y;
+                    if span.x > 0.25 {
+                        distance += span.x;
+                        if distance >= end { break; }
+                    }
+                    if span.x == span.y { continue; }
+                }
+                let width = min(min(end, occupied_until) - distance, sample_width);
+                if width <= 0.0 { break; }
+                let point = start - p.direction.xyz * (distance + 0.5 * width);
+                tau += density(point) * width;
+                tau += placed_sun_depth(point, width * p.direction.y);
+                distance += width;
+            }
+        } else if slice>0u {
             // Stored height nodes are not integration steps. At low Sun their
             // ray intervals are long enough to skip whole shape-noise lobes.
             // Fixed ray-length steps and a fractional tail keep the integral

@@ -1,4 +1,7 @@
+mod plume;
 mod puff;
+
+pub use plume::{HEAPED_PLUME_PROFILES, HEAPED_PLUME_SIDE, HeapedPlume};
 
 pub use puff::{HeapedPuff, ProceduralColumn};
 
@@ -46,6 +49,16 @@ pub struct Profile {
     pub puff_fade: f64,
     /// Maximum heaped-cloud erosion threshold, in 0..1. Zero disables erosion.
     pub puff_erosion: f64,
+}
+
+/// Source density used by the heaped portion of a weather field.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HeapedForm {
+    /// Analytic spheres used by the original heaped field.
+    #[default]
+    Puffs,
+    /// Baked, connected volumetric updrafts.
+    Plumes,
 }
 
 /// Stable hash-named cell, available to conformance and birth analysis.
@@ -98,6 +111,7 @@ pub enum Density {
 
 /// CPU field authority; construction validates all profile/type data once.
 pub struct Field {
+    heaped_form: HeapedForm,
     pub(super) seed: u32,
     profile: Profile,
     types: Vec<Type>,
@@ -134,6 +148,7 @@ impl Field {
             return Err(Error::Invalid);
         }
         Ok(Self {
+            heaped_form: HeapedForm::default(),
             seed,
             profile,
             types,
@@ -206,6 +221,18 @@ impl Field {
         self.procedural_parts(air, time, parameters, share).column
     }
 
+    /// Select the heaped source for this field.
+    #[must_use]
+    pub fn with_heaped_form(mut self, form: HeapedForm) -> Self {
+        self.heaped_form = form;
+        self
+    }
+
+    /// Heaped source shared by point density and the weather products.
+    pub fn heaped_form(&self) -> HeapedForm {
+        self.heaped_form
+    }
+
     /// Evaluate the combined procedural column and its separate contributions.
     pub fn procedural_parts(
         &self,
@@ -229,7 +256,12 @@ impl Field {
                 ..ProceduralColumn::default()
             };
         }
-        self.puff_column(air, time, parameters, share, clear, self.profile.puff_fade)
+        match self.heaped_form {
+            HeapedForm::Puffs => {
+                self.puff_column(air, time, parameters, share, clear, self.profile.puff_fade)
+            }
+            HeapedForm::Plumes => self.plume_column(air, time, parameters, share, clear),
+        }
     }
 
     fn deck(&self, air: [f64; 2], time: f64, parameters: Parameters, t: Type) -> (f64, f64) {

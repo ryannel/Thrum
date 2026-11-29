@@ -774,18 +774,18 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
         .expect("mature cloud");
     let camera = [1075.0, 1075.0];
     fill_map(&device, &queue, &mut map, &state, camera, 1);
-    advance_map(&device, &queue, &mut map, &mut state, camera, 21);
+    advance_map(&device, &queue, &mut map, &mut state, camera, 25);
     state
         .set_target(Parameters {
             kind: 0.0,
             ..state.parameters()
         })
         .expect("layered preset");
-    advance_map(&device, &queue, &mut map, &mut state, camera, 31);
+    advance_map(&device, &queue, &mut map, &mut state, camera, 35);
     let (_, parts) = map.volume().keys().expect("two keys of each part");
     let keeper = 1;
     let part = parts[keeper];
-    assert_eq!(part.stamps.map(|stamp| stamp.tick), [21, 29]);
+    assert_eq!(part.stamps.map(|stamp| stamp.tick), [25, 29]);
     assert!((0.25..=0.5).contains(&part.weight));
     let weight = f64::from(part.weight);
     let older = part.stamps[0];
@@ -879,7 +879,7 @@ fn heaped_column_blends_densities_across_a_ramp_to_a_shallower_deck() {
     assert!(tau <= sum + 0.12, "{tau} exceeds {sum} + 0.12");
     advance_map(&device, &queue, &mut map, &mut state, camera, 37);
     let (_, keys) = map.volume().keys().expect("advanced keys");
-    assert_eq!(keys[keeper].stamps.map(|stamp| stamp.tick), [29, 37]);
+    assert_eq!(keys[keeper].stamps.map(|stamp| stamp.tick), [29, 33]);
     assert_eq!(draw(&site, &queue, &map, camera, [at(crown)]), [0.0]);
 }
 

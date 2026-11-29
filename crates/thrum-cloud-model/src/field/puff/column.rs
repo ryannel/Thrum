@@ -17,14 +17,14 @@ pub struct ProceduralColumn {
     pub heaped_optical_depth: f64,
 }
 
-pub(super) struct Deck {
+pub(in crate::field) struct Deck {
     coverage: f64,
     depth: f64,
     fade: [f64; 2],
 }
 
 impl Deck {
-    pub(super) fn new(coverage: f64, depth: f64, fade: [f64; 2]) -> Self {
+    pub(in crate::field) fn new(coverage: f64, depth: f64, fade: [f64; 2]) -> Self {
         Self {
             coverage,
             depth,
@@ -32,7 +32,7 @@ impl Deck {
         }
     }
 
-    pub(super) fn at(&self, height: f64) -> f64 {
+    pub(in crate::field) fn at(&self, height: f64) -> f64 {
         if height <= 0.0 || height >= self.depth {
             return 0.0;
         }
@@ -53,7 +53,7 @@ impl Deck {
         ])
     }
 
-    fn integral(&self) -> f64 {
+    pub(in crate::field) fn integral(&self) -> f64 {
         self.depth * self.coverage * (1.0 - self.fade[0].midpoint(self.fade[1]))
     }
 
@@ -71,7 +71,7 @@ impl Deck {
         area * self.depth * self.coverage
     }
 
-    fn excess(&self, bottom: f64, top: f64, puff: f64) -> f64 {
+    pub(in crate::field) fn excess(&self, bottom: f64, top: f64, puff: f64) -> f64 {
         let mut area = puff * (top - bottom);
         if self.coverage > 0.0 && bottom < self.depth && top > 0.0 {
             area -= self.integrated_to(top) - self.integrated_to(bottom);

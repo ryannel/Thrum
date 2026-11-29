@@ -4,7 +4,7 @@ use crate::{
     WeatherVolumeProfile, shapes::Shapes,
 };
 use std::sync::{Arc, Mutex};
-use thrum_cloud_model::{Field, Profile, State, Type};
+use thrum_cloud_model::{Field, HeapedForm, Profile, State, Type};
 use thrum_render::{
     atmosphere::SunOpticalDepth,
     contribution::{
@@ -100,6 +100,8 @@ pub struct WeatherVolumeReadback {
     pub view: wgpu::Buffer,
     /// Air-frame origin to subtract from the horizontal probe coordinates.
     pub anchor: [f64; 2],
+    /// Shown tick and the keys and weight shared by both sides of every part face.
+    pub keys: Option<(u64, crate::WeatherVolumeKeys)>,
 }
 
 #[derive(Default)]
@@ -223,6 +225,7 @@ impl WeatherInput {
 /// Weather and cloud shade, optionally extended with [`Self::with_sky`].
 /// The default owns no visible layer; neither capability owns a clock.
 pub struct Shade {
+    heaped_form: HeapedForm,
     quality: QualitySettings,
     sky: Option<crate::SkyProfile>,
     sky_follows_extent: bool,
@@ -257,6 +260,7 @@ impl Shade {
     pub fn new(config: ShadeConfig) -> Result<Self, Error> {
         Field::new(config.seed, config.model, config.types.clone()).map_err(Error::Model)?;
         Ok(Self {
+            heaped_form: HeapedForm::default(),
             quality: quality::base()?,
             sky: None,
             sky_follows_extent: false,
@@ -270,6 +274,13 @@ impl Shade {
             valid_recording: false,
         })
     }
+    /// Select the density source shared with the game's authoritative field.
+    #[must_use]
+    pub fn with_heaped_form(mut self, form: HeapedForm) -> Self {
+        self.heaped_form = form;
+        self
+    }
+
     /// Clone the mailbox the game's extractor publishes into.
     pub fn input(&self) -> WeatherInput {
         self.input.clone()
@@ -779,6 +790,7 @@ impl SceneContribution for Shade {
                         profiles: volume.profiles().clone(),
                         view: volume.view_data().clone(),
                         anchor: volume.anchor,
+                        keys: volume.published_keys(),
                     });
                 }
                 if let Some(shapes) = &gpu.shapes {

@@ -6,10 +6,17 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let offset=vec2(cloud.temporal.y%stride,cloud.temporal.y/stride);
     // Dispatch just the current phase of a sparse trace. This visits the
     // same texels as a full dispatch with skipped lanes, without idle groups.
-    let texel=select(id.xy*stride+offset,id.xy,cloud.temporal.w!=0u);
+    let sparse_stops = cloud.sparse_stops != 0u;
+    let texel=select(id.xy*stride+offset,id.xy,cloud.temporal.w!=0u || sparse_stops);
     if any(texel>=size) {return;}
-    let per_pixel = SURFACE_STOPS;
-    let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), per_pixel);
+    var depths = vec4(0.0);
+    if sparse_stops {
+        depths = cloud_block_depths(scene_depth, texel);
+    }
+    let all_sky = sparse_stops && all(depths == vec4(0.0));
+    if all_sky && cloud.temporal.w == 0u && any(texel % stride != offset) { return; }
+    let per_pixel = SURFACE_STOPS && !all_sky;
+    let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
     let clip=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let camera=atmosphere.camera_altitude.xyz;let ray=normalize(clip.xyz/clip.w-camera);
     let air_camera=camera-vec3(cloud.drift.x,0.0,cloud.drift.y);
@@ -22,7 +29,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         let a=(cloud.heights.x-camera.y)/ray.y;let b=(cloud.heights.y-camera.y)/ray.y;
         begin=max(0.0,min(a,b));end=min(end,max(a,b));
     }else if camera.y<cloud.heights.x || camera.y>cloud.heights.y {end=0.0;}
-    if SURFACE_STOPS {
+    if SURFACE_STOPS && !sparse_stops {
         begin = max(begin, GROUND_RAMP_START_M);
     }
     let cloud_interval=vec2(begin,end);
@@ -40,19 +47,33 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     if per_pixel {
         for (var slot = 0u; slot < 4u; slot++) {
             let pixel = min(texel * 2u + cloud_stop_offset(slot), cloud.render_extent - 1u);
-            let depth = textureLoad(scene_depth, vec2<i32>(pixel), 0);
+            var depth = depths[slot];
+            if !sparse_stops { depth = textureLoad(scene_depth, vec2<i32>(pixel), 0); }
             sky[slot] = depth == 0.0;
             distances[slot] = cloud_stop_distance(pixel, camera, depth);
         }
         end = min(end, max(max(distances.x, distances.y), max(distances.z, distances.w)));
         next_stop = min(min(distances.x, distances.y), min(distances.z, distances.w));
-    } else {
+    } else if !all_sky {
         let pixel = vec2<i32>(uv * vec2<f32>(cloud.render_extent));
         let depth = textureLoad(scene_depth, pixel, 0);
         if depth > 0.0 {
             let hit = cloud.inverse_raster * vec4(uv * vec2(2.0,-2.0)+vec2(-1.0,1.0),depth,1.0);
             end = min(end, length(hit.xyz / hit.w - camera));
         }
+    }
+    if begin >= end && sparse_stops {
+        if all_sky {
+            textureStore(transport, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, 1.0));
+            textureStore(front, vec2<i32>(texel), 0, vec4(0.0, 0.0, 0.0, -1.0));
+        } else {
+            for (var slot = 0u; slot < 4u; slot++) {
+                let stop = select(distances[slot] * 0.001, 0.0, sky[slot]);
+                textureStore(transport, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, 1.0));
+                textureStore(front, vec2<i32>(texel), i32(slot), vec4(0.0, 0.0, 0.0, stop));
+            }
+        }
+        return;
     }
     let phase=cloud_phases(ray,atmosphere.sun_lux.xyz);
     let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
@@ -67,6 +88,8 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
     let sun_top=sun_irradiance(vec3(camera.x,cloud.heights.y,camera.z));
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
+    let sparse = weather_volume.far_index.x != 0u && (!SURFACE_STOPS || sparse_stops);
+    var occupied_until = 0.0;
     for(var i=0u;i<cloud.sample_cap && distance<end && total.transmittance*part.transmittance>transmission_floor;i++) {
         let in_cloud=distance>=cloud_interval.x && distance<cloud_interval.y;
         let in_ground=distance>=fog_interval.x && distance<fog_interval.y;
@@ -76,8 +99,19 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             distance=min(next_cloud,next_ground);
             continue;
         }
+        if sparse && in_cloud && !in_ground && distance >= occupied_until {
+            let span = weather_ray_interval(air_camera + ray * distance, ray, cloud.bank_noise.w);
+            if span.x > 0.25 {
+                distance = min(end, distance + span.x);
+            }
+            occupied_until = min(end, distance + span.y - span.x);
+            if span.y == span.x || distance >= end { continue; }
+        }
         samples+=1u;
         var step=min(end-distance,max(cloud.heights.z,distance*0.003));
+        if sparse && occupied_until > distance {
+            step = min(occupied_until - distance, min(step, max(42.0, distance * 0.0018)));
+        }
         if in_ground {
             step=min(step,min(fog_interval.y-distance,max(5.0,distance*0.012)));
         } else if distance<fog_interval.x && fog_interval.x<fog_interval.y {
@@ -100,7 +134,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         let far = 1.0 - ground_near_weight(at);
         // Both integrators sample the coarse density through the handover.
         // The fine detail comes in with the boundary response beyond it.
-        let detail = select(1.0, cloud_boundary_weight(at), per_pixel);
+        let detail = select(1.0, cloud_boundary_weight(at), per_pixel && !sparse_stops);
         if in_cloud && far > 0.0 && detail < 1.0 {
             let light = cloud_near_light(world, ray, atmosphere.sun_lux.xyz, at, transmission);
             let share = far * (1.0 - detail);
@@ -120,7 +154,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                 if upper_sigma>0.0 {
                     var solar=mix(sun_base,sun_top,clamp((point.y-cloud.heights.x)/(cloud.heights.y-cloud.heights.x),0.0,1.0));
                     var fog_depth = 0.0;
-                    if per_pixel {
+                    if per_pixel && !sparse_stops {
                         let ground = cloud_layer_ground_path(world);
                         solar *= ground.x;
                         fog_depth = ground.y;
@@ -134,13 +168,14 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                         if placed.x>0.0 && cloud.light_samples>0u {
                             diffuse=cloud_placed_diffuse(point,world,footprint,sun_alignment,sun_depths,placed.x/upper_sigma);
                         }
-                        if per_pixel {
+                        if per_pixel && !sparse_stops {
                             sun_depths += vec2(fog_depth);
                             diffuse = vec3(diffuse.xy + vec2(fog_depth), diffuse.z);
                         }
                     }
+                    let vertical = select(column.yz, max(column.yz, sun_depths * vec2(0.6, 0.35)), sparse);
                     var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
-                        column.yz,light_angles,at,transmission);
+                        vertical,light_angles,at,transmission);
                     if bank>0.0 && placed.x==0.0 && sunlit {
                         source=cloud_bank_light(source,solar,point,upper_sigma,at,footprint,sun_depths.x,sun_alignment,bank);
                     }
@@ -205,6 +240,6 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
         total = cloud_then(total, cloud_air_part(part, part_weighted, part_mass, camera, ray, uv));
         let value = vec4(total.scattering * environment_storage_scale(), total.transmittance);
         textureStore(transport, vec2<i32>(texel), 0, value);
-        textureStore(front, vec2<i32>(texel), 0, vec4(front_distance * 0.001, opacity, f32(samples), 1.0));
+        textureStore(front, vec2<i32>(texel), 0, vec4(front_distance * 0.001, opacity, f32(samples), select(1.0, -1.0, all_sky)));
     }
 }

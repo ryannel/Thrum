@@ -25,9 +25,20 @@ fn procedural_density(
     shape: texture_3d<f32>, noise: sampler, uv: vec3<f32>, bank: vec4<f32>,
     erosion: f32, detail: f32, volume_offset: vec2<f32>, threshold: f32,
 ) -> vec4<f32> {
+    let local_volumes = weather_volume.far_index.x != 0u;
+    let volume_point = point + vec3(volume_offset.x, 0.0, volume_offset.y);
+    let heap = weather_heaped(volume_point, threshold);
     var deck = vec4(0.0);
     var far = vec4(0.0);
     var remaining = 1.0;
+    if local_volumes {
+        if heap.y < 1.0 {
+            far.x = weather_far_heaped(volume_point, footprint, threshold);
+        }
+        if max(bank.w, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) == 0.0 {
+            return vec4(heap.x + far.x * (1.0 - heap.y), 0.0, 0.0, 0.0);
+        }
+    }
     var shape_value = 1.0;
     if erosion > 0.0 {
         shape_value = textureSampleLevel(shape, noise, uv, erosion_mip(footprint, 50.0)).r;
@@ -62,7 +73,7 @@ fn procedural_density(
             }
             deck += tap * d;
             let depth = parts.z - c.x;
-            if parts.w > 0.0 && depth > 0.0 {
+            if !local_volumes && parts.w > 0.0 && depth > 0.0 {
                 let peak = parts.w / (depth * (1.0 - (o.z + o.w) * 0.5));
                 var heap = weather_column_form(c.x, depth, peak, o.zw, point.y);
                 if erosion > 0.0 && heap.x > 0.0 && parameters.x > 0.0 {
@@ -74,6 +85,5 @@ fn procedural_density(
         remaining *= 1.0 - weight;
         if remaining <= 0.0 { break; }
     }
-    let heap = weather_heaped(point + vec3(volume_offset.x, 0.0, volume_offset.y), threshold);
     return vec4(max(deck.x, heap.x + far.x * (1.0 - heap.y)), deck.yz + far.yz, deck.w);
 }

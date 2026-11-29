@@ -1,21 +1,37 @@
-//! The volume clock is independent of weather speed and of the map's row age.
+//! Stage a weather snapshot without changing the pair visible to readers.
 use crate::RowStamp;
 use thrum_render::contribution::{EffectState, EffectStep, EffectTime};
 
+pub(super) const KEY_COUNT: usize = 3;
+
+type PartWrites = [Option<RowStamp>; KEY_COUNT];
+
 #[derive(Clone, Copy, Debug)]
-pub(super) struct PartKeys {
-    pub(super) stamps: [RowStamp; 2],
-    pub(super) newer: usize,
+struct Staging {
+    slot: usize,
+    filled: usize,
 }
 
-impl PartKeys {
-    pub(super) fn blend(self, shown: u64) -> f32 {
-        let older = self.stamps[1 - self.newer].tick;
-        let newer = self.stamps[self.newer].tick;
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Keys {
+    pub(super) shown: u64,
+    reset: u64,
+    stamps: [RowStamp; KEY_COUNT],
+    pub(super) pair: [usize; 2],
+    staging: Option<Staging>,
+}
+
+impl Keys {
+    pub(super) fn published(self) -> [RowStamp; 2] {
+        self.pair.map(|slot| self.stamps[slot])
+    }
+
+    pub(super) fn blend(self) -> f32 {
+        let [older, newer] = self.published().map(|stamp| stamp.tick);
         if older == newer {
             return 0.0;
         }
-        let elapsed = shown.saturating_sub(older).min(newer - older);
+        let elapsed = self.shown.saturating_sub(older).min(newer - older);
         #[expect(
             clippy::cast_possible_truncation,
             reason = "normalized interpolation weight"
@@ -23,33 +39,46 @@ impl PartKeys {
         let weight = (elapsed as f64 / (newer - older) as f64) as f32;
         weight
     }
-}
 
-#[derive(Clone, Debug)]
-struct Keys {
-    reset: u64,
-    shown: u64,
-    parts: Vec<PartKeys>,
-}
+    pub(super) fn stamp(self, part: usize, slot: usize) -> Option<RowStamp> {
+        let staged = self
+            .staging
+            .is_some_and(|key| key.slot == slot && part < key.filled);
+        (self.pair.contains(&slot) || staged).then_some(self.stamps[slot])
+    }
 
-type Recording<'a> = (u64, &'a [PartKeys], &'a [[bool; 2]]);
+    fn stage(&mut self, stamp: RowStamp) {
+        let slot = (0..KEY_COUNT)
+            .find(|slot| !self.pair.contains(slot))
+            .expect("two published slots leave one to fill");
+        self.stamps[slot] = stamp;
+        self.staging = Some(Staging { slot, filled: 0 });
+    }
+
+    fn publish(&mut self, slot: usize) {
+        self.pair = [self.pair[1], slot];
+        self.staging = None;
+    }
+}
 
 pub(super) struct Schedule {
     clock: EffectState,
-    interval: u32,
+    delay: u32,
     submitted: Option<Keys>,
     recording: Option<Keys>,
-    writes: Vec<[bool; 2]>,
+    writes: Vec<PartWrites>,
+    reset: bool,
 }
 
 impl Schedule {
-    pub(super) fn new(interval: u32, part_count: u32) -> Self {
+    pub(super) fn new(delay: u32, part_count: u32) -> Self {
         Self {
-            interval,
             clock: EffectState::new(0),
+            delay,
             submitted: None,
             recording: None,
-            writes: vec![[false; 2]; part_count as usize],
+            writes: vec![[None; KEY_COUNT]; part_count as usize],
+            reset: false,
         }
     }
 
@@ -63,36 +92,37 @@ impl Schedule {
 
     pub(super) fn begin(&mut self, time: EffectTime, stamp: RowStamp) {
         self.recording = None;
-        self.writes.fill([false; 2]);
-        let interval = u64::from(self.interval);
-        match self.clock.begin(time, interval, [0; 2]) {
+        self.writes.fill([None; KEY_COUNT]);
+        self.reset = false;
+        match self.clock.begin(time, u64::from(self.delay), [0; 2]) {
             EffectStep::Keep => {}
             EffectStep::Reset => {
-                let keys = PartKeys {
-                    stamps: [stamp; 2],
-                    newer: 1,
-                };
                 self.recording = Some(Keys {
                     reset: stamp.tick,
                     shown: stamp.tick,
-                    parts: vec![keys; self.writes.len()],
+                    stamps: [stamp; KEY_COUNT],
+                    pair: [0, 1],
+                    staging: None,
                 });
-                self.writes.fill([true; 2]);
+                self.reset = true;
+                self.writes.fill([Some(stamp), None, None]);
             }
-            EffectStep::Advance { ticks, dropped } => {
-                let mut keys = self.submitted.clone().expect("an advance follows a reset");
-                keys.shown = stamp.tick.saturating_sub(interval).max(keys.reset);
-                let crossed = (ticks + dropped).min(interval);
-                let part_count = keys.parts.len() as u64;
-                for (part, (keys, writes)) in
-                    keys.parts.iter_mut().zip(&mut self.writes).enumerate()
-                {
-                    let turn = (part as u64 * interval / part_count + 1) % interval;
-                    let since_turn = (stamp.tick % interval + interval - turn) % interval;
-                    if since_turn < crossed {
-                        keys.newer = 1 - keys.newer;
-                        keys.stamps[keys.newer] = stamp;
-                        writes[keys.newer] = true;
+            EffectStep::Advance { .. } => {
+                let spacing = u64::from(self.delay / 2);
+                let mut keys = self.submitted.expect("an advance follows a reset");
+                keys.shown = stamp
+                    .tick
+                    .saturating_sub(u64::from(self.delay))
+                    .max(keys.reset);
+
+                let missed_endpoint = keys.shown > keys.published()[1].tick;
+                self.fill_due(&mut keys, stamp.tick, spacing, missed_endpoint);
+                let newer = keys.published()[1];
+                if keys.staging.is_none() && stamp.tick - newer.tick >= spacing {
+                    keys.stage(stamp);
+                    // A hitch can already have passed the last endpoint.
+                    if keys.shown > newer.tick {
+                        self.fill_due(&mut keys, stamp.tick, spacing, true);
                     }
                 }
                 self.recording = Some(keys);
@@ -100,10 +130,30 @@ impl Schedule {
         }
     }
 
-    pub(super) fn recording(&self) -> Option<Recording<'_>> {
-        self.recording
-            .as_ref()
-            .map(|keys| (keys.shown, keys.parts.as_slice(), self.writes.as_slice()))
+    fn fill_due(&mut self, keys: &mut Keys, tick: u64, spacing: u64, finish: bool) {
+        let Some(staging) = &mut keys.staging else {
+            return;
+        };
+        let stamp = keys.stamps[staging.slot];
+        let elapsed = if finish {
+            spacing
+        } else {
+            (tick - stamp.tick).min(spacing)
+        };
+        let count = self.writes.len() as u64;
+        let due = usize::try_from(elapsed * count / spacing).expect("no more than all parts");
+        for part in &mut self.writes[staging.filled..due] {
+            part[staging.slot] = Some(stamp);
+        }
+        staging.filled = due;
+        let slot = staging.slot;
+        if due == self.writes.len() && keys.shown >= keys.stamps[keys.pair[1]].tick {
+            keys.publish(slot);
+        }
+    }
+
+    pub(super) fn recording(&self) -> Option<(Keys, &[PartWrites], bool)> {
+        Some((self.recording?, &self.writes, self.reset))
     }
 
     pub(super) fn submitted(&mut self) {
@@ -117,9 +167,7 @@ impl Schedule {
         self.clock.dropped_ticks()
     }
 
-    pub(super) fn committed(&self) -> Option<(u64, &[PartKeys])> {
+    pub(super) fn committed(&self) -> Option<Keys> {
         self.submitted
-            .as_ref()
-            .map(|keys| (keys.shown, keys.parts.as_slice()))
     }
 }

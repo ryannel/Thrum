@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use super::{
-    AfterOpaqueKind, COMPOSE, Error, FIELD, Layer, SceneSurface, SkyProfile, TRACE, Uniform,
+    AfterOpaqueKind, COMPOSE, Error, FIELD, Layer, SceneSurface, SkyProfile, Stops, TRACE, Uniform,
     WeatherMap, declaration,
 };
 use crate::{
@@ -102,7 +102,15 @@ impl Layer {
         );
         let lighting =
             super::light::Lighting::new(surface, weather, &environment, ground.is_some())?;
+        let sparse_stops = weather.volume.local_volumes() && ground.is_none() && shapes.is_none();
         let ground_stops = ground.is_some();
+        let stops = if ground_stops {
+            Stops::PerPixel
+        } else if sparse_stops {
+            Stops::SparseSky
+        } else {
+            Stops::Centre
+        };
         let render_capacity = surface.render_capacity.unwrap_or(profile.extent);
         let capacity = if ground_stops || follows_extent {
             std::array::from_fn(|i| profile.extent[i].max(render_capacity[i]))
@@ -114,7 +122,7 @@ impl Layer {
             [texture.width(), texture.height()] == capacity.map(|side| side.div_ceil(2))
         });
         let textures = retained.map_or_else(
-            || transport_textures(device, capacity, ground_stops),
+            || transport_textures(device, capacity, stops != Stops::Centre),
             |layer| layer.textures.clone(),
         );
         let uniform_entry = binding::uniform(
@@ -246,7 +254,7 @@ impl Layer {
             bind_group_layouts: &layouts,
             immediate_size: 0,
         });
-        let source = trace_shader(&environment, shapes.is_some(), ground_stops);
+        let source = trace_shader(&environment, shapes.is_some(), stops);
         let overlay = surface.sky_overlay_target().map(|target| {
             super::overlay::Overlay::new(
                 surface,
@@ -321,7 +329,7 @@ impl Layer {
                 compose_group,
                 field_group,
                 has_placed_map: placed_map.is_some(),
-                per_pixel_stops: ground_stops,
+                stops,
                 profile_extent: profile.extent,
                 follows_extent,
                 render_extent: render_capacity,
@@ -371,10 +379,17 @@ const OVERLAY_SHADER: &str = concat!(
 pub(super) fn trace_shader(
     environment: &thrum_render::atmosphere::EnvironmentProducts,
     shapes: bool,
-    ground: bool,
+    stops: Stops,
 ) -> String {
-    let source = layer_shader(environment, TRACE_SHADER, shapes, ground, false);
-    format!("{source}\nconst SURFACE_STOPS: bool = {ground};")
+    let source = layer_shader(
+        environment,
+        TRACE_SHADER,
+        shapes,
+        stops == Stops::PerPixel,
+        false,
+    );
+    let surface = stops != Stops::Centre;
+    format!("{source}\nconst SURFACE_STOPS: bool = {surface};")
 }
 
 fn layer_shader(

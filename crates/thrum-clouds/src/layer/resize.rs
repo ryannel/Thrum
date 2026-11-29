@@ -125,7 +125,7 @@ impl Layer {
             compose_layout: self.resize_bindings.compose_layout.clone(),
             resolve_layout: self.temporal.layout.clone(),
             params: self.params.clone(),
-            per_pixel_stops: self.per_pixel_stops,
+            per_pixel_stops: self.stops != super::Stops::Centre,
             extent: [
                 extent[0].max(2 * size.width),
                 extent[1].max(2 * size.height),

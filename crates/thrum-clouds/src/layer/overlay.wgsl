@@ -46,6 +46,7 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
         let ground_sky = ground_sky_limit(ray, atmosphere.sun_lux.xyz);
         let angles = cloud_light_angles(-ray);
         var distance = begin;
+        var occupied_until = 0.0;
         for (var i = 0u; i < 192u && distance < end && transmission > 0.0001; i++) {
             let in_cloud = distance >= cloud_interval.x && distance < cloud_interval.y;
             let in_fog = distance >= fog_interval.x && distance < fog_interval.y;
@@ -55,7 +56,14 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                 distance = min(next_cloud, next_fog);
                 continue;
             }
+            if in_cloud && !in_fog && (cloud.per_pixel_stops == 0u || cloud.sparse_stops != 0u) && weather_volume.far_index.x != 0u && distance >= occupied_until {
+                let span = weather_ray_interval(start + ray * distance, ray, cloud.bank_noise.w);
+                if span.x > 0.25 { distance = min(end, distance + span.x); }
+                occupied_until = min(end, distance + span.y - span.x);
+                if span.y == span.x || distance >= end { continue; }
+            }
             var step = min(end - distance, max(32.0, distance * 0.022));
+            if occupied_until > distance { step = min(step, occupied_until - distance); }
             if in_fog {
                 step = min(step, min(fog_interval.y - distance, max(2.0, distance * 0.05)));
             } else if distance < fog_interval.x && fog_interval.x < fog_interval.y {
@@ -72,8 +80,8 @@ fn trace_overlay(@builtin(global_invocation_id) id: vec3<u32>) {
                 let placed = cloud_placed(point, footprint);
                 let upper_sigma = column.x + placed.x;
                 if upper_sigma > 0.0 {
-                    let vertical = column.yz + placed.yz;
                     let depths = cloud_sun_depths(world, point.y);
+                    let vertical = max(column.yz, select(vec2(0.0), depths.xy * vec2(0.6, 0.35), weather_volume.far_index.x != 0u)) + placed.yz;
                     let solar = mix(base_sun, top_sun, clamp((point.y - cloud.heights.x) /
                         (cloud.heights.y - cloud.heights.x), 0.0, 1.0));
                     let ground = cloud_layer_ground_path(world);

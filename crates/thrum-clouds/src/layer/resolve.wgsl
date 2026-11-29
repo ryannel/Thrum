@@ -1,3 +1,4 @@
+@group(1) @binding(0) var scene_depth:texture_depth_2d;
 @group(2) @binding(0) var<uniform> cloud:CloudParams;
 @group(2) @binding(1) var fresh:texture_2d_array<f32>;
 @group(2) @binding(2) var fresh_front:texture_2d_array<f32>;
@@ -12,6 +13,45 @@ struct CloudFresh {
     opacity: f32,
     low: vec4<f32>,
     high: vec4<f32>,
+}
+
+struct CloudSkyTap { transport:vec4<f32>, front:f32, valid:f32 }
+
+fn fresh_sky_tap(at: vec2<i32>) -> CloudSkyTap {
+    for (var slot = 0; slot < 4; slot++) {
+        let front = textureLoad(fresh_front, at, slot, 0);
+        if front.w <= 0.0 {
+            return CloudSkyTap(textureLoad(fresh, at, slot, 0), front.x, 1.0);
+        }
+    }
+    return CloudSkyTap(vec4(0.0, 0.0, 0.0, 1.0), 0.0, 0.0);
+}
+
+fn sparse_sky_fresh(at: vec2<i32>, offset: vec2<i32>, stride: i32, traced: bool) -> CloudFresh {
+    if traced { return cloud_fresh(at, offset, stride, true); }
+    let grid = vec2<f32>(at - offset) / f32(stride);
+    let last = (vec2<i32>(cloud.active_extent) - 1 - offset) / stride;
+    let base = vec2<i32>(floor(grid));
+    let lo = clamp(base, vec2(0), last) * stride + offset;
+    let hi = clamp(base + 1, vec2(0), last) * stride + offset;
+    let f = fract(grid);
+    let a = fresh_sky_tap(lo);
+    let b = fresh_sky_tap(vec2(hi.x, lo.y));
+    let c = fresh_sky_tap(vec2(lo.x, hi.y));
+    let d = fresh_sky_tap(hi);
+    let weights = vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y)
+        * vec4(a.valid,b.valid,c.valid,d.valid);
+    let total = dot(weights, vec4(1.0));
+    if total == 0.0 {
+        let air = vec4(0.0,0.0,0.0,1.0);
+        return CloudFresh(air,0.0,0.0,air,air);
+    }
+    let value = (a.transport*weights.x + b.transport*weights.y + c.transport*weights.z + d.transport*weights.w) / total;
+    let front_weights = weights * (1.0 - vec4(a.transport.a,b.transport.a,c.transport.a,d.transport.a));
+    let distance = dot(vec4(a.front,b.front,c.front,d.front), front_weights) / max(1e-8,dot(front_weights,vec4(1.0)));
+    return CloudFresh(value,distance,1.0-value.a,
+        min(min(a.transport,b.transport),min(c.transport,d.transport)),
+        max(max(a.transport,b.transport),max(c.transport,d.transport)));
 }
 
 fn cloud_fresh(at: vec2<i32>, offset: vec2<i32>, stride: i32, traced: bool) -> CloudFresh {
@@ -73,10 +113,85 @@ fn ground_sky_reactive(texel: vec2<u32>, transmittance: f32, front: f32) -> f32 
     return opacity * abs(transmittance - old.a);
 }
 
+// The mixed block has a current sample at each exact surface stop. Only
+// all-sky blocks carry temporal history, with age encoded below zero.
+fn resolve_sparse_sky(texel: vec2<u32>) {
+    let at = vec2<i32>(texel);
+    if any(cloud_block_depths(scene_depth, texel) > vec4(0.0)) {
+        for (var slot = 0; slot < 4; slot++) {
+            let value = textureLoad(fresh, at, slot, 0);
+            let metadata = textureLoad(fresh_front, at, slot, 0);
+            textureStore(next, at, slot, value);
+            textureStore(next_front, at, slot, vec4(metadata.xy, metadata.y, metadata.w));
+        }
+        return;
+    }
+    let stride = cloud.temporal.z;
+    let offset = vec2(cloud.temporal.y % stride, cloud.temporal.y / stride);
+    let traced = cloud.temporal.w != 0u || all(texel % stride == offset);
+    let sample = sparse_sky_fresh(at, vec2<i32>(offset), i32(stride), traced);
+    var value = sample.transport;
+    var distance = sample.front;
+    var reactive = sample.opacity;
+    var age = 0.0;
+    if cloud.temporal.x != 0u {
+        let uv = cloud_ground_texel_uv(texel);
+        let hit = cloud.inverse_raster * vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
+        let ray = normalize(hit.xyz/hit.w-view.camera.xyz);
+        let sky_clip = cloud.previous_raster * vec4(ray,0.0);
+        if sky_clip.w > 0.0 {
+            let size = vec2<f32>(cloud.active_extent);
+            let sky_uv = sky_clip.xy/sky_clip.w*vec2(0.5,-0.5)+0.5;
+            let sky_at = vec2<i32>(clamp(sky_uv*size,vec2(0.0),size-1.0));
+            let retained = textureLoad(previous_front, sky_at, 0, 0);
+            let previous_distance = select(sample.front, retained.x, !traced && retained.w < 0.0 && retained.y > 0.0);
+            let point = select(vec4(ray,0.0),vec4(view.camera.xyz + ray*previous_distance*1000.0
+                - vec3(cloud.drift.z,0.0,cloud.drift.w),1.0),previous_distance>0.0);
+            let clip = cloud.previous_raster*point;
+            let old_uv = clip.xy/max(clip.w,1e-8)*vec2(0.5,-0.5)+0.5;
+            if clip.w>0.0 && all(old_uv>=vec2(0.0)) && all(old_uv<=vec2(1.0)) {
+                let old_at = vec2<i32>(clamp(old_uv*size,vec2(0.0),size-1.0));
+                let old_front = textureLoad(previous_front,old_at,0,0);
+                if old_front.w < 0.0 {
+                    let old = textureLoad(previous,old_at,0,0);
+                    let current_clip = view.unjittered * select(vec4(ray,0.0),
+                        vec4(view.camera.xyz + ray*previous_distance*1000.0,1.0),previous_distance>0.0);
+                    let previous_clip = view.previous * point;
+                    let motion = 0.5 * length((previous_clip.xy/max(previous_clip.w,1e-8)
+                        - current_clip.xy/max(current_clip.w,1e-8)) * size);
+                    let old_age = -1.0-old_front.w;
+                    let age_limit = f32(stride*stride-1u);
+                    let depth_matches = sample.opacity > 0.0 && old_front.y > 0.0
+                        && abs(old_front.x-sample.front) < max(0.25,0.12*sample.front);
+                    if !traced && old_age < age_limit {
+                        if motion < 0.5 {
+                            value = old;
+                            distance = old_front.x;
+                            age = old_age+1.0;
+                        } else if depth_matches {
+                            let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
+                            let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
+                            value = mix(value,clamp(old,sample.low,sample.high),weight);
+                            age = select(0.0,old_age+1.0,weight>0.0);
+                        }
+                    }
+                    reactive = abs(value.a-old.a)*(1.0-value.a);
+                }
+            }
+        }
+    }
+    textureStore(next,at,0,value);
+    textureStore(next_front,at,0,vec4(distance,1.0-value.a,reactive,-1.0-age));
+}
+
 @compute @workgroup_size(8,8)
 fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=cloud.active_extent;if any(id.xy>=size) {return;}
     let at=vec2<i32>(id.xy);
+    if cloud.sparse_stops != 0u {
+        resolve_sparse_sky(id.xy);
+        return;
+    }
     if cloud.per_pixel_stops != 0u {
         // Each sky slot is the same whole ray. Reproject it once per texel.
         var sky_reactive = -1.0;

@@ -16,13 +16,20 @@ pub(super) enum Take {
     Pan {
         from: f32,
         to: f32,
+        #[serde(default = "default_pan_seconds")]
+        seconds: f64,
     },
     Walk,
     Lapse,
     Day,
+    Hold,
     Preset,
     Cut,
     Profile,
+}
+
+fn default_pan_seconds() -> f64 {
+    0.8
 }
 
 impl Take {
@@ -34,7 +41,13 @@ impl Take {
             format!("clouds-inspect requires THRUM_CAPTURE_CLOUD_TAKE: {error}")
         })?;
         let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
-        serde_json::from_str(&text).map_err(|error| error.to_string())
+        let take = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+        if let Some(Self::Pan { seconds, .. }) = take
+            && !(0.0 < seconds && seconds <= 6.0)
+        {
+            return Err("pan duration must fit after the opening hold".into());
+        }
+        Ok(take)
     }
 
     pub(super) fn bounds(&self) -> (f64, f64, f64) {
@@ -64,7 +77,7 @@ impl Take {
             Ok::<_, String>(Some(value))
         };
         match self {
-            Self::Day => Ok(None),
+            Self::Day | Self::Hold => Ok(None),
             Self::Sweep {
                 key,
                 from,
@@ -87,8 +100,8 @@ impl Take {
                     json!({key: value.clamp(from.min(*to), from.max(*to))}),
                 )
             }
-            Self::Pan { from, to } => {
-                let yaw = (to - from).mul_add(phase(2.0, 0.8) as f32, *from);
+            Self::Pan { from, to, seconds } => {
+                let yaw = (to - from).mul_add(phase(2.0, *seconds) as f32, *from);
                 driver.host_mut().set_camera_yaw(yaw.to_radians())?;
                 Ok(Some(json!({"camera.yaw": yaw})))
             }
