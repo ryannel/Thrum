@@ -392,7 +392,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- T2-CAPTURE's design: Design Ready for Review · [design](T2-CAPTURE/DESIGN.md) · [plan](T2-CAPTURE/PLAN.md)
+- Capture verdicts remain reliable when builders load the Mac (T2-CAPTURE WP5): Not Started · [plan](T2-CAPTURE/PLAN.md)
 - APPLE-TILE's design: Design Ready for Review · [design](APPLE-TILE/DESIGN.md) · [plan](APPLE-TILE/PLAN.md)
 - Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): In Progress · [plan](ATMOSPHERE/PLAN.md)
 - BASELINE-GUARD's design: Design Ready for Review · [design](BASELINE-GUARD/DESIGN.md) · [plan](BASELINE-GUARD/PLAN.md)
@@ -529,7 +529,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | Done 14 Nov |
-| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Design Ready for Review |
+| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | WP5 of 6 · Not Started |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Design Ready for Review |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
