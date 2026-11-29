@@ -719,7 +719,74 @@
     },
     "WP4": {
       "definitions": "a1382b60f001770c2b6f245d4e452a89e4be98cbe8d7af34c9e01b0f6387359a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a1d9913ec32a895f78e2dfa7694845e0565e4724",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "fail",
+            "WP4.4": "pass",
+            "WP4.5": "fail",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "pass",
+            "WP4.9": "fail"
+          },
+          "findings": [
+            {
+              "name": "Closing Chrome reports a rendered play as interrupted",
+              "repeat": false
+            },
+            {
+              "name": "A ready play waits behind an entire unrelated track",
+              "item": "WP4.5",
+              "repeat": false
+            },
+            {
+              "name": "Chrome loses the first press during worklet setup",
+              "item": "WP4.3",
+              "repeat": false
+            },
+            {
+              "name": "Reopening Chrome restarts the current music track",
+              "repeat": false
+            },
+            {
+              "name": "Reopening Chrome erases accumulated play counts",
+              "repeat": false
+            },
+            {
+              "name": "Chrome ignores the configured sound and voice capacities",
+              "repeat": false
+            },
+            {
+              "name": "The registered Apple device checks call a removed driver",
+              "item": "WP4.9",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because Chrome can report a rendered play as interrupted, miss the first trusted press, and hold ready sounds behind a whole music upload. Reopening also loses playback state and counters, and the cleanup broke the registered Apple proof commands. The 8,193-frame reference interval is byte-identical across the three device taps, and both listening rooms produced the expected samples.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 158541,
+            "cached": 6739840,
+            "output": 21392,
+            "turns": 1
+          },
+          "at": "2026-11-29T05:46:15Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",

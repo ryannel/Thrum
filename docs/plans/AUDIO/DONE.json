@@ -371,7 +371,7 @@
     {
       "id": "WP4",
       "name": "A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "In a normally configured Chrome tab, real worklet pulls carry the same stereo samples as the Mac and simulator. A stalled page and a large transfer leave the mix running. The references are WP2's buffer digest, the three output taps and the measured 500 ms planning probe. Listening acceptance belongs to GAME-SDK WP19.",
       "items": [
         {
@@ -382,8 +382,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/measure-port.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -393,8 +393,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-output.json",
-          "verdict": "",
-          "review": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md",
           "ask": "Trace the shipped worklet from its game-side post to the mix, both channel writes, the optional tap and silencing. Does an audible opening use the same mix and channel writes? Are frames independent of replies, and pulls free of waits and allocations without shared memory or cross-origin isolation?"
         },
         {
@@ -403,10 +403,10 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-activation-stall",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/chrome-activation-stall.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.4",
@@ -416,8 +416,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/chrome-lifecycle.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.5",
@@ -425,10 +425,10 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py chrome-transfer",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/chrome-transfer.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.6",
@@ -438,8 +438,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/room-mac.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.7",
@@ -450,8 +450,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/bdd14e6fbd66f7eed5d7bb6a0e39ec95163f8a86/room-chrome.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.8",
@@ -461,8 +461,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/inventory.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         },
         {
           "id": "WP4.9",
@@ -470,14 +470,47 @@
           "check": "python3 .orchestrate/evidence/AUDIO/WP4/check.py closeout",
           "ask": "In scripts/audio.py and its helpers, which entries still serve the build or a lasting guard after the record-only code is removed?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/AUDIO/WP4/proofs/c5ffdd6f06d8ecba297664a728101c07264a8c1d/closeout.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/AUDIO/WP4-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Closing Chrome reports a rendered play as interrupted",
+          "repeat": false
+        },
+        {
+          "name": "A ready play waits behind an entire unrelated track",
+          "item": "WP4.5",
+          "repeat": false
+        },
+        {
+          "name": "Chrome loses the first press during worklet setup",
+          "item": "WP4.3",
+          "repeat": false
+        },
+        {
+          "name": "Reopening Chrome restarts the current music track",
+          "repeat": false
+        },
+        {
+          "name": "Reopening Chrome erases accumulated play counts",
+          "repeat": false
+        },
+        {
+          "name": "Chrome ignores the configured sound and voice capacities",
+          "repeat": false
+        },
+        {
+          "name": "The registered Apple device checks call a removed driver",
+          "item": "WP4.9",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
