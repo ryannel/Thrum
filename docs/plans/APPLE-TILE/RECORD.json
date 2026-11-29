@@ -800,7 +800,33 @@
         "task": "The design review of APPLE-TILE at .orchestrate/evidence/APPLE-TILE/design-review.md asked for changes, with its 1 Must ",
         "at": "2026-11-29T13:34:11Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "checked": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
+        "at": "2026-11-29T14:24:25Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 153853,
+          "cached": 14543360,
+          "output": 27518,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 153853,
+          "cached": 14543360,
+          "output": 27518,
+          "turns": 1
+        }
+      }
     }
   },
   "decisions": [
