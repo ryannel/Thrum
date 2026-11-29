@@ -489,15 +489,6 @@ pub struct TestGame {
 }
 
 impl TestGame {
-    #[cfg(test)]
-    pub(crate) fn stored_paths(&self) -> usize {
-        self.candidate
-            .space
-            .lock()
-            .expect("motion scratch")
-            .path_count()
-    }
-
     /// Read the fixed collision and marks of the committed scene.
     ///
     /// ```
@@ -1201,5 +1192,18 @@ impl HistoryGame for Authority {
     ) -> Result {
         self.inputs.clone_from(record);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    impl super::TestGame {
+        pub(crate) fn stored_paths(&self) -> usize {
+            self.candidate
+                .space
+                .lock()
+                .expect("motion scratch")
+                .path_count()
+        }
     }
 }

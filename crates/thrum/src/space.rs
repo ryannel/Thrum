@@ -342,11 +342,6 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
 }
 
 impl SpaceRows {
-    #[cfg(test)]
-    pub(crate) fn path_count(&self) -> usize {
-        self.paths.len()
-    }
-
     fn start_position(&self, entity: Entity) -> Option<Vec2> {
         [&self.motion.start, &self.motion.births]
             .into_iter()
@@ -662,3 +657,12 @@ pub use movement::{Move2d, Moved2d, Side};
 mod query;
 pub(crate) use query::{BodyPath, Filter};
 pub use query::{Found, Hit, Layers, Motion, Near, Swept};
+
+#[cfg(test)]
+mod tests {
+    impl super::SpaceRows {
+        pub(crate) fn path_count(&self) -> usize {
+            self.paths.len()
+        }
+    }
+}
