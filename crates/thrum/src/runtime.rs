@@ -20,6 +20,7 @@ pub(crate) trait Value: Send + Sync {
     fn copy_box(&self) -> Box<dyn Value>;
     fn copy_to(&self, target: &mut dyn Value);
     fn encode_value(&self, digest: &mut Digest<'_>);
+    fn visit_content_ids(&self, visit: &mut dyn FnMut(TypeId, u128));
     fn equals(&self, other: &dyn Value) -> bool;
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool);
 }
@@ -57,7 +58,13 @@ impl<T: Data> Value for T {
         Data::update_players(self, players, new_tick);
     }
     fn encode_value(&self, digest: &mut Digest<'_>) {
-        self.write(&mut DataWriter(digest));
+        self.write(&mut DataWriter::new(digest));
+    }
+    fn visit_content_ids(&self, visit: &mut dyn FnMut(TypeId, u128)) {
+        self.write(&mut DataWriter::visiting_content_ids(
+            &mut Digest::default(),
+            visit,
+        ));
     }
 }
 
@@ -441,7 +448,7 @@ impl StateEncode for State {
         self.phase
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
-        self.phase_clock.write(&mut DataWriter(digest));
+        self.phase_clock.write(&mut DataWriter::new(digest));
         self.held.is_some().encode(digest);
         if let Some(request) = &self.held {
             request.encode(digest);
@@ -466,19 +473,19 @@ impl StateEncode for State {
             self.tree.encode(digest);
         }
         if let Some(cell) = self.space_cell {
-            cell.write(&mut DataWriter(digest));
+            cell.write(&mut DataWriter::new(digest));
         }
         if self.level.used() {
-            self.level.encode(&mut DataWriter(digest));
+            self.level.encode(&mut DataWriter::new(digest));
         }
-        self.roster.write(&mut DataWriter(digest));
+        self.roster.write(&mut DataWriter::new(digest));
         self.input.encode(digest);
         // Preserve the retained encoding for arrivals in seat order, at most one per seat.
         let mut seats = [None; crate::player::SEAT_COUNT];
         for &event in &self.entry_characters {
             seats[event.player.seat()] = Some(event);
         }
-        seats.write(&mut DataWriter(digest));
+        seats.write(&mut DataWriter::new(digest));
         if !self
             .entry_characters
             .iter()
@@ -487,7 +494,7 @@ impl StateEncode for State {
         {
             (self.entry_characters.len() as u64).encode(digest);
             for event in &self.entry_characters {
-                event.write(&mut DataWriter(digest));
+                event.write(&mut DataWriter::new(digest));
             }
         }
     }

@@ -18,6 +18,38 @@ struct Gate(Option<LevelPiece>);
 #[derive(Resource, Default)]
 struct Edit(u32);
 
+#[derive(Resource)]
+struct Destination(Mark);
+
+#[test]
+fn a_resource_keeps_the_level_mark_through_rewind() -> Result {
+    let mut game = Game::new("Destinations")
+        .resource(Destination(START))
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("stone").marks('@', START).marks('o', MISSING));
+            scene.on_enter(|room: Content<'_, Room>, mut level: LevelMut2d<'_>| {
+                level.load(&room.get(test_id("marks")).tiles);
+            });
+            scene.rules(|mut mark: ResMut<'_, Destination>| mark.0 = MISSING);
+        })
+        .test_setup()
+        .with_content(
+            "marks",
+            Room {
+                tiles: Tilemap::from_rows(["@o"]),
+            },
+        )
+        .start()?;
+    let read = |level: Level2d<'_>, destination: Res<'_, Destination>| level.mark(destination.0);
+    assert_eq!(game.run(read)?, vec2(0.5, 0.5));
+    game.step()?;
+    assert_eq!(game.run(read)?, vec2(1.5, 0.5));
+    game.rewind(1)?;
+    assert_eq!(game.resource::<Destination>()?.0, START);
+    assert_eq!(game.run(read)?, vec2(0.5, 0.5));
+    Ok(())
+}
+
 fn plus_map(room: Content<'_, Room>, mut level: LevelMut2d<'_>, mut gate: ResMut<'_, Gate>) {
     let map = &room.get(test_id("hall")).tiles;
     level.load(map);

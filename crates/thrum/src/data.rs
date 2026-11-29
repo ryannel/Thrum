@@ -206,7 +206,35 @@ struct Play;
 ///     points.write(writer);
 /// }
 /// ```
-pub struct DataWriter<'a, 'storage>(pub(crate) &'a mut Digest<'storage>);
+pub struct DataWriter<'a, 'storage> {
+    pub(crate) digest: &'a mut Digest<'storage>,
+    content_ids: Option<&'a mut dyn FnMut(std::any::TypeId, u128)>,
+}
+
+impl<'a, 'storage> DataWriter<'a, 'storage> {
+    pub(crate) fn new(digest: &'a mut Digest<'storage>) -> Self {
+        Self {
+            digest,
+            content_ids: None,
+        }
+    }
+
+    pub(crate) fn visiting_content_ids(
+        digest: &'a mut Digest<'storage>,
+        visit: &'a mut dyn FnMut(std::any::TypeId, u128),
+    ) -> Self {
+        Self {
+            digest,
+            content_ids: Some(visit),
+        }
+    }
+
+    pub(crate) fn content_id(&mut self, kind: std::any::TypeId, key: u128) {
+        if let Some(visit) = &mut self.content_ids {
+            visit(kind, key);
+        }
+    }
+}
 
 /// Canonical reader passed to a game-data derive.
 /// ```
@@ -236,7 +264,7 @@ macro_rules! profile_data {
             }
 
             fn write(&self, writer: &mut DataWriter<'_, '_>) {
-                self.encode(writer.0);
+                self.encode(writer.digest);
             }
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
@@ -376,7 +404,7 @@ impl<T: Data> PartialEq for Stored<T> {
 
 impl<T: Data> StateEncode for Stored<T> {
     fn encode(&self, digest: &mut Digest<'_>) {
-        self.0.write(&mut DataWriter(digest));
+        self.0.write(&mut DataWriter::new(digest));
     }
 }
 

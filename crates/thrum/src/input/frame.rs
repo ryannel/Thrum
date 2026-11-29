@@ -119,7 +119,7 @@ impl<'a> Cursor<'a> {
     pub fn put_sent<T: Data>(&mut self, value: &T) {
         let size = T::MAX_ENCODED_BYTES;
         let mut output = StateBytes::new(size);
-        output.record(|digest| value.write(&mut crate::__derive::DataWriter(digest)));
+        output.record(|digest| value.write(&mut crate::__derive::DataWriter::new(digest)));
         let bytes = output.into_bytes().expect("declared bounded data encoding");
         self.frame.action[self.action..][..bytes.len()].copy_from_slice(&bytes);
         self.action += size;
@@ -456,7 +456,7 @@ impl<A: Actions> MapValues for Values<A> {
         self.bot_entry[seat] = A::default();
     }
     fn encode(&self, digest: &mut Digest<'_>) {
-        let mut writer = crate::__derive::DataWriter(digest);
+        let mut writer = crate::__derive::DataWriter::new(digest);
         self.admitted.write(&mut writer);
         self.last.write(&mut writer);
         self.bot_entry.write(&mut writer);

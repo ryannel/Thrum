@@ -4,7 +4,7 @@ use std::{
 };
 
 use smallvec::SmallVec;
-use thrum_sim2d::{FixedCollision, Shape};
+use thrum_sim2d::{CircleContact, FixedCollision, Shape};
 
 use crate::{
     Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
@@ -16,6 +16,7 @@ use crate::{
     vec2,
 };
 
+mod tile_collision;
 mod tiles;
 pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
 
@@ -58,7 +59,7 @@ impl Recipe {
             piece.sheet.is_some().write(writer);
             if let Some(sheet) = &piece.sheet {
                 (sheet.len() as u64).write(writer);
-                writer.0.bytes(sheet.as_bytes());
+                writer.digest.bytes(sheet.as_bytes());
             }
         }
     }
@@ -168,6 +169,12 @@ struct Fixed {
     tiles: Option<TileSpan>,
 }
 
+impl Fixed {
+    fn is_solid_tile(self) -> bool {
+        self.tiles.is_some() && !self.one_way
+    }
+}
+
 #[derive(Clone, Copy)]
 struct TileSpan {
     first: Cell,
@@ -179,6 +186,7 @@ struct TileSpan {
 pub(crate) struct Built {
     index: FixedCollision,
     solids: Vec<Fixed>,
+    tile_bounds: BTreeMap<Layer, Rect>,
     marks: BTreeMap<Mark, Vec<Vec2>>,
     bounds: Rect,
 }
@@ -240,7 +248,7 @@ impl Built {
     }
 
     fn rectangle(&mut self, rect: Rect, layer: Layer, one_way: bool, tiles: Option<TileSpan>) {
-        self.solids.push(Fixed {
+        let fixed = Fixed {
             shape: Shape::Box {
                 minimum: planar(if one_way {
                     vec2(rect.min.x, rect.max.y)
@@ -252,7 +260,16 @@ impl Built {
             layer,
             one_way,
             tiles,
-        });
+        };
+        if fixed.is_solid_tile() {
+            self.tile_bounds
+                .entry(layer)
+                .and_modify(|bounds| {
+                    *bounds = Rect::new(min(bounds.min, rect.min), max(bounds.max, rect.max));
+                })
+                .or_insert(rect);
+        }
+        self.solids.push(fixed);
     }
 
     fn map(&mut self, map: &Tilemap, origin: Vec2, tiles: &Tileset) {
@@ -417,7 +434,7 @@ impl<'t> Level2d<'t> {
         }
         let error = Error::refused(
             "T0608",
-            format!("mark {:?}", mark.0),
+            format!("mark {mark:?}"),
             format!(
                 "found {} occurrences where exactly one is required",
                 marks.len()
@@ -474,6 +491,7 @@ impl<'t> Level2d<'t> {
             return Hits::new();
         }
         let mut hits = SmallVec::<[(usize, Hit); 4]>::new();
+        let mut tile_hits = SmallVec::<[(usize, CircleContact); 4]>::new();
         let (lower, upper) = path.bounds();
         self.built
             .index
@@ -483,6 +501,9 @@ impl<'t> Level2d<'t> {
                     return;
                 }
                 match path.fixed_contact(fixed.shape, fixed.one_way) {
+                    Ok(Some(contact)) if fixed.is_solid_tile() => {
+                        tile_hits.push((index, contact));
+                    }
                     Ok(Some(contact)) => {
                         hits.push((index, Hit::at(contact, None, fixed.layer, self.dt)));
                     }
@@ -490,6 +511,12 @@ impl<'t> Level2d<'t> {
                     Err(error) => self.refuse(crate::space::spatial_error(error)),
                 }
             });
+        tile_collision::contacts(self.built, path, &mut tile_hits, |index, contact| {
+            hits.push((
+                index,
+                Hit::at(contact, None, self.built.solids[index].layer, self.dt),
+            ));
+        });
         hits.sort_unstable_by_key(|&(index, _)| index);
         hits.into_iter().map(|(_, hit)| hit).collect()
     }

@@ -252,7 +252,7 @@ impl Data for Num {
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
-        self.0.encode(writer.0);
+        self.0.encode(writer.digest);
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {

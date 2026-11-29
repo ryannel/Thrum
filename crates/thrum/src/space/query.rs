@@ -536,24 +536,35 @@ impl<'t> Space2d<'t> {
         }
     }
 
-    fn path_for(&self, from: Body, to: Body) -> BodyPath {
-        let mut path = Path::straight(from.centre, to.centre);
+    fn path_start(&self, from: Body, to: Body) -> Vec2 {
         if !self.at_start
             && let Some(trace) = self.view.paths.get(&to.entity)
+            && trace.cut
         {
-            let shift = to.centre - to.position;
-            path.start = trace.path.start + shift;
-            if trace.pose == to.position {
-                path.bends = trace
-                    .path
-                    .bends
-                    .iter()
-                    .map(|point| super::path::Waypoint {
-                        time: point.time,
-                        position: point.position + shift,
-                    })
-                    .collect();
-            }
+            return to.world_path_point(trace.path.start);
+        }
+        from.centre
+    }
+
+    fn path_for(&self, from: Body, to: Body) -> BodyPath {
+        let mut path = Path::straight(self.path_start(from, to), to.centre);
+        if !self.at_start
+            && let Some(trace) = self.view.paths.get(&to.entity)
+            && trace.pose == to.position
+        {
+            // A continued path already includes the world pose at the start
+            // of the tick. Carry that endpoint into the local timed legs.
+            let start_delta = path.start - to.world_path_point(trace.path.start);
+            path.bends = trace
+                .path
+                .bends
+                .iter()
+                .map(|point| super::path::Waypoint {
+                    time: point.time,
+                    position: to.world_path_point(point.position)
+                        + start_delta * (Num::ONE - point.time),
+                })
+                .collect();
         }
         BodyPath {
             path,
@@ -590,15 +601,7 @@ impl<'t> Motion<'t> {
     /// ```
     pub fn delta(&self) -> Vec2 {
         self.endpoints().map_or(Vec2::ZERO, |(from, to)| {
-            let start = if self.space.at_start {
-                None
-            } else {
-                self.space.view.paths.get(&self.entity)
-            };
-            to.centre
-                - start.map_or(from.centre, |trace| {
-                    trace.path.start + (to.centre - to.position)
-                })
+            to.centre - self.space.path_start(from, to)
         })
     }
 
@@ -870,6 +873,38 @@ pub(crate) struct BodyPath {
 }
 
 impl BodyPath {
+    pub(crate) fn core(&self) -> (Vec2, Num) {
+        self.geometry.core()
+    }
+
+    pub(crate) fn start(&self) -> Vec2 {
+        self.path.start
+    }
+
+    pub(crate) fn end(&self) -> Vec2 {
+        self.path.end
+    }
+
+    pub(crate) fn opening_step(&self) -> (Vec2, Num) {
+        self.path
+            .bends
+            .first()
+            .map_or((self.path.end - self.path.start, Num::ONE), |point| {
+                (point.position - self.path.start, point.time)
+            })
+    }
+
+    pub(crate) fn step_at(&self, fraction: Num) -> Vec2 {
+        let mut previous = self.path.start;
+        for point in &self.path.bends {
+            if fraction <= point.time {
+                return point.position - previous;
+            }
+            previous = point.position;
+        }
+        self.path.end - previous
+    }
+
     pub(crate) fn straight(from: Vec2, to: Vec2, geometry: Geometry) -> Self {
         Self {
             path: Path::straight(from, to),
@@ -1130,6 +1165,8 @@ mod tests {
                 entity: Entity(u128::try_from(index).unwrap()),
                 centre: vec2(index, 0),
                 position: vec2(index, 0),
+                parent_turn: crate::Angle::ZERO,
+                parent_scale: Num::ONE,
                 collider: Collider2d::circle(1).on(layer),
             });
         }

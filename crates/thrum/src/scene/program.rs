@@ -382,11 +382,7 @@ impl Program {
         main.push(Step::Finish);
 
         Self::register_scene_columns(&names, &mut scenes, &main, &mut columns, global)?;
-        let input = crate::input::frame::Maps::layout(
-            main.iter()
-                .flat_map(Step::signatures)
-                .flat_map(|(_, signature)| signature.action_maps()),
-        )?;
+        let mut glyph_maps = Vec::new();
         for (index, scene) in scenes.iter_mut().enumerate() {
             let mut providers = global.to_vec();
             providers.extend(scene.resources.iter().map(|value| value.id()));
@@ -394,6 +390,7 @@ impl Program {
                 let callback = callback.invoke.lock().expect("glyph callback");
                 let signature = &callback.signature;
                 signature.validate(callback.name, &providers, Some(names.0[index].id))?;
+                glyph_maps.extend(signature.action_maps());
                 if signature.reads_space() {
                     scene.space_cell.get_or_insert_default();
                 }
@@ -407,6 +404,12 @@ impl Program {
                 }
             }
         }
+        let input = crate::input::frame::Maps::layout(
+            main.iter()
+                .flat_map(Step::signatures)
+                .flat_map(|(_, signature)| signature.action_maps())
+                .chain(glyph_maps),
+        )?;
         let mut add = |column: Column| {
             if !columns.iter().any(|known| known.key == column.key) {
                 columns.push(column);

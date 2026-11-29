@@ -1,0 +1,1 @@
+Encounters(waves: [(None, Right), (Some(SpawnCount(enemy: "bat", count: 0)), Left)], offset: (-2, 9))

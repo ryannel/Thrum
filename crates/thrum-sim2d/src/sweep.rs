@@ -124,7 +124,7 @@ fn first_fraction(start: Vector, relative: Vector, radius: N, distance: N) -> Op
     (fraction <= N::ONE).then_some(fraction)
 }
 
-fn sub(a: Vector, b: Vector) -> Vector {
+pub(crate) fn sub(a: Vector, b: Vector) -> Vector {
     Vector {
         x: a.x - b.x,
         y: a.y - b.y,
@@ -135,14 +135,14 @@ fn dot(a: Vector, b: Vector) -> N {
     a.x * b.x + a.y * b.y
 }
 
-fn add_scaled(a: Vector, b: Vector, scale: N) -> Vector {
+pub(crate) fn add_scaled(a: Vector, b: Vector, scale: N) -> Vector {
     Vector {
         x: a.x + b.x * scale,
         y: a.y + b.y * scale,
     }
 }
 
-fn length(vector: Vector) -> N {
+pub(crate) fn length(vector: Vector) -> N {
     let scale = vector.x.abs().max(vector.y.abs());
     if scale == N::ZERO {
         return N::ZERO;
@@ -154,7 +154,7 @@ fn length(vector: Vector) -> N {
     scale * dot(unit, unit).sqrt()
 }
 
-fn unit(vector: Vector) -> Vector {
+pub(crate) fn unit(vector: Vector) -> Vector {
     let scale = vector.x.abs().max(vector.y.abs());
     if scale == N::ZERO {
         return Vector {

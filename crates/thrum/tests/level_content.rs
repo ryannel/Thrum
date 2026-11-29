@@ -230,3 +230,107 @@ fn a_fixture_reaches_a_manual_rule_through_the_same_catalog() -> Result {
     );
     Ok(())
 }
+
+#[test]
+fn an_unknown_field_names_its_nearest_declared_field() {
+    diagnostic(
+        description().content::<Enemy>(folder("field-typo")).test(),
+        "T0601",
+        &[
+            "bat.ron",
+            "field speeed",
+            "nearest name is \"speed\"",
+            "Correct",
+        ],
+    );
+}
+
+#[derive(Resource)]
+struct StartingEnemy(Option<[Id<Enemy>; 1]>);
+
+#[test]
+fn only_fixture_ids_referenced_by_starting_data_have_to_resolve() -> Result {
+    let missing = test_id::<Enemy>("bt");
+    let start = |id| {
+        Game::new("Fixture IDs")
+            .resource(StartingEnemy(Some([id])))
+            .scene(|scene: &mut Scene| {
+                scene.on_enter(|id: Res<'_, StartingEnemy>, enemies: Content<'_, Enemy>| {
+                    assert_eq!(enemies.get(id.0.unwrap()[0]).speed, 4);
+                });
+            })
+            .test_setup()
+            .with_content("bat", Enemy { speed: num(4.0) })
+            .start()
+    };
+    diagnostic(
+        start(missing),
+        "T0602",
+        &[
+            "StartingEnemy",
+            "unknown record \"bt\"",
+            "nearest name is \"bat\"",
+        ],
+    );
+    let game = start(test_id("bat"))?;
+    assert_eq!(
+        game.content(game.resource::<StartingEnemy>()?.0.unwrap()[0])?
+            .speed,
+        4
+    );
+    Ok(())
+}
+
+#[derive(Content)]
+#[content(validate = check_spawn)]
+struct SpawnCount {
+    enemy: Id<Enemy>,
+    count: u32,
+}
+
+fn check_spawn(spawn: &SpawnCount, enemies: Content<'_, Enemy>) -> Result {
+    assert_eq!(enemies.get(spawn.enemy).speed, 4);
+    if spawn.count > 0 {
+        Ok(())
+    } else {
+        Err(Error::invalid("count", "must be positive"))
+    }
+}
+
+#[derive(Content)]
+struct Encounters {
+    waves: [(Option<SpawnCount>, Side); 2],
+    offset: (i32, i32),
+}
+
+#[test]
+fn arrays_tuples_and_sides_load_and_nested_validators_run_after_reference_binding() -> Result {
+    let start = |fixture| {
+        description()
+            .content::<Encounters>(folder(fixture))
+            .test_setup()
+            .with_content("bat", Enemy { speed: num(4.0) })
+            .start()
+    };
+    let valid = start("nested-valid")?;
+    let value = valid.content(test_id::<Encounters>("room"))?;
+    assert_eq!(value.offset, (-2, 9));
+    assert_eq!(value.waves[0].1, Side::Right);
+    assert_eq!(value.waves[1].1, Side::Left);
+    assert_eq!(value.waves[1].0.as_ref().unwrap().count, 3);
+    diagnostic(
+        start("nested-invalid"),
+        "T0605",
+        &["room.ron", "field waves[1][0].count", "must be positive"],
+    );
+    diagnostic(
+        start("nested-bad-id"),
+        "T0602",
+        &[
+            "room.ron",
+            "field waves[1][0].enemy",
+            "nearest name is \"bat\"",
+        ],
+    );
+    Ok(())
+}

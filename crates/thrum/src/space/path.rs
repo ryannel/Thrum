@@ -115,6 +115,7 @@ pub(super) fn times<'a>(first: &'a Path, second: &'a Path) -> impl Iterator<Item
 pub(super) struct Traced {
     pub(super) path: Path,
     pub(super) pose: Vec2,
+    pub(super) cut: bool,
 }
 
 pub(crate) struct Update {
@@ -274,6 +275,7 @@ pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut crate::r
         }
         return;
     };
+    let mut cut = previous.as_ref().is_some_and(|trace| trace.cut);
     let mut path = previous.map(|trace| trace.path);
     for Update {
         prior,
@@ -289,12 +291,19 @@ pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut crate::r
             };
             earlier.add(next)
         } else {
+            cut = true;
             next
         });
     }
     let path = path.expect("a recorded transform update");
     let pose = path.end;
-    keep_path(paths, entity, Traced { path, pose }, baseline, at.position);
+    keep_path(
+        paths,
+        entity,
+        Traced { path, pose, cut },
+        baseline,
+        at.position,
+    );
 }
 
 fn keep_path(
@@ -309,7 +318,8 @@ fn keep_path(
         trace.pose = position;
     }
     trace.path.compact();
-    if trace.path.start != baseline.unwrap_or(position) || !trace.path.bends.is_empty() {
+    if trace.cut || trace.path.start != baseline.unwrap_or(position) || !trace.path.bends.is_empty()
+    {
         paths.insert(entity, trace);
     }
 }

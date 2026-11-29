@@ -2,6 +2,8 @@ use thrum_core::profile::{Number as N, Vector};
 
 use crate::{QueryError, Shape};
 
+mod box_union;
+
 /// Fixed shapes indexed by their bounds, identified by their input positions.
 /// The index can be shared by every world tick with the same fixed shapes.
 #[derive(Debug, Default)]

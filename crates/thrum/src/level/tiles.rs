@@ -1,10 +1,12 @@
 use std::{
     collections::BTreeMap,
+    fmt,
     sync::{Arc, Mutex},
 };
 
 use crate::{
-    Error, Layer, Num, Prefab, Result, Spawn, Vec2,
+    Data, Error, Layer, Num, Prefab, Result, Spawn, Vec2,
+    data::{DataReader, DataWriter, InvalidData, schema_id},
     rule::{
         Invocation, ReadFunction, RuleNames, RuleOrigin,
         params::{Param, ParameterList, ReadContext, ReadOnly},
@@ -27,8 +29,11 @@ pub type Cell = (u32, u32);
 /// const START: Mark = Mark::new("start");
 /// assert_ne!(START, Mark::new("finish"));
 /// ```
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct Mark(pub(super) &'static str);
+#[derive(Clone, Copy)]
+pub struct Mark {
+    id: u128,
+    label: Option<&'static str>,
+}
 
 impl Mark {
     /// Name a place used by a tileset.
@@ -38,7 +43,60 @@ impl Mark {
     /// let _start = Mark::new("start");
     /// ```
     pub const fn new(name: &'static str) -> Self {
-        Self(name)
+        Self {
+            id: schema_id(name, &[]),
+            label: Some(name),
+        }
+    }
+}
+
+impl fmt::Debug for Mark {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(label) = self.label {
+            write!(out, "{label:?}")
+        } else {
+            write!(out, "{:032x}", self.id)
+        }
+    }
+}
+
+impl PartialEq for Mark {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for Mark {}
+
+impl PartialOrd for Mark {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Mark {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.id.cmp(&other.id)
+    }
+}
+
+impl Data for Mark {
+    const SCHEMA: &'static str = "thrum::Mark";
+    const MAX_ENCODED_BYTES: usize = 16;
+
+    fn same_encoding(&self, other: &Self) -> bool {
+        self == other
+    }
+
+    fn write(&self, writer: &mut DataWriter<'_, '_>) {
+        self.id.write(writer);
+    }
+
+    fn read(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+        Ok(Self {
+            id: u128::read(reader)?,
+            label: None,
+        })
     }
 }
 

@@ -1,6 +1,8 @@
 use std::{any::TypeId, collections::BTreeMap, marker::PhantomData};
 
-use crate::{Angle, Error, Num, Result, Seconds, Tilemap, Vec2, Vec3, num, seconds, vec2, vec3};
+use crate::{
+    Angle, Error, Num, Result, Seconds, Side, Tilemap, Vec2, Vec3, num, seconds, vec2, vec3,
+};
 
 use super::{Catalog, ContentInput, ContentShape, ContentType, Id};
 
@@ -47,6 +49,7 @@ enum Stage<'a> {
         tiles: &'a mut BTreeMap<u128, Tilemap>,
     },
     Validate(&'a Catalog),
+    GameValidators(&'a Catalog),
 }
 
 #[doc(hidden)]
@@ -84,6 +87,63 @@ impl<'a> FieldCheck<'a> {
             stage: Stage::Validate(catalog),
             glyphs: None,
         }
+    }
+
+    pub(super) fn game_validators(source: &'a str, catalog: &'a Catalog) -> Self {
+        Self {
+            stage: Stage::GameValidators(catalog),
+            ..Self::validate(source, catalog)
+        }
+    }
+
+    /// Run a record's validator in the final startup pass.
+    ///
+    /// # Errors
+    /// The record's validator refused its value.
+    ///
+    /// ```
+    /// use thrum::{ContentType, __derive::FieldCheck};
+    /// fn check(value: &impl ContentType, fields: &FieldCheck) -> thrum::Result {
+    ///     fields.record(value)
+    /// }
+    /// ```
+    pub fn record(&self, value: &impl ContentType) -> Result {
+        if self.path.is_empty() {
+            return Ok(()); // The catalog calls the root's validator directly.
+        }
+        self.validate_record(value)
+    }
+
+    pub(super) fn validate_record(&self, value: &impl ContentType) -> Result {
+        let Stage::GameValidators(catalog) = &self.stage else {
+            return Ok(());
+        };
+        value.validate(catalog).map_err(|error| {
+            let (object, cause) = match error {
+                Error::Invalid { object, cause } => {
+                    let field = if self.path.is_empty() {
+                        object
+                    } else {
+                        format!("{}.{object}", self.path)
+                    };
+                    (format!("{} field {field}", self.source), cause)
+                }
+                other @ Error::Refused(_) => {
+                    let object = if self.path.is_empty() {
+                        self.source.to_owned()
+                    } else {
+                        self.location()
+                    };
+                    (object, other.to_string())
+                }
+            };
+            Error::refused(
+                "T0605",
+                object,
+                cause,
+                "Correct the record to meet the content validator.",
+            )
+        })
     }
 
     ///
@@ -138,18 +198,8 @@ impl<'a> FieldCheck<'a> {
     }
 
     fn id<T: ContentType>(&self, id: Id<T>) -> Result {
-        if let Stage::Validate(catalog) = &self.stage
-            && catalog.read::<T>().by_id(id).is_none()
-        {
-            return Err(Error::refused(
-                "T0602",
-                self.location(),
-                format!(
-                    "the record ID does not name an existing {}",
-                    std::any::type_name::<T>()
-                ),
-                "Use the name of an existing RON record or add that record.",
-            ));
+        if let Stage::Validate(catalog) = &self.stage {
+            catalog.check_key(TypeId::of::<T>(), id.key, &self.location())?;
         }
         Ok(())
     }
@@ -244,6 +294,20 @@ impl ContentField for Angle {
     }
 }
 
+impl ContentField for Side {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let (variant, _) = input.variant(
+            "Side",
+            &[("Left", ContentShape::Unit), ("Right", ContentShape::Unit)],
+        )?;
+        Ok(if variant == 0 {
+            Self::Left
+        } else {
+            Self::Right
+        })
+    }
+}
+
 impl<T: ContentField> ContentField for Option<T> {
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.option()
@@ -272,6 +336,63 @@ impl<T: ContentField> ContentField for Vec<T> {
             .try_for_each(|(index, value)| check.index(index, |check| value.references(check)))
     }
 }
+
+impl<T: ContentField, const N: usize> ContentField for [T; N] {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        input.sequence::<T>()?.try_into().map_err(|values: Vec<T>| {
+            input.error(
+                "T0601",
+                format!("expected {N} array elements, found {}", values.len()),
+            )
+        })
+    }
+    fn check(&mut self, check: &mut FieldCheck<'_>) -> Result {
+        self.iter_mut()
+            .enumerate()
+            .try_for_each(|(index, value)| check.index(index, |check| value.check(check)))
+    }
+    fn references(&self, check: &mut FieldCheck<'_>) -> Result {
+        self.iter()
+            .enumerate()
+            .try_for_each(|(index, value)| check.index(index, |check| value.references(check)))
+    }
+}
+
+macro_rules! tuple_fields {
+    ($($($ty:ident $index:tt),+);+ $(;)?) => {$(
+        impl<$($ty: ContentField),+> ContentField for ($($ty,)+) {
+            fn decode(input: ContentInput<'_>) -> Result<Self> {
+                let shape = ContentShape::Tuple([$(stringify!($index)),+].len());
+                let fields = input.fields("", shape)?;
+                fields.check(shape)?;
+                Ok(($(fields.indexed::<$ty>($index)?,)+))
+            }
+            fn check(&mut self, check: &mut FieldCheck<'_>) -> Result {
+                $(check.index($index, |check| self.$index.check(check))?;)+
+                Ok(())
+            }
+            fn references(&self, check: &mut FieldCheck<'_>) -> Result {
+                $(check.index($index, |check| self.$index.references(check))?;)+
+                Ok(())
+            }
+        }
+    )+};
+}
+
+tuple_fields!(
+    A 0;
+    A 0, B 1;
+    A 0, B 1, C 2;
+    A 0, B 1, C 2, D 3;
+    A 0, B 1, C 2, D 3, E 4;
+    A 0, B 1, C 2, D 3, E 4, F 5;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10;
+    A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10, L 11;
+);
 
 impl<T: ContentType> ContentField for Id<T> {
     fn decode(input: ContentInput<'_>) -> Result<Self> {

@@ -73,6 +73,7 @@ struct Travel {
     mover: Option<Entity>,
     end: Vec2,
     teleport: bool,
+    after_cut: Vec2,
 }
 
 #[derive(Resource, Default)]
@@ -86,6 +87,7 @@ fn travel(travel: Res<'_, Travel>, mut at: Query<'_, &mut Transform2d>) {
     let at = at.get_mut(travel.mover).expect("mover");
     if travel.teleport {
         at.teleport(travel.end);
+        at.position += travel.after_cut;
     } else {
         at.position = travel.end;
     }
@@ -141,6 +143,7 @@ fn ray_and_motion_choose_the_earliest_layer_and_teleport_starts_at_its_destinati
             mover: Some(mover),
             end: vec2(10, 1),
             teleport,
+            after_cut: Vec2::ZERO,
         })?;
         game.step()?;
         let contacts = game.resource::<Contacts>()?;
@@ -152,6 +155,99 @@ fn ray_and_motion_choose_the_earliest_layer_and_teleport_starts_at_its_destinati
             assert_eq!((hit.layer, hit.entity), expected);
             assert_eq!(hit.mover_position + hit.remaining_motion, vec2(10, 1));
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_parented_teleport_sweeps_the_composed_path_after_the_cut() -> Result {
+    for turn in [Angle::degrees(0), Angle::degrees(90)] {
+        let mut game = mixed()?;
+        let origin = vec2(10, 10);
+        let parent = game.spawn((Transform2d::at(origin.x, origin.y).turned(turn).scaled(2),))?;
+        let mover = game.spawn((Transform2d::ORIGIN, Collider2d::circle(0.125).on(MOVER)))?;
+        game.run(move |mut entities: Entities<'_>| {
+            entities
+                .attach(mover)
+                .to(parent)
+                .keep_local(Transform2d::ORIGIN);
+        })?;
+        let watch = origin + turn.rotate(vec2(5, 0));
+        let struck = game.spawn((
+            Transform2d::at(watch.x, watch.y),
+            Collider2d::circle(0.125).on(ACTORS),
+        ))?;
+        let skipped = origin + turn.rotate(vec2(2, 0));
+        game.spawn((
+            Transform2d::at(skipped.x, skipped.y),
+            Collider2d::circle(0.125).on(ACTORS),
+        ))?;
+        game.set_resource(Travel {
+            mover: Some(mover),
+            end: vec2(2, 0),
+            teleport: true,
+            after_cut: vec2(2, 0),
+        })?;
+        game.step()?;
+        let contacts = game.resource::<Contacts>()?;
+        let hit = contacts.0.expect("contact after the cut");
+        assert_eq!(hit.entity, Some(struck));
+        assert!((hit.fraction - num(0.15625)).abs() <= 0.000_01);
+        assert!((contacts.1 - turn.rotate(vec2(4, 0))).length() <= 0.000_01);
+        let end = hit.mover_position + hit.remaining_motion;
+        assert!((end - (origin + turn.rotate(vec2(8, 0)))).length() <= 0.000_01);
+        let digest = game.digest();
+        game.rewind(1)?;
+        assert!(game.replay_next()?);
+        assert_eq!(game.resource::<Contacts>()?, contacts);
+        assert_eq!(game.digest(), digest);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall() -> Result {
+    let game = Game::new("Tiled wall")
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("stone").solid('#', WALL).solid('%', WALL));
+            scene.on_enter(|room: Content<'_, Room>, mut level: LevelMut2d<'_>| {
+                level.load(&room.get(test_id("lower")).map);
+                level.add_tiles(&room.get(test_id("upper")).map, vec2(0, 2));
+            });
+        })
+        .test_setup()
+        .with_content(
+            "lower",
+            Room {
+                map: Tilemap::from_rows(["##", "#"]),
+            },
+        )
+        .with_content(
+            "upper",
+            Room {
+                map: Tilemap::from_rows(["#", "%##"]),
+            },
+        )
+        .start()?;
+    let level = game.level2d();
+    let from = vec2(-0.5, 0.25);
+    for body in [Collider2d::rect(1, 1), Collider2d::circle(0.5)] {
+        let travel = vec2(0, 3);
+        let climbed = level.move_shape(from, &body, travel).on(WALL);
+        assert!((climbed.position - (from + travel)).length() <= 0.000_01);
+        assert!((climbed.slide(travel) - travel).length() <= 0.000_01);
+        assert_eq!(climbed.wall(), Some(Side::Right));
+        assert!(
+            climbed
+                .contacts()
+                .iter()
+                .all(|hit| hit.normal.y.abs() <= 0.000_01)
+        );
+        let arriving = level
+            .move_shape(vec2(-1.5, 0.25), &body, vec2(2, 3))
+            .on(WALL);
+        assert!((arriving.position - (from + travel)).length() <= 0.000_01);
+        assert!((arriving.slide(vec2(2, 3)) - travel).length() <= 0.000_01);
     }
     Ok(())
 }

@@ -3,7 +3,7 @@ use std::{
     collections::BTreeMap,
     marker::PhantomData,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, LazyLock, Mutex},
 };
 
 use crate::{
@@ -107,6 +107,7 @@ impl<T: ContentType> Data for Id<T> {
         self == other
     }
     fn write(&self, out: &mut DataWriter<'_, '_>) {
+        out.content_id(TypeId::of::<T>(), self.key);
         self.key.write(out);
     }
     fn read(input: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
@@ -118,14 +119,28 @@ impl<T: ContentType> Data for Id<T> {
 }
 
 /// Name a record provided by a windowless test fixture.
+/// An ID in starting data must resolve to a fixture or an authored record.
 ///
 /// ```
 /// use thrum::prelude::*;
 /// #[derive(Content)] struct Enemy;
 /// assert_eq!(test_id::<Enemy>("bat"), test_id::<Enemy>("bat"));
 /// ```
-pub const fn test_id<T: ContentType>(name: &str) -> Id<T> {
-    Id::new(name)
+pub fn test_id<T: ContentType>(name: &str) -> Id<T> {
+    let id = Id::new(name);
+    test_names()
+        .entry((TypeId::of::<T>(), id.key))
+        .or_insert_with(|| name.to_owned());
+    id
+}
+
+type TestNames = BTreeMap<(TypeId, u128), String>;
+static TEST_NAMES: LazyLock<Mutex<TestNames>> = LazyLock::new(Mutex::default);
+
+fn test_names() -> std::sync::MutexGuard<'static, TestNames> {
+    TEST_NAMES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[doc(hidden)]
@@ -247,6 +262,7 @@ trait Table: Any + Send + Sync {
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn names(&self) -> Box<dyn Iterator<Item = &str> + '_>;
+    fn has_key(&self, key: u128) -> bool;
     fn bind(
         &mut self,
         tiles: &mut BTreeMap<u128, crate::Tilemap>,
@@ -265,6 +281,9 @@ impl<T: ContentType> Table for Records<T> {
     }
     fn names(&self) -> Box<dyn Iterator<Item = &str> + '_> {
         Box::new(self.entries.iter().map(|record| record.name.as_str()))
+    }
+    fn has_key(&self, key: u128) -> bool {
+        self.by_id.contains_key(&key)
     }
 
     fn bind(
@@ -298,20 +317,9 @@ impl<T: ContentType> Table for Records<T> {
 
     fn validate_game(&self, catalog: &Catalog) -> Result {
         for record in &self.entries {
-            record.data.validate(catalog).map_err(|error| match error {
-                Error::Invalid { object, cause } => Error::refused(
-                    "T0605",
-                    format!("{} field {object}", record.source),
-                    cause,
-                    "Correct the record to meet the content validator.",
-                ),
-                other @ Error::Refused(_) => Error::refused(
-                    "T0605",
-                    &record.source,
-                    other.to_string(),
-                    "Correct the record to meet the content validator.",
-                ),
-            })?;
+            let mut check = FieldCheck::game_validators(&record.source, catalog);
+            check.validate_record(&record.data)?;
+            record.data.references(&mut check)?;
         }
         Ok(())
     }
@@ -354,17 +362,19 @@ impl Catalog {
             .and_then(|(_, table)| table.any().downcast_ref())
     }
 
-    pub(crate) fn compile(
+    pub(crate) fn compile<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
+        initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
-        fields::scope(|| Self::compile_inner(sources, fixtures, glyphs))
+        fields::scope(|| Self::compile_inner(sources, fixtures, initial_values, glyphs))
     }
 
-    fn compile_inner(
+    fn compile_inner<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
+        initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
         let mut result = Self::default();
@@ -388,6 +398,9 @@ impl Catalog {
                 id.name,
                 &format!("{} at {}", id.constant, id.location),
             )?;
+        }
+        for value in initial_values {
+            result.check_value(value)?;
         }
         for (_, table) in &result.types {
             table.validate_game(&result)?;
@@ -416,6 +429,36 @@ impl Catalog {
             missing("record", name, nearest),
             "Use the name of an existing RON record or add that record.",
         ))
+    }
+
+    fn check_key(&self, kind: TypeId, key: u128, source: &str) -> Result {
+        if self
+            .types
+            .iter()
+            .any(|(id, table)| *id == kind && table.has_key(key))
+        {
+            return Ok(());
+        }
+        let names = test_names();
+        if let Some(name) = names.get(&(kind, key)) {
+            return self.check_id(kind, name, source);
+        }
+        Err(Error::refused(
+            "T0602",
+            source,
+            format!("record ID {key:032x} does not name an existing record"),
+            "Use the name of an existing RON record or add that record.",
+        ))
+    }
+
+    fn check_value(&self, value: &dyn crate::runtime::Value) -> Result {
+        let mut result = Ok(());
+        value.visit_content_ids(&mut |kind, key| {
+            if result.is_ok() {
+                result = self.check_key(kind, key, value.name());
+            }
+        });
+        result
     }
 
     pub(crate) fn read<T: ContentType>(&self) -> Content<'_, T> {
@@ -534,15 +577,17 @@ fn load<T: ContentType>(folder: &Path, catalog: &mut Catalog) -> Result {
             )
         })?;
         let data = T::decode(ContentInput::new(&text)).map_err(|error| {
-            let code = if error.code() == "T0401" {
-                "T0601"
-            } else {
-                error.code()
+            let (code, location, cause) = match error {
+                Error::Invalid { object, cause } if !object.is_empty() => {
+                    ("T0601", format!("{source} field {object}"), cause)
+                }
+                Error::Invalid { cause, .. } => ("T0601", source.clone(), cause),
+                other @ Error::Refused(_) => (other.code(), source.clone(), other.to_string()),
             };
             Error::refused(
                 code,
-                &source,
-                error.to_string(),
+                location,
+                cause,
                 "Correct the named field in the RON record.",
             )
         })?;
@@ -668,7 +713,7 @@ unsafe impl<T: ContentType> Param for Content<'_, T> {
     }
 }
 
-static EMPTY: std::sync::LazyLock<Arc<Catalog>> = std::sync::LazyLock::new(Arc::default);
+static EMPTY: LazyLock<Arc<Catalog>> = LazyLock::new(Arc::default);
 impl<T: ContentType> ReadOnly for Content<'_, T> {}
 
 #[doc(hidden)]

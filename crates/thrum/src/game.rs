@@ -227,9 +227,17 @@ impl Game {
             scene.tiles.validate()?;
         }
         let prefabs = Catalog::compile(prefabs)?;
-        let content = crate::content::Catalog::compile(content, fixtures, |glyph| {
-            scenes.iter().any(|scene| scene.tiles.names(glyph))
-        })?;
+        let initial_values = std::iter::once(value.as_ref()).chain(
+            resources
+                .iter()
+                .chain(scenes.iter().flat_map(|scene| &scene.resources))
+                .chain(names.iter().flat_map(|scene| &scene.phase_values))
+                .map(Arc::as_ref),
+        );
+        let content =
+            crate::content::Catalog::compile(content, fixtures, initial_values, |glyph| {
+                scenes.iter().any(|scene| scene.tiles.names(glyph))
+            })?;
         let global: Vec<TypeId> = resources.iter().map(|value| value.id()).collect();
         let (mut program, registry, systems) = Program::compile(
             Names(names),

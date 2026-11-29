@@ -11,7 +11,7 @@ use thrum_core::{
 use thrum_sim2d::{Circle, CircleIndex};
 
 use crate::{
-    Component, Data, Entity, Error, Num, Result, Transform2d, Transform3d, Vec2,
+    Angle, Component, Data, Entity, Error, Num, Result, Transform2d, Transform3d, Vec2,
     data::Stored,
     entity::family::Tree,
     rule::{
@@ -19,6 +19,7 @@ use crate::{
         params::{Context, Param, ParameterList, ReadContext, ReadOnly},
     },
     runtime::{LiveDirectory, Requests},
+    transform::Transform,
     vec2,
 };
 
@@ -218,10 +219,19 @@ struct Body {
     entity: Entity,
     centre: Vec2,
     position: Vec2,
+    parent_turn: Angle,
+    parent_scale: Num,
     collider: Collider2d,
 }
 
 impl Body {
+    fn world_path_point(self, local: Vec2) -> Vec2 {
+        self.centre
+            + self
+                .parent_turn
+                .rotate((local - self.position) * self.parent_scale)
+    }
+
     fn circle(self, slot: u32) -> Circle {
         let radius = match self.collider.geometry {
             Geometry::Circle(radius) => radius,
@@ -243,7 +253,7 @@ pub(crate) fn planar(point: Vec2) -> Vector {
     }
 }
 
-fn from_planar(point: Vector) -> Vec2 {
+pub(crate) fn from_planar(point: Vector) -> Vec2 {
     vec2(Num(point.x), Num(point.y))
 }
 
@@ -288,6 +298,14 @@ impl Snapshot {
         }
         for rows in self.layers.values_mut() {
             if rows.bodies == rows.next {
+                continue;
+            }
+            let same_collision = rows.bodies.len() == rows.next.len()
+                && rows.bodies.iter().zip(&rows.next).all(|(a, b)| {
+                    a.entity == b.entity && a.centre == b.centre && a.collider == b.collider
+                });
+            if same_collision {
+                std::mem::swap(&mut rows.bodies, &mut rows.next);
                 continue;
             }
             rows.circles.clear();
@@ -479,14 +497,19 @@ impl<'t> SpaceColumns<'t> {
             return None;
         }
         let offset = collider.offset;
-        let parented = self.tree.parent(entity).is_some();
+        let parent = self.tree.parent(entity);
+        let mut parent_turn = Angle::ZERO;
+        let mut parent_scale = Num::ONE;
         let (position, centre, scale) = if let Some(local) = self.two.at_slot(handle.slot) {
-            let at = if parented {
-                self.tree.world(entity, |entity| {
+            let at = if let Some(parent) = parent {
+                let parent = self.tree.world(parent, |entity| {
                     self.two
                         .at_slot(self.world.handle(entity.stable())?.slot)
                         .map(|stored| stored.0)
-                })
+                });
+                parent_turn = parent.turn;
+                parent_scale = parent.scale;
+                parent.compose(local.0)
             } else {
                 local.0
             };
@@ -496,7 +519,7 @@ impl<'t> SpaceColumns<'t> {
                 at.scale,
             )
         } else if let Some(local) = self.three.at_slot(handle.slot) {
-            let at = if parented {
+            let at = if parent.is_some() {
                 self.tree.world(entity, |entity| {
                     self.three
                         .at_slot(self.world.handle(entity.stable())?.slot)
@@ -528,6 +551,8 @@ impl<'t> SpaceColumns<'t> {
             entity,
             centre,
             position,
+            parent_turn,
+            parent_scale,
             collider,
         })
     }

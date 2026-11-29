@@ -221,7 +221,7 @@ impl ContentFields<'_> {
     /// ```
     pub fn indexed<T: ContentField>(&self, index: usize) -> Result<T> {
         self.field(
-            &index.to_string(),
+            &format!("[{index}]"),
             self.values.positional.get(index).copied(),
         )
     }
@@ -242,7 +242,11 @@ impl ContentFields<'_> {
             ContentShape::Named(expected) => {
                 for (index, &(key, _)) in self.values.named.iter().enumerate() {
                     if !expected.contains(&key) {
-                        return Err(Error::invalid(join(&self.path, key), "unknown field"));
+                        let nearest = super::nearest(key, expected.iter().copied());
+                        return Err(Error::invalid(
+                            join(&self.path, key),
+                            super::missing("field", key, nearest),
+                        ));
                     }
                     if self.values.named[..index]
                         .iter()
@@ -276,6 +280,8 @@ impl ContentFields<'_> {
 fn join(path: &str, field: &str) -> String {
     if path.is_empty() {
         field.to_owned()
+    } else if field.starts_with('[') {
+        format!("{path}{field}")
     } else {
         format!("{path}.{field}")
     }

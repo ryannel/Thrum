@@ -126,8 +126,8 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             }
 
             fn references(&self, check: &mut ::thrum::__derive::FieldCheck<'_>) -> ::thrum::Result {
+                check.record(self)?;
                 #(#references)*
-                let _ = check;
                 Ok(())
             }
         }
