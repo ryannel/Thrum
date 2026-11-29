@@ -1351,3 +1351,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   device, label, entry points and pipeline descriptors as the capture source.
   [Shader source comparison](../../../.orchestrate/evidence/ATMOSPHERE/WP14/monotone-shader-source-equivalence.log)
   · [Catalog and WGSL reflection checks](../../../.orchestrate/evidence/ATMOSPHERE/WP14/monotone-shader-catalog.log)
+
+- 2026-11-29 WP14 rebased onto APPLE-TILE’s matrix split. The native pin now covers the
+  current registered comparison scripts and the refreshed WP14 images. The APPLE-TILE log
+  retains its earlier matrix entries and the WP14 reference hash table.
