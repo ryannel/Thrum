@@ -958,3 +958,10 @@
 
 - Between-tick roster edits skip seats reserved for the next tick. The Mac input guard shows the joining person keeps their identity, character and one queued press through admission and replay. An immediate bot takes the highest unreserved free seat.
 - After WP20 landed, all eleven runnable WP2 items passed again, and the Example E source inspection passed on the Mac. All three targets matched the retained 10,000-body fold. The paired Mac costs flagged both the tick-time gap and warmed allocations. [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP2/index.md#verification-after-wp20).
+
+- 2026-11-29 WP12 builds typed RON content, fixed level recipes and the timed paths of followed 2D moves.
+  Skylark runs its platforming rules with the SDK's default features off. The
+  [Mac record](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md) verifies all ten items, including the
+  16-byte transform, sparse path lifetimes, sheet-independent collision reuse and replay.
+  The [level guide](../../sdk/levels.md) shows the tile-map load's `.piece()` accessor and the Rust 2024
+  owned return syntax for a glyph spawn that borrows rule parameters.
