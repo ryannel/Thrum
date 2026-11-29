@@ -290,7 +290,7 @@
     {
       "id": "WP5",
       "name": "Capture verdicts remain reliable when builders load the Mac",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The merge-tier test reaches the real exit or refusal on the smallest CPU input that distinguishes it. A delayed valid child and a corrupt frame have distinguishable results under the same simulated delay.",
       "items": [
         {
@@ -298,16 +298,16 @@
           "statement": "A valid child completion delivered after the old 30-second caller limit passes. A one-frame 2\u00d72 RGBA spool with the wrong hash fails in capture and deferred verification for the hash mismatch. The elapsed time is injected. Neither case needs a live Swift permission probe, console observation, load sampler, GPU, full-size spool or a sleep to produce its result. Guard: both cases run through the production validation paths in the discovered capture suite.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_capture_unjudged.CaptureExit.test_delayed_valid_and_corrupt_capture",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/T2-CAPTURE/WP5/README.md"
         },
         {
           "id": "WP5.2",
           "statement": "The suite preserves the WP3.3 exits through capture, finalize, M1, M2, the native adapter and the verifier. A complete valid result passes. An explicitly incomplete interval, missing image count, ring or writer omission, writer deadline or overload reports its condition and exits 75. Wrong backend, source, identity, join, byte count or hash, crash, missing report, expired wait, process timeout and unsubstantiated exit 75 are failures where applicable. A prior mismatch wins. Retention keeps the latest failed and unjudged captures. Guard: the existing capture suite exercises the production verdicts with deterministic children and records.",
           "check": "python3 -m unittest discover -s scripts -p test_capture_unjudged.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/T2-CAPTURE/WP5/README.md",
           "ask": "Compare the exercised cases with the suite at a7c9ad5d6. Do the same outcomes reach the production code, including a real child exit and manifest read, with the old timeout exceptions still tested and diagnostics available on an unexpected exit? Does xtask still discover the suite for both ordinary checks?",
           "verdict": "",
           "review": ""

@@ -120,3 +120,9 @@
   cases. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/M4/profile-ownership.md).
 
 - 2026-11-29 WP5 planned after the 26 November workspace hash case expired at 30 seconds. The repeated 180-second and 3,000-second messages in successful runs are injected negative controls in WP3.3. WP5 retains them and removes host timing and probe costs from the CPU suite.
+
+- 2026-11-29 WP5 supplies deterministic capture observations and elapsed time at the test boundaries.
+  On mac-metal, a valid child passed at simulated 31 seconds and a corrupt 2×2 RGBA spool reported a
+  hash mismatch in capture and deferred verification. The discovered suite passed all eight tests,
+  including the existing timeout controls. Observed suite wall time was 27.46 s before and 2.66 s after
+  under different host load. [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/README.md).
