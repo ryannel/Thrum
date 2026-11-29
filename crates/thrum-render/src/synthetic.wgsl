@@ -498,3 +498,25 @@ fn shade(input: VertexOutput, receiver: ShadowReceiver, front_facing: bool, shad
     let orm=textureSampleBias(orm_textures,material_sampler,input.uv,i32(material.texture_layers.z),view.mip_bias);
     let emissive=textureSampleBias(emissive_textures,material_sampler,input.uv,i32(material.texture_layers.w),view.mip_bias);
     // Keep implicit-derivative texture operations before the divergent Sun searches.
+    var n = normalize(input.normal);
+    var v = vec3(0.0,0.0,-1.0);
+    var h = light.half_vector_fresnel.xyz;
+    var fresnel_power = light.half_vector_fresnel.w;
+    if view_aux.flags.x == 1u {
+        v = normalize(view.camera_xyz_time.xyz-input.world_position);
+        let hv = light.direction_to_light.xyz+v;
+        h = v;
+        if dot(hv,hv)>0.000001 { h = normalize(hv); }
+        fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
+    }
+    // Smooth interpolation can put a shading normal behind V on a geometrically
+    // front-facing triangle. Lift it just onto V's visible side, so direct,
+    // local and environment lighting share a valid normal. Reflecting it instead
+    // flips grazing slopes that face the Sun away from a camera looking into it.
+    // Preserve real raster backfaces and the authored normal used above for
+    // geometric shadow bias.
+    if front_facing {
+        let behind = dot(n,v)-0.01;
+        if behind < 0.0 { n = normalize(n-behind*v); }
+    }
+    let direct_sun = sun_irradiance(input.world_position);
