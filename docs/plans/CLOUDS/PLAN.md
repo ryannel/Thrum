@@ -119,8 +119,9 @@ Do WP17.10 first on unmerged `build/clouds` at `7110ef734`. Start every inspecti
 [whole-look question](DESIGN.md#cloudscape-inspection). Use the [failed views](../../../.orchestrate/evidence/CLOUDS/WP17/revised/README.md)
 and the [matched controls](DESIGN.md#wp17-cloud-form) to record the cause of each defect and the
 predicted repair before building one candidate. Keep trial changes local until it qualifies.
-Take WP17.7's 67% cost comparison in the named quiet sitting at both heights. Record a loss
-already present with clouds absent. Reject a repeatable crossing caused by clouds.
+Apply [WP17.7's 67% cost comparison](DESIGN.md#gameplay-cost-wp177) at both heights in the named quiet sitting.
+A repeatable cloud-caused crossing rejects the form. Where clouds-absent frames already miss,
+record the baseline loss and reject the form if critical-path cloud work alone repeatedly exceeds 8.33 ms.
 Use the [life and motion proof](DESIGN.md#how-the-module-is-proved) for the two accelerated rates.
 Refresh WP17.5's first-frame fixture for the renderer that qualifies in WP17.7.
 

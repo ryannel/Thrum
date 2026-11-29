@@ -1512,3 +1512,9 @@ The cost record calls for an isolated ground pass with matching slice values.
   1. WP17.7 compares clean 67% whole-frame medians with 8.33 ms at each height. Two 9 ms absent arms and a 9 ms candidate at 40 m record a baseline loss and allow a qualifying form to advance. A repeatable crossing caused by clouds at either height rejects it. WP17.5 receives the qualified digest and WP25 judges presented cadence.
   2. WP17.10 compares the direct eight-interval column and its source before erosion on the same bank rays. It then renders both with identical production far erosion to see whether filling a source gap accounts for the visible face. Horizontal filtering and the near/far blend retain their own controls.
   3. WP17.10 keeps the original pairs replayable on the diagnostic checkpoint. WP17.7 tests the predictions on the same subjects and rays using the candidate’s own controls. WP25.1 and its quality bar now require the production form WP17.7 qualified, whether it retains the puff source or uses a plume.
+
+- 2026-11-29 Resolved Must Fix 1 from the [design review at `eb40504ed222`](../../../.orchestrate/evidence/CLOUDS/design-review.md).
+  [WP17.7](DESIGN.md#gameplay-cost-wp177) now checks critical-path cloud time even when both
+  clouds-absent arms exceed 8.33 ms. With two 9 ms absent arms, a 9 ms candidate with negligible cloud cost can advance. A 19 ms
+  candidate with a repeatable 10 ms cloud trace fails even when 2 m passes. The same rule applies
+  at 2 m. A repeatable cloud-caused rise from 7 to 9 ms still fails. WP25 judges presented cadence.

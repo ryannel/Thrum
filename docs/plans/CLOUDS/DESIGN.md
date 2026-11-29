@@ -1261,14 +1261,22 @@ view by settings and form digest. Also inspect the candidate toward and across t
 Compare the warmed whole-frame medians with **8.33 ms** separately at 2 m and 40 m. Record the
 candidate and both flanking clouds-absent medians, with comparable non-cloud work. Repeat a
 contaminated bracket or one whose absent arms disagree about crossing the interval. A candidate
-that fits clears that height. If both absent arms already exceed the interval, record the baseline
-loss for the platform and performance work and report the candidate's added cost separately.
-That height can qualify with the loss on record. If both absent arms fit and the candidate exceeds
-the interval, repeat the clean bracket and compare the named critical-path passes with the absent
-arms and diagnostic renderer. A repeatable crossing caused by cloud work at either height rejects
-the candidate. If the crossing does not recur in the clean repeat, record both measurements.
-Once both heights have clean results, a form that passes the appearance and shared-density
-inspections with no repeatable cloud-caused crossing supplies its digest to WP17.5.
+that fits clears that height. For a candidate over the interval, compare the named pass timings
+with the absent arms and diagnostic renderer. Measure elapsed cloud work on the frame's critical
+path, counting overlapping time only once.
+
+- If both absent arms fit, repeat the clean bracket. A repeatable crossing caused by clouds rejects the form.
+- If both absent arms already exceed 8.33 ms, record that baseline loss for the platform and
+  performance work. Report the candidate's change from both absent medians and the median time
+  spent on critical-path cloud work. If that cloud time alone exceeds 8.33 ms, repeat the clean
+  bracket. A repeatable cloud overrun rejects the form even with the baseline loss. Otherwise the
+  height can qualify with the baseline loss recorded.
+
+For example, two 9 ms absent medians and a 9 ms candidate with negligible critical-path cloud
+work can qualify. With the same absent medians, a 19 ms candidate whose critical path includes
+a repeatable 10 ms cloud trace fails. Keep both measurements whenever a bracket is repeated.
+Only a form that clears both heights and passes the appearance and shared-density inspections
+supplies its digest to WP17.5.
 [WP25's wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
 judges lost refreshes and stalls from presented times.
 
