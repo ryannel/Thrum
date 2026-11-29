@@ -685,7 +685,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
         if route == "optics-pan" {
             if floating.is_some() {
-                let yaw = -56.0 + elapsed * 30.0;
+                let yaw = 112.0f64.mul_add((elapsed / interval).clamp(0.0, 1.0), -56.0);
                 runtime.parameters(&format!(r#"{{"camera.optics_height":{optics_height},"camera.optics_pan":{yaw},"sun.elevation":6}}"#))
                     .expect("fleet pan");
             } else if island.is_some() {
