@@ -2167,7 +2167,7 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2312,7 +2312,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "Move the mirror-view count and extent proof to WP14 or land WP14\u2019s mirror integration before WP10.10.",
+        "work": {
+          "commit": "879dee3247a3c78261099a63cb575328c2abaddf",
+          "branch": "build/waters-wp28",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP10-handoff.md"
+      }
     },
     {
       "id": "WP14",
