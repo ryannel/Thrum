@@ -3,7 +3,11 @@
 
 mod wire;
 
-use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+};
 
 use crate::{
     Config, EmitterId, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
@@ -590,7 +594,13 @@ extern "C" fn audio_web_worklet_checkpoint() -> usize {
             &mut web.rows[..MUSIC_CHECKPOINT_ROWS],
         );
         let mut count = MUSIC_CHECKPOINT_ROWS;
+        let mut seen = BTreeSet::new();
         for (id, phase, key) in mix.web_emitter_sources() {
+            // A partial reassignment can leave two slots naming one emitter. Keep
+            // the first slot's phase and product together, as on native restore.
+            if !seen.insert(id) {
+                continue;
+            }
             web.rows[count][..3].copy_from_slice(&[id, phase.to_bits(), key as u64]);
             count += 1;
         }
