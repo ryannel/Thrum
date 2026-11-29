@@ -128,9 +128,10 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let footprint_size = length(footprint_axis);
     let footprint = footprint_axis / max(footprint_size, 1e-5);
     let reach = min(6.0 * frame.radius, footprint_size) * undersampled;
-    // A reconstructed tangent is least reliable on a near, grazing edge
-    // between facets. Require more elevation there before accepting a tap.
-    let grazing = 1.0 - smoothstep(0.1, 0.5, dot(normal, toward_eye));
+    // A reconstructed tangent is least reliable at a grazing angle. Use
+    // the local sightline, which is oblique to the view axis at the edges.
+    let incidence = dot(normal, normalize(-point));
+    let grazing = 1.0 - smoothstep(0.1, 0.5, incidence);
     let bias_angle = mix(0.13 + 0.16 * grazing, 0.035, undersampled);
     let bias_metres = mix(0.0325, 0.0125, undersampled) * frame.radius;
 
@@ -196,8 +197,13 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let edge_distance = min(min(pixel.x, pixel.y), min(f32(frame.extent.x) - pixel.x, f32(frame.extent.y) - pixel.y));
     let contact_strength = 0.14 * (1.0 + 1.5 * undersampled);
+    // Fade the closest grazing receivers, where a facet crossing at the
+    // silhouette can dominate a depth-derived tangent. Distant contacts
+    // already account for the receiver's extended raster footprint.
+    let reliable_tangent = max(smoothstep(0.09, 0.18, incidence),
+        smoothstep(frame.radius / 64.0, frame.radius / 24.0, perspective_size));
     let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
-        * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
+        * reliable_tangent * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
     textureStore(gathered, texel, vec4(visibility, depth.y, oct_encode(normal)));
 }
 
