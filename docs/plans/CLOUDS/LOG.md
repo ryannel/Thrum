@@ -1521,3 +1521,10 @@ The cost record calls for an isolated ground pass with matching slice values.
 
 - 2026-11-30 WP17.7 retained WP17.10’s diagnosis and selected one candidate after the plume failed the horizon and cost screens.
   The owner judges the whole look first. The clean 67% bracket set the 1.00 ms cloud budget. [Decision and receipts](../../../.orchestrate/evidence/CLOUDS/WP17/local-volume-replan.md).
+
+- 2026-11-30 Revised the plan for the four findings in the [CLOUDS design review](../../../.orchestrate/evidence/CLOUDS/design-review.md).
+  1. WP26 now precedes WP17. Its only work before owner feedback is the unmarked Metal and Chrome gameplay clips. A no leaves the acceptance item open and ends the trial. Verified with orchestrate 3.4.0's scheduler and builder feedback rule that WP17 follows a completed WP26.
+  2. WP17.7 now rejects a repeated cloud refresh that pushes a fitting GPU frame over 8.33 ms at either height, using its capture-off WorldLight brackets. The review's 30 ms refresh every hundredth frame fails even with a 0.85 ms cloud mean. WP25 keeps its sky-only display measurement.
+  3. The local-volume rule now gives extinction in m⁻¹ from the model at the filtered footprints and retained keys for the view and Sun path. The far and handover probes compare partially transmitting segments against their expected optical depths and reject doubled extinction. WP12.8 carries that rule into the public guide.
+  4. The three pass allocations guide engineering. The combined 1.00 ms limit and frame screen decide qualification. The review's 0.50 ms trace with 0.83 ms total cloud work and steady 8.03 ms frames passes the GPU screen.
+  Took the WP17.5 suggestion so the fixture can identify the same production form across all five arms. The digest covers shared code, data and defaults. Each arm records its effective stride and light sample count separately.

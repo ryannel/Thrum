@@ -9,32 +9,26 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Open for the human
 
-- Assumption: "taking into account mist / fog" and "top quality atmosphere" (14 November) are met by mist, fog and low cloud as the clouds' own droplets in this module's one weather field.
-- Assumption: "changing with the weather and time of day" means the mist itself forms after dusk and burns off after sunrise, as well as taking the day's light.
-- Assumption: "low cloud the camera can enter" includes coming out above it on a summit. The camera stays 2 to 40 m over the ground. Only a layered deck on the hills is inspected.
-- Assumption: a headless game asking whether it can see through a placed cloud gets a marked estimate unless it gives the cloud's voxels.
-- Assumption: "a flexible set of cloud capabilities" is taken up: shade, the visible sky, the world's light, shapes and ground condensate are each left out by a scene at no cost.
-- Assumption: a scene with no visible sky that wants the shade of cooked shapes keeps their volumes loaded (27 MiB).
-- Assumption: a game may place up to 16 shapes to compose its sky.
-- Assumption: cloud light takes its first-order phase from the droplets, so the sky will differ from Broadsides' accepted stills near the Sun.
-- Assumption: for light scattered many times the design keeps its flux solution as a starting point. Nothing holds it to photon transport, and a builder may tune it by eye.
-- Assumption: the owner's words of 14 November are the licence for what Broadsides' authors wrote, the cloud library included; Third-party material keeps its own licence, and nothing GPL or share-alike is copied.
-- Assumption: clouds are shown through a selection inside `examples/v1-game` and `examples/water`, off by default; the V1 exit scene is unchanged.
-- Assumption: finished excludes the Broadsides game's ten genera, squall and warm front, rain, a cloud a simulation writes, a cloud held against the wind, and lamps glowing in fog.
-- Assumption: time-lapse runs from 1× to 60×, and "continuous to the horizon" means about 200 km.
-- Assumption: cost is recorded on the Mac only, at 2560×1440 until the showcase's extent exists; the [WP17 form comparison](DESIGN.md#wp17-cloud-form) screens gameplay cost. WP20 and WP25 decide presented cadence by [their rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
-- Assumption: WP20 and WP25 report clouds-absent lost refreshes for `PLATFORM-RUNTIME-MAC` and the performance phase. WP17.7 needs a fitting clouds-absent GPU bracket to qualify its candidate.
-- Assumption: only the fair preset's sky is held to the refresh. The broken and overcast skies' cost and the finished sky's presented cadence are recorded and investigated (WP12.5, WP12.6), and the rest is the performance phase's.
-- Assumption: the clean 2 m clouds-absent bracket leaves room to allocate 1.00 ms of the 8.33 ms frame to the fair sky. [WP17.7 pass budgets](DESIGN.md#gameplay-cost-wp177).
-- Assumption: the cloudy sunset is the cloud-enabled valley's ordinary sunset framing with fair or overcast weather. The matching cloud-off view is its control.
-- Assumption: the game queries committed weather. Clear samples throughout the contributing filter footprints at their retained states guarantee a clear drawn column. [Near and far sampling guarantees](DESIGN.md#the-weather-volume).
-- Assumption: the weather volume uses a fixed fill cadence at every governor setting. [Weather volume](DESIGN.md#the-weather-volume).
-- Assumption: WP25 measures the release V1 game in its 1920×1080 window, on the Apple recipe with TAAU under the fair preset, in one more sitting alone.
-- Assumption: the module closes only after `APPLE-PRESENTATION`'s governor and MetalFX work packages.
-- Assumption: the finished sky closes at WP12 with weak noon relief on broad lobes of library shapes as a listed weakness ([risk 14](DESIGN.md#risks)); [the noon-relief follow-up](DESIGN.md#the-noon-relief-follow-up) is no work package and waits for the lead.
-- Assumption: WP14 to WP12 pass without a shaft of sunlight followed inside mist below broken cloud ([risk 15](DESIGN.md#risks)); WP22 takes it up.
-- Assumption: a scene that declares Ground pays its full-refresh trace at every fog amount, zero included. With no mist it is held to the look of the same scene without Ground.
-- Assumption: from inside upper cloud only the far-mist toggle is inspected, not how the cloud looks from within.
+- Assumption: clouds, mist and fog share one droplet field. Mist forms after dusk, burns off after sunrise and takes the day's light.
+- Assumption: a camera 2–40 m above terrain can enter low cloud and emerge above a layered deck on a summit.
+- Assumption: headless visibility through a placed cloud is a marked estimate unless the game supplies its voxels.
+- Assumption: scenes can omit shade, visible sky, world light, shapes or ground condensate at zero cost. Shade from cooked shapes still needs their loaded volumes (27 MiB).
+- Assumption: a game may place up to 16 shapes.
+- Assumption: droplets determine first-order scattering. Builders may tune the multiple-scattering flux solution by eye.
+- Assumption: the owner's 14 November licence covers Broadsides-authored work, including its cloud library. Third-party licences apply separately. GPL and share-alike material stay excluded.
+- Assumption: clouds are opt-in in `examples/v1-game` and `examples/water`. The V1 exit scene stays as agreed.
+- Assumption: scope excludes Broadsides' ten genera, squalls, warm fronts, rain, simulation-written clouds, wind-locked clouds and lamps glowing in fog.
+- Assumption: time-lapse spans 1×–60× and the horizon extends about 200 km.
+- Assumption: cost measurements use the Mac at 2560×1440 pending the showcase extent. WP17.7 uses the separate [gameplay window and budget](DESIGN.md#gameplay-cost-wp177).
+- Assumption: the fair sky has 1.00 ms of the 8.33 ms GPU frame. Qualification requires a fitting clouds-absent bracket.
+- Assumption: only fair weather must hold display refresh. WP25 measures the release game's 1920×1080 Apple TAAU window in one sitting alone. Baseline refresh losses go to `PLATFORM-RUNTIME-MAC` and the performance phase. [Cadence rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+- Assumption: WP12 records and investigates broken and overcast cost and finished-sky cadence. Further tuning belongs to the performance phase.
+- Assumption: sunset uses ordinary valley framing with fair or overcast weather and a matching cloud-off control.
+- Assumption: gameplay queries use committed weather. The governor preserves the volume's fill cadence. [Sampling and clear-column guarantees](DESIGN.md#the-weather-volume).
+- Assumption: WP12 closes after the `APPLE-PRESENTATION` governor and MetalFX packages. It records weak noon relief on broad library lobes. The [noon-relief follow-up](DESIGN.md#the-noon-relief-follow-up) awaits the lead.
+- Assumption: WP22 owns shafts seen from inside mist below broken cloud. [Risk 15](DESIGN.md#risks).
+- Assumption: Ground pays its full-refresh trace even at zero fog, where it must match the view without Ground.
+- Assumption: the far-mist toggle is the only inspection from inside upper cloud.
 
 ## WP1 The weather over any place and time is computed on the CPU alone, from a clear sky to overcast, and repeats exactly: done
 [review](../../../.orchestrate/evidence/CLOUDS/WP1-review.md)
@@ -113,15 +107,20 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP24-review.md)
 
+## WP26 The owner judges the candidate sky in the valley
+
+Use the [diagnosis already recorded for WP17.10](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md).
+Build [one candidate](DESIGN.md#form-selected-from-shipped-skies) from `0974da5f51b2` at the 67% floor.
+Keep its source on a local trial branch for WP17. WP26 delivers the gameplay clips and the owner's
+recorded yes on that checkpoint and digest. While the answer is pending, wait at WP26.2. On a no,
+keep the checkpoint and clips, leave WP26.2 open and return the trial for replanning.
+
 ## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 
-Resume `build/clouds` at `0974da5f51b2` with [WP17.10’s diagnosis](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md).
-Build [one candidate](DESIGN.md#form-selected-from-shipped-skies) at the 67% floor within the
-[1.00 ms cloud budget](DESIGN.md#gameplay-cost-wp177). Show the owner the unmarked Metal and Chrome
-gameplay pans and sunset first. Record their verdict against the candidate digest. After a yes,
-verify the density and motion controls and measure capture-off cost at 2 m and 40 m. Owner rejection,
-a failed control or a confirmed budget miss ends the trial. Keep the failed checkpoint and receipts
-for replanning. Only a qualified digest advances to WP17.5 and WP25.
+Resume the exact candidate accepted in WP26. Use WP17.10's retained diagnosis. Run WP17.7's controls
+and [capture-off cost screen](DESIGN.md#gameplay-cost-wp177) before the remaining inspections and
+WP17.5's fixture. A failed control, a confirmed budget miss or a recurring cloud-caused GPU overrun
+ends the trial at that checkpoint. Only a qualified digest advances to WP17.5 and WP25.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 

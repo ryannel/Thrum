@@ -1053,7 +1053,9 @@ in the air frame, so wind costs nothing.
 - **The states the drawn sky holds.** A query answers for the committed state. No GPU product holds
   that state for long. A part of the map holds the state it was last written from, `M`, which
   [its age](#the-weather-map) bounds. The whole volume shows states `A` and `B` with common weight `w`.
-  Each contributing map texel supplies the deck and far heaped part at its own `M`. A placed shape is drawn by [its own reader](#placed-volumes). Inside the volume the heaped
+  Each contributing map texel supplies the deck at its own `M`. The column recipes also take their
+  far heaped part from that map state. The local-volume candidate takes it from `A` and `B` at all
+  distances. A placed shape is drawn by [its own reader](#placed-volumes). Inside the volume the heaped
   profile comes from the published pair, including at a face. The map has no apron: where
   the texels its filter reads lie in two parts of the map, each is drawn at its own part's state, and the
   two states are within the map's age bound of each other. They are joined as the model
@@ -1114,13 +1116,14 @@ in the air frame, so wind costs nothing.
   Once weather has held steady across that span, those grids all sample the settled weather.
 - **When a column is drawn clear.** If every contributing sample is clear at the state used, the drawn
   column is clear. This includes the map texels at their respective row states, the volume voxels and
-  apron at both key states, both active levels in a band, and a placed shape's contributing samples.
+  apron at both key states, the candidate's local texture footprints at those keys, both active
+  representations in a band, and a placed shape's contributing samples.
   A sufficient test over the retained time span covers the union of these filter footprints, following
   each column in the air frame with that tick's wind travel. For bilinear sampling the centres lie within
   one spacing **on each horizontal axis of the sampled grid**. On the far map that is up to 1,600 m on
   each axis. At (240, 240) the centre at (1600, 1600) contributes 0.0225 even though the edge of a
-  300 m radius puff there is over 1,600 m away. A far puff entirely between centres can also go
-  unsampled, so the picture can be clear where the model contains cloud.
+  300 m radius puff there is over 1,600 m away. The map-column recipe can miss a far puff between
+  centres. The candidate's heaped amount follows the [local footprint and blend](#form-selected-from-shipped-skies).
 - **What the effect reports.** For a world point the effect reports the containing volume part's key
   states and weight, and the state `M` of the map part holding the point's own texel. In a level band
   it reports each level's values and the band weight. The volume keys apply to every voxel its filter
@@ -1222,7 +1225,7 @@ published weather keys. The source profiles and lighting repair from the plume t
 where they reproduce the connected shoulder and shaded core. The change that matters at the
 horizon is how the renderer reaches, samples and lights each formation.
 
-- **Far shape.** For each live formation retain its transform, strength and padded density texture in
+- **Far shape.** For each live formation retain its transform, strength and padded heaped profile texture in
   local coordinates. The seed varies their orientation and proportions. Broad lobes, undercuts and
   recessed shoulders survive at the selected mip wherever they cover several player pixels. Density fades to zero inside the texture border on every exposed side. Sample
   neighbouring formations wherever their support overlaps, including across cell boundaries. A sparse
@@ -1231,7 +1234,7 @@ horizon is how the renderer reaches, samples and lights each formation.
   apron. A step inside its bounding box can then skip empty regions without stepping over a thin lobe.
   A rectangular tile, brick or bounding box can skip empty space. Entering one contributes zero
   optical depth until the ray encounters actual density. Integrate disjoint occupied intervals in
-  depth order, combining overlaps by the model's density rule. Filter local density to the ray
+  depth order, combining overlaps by the model's density rule. Filter the local heaped profile to the ray
   footprint, retain resolved gaps and shoulders at distance, and stop on opacity or scene depth.
   This removes the operation that spreads one heaped column's mass across a coarse map square.
   Refining that grid or hiding its faces in haze would still leave the silhouette dependent on it.
@@ -1239,9 +1242,17 @@ horizon is how the renderer reaches, samples and lights each formation.
   with complementary weights on extinction. Apply the deck, ground and placed contributions once.
   View, Sun path, overlay and medium coefficients read the same coarse/full density rules. The
   committed CPU query still uses the original profiles, transforms, erosion and cell life at the
-  requested state. The far sampling guarantee now refers to local texture footprints at the published
-  keys. A clear footprint at both keys gives zero. A wholly unsupported interval stays clear even if
-  its indexing cell contains a cloud elsewhere. Keep the WP24 map-profile controls on that recipe.
+  requested state. To reproduce the far extinction at key `K`, evaluate each contributing formation's
+  source profile at the base texel centres of the selected local mip footprint, with its transform and
+  strength at `K` and zero padding. Average the base values for each mip texel and interpolate with the
+  sampler's spatial and mip weights. Take the greatest contributing profile, then apply the model's
+  firm edge, erosion threshold and type extinction in m⁻¹ at the ray sample. Call the result `F_K`.
+  The view uses full erosion and the Sun path uses coarse erosion, each with its own footprint.
+  For `N_K`, apply the same density function to the spatially filtered near profiles at that key.
+  With far weight `h` and newer-key weight `w`, expected heaped extinction is
+  `(1−w)[(1−h)N_A + hF_A] + w[(1−h)N_B + hF_B]`. Integrate it along the world-space interval
+  for optical depth. This gives the amount in a partially transmitting bank as well as zero in
+  an empty footprint. WP24's map-profile controls still apply to the column recipe.
 - **View and compose.** At the 67% test extent of 1286×724, resolve the cloud layer at half that
   extent per axis (643×362). Trace one fresh ray per 2×2 layer block over a four-frame cycle, about
   58,400 rays per phase before depth and occupancy rejection. The failed arm already traced about
@@ -1260,13 +1271,15 @@ horizon is how the renderer reaches, samples and lights each formation.
   arm's near, middle and far Sun paths measured 5.16, 7.67 and 7.78 ms individually. Cutting only
   view-ray count cannot pay for those passes. Keep WorldLight and cloud shadows active.
 
-**First gate belongs to the owner.** Show the unmarked 1× player pan from the near crown across
+**First gate belongs to the owner (WP26).** Show the unmarked 1× player pan from the near crown across
 the middle heaps to the horizon, at both 2 m and 40 m, and the held cloudy sunset, on Metal and
 Chrome. Present the clips to the owner in chat at normal framing and speed, with the checkpoint
-and settings. Use the gameplay scale and normal reconstruction. The owner answers the
+and settings. Use the gameplay scale and normal reconstruction with WorldLight and cloud shadows
+active in the timed Metal views and their player clips. The owner answers the
 [whole-look question](#cloudscape-inspection) before crops, ray comparisons, timing qualification or
-fixture work. Record their answer against this digest. An unanswered gate waits for human feedback.
-A no ends the attempt with the failed view. An agent's review cannot supply the owner's yes.
+fixture work. WP26.1 delivers only the clips with their candidate identity. WP26.2 requires the
+owner's recorded yes for that digest before WP17 starts. Pending feedback holds WP26 open.
+A no ends the trial for replanning with the clips, local checkpoint and downstream items still open.
 
 After a yes, inspect the fixed gameplay views toward, across and away from the Sun at both heights.
 Compare the old fork, backlit crown, 56.8 km face and adjacent gap rays at the
@@ -1276,7 +1289,16 @@ An occupied face ray may stay occupied. Its clear neighbours must open while nea
 retain a bank with an irregular shoulder. Check fresh and warmed transport, an oblique pan across
 the spatial index, and a camera translation through the handover for box faces, popping or history
 trails. Probe a near heap, the blend, an elevated far heap and its clear neighbour in the shared
-view and Sun densities against the model at their source states. Preserve the ordered-air reference,
+view and Sun densities against the model at their source states. For the occupied far and handover
+probes, use a resolved shoulder segment with partial transmission (reference optical depth between
+0.25 and 2 for the reader being tested). In the band use two distinct key states with an interior
+key weight and contributions from both representations. Record the endpoints, sample distances,
+footprints, keys and weights. Independently reconstruct the expected optical depth from CPU model
+profiles by the rule above. Compare each production reader's integrated extinction before lighting
+or opacity saturation. Set the allowance from texture precision and integration before comparing,
+on a segment where that allowance is less than one third of the model amount. The measured amount
+must pass and twice that amount must fail the same comparison at each occupied probe.
+Keep the opaque face and adjacent gaps as silhouette controls. Preserve the ordered-air reference,
 the repaired shoulder and low-Sun relief. The candidate qualifies only with these controls and
 the cost screen below. A failed screen ends the attempt. Save the checkpoint, clips and available
 receipts locally for replanning. Only a qualified digest advances to WP17.5 and WP25.
@@ -1289,7 +1311,7 @@ were 6.598 and 6.665 ms. This allocation is a Thrum design target for the fair v
 The failed form took 77.022 and 76.602 ms. Trace measured 15.428 and 15.760 ms, compose 15.989
 and 16.080 ms. These are separate pass observations. [Clean brackets](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-timings.tsv) · [Named passes at 2 m](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-2m-bracket-3/candidate/summary.json) · [40 m](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/window-40m-bracket-3/candidate/summary.json).
 
-| GPU work per submitted frame | Allocation |
+| GPU work per submitted frame | Planning allocation |
 |---|---:|
 | Near and far cloud trace together | 0.45 ms |
 | Cloud reconstruction and scene compose together | 0.20 ms |
@@ -1301,19 +1323,26 @@ After the owner's yes, run the quiet warmed release Apple window at 1920×1080 o
 the Sun), seed, wind, solar setting, weather progression, output, governor and non-cloud settings
 fixed. Match the timed candidate's active recipe, internal extents, refresh cycle and digest to its
 player view. Compare the same eyes and scene to the archived plume receipts. Record load, exclude
-the first ten completed samples and cover whole weather-key, shadow and view refresh cycles after
+the first ten completed samples and cover whole weather-key, shadow, WorldLight and view refresh cycles after
 warm-up. Save timestamps by submission, counts of fresh rays, steps, tile updates and resource
 bytes. Record peak refresh frames alongside steady-state results so work cannot disappear between samples.
 
 Evaluate each group on each submission before aggregating. Use elapsed GPU intervals, counting
 overlap once in each group and once in the combined cloud interval. Account for positive incremental
 work in shared passes against the flanking runs. Where overlap cannot be established, charge the
-executed times serially. Use the mean across complete cycles for each allocation and the combined
-1.00 ms limit, including idle phases as zero and charging every refresh. Compare the warmed
-whole-frame GPU median to 8.33 ms at each height. Repeat a contaminated bracket or a marginal
-crossing once under clean conditions. A confirmed allocation or whole-frame miss at either height
-stops the candidate. If the clouds-absent game cannot supply a clean fitting baseline, record the
-baseline loss and leave qualification open. WP25 still owns the [presented-cadence verdict](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+executed times serially. Report each group's mean against its planning allocation for attribution.
+Work may move between groups. The deciding limits at each height are 1.00 ms for the combined
+mean over complete cycles (idle phases count as zero) and 8.33 ms for the warmed whole-frame GPU median.
+
+Also check submissions that exceed 8.33 ms during a cloud refresh, including WorldLight. Compare
+the corresponding scene ticks in both off arms and use the named GPU intervals to identify whether cloud work
+on the critical path pushed a fitting frame over 8.33 ms. Two warmed occurrences of the same
+cloud-caused crossing at either height reject the candidate even when both aggregates fit.
+For a single suspect occurrence, repeat its complete cycle in a clean bracket to decide recurrence.
+Repeat a contaminated bracket or a marginal budget crossing once under clean conditions. A
+confirmed combined or whole-frame miss stops the trial. If the off brackets cannot establish a
+clean fitting baseline or attribution remains unresolved, record the reason and leave qualification
+open. WP25 owns the [presented-cadence verdict](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) for its sky-only wind series.
 
 ### Distant heaped density
 
@@ -2806,21 +2835,20 @@ scene's record is three clouds-visible runs, one at each of 1×, 8× and 60×, a
 of the weather volume in one frame as a time above zero. A record with a speed missing or repeated, or
 with no largest fill, is turned away too (WP24.5).
 
-WP17.5 takes the first-frame record after WP17.7 accepts the gameplay renderer, with the shared keys and their
-staging allocation. Each candidate reports a SHA-256 digest derived from the production inputs that
-distinguish its form. Include the active density source and any baked profile bytes, the map-fill shader
-and its inputs, settings selecting the form, and any lighting or reconstruction inputs changed by the repair. Hash the
-same inputs in the gameplay and cost builds. A change to crown placement or map-fill work changes
-the digest even with identical allocations and far form. An unrelated merge preserves it.
+WP17.5 takes the first-frame record of WP17.7's qualified renderer with the shared weather keys
+and staging allocation. The gameplay build and each sky arm emit the same SHA-256 digest from the
+common production inputs. Hash the active formation and density source, baked profiles, map fill
+and its form inputs, local-volume and occupancy construction, lighting and temporal reconstruction
+code, and their production profile defaults. Thus a change to crown placement, lighting code or
+the default sampling schedule changes the digest even at identical resource sizes.
 
-WP17.7 records the digest from the submitted gameplay arm beside its visual verdict and checkpoint.
-Each of WP17.5's five sky arms emits its active digest with the timing samples. Save those receipts
-and investigate their tripped wires. The check compares each saved and fresh sky digest with the
-qualified digest recorded from WP17.7. Review that value against the original gameplay verdict.
-Both records identify the qualified far representation as `far_form: local-volumes`. Include its local density, occupancy, lighting and temporal sampling inputs in the form digest. Pair the absent
-arm and five sky arms by selection, refresh stride and local light sample count. Compare resource
-names and byte counts in each pair. GPU times may vary between runs. Keep WP3.9 beside the new
-record as the pre-volume negative control.
+Record the effective selection, refresh stride and local light sample count separately from the
+digest. WP17.7 matches the effective gameplay settings to WP26's approved clips. WP17.5 pairs
+saved and fresh receipts by those three settings. Its sky arms use (stride, samples) of (1,3),
+(2,3), (4,3), (1,1) and (1,0). Only those benchmark overrides vary between sky arms. Compare the
+resource names and byte counts within each pair. Compare every sky arm's digest and
+`far_form: local-volumes` to the qualified renderer. Keep the timings and investigations with
+the receipts and retain WP3.9 as the pre-volume negative control.
 
 ## Risks
 
