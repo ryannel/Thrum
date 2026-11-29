@@ -217,7 +217,7 @@
       }
     },
     "WP3": {
-      "definitions": "ffe5b4b0224fa281e4d7cca8899aae4661f931b0c842367afbd414bafc3cf304",
+      "definitions": "09d09e7bab6c90b403e91625108fb0770eeae52f20bce9a5eb68cfe4611d8bd9",
       "reviews": [
         {
           "verdict": "fail",
@@ -276,8 +276,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP1",
-        "at": "2026-11-29T16:04:44Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3",
+        "at": "2026-11-29T17:55:36Z"
       }
     },
     "WP4": {
@@ -291,30 +291,30 @@
       "ends_stretch": true
     },
     "WP5": {
-      "definitions": "b767a63b70cc7b3773fb0369b17ec723a424be1816015ab62c9ed60b74952825",
+      "definitions": "0647e60760432d7c32a5295305e95525cec1726d5ad56cc173a134a87231922a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP1",
-        "at": "2026-11-29T16:04:44Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3",
+        "at": "2026-11-29T17:55:36Z"
       }
     },
     "WP6": {
-      "definitions": "d7203fb431d60df489cb491008da9a87dc2cd7321a5840d3aa2251917934a252",
+      "definitions": "4e466069513a1937b6953bfe6f917e0c640dedf18e564f1ac0eb2b7a386f2022",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP1",
-        "at": "2026-11-29T16:04:44Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3",
+        "at": "2026-11-29T17:55:36Z"
       }
     },
     "WP7": {
-      "definitions": "c3c9cbf4235d4da4af46f567b581b1aa38337456263f565bc3b88b62fa8058db",
+      "definitions": "8555707ce60274649d148ef8116386e71fdf84eda38eda99bb28e0ea418c3eb5",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP1",
-        "at": "2026-11-29T16:04:44Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3",
+        "at": "2026-11-29T17:55:36Z"
       }
     }
   },
@@ -330,11 +330,15 @@
     {
       "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP17 and the V1 exit wait on.\n\nWhat the results show: WP1's accounting ranked small entries (the 16 m Sun outline passes, horizon heights). WP2 tried the first and rejected it on look, saving nothing. WP3's horizon-height reuse saved about 0.163 ms of median exit work and failed review on readback, storage accounting and unmatched pairs. Meanwhile the forward opaque pass that rose from 1.49 to 4.74 ms p50 since the last sitting that met 67% (see .orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md) is still unattributed: WP1's held single-lookup control explained little of it, and its +3.2-3.5 ms attribution stays open. The plan has no work package that goes after it, so even if WP3 lands, WP4 will hand WP17 a frame that still misses.\n\nPlan the missing work, at the front: find what made the forward opaque pass cost three times as much, from the commits between the passing sitting and now and from per-pass and per-draw GPU timing (Metal counters or a frame capture), and fix it in the module that owns it. Treat it as a regression hunt with a decisive answer, then the fix, then the integrated two-route measurement. Keep WP3's scoped saving only if it lands cheaply. Keep the owner's 67% floor (never 50%), the whole-look question for any visual change, and the matched comparison rules. Say in the plan what total recovery the work packages are expected to give against the gap.\n",
       "at": "2026-11-29T16:04:44Z"
+    },
+    {
+      "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-29T17:55:36Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T16:04:44Z"
+    "at": "2026-11-29T17:55:36Z"
   },
   "design_history": [
     {
