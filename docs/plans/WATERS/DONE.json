@@ -2269,9 +2269,9 @@
         },
         {
           "id": "WP10.10",
-          "statement": "Each cadence and resolution in the design's list of knobs is a named runtime value with a range and a declared invalidation. Setting each to both ends of its range while the scene runs applies that invalidation, changes no query answer and creates no pipeline.",
+          "statement": "The following water controls are named runtime knobs with a range and a declared invalidation: surface mesh density, field-cache reach and cadence, cadence of cascades below the profile's smallest force wavelength, foam cadence and level size, screen-space reflection steps, reach, slope allowance and mirror roughness limit, gather resolution and sight depth, caustic window size and cell size, caustic rung count and cadence, and shaft steps and resolution. At both ends of each range the running scene uses the selected value and applies its declared invalidation. Water query answers at the same positions and tick stay identical, and changing the knobs creates no pipeline. WP14.7 covers mirror-view count and extent.",
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu",
-          "ask": "Can a caller that knows nothing of water list its knobs and set one, as the governor will? Is any cadence in `thrum-water` or `thrum-sea` a constant that is not in the list?",
+          "ask": "Can a caller list and set these knobs through the shared interface without knowing about water? Do thrum-water and thrum-sea use the listed cadence values for the work each controls?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2404,7 +2404,7 @@
         },
         {
           "id": "WP14.7",
-          "statement": "The scene mirror is a capability, and its count of views and their extent are named knobs with a declared invalidation. A profile without it asks for no mirror view and creates none of its resources. Setting each knob to both ends of its range while the scene runs applies its invalidation and creates no pipeline.",
+          "statement": "A water profile without the scene mirror asks for no mirror view and creates none of its resources. With the capability enabled, water exposes mirror-view count and extent through the shared runtime knob list, each with a range and a declared invalidation. With two eligible water levels in view, setting count to its endpoints makes the running scene draw zero and two mirror views. With a view active, setting extent to its endpoints draws the view at the corresponding viewport dimensions. Each change applies its declared invalidation, preserves water query answers at the same positions and tick, and creates no pipeline.",
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test mirror_capability_gpu",
           "lock": "gpu",
           "target": "mac-metal",

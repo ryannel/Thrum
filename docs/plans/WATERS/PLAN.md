@@ -112,6 +112,9 @@ follows if the evidence and cost justify it. [Decision and stopping conditions](
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
 A defect in `APPLE-PRESENTATION`'s reconstructor, not the water's inputs, goes to that module's log.
+Resume from the [WP10 handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) and the builder's
+checkpoint `879dee3247a3` on `build/waters-wp28`. WP10.10 includes the screen-space reflection controls.
+WP14.7 exercises mirror-view count and extent once water requests views from the scene.
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 
