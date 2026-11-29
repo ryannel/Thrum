@@ -27,12 +27,14 @@ export function wireFloat(value) {
 }
 
 export function dependency(row) {
-    switch (row[0]) {
-        case 1n: return Number(row[2]); // Sample slot for a play.
-        case 5n: return row[2] === 0n ? undefined : -Number(row[2]);
-        case 6n: return row[4] === 0n ? undefined : Number(row[7]);
-        default: return undefined;
-    }
+    const column = soundColumn(row);
+    if (column !== undefined) return Number(row[column]);
+    if (row[0] === 5n && row[2] !== 0n) return -Number(row[2]);
+}
+
+export function soundColumn(row) {
+    if (row[0] === 1n) return 2;
+    if (row[0] === 6n && row[4] !== 0n) return 7;
 }
 
 export const fates = Object.freeze([

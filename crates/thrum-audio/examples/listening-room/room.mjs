@@ -19,7 +19,10 @@ async function startRoom() {
     const shots = { knock: handle.addSound(knock), chime: handle.addSound(chime) };
     const loop = handle.addSound(motor);
     const tracks = { disco: handle.addMusic(disco), swamp: handle.addMusic(swamp) };
-    const output = await handle.open(silenced ? { mode: 'silenced', tapFrames: 288000 } : undefined);
+    const output = await handle.open({
+        followVisibility: true,
+        ...(silenced ? { mode: 'silenced', tapFrames: 288000 } : {}),
+    });
     let event = 0n;
     let emitter;
     let crossing;
@@ -50,10 +53,6 @@ async function startRoom() {
         remember(name, number);
     };
     for (const button of document.querySelectorAll('button')) button.onclick = () => action(button.id);
-    document.addEventListener('visibilitychange', () => {
-        const operation = document.hidden ? output.suspend() : output.resume();
-        operation.catch(error => { state.textContent = error.message; });
-    });
     const frame = now => {
         if (crossing !== undefined) {
             const progress = Math.min(Math.max((now - crossing) / 900, 0), 1);

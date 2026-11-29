@@ -23,8 +23,8 @@ pub(super) struct Voice {
 
 impl Voice {
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
-    pub(super) fn web_position(&self) -> f64 {
-        self.position
+    pub(super) fn web_source(&self) -> (f64, usize) {
+        (self.position, self.samples.clip().web_key())
     }
 
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]

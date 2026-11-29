@@ -106,6 +106,51 @@ fn continuous_loops_resume_at_their_phase_with_latest_state() {
 }
 
 #[test]
+fn rebuild_keeps_the_loop_phase_and_original_stereo_samples() {
+    let config = Config {
+        ramp_frames: 2,
+        ..config()
+    };
+    let resumed = |rebuild| {
+        let (mut handle, mut mix) = audio(config);
+        let sound = stereo(
+            &mut handle,
+            vec![
+                1024, -2048, 2048, -4096, 4096, -8192, 8192, -16384, 12288, -1024,
+            ],
+        );
+        handle
+            .start_emitter(sound, VoiceSettings::default())
+            .expect("valid emitter");
+        handle.update();
+        drop(pull(&mut mix, 17));
+        handle
+            .replace_sound(sound, vec![-4096, 2048].into(), 2)
+            .expect("valid replacement");
+        if rebuild {
+            handle.rebuild_mix(&mut mix).expect("own mix");
+        } else {
+            mix.stop_pulling();
+        }
+        mix.start_pulling();
+        pull(&mut mix, 6)
+    };
+    let expected = [
+        [0.0, -0.0],
+        [pcm(4096), pcm(-8192)],
+        [pcm(12288), pcm(-1024)],
+        [pcm(1024), pcm(-2048)],
+        [pcm(2048), pcm(-4096)],
+        [pcm(4096), pcm(-8192)],
+    ];
+    for rebuild in [false, true] {
+        for (actual, expected) in resumed(rebuild).into_iter().zip(expected) {
+            exact(actual, expected);
+        }
+    }
+}
+
+#[test]
 fn resume_ramps_and_a_new_mix_rebuilds_desired_state_without_old_plays() {
     let config = config();
     let (mut handle, mut mix) = audio(config);

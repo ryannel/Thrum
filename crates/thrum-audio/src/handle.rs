@@ -203,6 +203,9 @@ impl Handle {
             .replace(replacement)
             .ok_or(Error::UnknownSound)?;
         self.samples.retire(retired);
+        // The stopped mix may open before another game update. Its first voice must
+        // resolve the new registration; an existing voice keeps its original lease.
+        self.publish_state();
         Ok(())
     }
 

@@ -3,7 +3,7 @@
 
 mod wire;
 
-use std::{cell::RefCell, num::NonZeroUsize};
+use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize};
 
 use crate::{
     Config, EmitterId, Handle, Listener, Mix, MusicId, Place, Play, PlayNumber, SoundId,
@@ -25,8 +25,9 @@ struct Connection {
 
 struct Receiver {
     samples: Samples,
-    slots: Box<[Option<usize>]>,
-    sounds: Box<[Option<Vec<u8>>]>,
+    slots: BTreeMap<usize, usize>,
+    sounds: BTreeMap<usize, Vec<u8>>,
+    retired: Vec<(usize, usize)>,
     snapshot: Snapshot,
     phases: Vec<(u64, f64)>,
 }
@@ -49,15 +50,19 @@ fn with_web<T>(f: impl FnOnce(&mut Web) -> T) -> T {
 }
 
 impl Receiver {
-    fn lease(&self, slot: usize) -> crate::samples::Lease {
-        self.samples
-            .lease(self.slots[slot].expect("product was sent before referring to it"))
+    fn lease(&self, key: usize) -> crate::samples::Lease {
+        self.samples.lease(
+            *self
+                .slots
+                .get(&key)
+                .expect("product was sent before referring to it"),
+        )
     }
 
-    fn release(&mut self, slot: usize) {
-        self.sounds[slot] = None;
-        if let Some(old) = self.slots[slot].take() {
-            self.samples.retire(old);
+    fn release(&mut self, key: usize) {
+        self.sounds.remove(&key);
+        if let Some(slot) = self.slots.remove(&key) {
+            self.retired.push((key, slot));
         }
     }
 
@@ -140,8 +145,9 @@ extern "C" fn audio_web_init(
             },
             receiver: worklet.then(|| Receiver {
                 samples: Samples::new(slots * 2),
-                slots: vec![None; slots].into(),
-                sounds: (0..slots).map(|_| None).collect(),
+                slots: BTreeMap::new(),
+                sounds: BTreeMap::new(),
+                retired: Vec::with_capacity(slots),
                 snapshot: Snapshot::new(config.emitters),
                 phases: Vec::with_capacity(config.emitters),
             }),
@@ -386,6 +392,11 @@ extern "C" fn audio_web_page_snapshot() -> usize {
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn audio_web_page_sound_pinned(slot: usize) -> bool {
+    with_web(|web| web.connection.handle.web_sound_pinned(slot))
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn audio_web_page_peek() -> bool {
     with_web(|web| {
         let Some(command) = web.connection.mix.web_peek() else {
@@ -461,7 +472,7 @@ extern "C" fn audio_web_outcomes() -> usize {
 
 #[unsafe(no_mangle)]
 extern "C" fn audio_web_worklet_sound(
-    slot: usize,
+    key: usize,
     length: usize,
     total: usize,
     first: bool,
@@ -474,9 +485,9 @@ extern "C" fn audio_web_worklet_sound(
             if bytes.try_reserve_exact(total).is_err() {
                 return false;
             }
-            receiver.sounds[slot] = Some(bytes);
+            receiver.sounds.insert(key, bytes);
         }
-        let Some(bytes) = &mut receiver.sounds[slot] else {
+        let Some(bytes) = receiver.sounds.get_mut(&key) else {
             return false;
         };
         if bytes.len() + length > total {
@@ -484,22 +495,41 @@ extern "C" fn audio_web_worklet_sound(
         }
         bytes.extend_from_slice(&web.bytes[..length]);
         if last {
-            let data = receiver.sounds[slot]
-                .take()
+            let data = receiver
+                .sounds
+                .remove(&key)
                 .expect("the sound transfer exists");
-            let Ok(clip) = Clip::cooked_owned(data) else {
+            let Ok(clip) = Clip::cooked_owned(data, key) else {
                 return false;
             };
-            receiver.release(slot);
-            receiver.slots[slot] = Some(receiver.samples.add(clip));
+            receiver.slots.insert(key, receiver.samples.add(clip));
         }
         true
     })
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn audio_web_worklet_release(slot: usize) {
-    with_web(|web| web.target().release(slot));
+extern "C" fn audio_web_worklet_release(key: usize) {
+    with_web(|web| web.target().release(key));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn audio_web_worklet_released() -> usize {
+    with_web(|web| {
+        let receiver = web.receiver.as_mut().expect("worklet instance");
+        let keys = web.rows.as_flattened_mut();
+        let mut released = 0;
+        receiver.retired.retain(|&(key, slot)| {
+            if released == keys.len() || receiver.samples.is_pinned(slot) {
+                return true;
+            }
+            keys[released] = key as u64;
+            released += 1;
+            receiver.samples.retire(slot);
+            false
+        });
+        released
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -560,8 +590,8 @@ extern "C" fn audio_web_worklet_checkpoint() -> usize {
             &mut web.rows[..MUSIC_CHECKPOINT_ROWS],
         );
         let mut count = MUSIC_CHECKPOINT_ROWS;
-        for (id, phase) in mix.web_emitter_phases() {
-            web.rows[count][..2].copy_from_slice(&[id, phase.to_bits()]);
+        for (id, phase, key) in mix.web_emitter_sources() {
+            web.rows[count][..3].copy_from_slice(&[id, phase.to_bits(), key as u64]);
             count += 1;
         }
         count

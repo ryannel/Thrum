@@ -254,6 +254,7 @@ impl Mix {
 
     pub(crate) fn rebuilt(&mut self, previous: &mut Self, mut record: Record) {
         std::mem::swap(&mut self.music, &mut previous.music);
+        std::mem::swap(&mut self.emitters, &mut previous.emitters);
         record.voices = 0;
         self.record = record;
         self.resume.restart(self.config.ramp_frames);

@@ -129,11 +129,16 @@ class ThrumSoundOutput extends AudioWorkletProcessor {
             const count = wasm.audio_web_worklet_reply();
             const buffer = rowBuffer(wasm, 1 + count);
             const transfers = [buffer];
+            const releasedCount = wasm.audio_web_worklet_released();
+            const released = releasedCount
+                ? new BigUint64Array(wasm.memory.buffer, wasm.audio_web_rows(), releasedCount).slice()
+                : undefined;
+            if (released) transfers.push(released.buffer);
             if (captured) transfers.push(captured.samples.buffer, captured.timeline.buffer);
             if (checkpoint) transfers.push(checkpoint);
             const messageMs = this.tap ? Date.now() - started : undefined;
             this.port.postMessage({
-                type: 'reply', id, buffer, count, observed, captured, checkpoint, messageMs,
+                type: 'reply', id, buffer, count, observed, captured, checkpoint, released, messageMs,
                 previousTiming: this.previousTiming,
                 applied: this.received - wasm.audio_web_worklet_pending(), pieces: this.pieces,
                 rendered: this.rendered, currentFrame, epoch: this.epoch,

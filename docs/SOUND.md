@@ -68,18 +68,16 @@ import { AudioHandle } from './audio/audio.mjs';
 const moduleBytes = await (await fetch('./thrum_audio.wasm')).arrayBuffer();
 const handle = await AudioHandle.create(moduleBytes);
 const sound = handle.addSound(await (await fetch('./click.sound')).arrayBuffer());
-const output = await handle.open();
-
-document.addEventListener('visibilitychange', () => {
-    const operation = document.hidden ? output.suspend() : output.resume();
-    operation.catch(console.error);
-});
+const output = await handle.open({ followVisibility: true });
 ```
 
 Call `handle.play(sound, { event: 1n })` when the game wants the cue, and `handle.update()` during every
 game frame. Serve from a secure context such as HTTPS or loopback. The worklet owns its own instance of the
 import-free module and accepts ordinary pages without cross-origin isolation. The adapter installs the
-first trusted key or pointer handler before loading the worklet. An already activated page can reopen
+first trusted key or pointer handler before loading the worklet. With `followVisibility: true`, it also
+follows the document's visibility from the start of setup. A hidden tab stays suspended even if setup
+finishes there. A holder with its own lifecycle can call `output.suspend()` and `output.resume()`.
+An already activated page can reopen
 on the same handle without another press. On a rejected opening, `handle.open` rejects with an `AudioOutputError`
 and can be retried on the same handle. For diagnostics, select
 `handle.open({ mode: 'silenced', tapFrames: 48000 })` and read the fixed tap with `await output.tap()`

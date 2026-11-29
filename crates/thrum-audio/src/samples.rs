@@ -18,7 +18,10 @@ enum Pcm {
     Owned(Arc<[i16]>),
     Cooked(Box<[u8]>),
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
-    CookedProduct(Vec<u8>),
+    CookedProduct {
+        bytes: Vec<u8>,
+        key: usize,
+    },
 }
 
 impl Clip {
@@ -31,13 +34,24 @@ impl Clip {
     }
 
     #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
-    pub(crate) fn cooked_owned(product: Vec<u8>) -> Result<Self, Error> {
+    pub(crate) fn cooked_owned(product: Vec<u8>, key: usize) -> Result<Self, Error> {
         let view = thrum_audio_format::SoundProduct::open(&product)?;
         Ok(Self {
             channels: view.channels(),
             frames: view.frames(),
-            samples: Pcm::CookedProduct(product),
+            samples: Pcm::CookedProduct {
+                bytes: product,
+                key,
+            },
         })
+    }
+
+    #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+    pub(crate) fn web_key(&self) -> usize {
+        match &self.samples {
+            Pcm::CookedProduct { key, .. } => *key,
+            _ => unreachable!("worklet voices use transferred sound products"),
+        }
     }
 
     pub(crate) fn new(samples: Arc<[i16]>, channels: u8) -> Result<Self, Error> {
@@ -66,7 +80,7 @@ impl Clip {
             Pcm::Owned(samples) => samples[index],
             Pcm::Cooked(pcm) => i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]]),
             #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
-            Pcm::CookedProduct(product) => {
+            Pcm::CookedProduct { bytes: product, .. } => {
                 let pcm = &product[product.len() - self.frames as usize * channels * 2..];
                 i16::from_le_bytes([pcm[index * 2], pcm[index * 2 + 1]])
             }
@@ -175,6 +189,11 @@ mod bank {
         pub(crate) fn retire(&mut self, index: usize) {
             self.retired.push(index);
             self.collect();
+        }
+
+        #[cfg(all(target_arch = "wasm32", feature = "mix-module"))]
+        pub(crate) fn is_pinned(&self, index: usize) -> bool {
+            self.bank.0[index].pins.load(Ordering::Acquire) != 0
         }
 
         pub(crate) fn collect(&mut self) {

@@ -1,4 +1,4 @@
-import { defaults, dependency, fates, initMix, maxPieceBytes, portSettings, rows } from './port.mjs';
+import { defaults, dependency, fates, initMix, maxPieceBytes, portSettings, rows, soundColumn } from './port.mjs';
 
 /** A browser sound-output setup or operation failure. */
 export class AudioOutputError extends Error {
@@ -47,7 +47,10 @@ export class AudioHandle {
     #priorRecord;
     #continuity;
     #assets = new Map();
+    #retired = new Set();
     #slots = new Map();
+    #soundKeys = new Map();
+    #nextSoundKey = 0;
 
     constructor(wasm, bytes, config) {
         this.#wasm = wasm;
@@ -62,7 +65,7 @@ export class AudioHandle {
     async open(options = {}) {
         if (this.#device) throw new AudioOutputError('an output is already attached');
         const { mode = 'audible', tapFrames = 0, worklet = new URL('./worklet.mjs', import.meta.url),
-            port = portSettings, trace, reference = false } = options;
+            port = portSettings, trace, reference = false, followVisibility = false } = options;
         if (!['audible', 'silenced'].includes(mode) ||
             (mode === 'silenced' && (!Number.isSafeInteger(tapFrames) || tapFrames < 1)) ||
             (reference && mode !== 'silenced')) {
@@ -76,14 +79,16 @@ export class AudioHandle {
         const device = new ChromeOutput({
             wasm: this.#wasm, moduleBytes: this.#moduleBytes, config: this.#config,
             assets: this.#assets, worklet, tapFrames: mode === 'silenced' ? tapFrames : 0,
-            port, trace, reference, epoch: this.#epoch, priorRecord: this.#priorRecord,
+            port, trace, reference, followVisibility, epoch: this.#epoch, priorRecord: this.#priorRecord,
             continuity: this.#continuity,
+            soundKeys: this.#soundKeys,
+            retired: this.#retired,
             setEpoch: epoch => { this.#epoch = epoch; },
             detach: (record, continuity) => {
                 this.#priorRecord = record;
                 this.#continuity = continuity;
                 this.#device = null;
-                for (const [key, asset] of this.#assets) if (asset.retired) this.#assets.delete(key);
+                this.#pruneRetired();
             },
         });
         this.#device = device;
@@ -105,22 +110,34 @@ export class AudioHandle {
     }
 
     #sound(product, replacement) {
+        if (this.#nextSoundKey === 0xffffffff) throw new AudioHandleError('sound product keys exhausted');
         const bytes = this.#product(product);
         const wasm = this.#wasm;
         const sound = wasm.audio_web_page_sound(bytes.length, replacement);
         if (!sound) throw new AudioHandleError('sound product, identity or table capacity was rejected');
         const slot = wasm.audio_web_page_sound_slot(sound) - 1;
         if (replacement) this.#retire(replacement);
-        this.#slots.set(sound, slot);
-        this.#assets.set(slot, { bytes, retired: false });
+        const key = ++this.#nextSoundKey;
+        this.#slots.set(sound, key);
+        this.#soundKeys.set(slot, key);
+        this.#assets.set(key, { bytes, slot });
         return sound;
     }
 
     #retire(sound) {
-        const slot = this.#slots.get(sound);
+        const key = this.#slots.get(sound);
         this.#slots.delete(sound);
-        if (this.#device) this.#assets.get(slot).retired = true;
-        else this.#assets.delete(slot);
+        this.#retired.add(key);
+        if (this.#device) this.#device.pruneRetired();
+        else this.#pruneRetired();
+    }
+
+    #pruneRetired() {
+        for (const key of this.#retired) {
+            if (this.#continuity?.sounds.has(key)) continue;
+            this.#assets.delete(key);
+            this.#retired.delete(key);
+        }
     }
 
     addSound(product) { return this.#sound(product, 0n); }
@@ -134,7 +151,7 @@ export class AudioHandle {
         const bytes = this.#product(product);
         const track = this.#wasm.audio_web_page_music(bytes.length);
         if (!track) throw new AudioHandleError('music product or table capacity was rejected');
-        this.#assets.set(-track, { bytes, retired: false });
+        this.#assets.set(-track, { bytes });
         return track;
     }
 
@@ -234,6 +251,7 @@ class ChromeOutput {
     #abort = new AbortController();
     #ready = new Map();
     #uploads = new Map();
+    #releasing = new Set();
     #pending = new Map();
     #inFlight = new Map();
     #sequence = 0;
@@ -276,6 +294,13 @@ class ChromeOutput {
         this.#state = state;
     }
 
+    get #hidden() { return this.#options.followVisibility && document.hidden; }
+
+    #visibilityChanged() {
+        const operation = this.#hidden ? this.suspend() : this.resume();
+        operation.catch(error => this.#failure(error));
+    }
+
     async setup() {
         let activation;
         try {
@@ -291,9 +316,12 @@ class ChromeOutput {
             };
             addEventListener('pointerdown', press, { signal });
             addEventListener('keydown', press, { signal });
+            if (this.#options.followVisibility) {
+                document.addEventListener('visibilitychange', () => this.#visibilityChanged(), { signal });
+            }
             if (navigator.userActivation.hasBeenActive || this.#context.state === 'running') {
                 this.#pressed = true;
-                activation = this.resume();
+                activation = this.#hidden ? this.suspend() : this.resume();
                 // Setup joins this operation once the node is ready.
                 void activation.catch(() => {});
             }
@@ -339,7 +367,7 @@ class ChromeOutput {
     }
 
     async resume() {
-        if (!this.#pressed || this.#closing) return;
+        if (!this.#pressed || this.#closing || this.#hidden) return;
         this.#wantRunning = true;
         await this.#context.resume();
         if (this.#state === 'waiting for a press') this.#transition('starting');
@@ -459,15 +487,26 @@ class ChromeOutput {
         const words = this.#wasm.audio_web_row_words();
         const view = rows(this.#wasm, count);
         for (let offset = 0; offset < view.length; offset += words) {
-            const key = dependency(view.subarray(offset, offset + words));
+            const row = view.subarray(offset, offset + words);
+            this.#encodeSound(row, this.#continuity?.emitters);
+            const key = dependency(row);
             if (!this.#available(key)) return { missing: key };
         }
         return { count, data: view.slice() };
     }
 
+    #encodeSound(row, emitters) {
+        const column = soundColumn(row);
+        if (column === undefined) return;
+        // Page slot indices are reusable. A worklet key identifies one version for
+        // as long as anything can still refer to its samples.
+        const retained = emitters?.get(row[5]);
+        row[column] = BigInt(retained ?? this.#options.soundKeys.get(Number(row[column])));
+    }
+
     #prepareStart() {
         if (this.#closing || !this.#setupReady || this.#options.reference || this.#starting || this.#live || this.#stopWaiting || !this.#wantRunning ||
-            this.#context?.state !== 'running') return;
+            this.#hidden || this.#context?.state !== 'running') return;
         const snapshot = this.#snapshot();
         if (snapshot.missing !== undefined) return;
         this.#wasm.audio_web_page_start(this.#epoch);
@@ -502,22 +541,14 @@ class ChromeOutput {
         let batch;
         while (count < credit && wasm.audio_web_page_peek()) {
             const row = rows(wasm, 1);
+            this.#encodeSound(row);
             if (!this.#available(dependency(row))) break;
             batch ??= new BigUint64Array((credit + (snapshot?.count ?? 0)) * words);
             batch.set(row, count++ * words);
             if (row[0] === 1n) this.#inFlight.set(row[12], { play: row.slice(), ordinal: this.#sentCommands + count });
             wasm.audio_web_page_pop();
         }
-        const retire = [];
-        if (!wasm.audio_web_page_peek()) {
-            for (const [key, asset] of this.#options.assets) {
-                if (asset.retired && asset !== this.#piece?.asset) {
-                    this.#options.assets.delete(key);
-                    const ready = this.#ready.delete(key);
-                    if (this.#uploads.delete(key) || ready) retire.push(key);
-                }
-            }
-        }
+        const retire = this.pruneRetired(true);
         if (snapshot) {
             batch ??= new BigUint64Array(snapshot.data.length);
             batch.set(snapshot.data, count * words);
@@ -540,20 +571,55 @@ class ChromeOutput {
     }
 
     #nextCommandReady() {
-        return this.#wasm.audio_web_page_peek() && this.#available(dependency(rows(this.#wasm, 1)));
+        return this.#commandDependency().ready;
+    }
+
+    #commandDependency() {
+        if (!this.#wasm.audio_web_page_peek()) return {};
+        const row = rows(this.#wasm, 1);
+        this.#encodeSound(row);
+        const key = dependency(row);
+        return { ready: this.#available(key), key };
+    }
+
+    pruneRetired(posting = false) {
+        const retire = [];
+        // A prepared snapshot is a copy of the page mailbox. Keep any of its
+        // products until the frame carrying it is posted ahead of retirement.
+        if (this.#starting && !posting) return retire;
+        const { assets, retired, soundKeys } = this.#options;
+        for (const key of retired) {
+            if (this.#releasing.has(key) || this.#piece?.key === key) continue;
+            const asset = assets.get(key);
+            if (soundKeys.get(asset.slot) === key &&
+                this.#wasm.audio_web_page_sound_pinned(asset.slot)) continue;
+            if (!this.#starting && this.#continuity?.sounds.has(key)) continue;
+            const ready = this.#ready.has(key);
+            const partial = this.#uploads.has(key);
+            if (!posting && (ready || partial)) continue;
+            if (ready || partial) {
+                retire.push(key);
+                this.#ready.delete(key);
+                this.#uploads.delete(key);
+            }
+            if (ready) this.#releasing.add(key);
+            else {
+                assets.delete(key);
+                retired.delete(key);
+            }
+        }
+        return retire;
     }
 
     #sendPiece() {
         if (this.#piece) return;
-        const wasm = this.#wasm;
-        const blocked = this.#live && wasm.audio_web_page_peek()
-            ? dependency(rows(wasm, 1)) : undefined;
+        const blocked = this.#live ? this.#commandDependency().key : undefined;
         const needed = this.#live || this.#starting ? blocked : this.#snapshot().missing;
         const key = needed === undefined ? this.#backgroundPiece() : needed;
         if (key === undefined) return;
         const asset = this.#options.assets.get(key);
         const progress = this.#uploads.get(key);
-        const offset = progress?.asset === asset ? progress.offset : 0;
+        const offset = progress?.offset ?? 0;
         this.#pieceDue = false;
         const { bytes } = asset;
         const end = Math.min(offset + this.#options.port.pieceBytes, bytes.length);
@@ -566,11 +632,12 @@ class ChromeOutput {
     }
 
     #backgroundPiece() {
-        for (const [key, { asset }] of this.#uploads) {
-            if (!asset.retired) return key;
+        const { assets, retired } = this.#options;
+        for (const key of this.#uploads.keys()) {
+            if (!retired.has(key)) return key;
         }
-        for (const [key, asset] of this.#options.assets) {
-            if (!asset.retired && !this.#available(key)) return key;
+        for (const key of assets.keys()) {
+            if (!retired.has(key) && !this.#available(key)) return key;
         }
     }
 
@@ -587,6 +654,10 @@ class ChromeOutput {
         }
         if (this.#pending.size >= bound - 1) return; // Reserve one place for a stop.
         if (frame && (this.#live || this.#starting)) this.#frame();
+        if (!this.#live && !this.#starting) {
+            const retire = this.pruneRetired(true);
+            if (retire.length) this.#post('frame', { retire, commands: 0, snapshot: 0, epoch: this.#epoch });
+        }
         if (this.#pending.size >= bound - 1) return;
         if (this.#control) {
             const { type, body, transfers, ...promise } = this.#control;
@@ -634,7 +705,19 @@ class ChromeOutput {
             const state = new BigUint64Array(data.checkpoint);
             const tracks = [state[4], state[words], state[2 * words], state[3 * words]]
                 .filter(id => id !== 0n).map(id => -Number(id));
-            this.#continuity = { buffer: data.checkpoint, tracks: new Set(tracks) };
+            const emitters = new Map();
+            for (let offset = 4 * words; offset < state.length; offset += words) {
+                emitters.set(state[offset], Number(state[offset + 2]));
+            }
+            this.#continuity = {
+                buffer: data.checkpoint, tracks: new Set(tracks), emitters, sounds: new Set(emitters.values()),
+            };
+        }
+        for (const released of data.released ?? []) {
+            const key = Number(released);
+            this.#releasing.delete(key);
+            this.#options.assets.delete(key);
+            this.#options.retired.delete(key);
         }
         this.#options.trace?.({
             kind: 'reply', id: data.id, type: pending.type, sentAt: pending.sentAt, at: Date.now(),

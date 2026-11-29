@@ -31,6 +31,10 @@ impl Handle {
         self.sample_index(sound)
     }
 
+    pub(crate) fn web_sound_pinned(&self, slot: usize) -> bool {
+        self.samples.is_pinned(slot)
+    }
+
     pub(crate) fn web_received(&self, outcome: Outcome) {
         let serial = self.transport.serial.fetch_add(1, Ordering::SeqCst);
         self.transport.outcomes.push(serial, outcome);

@@ -94,12 +94,11 @@ impl Mix {
         self.music.checkpoint()
     }
 
-    pub(crate) fn web_emitter_phases(&self) -> impl Iterator<Item = (u64, f64)> + '_ {
-        self.emitters
-            .slots
-            .iter()
-            .flatten()
-            .filter_map(|voice| voice.emitter.map(|id| (id, voice.web_position())))
+    pub(crate) fn web_emitter_sources(&self) -> impl Iterator<Item = (u64, f64, usize)> + '_ {
+        self.emitters.slots.iter().flatten().filter_map(|voice| {
+            let (phase, key) = voice.web_source();
+            voice.emitter.map(|id| (id, phase, key))
+        })
     }
 
     pub(crate) fn web_restore_music(&mut self, checkpoint: MusicCheckpoint) {
