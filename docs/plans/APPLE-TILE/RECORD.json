@@ -2,10 +2,10 @@
   "module": "APPLE-TILE",
   "adopted": true,
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
-    "commit": "3854818204ec8be442f7f0b90aa8086048c1b5c3",
-    "hash": "0985c59d765dd5c0db9e168ac8918ec716a7e3b511836d7cc3c168fc98c80680",
+    "commit": "bd39e5ffc2cdc8d0ad51b8feb169afbfb2dafe00",
+    "hash": "170fda5e40cc5e5b4225f31d3a0b6794eb4d4d53f836f79e2143d0dfe3dc3cc5",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -17,12 +17,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 85439,
-      "cached": 980736,
-      "output": 5601,
+      "input": 41335,
+      "cached": 337792,
+      "output": 2320,
       "turns": 1
     },
-    "at": "2026-11-29T13:31:37Z"
+    "at": "2026-11-29T13:36:00Z"
   },
   "work_packages": {
     "WP0": {
@@ -957,7 +957,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/APPLE-TILE/design-review.md",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review-1.md",
       "commit": "0f04b21b434baa6d93ee95d57a4262137aaaefcc",
       "hash": "fe86de66171d5da3783263fd7fe8d711aef3c513c002d8fc7ab316aeef047927",
       "by": "review",
@@ -980,6 +980,29 @@
       "items_owed": [
         "WP14"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/APPLE-TILE/design-review-1.md",
+      "commit": "3854818204ec8be442f7f0b90aa8086048c1b5c3",
+      "hash": "0985c59d765dd5c0db9e168ac8918ec716a7e3b511836d7cc3c168fc98c80680",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 85439,
+        "cached": 980736,
+        "output": 5601,
+        "turns": 1
+      },
+      "at": "2026-11-29T13:31:37Z"
     }
   ]
 }
