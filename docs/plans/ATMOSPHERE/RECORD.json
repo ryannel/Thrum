@@ -8,7 +8,10 @@
       ".orchestrate/evidence/ATMOSPHERE/design-review-3.md",
       ".orchestrate/evidence/ATMOSPHERE/design-review.md"
     ],
-    "at": "2026-11-28T02:52:42Z"
+    "at": "2026-11-28T02:52:42Z",
+    "items_owed": [
+      "WP15"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -1346,6 +1349,15 @@
         "at": "2026-11-28T02:52:42Z"
       },
       "ends_stretch": true
+    },
+    "WP15": {
+      "definitions": "250fc49aa1df133d245e83a5a136b893f8e57e06f8888aad354198be9ae2741c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The builder of ATMOSPHERE WP14 says main fails the registered native exact baseline comparisons without its branch: the ",
+        "at": "2026-11-29T02:42:17Z"
+      }
     }
   },
   "tasks": [
@@ -1488,11 +1500,15 @@
     {
       "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 7 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-28T02:52:42Z"
+    },
+    {
+      "task": "The builder of ATMOSPHERE WP14 says main fails the registered native exact baseline comparisons without its branch: the pre-WP14 parent e579bf5d9c40 rebuilt clean with rustup 1.99.1 differs from its M1 reference by 17 pixels (Portable SDR approach) and its M2 reference by 5,594 pixels (Portable BGRA8 mirror-light); Chrome digests pass. Evidence: .claude/worktrees/atmosphere/.orchestrate/evidence/ATMOSPHERE/WP14/native-off-control/README.md. Find what breaks it (a toolchain or driver change, or a module change), and plan the fix in the owning module, in its plan or as its next work package, so WP14 can prove its off path and refresh references.",
+      "at": "2026-11-29T02:42:17Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-28T02:52:42Z"
+    "host": "codex",
+    "at": "2026-11-29T02:42:17Z"
   },
   "design_history": [
     {
