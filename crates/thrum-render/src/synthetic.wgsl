@@ -245,27 +245,35 @@ fn cascade_receiver(index: u32, receiver: ShadowReceiver, size: f32) -> CascadeR
 
 fn caster_gap(index: u32, receiver: CascadeReceiver, texel: vec2<i32>, size: f32,
     phase: vec2<f32>) -> f32 {
+    let depth = textureLoad(shadow_maps, texel, i32(index), 0);
+    // Cleared texels and surfaces at or behind the receiver cannot block.
+    if depth <= max(0.0, receiver.depth + receiver.epsilon) { return 0.0; }
     let uv = (vec2<f32>(texel) + 0.5 + phase) / size;
     let delta = uv - receiver.uv;
-    let depth = textureLoad(shadow_maps, texel, i32(index), 0);
     let gap = depth - receiver.depth - dot(receiver.gradient, delta);
+    if gap <= receiver.bias { return 0.0; }
     let tolerance = receiver.epsilon + receiver.tolerance_per_uv * length(delta);
-    if depth <= 0.0 || depth <= receiver.depth + receiver.epsilon || gap <= max(receiver.bias, tolerance) {
-        return 0.0;
-    }
+    if gap <= tolerance { return 0.0; }
     return gap / receiver.metres_to_depth;
 }
 
 fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,
     upper: f32) -> vec2<f32> {
-    var nearest = NO_BLOCKER;
+    let centre = receiver.uv * size;
+    let centre_texel = vec2<i32>(centre);
+    let centre_in_bounds = all(centre >= vec2(0.0)) && all(centre < vec2(size));
     var centre_gap = 0.0;
-    for (var tap = 0u; tap < 9u; tap++) {
-        let offset = select(SHADOW_DISK[(tap * 4u + 1u) % 32u], vec2(0.0), tap == 0u);
-        let pixel = receiver.uv * size + offset * radius;
+    if centre_in_bounds {
+        centre_gap = caster_gap(index, receiver, centre_texel, size, vec2(0.0));
+    }
+    var nearest = select(NO_BLOCKER, centre_gap, centre_gap > lower && centre_gap <= upper);
+    if radius == 0.0 { return vec2(nearest, centre_gap); }
+    for (var tap = 1u; tap < 9u; tap++) {
+        let pixel = centre + SHADOW_DISK[(tap * 4u + 1u) % 32u] * radius;
         if any(pixel < vec2(0.0)) || any(pixel >= vec2(size)) { continue; }
-        let gap = caster_gap(index, receiver, vec2<i32>(pixel), size, vec2(0.0));
-        if tap == 0u { centre_gap = gap; }
+        let texel = vec2<i32>(pixel);
+        if centre_in_bounds && all(texel == centre_texel) { continue; }
+        let gap = caster_gap(index, receiver, texel, size, vec2(0.0));
         if gap > lower && gap <= upper { nearest = min(nearest, gap); }
     }
     return vec2(nearest, centre_gap);
@@ -280,8 +288,11 @@ fn contact_filter(layer: u32, receiver: CascadeReceiver, size: f32, lower: f32, 
     let hi = centre + SUN_MIN_FILTER_RADIUS;
     let first = floor(lo);
     var lit = 0.0;
-    for (var y = 0u; y < 4u; y++) {
-        for (var x = 0u; x < 4u; x++) {
+    // The 2.5-texel interval intersects three or four texels per axis.
+    // A zero-area fringe has no contribution and needs no depth read.
+    let count = vec2<u32>(ceil(hi) - first);
+    for (var y = 0u; y < count.y; y++) {
+        for (var x = 0u; x < count.x; x++) {
             let sample = first + vec2(f32(x), f32(y));
             let weight = max(vec2(0.0), min(hi, sample + 1.0) - max(lo, sample));
             let texel = vec2<i32>(clamp(sample, vec2(0.0), vec2(size - 1.0)));
