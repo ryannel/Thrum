@@ -1070,6 +1070,8 @@ impl BrowserGame {
                 "presented": sample.surface_presented, "observation_ns": sample.observation.as_nanos(),
                 "callback_cpu_ns": sample.wall.as_nanos(),
                 "render_extent": sample.render_extent, "output_extent": sample.output.output_extent,
+                "render_cpu_ns": sample.render_cpu.as_nanos(),
+                "scale": sample.governor.as_ref().map(|quality| quality.state.scale.percent()),
                 "tier": sample.governor.as_ref().map(|quality| quality.state.tier),
                 "tick_cpu_ns": sample.tick_cpu.as_nanos(),
                 "extract_cpu_ns": sample.extract_cpu.as_nanos(),

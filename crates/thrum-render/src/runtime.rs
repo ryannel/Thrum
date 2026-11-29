@@ -524,7 +524,7 @@ pub struct FrameSample {
     pub culling_selection: crate::synthetic::CullingSelection,
     /// Requested and resolved direct-light shadow methods.
     pub shadow_selection: crate::synthetic::ShadowSelection,
-    /// Requested and admitted traced ambient occlusion.
+    /// Requested and resolved ambient occlusion.
     pub ambient_occlusion: crate::capabilities::AmbientOcclusionSelection,
     /// Instances camera culling drew, read back on completion without
     /// timestamps. `None` for Direct, which lists nothing, and when the

@@ -237,16 +237,32 @@
     },
     "RAY_TRACING_WP5": {
       "implementation": "Opt-in Apple tile ambient occlusion shares the soft Sun trace dispatch when both run. A separate receiver pass replays opaque geometry against the forward depth and records the visible world position. Each ambient sample uses a single radius-bounded query and the common ray origin. The forward pass retains its three colour targets. The effect retains finite submitted history and receiving-plane filtering. Live extent changes reuse prepared resources. Cooked valley geometry and cloud Shade publish through the same candidate boundary.",
-      "functional_validation": "Metal proofs verified direct-light and soft Sun sample parity, the declared radius from thin visible receivers, rejection of rear and out-of-range sheets, detection of a 5 mm witness at 100 m, runtime extent switches, steady allocations and reported fallback. A forward-only Metal contributor installed and drew using the three original targets while ambient was admitted. Portable forward WGSL matches the prior source exactly.",
+      "functional_validation": "Metal proofs verified direct-light and soft Sun sample parity, the declared radius from thin visible receivers, rejection of rear and out-of-range sheets, detection of a 5 mm witness at 100 m, runtime extent switches, steady allocations and reported fallback. A forward-only Metal contributor installed and drew using the three original targets while ambient was admitted. With ambient occlusion off, forward WGSL preserves the prior source. The portable fallback uses the shared screen-space read.",
       "experienced_quality": "Fixed Metal pairs show contact at the props, grounded cooked balloon basket and lookout ramp fold, including the prop under the visible overcast sky. Fixed turns and numbered realtime sequences show offscreen occlusion, a smooth settled face at native size and clearing after 16 submitted frames plus one.",
       "platform_performance": {
         "mac_apple_tile": "Contended paired route records contain ambient visibility and receiver raster pass times, timed-pass spans and frame CPU times at off, half and full, with investigation of the observed tripwires.",
-        "browser": "Ray ambient occlusion is unqualified. The portable recipe resolves it off.",
+        "browser": "The portable recipe in Chrome has no traced ambient occlusion and resolves a traced preference to screen-space occlusion at the requested radius.",
         "ios": "Ray ambient occlusion is unqualified."
       },
       "evidence": [
         "../../.orchestrate/evidence/RAY-TRACING/WP5/forward-contract/README.md",
         "../../.orchestrate/evidence/RAY-TRACING/WP5/forward-contract/cost.md"
+      ]
+    },
+    "ATMOSPHERE_WP14": {
+      "implementation": "The showcase valley and exit request screen-space ambient occlusion at 1 m. The renderer prepares a single selected method. A rejected traced preference keeps its radius and reports the admission reason when it falls back to screen-space.",
+      "functional_validation": "CPU guards cover selection, shader composition, quality and launch. Metal tests cover contact, open ground, radius, thin geometry, direct-light bytes, traced fallback and extents, submission history, resets, removal and render-scale steps. Chrome index.html reports screen-space occlusion at 1 m in both cooked scenes.",
+      "experienced_quality": "Mac Metal held pairs show ground contact under the sphere shadow, at dusk and beside a ridge shadow. Chrome held pairs show corresponding contacts at the same poses. The complete moving inspection is open.",
+      "platform_performance": {
+        "mac": "Capture-off paired pass observations on the M3 Max were taken under shared load. The Apple rows forced 67% output and 120 Hz. Cost tripwire trials remain open.",
+        "browser": "Chrome WebGPU ran the ordinary cooked pages and the held pairs. Capture-off timings were taken under shared load."
+      },
+      "scope": "Off-screen occluders and ambient occlusion in a secondary view remain open. Local lamp shadows remain open on devices or recipes without ray queries.",
+      "evidence": [
+        "../../.orchestrate/evidence/ATMOSPHERE/WP14/scale-corner.log",
+        "../../.orchestrate/evidence/ATMOSPHERE/WP14/held/README.md",
+        "../../.orchestrate/evidence/ATMOSPHERE/WP14/ordinary-chrome-pages.json",
+        "../../.orchestrate/evidence/ATMOSPHERE/WP14/cost.md"
       ]
     },
     "SCENE_VIEWS": {
@@ -597,7 +613,7 @@
         "../../.orchestrate/evidence/render/M2-CASCADES-2026-11-04.md",
         "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"
       ],
-      "scope": "Contact darkening in shade on the default path, the moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open."
+      "scope": "The ATMOSPHERE_WP14 record covers contact darkening in shade on the default path. The moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open."
     },
     "A2_render_extraction": {
       "implementation": "partial_committed_visual_page_leases_serial_soa_extraction_and_sparse_prepared_gpu_instance_update",
@@ -5679,7 +5695,7 @@
       "technique": "Cascaded Sun shadows with finite-disk PCSS and receiver-plane PCF",
       "source": "https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps",
       "owner": "thrum-render portable",
-      "status": "Implementation uses camera-centred nested cascades and paired near and broad blocker searches. Four shifted drawings place near outlines at quarter-texel intervals. CPU checks cover the fit and width threshold. Metal captures and tests cover the 0.6-texel caster, adjacent blends, radial reach in ordinary and secondary views, the finest-cascade penumbra, behind-camera and height-only casters, and warm and cold depth equality in every layer. The C1 sphere edge slides in the retained Metal motion capture. Mac and Chrome have fixed image comparisons. Paired exit timings are recorded under shared load. Contact darkening in shade on the default path, the moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open.",
+      "status": "Implementation uses camera-centred nested cascades and paired near and broad blocker searches. Four shifted drawings place near outlines at quarter-texel intervals. CPU checks cover the fit and width threshold. Metal captures and tests cover the 0.6-texel caster, adjacent blends, radial reach in ordinary and secondary views, the finest-cascade penumbra, behind-camera and height-only casters, and warm and cold depth equality in every layer. The C1 sphere edge slides in the retained Metal motion capture. Mac and Chrome have fixed image comparisons. Paired exit timings are recorded under shared load. The ATMOSPHERE_WP14 record covers contact darkening in shade on the default path. The moving edge on the west-lookout spur, the exact finite-disk match and prop shadows past the cascade reach remain open.",
       "evidence": "../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md"
     },
     {

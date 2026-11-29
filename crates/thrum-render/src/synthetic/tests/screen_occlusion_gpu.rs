@@ -5,7 +5,7 @@ use crate::capabilities::{
     AmbientOcclusionRequest::{Off, Radius},
     DeviceProfile, RayStructureSelection,
 };
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 const EXTENT: u32 = 128;
 const RADIUS: f32 = 0.8;
@@ -66,6 +66,15 @@ impl<'a> Draw<'a> {
         scene: SyntheticScene,
         light: FrameLighting,
     ) -> Self {
+        Self::with_source(gpu, scene, light, CaptureSource::Sdr)
+    }
+
+    fn with_source(
+        gpu: &'a crate::test_device::Opened,
+        scene: SyntheticScene,
+        light: FrameLighting,
+        source: CaptureSource,
+    ) -> Self {
         let prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
             &gpu.capabilities,
             &gpu.queue,
@@ -74,7 +83,9 @@ impl<'a> Draw<'a> {
             1.0,
         ))
         .unwrap();
-        let target = OffscreenTarget::new(&gpu.device, &prepared, EXTENT, EXTENT).unwrap();
+        let target =
+            OffscreenTarget::with_capture_source(&gpu.device, &prepared, EXTENT, EXTENT, source)
+                .unwrap();
         let readback = target.readback(&gpu.device);
         Self {
             gpu,
@@ -487,6 +498,39 @@ fn allocations(device: &wgpu::Device) -> [isize; 6] {
     ]
 }
 
+fn projection(view: &SyntheticView) -> Mat4 {
+    Mat4::from_cols_array_2d(&view.view_proj_columns())
+}
+
+fn fraction(view: &SyntheticView, point: Vec3) -> Vec2 {
+    projection(view).project_point3(point).truncate() * Vec2::new(0.5, -0.5) + Vec2::splat(0.5)
+}
+
+fn unconverted_patch(view: &SyntheticView, contact: Vec3, previous: f32, current: f32) -> Vec3 {
+    let wrong_fraction = fraction(view, contact) * (previous / current);
+    assert!(wrong_fraction.cmpgt(Vec2::ZERO).all() && wrong_fraction.cmplt(Vec2::ONE).all());
+    let clip = wrong_fraction * Vec2::new(2.0, -2.0) + Vec2::new(-1.0, 1.0);
+    let point = projection(view).inverse().project_point3(clip.extend(0.02));
+    let eye = Vec3::from_array(view.camera_position());
+    let ray = point - eye;
+    eye - ray * (eye.y / ray.y)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "fixture projects within the drawn rectangle"
+)]
+fn scene_linear_value(draw: &Draw<'_>, bytes: &[u8], point: Vec3) -> u16 {
+    let view = &draw.prepared.view_sample;
+    let [width, height] = view.render_scale().extent([EXTENT; 2]);
+    let pixel = fraction(view, point) * Vec2::new(width as f32, height as f32)
+        + Vec2::from_array(view.raster_jitter_pixels());
+    let offset = (pixel.y as usize * EXTENT as usize + pixel.x as usize) * 8;
+    // Nonnegative half-float words are ordered by radiance.
+    u16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap())
+}
+
 #[test]
 fn screen_occlusion_gpu_scale_steps_preserve_contacts_and_allocate_nothing() {
     let Some(gpu) = portable("screen-space history through render scale steps") else {
@@ -495,13 +539,15 @@ fn screen_occlusion_gpu_scale_steps_preserve_contacts_and_allocate_nothing() {
     let mut scene = scene();
     let view = scene.view.with_reconstruction(true);
     scene.view = view;
-    let mut off = Draw::new(&gpu, scene.clone(), sky_light());
-    scene.ambient_occlusion = request(RADIUS);
-    let mut draw = Draw::new(&gpu, scene, sky_light());
+    let mut off = Draw::with_source(&gpu, scene.clone(), sky_light(), CaptureSource::SceneLinear);
+    let radius = 0.62;
+    scene.ambient_occlusion = request(radius);
+    let mut draw = Draw::with_source(&gpu, scene, sky_light(), CaptureSource::SceneLinear);
     draw.settled();
     off.settled();
     let before = allocations(&gpu.device);
-    for (scale, quality) in [(RenderScale::Half, 0), (RenderScale::Native, 2)] {
+    let mut previous = RenderScale::Native;
+    for (scale, quality) in [(RenderScale::Percent67, 0), (RenderScale::Native, 2)] {
         for arm in [&mut off, &mut draw] {
             arm.scene.view = view.with_render_scale(scale);
         }
@@ -512,14 +558,36 @@ fn screen_occlusion_gpu_scale_steps_preserve_contacts_and_allocate_nothing() {
         draw.prepared.commit_ambient_quality();
         let control = off.frame(true);
         let actual = draw.frame(true);
+        let width = |scale: RenderScale| scale.extent([EXTENT; 2])[0] as f32;
+        // At the upscale, use the near right corner. Its wrong address
+        // lands past the box's projected edge rather than on its face.
+        let contact_point = if scale == RenderScale::Native {
+            Vec3::new(0.83, 0.0, -0.43)
+        } else {
+            contact()
+        };
+        let wrong = unconverted_patch(&view, contact_point, width(previous), width(scale));
+        let distance = ((wrong - BOX).abs() - Vec3::new(0.35, 0.45, 0.35))
+            .max(Vec3::ZERO)
+            .length();
         assert!(
-            sample(&view, &control, contact()).saturating_sub(sample(&view, &actual, contact()))
-                >= 2
+            distance > 2.0 * radius,
+            "{wrong:?} is only {distance} m from the box"
+        );
+        println!("At {scale:?} the wrong-address patch is {wrong:?}, {distance} m from the box");
+        assert!(
+            scene_linear_value(&off, &control, contact_point).saturating_sub(scene_linear_value(
+                &draw,
+                &actual,
+                contact_point
+            )) >= 2
         );
         assert!(
-            sample(&view, &control, open_ground()).abs_diff(sample(&view, &actual, open_ground()))
+            scene_linear_value(&off, &control, wrong)
+                .abs_diff(scene_linear_value(&draw, &actual, wrong))
                 <= 1
         );
+        previous = scale;
     }
     assert_eq!(allocations(&gpu.device), before);
 }

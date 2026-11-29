@@ -975,7 +975,10 @@ async fn record(
     let elapsed_observation = (motion_capture && !target_wind) || sprite_motion(scenario);
     let sprite_scroll_timings = scenario == "sprites-scroll"
         && crate::content::launch_value("THRUM_SPRITE_PASS_TIMING").as_deref() == Ok("1");
-    let measure_passes = !(elapsed_observation || target_wind) || sprite_scroll_timings;
+    let observer_pass_timings = matches!(capture_output, RuntimeCaptureOutput::ObserverOnly)
+        && crate::content::launch_value("THRUM_CAPTURE_PASS_TIMINGS").as_deref() == Ok("on");
+    let measure_passes =
+        !(elapsed_observation || target_wind) || sprite_scroll_timings || observer_pass_timings;
     if !measure_passes {
         driver.set_timing_requested(false);
     }
