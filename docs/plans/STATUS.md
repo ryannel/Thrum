@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 40 modules done · 16 in progress · 1 to come
+24 of 40 modules done · 15 in progress · 1 to come
 
 ### Needs you now
 
@@ -393,7 +393,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - Capture verdicts remain reliable when builders load the Mac (T2-CAPTURE WP5): In Progress · [plan](T2-CAPTURE/PLAN.md) · [latest review](../../.orchestrate/evidence/T2-CAPTURE/WP5-review.md)
-- Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): Ready for Review · [plan](ATMOSPHERE/PLAN.md) · [latest review](../../.orchestrate/evidence/ATMOSPHERE/WP14-review.md)
 - One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel (WATERS WP27): Not Started · [plan](WATERS/PLAN.md)
 - CLOUDS WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings: Blocked: Needs Context: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after the sole permitted candidate failed both screens. The lead finds the missing fact, or asks you for it
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A planner needs to resolve the middle-gauge overlap and plunge contact while preserving the recorded paths and chart footprint. The lead finds the missing fact, or asks you for it
@@ -403,6 +402,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14), 29 Nov · [review](../../.orchestrate/evidence/ATMOSPHERE/WP14-review.md)
 - A walk through a small 3D world steps the same on the Mac, in Chrome and on the iPhone simulator, its cost is on record, and a game maker can use 3D queries from the guide (SIM-3D WP5), 29 Nov · [review](../../.orchestrate/evidence/SIM-3D/WP5-review.md)
 - The native matrices can run exact checkpoints and elapsed motion separately (APPLE-TILE WP14), 29 Nov · [review](../../.orchestrate/evidence/APPLE-TILE/WP14-review.md)
 - A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does (GAME-SDK WP2), 29 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
@@ -536,7 +536,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 29 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP14 of 13 · Ready for Review |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | Done 29 Nov |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Waiting: On Dependency, T2-CAPTURE:WP5 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 27 Nov |
@@ -560,7 +560,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, SHOWCASE:WP8 |
-| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, and props are grounded by ray-traced ambient occlusion; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close | Waiting: On Dependency, SHOWCASE:WP8, ATMOSPHERE:WP14 |
+| 32 | RAY-TRACING | On the Mac, the Sun and lamps cast ray-traced shadows that are right at contact and soften with distance, and props are grounded by ray-traced ambient occlusion; a person turns them on with a launch setting, and where rays cannot run the scene draws shadow maps as today | CULLING WP3 and CONTENT-LOOP WP2 to start; ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and SHOWCASE WP5 for shadows; EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP2 for soft shadows; SHOWCASE WP8 and ATMOSPHERE WP14 to close | Waiting: On Dependency, SHOWCASE:WP8 |
 | 33 | MESH-SHADING | On the Mac, cooked meshes are culled and drawn a meshlet at a time by the GPU's object and mesh stages, with no draw call for each meshlet, turned on by a launch setting and never by default | CONTENT-LOOP WP2 and COOKED-DRAW WP1 to start; SHOWCASE WP8 to close | Waiting: On Dependency, SHOWCASE:WP8 |
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide | WP20 of 21 · In Progress |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package | Done 21 Nov |
