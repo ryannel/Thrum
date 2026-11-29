@@ -366,6 +366,32 @@
         "by": "plan",
         "task": "Unblock V1-FRAME-COST WP5. The builder wrote: WP5 needs valid per-draw Metal repeats and a matched source or runtime com",
         "at": "2026-11-29T19:39:17Z"
+      },
+      "ready_for_review": {
+        "commit": "5442ff39ede56864d77d7fdcf24a317c93a8a919",
+        "checked": "5442ff39ede56864d77d7fdcf24a317c93a8a919",
+        "at": "2026-11-29T21:33:21Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 452569,
+          "cached": 73297792,
+          "output": 104921,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 452569,
+          "cached": 73297792,
+          "output": 104921,
+          "turns": 1
+        }
       }
     },
     "WP7": {
