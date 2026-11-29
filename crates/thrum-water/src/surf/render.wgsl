@@ -50,22 +50,24 @@ fn surf_shore_face(point: vec2<f32>) -> f32 {
     if wave.z < 1.0e-5 { return 0.0; }
     // Filter the crest phase before applying the face profile so the narrow
     // bright line can travel continuously between the bed lattice nodes.
-    let phase = atan2(wave.y, wave.x);
-    if abs(phase - 0.21) >= 0.68 { return 0.0; }
-    // Read the envelope on either side along the phase contour. Where
-    // the front runs out, narrow its white cross-section into the swell.
-    // Interpolate the model's directions instead of differentiating
-    // the bilinear phase, whose slope can jump at a lattice boundary.
-    let direction = mix(mix(a.previous.xy, b.previous.xy, f.x),
-        mix(c.previous.xy, d.previous.xy, f.x), f.y);
-    let in_cells = direction * vec2<f32>(size - 1u) / span;
+    let phase = atan2(wave.y, wave.x) - BREAKING_FOAM_CENTRE;
+    if abs(phase) >= BREAKING_FOAM_HALF_WIDTH { return 0.0; }
+    // Read one along-crest envelope for the whole cross-section. Starting
+    // each probe at its fragment lets the direction across the face
+    // change where the along-crest envelope ends.
+    let gradient = mix(mix(a.previous.xy, b.previous.xy, f.x),
+        mix(c.previous.xy, d.previous.xy, f.x), f.y) / wave.z;
+    let cells_per_metre = vec2<f32>(size - 1u) / span;
+    let to_crest = -phase * gradient * cells_per_metre / max(dot(gradient, gradient), 1e-8);
+    let crest = grid + to_crest * min(1.0, 4.0 / max(length(to_crest), 1e-8));
+    let in_cells = gradient * cells_per_metre;
     let tangent = vec2(-in_cells.y, in_cells.x) / max(length(in_cells), 1e-8);
     let near = 2.0 * tangent;
     let far = 7.0 * tangent;
-    let nearby = min(surf_shore_strength(grid - near, size, offset),
-        surf_shore_strength(grid + near, size, offset));
-    let neighbourhood = min(surf_shore_strength(grid - far, size, offset),
-        surf_shore_strength(grid + far, size, offset));
+    let nearby = min(surf_shore_strength(crest - near, size, offset),
+        surf_shore_strength(crest + near, size, offset));
+    let neighbourhood = min(surf_shore_strength(crest - far, size, offset),
+        surf_shore_strength(crest + far, size, offset));
     let continuity = clamp(0.14 * wave.z + 0.34 * nearby + 0.52 * neighbourhood, 0.0, 1.0);
     return breaking_front_cover(phase, wave.z, continuity);
 }

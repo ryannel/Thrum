@@ -1,8 +1,9 @@
+const BREAKING_FOAM_CENTRE: f32 = 0.21;
+const BREAKING_FOAM_HALF_WIDTH: f32 = 0.19;
+
 fn breaking_front_cover(phase: f32, strength: f32, continuity: f32) -> f32 {
-    // Narrow the front into a thin fringe before its intensity fades out.
-    let taper = continuity * continuity;
-    let width = mix(0.095, 0.68, taper);
-    let distance = abs(phase - 0.21);
-    let section = 1.0 - smoothstep(0.18 * width, width, distance);
-    return strength * continuity * section;
+    // The bright foam follows the upper face. At the ends, let the sheet
+    // fade in its own cross-section as the crest loses continuation.
+    let face = 1.0 - smoothstep(0.0, BREAKING_FOAM_HALF_WIDTH, abs(phase));
+    return strength * continuity * continuity * face;
 }

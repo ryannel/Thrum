@@ -103,8 +103,8 @@ fn unresolved_throw(sample: SurfPoint, spacing: f32) -> vec2<f32> {
 fn visible_shore_face(point: vec2<f32>, halo: vec2<f32>) -> bool {
     let bounds = cache_settings.vertical_bounds;
     if bounds.z == 0.0 { return true; }
-    // The face is read only by visible water fragments. A bilinear
-    // footprint can reach one node beyond the fragment's world column.
+    // A visible fragment can read the envelope past its crest projection
+    // and tangential footprint.
     let lo = vec3(point.x - halo.x, bounds.x, point.y - halo.y);
     let hi = vec3(point.x + halo.x, bounds.y, point.y + halo.y);
     for (var i = 0u; i < 4u; i++) {
@@ -129,9 +129,8 @@ fn cache_shore_face(i: u32) {
         let span = vec2<f32>(map.size_count_sea.xy - 1u) * map.origin_spacing_margin.z;
         let point = map.origin_spacing_margin.xy + uv * span;
         let distance = abs(point - cache_settings.anchor);
-        // The distant foam reads along the crest as far as seven cells
-        // and interpolates each reading from its four neighbouring nodes.
-        let halo = 8.0 * span / vec2<f32>(size - 1u);
+        // Four cells to reach the crest, seven along it, one for bilinear interpolation.
+        let halo = 12.0 * span / vec2<f32>(size - 1u);
         if max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y)) &&
             visible_shore_face(point, halo) {
             let answer = map_sample(point);
@@ -144,8 +143,8 @@ fn cache_shore_face(i: u32) {
                     if displaced_bed.inside && answer.row.water.x + sample.displacement.y > displaced_bed.bed {
                         result.current = strength * vec4(cos(sample.phase), sin(sample.phase), 1.0, 0.0);
                         // This is a shore-lattice sample. The mesh's history lanes
-                        // are spare here and carry the direction of the breaking wave.
-                        result.previous = vec4(strength * sample.direction, 0.0, 0.0);
+                        // carry the strength-weighted phase gradient in radians per metre.
+                        result.previous = vec4(strength * sample.phase_step * sample.direction, 0.0, 0.0);
                     }
                 }
             }
