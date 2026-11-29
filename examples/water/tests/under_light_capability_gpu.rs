@@ -112,15 +112,15 @@ fn rippled_caustics_without_shafts_leave_open_water_unchanged() {
         for (column, (even, net)) in even.iter().zip(net).enumerate() {
             let a = even[1] / even_scale;
             let b = net[1] / net_scale;
-            if !(12..width - 12).contains(&column) {
+            if (12..width - 12).contains(&column) {
+                brighter += usize::from(b > 1.01 * a);
+                darker += usize::from(b < 0.99 * a);
+            } else {
                 assert_eq!(
                     even.map(|value| (value / even_scale).to_bits()),
                     net.map(|value| (value / net_scale).to_bits()),
                     "open water changed at {column},{row}"
                 );
-            } else {
-                brighter += usize::from(b > 1.01 * a);
-                darker += usize::from(b < 0.99 * a);
             }
         }
     }
