@@ -103,7 +103,7 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     // The ground's optical weight depends on elevation. Stranded foam is
     // patterned separately so a dense stock cannot paint a solid white sheet.
     let sheen = (1.0 - smoothstep(fade_start, reach, above)) * smoothstep(seaward_fade, -0.10 * row.swash, above);
-    let stocks = foam_at(ground.xz, vec4(0.0)).stocks;
+    let stocks = foam_at(ground.xz, vec4(0.0), vec2(0.0)).stocks;
     let openings = foam_noise(ground.xz * vec2(0.87, 1.53));
     let porous = mix(0.10, 0.60, smoothstep(0.22, 0.76, openings));
     let stranded = vec4(stocks.x, stocks.yz * vec2(0.54, 1.0) * porous, stocks.w);

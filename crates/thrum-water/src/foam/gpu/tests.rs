@@ -19,6 +19,7 @@ fn foam_settings_match_the_shader_layout() {
             origins,
             banks,
             window,
+            hold,
             time_wind,
             camera,
             jacobian_variance,

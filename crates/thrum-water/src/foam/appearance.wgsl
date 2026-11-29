@@ -93,7 +93,8 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, footprint: f
         distant_front = shore_support * (1.0 - sea.y) * fresh * (0.42 - diffuse_cover);
         far = vec4(sea + (vec3(1.0) - sea) * shore_stocks, 0.0);
     }
-    let sample = foam_at(point.xz, far);
+    let drift = row.current + 0.027 * foam_settings.time_wind.zw;
+    let sample = foam_at(point.xz, far, drift);
     var stocks = sample.stocks;
     let fresh_front = stocks.y + sample.distant_weight * distant_front;
     // Dense shallow-water foam still leaves gaps between groups of bubbles.

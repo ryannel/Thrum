@@ -40,18 +40,6 @@ fn foam_wave(point: vec2<f32>, gains: vec4<f32>, spacing: f32) -> FilteredWave {
     return wave;
 }
 
-fn air_fraction(dt: f32) -> f32 { return exp(-dt / 2.4); }
-fn age_stocks(stocks: vec4<f32>, dt: f32) -> vec4<f32> {
-    let air = air_fraction(dt);
-    let fresh = exp(-dt / 6.0);
-    let aged = exp(-dt / 13.0);
-    let ab = (fresh - air) * 6.0 / (6.0 - 2.4);
-    let bc = (aged - fresh) * 13.0 / (13.0 - 6.0);
-    // Integrate the fresh-to-aged flux of air that surfaced during this step.
-    let ac = (bc - (2.4 / 6.0) * 13.0 / (13.0 - 2.4) * (aged - air)) * 6.0 / (6.0 - 2.4);
-    return vec4(stocks.x * air, stocks.y * fresh + 0.60 * stocks.x * ab,
-        stocks.z * aged + stocks.y * bc + 0.60 * stocks.x * ac, stocks.w * exp(-dt / 8.0));
-}
 fn add_births(stocks: vec4<f32>, rates: vec4<f32>, dt: f32) -> vec4<f32> {
     let room = max(0.0, 1.0 - stocks.y - stocks.z);
     return stocks + max(vec4(0.0), vec4(1.0 - stocks.x, room, 0.0, 1.0 - stocks.w)) * (1.0 - exp(-rates * dt));

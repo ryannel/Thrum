@@ -1045,11 +1045,7 @@ impl SceneContribution for Water {
                 &self.spectrum,
                 self.profile.waves.choppiness,
                 now,
-                self.foam_quality
-                    .as_ref()
-                    .expect("foam quality settings")
-                    .knobs()[0]
-                    .value,
+                foam::Budget::read(self.foam_quality.as_ref().expect("foam quality settings")),
             );
         }
         self.invalid |= p.record_pattern(&self.foam_pattern, frame.generation);

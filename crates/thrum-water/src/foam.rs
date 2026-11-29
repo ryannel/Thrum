@@ -9,17 +9,43 @@ use std::sync::{
 
 pub(crate) use gpu::Foam;
 
+#[derive(Clone, Copy)]
+pub(super) struct Budget {
+    pub(super) side: u32,
+    pub(super) cadence: u64,
+}
+
+impl Budget {
+    pub(super) fn read(quality: &thrum_render::contribution::QualitySettings) -> Self {
+        let knobs = quality.knobs();
+        Self {
+            side: knobs[0].value,
+            cadence: u64::from(knobs[1].value),
+        }
+    }
+}
+
 pub(super) fn quality() -> thrum_render::contribution::QualitySettings {
     use thrum_render::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 
-    QualitySettings::new(vec![QualityKnob {
-        name: "water.foam_level_size".into(),
-        effect: "Active foam cells along each axis of both levels",
-        value: gpu::SIDE,
-        range: 128..=gpu::SIDE,
-        invalidation: QualityInvalidation::EffectHistory,
-        governor_steps: None,
-    }])
+    QualitySettings::new(vec![
+        QualityKnob {
+            name: "water.foam_level_size".into(),
+            effect: "Active foam cells along each axis of both levels",
+            value: gpu::SIDE,
+            range: 128..=gpu::SIDE,
+            invalidation: QualityInvalidation::EffectHistory,
+            governor_steps: None,
+        },
+        QualityKnob {
+            name: "water.foam_cadence".into(),
+            effect: "Committed ticks between transported foam evaluations",
+            value: 1,
+            range: 1..=2,
+            invalidation: QualityInvalidation::Age,
+            governor_steps: None,
+        },
+    ])
     .expect("foam quality declaration")
 }
 

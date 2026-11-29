@@ -1,4 +1,4 @@
-use super::{Hull, Report, Whitewater, Witness};
+use super::{Budget, Hull, Report, Whitewater, Witness};
 use crate::{
     column::{COMPONENT_LIMIT, Component},
     surf::SurfGpu,
@@ -54,6 +54,7 @@ struct Settings {
     origins: [[i32; 4]; 4],
     banks: [u32; 4],
     window: [u32; 4],
+    hold: [f32; 4],
     time_wind: [f32; 4],
     camera: [f32; 4],
     jacobian_variance: [f32; 4],
@@ -459,7 +460,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         spectrum: &thrum_sea_model::Spectrum,
         chop: f64,
         seconds: f64,
-        side: u32,
+        budget: Budget,
     ) -> bool {
         self.recorded = None;
         self.step = false;
@@ -469,9 +470,9 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         // A fixed capture may read the existing endpoints but cannot change
         // their dimensions or clear either bank.
         let side = if time.capture {
-            previous.map_or(side, |old| old.side)
+            previous.map_or(budget.side, |old| old.side)
         } else {
-            side
+            budget.side
         };
         settings.window[0] = side;
         let reset = previous.is_none_or(|old| {
@@ -482,9 +483,9 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 || old.generation != frame.generation
                 || old.side != side
         });
-        let endpoints = if time.capture
-            || (!reset && previous.is_some_and(|old| old.time.tick == time.tick))
-        {
+        let holding =
+            !reset && previous.is_some_and(|old| time.tick - old.time.tick < budget.cadence);
+        let endpoints = if time.capture || holding {
             previous.map(|old| old.endpoints)
         } else {
             let old = previous.map(|old| old.endpoints[1]);
@@ -547,6 +548,10 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 };
                 ((offset - 1.0 + time.alpha) / interval).clamp(0.0, 1.0)
             };
+            if holding && !time.capture && budget.cadence > 1 && time.tick > next.tick {
+                let age_ticks = (time.tick - next.tick) as f32 - 1.0 + time.alpha;
+                settings.hold[0] = age_ticks.max(0.0) * time.tick_duration.as_secs_f32();
+            }
         }
         settings.time_wind[2..].copy_from_slice(&self.whitewater.wind);
         settings.jacobian_variance = self.whitewater.jacobian_variance;

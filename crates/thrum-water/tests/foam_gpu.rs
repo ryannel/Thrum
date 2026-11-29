@@ -75,7 +75,7 @@ fn resizing_active_foam_recovers_both_endpoint_banks() {
     let mut previous = initial;
     for (side, tick) in [(128, 8), (256, 24)] {
         seed(&fixture, [-4.0, 0.0], 2);
-        fixture.foam_level_size(side);
+        fixture.foam_quality("water.foam_level_size", side);
         fixture.draw(tick);
         let (resized, cells) = fixture.foam();
         assert_eq!(resized.active_side, side);
@@ -89,6 +89,33 @@ fn resizing_active_foam_recovers_both_endpoint_banks() {
         assert_age(&patch(&fixture, 2), &before, 8);
         previous = fixture.foam().0;
     }
+}
+
+#[test]
+fn foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks() {
+    let Some(mut fixture) = Fixture::new_foam(terrain(|_| -8.0), None, [9.0, -2.0]) else {
+        return;
+    };
+    fixture.draw(0);
+    seed(&fixture, [-4.0, 0.0], 2);
+    let before = patch(&fixture, 2);
+    let (initial, stocks) = fixture.foam();
+    fixture.foam_quality("water.foam_cadence", 2);
+    fixture.draw(1);
+    let (held, quiet_stocks) = fixture.foam();
+    assert_eq!(held.report.ticks, [0, 0]);
+    assert_eq!(held.report.resets, initial.report.resets);
+    assert_eq!(quiet_stocks, stocks, "held frame rewrote the foam banks");
+    fixture.draw(2);
+    assert_eq!(fixture.foam().0.report.ticks, [0, 2]);
+    let stepped = patch(&fixture, 2);
+    assert_age(&stepped, &before, 2);
+    fixture.foam_quality("water.foam_cadence", 1);
+    fixture.draw(3);
+    let final_state = fixture.foam().0.report;
+    assert_eq!(final_state.ticks, [2, 3]);
+    assert_eq!(final_state.resets, initial.report.resets);
+    assert_age(&patch(&fixture, 2), &stepped, 1);
 }
 
 #[test]
