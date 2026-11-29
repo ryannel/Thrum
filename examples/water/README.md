@@ -147,11 +147,17 @@ Use `THRUM_WATER_LOCATION=lake`, `THRUM_WATER_STONE=1`, and `THRUM_WATER_VIEW=sh
 ## Whitewater
 
 `THRUM_WATER_FOAM=gale THRUM_WATER_VIEW=vista ./dev scene examples/water` opens the sea from
-40 m. Choose `waterline` for 2 m, or `chase` and `overhead` to see the craft's trail.
+40 m. The vista's **Camera height** ranges from 1 to 40 m. Choose `waterline` for the
+dedicated 2 m view, or `chase` and `overhead` to see the craft's trail. Use `calm`,
+`breeze`, `trade`, `strong` or `gale` as the startup wind.
 `THRUM_WATER_SPEED=6` sets its initial speed in metres per second. Use **Craft present** to remove
 the craft and watch the water carry its remaining trail. Choose `THRUM_WATER_LOCATION=beach`
 for the island's sand, aerial and lake views. The Chrome options use the same names, for
 example `?foam=gale&location=beach`. The browser proof is `node scripts/check_water_browser.mjs --case foam`.
+
+Under the GPU lock, `python3 scripts/water_cost.py check --scene gale` records paired
+portable Metal timings at 2560×1440 for the sea and the lake. Each view includes the craft
+in both arms, with water, wake, foam and optics in the full arm.
 
 ## Underwater inspection
 
@@ -197,9 +203,10 @@ refracted beam.
 ## Lake outlet
 
 Run `THRUM_WATER_CHANNEL=trade ./dev scene examples/water` on the Mac, or open
-`?channel=trade` on the hosted WebGPU scene. The camera selector steps from
-the source through the narrows to the mouth and overlook. Lake stage spans
-0 to +1 m and tide spans −0.5 to +0.5 m. The float starts just inside the
+`?channel=trade` on the hosted WebGPU scene. **Channel and lake view** selects the
+source, bank, narrows, mouth, overlook, cross-channel view, lake at 2 m and
+lake at 40 m, in that order. **Sun elevation** lights any of these views.
+Lake stage spans 0 to +1 m and tide spans −0.5 to +0.5 m. The float starts just inside the
 source join. The chart and cut terrain are hand-authored stand-ins for the
 RIVERS solver. Regenerate the terrain with
 `python3 examples/water/make_island.py --channel`.
