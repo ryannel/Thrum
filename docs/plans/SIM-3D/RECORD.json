@@ -755,7 +755,7 @@
         {
           "verdict": "fail",
           "commit": "1d5694083b93e5e274dc9a45001722e4014160a5",
-          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review-3.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -797,6 +797,38 @@
             "turns": 1
           },
           "at": "2026-11-29T09:53:13Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "904d0bf8e54c25ee2bbf37773d3b4d7b70cb8dae",
+          "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass"
+          },
+          "summary": "WP3 passes all eight items. The solid-cuboid ray now clips against faces spanned by the supplied half-edges and compares crossings with an exact orientation test at their shared edge. Both Must Fixes from the last review are gone on their original inputs. About 377,000 of my own probes of closed edges, interiors, near-outside points and oblique rays agreed with an f64 reference. Mac development, Mac release and Chrome Wasm each matched all 15,682 retained rows.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 119879,
+            "cached": 3769562,
+            "output": 34149,
+            "cost_usd": 2.395604,
+            "turns": 1
+          },
+          "at": "2026-11-29T12:11:14Z"
         }
       ],
       "authorised": {
@@ -838,6 +870,13 @@
           "output": 42576,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "904d0bf8e54c25ee2bbf37773d3b4d7b70cb8dae",
+        "review": ".orchestrate/evidence/SIM-3D/WP3-review.md",
+        "checked": "0b9736ca1556eb4a23d4d34eda37f762b4c3f041",
+        "at": "2026-11-29T12:11:14Z"
       }
     },
     "WP4": {

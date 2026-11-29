@@ -357,7 +357,7 @@
     {
       "id": "WP3",
       "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
       "items": [
         {
@@ -414,7 +414,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-3D/WP3/solid-cuboid/WP3.3.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/SIM-3D/WP3-review.md"
         },
         {
@@ -517,21 +517,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Ground height drops a solid cuboid edge when the ray starts at the domain ceiling",
-          "item": "WP3.3",
-          "different": "The supplied solid half-edges are exactly perpendicular. Rounding their projected slab distances separates coincident crossings on a long ray. The earlier transverse flat-cuboid edge now hits.",
-          "repeat": false
-        },
-        {
-          "name": "Solid cuboid clipping loses a placed edge after nonuniform scale",
-          "item": "WP3.3",
-          "different": "A regular profile scale rounds the half-edges of an accepted solid box. Using them as face normals cuts off its edge even on a short ray. The earlier zero-thickness plane case now hits.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP4",
