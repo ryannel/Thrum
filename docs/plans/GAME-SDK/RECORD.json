@@ -604,7 +604,7 @@
         {
           "verdict": "fail",
           "commit": "b4077913c42c9d362b2f92daff678776def03264",
-          "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP2-review-3.md",
           "items": {
             "WP2.1": "fail",
             "WP2.2": "pass",
@@ -644,6 +644,42 @@
             "turns": 1
           },
           "at": "2026-11-29T09:12:52Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8594b96c78027b4b3cf4818b6d8b19fe9aeb83da",
+          "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass",
+            "WP2.5": "pass",
+            "WP2.6": "pass",
+            "WP2.7": "pass",
+            "WP2.8": "pass",
+            "WP2.9": "pass",
+            "WP2.10": "pass",
+            "WP2.11": "pass",
+            "WP2.12": "pass"
+          },
+          "summary": "All twelve WP2 items pass. A person keeps their reserved identity, character and input when a rule tries to add a bot before admission, and the 10,000-body crowd reproduces the same 120-tick trace on Mac, Chrome and the iPhone simulator. The Mac SDK tick took 3.66\u20133.90 times the reference tick under load, and both takes flagged warmed allocations for investigation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 140724,
+            "cached": 4736768,
+            "output": 10872,
+            "turns": 1
+          },
+          "at": "2026-11-29T15:22:09Z"
         }
       ],
       "authorised": {
@@ -676,6 +712,13 @@
           "output": 22899,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8594b96c78027b4b3cf4818b6d8b19fe9aeb83da",
+        "review": ".orchestrate/evidence/GAME-SDK/WP2-review.md",
+        "checked": "f258b3ef034744b8ae3048f69b5bf2121ad6d8fe",
+        "at": "2026-11-29T15:22:09Z"
       }
     },
     "WP11": {
