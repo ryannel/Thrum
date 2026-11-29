@@ -109,7 +109,7 @@
     {
       "id": "WP3",
       "name": "The next saving is tried against the frame with the first result integrated",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -117,8 +117,8 @@
           "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Mac Apple tile and Mac Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost second",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/item-check.log; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#paired-routes-wp31-wp32",
           "verdict": "",
           "review": ""
         },
@@ -127,8 +127,8 @@
           "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Chrome Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost second",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/item-check.log; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#paired-routes-wp31-wp32",
           "verdict": "",
           "review": ""
         },
@@ -137,8 +137,8 @@
           "statement": "The production path contains the selected improvement if the comparison supports it and the owner\u2019s guards and look pass. The decision and the next ranked opportunity are recorded.",
           "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/README.md#what-changed",
           "verdict": "",
           "review": ""
         },
@@ -147,8 +147,8 @@
           "statement": "The approved feature appearance and motion survive the selected change on the affected Mac recipes, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/fixed/portable-all-report.json; .orchestrate/evidence/V1-FRAME-COST/WP3/fixed/apple-all-report.json; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#look-wp34-wp35",
           "verdict": "",
           "review": ""
         },
@@ -157,8 +157,8 @@
           "statement": "The approved feature appearance and motion survive the selected change on Chrome WebGPU, at the workload that earned its saving.",
           "inspect": "On each affected row, view the shipping candidate and parent from the same route and settings. 1. Does the scene in T2 realtime motion at 1x still read as the approved showcase? 2. At the affected owner's named cues, do the feature's shape, shading, fine edges and response to motion hold in matched fixed frames and moving sequences? Name the frames and cues. 3. Through the affected transition, do visibility, history and brightness remain stable? For identical output the parent review and matched submission equality can carry the judgement. For a rejected candidate or an unaffected row, verify the same shipping path and identify the applicable prior review.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/exact-candidate.log; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#look-wp34-wp35",
           "verdict": "",
           "review": ""
         }
