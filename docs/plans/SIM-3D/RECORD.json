@@ -873,6 +873,49 @@
         "by": "plan",
         "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 1 Must Fix find",
         "at": "2026-11-29T14:05:39Z"
+      },
+      "ready_for_review": {
+        "commit": "844a7e2d4bd04ec7a988845ca546da9d8670644d",
+        "checked": "844a7e2d4bd04ec7a988845ca546da9d8670644d",
+        "at": "2026-11-29T15:12:07Z",
+        "reused": [
+          "WP4.1",
+          "WP4.2",
+          "WP4.3",
+          "WP4.4",
+          "WP4.5",
+          "WP4.6",
+          "WP4.7",
+          "WP4.8",
+          "WP4.9"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 193353,
+          "cached": 24614272,
+          "output": 47433,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 193353,
+          "cached": 24614272,
+          "output": 47433,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "844a7e2d4bd04ec7a988845ca546da9d8670644d",
+        "checked": "844a7e2d4bd04ec7a988845ca546da9d8670644d",
+        "at": "2026-11-29T15:12:07Z"
       }
     },
     "WP5": {

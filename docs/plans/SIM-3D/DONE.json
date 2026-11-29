@@ -522,7 +522,7 @@
     {
       "id": "WP4",
       "name": "A character walks over hills, climbs steps, is stopped by walls and steep slopes, keeps to the ground downhill, and says what it touched",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The headless move provides the stair climbing and floor following of Jolt's CharacterVirtual and the slide of Godot's move_and_slide, with a continuous timed path the game SDK can follow. Known geometry judges movement and contact, and the retained words judge determinism.",
       "items": [
         {
