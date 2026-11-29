@@ -168,3 +168,9 @@
   2,000 final floor reports per ground and zero warmed allocations. The figures are for the recorded
   ground-contact workloads, with the visit counts and retained SIM-2D comparisons alongside.
   [Target proofs and cost records](../../../.orchestrate/evidence/SIM-3D/WP5/README.md).
+- 2026-11-29 WP5 review follow-up. The Mac and Chrome cost commands require both retained SIM-2D repeats
+  and compare successive mesh builds by vertex and triangle counts. The terrain build tripped the growth
+  check in three of four release runs. All 2,000 timed moves per ground reported final floor support.
+  The guide now gives strictly ascending collider slots and the half-tolerance sweep's relative-motion
+  limit. The move-and-ray example, both input refusals and the seven package checks passed.
+  [Target records and review controls](../../../.orchestrate/evidence/SIM-3D/WP5/review-follow-up.md).
