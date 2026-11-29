@@ -458,12 +458,16 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_| "working tree diagnostic".into())
     );
     match mode.as_str() {
-        "cost" => {
+        "cost" | "gale-cost" => {
             let mut arms = Vec::new();
             let wake = wake_route();
             let whitewater = whitewater();
             let beach = island_wind().is_some();
-            let variants: &[(bool, bool, bool)] = if whitewater {
+            let gale = mode == "gale-cost";
+            let variants: &[(bool, bool, bool)] = if gale {
+                assert!(wake && whitewater && !beach, "gale craft cost route");
+                &[(true, true, true), (false, false, false)]
+            } else if whitewater {
                 &[
                     (true, !beach, true),
                     (true, !beach, false),
@@ -480,10 +484,12 @@ fn driver(gpu: &thrum_test_support::Gpu) {
             };
             for &(present, interaction, foam) in variants {
                 let mut fixture = if let Some(floating) = floating() {
-                    let scene = floating_game(floating, present, interaction, foam);
+                    // Keep the authored craft, camera and cooked scene in the
+                    // dry control. Only its water contribution is removed.
+                    let scene = floating_game(floating, present, interaction || gale, foam || gale);
                     let mut fixture =
                         support::Fixture::from_game(gpu, [2560, 1440], scene.game, scene.report);
-                    if foam && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some() {
+                    if (foam || gale) && std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some() {
                         fixture.warm_cooked();
                     }
                     fixture

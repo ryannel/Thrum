@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The first-frame and island records are test data later checks compare with; record writes a new take to the
 # working folder, and promoting it is copying it over the fixture.
 RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
+           'gale': ROOT / 'tests/fixtures/waters/gale-cost-prior.json',
            'island': ROOT / 'tests/fixtures/waters/island-cost.json',
            'wake': ROOT / '.orchestrate/evidence/WATERS/M6/cost.json',
            'foam': ROOT / '.orchestrate/evidence/WATERS/M7/cost.json',
@@ -44,6 +45,8 @@ SURF_CACHE_INVESTIGATION = ROOT / 'examples/water/tests/fixtures/surf-cache-inve
 WAKE_ROUTE = {'wind': 'trade', 'view': 'overhead', 'speed_mps': 6}
 WAKE_ARMS = {'with-wake': (True, True), 'without-wake': (True, False),
              'water-absent': (False, False)}
+GALE_ROUTE = {'wind': 'gale', 'view': 'overhead', 'speed_mps': 6, 'recipe': 'portable'}
+GALE_ARMS = {'full': (True, True, True), 'no-water': (False, False, False)}
 
 
 def run(command, **kwargs):
@@ -375,6 +378,104 @@ def wake_summary(frames):
             'passes_ms': {key: statistics.median(values) for key, values in sorted(passes.items())},
         }
     return summary
+
+
+def gale_view(record, commit):
+    assert record['target'] == 'mac-metal' and record['extent'] == [2560, 1440]
+    assert record['capture'] is False and record['commit'] == commit
+    assert record['recipe'] == GALE_ROUTE['recipe']
+    reference = [(f['tick'], f['alpha']) for f in record['arms'][0]['frames']]
+    results = {}
+    for (name, expected), arm in zip(GALE_ARMS.items(), record['arms'], strict=True):
+        assert (arm['water'], arm['wake'], arm['foam']) == expected
+        assert [(f['tick'], f['alpha']) for f in arm['frames']] == reference
+        assert bool(arm['water_pixels_shaded']) == expected[0]
+        assert all(('interaction' in frame) == expected[1] for frame in arm['frames'])
+        assert all(('foam' in frame) == expected[2] for frame in arm['frames'])
+        if expected[2]:
+            assert all(frame['foam']['pattern'] is not None for frame in arm['frames'])
+        summary = wake_summary(arm['frames'])
+        measured = set().union(*(phase['passes_ms'] for phase in summary.values()))
+        if measured:
+            assert ('water surface' in measured) == expected[0]
+            assert ('water gather' in measured) == expected[0]
+            assert ('interaction waves' in measured) == expected[1]
+            assert ('whitewater' in measured) == expected[2]
+        results[name] = summary
+    return results
+
+
+def gale_investigations(current, prior):
+    investigations = []
+    for arm, phases in current.items():
+        for phase, row in phases.items():
+            peers = {name: take[phase] for name, take in current.items() if name != arm}
+            old = prior[arm][phase]
+            passes = row['passes_ms']
+            measurements = {'arm': arm, 'phase': phase, 'previous_gpu_ms': old['gpu_ms'],
+                            'gpu_ms': row['gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
+                            'paired_completion_upper_ms': {
+                                name: other['completion_upper_ms'] for name, other in peers.items()}}
+            if row['timestamped_samples'] != row['samples']:
+                investigations.append(dict(measurements, wire='missing pass timestamps',
+                    timestamped_samples=row['timestamped_samples'], submitted_samples=row['samples'],
+                    finding='The host omitted the timings. The independent completion bracket includes observer waits.'))
+            if max(row['gpu_ms'] or 0, row['completion_upper_ms']) > 1000 / 120:
+                largest = sorted(passes.items(), key=lambda entry: entry[1], reverse=True)[:3]
+                investigations.append(dict(measurements, wire='frame or completion bracket exceeds one refresh',
+                    largest_passes_ms=dict(largest),
+                    finding='The water-absent pair measures the scene floor at the same route and extent.'))
+            for term, after in {'gpu_ms': row['gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
+                                **passes}.items():
+                before = old.get(term, old['passes_ms'].get(term))
+                if before and after is not None and after >= 1.25 * before:
+                    paired = {name: other.get(term, other['passes_ms'].get(term))
+                              for name, other in peers.items()}
+                    investigations.append(dict(measurements, wire='same-view cost grew by at least 25%',
+                        term=term, before_ms=before, after_ms=after, paired_ms=paired,
+                        finding='These same-route samples record concurrent machine load. The live pair shows whether the increase is shared by the other arms.'))
+    return investigations
+
+
+def measure_gale(action):
+    commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    prior = json.loads(RECORDS['gale'].read_text()) if action == 'check' else None
+    record = dict(commit=commit, target='mac-metal', extent=[2560, 1440], capture=False,
+                  route=GALE_ROUTE, host=platform.platform(), views={},
+                  load=run(['uptime'], capture_output=True, text=True).stdout.strip())
+    if prior is not None:
+        for key in ('target', 'extent', 'capture', 'route'):
+            assert prior[key] == record[key], key
+        assert set(prior['views']) == {'sea', 'lake'}
+        record['prior'] = {key: prior[key] for key in ('commit', 'host', 'load')}
+    scratch = ROOT / 'tmp/waters-wp10'
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='gale-cost-', dir=scratch) as staging:
+        store = Path(staging) / 'store'
+        run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
+             'cook', 'examples/water/assets', str(store)])
+        env = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_WATER_')}
+        env.update(THRUM_WATER_PROOF='gale-cost', THRUM_WATER_COMMIT=commit,
+                   THRUM_WATER_OUTPUT=staging, THRUM_ASSET_STORE=str(store), THRUM_REQUIRE_GPU='1',
+                   THRUM_WATER_RECIPE=GALE_ROUTE['recipe'], THRUM_WATER_FOAM=GALE_ROUTE['wind'],
+                   THRUM_WATER_VIEW=GALE_ROUTE['view'], THRUM_WATER_SPEED=str(GALE_ROUTE['speed_mps']))
+        for location in ('sea', 'lake'):
+            run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
+                 '--test', 'proof_gpu'], env=dict(env, THRUM_WATER_LOCATION=location))
+            submitted = json.loads((Path(staging) / 'gale-cost.json').read_text())
+            summary = gale_view(submitted, commit)
+            view = dict(summary=summary)
+            if prior is not None:
+                previous = prior['views'][location]['summary']
+                view.update(previous=previous, current_frames=submitted['arms'],
+                            investigations=gale_investigations(summary, previous))
+            record['views'][location] = view
+    destination = WORKING / 'WP10'
+    destination.mkdir(parents=True, exist_ok=True)
+    name = 'gale-cost-prior' if prior is None else 'gale-cost'
+    path = destination / f'{name}-{commit[:12]}.json'
+    path.write_text(json.dumps(record, indent=2) + '\n')
+    print(f'PASS paired 1440p Metal gale cost record: {path.relative_to(ROOT)}')
 
 
 def wake_view(record, prior):
@@ -1805,6 +1906,9 @@ def main():
         return
     if args.scene == 'wake':
         measure_wake()
+        return
+    if args.scene == 'gale':
+        measure_gale(args.action)
         return
     if args.scene == 'foam':
         measure_foam()
