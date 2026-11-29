@@ -128,3 +128,11 @@
   cases. Four ready markers started with only five of the unrelated track's 72 pieces copied.
   The paired transfer and control each added zero underruns. The restored WP3 wrapper ran the
   Mac output, Mac lifecycle and simulator target checks. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md#first-review-repair)
+- 2026-11-29 WP4 review repair. The Chrome holder can opt into visibility forwarding before
+  worklet setup. Browser sound products keep a stable version across page sample-slot reuse.
+  The worklet releases a retired version after its last sample lease ends and reports surviving
+  emitter versions in the close checkpoint. A native mix rebuild retains the emitter voice pool.
+- 2026-11-29 Headed Chrome opened the hidden listening room with zero frames, rejected its
+  numbered play and started its retained emitter and music on show. The two replacement runs
+  checked original and replacement samples in both channels. The native stereo guard matched
+  an ordinary stop/start across the rebuild and ramp. [Review repair evidence](../../../.orchestrate/evidence/AUDIO/WP4/README.md#second-review-repair)
