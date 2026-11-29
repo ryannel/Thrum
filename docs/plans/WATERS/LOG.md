@@ -2229,3 +2229,14 @@
   WP20.3 remain open, and the candidate checkpoint is local.
   [Matched failure](../../../.orchestrate/evidence/WATERS/WP20/look-three/gale-square-cap-metal-chrome.png) ·
   [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+
+- On resumption, held Metal and same-submission Chrome replays isolated the
+  gale shoulder to the broad distant foam profile. The narrow profile follows
+  the crest and fades as its ends run into the swell. The patch keeps the
+  crest's pitch, peel and connected bore.
+- All five fixed views and realtime takes passed on portable Metal and
+  hardware Chrome. The Metal surf-frame check passed. All five held Metal
+  depth arrays match the starting build, and the late gale depth matches its
+  diagnostic submission on both targets.
+  [Repaired captures](../../../.orchestrate/evidence/WATERS/WP20/look-seven/README.md) ·
+  [Paired cost](../../../.orchestrate/evidence/WATERS/WP20/look-seven/cost.md).
