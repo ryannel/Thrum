@@ -167,3 +167,8 @@
   and compressed spools denied under the pre-WP5 CLI. Same-size corruption still failed, and those
   failures persisted after restoring the original bytes.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/legacy-access.md).
+
+- 2026-11-29 WP5 revalidates incomplete legacy archives after a saved spool read error.
+  On mac-metal, both raw and ZstdDelta retries returned exit 75 with the original interval condition
+  once access returned. The same-size hash mismatch and failed-child controls returned exit 1.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/incomplete-access.md).
