@@ -1,5 +1,6 @@
 //! Cross-target, bit-for-bit conformance for the 3D collision queries.
 
+mod fixed;
 mod index;
 mod inputs;
 mod seeded;
@@ -84,6 +85,7 @@ pub fn vector_rows() -> String {
     inputs::append_hand_worked(&mut output);
     seeded::append_seeded(&mut output);
     index::append_index(&mut output);
+    fixed::append_fixed(&mut output);
     output
 }
 

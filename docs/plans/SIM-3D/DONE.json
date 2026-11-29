@@ -357,7 +357,7 @@
     {
       "id": "WP3",
       "name": "A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A game's layer-filtered level queries give the ordered answers of an exhaustive search of the placed surfaces and solids. A retained level remains usable when a gate changes. The same source bytes and answers reproduce across builds.",
       "items": [
         {

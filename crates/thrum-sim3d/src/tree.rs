@@ -6,10 +6,10 @@ use thrum_core::profile::Number;
 
 use crate::{Shape, SweepGap, Vector3, n};
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct Bounds {
-    min: Vector3,
-    max: Vector3,
+    pub(crate) min: Vector3,
+    pub(crate) max: Vector3,
 }
 
 impl Bounds {
@@ -58,7 +58,7 @@ impl Bounds {
         }
     }
 
-    fn padded(self) -> Self {
+    pub(crate) fn padded(self) -> Self {
         // Twice the contact tolerance covers endpoint allowance and rounding
         // in both boxes, including bounds formed at a face of the domain.
         self.widen(n(2) * SweepGap::Tolerance.units())
@@ -96,7 +96,6 @@ pub(crate) fn compare(a: Number, b: Number) -> Ordering {
 struct Entry {
     bounds: Bounds,
     center: Vector3,
-    key: u32,
     payload: usize,
 }
 
@@ -117,16 +116,14 @@ pub(crate) struct Tree {
 }
 
 impl Tree {
-    // Input keys must be unique. Payloads are list positions, used for lookup
-    // only. Median partitioning has a total key even for coincident boxes.
-    pub(crate) fn build(&mut self, entries: impl ExactSizeIterator<Item = (u32, Bounds)>) {
+    // List position breaks partition ties even for coincident boxes.
+    pub(crate) fn build(&mut self, entries: impl ExactSizeIterator<Item = Bounds>) {
         self.entries.clear();
         self.entries.reserve(entries.len());
         self.entries
-            .extend(entries.enumerate().map(|(payload, (key, bounds))| Entry {
+            .extend(entries.enumerate().map(|(payload, bounds)| Entry {
                 bounds: bounds.padded(),
                 center: bounds.center(),
-                key,
                 payload,
             }));
         self.nodes.clear();
@@ -194,7 +191,7 @@ fn build_branch(nodes: &mut Vec<Node>, entries: &mut [Entry]) -> usize {
 
     let middle = entries.len() / 2;
     entries.select_nth_unstable_by(middle, |a, b| {
-        compare(coordinate(a.center), coordinate(b.center)).then(a.key.cmp(&b.key))
+        compare(coordinate(a.center), coordinate(b.center)).then(a.payload.cmp(&b.payload))
     });
     let (left, right) = entries.split_at_mut(middle);
     let left = build_branch(nodes, left);

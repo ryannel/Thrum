@@ -3,9 +3,10 @@ use std::{cmp::Ordering, fmt};
 use thrum_core::profile::{Number, StateEncode};
 
 use crate::{
-    QueryError, RayHit, Shape, SweepGap, SweepHit, Vector3, n,
+    QueryError, RayHit, Shape, SweepGap, SweepHit, Vector3,
     pair::pair,
     predicates::squared_gap,
+    query::{Hits, center},
     ray::{ray_validated, validate_ray},
     shape::validate_point,
     sweep::{sweep_validated, validate_motions},
@@ -128,11 +129,8 @@ impl ColliderIndex {
             previous = Some(slot);
         }
 
-        self.tree.build(
-            colliders
-                .iter()
-                .map(|entry| (entry.slot, Bounds::shape(entry.shape))),
-        );
+        self.tree
+            .build(colliders.iter().map(|entry| Bounds::shape(entry.shape)));
         self.colliders.clear();
         self.colliders.extend_from_slice(colliders);
         Ok(())
@@ -228,7 +226,9 @@ impl ColliderIndex {
             RayMode::All => SweepMode::All,
             RayMode::First => SweepMode::First,
         };
-        let mut hits = Hits::new(out, selection, |hit: RayHit| hit.fraction);
+        let mut hits = Hits::new(out, selection, |entry: IndexedHit<RayHit>| {
+            (entry.hit.fraction, entry.slot)
+        });
         let counts = self.visit(bounds, omit, |collider| {
             if let Some(hit) = ray_validated(start, motion, collider.shape) {
                 hits.push(IndexedHit {
@@ -257,7 +257,9 @@ impl ColliderIndex {
         shape.validate()?;
         validate_motions(shape, motion, None, gap)?;
         let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
-        let mut hits = Hits::new(out, mode, |hit: SweepHit| hit.fraction);
+        let mut hits = Hits::new(out, mode, |entry: IndexedHit<SweepHit>| {
+            (entry.hit.fraction, entry.slot)
+        });
         let counts = self.visit(bounds, omit, |collider| {
             if let Some(hit) = sweep_validated(shape, motion, collider.shape, Vector3::ZERO, gap) {
                 hits.push(IndexedHit {
@@ -291,14 +293,6 @@ impl ColliderIndex {
     }
 }
 
-fn center(shape: Shape) -> Vector3 {
-    match shape {
-        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
-        Shape::Capsule { ends: [a, b], .. } => (a + b) / n(2),
-        Shape::Triangle { corners: [a, b, c] } => (a + b + c) / n(3),
-    }
-}
-
 fn neighbor(collider: Collider, point: Vector3) -> Neighbor {
     let offset = center(collider.shape) - point;
     Neighbor {
@@ -313,47 +307,4 @@ fn sort_neighbors(out: &mut [Neighbor]) {
 
 fn neighbor_order(a: Neighbor, b: Neighbor) -> Ordering {
     compare(a.distance_squared, b.distance_squared).then(a.slot.cmp(&b.slot))
-}
-
-struct Hits<'a, T, F> {
-    out: &'a mut Vec<IndexedHit<T>>,
-    earliest: Option<IndexedHit<T>>,
-    mode: SweepMode,
-    fraction: F,
-}
-
-impl<'a, T: Copy, F: Fn(T) -> Number> Hits<'a, T, F> {
-    fn new(out: &'a mut Vec<IndexedHit<T>>, mode: SweepMode, fraction: F) -> Self {
-        out.clear();
-        Self {
-            out,
-            earliest: None,
-            mode,
-            fraction,
-        }
-    }
-
-    fn push(&mut self, candidate: IndexedHit<T>) {
-        if self.mode == SweepMode::All
-            || (self.mode == SweepMode::FirstAlongPath
-                && (self.fraction)(candidate.hit) == Number::ZERO)
-        {
-            self.out.push(candidate);
-        } else if self
-            .earliest
-            .is_none_or(|best| hit_order(candidate, best, &self.fraction).is_lt())
-        {
-            self.earliest = Some(candidate);
-        }
-    }
-
-    fn finish(self) {
-        self.out
-            .sort_unstable_by(|a, b| hit_order(*a, *b, &self.fraction));
-        self.out.extend(self.earliest);
-    }
-}
-
-fn hit_order<T>(a: IndexedHit<T>, b: IndexedHit<T>, fraction: impl Fn(T) -> Number) -> Ordering {
-    compare(fraction(a.hit), fraction(b.hit)).then(a.slot.cmp(&b.slot))
 }

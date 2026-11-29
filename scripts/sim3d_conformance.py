@@ -20,6 +20,8 @@ INPUTS = FIXTURES / "pair-inputs.txt"
 RETAINED = FIXTURES / "pair-vectors.txt"
 INDEX_INPUTS = FIXTURES / "index-inputs.txt"
 INDEX_RETAINED = FIXTURES / "index-vectors.txt"
+FIXED_INPUTS = FIXTURES / "fixed-inputs.txt"
+FIXED_RETAINED = FIXTURES / "fixed-vectors.txt"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
@@ -85,7 +87,15 @@ def compare(expected, actual):
             itertools.zip_longest(expected.splitlines(), actual.splitlines()), start=1):
         if want != got:
             vector = (want or got or "<empty>").split(" ", 1)[0]
-            raise ValueError(f"vector {vector} differs at row {number}: retained {want!r}, got {got!r}")
+            words = itertools.zip_longest((want or "").split(), (got or "").split())
+            word, (retained, actual) = next(
+                ((position, pair) for position, pair in enumerate(words, start=1)
+                 if pair[0] != pair[1]),
+                (0, (want, got)),
+            )
+            raise ValueError(
+                f"vector {vector} differs at row {number}, word {word}: "
+                f"retained {retained!r}, got {actual!r}")
 
 
 def retain():
@@ -95,19 +105,33 @@ def retain():
     retained = command([artifact])
     rows = retained.splitlines(keepends=True)
     split = next((i for i, row in enumerate(rows) if row.startswith("index/")), len(rows))
-    if split == 0 or split == len(rows):
-        raise ValueError("Mac release must return both pair and index vectors")
+    fixed_start = next((i for i, row in enumerate(rows) if row.startswith("fixed/")), len(rows))
+    if not 0 < split < fixed_start < len(rows):
+        raise ValueError("Mac release must return pair, index and fixed vectors in family order")
     RETAINED.write_text("".join(rows[:split]))
-    INDEX_RETAINED.write_text("".join(rows[split:]))
+    INDEX_RETAINED.write_text("".join(rows[split:fixed_start]))
+    FIXED_RETAINED.write_text("".join(rows[fixed_start:]))
     return {"source": identity(), "inputs_sha256": digest(INPUTS),
             "index_inputs_sha256": digest(INDEX_INPUTS), "artifact_sha256": digest(artifact),
             "reference_sha256": digest(RETAINED), "index_reference_sha256": digest(INDEX_RETAINED),
-            "vectors": len(rows), "index_vectors": len(rows) - split}
+            "fixed_inputs_sha256": digest(FIXED_INPUTS), "fixed_reference_sha256": digest(FIXED_RETAINED),
+            "vectors": len(rows), "index_vectors": fixed_start - split,
+            "fixed_vectors": len(rows) - fixed_start}
 
 
-def vectors(target, reference):
+def family_size(output, family):
+    return sum(row.startswith(f"{family}/") for row in output.splitlines())
+
+
+def require_output_family(output, family, label):
+    if family and family_size(output, family) == 0:
+        raise ValueError(f"{label} output is missing the {family} vector family")
+
+
+def vectors(target, reference, required_family):
     source = identity()
-    expected = reference.read_text() + INDEX_RETAINED.read_text()
+    expected = reference.read_text() + INDEX_RETAINED.read_text() + FIXED_RETAINED.read_text()
+    require_output_family(expected, required_family, "retained")
     if target == "mac-metal":
         compare(INPUTS.read_text(), render_inputs("hand_worked_inputs"))
         compare(INDEX_INPUTS.read_text(), render_inputs("index_inputs"))
@@ -118,13 +142,17 @@ def vectors(target, reference):
         for profile in profiles:
             artifact = build(target, profile)
             actual, details = execute(target, artifact, Path(temp))
+            require_output_family(actual, required_family, f"{target} {profile}")
             compare(expected, actual)
             report.append({"target": target, "profile": profile, "result": "pass",
-                           "vector_count": len(actual.splitlines()), "artifact_sha256": digest(artifact),
+                           "vector_count": len(actual.splitlines()), "fixed_vector_count": family_size(actual, "fixed"),
+                           "artifact_sha256": digest(artifact),
                            "actual_sha256": hashlib.sha256(actual.encode()).hexdigest(), **details})
     return {"source": source, "inputs_sha256": digest(INPUTS),
             "index_inputs_sha256": digest(INDEX_INPUTS), "reference_sha256": digest(reference),
-            "index_reference_sha256": digest(INDEX_RETAINED), "runs": report}
+            "index_reference_sha256": digest(INDEX_RETAINED),
+            "fixed_inputs_sha256": digest(FIXED_INPUTS), "fixed_reference_sha256": digest(FIXED_RETAINED),
+            "required_family": required_family, "runs": report}
 
 
 def main():
@@ -134,9 +162,10 @@ def main():
     run = commands.add_parser("vectors", help="compare an actual target with the retained vectors")
     run.add_argument("--target", required=True, choices=TARGETS)
     run.add_argument("--reference", default=RETAINED, type=Path)
+    run.add_argument("--require-family", choices=("fixed",))
     args = parser.parse_args()
     try:
-        report = retain() if args.command == "retain" else vectors(args.target, args.reference)
+        report = retain() if args.command == "retain" else vectors(args.target, args.reference, args.require_family)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)
         return 1

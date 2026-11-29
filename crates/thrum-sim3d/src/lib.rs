@@ -1,15 +1,21 @@
-//! Collision pair tests and collider queries in the portable rules profile.
+//! Collision pair tests, collider queries and fixed collision in the portable rules profile.
 
+mod fixed;
 mod hull;
 mod index;
 mod pair;
 mod predicates;
+mod query;
 mod ray;
 mod shape;
 mod sweep;
 mod tree;
 mod vector;
 
+pub use fixed::{
+    FixedHit, FixedLevel, FixedNeighbor, Heightfield, MeshPlacement, MeshSource, Piece,
+    PieceBuilder, PrimitiveId, SourceError,
+};
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,
 };

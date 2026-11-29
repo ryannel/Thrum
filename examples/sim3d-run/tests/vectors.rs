@@ -1,10 +1,15 @@
+use crate::fixed_vectors::FIXED;
+
 const PAIR: &str = include_str!("fixtures/pair-vectors.txt");
 const INDEX: &str = include_str!("fixtures/index-vectors.txt");
 
 #[test]
 fn retained_vectors_match() {
     let actual = sim3d_run::vector_rows();
-    assert_eq!(first_difference(&[PAIR, INDEX].concat(), &actual), None);
+    assert_eq!(
+        first_difference(&[PAIR, INDEX, FIXED].concat(), &actual),
+        None
+    );
     assert_eq!(
         actual
             .lines()
@@ -19,12 +24,12 @@ fn changed_word_names_the_vector() {
     let actual = sim3d_run::vector_rows();
     let (id, pair) = change_first_word(PAIR);
     assert_eq!(
-        first_difference(&format!("{pair}{INDEX}"), &actual).as_deref(),
+        first_difference(&format!("{pair}{INDEX}{FIXED}"), &actual).as_deref(),
         Some(id)
     );
     let (id, index) = change_first_word(INDEX);
     assert_eq!(
-        first_difference(&format!("{PAIR}{index}"), &actual).as_deref(),
+        first_difference(&format!("{PAIR}{index}{FIXED}"), &actual).as_deref(),
         Some(id)
     );
 }
