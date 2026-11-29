@@ -339,12 +339,7 @@ impl<T: ContentField> ContentField for Vec<T> {
 
 impl<T: ContentField, const N: usize> ContentField for [T; N] {
     fn decode(input: ContentInput<'_>) -> Result<Self> {
-        input.sequence::<T>()?.try_into().map_err(|values: Vec<T>| {
-            input.error(
-                "T0601",
-                format!("expected {N} array elements, found {}", values.len()),
-            )
-        })
+        input.array()
     }
     fn check(&mut self, check: &mut FieldCheck<'_>) -> Result {
         self.iter_mut()

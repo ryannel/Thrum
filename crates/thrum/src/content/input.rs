@@ -125,6 +125,27 @@ impl<'a> ContentInput<'a> {
 
     pub(super) fn sequence<T: ContentField>(&self) -> Result<Vec<T>> {
         let raw: Vec<&RawValue> = self.parse()?;
+        self.sequence_items(raw)
+    }
+
+    pub(super) fn array<T: ContentField, const N: usize>(&self) -> Result<[T; N]> {
+        // RON sequences use brackets. Its serializer writes fixed arrays
+        // as tuples, so accept both spellings for the fixed-size field.
+        let raw: Vec<&RawValue> = self.parse().or_else(|_| {
+            self.read(|decoder| decoder.deserialize_tuple(N, ReadEntries))
+                .map(|entries| entries.positional)
+        })?;
+        self.sequence_items(raw)?
+            .try_into()
+            .map_err(|values: Vec<T>| {
+                self.error(
+                    "T0601",
+                    format!("expected {N} array elements, found {}", values.len()),
+                )
+            })
+    }
+
+    fn sequence_items<T: ContentField>(&self, raw: Vec<&'a RawValue>) -> Result<Vec<T>> {
         raw.into_iter()
             .enumerate()
             .map(|(index, raw)| T::decode(self.nested(raw.get_ron(), &format!("[{index}]"))))

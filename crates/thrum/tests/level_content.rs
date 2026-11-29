@@ -301,6 +301,7 @@ fn check_spawn(spawn: &SpawnCount, enemies: Content<'_, Enemy>) -> Result {
 struct Encounters {
     waves: [(Option<SpawnCount>, Side); 2],
     offset: (i32, i32),
+    slots: [u32; 2],
 }
 
 #[test]
@@ -315,6 +316,7 @@ fn arrays_tuples_and_sides_load_and_nested_validators_run_after_reference_bindin
     let valid = start("nested-valid")?;
     let value = valid.content(test_id::<Encounters>("room"))?;
     assert_eq!(value.offset, (-2, 9));
+    assert_eq!(value.slots, [1, 8]);
     assert_eq!(value.waves[0].1, Side::Right);
     assert_eq!(value.waves[1].1, Side::Left);
     assert_eq!(value.waves[1].0.as_ref().unwrap().count, 3);
