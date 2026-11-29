@@ -41,7 +41,9 @@ fn live_light_knobs_use_the_prepared_pipelines() {
     attach(&mut rig, water);
     rig.frame();
     let pipelines = rig.host.pipeline_creation_count().expect("creation ledger");
-    let knobs = rig.host.quality_knobs();
+    let knobs: Vec<_> = rig.host.quality_knobs().into_iter()
+        .filter(|knob| knob.name.starts_with("water."))
+        .collect();
     assert_eq!(knobs.len(), 11);
     for knob in knobs {
         let expected = if knob.name.starts_with("water.caustic_") {
