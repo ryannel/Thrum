@@ -170,9 +170,11 @@ def declared_rules_path(package, deps, workspace):
               and (kind in artifact["target"]["kind"]
                    or (kind == "lib" and "rlib" in artifact["target"]["kind"])))
     libraries = {artifact["package_id"]: path for artifact in targets if (path := rlib(artifact))}
-    link_paths = {f"dependency={path.parent}" for path in libraries.values()}
-    if entry_library := rlib(entry):
-        link_paths.add(f"dependency={entry_library.parent / 'deps'}")
+    # Cargo's build-directory layout can give every unit its own output directory.
+    # Rustc needs the metadata and proc-macro paths as well as the rlibs.
+    link_paths = {f"dependency={Path(path).parent}"
+                  for artifact in targets for path in artifact["filenames"]}
+    entry_library = rlib(entry)
     for artifact in artifacts:
         if artifact["reason"] == "build-script-executed":
             link_paths.update(artifact["linked_paths"])
