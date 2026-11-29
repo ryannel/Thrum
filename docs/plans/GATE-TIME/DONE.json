@@ -963,7 +963,7 @@
     {
       "id": "WP19",
       "name": "Successive Rust landings reuse compiled artifacts within the Mac\u2019s disk budget",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP19.1",
@@ -971,24 +971,41 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_retains_common_build_products test_merge_verify.MergeVerification.test_candidate_verdict_and_isolated_outputs",
           "ask": "Do the fixtures exercise production retention above the cap, show a reusable artifact actually reaches the next candidate, and protect an active checkout, the free-space floor and a local change that fails?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP19/item-check-final.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md"
         },
         {
           "id": "WP19.2",
           "statement": "On the two design transitions the enabled route reduces median test-build and whole-command time against WP18 under comparable load. The full-to-small transition reuses Cargo products. A recorded fallback class safely reuses the shared build or builds faster with its original caller inputs. Both arms execute the same tests and checks with the workspace features. A changed assertion fails at its source location and its fix passes. Record: paired Mac timings, inventories, Cargo freshness, artifact sizes and fallback diagnosis.",
           "ask": "Do the two distinct candidate/base pairs start from matched predecessor builds, including the former full-cache reset? Recompute both medians from the retained commands and show which compiles or links were saved. Do the failure, fix, low-space and busy evidence preserve WP15's verdict and disk limits?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP19/record.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Verification overrides the debug setting inherited by Cargo tests",
+          "item": "WP19.1",
+          "repeat": false
+        },
+        {
+          "name": "Cold admission underbudgets the supported full-debug build",
+          "item": "WP19.1",
+          "repeat": false
+        },
+        {
+          "name": "Broad timing uses an unmatched predecessor build",
+          "item": "WP19.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP20",

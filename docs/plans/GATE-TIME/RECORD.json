@@ -1729,7 +1729,51 @@
     },
     "WP19": {
       "definitions": "60f360c2252604d1d81b566eb9fc15f61e576fd061f1ff2da36181e5c0da6829",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "fbae742419b1efb1c507ae803919fc03ad918586",
+          "review": ".orchestrate/evidence/GATE-TIME/WP19-review.md",
+          "items": {
+            "WP19.1": "fail",
+            "WP19.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "Verification overrides the debug setting inherited by Cargo tests",
+              "item": "WP19.1",
+              "repeat": false
+            },
+            {
+              "name": "Cold admission underbudgets the supported full-debug build",
+              "item": "WP19.1",
+              "repeat": false
+            },
+            {
+              "name": "Broad timing uses an unmatched predecessor build",
+              "item": "WP19.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP19 fails both items. The full-to-small transition saved 296 Cargo compilations, but configured verification changed a passing caller test to a failure, and cache admission reserved too little space for the measured full-debug build. The successful broad timing pair also used different procedures to prepare its predecessor builds.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 79007,
+            "cached": 1013760,
+            "output": 7684,
+            "turns": 1
+          },
+          "at": "2026-11-29T05:40:06Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
