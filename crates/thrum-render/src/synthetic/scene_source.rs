@@ -346,10 +346,10 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let source = if ambient {
         // Keep the forward pass's aerial lookup and shadow march shared between
         // the two colours. Only the final transmission product depends on them.
-        let (start, tail) = source
+        let (_, tail) = source
             .split_once("fn aerial_colour(colour: vec3<f32>,")
             .expect("forward aerial colour");
-        let (aerial, end) = tail
+        let (aerial, _) = tail
             .split_once("\n}\n")
             .expect("end of forward aerial colour");
         let aerial = aerial.replacen("-> vec3<f32>", "-> AmbientColours", 1);
@@ -362,7 +362,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             wgsl!(@bytes "synthetic/raytrace/ambient_plain.wgsl")
         };
         format!(
-            "{start}fn aerial_colours(colour: vec3<f32>, occluded: vec3<f32>,{body}    return AmbientColours({unoccluded}, {occluded});\n}}\n{end}\n{closure}{}{}{}{}",
+            "{source}\nfn aerial_colours(colour: vec3<f32>, occluded: vec3<f32>,{body}    return AmbientColours({unoccluded}, {occluded});\n}}\n{closure}{}{}{}{}",
             wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
