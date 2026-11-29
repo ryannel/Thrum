@@ -3735,6 +3735,32 @@
         "by": "plan",
         "task": "Unblock WATERS WP26 by trimming it. Read .claude/worktrees/waters/.orchestrate/evidence/WATERS/WP26-handoff.md first; th",
         "at": "2026-11-28T23:44:27Z"
+      },
+      "ready_for_review": {
+        "commit": "7bdf168e88e3f9ec3a318c67577e93da3d2e06d4",
+        "checked": "7bdf168e88e3f9ec3a318c67577e93da3d2e06d4",
+        "at": "2026-11-29T06:13:00Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1306519,
+          "cached": 169780352,
+          "output": 252880,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 1306519,
+          "cached": 169780352,
+          "output": 252880,
+          "turns": 6
+        }
       }
     },
     "WP27": {
