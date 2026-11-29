@@ -98,3 +98,9 @@
   contact tolerance. WP3 carries the finite-ray and coplanar-triangle regressions through a level
   query. WP4 checks the turned-face normal, the exact floor seam and the timing of climbs and snaps
   through a move. The existing pair and index cases remain the conformance baseline.
+- 2026-11-29 Design review, Must Fix 1. The move compares eligible contacts across fixed collision and
+  collider indexes. WP4.2 swaps the sources of the near and far faces and checks both the first contact
+  and the stopping side in each run.
+- 2026-11-29 Design review, Must Fix 2. The move rule and WP4.3 now cover a tick starting at the
+  3/256-unit wall-slide clearance. A unit of inward motion yields a depth-zero contact at time zero
+  with the full motion left and one stationary leg for the whole tick.

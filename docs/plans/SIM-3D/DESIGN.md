@@ -519,14 +519,20 @@ rounds of one sweep each, a fixed number of them. Its sweeps are asked to stop w
    these come first among the contacts. Asked for no motion, the shape stays where it is and reports them. Two
    unit spheres with centres one unit apart report the place the mover stood, a depth of exactly one and the
    normal along the line of centres.
-2. **Sweep.** The shape is swept along what is left of its motion against everything it was told to meet, asked
-   for the first met on the way with every contact there from the start. What stands in the way is the next
-   contact, by one of two routes:
+2. **Sweep.** After applying the fixed layer selection and each index's slot exclusion, compare blocking
+   contacts along the same remaining motion. The earliest fraction across the level and the indexes determines
+   where the mover stops or slides. For a unit-radius sphere moving head-on from x = 0 toward x = 8, with thin
+   box faces at x = 3 and x = 6, geometric entry is at 1/4 and 5/8 of the tick. With both eligible the mover
+   stops within the half gap on the approach side of the face at 3, whether that box is fixed or indexed.
+   A blocking contact comes by one of two routes:
    - *It was already touching.* A thing within the tolerance of the shape as the round begins, which the
      motion would bring within half the tolerance, takes its part of the motion where the shape stands. So
      does a thing already nearer than half, and a thing the shape began inside, where the motion leads deeper
      into it by the measure of step 3. The contact is at the place the round began, and no leg is travelled
-     to it.
+     to it. For example, a wall slide leaves a clearance of 3/256 unit. If the next tick asks for one unit
+     straight into that wall, the starting gap is within the 1/64 contact tolerance. The wall contact has
+     depth zero at time zero, at the starting position with the full requested motion left. Clipping leaves
+     a single rest there over the whole tick.
    - *It is met on the way.* Otherwise the shape goes to the place the sweep reports, within half the
      tolerance of what stopped it and clear of it. That is a leg, and the contact is at its end.
 
