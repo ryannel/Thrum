@@ -154,6 +154,7 @@ fn phase_entry_respawn_lands_before_the_following_rule() -> Result {
     assert!(game.replay_next()?);
     assert_eq!(game.digest(), digest);
     assert_eq!(game.character(Player::FIRST)?, replacement);
+    assert_eq!(game.events::<CharacterSpawned>().len(), 1);
     game.step()?;
     assert_eq!(game.events::<CharacterSpawned>(), []);
     Ok(())

@@ -207,7 +207,8 @@ fn length() -> Seconds { seconds(1) }
     assert_eq!(include_str!(concat!(env!("OUT_DIR"), "/arena.txt")), "arena");
     env!("ARENA_TITLE")
 }'''
-        source = ('mod rules { ' + SCORE + '}\n' + BODY.replace('"Checked"', description)
+        body = BODY.replace('use thrum::Rules;\n', '').replace('"Checked"', description)
+        source = ('mod rules { ' + SCORE + '}\n' + body
                   + '\nfn main() { game().test().unwrap().step().unwrap(); }\n')
         main.write_text(source.replace(DECLARATION, ""))
         self.check_source("rules::score", ".add(rules_module!(crate::rules))")
