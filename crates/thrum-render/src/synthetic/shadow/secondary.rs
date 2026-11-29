@@ -35,6 +35,7 @@ impl ShadowPrepared {
             view_layout: self.view_layout.clone(),
             inputs: FitInputs { ..self.inputs },
             fitted: self.fitted.clone(),
+            filter_sampler: self.filter_sampler.clone(),
             height: std::sync::Arc::default(),
             sample_buffer: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("secondary Sun samples"),

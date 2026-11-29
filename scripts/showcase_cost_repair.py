@@ -19,11 +19,7 @@ from showcase_cost_capture import ROOT, ROUTES, ROWS
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/repair.json.gz'
 FORWARD = 'synthetic forward opaque'
-SHADERS = {
-    'crates/thrum-render/src/synthetic.wgsl',
-    'crates/thrum-render/src/synthetic/forward/default_sun.wgsl',
-    'crates/thrum-render/src/synthetic/forward/material_lighting.wgsl',
-}
+SHADERS = {'crates/thrum-render/src/synthetic.wgsl'}
 BUDGET_MS = 8.33
 PHASE_TOLERANCE = 0.125
 FIXED_ROWS = [row for row in ROWS if row[0] != 'mac-portable']

@@ -67,6 +67,11 @@ pub(super) fn view_entries(
                 wgpu::TextureSampleType::Depth,
                 wgpu::TextureViewDimension::D2Array,
             ),
+            binding::sampler(
+                super::shadow::FILTER_SAMPLER_BINDING,
+                stages,
+                wgpu::SamplerBindingType::NonFiltering,
+            ),
         ]);
         if air_shadow {
             entries.push(super::air_shadow::VIEW_ENTRY);

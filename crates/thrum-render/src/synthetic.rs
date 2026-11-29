@@ -2427,15 +2427,20 @@ impl OffscreenTarget {
             }
             (None, ..) => view_entries.extend(camera_culling::visible_entry(visibility.as_ref())),
         }
-        if let (Some(prepared_shadow), Some(target_shadow)) = (&prepared.shadow, &shadow) {
+        if let (Some((samples, filter_sampler)), Some(target_shadow)) = (&prepared.shadow, &shadow)
+        {
             view_entries.extend([
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: prepared_shadow.as_entire_binding(),
+                    resource: samples.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&target_shadow.array_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: shadow::FILTER_SAMPLER_BINDING,
+                    resource: wgpu::BindingResource::Sampler(filter_sampler),
                 },
             ]);
         }

@@ -181,7 +181,8 @@ impl PreparedSynthetic {
         SecondaryViewSlot::validate(slots, extent, self.capabilities.limits())?;
         if !slots.is_empty()
             && self.shadow.is_some()
-            && self.capabilities.limits().max_bindings_per_bind_group < 8
+            && self.capabilities.limits().max_bindings_per_bind_group
+                <= super::shadow::FILTER_SAMPLER_BINDING
         {
             return Err(SecondaryViewError::RecordLimit);
         }

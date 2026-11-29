@@ -16,6 +16,7 @@ struct LocalSource {
 @group(1) @binding(3) var<storage, read> cluster_indices: array<u32>;
 @group(0) @binding(2) var<uniform> shadows: ShadowCascades;
 @group(0) @binding(3) var shadow_maps: texture_depth_2d_array;
+@group(0) @binding(8) var shadow_filter_sampler: sampler;
 struct MaterialRecord {
     base: vec4<f32>,
     emissive_cutoff: vec4<f32>,
@@ -273,7 +274,7 @@ fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f3
     var depths: vec4<f32>;
     if all(first >= vec2(0.0)) && all(bottom_right <= extent) {
         // WGSL gather order is bottom-left, bottom-right, top-right, top-left.
-        depths = textureGather(shadow_maps, material_sampler, (first + 1.0) / size, i32(layer)).wzxy;
+        depths = textureGather(shadow_maps, shadow_filter_sampler, (first + 1.0) / size, i32(layer)).wzxy;
     } else {
         top_left = clamp(top_left, vec2(0.0), extent);
         top_right = clamp(top_right, vec2(0.0), extent);
@@ -291,8 +292,8 @@ fn filter_cell(layer: u32, receiver: CascadeReceiver, first: vec2<f32>, size: f3
         receiver_gap(receiver, top_right, size, phase, depths.y),
         receiver_gap(receiver, bottom_left, size, phase, depths.z),
         receiver_gap(receiver, bottom_right, size, phase, depths.w));
-    let blocked = select(vec4(false), gaps <= vec4(upper), gaps > vec4(lower));
-    return select(vec4(1.0), vec4(0.0), blocked);
+    let lit = select(gaps > vec4(upper), vec4(true), gaps <= vec4(lower));
+    return select(vec4(0.0), vec4(1.0), lit);
 }
 
 fn nearest_blocker(index: u32, receiver: CascadeReceiver, size: f32, radius: f32, lower: f32,

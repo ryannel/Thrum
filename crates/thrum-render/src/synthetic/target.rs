@@ -116,12 +116,17 @@ impl super::SyntheticTargetInputs {
             _ => return Err(RenderError::GraphPassMismatch),
         };
         let air_shadow = match (&self.air_shadow, &ids.air_shadow) {
-            (Some(air), Some(id)) => Some(air.target(
-                device,
-                textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
-                self.shadow.as_ref().zip(shadow.as_ref()),
-                &self.directional_buffer,
-            )?),
+            (Some(air), Some(id)) => Some(
+                air.target(
+                    device,
+                    textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
+                    self.shadow
+                        .as_ref()
+                        .map(|(samples, _)| samples)
+                        .zip(shadow.as_ref()),
+                    &self.directional_buffer,
+                )?,
+            ),
             (None, None) => None,
             _ => return Err(RenderError::GraphPassMismatch),
         };
@@ -138,6 +143,7 @@ impl super::SyntheticTargetInputs {
             device,
             self.shadow
                 .as_ref()
+                .map(|(samples, _)| samples)
                 .zip(shadow.map(|target| &target.array_view)),
             self.cloud.as_ref(),
         )

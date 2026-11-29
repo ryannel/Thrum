@@ -170,6 +170,15 @@ pub(super) fn read_drawn_visibility(
             resource: wgpu::BindingResource::TextureView(height),
         });
     }
+    let sampler = maps
+        .filter_cascades
+        .then(|| device.create_sampler(&wgpu::SamplerDescriptor::default()));
+    if let Some(sampler) = &sampler {
+        entries.push(wgpu::BindGroupEntry {
+            binding: super::super::FILTER_SAMPLER_BINDING,
+            resource: wgpu::BindingResource::Sampler(sampler),
+        });
+    }
     let shadow = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
@@ -199,21 +208,13 @@ pub(super) fn read_drawn_visibility(
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
-    let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
-    let mut observation_entries = vec![wgpu::BindGroupEntry {
-        binding: 6,
-        resource: output.as_entire_binding(),
-    }];
-    if maps.filter_cascades {
-        observation_entries.push(wgpu::BindGroupEntry {
-            binding: 5,
-            resource: wgpu::BindingResource::Sampler(&sampler),
-        });
-    }
     let observation = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(2),
-        entries: &observation_entries,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 6,
+            resource: output.as_entire_binding(),
+        }],
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
     {

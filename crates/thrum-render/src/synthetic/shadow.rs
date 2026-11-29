@@ -235,6 +235,8 @@ fn matrix_contains_caster(matrix: Mat4, instance: &InstanceRecord, caster: Caste
     })
 }
 
+pub(super) const FILTER_SAMPLER_BINDING: u32 = 8;
+
 #[derive(Clone)]
 pub(super) struct ShadowPrepared {
     pipeline: wgpu::RenderPipeline,
@@ -248,6 +250,7 @@ pub(super) struct ShadowPrepared {
     inputs: FitInputs,
     fitted: Box<FittedShadow>,
     pub(super) sample_buffer: wgpu::Buffer,
+    pub(super) filter_sampler: wgpu::Sampler,
     height: std::sync::Arc<std::sync::Mutex<HeightRetention>>,
 }
 
@@ -435,6 +438,10 @@ impl ShadowPrepared {
             fitted: Box::new(fitted),
             height: std::sync::Arc::default(),
             sample_buffer,
+            filter_sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("Sun depth gather"),
+                ..Default::default()
+            }),
         })
     }
 

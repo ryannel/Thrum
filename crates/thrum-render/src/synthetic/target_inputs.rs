@@ -53,7 +53,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) local_light_bytes: u64,
     pub(super) cluster_head_bytes: u64,
     pub(super) cluster_index_bytes: u64,
-    pub(super) shadow: Option<wgpu::Buffer>,
+    pub(super) shadow: Option<(wgpu::Buffer, wgpu::Sampler)>,
     pub(super) sun_cascade_count: u32,
     pub(super) sun_outline_count: u32,
     pub(super) air_shadow: Option<AirShadowPrepared>,
@@ -122,7 +122,7 @@ impl PreparedSynthetic {
             shadow: self
                 .shadow
                 .as_ref()
-                .map(|shadow| shadow.sample_buffer.clone()),
+                .map(|shadow| (shadow.sample_buffer.clone(), shadow.filter_sampler.clone())),
             sun_cascade_count: self.shadow_cascade_count(),
             sun_outline_count: self.shadow_outline_count(),
             air_shadow: self.air_shadow.clone(),
