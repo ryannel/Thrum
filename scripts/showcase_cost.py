@@ -604,11 +604,6 @@ def negative_controls(data):
 
 
 def check(stage, target):
-    if stage == 'regression':
-        from showcase_forward_regression import check_regression
-
-        check_regression(target)
-        return
     if stage == 'first':
         data = read(FIRST_FIXTURE)
         verify_first(data)

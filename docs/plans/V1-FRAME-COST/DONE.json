@@ -109,7 +109,7 @@
     {
       "id": "WP5",
       "name": "The cost of mapped Sun visibility is measured on both Apple routes",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The WP17 exact-phase historical timings and the completed WP5 stock/bypass repeats on this M3 Max at the 67% pixel workload. The comparison identifies the cost of the mapped Sun lookup on each route.",
       "items": [
         {
@@ -117,8 +117,8 @@
           "statement": "The receipt account identifies the historical endpoints and pinned integration, and gives the matched tick count, historical forward increase and both completed stock-minus-bypass forward deltas for the valley and exit. Interrupted takes are identified separately.",
           "ask": "Using the exact-phase and stock/bypass receipts in the WP5 handoff or a compact extract, do the paired forward timings reproduce the two rows in the design? Check the submitted phase, tick set, pose, extent and tier for the comparison and use the completed exit retakes.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md#wp51-m3-max-pass-timings",
           "verdict": "",
           "review": ""
         },
@@ -127,8 +127,8 @@
           "statement": "The handoff identifies ATMOSPHERE\u2019s mapped Sun visibility lookup as the dominant measured repair target for the ordinary, compacted and cooked opaque draws. It records the unresolved historical attribution and leaves shipping recovery to the WP6 repair comparison.",
           "ask": "Does the pinned diagnostic change bypass mapped visibility in those forward consumers while keeping the Sun-map producers active? Do the two route accounts support a repair of the receiver lookup, given that the earlier source also used maps and the bypass changes lighting?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md#wp52-atmosphere-receiver-lookup",
           "verdict": "",
           "review": ""
         }
