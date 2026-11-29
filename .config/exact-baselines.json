@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp13",
+        "anchor": "ruling-on-atmosphere-wp15",
         "module": "ATMOSPHERE",
-        "milestone": "WP13",
-        "reason": "Reserve the full Sun guard band after snapping and outline shifts"
+        "milestone": "WP15",
+        "reason": "Reproduce the committed WP13 Sun guard band with a clean native release build"
       },
-      "pin": "ccf38dc404e66d105a7156f3bdb4084ad60f18d0feb5f75e6227693b56ce8279"
+      "pin": "998eda12f6e6d05f3c1920e0d96597b97cddc969628ce65aab58a2683b6c1310"
     },
     {
       "id": "chrome-day-sdr",

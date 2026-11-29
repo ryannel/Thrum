@@ -1239,3 +1239,34 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [cadence tolerances and target settings](DESIGN.md#the-chart-cadence-wp12) and [cascade limits and costs](DESIGN.md#the-suns-cascades-round-the-camera-wp13)
   retain their scope and assumptions. WP13 resumed from `6a49b48df` after the held sphere exposed a stepping
   shadow edge. Its four shifted drawings and the 4 m cascade went through the [final review](../../../.orchestrate/evidence/ATMOSPHERE/WP13-review.md).
+
+- ATMOSPHERE WP15 corrects the final WP13 native reference refresh in
+  `6d7412a2b`. A fresh release build of the committed Sun guard band at
+  `fd0568ae7` and a fresh registered valley cook reproduced the submitted
+  Metal bytes below. The old refresh came from a different executable.
+  The build input responsible for that executable difference is unknown.
+  [Metal capture and byte evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP15/README.md)
+
+  | Reference under the exact images directory | Old SHA-256 | New SHA-256 |
+  |---|---|---|
+  | `native/letterbox-bgra8-1/mirror-light-present.png` | `42eb53ef19668006e5a653e11d0ab21f5d26b3c2f625e8fc03cb5a7bbd46f1be` | `ffd8ef5607b6ac3c2f91b5564d5d2fa57533623a7ba1e9f24065d02b96045fa4` |
+  | `native/letterbox-bgra8-1/mirror-light.surface-bgra8.gz` | `052c336663388effe823bcc911ae7aaf953e6a653fbaf404ab6347c3f953198a` | `ecedadb8fe1df0753e586b1cb91fc469ac572112ae39bcf5739d39d2f1b120ae` |
+  | `native/letterbox-bgra8-srgb-1/mirror-light-present.png` | `42eb53ef19668006e5a653e11d0ab21f5d26b3c2f625e8fc03cb5a7bbd46f1be` | `ffd8ef5607b6ac3c2f91b5564d5d2fa57533623a7ba1e9f24065d02b96045fa4` |
+  | `native/letterbox-bgra8-srgb-1/mirror-light.surface-bgra8.gz` | `052c336663388effe823bcc911ae7aaf953e6a653fbaf404ab6347c3f953198a` | `ecedadb8fe1df0753e586b1cb91fc469ac572112ae39bcf5739d39d2f1b120ae` |
+  | `native/scene-linear-1/approach.rgba16f.gz` | `640142d5399895f233271d3923bfe397568e6670720bf3e656a23ae24d8ea97a` | `67b3064206b4b3f66e0af72ca4d03e4098a912fd2b12d7159c857e0ec2885dc8` |
+  | `native/scene-linear-1/approach.surface-bgra8.gz` | `816ba76e4206a516e9d3f3c9a232912e32e6dfd01028baea10bdaf3ec5a13c67` | `8a40f379968c3c9434a0d4e0f7b96f0cf0097699537da953eef9cd9166342537` |
+  | `native/scene-linear-1/mirror-light.rgba16f.gz` | `d0af5ef74b52a86f4784616839796ff4035fede06ea70184ccf6d39540b2d227` | `d5143c9f5e51ab7170f6eb1be92851c0c26be916f7c8efe78938eb78570e41e7` |
+  | `native/scene-linear-1/mirror-light.surface-bgra8.gz` | `f44f94571880ac55696e561b34e3d8c1b6b49546119394188dddad17f3a597e4` | `3b7c4436ec4a85595db94a3ce72e90831dbdb57e5c7591a458756d39d8fa4f4a` |
+  | `native/scene-linear-1/post-cut.rgba16f.gz` | `5747668e061e56a93a4b1409a82e43d1a01be1e67db136e2fa098760d3c7912f` | `333f9aa24710f73480b827a427c2fac517a9f588fbc964613d61ef1b5d1d84be` |
+  | `native/scene-linear-1/post-cut.surface-bgra8.gz` | `d56e9b5e48a29562d160d37cf5167e27086b9bfd85f2e936e401bd4e524cde65` | `60145387b5548116f1251f391ae18b9039ed9eeeabda65a5f04dd0f81bd5a7cd` |
+  | `native/scene-linear-1/pre-cut.rgba16f.gz` | `65d2949908d0ef646dc426b202cfd588d588b081b6cb851ed503dbd79744eae9` | `46bcf38b9b4624bcfd6a52c7df6561fb302ec50bcd6d1f0f4c1acb8eba7cbc3d` |
+  | `native/scene-linear-1/pre-cut.surface-bgra8.gz` | `142af8c1df57c01f83d6186b95a2d4545ea4707b5da095035bd65952b4a137ac` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` |
+  | `native/sdr-1/approach.png` | `4f6cd7b1b5b5fc7f3c1057dfb4feb3cc738f21ee53c9ba5a4b6e0aaa3570d015` | `84a846432b7e8dd172671df05cd8d0a8a663e68db3b80031e06a050716487efc` |
+  | `native/sdr-1/approach.surface-bgra8.gz` | `816ba76e4206a516e9d3f3c9a232912e32e6dfd01028baea10bdaf3ec5a13c67` | `8a40f379968c3c9434a0d4e0f7b96f0cf0097699537da953eef9cd9166342537` |
+  | `native/sdr-1/mirror-light.png` | `c32431bb0096c6d0dc3edf99d5a3bca199f7920e2bd8eb39316f18890833a1a5` | `4c1212be51935ac107c555c000d135cbb197ce4da1a4e68a2cffdade16e4d814` |
+  | `native/sdr-1/mirror-light.surface-bgra8.gz` | `f44f94571880ac55696e561b34e3d8c1b6b49546119394188dddad17f3a597e4` | `3b7c4436ec4a85595db94a3ce72e90831dbdb57e5c7591a458756d39d8fa4f4a` |
+  | `native/sdr-1/post-cut.png` | `5c6be1b93238f14de0b5e7f2fb21d6c0638fcd3bd943e07d897016c64317a80c` | `a14db813bdf91153fea22db6b180f630ad2c22891c573df286302e4297cf62ba` |
+  | `native/sdr-1/post-cut.surface-bgra8.gz` | `d56e9b5e48a29562d160d37cf5167e27086b9bfd85f2e936e401bd4e524cde65` | `60145387b5548116f1251f391ae18b9039ed9eeeabda65a5f04dd0f81bd5a7cd` |
+  | `native/sdr-1/pre-cut.png` | `9804b281c63d4cf86b2d3ba2af0fe0df493abb56e490c529e02d8a97329eb125` | `11a43179fd644ac38e00162678a3a3b849aaef885f4057b0c30c55e60e71706c` |
+  | `native/sdr-1/pre-cut.surface-bgra8.gz` | `142af8c1df57c01f83d6186b95a2d4545ea4707b5da095035bd65952b4a137ac` | `8e6b1861dfe505bda4f867a8da74a531e8f77ee6a33747218464c1f88117c60e` |
+  | `native/sun-linear/checkpoint-0.rgba16f.gz` | `206cbcfc07af0af5efea1b385282b887da844c141d013fe4db3fdb5f5119d12e` | `29aac6ae7a60d7691eb690843623504ecd4222ffaa1918ab2dbe79845a69ffbf` |
