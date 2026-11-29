@@ -3409,7 +3409,8 @@
         "by": "plan",
         "task": "Unblock WATERS WP20. The builder wrote: WP20 needs a localized pitching strip and a traceable returning wash that pass o",
         "at": "2026-11-29T18:02:30Z"
-      }
+      },
+      "ends_stretch": true
     },
     "WP21": {
       "definitions": "ab8ba881dd8aa4b556207455d962243f72a1a53ec240008159f8aa31c005fd1b",
@@ -4179,11 +4180,15 @@
     {
       "task": "Unblock WATERS WP20. The builder wrote: WP20 needs a localized pitching strip and a traceable returning wash that pass on Metal and Chrome, followed by the named unloaded 120 Hz comparison. The builder's handoff, .orchestrate/evidence/WATERS/WP20-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters at b8e28e789768, which isn't merged; read it with `git show`.\n\nThe design's stop for three failed looks has been reached on the whole-beach surf. Before planning another candidate, research how shipped games of the reference tier (Horizon Forbidden West, The Last of Us Part II, 2XKO, and current published real-time breaking-wave techniques) draw a pitching lip and the returning wash within a frame budget, and pick the representation from that, not from what the branch already has. Plan one bounded candidate with an explicit visual stop: if its whole look fails again, WP20 parks rather than iterating. Keep the 8.33 ms bar and the 67% floor. A plan you keep ends with `KEEP WATERS WP20: builder: <where the plan provides it>`.\n",
       "at": "2026-11-29T18:02:30Z"
+    },
+    {
+      "task": "Park WATERS WP20 so the module can move on. WP20's one bounded candidate failed its first whole-beach look on portable Metal at 1x (handoff .orchestrate/evidence/WATERS/WP20-handoff.md; unmerged work on build/waters at 4643da8d1450), which the plan says parks it. The lead agrees on look: the gale handoff still shows isolated folded white sheets along the shore instead of continuous lines of surf, with speckled shallows and no visible wash from impact to run-up and back.\n\nRecord WP20 as parked in the plan, keeping its branch, evidence and findings as the starting point for a later revisit, and stop it holding the module: WATERS WP27 (the caustic, shaft and keel-shadow spike) has no dependencies and should be the next work package to build. Don't plan a new surf candidate now. A plan you keep ends with `KEEP WATERS WP20: builder: <where the plan provides it>` only if WP20 stays the next package; otherwise say which package is next.\n",
+      "at": "2026-11-29T18:35:17Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T18:02:30Z"
+    "at": "2026-11-29T18:35:17Z"
   },
   "design_history": [
     {
