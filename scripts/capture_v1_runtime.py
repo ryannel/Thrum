@@ -116,8 +116,13 @@ def read_exact(stream, length):
     return result
 
 
-def legacy_packaging_failure(failure):
+def legacy_packaging_failure(failure, *, capture_complete):
     """Recognize diagnostics from packaging in manifests written before it had its own field."""
+    if capture_complete and re.fullmatch(r"\[Errno [0-9]+\] [^:\n]+", failure):
+        # A buffered write can fail after opening the file, with no filename in the
+        # diagnostic. The old driver set capture_complete after reaping the child and
+        # validating its report. Retry the retained source checks before trusting it.
+        return True
     return bool(re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: '(?:ffmpeg|ffprobe)'", failure)
         or re.fullmatch(
             r"Command ('?)\['(?:ffmpeg|ffprobe)', .*\]\1 (?:returned non-zero exit status [0-9]+|"
@@ -135,7 +140,7 @@ def finalize(output, manifest, runtime=None, verify_only=False):
     failure = manifest.get('failure')
     if failure and not condition:
         # An earlier finalizer could leave the old diagnostic after a successful retry.
-        if legacy_packaging_failure(failure):
+        if legacy_packaging_failure(failure, capture_complete=manifest.get('capture_complete') is True):
             manifest['packaging_failure'] = failure
         elif not re.fullmatch(r"\[Errno [0-9]+\] [^\n]+: 'zstd'", failure):
             raise ValueError(failure)

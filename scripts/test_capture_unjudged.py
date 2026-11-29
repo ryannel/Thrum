@@ -488,6 +488,51 @@ sys.exit(exit_code)
         manifest_path.write_text(json.dumps(dict(legacy, failure=source_failure)))
         self.assert_verdict(self.finalize_command(name), 1, source_failure)
 
+    def test_legacy_filename_free_write_failure_can_be_retried(self):
+        name = 'retained-storage-error'
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        runtime = self.frame_runtime(spool_encoding='ZstdDelta')
+        writer = runtime['writer_result']['Ok']
+        writer['encoded_bytes'] = len(encoded)
+        manifest = self.assert_verdict(self.run_capture(name, runtime, pixels=encoded), 0)
+        output = self.root / name
+        manifest_path = output / 'manifest.json'
+        source = output / 'frames.zst'
+        png = output / 'png' / '000001.png'
+        for code in (errno.EFBIG, errno.ENOSPC, errno.EDQUOT, errno.EIO):
+            with self.subTest(errno=code):
+                failure = str(OSError(code, os.strerror(code)))
+                legacy = dict(manifest, failure=failure, could_not_judge=False)
+                manifest_path.write_text(json.dumps(legacy))
+                verified = self.assert_verdict(self.finalize_command(name), 0)
+                self.assertTrue(verified['packaging_pending'])
+                self.assertEqual(verified['packaging_failure'], failure)
+                self.assertEqual(verified['records'][0]['rgba_sha256'], writer['frame_sha256'][0])
+
+                manifest_path.write_text(json.dumps(legacy))
+                with patch.object(capture, 'preview') as preview:
+                    packaged = self.assert_verdict(self.finalize_capture(name, verify_only=False), 0)
+                    preview.assert_called_once()
+                self.assertTrue(png.is_file())
+                png.unlink()
+                self.assertFalse(packaged['packaging_pending'])
+                self.assertNotIn('failure', packaged)
+                self.assertNotIn('packaging_failure', packaged)
+
+                # The same error can be recorded while flushing the capture spool.
+                failed_capture = dict(legacy, capture_complete=False, packaging_pending=False)
+                manifest_path.write_text(json.dumps(failed_capture))
+                self.assert_verdict(self.finalize_command(name), 1, failure)
+
+        storage_failure = str(OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)))
+        manifest_path.write_text(json.dumps(dict(manifest, failure=storage_failure, could_not_judge=False)))
+        changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
+        self.assertEqual(len(changed), len(encoded))
+        source.write_bytes(changed)
+        self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+        source.write_bytes(encoded)
+        self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+
 
 class MatrixExit(unittest.TestCase):
     def test_both_real_matrix_paths_and_native_adapter(self):

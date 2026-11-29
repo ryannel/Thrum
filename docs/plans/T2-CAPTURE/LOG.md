@@ -151,3 +151,8 @@
   after a pre-WP5 PNG write error allowed an independent verification of the writer hash and a full rebuild on
   separate copies. A same-length corrupt spool and a previously failed child still failed.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/png-retry.md).
+
+- 2026-11-29 WP5 retries filename-free OS errors when the old manifest shows that capture completed.
+  The mac-metal replay removed a file-size limit and an injected disk-full error, verified the original writer
+  hashes and rebuilt the outputs. The same saved OS error before capture completion still fails.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/storage-retry.md).

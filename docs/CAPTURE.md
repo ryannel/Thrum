@@ -297,9 +297,10 @@ This verifies every full source frame without duplicating PNGs/movie. Omit `--ve
 `timeline.ffconcat`, `preview-1x.mp4` and `contact.png`. PNG round trips must match the same original hashes.
 If `zstd` cannot start, finalization exits 1 and records `verification_failure`. Restore the decoder and run the
 same finalization command on the retained archive. The retry also works with older manifests that stored a
-decoder or packaging error in `failure`, including an error writing a PNG. `--verify-only` checks the original
-writer hashes and leaves failed packaging pending. Restore access to the output directory and any missing
-preview tools, then omit `--verify-only` to rebuild the generated files.
+decoder or packaging error in `failure`. A saved OS error without a filename is retryable if the older driver
+recorded that capture had completed, as can happen when a write to an open PNG runs out of space.
+`--verify-only` checks the original writer hashes and leaves failed packaging pending. Restore access to
+the output directory and any missing preview tools, then omit `--verify-only` to rebuild the generated files.
 A failed capture child or a detected source mismatch remains a permanent failure for that capture.
 The preview preserves host submission times (synthetic times in fixed mode), holding the previous image across
 gaps. One labelled terminal duplicate is not a submission. FFprobe verifies frame coverage and PTS error.
