@@ -45,11 +45,11 @@ fn a_buffered_press_before_landing_jumps_once() -> Result {
     })?;
     game.press(Controls::JUMP);
     game.step()?;
-    assert!(game.events::<Jumped>().is_empty());
+    assert_eq!(game.events::<Jumped>(), []);
     game.step_until(seconds(0.12), |game| Ok(hero(game)?.1.velocity.y > 0))?;
     assert_eq!(game.events::<Jumped>().len(), 1);
     game.step_ticks(8)?;
-    assert!(game.events::<Jumped>().is_empty());
+    assert_eq!(game.events::<Jumped>(), []);
     Ok(())
 }
 
