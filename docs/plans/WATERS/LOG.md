@@ -2280,3 +2280,8 @@
 
 - 2026-11-29 WP28 precedes WP27. SEA handed the sea crates and their conformance tests to WATERS after SEA WP2. The workspace-tests retry at `17eb0a5b0165` exhausted its serial limit on the full native early-time sweep. WP28 adds that case to the release binary already registered by WP17.
   The planner ran the exact case on Metal in release with overflow checks. Its full comparison passed in 5.25 s.
+
+- 2026-11-29 WP28 moved the native early-time sea comparison into the existing release long-test entry.
+  The exact ignored case passed on the M3 Max with a required Metal GPU and overflow checks. Source comparison
+  verified the same independent queries, full long-wave cache and spectral cascade coverage and bounds.
+  [WP28.1 proof](../../../.orchestrate/evidence/WATERS/WP28/WP28.1.md).
