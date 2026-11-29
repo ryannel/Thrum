@@ -139,7 +139,7 @@
     {
       "id": "WP6",
       "name": "A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The shipping parent at matched workload, ATMOSPHERE\u2019s WP13 approved Sun-shadow review, SHOWCASE\u2019s valley and exit cues and APPLE-PRESENTATION\u2019s full-screen MetalFX cues. Judge return on the two complete governed Apple routes at the 67% floor.",
       "items": [
         {
@@ -147,8 +147,8 @@
           "statement": "The shipping parent and cheaper mapped Sun lookup have capture-off and detailed pairs in both orders on the complete governed Apple tile valley and exit routes at 67% output. The receipts identify builds, workloads, host samples, forward and consumer costs, CPU stages, whole GPU span and cadence p50/p95, repeat spread, worst hitch and submission-linked tails and ordinary misses. Matched poses show the forward change. Divergent governed workloads also have fixed-workload comparisons. Both routes on Mac Portable have the same comparisons if affected, or a verified selection boundary. Record: Mac parent/repair receipts and whole-frame return per Apple route.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost repair",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/item-checks.json",
           "verdict": "",
           "review": ""
         },
@@ -157,8 +157,8 @@
           "statement": "A repair affecting hardware Chrome Portable has capture-off and detailed parent/repair pairs in both orders on both complete routes, with release and workload identities, host samples, pass and consumer costs, CPU stages, GPU span and cadence p50/p95, callback spacing, timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A Mac-only repair identifies the shipping selection boundary on Chrome. Record: Chrome repair comparison or evidence of the excluded path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost repair",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/item-checks.json",
           "verdict": "",
           "review": ""
         },
@@ -167,8 +167,8 @@
           "statement": "The shipping change implements a cheaper mapped Sun visibility lookup in ATMOSPHERE and preserves its owner guards and Portable fallback. Each Apple route\u2019s recovery and remaining deficit are based on the observed whole-frame return of the look-approved repair at 67%.",
           "ask": "Trace the repaired lookup through the ordinary, compacted and cooked opaque consumers. With the same horizon path on parent and repair, what whole-frame return do the two-order comparisons resolve on each Apple route against spread? Does the account carry the remaining deficit against 8.33 ms to WP7 and give the diagnostic bypass zero recovery credit?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/return.md",
           "verdict": "",
           "review": ""
         },
@@ -177,8 +177,8 @@
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on Apple tile and Mac Portable.",
           "inspect": "1. At 1x in matched parent and repaired T2 realtime takes, does each whole route still read as the approved showcase? 2. In the ATMOSPHERE Sun-shadow cue windows, do moving shadow edges stay steady, sunlit feet keep contact and small shadows fade gradually with distance? Identify the matching fixed frames and motion cues. For identical submitted output, trace the matching views to the parent review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/visual-mac.md",
           "verdict": "",
           "review": ""
         },
@@ -187,8 +187,8 @@
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on hardware Chrome Portable.",
           "inspect": "1. At 1x in matched parent and repaired T2 realtime takes, does each whole route still read as the approved showcase? 2. In the ATMOSPHERE Sun-shadow cue windows, do moving shadow edges stay steady, sunlit feet keep contact and small shadows fade gradually with distance? Identify the matching fixed frames and motion cues. For identical submitted output, trace the matching views to the parent review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP6/visual-chrome.md",
           "verdict": "",
           "review": ""
         }
