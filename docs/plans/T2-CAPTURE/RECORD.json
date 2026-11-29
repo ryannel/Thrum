@@ -22,7 +22,10 @@
       "output": 2118,
       "turns": 1
     },
-    "at": "2026-11-24T01:27:31Z"
+    "at": "2026-11-24T01:27:31Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -348,6 +351,16 @@
         "checked": "c8e7a6941a07d2b7ac122d508836b189e88f7529",
         "at": "2026-11-24T19:33:42Z"
       }
+    },
+    "WP5": {
+      "definitions": "48d0784a325403840671d5a47fd98f6db4a662a8f89410e7ab062899ee7e2229",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other ",
+        "at": "2026-11-29T13:23:42Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -362,11 +375,15 @@
     {
       "task": "The design review of T2-CAPTURE at .orchestrate/evidence/T2-CAPTURE/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-24T01:25:42Z"
+    },
+    {
+      "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other load failures on main are still unplanned: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", then the whole stage timing out after 3000 s) and script-suite captures that time out after 180 s ({\"failures\": [\"Command 'capture' timed out after 180 seconds\"]}). They fail on the bisect's good commit too, so no commit caused them; the cause is wall-clock deadlines while builders load the Mac. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest suite possible, long tests on main rather than in merge checks, small worlds, CPU first; not longer timeouts. Find the owning modules (the Apple-tile baseline belongs to the baseline guard / APPLE-TILE; find who owns the capture suites) and plan the fix there: make them independent of load where they can be, and move what must measure real time into a separately scheduled quiet-machine tier. Keep every correctness check. Name the module and work package for each change.\n",
+      "at": "2026-11-29T13:23:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-24T01:25:42Z"
+    "at": "2026-11-29T13:23:42Z"
   },
   "design_history": [
     {

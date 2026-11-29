@@ -21,7 +21,10 @@
       "output": 4077,
       "turns": 1
     },
-    "at": "2026-11-25T01:20:14Z"
+    "at": "2026-11-25T01:20:14Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -242,6 +245,16 @@
         "checked": "5f6ce56bb07bdc2aac3bad39654c8f321ce663e0",
         "at": "2026-11-25T10:15:24Z"
       }
+    },
+    "WP4": {
+      "definitions": "7ce25efa0ab15282d9c93c50ca8077b9809f821373e1665d369ec718f7e32386",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other ",
+        "at": "2026-11-29T13:23:42Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -280,11 +293,15 @@
     {
       "task": "GAME-SPLIT WP3's last two reviews (.orchestrate/evidence/GAME-SPLIT/WP3-review.md, finding 1, and WP3-review-2.md) found, outside GAME-SPLIT's items, that scripts/exact_baselines.py records the wrong Wasm artifact: the release build at about line 298 produces the shipping bundle and line 302 hashes it, but the Chrome capture at about line 322 omits the web root, so scripts/capture_v1_browser.mjs builds and serves the proving bundle. A passing pixel comparison therefore records the hash of an executable it didn't run (reviewer measured shipping 5f62545d\u2026 vs proving 710c305c\u2026). The verifier is BASELINE-GUARD's, so under exact-baseline rule 1 only BASELINE-GUARD may change it. The GAME-SPLIT builder's proposed patch is at .orchestrate/evidence/GAME-SPLIT/WP3/round-3/exact-receipt-proposal.patch (evidence, not a design). Plan the fix in BASELINE-GUARD as a plan change or its next work package, with an item like: every registered Chrome capture's instantiated Wasm SHA-256 equals the Wasm SHA-256 in the verifier's artifact record. It must not change any retained reference bytes. Say whether the owner must rule; if so, end with that ask rather than guessing.",
       "at": "2026-11-25T01:16:42Z"
+    },
+    {
+      "task": "Follow-up to the workspace-tests fix that planned GAME-SDK WP20. That plan covered only the game-rules check. The other load failures on main are still unplanned: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", then the whole stage timing out after 3000 s) and script-suite captures that time out after 180 s ({\"failures\": [\"Command 'capture' timed out after 180 seconds\"]}). They fail on the bisect's good commit too, so no commit caused them; the cause is wall-clock deadlines while builders load the Mac. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest suite possible, long tests on main rather than in merge checks, small worlds, CPU first; not longer timeouts. Find the owning modules (the Apple-tile baseline belongs to the baseline guard / APPLE-TILE; find who owns the capture suites) and plan the fix there: make them independent of load where they can be, and move what must measure real time into a separately scheduled quiet-machine tier. Keep every correctness check. Name the module and work package for each change.\n",
+      "at": "2026-11-29T13:23:42Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-25T01:16:42Z"
+    "host": "codex",
+    "at": "2026-11-29T13:23:42Z"
   },
   "design_history": [
     {
