@@ -175,13 +175,13 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
 #[derive(Default)]
 pub struct WebFrameCost {
     /// Surface texture acquisition, in milliseconds.
-    pub acquire_ms: Option<f64>,
+    pub acquire: Option<f64>,
     /// Surface encode and GPU queue submission, in milliseconds.
-    pub submit_ms: Option<f64>,
+    pub submit: Option<f64>,
     /// Calling queue.present, in milliseconds.
-    pub present_ms: Option<f64>,
+    pub present: Option<f64>,
     /// Post-submit completion polling, in milliseconds.
-    pub completion_ms: Option<f64>,
+    pub completion: Option<f64>,
 }
 
 #[derive(Default)]
@@ -604,10 +604,10 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         let result = self.collect_completed().map_err(WebHostError::Frame);
         if let Some(cost) = &mut self.frame_cost {
             *cost = WebFrameCost {
-                acquire_ms,
-                submit_ms,
-                present_ms,
-                completion_ms: elapsed(begin),
+                acquire: acquire_ms,
+                submit: submit_ms,
+                present: present_ms,
+                completion: elapsed(begin),
             };
         }
         result

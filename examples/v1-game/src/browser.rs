@@ -1029,7 +1029,7 @@ impl BrowserGame {
             "timestamp_period_ns": shell.timestamp_period_ns(),
             "pending_frames": host.pending_frames(),
             "cpu": shell.frame_cost().map(|cost| [
-                cost.acquire_ms, cost.submit_ms, cost.present_ms, cost.completion_ms,
+                cost.acquire, cost.submit, cost.present, cost.completion,
             ]),
             "tier": quality.as_ref().map(|quality| quality.state.tier),
             "scale": quality.as_ref().map(|quality| quality.state.scale.percent()),
