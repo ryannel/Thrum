@@ -1411,3 +1411,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   pairs distinguish it from a visible halo or lost ground contact. The byte checks for brightening,
   sky, stars, bars, direct Sun shadows and Sun stills still apply.
   [WP14 review](../../../.orchestrate/evidence/ATMOSPHERE/WP14-review.md)
+
+- 2026-11-29 WP14 builder rechecked the retained Metal and Chrome evidence under the approved WP14.8
+  allowance. The nine cited Metal terrain samples lose at most two stored steps per channel, the Chrome
+  masks agree in direction and location, and the held pairs show ground contact and no visible halo
+  at native pixel size. The registered off samples, Sun still hashes and signed counts agree with the
+  reviewed build. All ten target evidence links are recorded.
+  [WP14.8 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v7/exact.md)
