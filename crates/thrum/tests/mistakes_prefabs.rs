@@ -67,62 +67,76 @@ fn other_spawn_overrides_do_not_satisfy_required_inputs() {
 }
 
 #[test]
-fn linked_declarations_are_checked_before_any_rule_runs() {
-    for (names, definition, in_rule) in [
-        (
-            r#"const BAT: Prefab = "bat"; const LOST: Prefab = "lost";"#,
-            "game.prefab(BAT, ())",
-            true,
-        ),
-        (r#"const LOST: Prefab = "lost";"#, "game", true),
-        (
-            r#"const BAT: Prefab = "bat"; const LOST: Prefab = "lost";"#,
-            "game.prefab(BAT, LOST.variant())",
-            false,
-        ),
-        (
-            r#"const BAT: Prefab = "bat"; const LOST: Prefab = "lost";"#,
-            "game.prefab(BAT, PrefabDef::new(()).part(Part::new(\"eye\"), LOST.at_local(1, 2)))",
-            false,
-        ),
-    ] {
-        let rule = if in_rule {
-            String::from(
-                "scene.rules(|tick: Tick, mut entities: Entities<'_>| { if tick.seconds() == seconds(100) { entities.spawn(LOST.at(0, 0)); } });",
-            )
-        } else {
-            String::from("let _ = scene;")
-        };
-        let source = format!(
-            r#"
-            use thrum::prelude::*;
-            prefabs! {{ {names} }}
-            fn main() {{
-                let game = Game::new("missing prefab").tick_rate(1);
-                let game = {definition}.scene(|scene: &mut Scene| {{ {rule} }});
-                let error = game.test().err().expect("must refuse at startup");
-                println!("{{error}}");
-            }}
+fn linked_declaration_with_a_defined_sibling_is_refused_at_startup() {
+    assert_missing_declaration(
+        PAIR_OF_DECLARATIONS,
+        "game.prefab(BAT, ())",
+        LATE_SPAWN_RULE,
+    );
+}
+
+#[test]
+fn linked_declaration_from_an_unused_block_is_refused_at_startup() {
+    assert_missing_declaration(r#"const LOST: Prefab = "lost";"#, "game", LATE_SPAWN_RULE);
+}
+
+#[test]
+fn linked_declaration_used_as_a_base_is_refused_at_startup() {
+    assert_missing_declaration(
+        PAIR_OF_DECLARATIONS,
+        "game.prefab(BAT, LOST.variant())",
+        "let _ = scene;",
+    );
+}
+
+#[test]
+fn linked_declaration_used_as_a_part_is_refused_at_startup() {
+    assert_missing_declaration(
+        PAIR_OF_DECLARATIONS,
+        r#"game.prefab(BAT, PrefabDef::new(()).part(Part::new("eye"), LOST.at_local(1, 2)))"#,
+        "let _ = scene;",
+    );
+}
+
+const PAIR_OF_DECLARATIONS: &str = r#"const BAT: Prefab = "bat"; const LOST: Prefab = "lost";"#;
+const LATE_SPAWN_RULE: &str = "
+    scene.rules(|tick: Tick, mut entities: Entities<'_>| {
+        if tick.seconds() == seconds(100) {
+            entities.spawn(LOST.at(0, 0));
+        }
+    });
+";
+
+fn assert_missing_declaration(names: &str, definition: &str, rule: &str) {
+    let source = format!(
+        r#"
+        use thrum::prelude::*;
+        prefabs! {{ {names} }}
+        fn main() {{
+            let game = Game::new("missing prefab").tick_rate(1);
+            let game = {definition}.scene(|scene: &mut Scene| {{ {rule} }});
+            let error = game.test().err().expect("must refuse at startup");
+            println!("{{error}}");
+        }}
         "#
-        );
-        let output = rustc(&source, true);
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert_text(
-            &String::from_utf8_lossy(&output.stdout),
-            &[
-                "T0210",
-                "lost",
-                "LOST",
-                "prefabs! block linked_game",
-                "declared without a definition",
-                "Game::prefab",
-            ],
-        );
-    }
+    );
+    let output = rustc(&source, true);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_text(
+        &String::from_utf8_lossy(&output.stdout),
+        &[
+            "T0210",
+            "lost",
+            "LOST",
+            "prefabs! block linked_game",
+            "declared without a definition",
+            "Game::prefab",
+        ],
+    );
 }
 
 #[test]
