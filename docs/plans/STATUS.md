@@ -399,10 +399,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Successive Rust landings reuse compiled artifacts within the Mac’s disk budget (GATE-TIME WP19): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP19-review.md)
 - A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run (GAME-SDK WP20): Not Started · [plan](GAME-SDK/PLAN.md)
 - SIM-3D's design: Design Ready for Review · [design](SIM-3D/DESIGN.md) · [plan](SIM-3D/PLAN.md)
-- The largest affordable saving is tried in the module that owns the work (V1-FRAME-COST WP2): Ready for Review · [plan](V1-FRAME-COST/PLAN.md)
+- The next saving is tried against the frame with the first result integrated (V1-FRAME-COST WP3): Not Started · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
 
+- The largest affordable saving is tried in the module that owns the work (V1-FRAME-COST WP2), 29 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP2-review.md)
 - A level built from models' triangles, a terrain's heights and boxes answers the same questions and the height of the ground, and opening a gate builds only the gate (SIM-3D WP3), 29 Nov · [review](../../.orchestrate/evidence/SIM-3D/WP3-review.md)
 - A game's sound comes out of a Chrome tab, keeps playing through a stalled frame, and the same script gives the same sound on all three targets (AUDIO WP4), 29 Nov · [review](../../.orchestrate/evidence/AUDIO/WP4-review.md)
 - The cost of both routes is accounted for on all three V1 rows at the 67% workload (V1-FRAME-COST WP1), 29 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP1-review.md)
@@ -562,4 +563,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP20 of 20 · Not Started |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Design Ready for Review |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP2 of 4 · Ready for Review |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 | WP3 of 4 · Not Started |
