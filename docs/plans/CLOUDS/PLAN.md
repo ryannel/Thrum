@@ -119,14 +119,15 @@ Do WP17.10 first on unmerged `build/clouds` at `7110ef734`. Start every inspecti
 [whole-look question](DESIGN.md#cloudscape-inspection). Use the [failed views](../../../.orchestrate/evidence/CLOUDS/WP17/revised/README.md)
 and the [matched controls](DESIGN.md#wp17-cloud-form) to record the cause of each defect and the
 predicted repair before building one candidate. Keep trial changes local until it qualifies.
-Take WP17.7's 67% cost comparison in the named quiet sitting at both heights.
+Take WP17.7's 67% cost comparison in the named quiet sitting at both heights. Record a loss
+already present with clouds absent. Reject a repeatable crossing caused by clouds.
 Use the [life and motion proof](DESIGN.md#how-the-module-is-proved) for the two accelerated rates.
 Refresh WP17.5's first-frame fixture for the renderer that qualifies in WP17.7.
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 
-By [WP20's protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20): if a cloud run
-does not hold, end `BLOCKED` with the series and build no repair.
+Run the production form qualified by WP17.7 through [WP20's protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+If a cloud run does not hold, end `BLOCKED` with the series and build no repair.
 
 ## WP12 On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed
 

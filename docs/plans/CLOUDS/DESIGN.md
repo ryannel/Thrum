@@ -82,7 +82,7 @@ never answered as clear. A heaped cell's [column form](#the-weather-volume) keep
 [The weather map](#the-weather-map) holds the deck's own column apart, and a ray skips only what the texels it
 would have read call empty. The weather volume is [filled a part a tick and read between two keys](#the-weather-volume),
 because a whole fill on each tick of a time-lapse cannot fit a frame. WP25 takes
-[the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) again on the puff form.
+[the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) again on the production form qualified by WP17.7.
 Revised once more that day after the review of those fixes (five findings, the last round). The volume shows
 [one shown tick](#the-weather-volume), by a weight made from the ticks its keys hold, after a reset and after
 ticks that arrive together. The drawn sky is held to
@@ -1176,15 +1176,16 @@ slowly over the selected rays. They must leave the subject visible in both arms.
 | Suspect | Matched intervention and deciding observation |
 |---|---|
 | Density representation or volume sampling | At the fork, bypass the volume and march the committed model directly at the volume's two recorded source states, applying the same key blend and erosion. Compare unlit opacity with the ordinary volume read on the same rays. If the fork survives, isolate the tagged cell, switch its satellite stacks off and back on with the leader present, and identify which stacks or overlapping cells make the two tips and the cleft. If the source has a connected crown and the volume loses its shoulder, compare the relevant level's point and filtered reads against the source through the cleft. Record the first stage that splits it. |
-| Horizontal map filtering or the far column itself | In a far-only view keep the eight-interval vertical reconstruction, level, sample heights and erosion fixed. Switch the production horizontal taps off by constructing the very same cumulative profile directly at each ray sample's horizontal position and source state. Compare those opacities to a third march of the full model at the same positions. The first pair isolates the horizontal sampling footprint, the second the vertical approximation. A nearest-texel view can mark the grid but introduces a new square footprint. |
+| Horizontal map filtering | On far-only rays through the face and adjacent sky, compare the production taps with the same eight-interval profile built at each ray sample's horizontal position and source state. Keep the level, sample heights and production far erosion fixed. Does bypassing the horizontal footprint remove the face? |
+| Vertical reconstruction | With horizontal taps bypassed, compare the eight-interval reconstruction with the source extinction it represents, sampled directly at the same positions and state. Read both before erosion with the same deck contribution and composition. Locate any source gap filled by reconstruction and compare optical depth along the marked rays. Then pass each arm through the same production far erosion with identical noise and render those rays again. Attribute the visible face to a lost gap only if restoring the gap changes the face as predicted. If the uneroded profiles agree there, a difference between the far and full-model erosion functions cannot establish a vertical loss. |
 | Near/far handover | On the rays through the bank, switch just the segment in the actual overlap between normal weights, forced volume-only and forced map-only. Keep the rest of the ray, the map inputs and the two endpoint fields fixed. Repeat the normal and map arms with the horizontal bypass above. Compare optical depth along rays through the bank and adjacent sky, and mark where the blend changes. A face present on the map endpoint can carry through the blend. A face introduced only by mixing two individually clean endpoints implicates the handover. Record both contributors when the crossed controls show an interaction. A bank outside the blend has zero handover contribution there. |
 | Backlit relief | Hold the density samples, view transmittance and exposure fixed. Compare production direct light with a resolved march to the same Sun through the same density, holding ambient and multiple scattering fixed. Then switch the diffuse/multiple-scattering fill off and back on with the direct term fixed. On the rim, illuminated shoulder and shaded core record opacity, Sun optical depth and pre-exposure radiance. These pairs distinguish missing self-shadow, fill that erases it, and a source with too little depth variation. If contrast or shape survives in the fresh trace, compare history off/on and pre/post display mapping to locate the actual loss. |
 
 Before changing production form, save the diagnosis under `.orchestrate/evidence/CLOUDS/WP17/diagnosis/`
 with its date, diagnostic checkpoint, replay inputs and paired frames. Give **one row per observed defect** naming its first causal stage, any demonstrated
 interaction, the decisive on/off pair and the counterfactual that rules out its nearest rival.
-For the far bank explicitly answer whether the horizontal footprint, vertical profile or blend
-creates the face and which merely transmits it. For each row select the corresponding change below
+For the far bank identify which of the horizontal footprint, vertical profile, erosion and blend
+creates the visible face, changes it or carries it through. For each row select the corresponding change below
 and predict what will change on those same rays. A second reader must be able to replay the pair and
 recover the attribution. If a pair removes the entire cloud, changes two inputs together or leaves
 two explanations standing, refine the control. If still unresolved, return the conflicting views
@@ -1235,8 +1236,11 @@ Keep this bounded to the stages implicated by the pairs. Reuse baked profiles ac
 empty support, and update map and volume data on their existing schedules. Measure the profile bytes,
 fill work, affected map footprints and trace reads. A full-resolution sky volume stretching to the
 horizon would charge for empty air at every distance. Work outside these mechanisms, including a loss first found in display mapping, returns to the planner with its pair. The two earlier trials are closed. After the
-diagnosis, allow **one** production candidate implementing the recorded decisions. Repeat the same
-pairs to test the predictions, then judge the whole sky independently in gameplay on Metal and Chrome.
+diagnosis, allow **one** production candidate implementing the recorded decisions. Replay the causal
+pairs on the diagnostic checkpoint. On the candidate revisit the same subjects and rays and test the
+recorded predictions with controls its form supports. For a plume replacing the satellite stacks,
+compare source and sampled opacity through the former tips and cleft, then inspect the repaired
+shoulder in the player view. Judge the whole sky independently in gameplay on Metal and Chrome.
 A failed prediction, whole look or clean cost screen leaves WP17 open with the checkpoint, failed
 views and timings for replanning.
 
@@ -1254,13 +1258,19 @@ counts and whole-frame GPU timestamps after the same warm-up exclusion (first te
 samples), named passes, work counts and allocations. Match each timed sky arm to its 67% player
 view by settings and form digest. Also inspect the candidate toward and across the Sun there.
 
-Record the warmed median at each height against **8.33 ms**. Require both candidate medians to fit
-for qualification. Repeat a contaminated bracket in the quiet sitting. If clean non-cloud work
-already exceeds the interval, report that baseline separately and leave the screen open. On a
-clean cloud overrun identify the critical-path passes against the absent arms and the previous
-renderer. Only a visually and structurally qualifying renderer with a clean pass supplies the
-digest for WP17.5. [WP25's wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
-judges presented cadence from display timestamps.
+Compare the warmed whole-frame medians with **8.33 ms** separately at 2 m and 40 m. Record the
+candidate and both flanking clouds-absent medians, with comparable non-cloud work. Repeat a
+contaminated bracket or one whose absent arms disagree about crossing the interval. A candidate
+that fits clears that height. If both absent arms already exceed the interval, record the baseline
+loss for the platform and performance work and report the candidate's added cost separately.
+That height can qualify with the loss on record. If both absent arms fit and the candidate exceeds
+the interval, repeat the clean bracket and compare the named critical-path passes with the absent
+arms and diagnostic renderer. A repeatable crossing caused by cloud work at either height rejects
+the candidate. If the crossing does not recur in the clean repeat, record both measurements.
+Once both heights have clean results, a form that passes the appearance and shared-density
+inspections with no repeatable cloud-caused crossing supplies its digest to WP17.5.
+[WP25's wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
+judges lost refreshes and stalls from presented times.
 
 ### Distant heaped density
 
@@ -1945,8 +1955,8 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
 - **Held refresh has one judge.** Whether the player sees a new frame at every refresh while clouds drift is
   decided once, for the weather sky under the fair preset, in WP20, by
   [the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) and the times the OS
-  reports each frame reached the display. WP25 takes the same series by the same rule once more, on the puff
-  form, because WP20's series ran before the weather volume existed. WP12.6 records the finished sky's presented cadence and investigates
+  reports each frame reached the display. WP25 takes the same series on the form qualified by WP17.7,
+  because WP20's series ran before the weather volume existed. WP12.6 records the finished sky's presented cadence and investigates
   each refresh it misses, and decides nothing. A `realtime` inspection judges where each frame puts the
   clouds, by that frame's display time. A refresh its capture skipped fails no inspected item.
 - **Cloud life and motion (WP17.4 and WP17.8).** WP17 supplies two modes in the Mac T2 game
@@ -2195,7 +2205,7 @@ remedy that lowers a sample count, an extent or a refresh fraction is [risk 1](#
 and sequences it changes back for inspection.
 
 **The procedural sky is held again (WP25).** WP25 runs the production heaped form that WP17.7 qualified. WP20's series ran on `bea780010a58`, before
-[the weather volume](#the-weather-volume). Its result stands for the sky that ran. The puff form adds work on
+[the weather volume](#the-weather-volume). Its result stands for the sky that ran. The volume adds work on
 every tick: the volume's fill, and a read of the volume at each density sample inside its reach. WP24.5's
 and WP17.5's records put that cost beside the old one, and they are tripwires. Neither sees the display, and
 a `realtime` inspection judges where frames put the clouds and not whether each refresh got one. So WP25,
@@ -2739,7 +2749,7 @@ a commit goes stale at every merge. `cloud_cost.py refuse` shows the list has te
 record, with every clouds-visible run replaced by its clouds-absent run, through the same validation and
 passes only when that is turned away. WP3.9 runs it, and every later scene goes through the validation it
 proved. Presented cadence on the built-in panel, by the OS-reported presented times, is attended setup: it
-is judged for the weather sky in WP20's wind series, and in WP25's for the puff form, and recorded for the
+is judged for the weather sky in WP20's wind series, and in WP25's for the form qualified by WP17.7, and recorded for the
 finished sky in WP12.6.
 
 **A record names what it measured.** A record's validation reads the entries themselves: in each
