@@ -441,7 +441,7 @@
         {
           "verdict": "fail",
           "commit": "69b063a96dae97f867e398517464d06a8e44842b",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-3.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass"
@@ -469,6 +469,38 @@
             "turns": 1
           },
           "at": "2026-11-29T18:00:21Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "99815599eed68acf09de69775d75eccb51b6635a",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A packaging failure prevents retrying an intact capture",
+              "repeat": true
+            }
+          ],
+          "summary": "WP5.1 and WP5.2 pass. WP5 fails on retained archives whose pre-WP5 finalizer recorded a missing decoder or preview encoder. With the tools restored, the reviewed CLI demoted even a previously verified capture to a hard failure.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 94694,
+            "cached": 1385472,
+            "output": 7172,
+            "turns": 1
+          },
+          "at": "2026-11-29T18:47:26Z"
         }
       ],
       "authorised": {
