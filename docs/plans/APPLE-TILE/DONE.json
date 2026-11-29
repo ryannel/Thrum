@@ -488,7 +488,7 @@
     {
       "id": "WP14",
       "name": "The native matrices can run exact checkpoints and elapsed motion separately",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Every retained native byte and sample identity and every elapsed motion scenario has the same authority and failure semantics as the combined matrices.",
       "items": [
         {
@@ -496,8 +496,8 @@
           "statement": "For M1 and M2, the combined default visits the pre-split sequence in order. The fixed selection visits its route, repeat, still and letterbox comparisons as listed for each matrix in the design. The realtime selection visits its motion scenarios under both recipes with wait admission and full verification. CPU stand-ins compare the ordered calls, options, checkpoints and finalizations against the pre-split sequence for the default and the corresponding subsequence for each selection, including repeated calls. With an incomplete Portable render-stall capture and an Apple tile BGRA8 letterbox mismatch configured together, the M2 default stops at the capture, names it as unjudged and exits 75. Making only that capture complete reaches the mismatch, reports it and exits 1.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_arm_inventory",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP14/WP14.1.md",
           "verdict": "",
           "review": ""
         },
@@ -506,8 +506,8 @@
           "statement": "A slow but advancing fixed arm completes on the same samples across the former total child deadlines. Changed bytes or sample identity, an omitted checkpoint, a child crash and a child that stops making progress each fail. A declared incomplete realtime capture remains unjudged. The fixed arm never requests realtime admission. Guard: deterministic clock and child controls exercise both matrices and native capture supervision without waiting for the old deadlines.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_apple_tile_matrix_selection.MatrixSelection.test_completion_and_refusals",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP14/WP14.2.md",
           "ask": "Do the selectors call the existing comparisons and motion finalizer with the original inputs and fidelity? Are child cleanup and the production deadlines for realtime faults still effective?",
           "verdict": "",
           "review": ""

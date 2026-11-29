@@ -727,3 +727,6 @@
 
 - 2026-11-29 WP14 planned to separate fixed comparisons from realtime motion in both native matrices. All existing arms remain available while BASELINE-GUARD WP4 changes their schedule.
 - 2026-11-29 WP14 design review, Must Fix 1. The design records where M1 and M2 interleave motion and fixed comparisons. WP14.1 now checks dispatch order and the M2 case where an incomplete Portable capture exits 75 before a later Apple tile mismatch can be judged. Completing that capture exposes the mismatch and exits 1.
+
+- 2026-11-29 WP14 exposes `--selection fixed` and `--selection realtime` in M1 and M2, with the combined order as the default. Fixed children use progress deadlines and report the last observed capture step on a stall. The native comparison scripts were repinned under the tier ruling.
+- The Mac item checks passed with CPU stand-ins. The scheduled exact-images run covers the registered native-size captures. [WP14.1 arm inventory](../../../.orchestrate/evidence/APPLE-TILE/WP14/WP14.1.md) · [WP14.2 completion and refusals](../../../.orchestrate/evidence/APPLE-TILE/WP14/WP14.2.md).
