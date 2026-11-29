@@ -488,7 +488,7 @@
     {
       "id": "WP14",
       "name": "The native matrices can run exact checkpoints and elapsed motion separately",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Every retained native byte and sample identity and every elapsed motion scenario has the same authority and failure semantics as the combined matrices.",
       "items": [
         {
