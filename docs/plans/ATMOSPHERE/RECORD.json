@@ -1417,7 +1417,7 @@
         {
           "verdict": "fail",
           "commit": "f4f29c9a5ed04b8ebf570d9802746061b57a0e67",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review-2.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "pass",
@@ -1455,6 +1455,40 @@
             "turns": 1
           },
           "at": "2026-11-29T19:32:04Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6f99690f249978c33034507cd058199be4b84e3e",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "pass",
+            "WP14.7": "pass",
+            "WP14.8": "pass",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "summary": "All ten items pass. The shaded objects have soft contact with the ground on Metal and Chrome, and the nine previously flagged terrain samples darken by at most two stored steps per channel without a visible patch or halo at 1\u00d7.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 138449,
+            "cached": 4145920,
+            "output": 16638,
+            "turns": 1
+          },
+          "at": "2026-11-29T20:05:33Z"
         }
       ],
       "authorised": {
@@ -1489,6 +1523,13 @@
           "turns": 7,
           "incomplete_turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6f99690f249978c33034507cd058199be4b84e3e",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+        "checked": "5260f9920d792a1461823df2c62005a0daa25ffb",
+        "at": "2026-11-29T20:05:33Z"
       }
     },
     "WP15": {

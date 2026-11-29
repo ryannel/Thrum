@@ -971,7 +971,7 @@
     {
       "id": "WP14",
       "name": "Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Ambient occlusion as Red Dead Redemption 2 grounds rocks, fence posts and wagons in shade and under overcast in its open country, this module's reference since WP6, and as Horizon Forbidden West holds it while flying over open ground: a soft darkening where a thing meets the ground and in creases, darkest at the contact and gone within about the thing's own height, on sky light alone, so sunlit surfaces keep their look; with no dark outline round a silhouette, no grain or shimmer and no trail behind a mover, at rest or in flight. Judged in words from the running game against each item's list and beside the same view with occlusion off, never against a target image. A thing outside the frame darkens nothing: that limit is the traced method's to lift and is not judged.",
       "items": [
         {
@@ -982,8 +982,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/items.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.2",
@@ -994,8 +994,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/metal-guard.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.3",
@@ -1004,8 +1004,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/mac-visual.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.4",
@@ -1014,8 +1014,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/motion-review.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.5",
@@ -1024,8 +1024,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/chrome-visual.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.6",
@@ -1034,8 +1034,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/cost.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.7",
@@ -1045,8 +1045,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/exact.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.8",
@@ -1055,8 +1055,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v7/exact.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.9",
@@ -1065,8 +1065,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/maturity-review.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         },
         {
           "id": "WP14.10",
@@ -1076,8 +1076,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v6/items.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md"
         }
       ],
       "failed_reviews": 0,
