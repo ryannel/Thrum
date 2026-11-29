@@ -993,7 +993,7 @@
     {
       "id": "WP20",
       "name": "The required guards, script suites and lints take less of a landing\u2019s wall time",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP20.1",
@@ -1003,7 +1003,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP20/review-fix/coverage.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md"
         },
         {
@@ -1013,24 +1013,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP20/review-fix/record.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The game-gate suite shares the caller\u2019s Cargo build directory with workspace checks",
-          "item": "WP20.1",
-          "repeat": false
-        },
-        {
-          "name": "The passing broad timing pair has unmatched test contention",
-          "item": "WP20.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP21",

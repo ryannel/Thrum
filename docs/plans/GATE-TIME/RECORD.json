@@ -1847,7 +1847,7 @@
         {
           "verdict": "fail",
           "commit": "f57991e0aa4c25a1087b325d652d7e25a7df5098",
-          "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP20-review-1.md",
           "items": {
             "WP20.1": "fail",
             "WP20.2": "fail"
@@ -1881,6 +1881,32 @@
             "turns": 1
           },
           "at": "2026-11-29T18:50:04Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2897bf76ec529d405fe2ff55fff9cc3182b6012e",
+          "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass"
+          },
+          "summary": "WP20 passes both items. The guards and script suites now run alongside workspace checks, preserve their diagnostics and keep detached-game build products private. With the same test inventory in each pair, median command time fell 21.6% on the narrow selection and 12.6% on the two matched broad caller-local runs.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 88006,
+            "cached": 1604736,
+            "output": 9219,
+            "turns": 1
+          },
+          "at": "2026-11-29T23:44:50Z"
         }
       ],
       "authorised": {
@@ -1913,6 +1939,13 @@
           "output": 233526,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2897bf76ec529d405fe2ff55fff9cc3182b6012e",
+        "review": ".orchestrate/evidence/GATE-TIME/WP20-review.md",
+        "checked": "8a513f01f3a6639ace4fcd76a9121d0a3fd47b05",
+        "at": "2026-11-29T23:44:50Z"
       }
     },
     "WP21": {
