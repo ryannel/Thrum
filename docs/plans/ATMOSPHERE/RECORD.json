@@ -1358,7 +1358,35 @@
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 7 Must ",
         "at": "2026-11-28T02:52:42Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "844a7e2d4bd04ec7a988845ca546da9d8670644d",
+        "checked": "cef9db0baaf6039d1f18326f9afc0b92e4464416",
+        "at": "2026-11-29T15:16:29Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1717570,
+          "cached": 234573056,
+          "output": 401444,
+          "turns": 4,
+          "incomplete_turns": 2
+        },
+        "session_usage": {
+          "input": 1717570,
+          "cached": 234573056,
+          "output": 401444,
+          "turns": 4,
+          "incomplete_turns": 2
+        }
+      }
     },
     "WP15": {
       "definitions": "250fc49aa1df133d245e83a5a136b893f8e57e06f8888aad354198be9ae2741c",
