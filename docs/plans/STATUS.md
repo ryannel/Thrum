@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-24 of 40 modules done · 15 in progress · 1 to come
+21 of 40 modules done · 18 in progress · 1 to come
 
 ### Needs you now
 
@@ -15,8 +15,7 @@ The orchestrate script writes this page from the plan files and record files aft
 A planner or the lead chose each of these where your words left it open. Each stands until you say otherwise.
 
 - PLATFORM-RUNTIME-MAC assumes: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion ([plan](PLATFORM-RUNTIME-MAC/PLAN.md))
-- T2-CAPTURE assumes: the motion arms that fail are not on a fixed clock, as the request assumed. They step on real elapsed time, so waiting for the ring means fewer frames, drawn later, and every frame that is drawn is kept. That is safe here because those arms compare no pixels. The other choice takes the motion arms out of the main-branch check, which also ends the dependence on load but stops running motion on main. ([plan](T2-CAPTURE/PLAN.md))
-- T2-CAPTURE assumes: only the motion arms of the exact-images check wait for the ring. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
+- T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: a validated Chrome capture can pass after TERM or KILL during requested shutdown if all owned processes are confirmed gone, cleanup succeeds, and the launcher records both denied permission preflights. ([plan](T2-CAPTURE/PLAN.md))
 - CREATOR assumes: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target. ([plan](CREATOR/PLAN.md))
@@ -54,6 +53,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - BASELINE-GUARD assumes: the guard pins the files that choose the comparisons and decide equality, listed in the design, and not the PNG decoder they call from `scripts/run_v1_showcase.py`. `SHOWCASE`'s file changed in 19 commits in two weeks, and pinning it would ask a refresh record of each. The design lists it under what the guard does not stop. ([plan](BASELINE-GUARD/PLAN.md))
 - BASELINE-GUARD assumes: the exact images keep being drawn from the build with `proving` on, on the Mac and in Chrome, because the capture page exists only there. No exact baseline draws the normal bundle, the one without test hooks. `GAME-SPLIT` WP3.3 checks what that bundle ships, not its pixels. ([plan](BASELINE-GUARD/PLAN.md))
 - BASELINE-GUARD assumes: `GAME-SPLIT` WP3 is not held for the wrong Wasm hashes in the verifier's record. Its builder may not change the verifier, the fault moved no image, and the fix is WP3 here. The other choice keeps `GAME-SPLIT` WP3 failing review until WP3 here has merged. ([plan](BASELINE-GUARD/PLAN.md))
+- BASELINE-GUARD assumes: one daily opportunity in the lead's quiet batch covers motion on a changed main tip. A release ([plan](BASELINE-GUARD/PLAN.md))
 - CULLING assumes: G3c closes on the scenes that exist, the mixed-mesh field and the valley as it stands, before `SHOWCASE` assembles the exit scene. `SHOWCASE` reruns the same equivalence and cost commands there, and the default mode may change then by the same rule. ([plan](CULLING/PLAN.md))
 - CULLING assumes: "GPU culling" in the V1 exit is met by Frustum as the default with Occlusion selectable, if the measured rows do not favour Occlusion on any shipped scene. The gate's Hi-Z clause is met by Occlusion running, equal to Direct, on Mac and Chrome. ([plan](CULLING/PLAN.md))
 - CULLING assumes: the native-only culling recipes (subgroup compaction, first-instance draws) are not built for V1. They stay candidates for the performance phase the brief puts after the exit. ([plan](CULLING/PLAN.md))
@@ -392,7 +392,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
+- T2-CAPTURE's design: Design Ready for Review · [design](T2-CAPTURE/DESIGN.md) · [plan](T2-CAPTURE/PLAN.md)
+- APPLE-TILE's design: Design Ready for Review · [design](APPLE-TILE/DESIGN.md) · [plan](APPLE-TILE/PLAN.md)
 - Things standing in shade look grounded: a soft darkening where they meet the ground, steady while flying, on the Mac and in Chrome (ATMOSPHERE WP14): In Progress · [plan](ATMOSPHERE/PLAN.md)
+- BASELINE-GUARD's design: Design Ready for Review · [design](BASELINE-GUARD/DESIGN.md) · [plan](BASELINE-GUARD/PLAN.md)
 - A pitching crest seen close is drawn whole, with no tabs, strands, bands or flashing patch on its face, on the Mac and in Chrome (WATERS WP20): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP20-review.md)
 - CLOUDS WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings: Blocked: Needs Context: Replan WP17.7 to address the rectangular horizon banks and gameplay cost after the sole permitted candidate failed both screens. The lead finds the missing fact, or asks you for it
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A planner needs to resolve the middle-gauge overlap and plunge contact while preserving the recorded paths and chart footprint. The lead finds the missing fact, or asks you for it
@@ -526,13 +529,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | Done 14 Nov |
-| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 24 Nov |
+| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Design Ready for Review |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 25 Nov |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Design Ready for Review |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 24 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 | WP14 of 13 · In Progress |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Done 25 Nov |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Design Ready for Review |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 27 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | Done 26 Nov |
