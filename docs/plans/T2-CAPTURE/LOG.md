@@ -161,3 +161,9 @@
   On mac-metal, restoring access to the runtime report, raw spool or ZstdDelta spool let the same command
   verify the writer hash without editing the manifest. Both item checks and the adjacent spool suite passed.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/source-access.md).
+
+- 2026-11-29 WP5 retries source verification for completed legacy captures after a saved input error.
+  On mac-metal, the current finalizer verified the original writer hashes after restoring access to raw
+  and compressed spools denied under the pre-WP5 CLI. Same-size corruption still failed, and those
+  failures persisted after restoring the original bytes.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/legacy-access.md).
