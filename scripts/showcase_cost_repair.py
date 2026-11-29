@@ -49,11 +49,17 @@ def present_receipt(folder, recipe, scene):
 
 def tail_account(folder, recipe, presents, samples):
     by_submission = {sample['submission']: sample for sample in samples}
-    more = lambda row: {'submission': row[1], 'tick': row[2], 'sequence': row[3],
-                        'detail': by_submission.get(row[1])}
+
+    def details(present):
+        _, submission, tick, sequence = present
+        sample = by_submission.get(submission)
+        return {'submission': submission, 'tick': tick, 'sequence': sequence,
+                'gpu_span_ns': sample['span_ns'] if sample else None,
+                'encode_submit_ns': sample['cpu_ns']['scene encode and submit'] if sample else None}
+
     intervals = [(right[0] - left[0], left, right) for left, right in zip(presents, presents[1:])]
     slow = sorted(intervals, reverse=True)[:12]
-    tails = {'longest_present_gaps': [{'ms': ms, 'previous': more(left), 'next': more(right)}
+    tails = {'longest_present_gaps': [{'ms': ms, 'previous': details(left), 'next': details(right)}
                                        for ms, left, right in slow]}
     if recipe != 'chrome':
         refresh = csv_dict(folder / 'refresh-account.tsv')
@@ -66,8 +72,8 @@ def tail_account(folder, recipe, presents, samples):
             index = bisect_right(times, target * 1000)
             if 0 < index < len(times):
                 missed.append({'target_media_seconds': target, 'place': row['place'],
-                               'previous': presents[index - 1][1:],
-                               'next': presents[index][1:]})
+                               'previous': details(presents[index - 1]),
+                               'next': details(presents[index])})
         tails['ordinary_missed_refreshes'] = missed
     return tails
 
@@ -271,6 +277,7 @@ def check_repair(target):
     with gzip.open(FIXTURE, 'rt') as stream:
         data = json.load(stream)
     verify(data)
+    rejection_count = reject_invalid_receipts(data)
     for (recipe, scene) in ROWS:
         if (recipe == 'chrome') != (target == 'chrome-webgpu'):
             continue
@@ -281,7 +288,28 @@ def check_repair(target):
                   f'p95 {result["p95"]["savings_ms"]} ms, p50 repeat spread {result["p50"]["repeat_spread_ms"]} ms')
         print(f'  credited GPU p50 saving {row["credited_gpu_p50_saving_ms"]} ms, '
               f'GPU p50 deficit by repair repeat {row["GPU span"]["p50"]["remaining_deficit_ms"]} ms')
-    print(f'PASS: {target} complete capture-off and detailed parent/repair pairs in both orders')
+    print(f'PASS: {target} complete capture-off and detailed parent/repair pairs in both orders, '
+          f'{rejection_count} rejected invalid receipts')
+
+
+def reject_invalid_receipts(data):
+    row = data['rows']['mac-apple/valley']
+    fixed = row['1-candidate-fixed']
+    comparison = row['comparison']
+    variations = [
+        {**row, '1-candidate-fixed': {**fixed, 'workload': [
+            {'value': [[1158, 749], 1], 'count': fixed['meta']['presented_submissions']}]}},
+        {**row, '2-parent-detailed': row['2-candidate-detailed']},
+        {**row, 'comparison': {**comparison, 'diagnostic_bypass_credit_ms': 1}},
+        {**row, 'comparison': {**comparison, 'credited_gpu_p50_saving_ms': 20}},
+    ]
+    for invalid in variations:
+        try:
+            verify({**data, 'rows': {**data['rows'], 'mac-apple/valley': invalid}})
+        except ValueError:
+            continue
+        raise ValueError('Accepted mismatched workload, build or recovery credit')
+    return len(variations)
 
 
 if __name__ == '__main__':
