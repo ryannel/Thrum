@@ -107,15 +107,101 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP5",
+      "name": "The increase in forward opaque time is traced to its cause on both routes",
+      "status": "not_started",
+      "quality_bar": "The WP17 67% release witnesses at common ticks on this M3 Max. A cause must reproduce the difference under the matched controls in the design.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "The earlier sitting, optimized witnesses, failed release and current integration are identified by game source, executable, shader, route and cooked inputs. The valley and exit endpoint comparisons in both orders retain matched submitted poses, extent, tier, host samples, GPU pass and individual forward draw timings, counts, capture-off controls, sample sizes and repeat spread. The record reconciles each route's forward increase, including pass-wide work and the residual. Record: per-route attribution from release receipts and Metal counter or timed frame captures.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost regression",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "On each route the paired measurements explain the forward increase by an isolated source change, a reproduced condition on the same binary, or their measured combination. The record names the implicated commits and draws for the source share, bounds the residual, and identifies the current repair owner, affected consumers and expected recovery.",
+          "ask": "Trace the earlier and failed binaries through the tested commit range and merge parents to the current code. Does reversing or reapplying the isolated change reverse its draw and pass cost beyond repeat spread? For a workload, observation or load effect, does varying that condition on one binary reproduce its share? Reconcile the +3.48/+3.22 ms with those pairs. Is the residual bounded by the measured uncertainty and is the proposed repair supported on the current path?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "The owning module removes the cost identified by the regression hunt",
+      "status": "not_started",
+      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "The isolated owner fix reduces the identified cost against its matched parent. The Apple diagnosis includes the predicted draw or limiting-stage delta at the same submitted pose. On Apple tile and Mac Portable, both full routes for each affected recipe have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, frame-side misses, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched repair comparison and observed return by route.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost repair",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "On hardware Chrome Portable, both full routes affected by the change have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing and GPU timestamp resolution, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched repair comparison and observed return by route.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost repair",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "The production path includes the repair identified by WP5 in the owner of the changed work, preserves its correctness contract and records the remaining deficit on each Apple route.",
+          "ask": "Trace from the shipped entry point to the change and its consumers. Does the isolated comparison demonstrate the WP5 mechanism in both orders, with the shipped features, owner's guards and Portable fallback intact? If already repaired, identify the fixing commit and verify the same comparison. What whole-frame gain survives and what still misses on each Apple route?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on Apple tile and Mac Portable.",
+          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on hardware Chrome Portable.",
+          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP3",
-      "name": "The next saving is tried against the frame with the first result integrated",
+      "name": "Horizon reuse earns its scoped saving or the shipped frame redraws the layer",
       "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
           "id": "WP3.1",
-          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Mac Apple tile and Mac Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
-          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost second",
+          "statement": "If reuse ships, the forward-fixed parent and reuse candidate have matched receipts and pass and feature accounts. Both Mac recipes cover both routes in both orders. The drifting Apple tile valley order has a matched replacement with its control. The zero-skip valley encode and submit costs, exit reader, GPU span, tails and misses are compared against parent repeat spread. If dropped, the shipping revision restores the pre-trial redraw path and the record assigns zero saving on both routes. Record: verified horizon decision and its applicable route receipts.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost horizon-decision",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -124,8 +210,8 @@
         },
         {
           "id": "WP3.2",
-          "statement": "The paired record for the highest remaining opportunity after WP2's change or rejection identifies the parent, candidate, code owner and expected work removed. On Chrome Portable, each affected row covers both complete routes in alternating order under matched workload and host conditions. Both arms report execution counts, measured pass and feature p50/p95, scoped groups or bounds with unresolved shares, CPU stages, frame cost and spread. A shading claim near repeat spread identifies its matched submitted pose or held view. For each unaffected row the record names the runtime selection or code boundary that excludes it. Record: the comparison and measured case for keeping or dropping this trial.",
-          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost second",
+          "statement": "If reuse ships, the forward-fixed parent and reuse candidate have matched receipts and pass and feature accounts. Both hardware Chrome routes retain governed pairs and separate two-order pairs fixed at 1158\u00d7749 and tier 2. Reader, CPU stages, GPU span and tails are compared at equal work. If dropped, the shipping revision restores the pre-trial redraw path and the record assigns zero saving on both routes. Record: verified horizon decision and its applicable route receipts.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost horizon-decision",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -134,8 +220,8 @@
         },
         {
           "id": "WP3.3",
-          "statement": "The production path contains the selected improvement if the comparison supports it and the owner\u2019s guards and look pass. The decision and the next ranked opportunity are recorded.",
-          "ask": "Trace the selected change from the shipped game entry point through its owner and affected consumer. Does the measured saving survive dependent work, or is a smaller claim backed by counted work and integrated non-regression? For a recipe-specific change, does registry selection admit the faster path with Portable as a working fallback and same-Mac comparison? For a rejected trial, do the measurements or failed quality checks explain why the parent still ships?",
+          "statement": "The shipping revision retains horizon reuse only after both matched comparisons establish integrated non-regression and the submitted readback and allocation proofs pass. Otherwise it restores redraw and the recovery account assigns zero.",
+          "ask": "Trace the horizon producer and its air and forward readers on the shipping revision. For retention, do counted exit skips and the matched costs support the limited claim, including CPU cost on the zero-skip valley? For removal, does the production path redraw the layer, preserve the WP6 repair and restore the applicable parent look?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -161,6 +247,17 @@
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP3/exact-candidate.log; .orchestrate/evidence/V1-FRAME-COST/WP3/README.md#look-wp34-wp35",
           "verdict": "pass",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md"
+        },
+        {
+          "id": "WP3.6",
+          "statement": "On a shadow-enabled submitted frame prepared for readback, the existing witness resolves the actual in-flight Sun texture. Each slot includes that array once in storage_report and FrameExtent on Apple tile and Mac Portable. Record: in-flight handle and slot allocation comparison against the array's actual format, extent and layer count on the shipping disposition.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost horizon-decision",
+          "ask": "Follow FrameHost::submitted_shadow_witness to the submitted slot's map. Does the device witness identify its actual readable texture, and does that slot's allocation total include its bytes and texture exactly once in both reports on each Mac recipe?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 1,
@@ -192,6 +289,64 @@
       ]
     },
     {
+      "id": "WP7",
+      "name": "Both routes cover the remaining frame cost at 67% output",
+      "status": "not_started",
+      "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "The comparison measures the next identified critical-stage repair, or reuses the post-WP6 and WP3 receipts when both routes already fit and have no repeatable frame-side miss. On Apple tile and Mac Portable, both full routes for each affected recipe have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, frame-side misses, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched residual comparison and observed return by route.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost residual",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "The comparison measures the next identified critical-stage repair, or reuses the post-WP6 and WP3 receipts when both routes already fit and have no repeatable frame-side miss. On hardware Chrome Portable, both full routes affected by the change have parent/fix capture-off and detailed pairs in both orders, release and workload identities, host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing and GPU timestamp resolution, and repeat spread. Divergent governed workloads retain their fixed-workload comparison. Any excluded recipe has a verified selection boundary. Record: matched residual comparison and observed return by route.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost residual",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "The post-repair Apple routes have measured headroom against 8.33 ms and the comparison accounts for ordinary frame-side misses and tails. Any reproducible remaining deficit has to be repaired before WP4.",
+          "ask": "For each Apple route, trace the remaining GPU span or late interval through submission, slot occupancy, encode/submit and present. Does the selected owner change recover the missing time with the shipping settings and owner guards intact? If already within budget, do the receipts establish that disposition on both routes? Reconcile the total against 2.08 ms valley and 4.30 ms exit, including tails, repeat spread and overlapping gains.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on Apple tile and Mac Portable.",
+          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.5",
+          "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on hardware Chrome Portable.",
+          "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
       "status": "not_started",
@@ -199,7 +354,7 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Apple tile and Portable on Mac in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Apple tile rows include misses and the remaining gap to 8.33 ms. Record: integrated comparison with release, shader and content identities.",
+          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Apple tile and Portable on Mac in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. At 67% on each complete Apple tile route the release receipts reconcile the cumulative measured GPU-span recovery against the failed sitting's 2.08/4.30 ms median deficits. They identify headroom, p95, worst hitch and frame-side versus host-side misses in ordinary intervals. A repeatable frame-side shortfall returns to the owning fix before handoff. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
           "builder_result": "open",
@@ -239,8 +394,8 @@
         },
         {
           "id": "WP4.5",
-          "statement": "WP17 has a reproducible integrated candidate, its six-row cost account, all trial decisions and the remaining headroom or deficit for each Apple tile route. One-session opportunities still supported by that account have been tried. The record identifies what would reopen the others.",
-          "ask": "Can WP17 rebuild the identified source with the selected changes and run the same cooked routes? Trace the final per-pass deltas to the retained trials and explain interactions or lost gains. Does the handoff distinguish compared cost from WP17's outstanding full-refresh proof? Check the disposition of the ranked opportunities and that temporary tracked profiling controls and intermediate record-only inputs were retired with reproducible evidence retained.",
+          "statement": "WP17 receives one reproducible integrated release with measured 67% headroom on both Apple routes, all six cost rows, trial decisions and matched evidence that addresses the earlier frame-side misses.",
+          "ask": "Can WP17 rebuild the identified source and cooked routes, including the admission path used in the comparison? Reconcile the budget with the per-route integrated deltas, tails, spread and actual interval outcomes. Are both Apple witnesses from that release? Are the new sitting and scale decision reserved for WP17, and the temporary profiling controls and intermediate record-only inputs retired with reproducible evidence retained?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

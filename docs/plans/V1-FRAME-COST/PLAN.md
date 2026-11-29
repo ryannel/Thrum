@@ -3,19 +3,32 @@
 ## Open for the user
 
 - Assumption: Chrome matches the Mac’s 67% pixel workload by using the same output dimensions for its canvas. Its shipped output scale remains 100%.
+- Assumption: “Lands cheaply” gives horizon reuse one focused repair and comparison. If either the contracts or integrated non-regression remain unresolved, restore redraw and assign zero recovery.
 
-## WP1 The cost of both routes is accounted for on all three V1 rows at the 67% workload
+## WP1 The cost of both routes is accounted for on all three V1 rows at the 67% workload: done
 
-Start with the [WP17 handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md) and the [WP13.8 paired comparison](../../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md). The latter already collects Chrome pass receipts. Use the [comparison design](DESIGN.md#the-comparison) for the new baseline.
+[Baseline review](../../../.orchestrate/evidence/V1-FRAME-COST/WP1-review.md)
 
-## WP2 The largest affordable saving is tried in the module that owns the work
+## WP2 The largest affordable saving is tried in the module that owns the work: done
 
-Use the first row of WP1’s ranked opportunities. Its code owner, affected consumers and quality checks travel with the trial.
+[16 m Sun outline trial review](../../../.orchestrate/evidence/V1-FRAME-COST/WP2-review.md)
 
-## WP3 The next saving is tried against the frame with the first result integrated
+## WP5 The increase in forward opaque time is traced to its cause on both routes
 
-Use the revised ranking from WP2. If WP1 finds fewer than two worthwhile trials, the lead returns the measured list to the planner to resize this stretch.
+Start with the earlier 67% sitting, the optimized witness pair and the failed WP17 release. Bisect the relevant commits, then reproduce the difference at the same submitted poses with per-pass and per-draw GPU timings. Carry the measured explanation through current main. [Regression design](DESIGN.md#forward-regression-first)
+
+## WP6 The owning module removes the cost identified by the regression hunt
+
+Prove the isolated repair in the draws WP5 identified and measure its whole-frame return with the shipped features on. A full recovery of the historical forward increase would cover the valley median deficit and leave 1.08 ms on the exit. [Recovery budget](DESIGN.md#recovery-budget-on-the-m3-max)
+
+## WP3 Horizon reuse earns its scoped saving or the shipped frame redraws the layer
+
+Resolve the submitted readback, per-slot storage and unmatched pairs from review in the bounded disposition above. Credit only measured integrated savings. [WP3 findings](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
+
+## WP7 Both routes cover the remaining frame cost at 67% output
+
+Use the measured remainder after WP6 and the WP3 decision. Repair the limiting work in its owner. The combined target relative to the failed sitting is at least 2.08 ms of median GPU span on the valley and 4.30 ms on the exit. Follow ordinary missed intervals and tails to their cause even if the medians fit.
 
 ## WP4 WP17 receives the integrated frame and its measured cost on both routes
 
-This is the stable dependency for the new sitting. Schedule any further worthwhile trials before this package.
+Repeat the matched six-row comparison. A reproducible frame-side deficit on either Apple route requires another scoped repair before the handoff. WP17 retains the scale decision and its full-refresh sitting. [Integrated handoff](DESIGN.md#integrated-handoff)

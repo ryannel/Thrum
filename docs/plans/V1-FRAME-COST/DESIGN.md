@@ -4,8 +4,10 @@ After the second full-refresh sitting the owner directed “Optimise, keep 67%�
 On the integrated release at `b8df49131`, the GPU span at 67% was 10.41/13.37 ms p50/p95 on the valley and
 12.63/18.99 ms on the exit. Both missed ordinary 8.33 ms intervals with both frame slots occupied. Matching
 1158×749, tier 2 and common ticks to the older witness puts +3.48/+3.22 ms in forward opaque on the two routes.
-The poses and host conditions differed. The separate WP13.8 control found a smaller change. These are leads for
-a fresh baseline of current integrated V1, including its shipped Sun shadows.
+The poses and host conditions differed. WP1's held single-lookup control on the exit accounted for only
+0.06–0.10 ms and its valley result changed sign with run order. WP2 rejected the 16 m outline change on look.
+WP3's horizon-height reuse remains under review. The next work is to explain the forward regression and
+repair its cause on the shipped path.
 [WP17 handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md) ·
 [matched ticks](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/forward-cost-follow-up.md) ·
 [Sun cost and trials](../../../.orchestrate/evidence/ATMOSPHERE/WP13/cost.md)
@@ -87,23 +89,91 @@ cost 4.74 ms at the median, chart updates 1.60 ms,
 surface present 0.86 ms and MetalFX 0.78 ms. The exit also had 248 normal intervals classified as late encode/submit.
 WP1 estimates how much of those costs can be recovered. [Pass and interval audit](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/scale-decision-audit.txt)
 
-The initial search order below is provisional. The measured ranking sets the implementation order, including cheap cumulative
-savings. After WP1, give the lead the ranked list with a concrete title, mechanism,
-owner and expected gain for each proposed package so its builder can start from the measurement.
+## Recovery budget on the M3 Max
 
-| Where to look first | What would make the trial worthwhile |
-|---|---|
-| Forward shading and Sun work | Repeated texture reads, caster draws or height products dominate common ticks. Count reads and issued geometry, isolate the lookup from building its inputs, and check near contacts, moving shadows and cascade transitions. |
-| Redundant passes, data transfers and effect updates | The graph shows a store immediately reloaded, a full-screen copy, or a product rebuilt with valid inputs. Check legal pass merging and tile-local attachment lifetime, reuse with explicit invalidation, or a smaller effect working extent or slower update rate where motion retains its approved look. |
-| Visibility, geometry and CPU submission | Compare visible to submitted geometry and buckets, especially on the populated exit. Separate cull cost from saved draws. Inspect repeated preparation, uploads, encoder transitions and queue waits when they account for late requests. Include reconstruction and output where the account puts cost there. |
+The budget below uses the failed sitting and the median differences at common ticks. It is a sizing
+calculation. WP5 must determine how much of that difference is causal and WP6 must measure how much reaches
+the whole frame. WP1 and WP5 measure cost. WP2 contributes zero. Budget zero whole-frame gain from WP3.
 
-Each optimization package takes one independently provable change or one tightly coupled producer/consumer pair.
-WP2 takes the first ranked opportunity. WP3 takes the best remaining opportunity on the integrated WP2 result.
-An earlier rejected trial does not cancel the next opportunity. If further worthwhile changes remain, the lead
-requests additional single-change packages before WP4. Split a large candidate at an independently measurable
-boundary. Give each implementation package the owner and files, consumer and quality checks from its ranked row.
-Serialize overlapping edits with that owner. Keep runtime state and subsequent maintenance in the owning module
-under the [module ruling](../ARCHITECTURE.md#v1-frame-cost).
+| Apple tile at 67% output | Failed GPU span p50 / p95 | Recovery needed to reach 8.33 ms at p50 / p95 | Forward increase to explain at common ticks | Planning case if that entire increase comes off the median span |
+|---|---:|---:|---:|---|
+| Bare valley | 10.41 / 13.37 ms | 2.08 / 5.04 ms | 3.48 ms | 6.93 ms, with 1.40 ms of median headroom |
+| Populated exit | 12.63 / 18.99 ms | 4.30 / 10.66 ms | 3.22 ms | 9.41 ms, still 1.08 ms over |
+
+WP6 targets the reproducible forward increase. WP7 targets the remaining critical work, provisionally
+**at least 1.08 ms more on the exit** even with full forward recovery. Together the repairs must cover
+**at least 2.08 ms valley and 4.30 ms exit** of median whole-frame GPU deficit against the failed sitting.
+Rebudget from measured spans after each change. The optional 0.163 ms is median exit *producer* work,
+with zero valley skips. Give it frame credit only if the integrated comparison resolves that gain.
+Tails and frame-side misses have their own account. Adding median pass savings cannot predict either.
+[Failed interval audit](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/scale-decision-audit.txt) ·
+[WP1 held control](../../../.orchestrate/evidence/V1-FRAME-COST/WP1/review-fix/ranking.md)
+
+## Forward regression first
+
+**WP5 finds the cause.** Reconstruct three release points from the game and take receipts. The earlier
+67% valley sitting served 722/722 intervals twice on `deaab2512`. Its exit still had a shared interval.
+The 1.49 ms valley forward median and the common-tick pairs come from the subsequent optimized witnesses
+(`ba6b9843f` take revision). The failed sitting ran the game built at `b8df49131` with the launcher at
+`6448d15e5`. Pin the current integration tip as a fourth point, including later forward changes and the
+actual WP3 state. Record binary, shader and cooked input identities. Replay with equivalent admission,
+observers and release settings across branches. Diff the built trees and their merge bases, including
+merged side branches. Narrow the changing interval by bisection or testing candidate changes on the same
+base. Check the later changes separately so an intervening repair or a new regression is visible.
+[Earlier sitting](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting/README.md) ·
+[Compared optimized witnesses](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/optimization/README.md)
+
+On both Apple tile routes, locate expensive common ticks in the pass timings and reproduce the submitted
+poses, including interpolation, lighting and caster state. Hold 2316×1497 output, 1158×749 drawn, tier 2,
+Frustum, MetalFX and EDR equal. Use Metal GPU counters or a Metal frame capture with GPU timing per draw
+inside `synthetic forward opaque`. Map draw labels or command indices to the producer, geometry,
+pipeline and shader variant. Compare the same draws on both sides, including draws added or removed.
+Show elapsed GPU time, draw/instance counts and a counter relevant to the suspected cost, such as shaded
+fragments or texture traffic where available. Charge pass-wide attachment work and unresolved intervals
+separately. Run the same instrumentation on both arms and repeat the pass and frame measurements with
+capture off. A capture replay can change scheduling.
+
+Name the commit(s), changed execution and owning module. Revert or reapply the isolated change in both
+orders and show the draw and pass delta follows it. Reconcile the two historical deltas with the measured
+contributions, interactions, residual and repeat spread per route. If workload, observer or host conditions
+explain part or all of the apparent jump, vary the identified condition on the same binary to reproduce
+its effect and bound the remaining source delta. Different historical loads, a source diff, or a ranking
+alone cannot settle attribution. Repeat a drifting block with its control. If spread is wide enough to hide the original multi-millisecond difference, the comparison is
+inconclusive. A material unexplained share keeps WP5 open. Deliver a specific repair, owner, affected consumers and expected pass and frame return
+from the matched evidence. If the historical cause has already disappeared, identify how and target the
+largest reproduced **current** frame-side deficit.
+
+**WP6 repairs the measured cause.** Land the change in the existing owner, following the
+[build ownership ruling](../ARCHITECTURE.md#v1-frame-cost). The emitting draw and its consumers determine
+whether the fix belongs in forward shading, the feature producer, cooked draw, visibility or the frame
+runtime. Preserve intervening features and any independent WP17 admission change. Verify the predicted
+draw and pass change on the isolated parent/fix pair, then measure the complete governed routes. If the
+owning fix already landed, identify its commit and establish the same causal and integrated comparisons.
+Book only the observed whole-frame return. A rejected visual compromise leaves the repair open.
+
+**WP3 gets one bounded disposition after the forward repair.** The reuse candidate is in the integrated
+tree and failed review. Hold its state fixed across each current-parent/repair pair. Allow one focused repair and paired comparison on the forward-fixed parent. Otherwise remove
+the reuse change alone, preserving the forward repair and restoring the pre-trial redraw path.
+For either disposition, read the actual Sun map from an eligible in-flight submission through
+`FrameHost::submitted_shadow_witness`. Verify that each frame slot counts the map once in
+`storage_report` and `FrameExtent` on both Mac recipes (2048×2048×20 Depth32Float is 320 MiB at the
+reviewed settings). For retention, replace the drifting Apple tile valley block with its control in the
+missing order, verify the opposite order on comparable code, and keep the governed Chrome results
+alongside both-order 1158×749/tier 2 pairs on valley and exit. Compare CPU encode/submit on the zero-skip
+valley, air/forward consumers, span, tails and misses against repeat spread. Inconclusive non-regression,
+a broken contract or further repair means ship redraw and credit zero. A drop needs evidence of the
+restored shipping path and contracts. The rejected candidate needs no further timing campaign.
+[WP3 review](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
+
+**WP7 closes the measured remainder.** Use the post-fix account to join ordinary missed intervals and
+tail submissions to the limiting CPU or GPU stage. On the failed exit, 996 ordinary intervals missed with
+both slots occupied and 248 at encode/submit. Trace whether the latter did CPU work or waited on the GPU.
+Choose the largest independently recoverable contribution on the limiting route. Show its measured ceiling
+against the residual before changing its owner. Compare one change at a time under the same landing rules
+as WP6. If both routes already have headroom and the account explains the tails, retain that evidence and
+make no further change. If a material frame-side deficit survives a repair, return the measured residual to the lead to schedule the next
+owner fix ahead of the open recovery gate, with its expected return. The WP1 ranking is evidence for this choice
+only where the remaining critical path supports it.
 
 ## What earns a landing
 
@@ -137,11 +207,15 @@ only. Restore all shipped selections for qualification.
 ## Integrated handoff
 
 WP4 repeats the six-row account on the integrated candidate against the WP1 baseline rebuilt in the same session.
-Record deltas and spread, each retained and rejected change, interactions, outstanding bottlenecks and the cost
-still to recover on both Apple routes. Re-open the ranking if integration loses a gain or a worthwhile candidate
-remains. If the remaining gap has no supported fix within this pass, report the limiting stage, uncertainty and
-what evidence would justify more work. Deliver the source, artifact hashes, route receipts and comparison to
-WP17. Reconcile intervening changes that affect the measured frame before requesting the new sitting.
+Use the WP17-compatible admission path on both sides and identify any source difference from the failed
+sitting. On both complete Apple routes compare capture-off calls in ordinary 8.33 ms intervals, GPU span
+p50/p95, worst hitch, tails by tick, and CPU work versus waits. Show the measured cumulative recovery
+against the table, each retained change, interactions, spread and remaining headroom. Distinguish
+host-side misses and phase changes from losses due to the frame. A repeatable frame-side shortfall
+at 67% on either route sends the limiting stage back for repair ahead of WP4. An unmatched pair must
+be replaced. The lead requests the new WP17 sitting only with evidence that both routes fit the interval
+and the earlier frame-side misses have been addressed. WP17 alone selects the registry scale and proves
+one present per interval in its four unforced closing takes.
 
 WP1 extends the existing showcase launcher's `frames` command with
 `--check-cost <stage> --target <target>` to verify compact test data offline. It validates row coverage, run identity,
@@ -151,7 +225,10 @@ unmeasured, each with its group or bound. Check the account against the source e
 missing row, mismatched workload, dropped executed entry, or a reported zero substituted for an unmeasured
 entry. Verify the shipped governor setting and effective timing in both arms. Require zero detailed records
 in the control and at least one from a measured submission in the instrumented take.
-The six-row baseline and integrated pair serve subsequent comparisons. Raw run records, the ranked table and
+In their respective work packages, extend the same offline verification for the `regression`, `repair`,
+`horizon-decision`, `residual` and `integrated` stages. Recompute deltas from identified pairs and reject missing draw timings for attribution,
+unmatched workloads used as equal-work proof, and reuse credit on a dropped trial. Check the integrated
+candidate against the exact release in both Apple route receipts. Raw run records, the ranked table and
 captures live under `.orchestrate/evidence/V1-FRAME-COST/`. Compact inputs read by the check go under
 `tests/fixtures/v1-frame-cost/`. At closeout move intermediate record-only inputs into the working folder
 and remove any temporary tracked profiling controls. WP17 owns its own witnesses, fresh sitting and ledger entry.
