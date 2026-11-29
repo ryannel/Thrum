@@ -2101,6 +2101,26 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP28",
+      "name": "The full early-time Metal sea comparison runs in the long tier",
+      "status": "not_started",
+      "quality_bar": "The long tier detects the same native early-time errors across the production grid that the fast tier previously checked.",
+      "items": [
+        {
+          "id": "WP28.1",
+          "statement": "The native early-time Metal case is skipped in the default selection and runs once as an ignored long test in the existing thrum-sea integration binary, in release with overflow checks and a required GPU. It retains the independent query, full cache and cascade comparisons and their original tolerances. Record: one passing release run of the exact ignored case.",
+          "check": "bash -o pipefail -c 'THRUM_REQUIRE_GPU=1 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p thrum-sea --test it -- --ignored --exact ambient_gpu::metal_ambient_matches_independent_model_early | grep -Fx \"test ambient_gpu::metal_ambient_matches_independent_model_early ... ok\"'",
+          "ask": "Does this case alone gain a long: ignore reason, covered once by the existing release entry with the deferred fault documented and the main-tier rule version and counts updated? Compare the conformance inputs, independent evaluations, grid coverage and numeric bounds with the prior fast case. Are all retained?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": "",
+          "lock": "gpu"
+        }
+      ]
+    },
+    {
       "id": "WP27",
       "name": "One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel",
       "status": "not_started",

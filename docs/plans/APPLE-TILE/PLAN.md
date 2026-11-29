@@ -78,6 +78,14 @@ twin keeps its history through a refused acquisition.
 BASELINE-GUARD WP4. Keep the combined run as the default for existing callers. Apply the native pin update
 in this landing under [the ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion).
 
+## WP15 Fixed capture cancellation waits for its worker to be ready
+
+WP14's CPU cancellation fixture starts a driver, a fixed child and a worker. It gives the worker five
+seconds to publish its PIDs, gives the driver three seconds to exit, and lets the worker finish on its
+own after thirty seconds. The first attempt at `17eb0a5b0165` failed before it sent the signal.
+Exercise delayed readiness and an exit before readiness through the fixture, using controlled events.
+[Cancellation protocol](DESIGN.md#cancellation-of-a-ready-fixed-capture-wp15).
+
 Stop rules, for every work package:
 - D2.5, D10.5 and D12.3 need attended setup: an unlocked active Mac session and Screen Recording permission for the
   OS capture process. Missing setup leaves those rows open while unblocked work proceeds; never automate a grant.

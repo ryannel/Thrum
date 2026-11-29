@@ -94,9 +94,17 @@
 Resume `build/waters` at `4a94a3cdd370`. Use the four accepted studies and WP16’s reviewed views.
 Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Proof for WP26](DESIGN.md#proof-for-wp26).
 
+## WP28 The full early-time Metal sea comparison runs in the long tier
+
+The full-grid check in `crates/thrum-sea/tests/ambient_gpu.rs` already waits for the submitted frame’s
+readback. Its production-size f64 comparison shares the fast runner’s deadline. At `17eb0a5b0165`
+it passed in 6.004 s on attempt one, then timed out at 10.009 s in parallel and 30.020 s in the serial
+retry. Move that one check intact under the [test tiers](../../../ORCHESTRATE.md#test-tiers).
+[Coverage and deferred fault](DESIGN.md#early-time-native-ambient-comparison-wp28).
+
 ## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
 
-WP27 follows WP26 directly, superseding the design’s original placement after WP11. Start from
+After the WP28 test repair, start from
 the merged WP26 renderer and its sealed studies. Diagnose the receiver caustic net, shallow shafts
 and shadow beside the keel together. The diagnosis can close the spike. At most one prototype
 follows if the evidence and cost justify it. [Decision and stopping conditions](DESIGN.md#underwater-light-spike-wp27).

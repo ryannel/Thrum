@@ -504,6 +504,15 @@ faults visible. Only the realtime selection measures elapsed host time. It keeps
 outputs. WP14 makes selection available under [the tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion).
 BASELINE-GUARD WP4 chooses it for the scheduled runs.
 
+## Cancellation of a ready fixed capture (WP15)
+
+The CPU fixture exercises the real process groups. The worker announces both descendant PIDs once it
+can be cancelled and stays there until cancellation. The parent waits for that announcement or a
+startup failure, then signals the driver group and observes driver exit and descendant termination.
+Use a readiness channel that also closes on failure, or an equivalent event protocol. A broken fixture
+must surface an early exit with its diagnostic and release its processes. The outer job watchdog bounds
+a genuine hang. The fixed supervisor keeps its production stall detection.
+
 ## Proof and builder handoff
 
 Moved from the module plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape.

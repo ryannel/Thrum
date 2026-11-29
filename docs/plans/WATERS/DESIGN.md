@@ -2558,6 +2558,18 @@ Raise the `main-tier` rule version as the settings require. Run these cases in t
 then take the covering `long-tests` record on main. Verify that the normal runner skips the moved cases
 and the long runner executes each once.
 
+## Early-time native ambient comparison (WP28)
+
+The native early-time case reads one submitted production sea frame and compares it against the
+independent f64 model. It checks 4,096 world queries, every texel of eight 128 × 128 long-wave cache
+levels and 1,024 samples in each of three spectral cascades at 19 + 0.375/60 seconds in a 20 m/s wind.
+A sampled cache can miss a displacement or slope error confined to one texel of one level.
+
+Run this case whole in the scheduled long tier, through the existing `thrum-sea it release` entry.
+Document the deferred early-time native fault beside that entry. WP28 authorises one additional
+`long:` test and the corresponding version and baseline update for the `main-tier` rule.
+The native day-in and portable cases retain their current selections.
+
 ## Compact Metal craft trail (WP18)
 
 The trail test drives the wake scene through 692 submissions at a 60 Hz simulation tick to read five

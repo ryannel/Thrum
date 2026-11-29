@@ -2277,3 +2277,6 @@
   no visible wash from impact through run-up and return. The unmerged `build/waters` checkpoint
   `4643da8d1450` retains the candidate and its findings for a later revisit. WP27 follows WP26
   directly and starts from its sealed underwater-light studies. [WP20 handoff and captures](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+
+- 2026-11-29 WP28 precedes WP27. SEA handed the sea crates and their conformance tests to WATERS after SEA WP2. The workspace-tests retry at `17eb0a5b0165` exhausted its serial limit on the full native early-time sweep. WP28 adds that case to the release binary already registered by WP17.
+  The planner ran the exact case on Metal in release with overflow checks. Its full comparison passed in 5.25 s.
