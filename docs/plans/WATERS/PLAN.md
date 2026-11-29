@@ -8,9 +8,8 @@
 - Assumption: a fast test aims for about 2 s alone on a quiet Mac.
 - Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
 - Assumption: hull spray at chase distance, the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
-- Assumption: WP20 delivers the beach look and its unloaded cost comparison together before WP10’s motion review.
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
-- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20 requires an unloaded comparison at 67%. WP27’s promotion decision also uses paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) · [WP27](DESIGN.md#underwater-light-spike-wp27)
+- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. WP27’s promotion decision also uses paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) · [WP27](DESIGN.md#underwater-light-spike-wp27)
 
 ## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
 
@@ -95,23 +94,12 @@
 Resume `build/waters` at `4a94a3cdd370`. Use the four accepted studies and WP16’s reviewed views.
 Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Proof for WP26](DESIGN.md#proof-for-wp26).
 
-## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
+## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
 
-Resume the unmerged `build/waters` checkpoint `b8e28e789768`. Keep the cut and birth-budget guards,
-matched cameras, accepted close lip and WP20.4’s archived Chrome depth record. The whole beach reached
-the three-look stop on both targets. The [design](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
-permits one candidate.
-
-1. Start at the gale handoff. Resolve the shared pitching section on a strip fitted along one traced
-   crest. Compare the two foam-hidden witnesses with the dense-ring relief reference. Carry that
-   crest’s swept impact into a patch that runs up, drains past a fixed beach point and leaves lace.
-   Account for that arrival on both moving windows and the bed-aligned stock. [Handoff and reproducers](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
-2. Judge the ordinary full beach at 1× in portable Metal and hardware Chrome. On the first failed
-   whole look on either target, record the failing take and park WP20 with the visual items open.
-   A passing look proceeds through the matched close, bend, handoff, distant and calm controls.
-3. After both targets pass, book WP20.5’s named unloaded M3 Max comparison with the lead.
-   Compare each station and frame kind with 8.33 ms at the 67% floor. Record any miss and its
-   attribution for the lead.
+WP27 follows WP26 directly, superseding the design’s original placement after WP11. Start from
+the merged WP26 renderer and its sealed studies. Diagnose the receiver caustic net, shallow shafts
+and shadow beside the keel together. The diagnosis can close the spike. At most one prototype
+follows if the evidence and cost justify it. [Decision and stopping conditions](DESIGN.md#underwater-light-spike-wp27).
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
@@ -125,7 +113,16 @@ Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-cons
 
 Run WP11.1's check first; if it fails, end `BLOCKED needs_dependency`. WP11.6 needs the owner's attended sitting; do the others first.
 
-## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
+## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-After WP11, diagnose the three cues together. The diagnosis can close the spike. At most one
-prototype follows if the evidence and cost justify it. [Decision and stopping conditions](DESIGN.md#underwater-light-spike-wp27).
+Parked after the bounded candidate’s first whole-beach look on portable Metal at 1×. At the gale
+handoff, isolated folded white sheets broke up the surf line along the shore. Speckles covered the
+shallows, and the wash could not be followed from impact up the beach and back. The lead agreed
+with the rejection.
+
+A later revisit starts from the unmerged `build/waters` checkpoint `4643da8d1450` and the
+tested renderer `4907a7425f26`. The handoff retains the whole-beach movie, foam-hidden controls,
+depth and cut records, and reproducers. WP20.4 passed locally. WP20.1, WP20.2, WP20.3 and WP20.5
+remain open. The first-look stop ended this attempt before the candidate’s Chrome review or
+unloaded 67% comparison. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md) ·
+[Decision evidence](../../../.orchestrate/evidence/WATERS/WP20/bounded-strip/README.md).

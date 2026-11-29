@@ -2271,3 +2271,9 @@
 - 2026-11-29 WP20 design review, Must Fix 2. Newly covered cells in either foam window inherit the
   bed-aligned stock at the matching tick endpoint. WP20.1 traces one spent breaker's patch from offshore
   through a cut to the fine window's centre and into the next tick, between arrivals.
+
+- 2026-11-29 Parked WP20 at the first whole-beach rejection on portable Metal at 1×. The lead agreed
+  that the gale handoff showed isolated folded white sheets along the shore, speckled shallows and
+  no visible wash from impact through run-up and return. The unmerged `build/waters` checkpoint
+  `4643da8d1450` retains the candidate and its findings for a later revisit. WP27 follows WP26
+  directly and starts from its sealed underwater-light studies. [WP20 handoff and captures](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).

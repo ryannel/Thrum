@@ -2101,16 +2101,16 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP20",
-      "name": "Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome",
-      "status": "blocked",
+      "id": "WP27",
+      "name": "One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel",
+      "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West\u2019s exposed beaches for the shape, height and travelling peel of a breaker seen from shore and above. The Last of Us Part II\u2019s beach for the connection between a collapse, the foam running up the sand and the remnants left by retreat. The ordinary full frame in player-speed motion decides each look on each target.",
+      "quality_bar": "Use Subnautica\u2019s shallow sand for joined moving lines and its upward view and Rare\u2019s Sunken Kingdom descent for water between moving bands. Judge the keel shadow in ordinary motion beside lit open water. A negative or inconclusive diagnosis or prototype closes on the cited stopping evidence.",
       "items": [
         {
-          "id": "WP20.1",
-          "statement": "One gale crest supplies the connected front, the displaced sheet and the booked foam birth. Between that crest and the next, a cut from offshore to the beach brings its residual patch into the fine window at its existing coverage and age.",
-          "ask": "Trace the gale handoff crest through neighbouring sections to their shared end and progressing break. Which connected rows resolve the turning section on the shared sheet used by the draw and game query? For that arrival and tick interval, compare booked wet loss with film and air deposited over its swept area on each moving grid and the bed-aligned grid. Does each account for the event once? Follow one residual patch at a marked bed position outside both windows. Before the next arrival, centre the fine window there. Which stock supplies the patch on the first beach frame, and does local transport and ageing continue from that stock on the next tick? Check the edge blend counts the event once. What front work allocates or runs with surf omitted?",
+          "id": "WP27.1",
+          "statement": "Before any visual trial, a matched diagnosis accounts for the receiver, shaft and keel evidence and decides whether one portable change has a testable prediction and fits the existing field and shaft budgets.",
+          "ask": "At the two receiver stations and deeper beds, which losses precede the production read and which exits lack coverage? At the clear and weak low-Sun sea frames, which stage loses separation? At keel depth, where do the refracted shadow, integrated signed loss and visible open water coincide? Does the decision cite the matched evidence for each answer, mark unresolved causes, and either stop there or identify one discriminating mechanism, its predicted effect on all three cues and its cost?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2118,12 +2118,10 @@
           "review": ""
         },
         {
-          "id": "WP20.2",
-          "statement": "On portable Metal, breakers rise and peel into broad whitewater. Part of one patch rides the draining sheet seaward while lace stays on the exposed sand and fades. The close crest keeps its accepted finish and the displaced sheet supplies the nearest submitted depth, motion and stage history. Guard: the existing Metal surf frame test of the submitted attachments. Record: final Metal T2 motion and fixed witnesses.",
-          "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test surf_frame_gpu",
-          "inspect": "1. At 1\u00d7, watch the uncropped beach through successive arrivals before opening any still or diagnostic. Would this pass as surf on a beach in a shipped high-end game? Look for a raised line rolling along the shore, its lip turning over a visible face into a connected bore, and foam from that break washing up, opening and retreating in irregular remnants with water between sets. Record yes or no and what gave it away. A no on either target parks WP20 immediately. Record the target, revision, engine time and visible failure, and leave the visual items open.\n2. In T2 realtime motion follow three crests at the 40 m trade-wind bend and at the handoff in both trade wind and gale. Track one shoulder along the curve while the neighbouring section pitches and falls. Height, lip and whitewater meet at the same tapered end. Fail isolated sticks or commas, a hairline through the body, or a flat white bar turning into a hook. Watch the whole handoff sequence including the intervals around 3.263 s and 13.16255 s in the gale. Use T2 fixed stills at both times with foam advanced from the scene start.\n3. Follow one collapse up the sand and through the same retreat. Against a fixed point on the beach, does part of that patch move seaward with the draining water as holes open, while strands left on exposed sand stay in place and fade? Do patches differ in size and age at the same depth? Fail a regular scatter or a fixed texture between arrivals. Follow the same front across the coarse foam-window edge and check the exposed beach from 1 km in trade wind. It keeps its surf line. At the calm beach new surf foam ceases.\n4. At 2 m on the sand looking along the break in trade wind, and looking seaward in a gale, watch three pitches each. The lip has one underside, without tabs, fins, separated strands, teeth or a sharp slit. The white travels down the face without upright bands. At the 40 m bend check the passing faces and the fixed 5.22\u20135.32 s witness for the flashing straight-sided patch. Both ends stay tapered at the handoff. After judging the ordinary coast, hold one resolved handoff breaker with foam hidden. Its raised shoulder and turning face must still be visible.",
-          "ask": "Does the submitted-depth and motion guard exercise a folded section of the candidate\u2019s sheet? If this work corrects a wrong depth winner on Metal, does its case in the guard fail without that correction?",
-          "lock": "gpu",
+          "id": "WP27.2",
+          "statement": "The spike ends with the diagnostic stop or the result of at most one prototype on Metal, including the stopping evidence for a failed or inconclusive outcome.",
+          "inspect": "For a diagnostic stop, verify WP27.1\u2019s cited comparisons and the negative, unresolved or over-budget finding. For a prototype, compare ordinary fixed frames and consecutive realtime submissions at the design\u2019s stations. 1. Do bright ridges move with the waves and join around darker cells on the hull and float without shimmer or a window seam? What reads on each deeper bed? 2. Do the low-Sun sea bands stay separate through the previously weak intervals in both winds, and how does the noon lake compare? 3. Can the eye follow darker open water beside lit water across the refracted hull shadow at each keel station? 4. Do the WP16 controls and paired costs support the recommendation? For a parked result identify the first failed or undecidable condition.",
+          "ask": "For promotion, can both consumers be traced through the same wave-driven field and refracted Sun visibility? If local refinement is proposed, do receiver and shaft samples at a common exit and depth read the same rungs, energy normalisation and transition across its edge? Does the paired cost support the design\u2019s budget?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2131,30 +2129,10 @@
           "review": ""
         },
         {
-          "id": "WP20.3",
-          "statement": "In hardware Chrome WebGPU\u2019s own advancing submissions, the connected breaks, handoff and close crest keep their finish in the matched player views. Foam from one collapse rides the draining sheet seaward while lace stays on the exposed sand and fades. Record: Chrome\u2019s T2 realtime sequences, fixed witnesses and receipts matched to portable Metal.",
-          "inspect": "1. At 1\u00d7, watch the uncropped beach through successive arrivals before opening any still or diagnostic. Would this pass as surf on a beach in a shipped high-end game? Look for a raised line rolling along the shore, its lip turning over a visible face into a connected bore, and foam from that break washing up, opening and retreating in irregular remnants with water between sets. Record yes or no and what gave it away. A no on either target parks WP20 immediately. Record the target, revision, engine time and visible failure, and leave the visual items open.\n2. In T2 realtime motion follow three crests at the 40 m trade-wind bend and at the handoff in both trade wind and gale. Track one shoulder along the curve while the neighbouring section pitches and falls. Height, lip and whitewater meet at the same tapered end. Fail isolated sticks or commas, a hairline through the body, or a flat white bar turning into a hook. Watch the whole handoff sequence including the intervals around 3.263 s and 13.16255 s in the gale. Use T2 fixed stills at both times with foam advanced from the scene start.\n3. Follow one collapse up the sand and through the same retreat. Against a fixed point on the beach, does part of that patch move seaward with the draining water as holes open, while strands left on exposed sand stay in place and fade? Do patches differ in size and age at the same depth? Fail a regular scatter or a fixed texture between arrivals. Follow the same front across the coarse foam-window edge and check the exposed beach from 1 km in trade wind. It keeps its surf line. At the calm beach new surf foam ceases.\n4. At 2 m on the sand looking along the break in trade wind, and looking seaward in a gale, watch three pitches each. The lip has one underside, without tabs, fins, separated strands, teeth or a sharp slit. The white travels down the face without upright bands. At the 40 m bend check the passing faces and the fixed 5.22\u20135.32 s witness for the flashing straight-sided patch. Both ends stay tapered at the handoff. After judging the ordinary coast, hold one resolved handoff breaker with foam hidden. Its raised shoulder and turning face must still be visible.\n5. Judge Chrome from its own submissions, then compare the matched Metal and Chrome views at the same pose, wind and elapsed engine time. Confirm advancing submitted times in the realtime receipts and describe visible target differences.",
+          "id": "WP27.3",
+          "statement": "A promotion recommendation includes matched portable Chrome proof of the three cues. A negative or inconclusive result can close on the targets already examined.",
+          "inspect": "For promotion, compare submitted Chrome and portable Metal stills and realtime sequences at the receiver, shallow-shaft and keel stations in WP27.2. Do the moving net, continuous beam separation, open-water shadow and WP16 controls agree, with advancing time and no validation errors? For a stop, does the report link the decisive evidence and limit each conclusion to the stations and targets observed?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP20.4",
-          "statement": "The hardware Chrome depth diagnosis from the builder\u2019s handoff remains the starting record. If the new strip exposes a wrong depth winner in Chrome, the repaired submission puts the nearest branch at those pixels. Record: the archived Chrome receipts and, for a corrected depth fault, its matched before/after readback.",
-          "ask": "Do the starting depth readings come from the archived Chrome submissions? For any corrected depth-winner fault, do before and after use the same pose, engine time and pixels on hardware Chrome, with the corrected submitted depth matching the nearest branch of the new sheet?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP20.5",
-          "statement": "The final surf is measured unloaded against the 8.33 ms whole-frame budget for 120 Hz on the M3 Max at 67% render scale. Record: capture-off before/after timing batches at the gale handoff and 2 m seaward gale stations, with the surf-disabled and water-absent controls, actual extents, frame kinds, named pass times and concurrent load.",
-          "ask": "Do the quiet-window receipts show both renderers at 2316\u00d71497 internal and output, with matched settings, poses and engine times? What are the whole-frame GPU median and p95 for tick and repeat frames at each station, beside 8.33 ms? Which part of any miss is already present in the controls, and what cost do the front and its foam add? A shared-load run, unresolved attribution or a repeatable surf-induced overrun cannot qualify the change. Parity with an over-budget baseline still misses 120 Hz. Record that miss for the lead.",
-          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -2162,17 +2140,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "The planner must revise the one-candidate plan before another renderer attempt can proceed.",
-        "work": {
-          "commit": "4643da8d1450af7d7b2ff63c089ae3c0c4e85690",
-          "branch": "build/waters",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/WATERS/WP20-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",
@@ -2570,16 +2538,16 @@
       ]
     },
     {
-      "id": "WP27",
-      "name": "One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel",
-      "status": "not_started",
+      "id": "WP20",
+      "name": "Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome",
+      "status": "blocked",
       "depends_on": [],
-      "quality_bar": "Use Subnautica\u2019s shallow sand for joined moving lines and its upward view and Rare\u2019s Sunken Kingdom descent for water between moving bands. Judge the keel shadow in ordinary motion beside lit open water. A negative or inconclusive diagnosis or prototype closes on the cited stopping evidence.",
+      "quality_bar": "Horizon Forbidden West\u2019s exposed beaches for the shape, height and travelling peel of a breaker seen from shore and above. The Last of Us Part II\u2019s beach for the connection between a collapse, the foam running up the sand and the remnants left by retreat. The ordinary full frame in player-speed motion decides each look on each target.",
       "items": [
         {
-          "id": "WP27.1",
-          "statement": "Before any visual trial, a matched diagnosis accounts for the receiver, shaft and keel evidence and decides whether one portable change has a testable prediction and fits the existing field and shaft budgets.",
-          "ask": "At the two receiver stations and deeper beds, which losses precede the production read and which exits lack coverage? At the clear and weak low-Sun sea frames, which stage loses separation? At keel depth, where do the refracted shadow, integrated signed loss and visible open water coincide? Does the decision cite the matched evidence for each answer, mark unresolved causes, and either stop there or identify one discriminating mechanism, its predicted effect on all three cues and its cost?",
+          "id": "WP20.1",
+          "statement": "One gale crest supplies the connected front, the displaced sheet and the booked foam birth. Between that crest and the next, a cut from offshore to the beach brings its residual patch into the fine window at its existing coverage and age.",
+          "ask": "Trace the gale handoff crest through neighbouring sections to their shared end and progressing break. Which connected rows resolve the turning section on the shared sheet used by the draw and game query? For that arrival and tick interval, compare booked wet loss with film and air deposited over its swept area on each moving grid and the bed-aligned grid. Does each account for the event once? Follow one residual patch at a marked bed position outside both windows. Before the next arrival, centre the fine window there. Which stock supplies the patch on the first beach frame, and does local transport and ageing continue from that stock on the next tick? Check the edge blend counts the event once. What front work allocates or runs with surf omitted?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2587,10 +2555,12 @@
           "review": ""
         },
         {
-          "id": "WP27.2",
-          "statement": "The spike ends with the diagnostic stop or the result of at most one prototype on Metal, including the stopping evidence for a failed or inconclusive outcome.",
-          "inspect": "For a diagnostic stop, verify WP27.1\u2019s cited comparisons and the negative, unresolved or over-budget finding. For a prototype, compare ordinary fixed frames and consecutive realtime submissions at the design\u2019s stations. 1. Do bright ridges move with the waves and join around darker cells on the hull and float without shimmer or a window seam? What reads on each deeper bed? 2. Do the low-Sun sea bands stay separate through the previously weak intervals in both winds, and how does the noon lake compare? 3. Can the eye follow darker open water beside lit water across the refracted hull shadow at each keel station? 4. Do the WP16 controls and paired costs support the recommendation? For a parked result identify the first failed or undecidable condition.",
-          "ask": "For promotion, can both consumers be traced through the same wave-driven field and refracted Sun visibility? If local refinement is proposed, do receiver and shaft samples at a common exit and depth read the same rungs, energy normalisation and transition across its edge? Does the paired cost support the design\u2019s budget?",
+          "id": "WP20.2",
+          "statement": "On portable Metal, breakers rise and peel into broad whitewater. Part of one patch rides the draining sheet seaward while lace stays on the exposed sand and fades. The close crest keeps its accepted finish and the displaced sheet supplies the nearest submitted depth, motion and stage history. Guard: the existing Metal surf frame test of the submitted attachments. Record: final Metal T2 motion and fixed witnesses.",
+          "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test surf_frame_gpu",
+          "inspect": "1. At 1\u00d7, watch the uncropped beach through successive arrivals before opening any still or diagnostic. Would this pass as surf on a beach in a shipped high-end game? Look for a raised line rolling along the shore, its lip turning over a visible face into a connected bore, and foam from that break washing up, opening and retreating in irregular remnants with water between sets. Record yes or no and what gave it away. A no on either target parks WP20 immediately. Record the target, revision, engine time and visible failure, and leave the visual items open.\n2. In T2 realtime motion follow three crests at the 40 m trade-wind bend and at the handoff in both trade wind and gale. Track one shoulder along the curve while the neighbouring section pitches and falls. Height, lip and whitewater meet at the same tapered end. Fail isolated sticks or commas, a hairline through the body, or a flat white bar turning into a hook. Watch the whole handoff sequence including the intervals around 3.263 s and 13.16255 s in the gale. Use T2 fixed stills at both times with foam advanced from the scene start.\n3. Follow one collapse up the sand and through the same retreat. Against a fixed point on the beach, does part of that patch move seaward with the draining water as holes open, while strands left on exposed sand stay in place and fade? Do patches differ in size and age at the same depth? Fail a regular scatter or a fixed texture between arrivals. Follow the same front across the coarse foam-window edge and check the exposed beach from 1 km in trade wind. It keeps its surf line. At the calm beach new surf foam ceases.\n4. At 2 m on the sand looking along the break in trade wind, and looking seaward in a gale, watch three pitches each. The lip has one underside, without tabs, fins, separated strands, teeth or a sharp slit. The white travels down the face without upright bands. At the 40 m bend check the passing faces and the fixed 5.22\u20135.32 s witness for the flashing straight-sided patch. Both ends stay tapered at the handoff. After judging the ordinary coast, hold one resolved handoff breaker with foam hidden. Its raised shoulder and turning face must still be visible.",
+          "ask": "Does the submitted-depth and motion guard exercise a folded section of the candidate\u2019s sheet? If this work corrects a wrong depth winner on Metal, does its case in the guard fail without that correction?",
+          "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2598,10 +2568,30 @@
           "review": ""
         },
         {
-          "id": "WP27.3",
-          "statement": "A promotion recommendation includes matched portable Chrome proof of the three cues. A negative or inconclusive result can close on the targets already examined.",
-          "inspect": "For promotion, compare submitted Chrome and portable Metal stills and realtime sequences at the receiver, shallow-shaft and keel stations in WP27.2. Do the moving net, continuous beam separation, open-water shadow and WP16 controls agree, with advancing time and no validation errors? For a stop, does the report link the decisive evidence and limit each conclusion to the stations and targets observed?",
+          "id": "WP20.3",
+          "statement": "In hardware Chrome WebGPU\u2019s own advancing submissions, the connected breaks, handoff and close crest keep their finish in the matched player views. Foam from one collapse rides the draining sheet seaward while lace stays on the exposed sand and fades. Record: Chrome\u2019s T2 realtime sequences, fixed witnesses and receipts matched to portable Metal.",
+          "inspect": "1. At 1\u00d7, watch the uncropped beach through successive arrivals before opening any still or diagnostic. Would this pass as surf on a beach in a shipped high-end game? Look for a raised line rolling along the shore, its lip turning over a visible face into a connected bore, and foam from that break washing up, opening and retreating in irregular remnants with water between sets. Record yes or no and what gave it away. A no on either target parks WP20 immediately. Record the target, revision, engine time and visible failure, and leave the visual items open.\n2. In T2 realtime motion follow three crests at the 40 m trade-wind bend and at the handoff in both trade wind and gale. Track one shoulder along the curve while the neighbouring section pitches and falls. Height, lip and whitewater meet at the same tapered end. Fail isolated sticks or commas, a hairline through the body, or a flat white bar turning into a hook. Watch the whole handoff sequence including the intervals around 3.263 s and 13.16255 s in the gale. Use T2 fixed stills at both times with foam advanced from the scene start.\n3. Follow one collapse up the sand and through the same retreat. Against a fixed point on the beach, does part of that patch move seaward with the draining water as holes open, while strands left on exposed sand stay in place and fade? Do patches differ in size and age at the same depth? Fail a regular scatter or a fixed texture between arrivals. Follow the same front across the coarse foam-window edge and check the exposed beach from 1 km in trade wind. It keeps its surf line. At the calm beach new surf foam ceases.\n4. At 2 m on the sand looking along the break in trade wind, and looking seaward in a gale, watch three pitches each. The lip has one underside, without tabs, fins, separated strands, teeth or a sharp slit. The white travels down the face without upright bands. At the 40 m bend check the passing faces and the fixed 5.22\u20135.32 s witness for the flashing straight-sided patch. Both ends stay tapered at the handoff. After judging the ordinary coast, hold one resolved handoff breaker with foam hidden. Its raised shoulder and turning face must still be visible.\n5. Judge Chrome from its own submissions, then compare the matched Metal and Chrome views at the same pose, wind and elapsed engine time. Confirm advancing submitted times in the realtime receipts and describe visible target differences.",
           "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.4",
+          "statement": "The hardware Chrome depth diagnosis from the builder\u2019s handoff remains the starting record. If the new strip exposes a wrong depth winner in Chrome, the repaired submission puts the nearest branch at those pixels. Record: the archived Chrome receipts and, for a corrected depth fault, its matched before/after readback.",
+          "ask": "Do the starting depth readings come from the archived Chrome submissions? For any corrected depth-winner fault, do before and after use the same pose, engine time and pixels on hardware Chrome, with the corrected submitted depth matching the nearest branch of the new sheet?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.5",
+          "statement": "The final surf is measured unloaded against the 8.33 ms whole-frame budget for 120 Hz on the M3 Max at 67% render scale. Record: capture-off before/after timing batches at the gale handoff and 2 m seaward gale stations, with the surf-disabled and water-absent controls, actual extents, frame kinds, named pass times and concurrent load.",
+          "ask": "Do the quiet-window receipts show both renderers at 2316\u00d71497 internal and output, with matched settings, poses and engine times? What are the whole-frame GPU median and p95 for tick and repeat frames at each station, beside 8.33 ms? Which part of any miss is already present in the controls, and what cost do the front and its foam add? A shared-load run, unresolved attribution or a repeatable surf-induced overrun cannot qualify the change. Parity with an over-budget baseline still misses 120 Hz. Record that miss for the lead.",
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -2609,7 +2599,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "The planner must revise the one-candidate plan before another renderer attempt can proceed.",
+        "work": {
+          "commit": "4643da8d1450af7d7b2ff63c089ae3c0c4e85690",
+          "branch": "build/waters",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP20-handoff.md"
+      }
     }
   ]
 }
