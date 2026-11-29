@@ -98,7 +98,7 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
     row = showcase.exit_rows()[recipe]
     route = json.loads(ROUTES[scene].read_text())
     if held:
-        pose = route['keys'][1]
+        pose = route['keys'][0]
         route = dict(route, keys=[dict(pose, tick=0), dict(pose, tick=240)],
                      cuts=[], checkpoints=[])
     output = session / name
