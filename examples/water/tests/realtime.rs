@@ -355,7 +355,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         runtime
             .parameters(&format!(
                 r#"{{"camera.channel":{channel_view},"sea.stage":{}}}"#,
-                if matches!(route.as_str(), "tide" | "low-tide") {
+                if matches!(route.as_str(), "tide" | "tide-cycle" | "low-tide") {
                     -0.5
                 } else {
                     0.0
@@ -670,8 +670,12 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 ))
                 .expect("river stage sweep");
         }
-        if channel && route == "tide" {
-            let height = ((elapsed - 1.0) / 6.0).clamp(0.0, 1.0);
+        if channel && matches!(route.as_str(), "tide" | "tide-cycle") {
+            let height = if route == "tide-cycle" {
+                ((4.5 - (elapsed - 4.5).abs()) / 3.0).clamp(0.0, 1.0)
+            } else {
+                ((elapsed - 1.0) / 6.0).clamp(0.0, 1.0)
+            };
             runtime
                 .parameters(&format!(
                     r#"{{"lake.stage":{height:.3},"sea.stage":{:.3}}}"#,
