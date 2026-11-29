@@ -471,7 +471,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^placed_glyphs::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2-launch-fix.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -481,7 +481,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-review-fix.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-launch-fix.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },

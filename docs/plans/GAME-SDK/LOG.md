@@ -973,3 +973,10 @@
   initial values are resolved before play, nested records run their validators, and content accepts
   arrays, tuples and `Side`. A resource can hold and rewind a `Mark`. All ten item checks passed on the
   Mac. [Review-fix evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/review-fixes.md)
+
+- 2026-11-29 WP12's glyph and content checks timed out before their linked fixtures could run on the
+  Mac. The test helper now strips symbols from disposable executables, and the content check uses
+  one executable for all startup refusals. The raw-float diagnostic runs separately with metadata
+  only. The unchanged Nextest commands passed in 0.477 s for
+  [WP12.2](../../../.orchestrate/evidence/GAME-SDK/WP12/WP12.2-launch-fix.log) and 0.503 s for
+  [WP12.3](../../../.orchestrate/evidence/GAME-SDK/WP12/WP12.3-launch-fix.log), excluding the Cargo build.
