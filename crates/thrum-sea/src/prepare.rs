@@ -242,6 +242,7 @@ pub(super) fn new(
         cached_lengths: [0.0; spec::CASCADES as usize],
         modes_initialized: false,
         last_upload: crate::UploadBytes::default(),
+        active_cache_levels: LEVELS,
         levels: [CacheLevel {
             origin: [0.0; 2],
             texel: 1.0,

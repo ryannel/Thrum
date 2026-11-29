@@ -15,31 +15,34 @@ pub(super) struct Parameters {
     pub(super) scatter: [f32; 4],
     pub(super) heights: [f32; 4],
     pub(super) carriage: [f32; 4],
+    pub(super) cache_budget: [f32; 4],
 }
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "nonnegative slope variances are prepared once for the GPU's f32 BRDF"
-)]
 pub(super) fn long_variances(spectrum: &Spectrum) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
         let cutoff = std::f64::consts::PI / f64::from(1_u32 << level);
-        let mut covariance = [0.0_f64; 4];
-        for c in spectrum
-            .long
-            .iter()
-            .filter(|c| c.wave_vector[0].hypot(c.wave_vector[1]) > cutoff)
-        {
-            let [x, z] = c.wave_vector;
-            let a = 0.5 * c.amplitude.powi(2);
-            for (sum, value) in covariance
-                .iter_mut()
-                .zip([a * x * x, a * x * z, a * z * z, 0.0])
-            {
-                *sum += value;
-            }
-        }
-        covariance.map(|v| v as f32)
+        let [xx, xz, zz] = long_covariance(spectrum, cutoff);
+        [xx, xz, zz, 0.0]
     })
+}
+
+pub(super) fn long_covariance(spectrum: &Spectrum, cutoff: f64) -> [f32; 3] {
+    let mut covariance = [0.0_f64; 3];
+    for c in spectrum
+        .long
+        .iter()
+        .filter(|c| c.wave_vector[0].hypot(c.wave_vector[1]) > cutoff)
+    {
+        let [x, z] = c.wave_vector;
+        let a = 0.5 * c.amplitude.powi(2);
+        for (sum, value) in covariance.iter_mut().zip([a * x * x, a * x * z, a * z * z]) {
+            *sum += value;
+        }
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "slope variances are prepared once for the GPU's f32 BRDF"
+    )]
+    covariance.map(|v| v as f32)
 }
 impl Parameters {
     #[expect(
@@ -86,6 +89,12 @@ impl Parameters {
             ],
             heights,
             carriage,
+            cache_budget: [
+                f32::from(u8::try_from(ambient.active_cache_levels()).expect("cache levels")),
+                0.0,
+                0.0,
+                0.0,
+            ],
         }
     }
 }

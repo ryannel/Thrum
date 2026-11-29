@@ -132,6 +132,8 @@ pub const TRANSFORM_SIZE: u32 = thrum_sea_model::GRID_SIZE as u32;
 pub const PIXELS: u32 = TRANSFORM_SIZE * TRANSFORM_SIZE;
 /// Number of long-wave cache levels.
 pub const LEVELS: u32 = 8;
+/// Minimum visual cache distance, in levels from the finest one.
+pub const MIN_ACTIVE_CACHE_LEVELS: u32 = 6;
 /// Width and height of a cache level.
 pub const CACHE_SIZE: u32 = 128;
 /// Maximum query batch size. Queries and cache use the same shader evaluator.
@@ -194,6 +196,7 @@ pub struct Ambient {
     cached_lengths: [f64; spec::CASCADES as usize],
     modes_initialized: bool,
     last_upload: UploadBytes,
+    active_cache_levels: u32,
     /// Exact world cache addresses for this frame's oracle and consumers.
     pub levels: [CacheLevel; LEVELS as usize],
 }
@@ -325,6 +328,20 @@ impl Ambient {
             .map(|_| self.specs.len() + self.filtered.pass_count())
     }
 
+    /// Active visual cache levels, starting at the finest metre-spaced level.
+    /// The allocated cache, Fourier fields and explicit query work are independent.
+    #[must_use]
+    pub fn active_cache_levels(&self) -> u32 {
+        self.active_cache_levels
+    }
+
+    /// Change the visual cache reach without preparing new GPU resources.
+    /// Values are bounded to six through eight levels so the near field and
+    /// its overlaps remain available to local water consumers.
+    pub fn set_active_cache_levels(&mut self, levels: u32) {
+        self.active_cache_levels = levels.clamp(MIN_ACTIVE_CACHE_LEVELS, LEVELS);
+    }
+
     /// Upload the time of the next flow-band evaluation.
     pub fn upload_flow(&mut self, queue: &wgpu::Queue, time: f64) {
         if let Some(flow) = &mut self.flow {
@@ -366,7 +383,8 @@ impl Ambient {
             return;
         }
         if index >= self.specs.len() {
-            self.filtered.encode(index - self.specs.len(), pass);
+            self.filtered
+                .encode(index - self.specs.len(), self.active_cache_levels, pass);
             return;
         }
         // The contribution API supplies a graph ordinal; translate once, then use typed keys.
@@ -378,7 +396,10 @@ impl Ambient {
         for (group, binding) in &prepared.groups {
             pass.set_bind_group(group.slot(), binding, &[]);
         }
-        let [x, y, z] = spec.dispatch;
+        let [mut x, y, z] = spec.dispatch;
+        if spec.key == spec::PassKey::Long {
+            x = (MAX_QUERIES + self.active_cache_levels * CACHE_SIZE * CACHE_SIZE).div_ceil(64);
+        }
         pass.dispatch_workgroups(x, y, z);
     }
 

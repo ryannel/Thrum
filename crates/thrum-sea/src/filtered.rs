@@ -22,6 +22,7 @@ struct Pass {
     pipeline: wgpu::ComputePipeline,
     group: wgpu::BindGroup,
     dispatch: [u32; 3],
+    long_planes: bool,
 }
 pub(super) struct Filtered {
     pub(super) textures: [wgpu::Texture; 2],
@@ -166,6 +167,7 @@ impl Filtered {
             pipeline: pack_pipeline,
             group,
             dispatch: [32, 32, 40],
+            long_planes: true,
         }];
         for (i, texture) in textures.iter().enumerate() {
             let first = if i == 0 { cascade_mip } else { 0 };
@@ -199,6 +201,7 @@ impl Filtered {
                             texture.depth_or_array_layers()
                         },
                     ],
+                    long_planes: i == 1,
                 });
             }
         }
@@ -214,11 +217,19 @@ impl Filtered {
         self.passes.len()
     }
 
-    pub(super) fn encode(&self, index: usize, pass: &mut wgpu::ComputePass<'_>) {
+    pub(super) fn encode(
+        &self,
+        index: usize,
+        active_cache_levels: u32,
+        pass: &mut wgpu::ComputePass<'_>,
+    ) {
         let p = &self.passes[index];
         pass.set_pipeline(&p.pipeline);
         pass.set_bind_group(0, &p.group, &[]);
-        let [x, y, z] = p.dispatch;
+        let [x, y, mut z] = p.dispatch;
+        if p.long_planes {
+            z = active_cache_levels * PLANES;
+        }
         pass.dispatch_workgroups(x, y, z);
     }
     pub(super) fn append_graph(&self, graph: &mut EffectGraph) {

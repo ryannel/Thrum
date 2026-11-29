@@ -38,7 +38,8 @@ fn gpu_parameter_size_and_member_offsets_match_the_actual_shader() {
             long_covariance,
             scatter,
             heights,
-            carriage
+            carriage,
+            cache_budget
         )],
     );
 }

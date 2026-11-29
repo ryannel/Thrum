@@ -44,9 +44,9 @@ fn live_light_knobs_use_the_prepared_pipelines() {
     let knobs: Vec<_> = rig.host.quality_knobs().into_iter()
         .filter(|knob| knob.name.starts_with("water."))
         .collect();
-    assert_eq!(knobs.len(), 12);
+    assert_eq!(knobs.len(), 13);
     for knob in knobs {
-        let expected = if knob.name.starts_with("water.caustic_") {
+        let expected = if knob.name.starts_with("water.caustic_") || knob.name=="water.field_cache_levels" {
             QualityInvalidation::EffectHistory
         } else {
             QualityInvalidation::None

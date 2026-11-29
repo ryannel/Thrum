@@ -17,17 +17,23 @@
     let wake_zz=dot(vec2(wake_dx.y,wake_dy.y),vec2(wake_dx.y,wake_dy.y));
     var covariance=vec3(tail,0.0,tail)+vec3(wake_xx,wake_xz,wake_zz)/12.0;
     var differential=vec3(1.0,0.0,1.0);
-    let fade=1.0-smoothstep(4000.0,8000.0,length(input.rest-view.camera_xyz_time.xz));
+    let fade=long_fade(input.rest);
     var long_mean=vec2(0.0);var long_second=vec3(0.0);var long_differential=vec3(0.0);
     if !use_sheet_normal {
-        for(var side=0u;side<2u;side++) {
-            let level=min(low_cache+side,7u);let scale=128.0*water.cache[level].z;
-            let uv=(input.rest-water.cache[level].xy)/scale;
-            let m=filtered_layer(long_field,bounded,uv,dx/scale,dy/scale,i32(level*5u));
-            let w=select(1.0-fract(cache_lod),fract(cache_lod),side==1u);
-            long_mean+=w*m.slope;
-            long_second+=w*(m.second+water.long_covariance[level].xyz);
-            long_differential+=w*m.differential;
+        let shortened = water.cache_budget.x < 8.0;
+        if !shortened || fade > 0.0 {
+            for(var side=0u;side<2u;side++) {
+                let level=min(low_cache+side,long_max_level());let scale=128.0*water.cache[level].z;
+                let uv=(input.rest-water.cache[level].xy)/scale;
+                let m=filtered_layer(long_field,bounded,uv,dx/scale,dy/scale,i32(level*5u));
+                let w=select(1.0-fract(cache_lod),fract(cache_lod),side==1u);
+                long_mean+=w*m.slope;
+                long_second+=w*(m.second+water.long_covariance[level].xyz);
+                long_differential+=w*m.differential;
+            }
+        }
+        if shortened {
+            long_second = mix(water.cache_budget.yzw, long_second, fade);
         }
         slope=row.gains.x*fade*long_mean;
         covariance+=row.gains.x*row.gains.x*(long_second-fade*fade*vec3(long_mean.x*long_mean.x,long_mean.x*long_mean.y,long_mean.y*long_mean.y));

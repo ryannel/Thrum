@@ -160,6 +160,7 @@ pub struct Water {
     body: usize,
     spectrum: Spectrum,
     long_variances: [[f32; 4]; 8],
+    full_long_covariance: [f32; 3],
     height_rms: f32,
     mirror_roughness: optics::MirrorRoughness,
     layer_heights: [f32; 4],
@@ -185,6 +186,8 @@ pub struct Water {
     light_quality: Option<QualitySettings>,
     optics_quality: Option<QualitySettings>,
     foam_quality: Option<QualitySettings>,
+    cache_quality: QualitySettings,
+    submitted_cache_levels: u32,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
     previous: Option<(f64, u64, f64)>,
@@ -342,6 +345,7 @@ impl Water {
             mapped,
             body,
             long_variances: records::long_variances(&spectrum),
+            full_long_covariance: records::long_covariance(&spectrum, 0.0),
             height_rms: records::height_rms(&spectrum),
             mirror_roughness: profile
                 .optics
@@ -380,6 +384,16 @@ impl Water {
                 .then(|| caustics::quality::settings(profile.shafts)),
             optics_quality: profile.optics.map(|_| optics::quality_settings()),
             foam_quality: None,
+            cache_quality: QualitySettings::new(vec![QualityKnob {
+                name: "water.field_cache_levels".into(),
+                effect: "Number of long-wave cache levels, doubling reach per level",
+                value: thrum_sea::LEVELS,
+                range: thrum_sea::MIN_ACTIVE_CACHE_LEVELS..=thrum_sea::LEVELS,
+                invalidation: QualityInvalidation::EffectHistory,
+                governor_steps: None,
+            }])
+            .expect("field cache quality declaration"),
+            submitted_cache_levels: 0,
             flow,
             flow_query_pending: None,
             previous: None,
@@ -747,6 +761,7 @@ impl SceneContribution for Water {
             flow_query_evaluations: 0,
         };
         self.previous = None;
+        self.submitted_cache_levels = 0;
         self.flow_query_pending = None;
         if let Some(flow) = &mut self.flow {
             flow.reset();
@@ -779,6 +794,7 @@ impl SceneContribution for Water {
             .chain(self.light_quality.iter())
             .chain(self.optics_quality.iter())
             .chain(self.foam_quality.iter())
+            .chain(std::iter::once(&self.cache_quality))
             .chain(self.flow.iter().map(|flow| &flow.quality))
             .chain(self.falls.iter().map(|falls| &falls.quality))
             .flat_map(|settings| settings.knobs().iter().cloned())
@@ -804,6 +820,7 @@ impl SceneContribution for Water {
             .optics_quality
             .iter_mut()
             .chain(self.foam_quality.iter_mut())
+            .chain(std::iter::once(&mut self.cache_quality))
             .find(|settings| settings.knobs().iter().any(|knob| knob.name == name))
         {
             return settings.set(name, value);
@@ -838,6 +855,7 @@ impl SceneContribution for Water {
             .foam_quality
             .as_mut()
             .map_or(QualityInvalidation::None, QualitySettings::commit);
+        let cache = self.cache_quality.commit();
         let falls = self
             .falls
             .as_mut()
@@ -846,6 +864,7 @@ impl SceneContribution for Water {
             .max(light)
             .max(optics)
             .max(foam)
+            .max(cache)
             .max(falls)
             .max(
                 self.flow
@@ -871,6 +890,9 @@ impl SceneContribution for Water {
             || self
                 .previous
                 .is_none_or(|(_, tick, _)| frame.time.tick > tick.saturating_add(1));
+        let cache_levels = self.cache_quality.knobs()[0].value;
+        self.invalid |= self.submitted_cache_levels != cache_levels;
+        p.ambient.set_active_cache_levels(cache_levels);
         let previous = self.previous.map_or(now, |(time, _, _)| time);
         let map = self.map.lock().expect("water map lock");
         let row = reference_row(&map, self.body);
@@ -1060,6 +1082,7 @@ impl SceneContribution for Water {
             self.profile.deep_scatter,
             records::carriage(now, self.profile.carriage_period),
         );
+        parameters.cache_budget[1..].copy_from_slice(&self.full_long_covariance);
         if let Some(flow) = &mut self.flow {
             let age = flow.record(frame, now, self.invalid);
             #[expect(
@@ -1392,6 +1415,7 @@ impl SceneContribution for Water {
         }
         if history_advanced {
             if let Some(p) = &mut self.prepared {
+                self.submitted_cache_levels = p.ambient.active_cache_levels();
                 let (pattern, changed) = p.submit_pattern();
                 let mut report = self.report.lock().expect("water report");
                 report.foam_pattern = pattern;

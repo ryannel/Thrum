@@ -2,6 +2,63 @@
 use crate::support;
 use std::fmt::Write as _;
 
+#[test]
+fn reduced_reach_skips_outer_cache_levels_and_preserves_queries() {
+    let Some(mut h) = support::Harness::new(true) else {
+        return;
+    };
+    let mut spectrum = support::spectrum(0.0);
+    spectrum.long = vec![thrum_sea_model::Component {
+        wave_vector: [std::f64::consts::TAU / 900.0, 0.0],
+        amplitude: 0.65,
+        phase: 0.2,
+    }];
+    let query = [[0.5, -0.75], [50_000.35, -49_999.75]];
+    let first = h.frame(&spectrum, 1.0, &query, true).expect("initial view");
+    let outer_mip = |h: &support::Harness| {
+        let texture = h.sea.filtered_texture(1).expect("long cache");
+        read(&h.device, &h.queue, texture, 7)
+    };
+    let first_mip = outer_mip(&h);
+    let levels = thrum_sea::MIN_ACTIVE_CACHE_LEVELS;
+    h.sea.set_active_cache_levels(levels);
+    let reduced = h
+        .frame(&spectrum, 2.75, &query, true)
+        .expect("reduced view");
+    let reduced_mip = outer_mip(&h);
+    let end = ((thrum_sea::MAX_QUERIES + levels * thrum_sea::CACHE_SIZE.pow(2)) * 12) as usize;
+    let planes = (levels * 5 * 4) as usize;
+    assert_eq!(
+        reduced.long[end..],
+        first.long[end..],
+        "unused levels were rewritten"
+    );
+    assert_eq!(
+        reduced_mip[planes..],
+        first_mip[planes..],
+        "unused mip planes were rewritten"
+    );
+
+    h.sea.set_active_cache_levels(thrum_sea::LEVELS);
+    let full = h
+        .frame(&spectrum, 2.75, &query, true)
+        .expect("restored view");
+    let full_mip = outer_mip(&h);
+    assert_eq!(
+        full.long[..end],
+        reduced.long[..end],
+        "active levels or explicit queries changed"
+    );
+    assert_eq!(full.cascades, reduced.cascades);
+    assert_eq!(full_mip[..planes], reduced_mip[..planes]);
+    assert_ne!(
+        full.long[end..],
+        reduced.long[end..],
+        "restored levels stayed stale"
+    );
+    assert_ne!(full_mip[planes..], reduced_mip[planes..]);
+}
+
 // Each device profile and wind is one test, so the runner spreads them over the cores.
 #[test]
 fn forward_fields_and_full_lean_pyramids_match_the_model_native_light_wind() {

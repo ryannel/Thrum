@@ -22,15 +22,22 @@ fn cascade_at(point:vec2<f32>,band:u32)->Field {
     let uv=point/water.lengths[band];let layer=i32(band*5u);
     return Field(displacement_at(cascades,uv,layer,256,true,WIND_BASE_MIP),textureSampleLevel(cascades,periodic,uv,layer+1,0.0),textureSampleLevel(cascades,periodic,uv,layer+2,0.0));
 }
+fn long_max_level() -> u32 {
+    return u32(water.cache_budget.x) - 1u;
+}
+fn long_fade(point: vec2<f32>) -> f32 {
+    let reach = 62.5 * water.cache[long_max_level()].z;
+    return 1.0 - smoothstep(0.5 * reach, reach, length(point - view.camera_xyz_time.xz));
+}
 fn long_level(point:vec2<f32>,level:u32)->Field {
     let uv=(point-water.cache[level].xy)/(128.0*water.cache[level].z);let layer=i32(level*5u);
     let result=Field(displacement_at(long_field,uv,layer,128,false,0),textureSampleLevel(long_field,bounded,uv,layer+1,0.0),textureSampleLevel(long_field,bounded,uv,layer+2,0.0));
     // The skirt closes at the mathematical horizon, beyond all resolved waves.
-    let fade=1.0-smoothstep(4000.0,8000.0,length(point-view.camera_xyz_time.xz));
+    let fade=long_fade(point);
     return add_field(Field(vec4(0.0),vec4(0.0),vec4(0.0)),result,fade);
 }
 fn long_lod(point:vec2<f32>,spacing:f32)->f32 {
-    let level=clamp(log2(max(max(spacing,1.0),length(point-view.camera_xyz_time.xz)/32.0)),0.0,7.0);
+    let level=clamp(log2(max(max(spacing,1.0),length(point-view.camera_xyz_time.xz)/32.0)),0.0,f32(long_max_level()));
     // Both caches cover this point. Retain the finer resolved waves until
     // the outer part of their overlap, rather than turning them into the
     // coarser level's statistics as soon as that level becomes available.
@@ -41,7 +48,7 @@ fn long_at(point:vec2<f32>,spacing:f32)->Field {
     let a=long_level(point,low);
     let blend=fract(lod);
     if blend==0.0 { return a; }
-    let b=long_level(point,min(low+1u,7u));
+    let b=long_level(point,min(low+1u,long_max_level()));
     return add_field(add_field(Field(vec4(0.0),vec4(0.0),vec4(0.0)),a,1.0-blend),b,blend);
 }
 fn drifting_field(point: vec2<f32>, drift: vec2<f32>, band: u32) -> Field {
