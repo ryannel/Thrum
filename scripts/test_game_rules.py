@@ -32,7 +32,16 @@ class ExternalRules(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory(prefix="thrum-external-rules-")
         cls.addClassCleanup(scratch.cleanup)
         cls.scratch = Path(scratch.name)
-        cls.environment = dict(os.environ, CARGO_TARGET_DIR=str(cls.scratch / "build"))
+        rustc = Path(subprocess.check_output(
+            ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
+        # Keep Cargo's intermediate artifacts within this checkout. Final
+        # binaries and rustdoc JSON belong to this run's scratch games.
+        cls.environment = dict(os.environ,
+                               PATH=os.pathsep.join([str(rustc.parent), os.environ["PATH"]]),
+                               CARGO_TARGET_DIR=str(cls.scratch / "build"),
+                               CARGO_BUILD_BUILD_DIR=str(ROOT / "target/game-rules-tests"),
+                               CARGO_INCREMENTAL="0")
+        cls.environment.setdefault("RUSTC_WRAPPER", "")
 
     def setUp(self):
         self.game = self.scratch / self._testMethodName
@@ -47,7 +56,7 @@ class ExternalRules(unittest.TestCase):
 
     def check_source(self, *diagnostics):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/game_rules.py"), str(self.game)],
+            self.source_check_command(),
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment,
         )
         if diagnostics:
@@ -56,6 +65,26 @@ class ExternalRules(unittest.TestCase):
                 self.assertIn(diagnostic, result.stdout)
         else:
             self.assertEqual(result.returncode, 0, result.stdout)
+
+    def source_check_command(self):
+        return [sys.executable, str(ROOT / "scripts/game_rules.py"), str(self.game)]
+
+    def test_a_slow_declaration_probe(self):
+        # Overlap the real delay with the other cases. Give the concurrent
+        # fixture its own final outputs, while sharing dependency fingerprints.
+        environment = dict(self.environment, CARGO_TARGET_DIR=str(self.scratch / "slow-build"))
+        self.root.write_text(self.root.read_text().replace(
+            'thrum::Game::new("Checked")',
+            'std::thread::sleep(std::time::Duration::from_secs(11));\n'
+            '    thrum::Game::new("Checked")'))
+        with (self.game / "check.log").open("w") as output:
+            process = subprocess.Popen(self.source_check_command(), env=environment,
+                                       stdout=output, stderr=subprocess.STDOUT)
+        self.addClassCleanup(self.finish_slow_declaration_probe, process)
+
+    def finish_slow_declaration_probe(self, process):
+        code = process.wait()
+        self.assertEqual(code, 0, (self.game / "check.log").read_text())
 
     def step(self, *diagnostics):
         result = subprocess.run(

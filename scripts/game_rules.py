@@ -189,7 +189,7 @@ def declared_rules_path(package, workspace):
 }
 ''')
     result = workspace / "declared-rules"
-    subprocess.run([probe, result], cwd=directory, check=True, timeout=10)
+    subprocess.run([probe, result], cwd=directory, check=True)
     return "".join(result.read_text().split())
 
 
@@ -287,8 +287,7 @@ class Rules:
             raise ValueError(f"{location}: root item rules conflicts with the rules module. Give it another name.")
 
 
-def checked_rules(directory, workspace):
-    info = metadata(directory)
+def checked_rules(directory, workspace, info):
     root = info["resolve"]["root"]
     packages = {package["id"]: package for package in info["packages"]}
     if root is None:
@@ -332,13 +331,13 @@ def checked_rules(directory, workspace):
 
 def check(directory):
     directory = directory.resolve()
-    default_target = ROOT / "target" if directory.is_relative_to(ROOT) else directory / "target"
-    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", default_target)).resolve()
+    info = metadata(directory)
+    target_dir = Path(info["target_directory"])
     scratch = ROOT / "tmp" / "game-rules"
     scratch.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
         workspace = Path(path)
-        rules = checked_rules(directory, workspace)
+        rules = checked_rules(directory, workspace, info)
         rules.check_sources()
         rules.check_isolated(workspace, target_dir / "rules-check")
 

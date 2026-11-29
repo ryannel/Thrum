@@ -18,11 +18,7 @@ RUSTDOC_FORMAT = 61
 RUST_EXAMPLE = re.compile(r"^\s*```(?:rust|standalone_crate)?\s*$\n.+?^\s*```\s*$", re.M | re.S)
 
 
-def cargo(arguments, directory=ROOT, crate=None):
-    env = os.environ.copy()
-    if crate:
-        # JSON output is unstable. Scope the opt-in to just the documented crate.
-        env["RUSTC_BOOTSTRAP"] = crate
+def cargo(arguments, directory=ROOT, *, env=None):
     result = subprocess.run(
         ["cargo", *arguments], cwd=directory, env=env, check=True,
         text=True, stdout=subprocess.PIPE,
@@ -35,10 +31,15 @@ def document(crate, directory=ROOT, target=None):
                                  "--no-deps"], directory))
     kind, name = ("lib", crate) if target is None else target
     selection = ["--lib"] if kind == "lib" else ["--bin", name]
+    # JSON output is unstable. Scope the opt-in to just the documented crate.
+    # Build scripts can track RUSTC_BOOTSTRAP. Keep their fingerprints
+    # apart from ordinary builds and from other crates' rustdoc runs.
+    env = dict(os.environ, RUSTC_BOOTSTRAP=crate.replace("-", "_"),
+               CARGO_BUILD_BUILD_DIR=str(Path(metadata["build_directory"]) / "sdk-rustdoc" / crate))
     cargo(["rustdoc", "--locked", "--offline", "-p", crate, *selection, "--",
            "-Z", "unstable-options", "--output-format", "json",
            "--document-private-items", "--document-hidden-items"], directory,
-          crate.replace("-", "_"))
+          env=env)
     with (Path(metadata["target_directory"]) / "doc" / f'{name.replace("-", "_")}.json').open() as source:
         result = json.load(source)
     if result["format_version"] != RUSTDOC_FORMAT:
