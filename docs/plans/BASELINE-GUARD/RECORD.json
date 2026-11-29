@@ -1,27 +1,14 @@
 {
   "module": "BASELINE-GUARD",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/BASELINE-GUARD/design-review.md",
-    "commit": "79dd971ca997fefa799e0b1ae4f4859d6b073685",
-    "hash": "f7fec94bdd913bc05ab12d988b97bcf588a429a38e7c0bdb31c9f7a8ee6ed45c",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 61210,
-      "cached": 768256,
-      "output": 4512,
-      "turns": 1
-    },
-    "at": "2026-11-29T13:49:20Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "910cd747a420daed3d00d41a2eea87b7097d8aebb232d96813e38072b3ca9225",
+    "after": [
+      ".orchestrate/evidence/BASELINE-GUARD/design-review-1.md",
+      ".orchestrate/evidence/BASELINE-GUARD/design-review.md"
+    ],
+    "at": "2026-11-29T13:56:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -244,12 +231,12 @@
       }
     },
     "WP4": {
-      "definitions": "bfb4b03641af9fd2d9b5507e841dbf34a12846aca15a91190b185656cf4c83b3",
+      "definitions": "3384da8131a14bd4fdd881511ec7152c60e693725b36101e2850f13609faf251",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
-        "at": "2026-11-29T13:46:22Z"
+        "at": "2026-11-29T13:56:24Z"
       },
       "ends_stretch": true
     }
@@ -298,11 +285,15 @@
     {
       "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-29T13:46:22Z"
+    },
+    {
+      "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 2 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-29T13:56:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T13:46:22Z"
+    "at": "2026-11-29T13:56:24Z"
   },
   "design_history": [
     {
@@ -540,6 +531,29 @@
         "turns": 1
       },
       "at": "2026-11-29T13:40:36Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/BASELINE-GUARD/design-review.md",
+      "commit": "79dd971ca997fefa799e0b1ae4f4859d6b073685",
+      "hash": "f7fec94bdd913bc05ab12d988b97bcf588a429a38e7c0bdb31c9f7a8ee6ed45c",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 61210,
+        "cached": 768256,
+        "output": 4512,
+        "turns": 1
+      },
+      "at": "2026-11-29T13:49:20Z"
     }
   ]
 }
