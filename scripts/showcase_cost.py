@@ -22,6 +22,13 @@ FIRST_FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/first.json'
 REMOVED_OUTLINES = frozenset(f'synthetic Sun cascade 2 outline {sample}' for sample in (1, 2, 3))
 KEPT_OUTLINES = frozenset(f'synthetic Sun cascade {cascade} outline {sample}'
                           for cascade in (0, 1) for sample in (1, 2, 3))
+SECOND_FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/second.json'
+# WP3's trial keeps an unchanged Sun horizon height layer in the target. Its
+# pass then reports a skip, and the air shadow heights pass reads the kept layer.
+HORIZON = 'synthetic Sun horizon heights'
+AIR_HEIGHTS = 'synthetic Sun air shadow heights'
+SECOND_COMPARED = ('horizon heights', 'air shadow heights', 'Sun shadow products', 'forward opaque (shared)',
+                   'GPU span', 'present interval', 'scene encode and submit', 'mapping and upload')
 BUILDS = ('parent', 'candidate')
 PAIR_ARMS = [(round_number, build, arm) for round_number in (1, 2)
              for build in BUILDS for arm in ('control', 'detailed')]
@@ -612,6 +619,27 @@ def check(stage, target):
         print(f'PASS: {target} {len(recipes) * 2} rows, parent and candidate complete routes in alternating '
               f'order, the three 16 m outlines removed in every candidate batch, and {controls} rejection controls')
         return
+    if stage == 'second':
+        data = read(SECOND_FIXTURE)
+        verify_second(data)
+        controls = second_negative_controls(data)
+        recipes = ('mac-apple', 'mac-portable') if target == 'mac-metal' else ('chrome',)
+        for recipe in recipes:
+            for scene in ROUTES:
+                row = data['rows'][f'{recipe}/{scene}']
+                reuse = [row[f'{number}-candidate-detailed']['summary']['executions'][HORIZON]
+                         for number in (1, 2)]
+                print(f'{recipe}/{scene} candidate horizon executed/skipped by round: '
+                      f'{[(entry["executed"], entry["skipped"]) for entry in reuse]}')
+                for name, entry in row['comparison'].items():
+                    if 'p50_delta_by_round' in entry:
+                        print(f'{recipe}/{scene} {name} ({entry["arm"]}): candidate-parent p50 '
+                              f'{entry["p50_delta_by_round"]} p95 {entry["p95_delta_by_round"]} ms, '
+                              f'parent repeat spread p50 {entry["p50_parent_repeat_spread"]} ms')
+        print(f'PASS: {target} {len(recipes) * 2} rows, parent and candidate complete routes in alternating '
+              f'order, the parent drawing the horizon layer in every batch, the candidate reporting each '
+              f'batch drawn or kept, and {controls} rejection controls')
+        return
     if stage != 'baseline':
         raise ValueError(f'No verified {stage} cost comparison is available')
     data = read(FIXTURE)
@@ -753,18 +781,7 @@ def verify_first(data):
                         f'{entry}: a retained submission contradicts the trial')
         require(len(digests) == 1, f'{recipe}/{scene}: registry digest changed between arms')
         require(row['comparison'] == comparison(row), f'{recipe}/{scene}: comparison does not match its takes')
-    earlier_end = None
-    for number, order, builds_order, arms in (
-            (1, ROWS, BUILDS, ('detailed', 'control')),
-            (2, list(reversed(ROWS)), tuple(reversed(BUILDS)), ('control', 'detailed'))):
-        for recipe, scene in order:
-            for arm in arms:
-                for build in builds_order:
-                    meta = data['rows'][f'{recipe}/{scene}'][f'{number}-{build}-{arm}']['meta']
-                    start, end = (datetime.fromisoformat(meta[key]) for key in ('observed_start', 'observed_end'))
-                    require(start < end and (earlier_end is None or earlier_end <= start),
-                            'Takes overlapped or departed from the alternating, reversed comparison')
-                    earlier_end = end
+    verify_pair_order(data)
 
 
 def first_negative_controls(data):
@@ -804,6 +821,208 @@ def first_negative_controls(data):
     return len(variants)
 
 
+def second_summary(receipt, samples):
+    """Whole-route measures of one WP3 take. A kept horizon layer counts as zero work."""
+    coverage = receipt['coverage']
+    summary = {'present interval': receipt['present_intervals']['ms'],
+               'callback interval': receipt['callbacks']['ms'],
+               'cpu_ms': receipt['cpu_ms']}
+    if samples:
+        timed = [sample for sample in samples if sample['source_passes_ns'] is not None]
+        summary.update({
+            'horizon heights': distribution((sample['source_passes_ns'].get(HORIZON) or 0) / 1e6
+                                            for sample in timed),
+            'air shadow heights': distribution((sample['source_passes_ns'].get(AIR_HEIGHTS) or 0) / 1e6
+                                               for sample in timed),
+            'GPU span': coverage['gpu_span_ms'],
+            'feature_ms': coverage['feature_ms'],
+            'executions': {name: {key: entry[key] for key in ('executed', 'timed', 'unmeasured', 'skipped', 'absent')}
+                           for name, entry in coverage['pass'].items()},
+            'batches': coverage['batches_in_samples'],
+            'missing_batches': coverage['missing_batches_in_samples'],
+            'unmeasured_group': coverage['unmeasured_group'],
+        })
+    return summary
+
+
+def second_measure(summary, name):
+    if name in ('horizon heights', 'air shadow heights', 'GPU span', 'present interval'):
+        return summary.get(name)
+    if name == 'scene encode and submit':
+        return summary['cpu_ms'].get(name) or summary['cpu_ms'].get('surface encode and submit')
+    if name == 'mapping and upload':
+        return summary['cpu_ms'].get(name)
+    return summary.get('feature_ms', {}).get(name)
+
+
+def second_comparison(row):
+    """Parent and candidate per round, with the repeat spread of each build."""
+    result = {}
+    for name in SECOND_COMPARED:
+        arm = 'control' if name == 'present interval' else 'detailed'
+        entry = {}
+        for build in BUILDS:
+            values = [second_measure(row[f'{number}-{build}-{arm}']['summary'], name) for number in (1, 2)]
+            entry[build] = [{'p50': value['p50'], 'p95': value['p95']} if value and value['n'] else None
+                            for value in values]
+        if all(value is not None for build in BUILDS for value in entry[build]):
+            for statistic in ('p50', 'p95'):
+                parent = [value[statistic] for value in entry['parent']]
+                candidate = [value[statistic] for value in entry['candidate']]
+                entry[f'{statistic}_delta_by_round'] = [round(c - q, 6) for c, q in zip(candidate, parent)]
+                entry[f'{statistic}_parent_repeat_spread'] = round(max(parent) - min(parent), 6)
+        entry['arm'] = arm
+        result[name] = entry
+    return result
+
+
+SECOND_SCOPE = ('The horizon height layer and its retention are recipe-independent thrum-render code, so all six '
+                'rows are affected. On the valley the grounded movers change the drawn rows every tick, so the '
+                'candidate keeps few or no layers there; the exit moves only aloft balloons.')
+
+
+def second_account(session, fixture):
+    identity = read(session / 'session.json')
+    compiled = {'session': session.name, 'identity': identity, 'rows': {}}
+    compact = {'stage': 'second', 'session': session.name, 'builds': identity['builds'],
+               'trial_pass': HORIZON, 'consumer_pass': AIR_HEIGHTS, 'unaffected_rows': {},
+               'affected_scope': SECOND_SCOPE, 'rows': {}}
+    for recipe, scene in ROWS:
+        row = f'{recipe}/{scene}'
+        takes, reduced = {}, {}
+        for number, build, arm in PAIR_ARMS:
+            key = f'{number}-{build}-{arm}'
+            record, samples = take(session / f'{number}-{recipe}-{scene}-{build}-{arm}', recipe, scene, arm)
+            record['summary'] = second_summary(record, samples)
+            takes[key] = record
+            reduced[key] = token(record, samples) | {'summary': record['summary']}
+        compact['rows'][row] = reduced
+        compiled['rows'][row] = takes
+        compact['rows'][row]['comparison'] = second_comparison(reduced)
+        compiled['rows'][row]['comparison'] = compact['rows'][row]['comparison']
+    verify_second(compact)
+    showcase.write_json(session / 'account.json', compiled)
+    fixture.parent.mkdir(parents=True, exist_ok=True)
+    showcase.write_json(fixture, compact)
+
+
+def verify_pair_order(data):
+    earlier_end = None
+    for number, order, builds_order, arms in (
+            (1, ROWS, BUILDS, ('detailed', 'control')),
+            (2, list(reversed(ROWS)), tuple(reversed(BUILDS)), ('control', 'detailed'))):
+        for recipe, scene in order:
+            for arm in arms:
+                for build in builds_order:
+                    meta = data['rows'][f'{recipe}/{scene}'][f'{number}-{build}-{arm}']['meta']
+                    start, end = (datetime.fromisoformat(meta[key]) for key in ('observed_start', 'observed_end'))
+                    require(start < end and (earlier_end is None or earlier_end <= start),
+                            'Takes overlapped or departed from the alternating, reversed comparison')
+                    earlier_end = end
+
+
+def verify_second(data):
+    require(data['stage'] == 'second' and bool(data['session']) and
+            set(data['rows']) == {f'{recipe}/{scene}' for recipe, scene in ROWS} and not data['unaffected_rows'],
+            'Missing or extra trial row')
+    require(data['trial_pass'] == HORIZON and data['consumer_pass'] == AIR_HEIGHTS, 'The trial names other passes')
+    builds = data['builds']
+    require(set(builds) == set(BUILDS), 'Missing parent or candidate build')
+    for label in BUILDS:
+        found = builds[label]
+        require(found['dirty'] is False and found['built_by_this_run'] is True and
+                re.fullmatch(r'[0-9a-f]{40}', found['commit']) and
+                all(re.fullmatch(r'[0-9a-f]{64}', found[key]) for key in ('wasm_sha256', 'v1_game_sha256')),
+                f'Invalid {label} build identity')
+    require(builds['parent']['commit'] != builds['candidate']['commit'] and
+            builds['parent']['v1_game_sha256'] != builds['candidate']['v1_game_sha256'] and
+            builds['parent']['wasm_sha256'] != builds['candidate']['wasm_sha256'],
+            'Parent and candidate are the same build')
+    configs = showcase.exit_rows()
+    for recipe, scene in ROWS:
+        row = data['rows'][f'{recipe}/{scene}']
+        require(set(row) == {f'{n}-{b}-{a}' for n, b, a in PAIR_ARMS} | {'comparison'},
+                f'{recipe}/{scene}: missing or extra trial arm')
+        digests = set()
+        for number, build, arm in PAIR_ARMS:
+            run = row[f'{number}-{build}-{arm}']
+            entry = f'{recipe}/{scene}/{number}-{build}-{arm}'
+            check_arm(run, recipe, scene, arm, builds[build], configs[recipe]['expect'])
+            digests.add(run['meta']['registry_digest'])
+            summary = run['summary']
+            require(summary['present interval'] == run['present_intervals']['ms'],
+                    f'{entry}: summary cadence differs from the take')
+            if arm != 'detailed':
+                continue
+            batches = summary['batches']
+            require(batches > 0, f'{entry}: no timed batches')
+            horizon = summary['executions'].get(HORIZON, {})
+            require(horizon.get('absent') == 0 and horizon.get('unmeasured') == 0 and
+                    summary['executions'].get(AIR_HEIGHTS, {}).get('executed') == batches,
+                    f'{entry}: the horizon layer or its air shadow reader lacks a state in a batch')
+            if build == 'parent':
+                require(horizon['executed'] == batches and horizon['skipped'] == 0,
+                        f'{entry}: the parent kept a horizon layer')
+            else:
+                require(horizon['executed'] + horizon['skipped'] == batches and horizon['executed'] > 0,
+                        f'{entry}: the candidate never drew its horizon layer')
+                if scene == 'exit':
+                    require(horizon['skipped'] > horizon['executed'],
+                            f'{entry}: the candidate kept too few exit horizon layers')
+            for sample in run['samples']:
+                drawn = HORIZON in sample['source_passes_ns']
+                kept = HORIZON in sample['source_skips']
+                require(drawn != kept and (drawn or build == 'candidate'),
+                        f'{entry}: a retained submission contradicts the trial')
+        require(len(digests) == 1, f'{recipe}/{scene}: registry digest changed between arms')
+        require(row['comparison'] == second_comparison(row), f'{recipe}/{scene}: comparison does not match its takes')
+    verify_pair_order(data)
+
+
+def second_negative_controls(data):
+    variants = []
+    missing = deepcopy(data)
+    del missing['rows']['mac-apple/exit']
+    variants.append(('missing row', missing))
+    same = deepcopy(data)
+    same['builds']['candidate'] = same['builds']['parent']
+    variants.append(('same build on both arms', same))
+    kept = deepcopy(data)
+    run = kept['rows']['mac-portable/exit']['1-parent-detailed']['summary']['executions'][HORIZON]
+    run['executed'] -= 1
+    run['timed'] -= 1
+    run['skipped'] += 1
+    variants.append(('parent keeps a horizon layer', kept))
+    dropped = deepcopy(data)
+    run = dropped['rows']['chrome/exit']['2-candidate-detailed']['summary']['executions'][HORIZON]
+    run['skipped'] -= 1
+    run['absent'] += 1
+    variants.append(('candidate drops a horizon layer without a skip', dropped))
+    never = deepcopy(data)
+    run = never['rows']['mac-apple/exit']['1-candidate-detailed']['summary']
+    run['executions'][HORIZON] = {'executed': 0, 'timed': 0, 'unmeasured': 0,
+                                  'skipped': run['batches'], 'absent': 0}
+    variants.append(('candidate never draws its layer', never))
+    order = deepcopy(data)
+    row = order['rows']['mac-portable/valley']
+    row['1-parent-detailed']['meta'], row['1-candidate-detailed']['meta'] = (
+        row['1-candidate-detailed']['meta'], row['1-parent-detailed']['meta'])
+    variants.append(('arms out of alternating order', order))
+    forged = deepcopy(data)
+    forged['rows']['mac-apple/exit']['comparison']['GPU span']['candidate'][0]['p50'] -= 1
+    variants.append(('comparison differs from its takes', forged))
+    unaffected = deepcopy(data)
+    unaffected['unaffected_rows']['chrome/valley'] = 'claimed'
+    variants.append(('unsupported unaffected row', unaffected))
+    for name, malformed in variants:
+        try:
+            verify_second(malformed)
+        except (ValueError, KeyError):
+            continue
+        raise ValueError(f'Negative control accepted: {name}')
+    return len(variants)
+
+
 def diagnostic_account(session, *, legacy_atmosphere=False):
     identity = read(session / 'session.json')
     rows = {}
@@ -831,9 +1050,12 @@ def main():
     mode.add_argument('--fixture', type=Path)
     mode.add_argument('--diagnostic', action='store_true')
     mode.add_argument('--first', type=Path, metavar='FIXTURE', help='account for a WP2 parent and candidate session')
+    mode.add_argument('--second', type=Path, metavar='FIXTURE', help='account for a WP3 parent and candidate session')
     args = parser.parse_args()
     if args.first:
         first_account(args.session, args.first)
+    elif args.second:
+        second_account(args.session, args.second)
     elif args.diagnostic:
         diagnostic_account(args.session, legacy_atmosphere=args.legacy_atmosphere)
     else:
