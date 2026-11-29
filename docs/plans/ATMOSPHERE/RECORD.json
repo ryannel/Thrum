@@ -1352,7 +1352,69 @@
     },
     "WP14": {
       "definitions": "14cd18eb5dcaf873f419e24f9c5d10567131daec9adf4242c194649a6dfce753",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f4d5c78b7817fb59c2f5a6f2febe550db056439b",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "fail",
+            "WP14.3": "fail",
+            "WP14.4": "pass",
+            "WP14.5": "fail",
+            "WP14.6": "fail",
+            "WP14.7": "pass",
+            "WP14.8": "fail",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Distant exit props lack ground contact on Mac",
+              "item": "WP14.3",
+              "repeat": false
+            },
+            {
+              "name": "The mid-distance cactus lacks visible ground contact in Chrome",
+              "item": "WP14.5",
+              "repeat": false
+            },
+            {
+              "name": "Occlusion darkens the exposed upper flank of the sphere",
+              "item": "WP14.8",
+              "repeat": false
+            },
+            {
+              "name": "The Metal guard accepts occlusion pipeline creation when off",
+              "item": "WP14.2",
+              "repeat": false
+            },
+            {
+              "name": "The WP17 handoff quotes superseded Apple span comparisons",
+              "item": "WP14.6",
+              "repeat": false
+            }
+          ],
+          "summary": "WP14 fails five of ten items. Near rocks and cubes rest convincingly on the ground, and their contact shading holds together in flight, but the distant standing rock on Mac and the mid-distance cactus in Chrome still look cut out against the soil. The refreshed references also darken an exposed part of the sphere beyond the requested radius, the Metal guard misses pipeline creation with occlusion off, and the WP17 handoff quotes superseded measurements.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 298018,
+            "cached": 15474432,
+            "output": 43414,
+            "turns": 1
+          },
+          "at": "2026-11-29T15:43:05Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 7 Must ",
