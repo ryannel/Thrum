@@ -47,8 +47,10 @@ An answer given by the profile is deterministic for identical input.
 | `sweep_two(a, motion, b, other_motion, gap)` | First hit with both shapes translated over the same interval |
 
 Use `SweepGap::Tolerance` for a gameplay sweep. `SweepGap::HalfTolerance`
-uses 1/128 unit and limits each motion to 4,096 units. A sweep can meet its target
-in three ways.
+uses 1/128 unit. With this gap, the length of each motion must be at most 4,096
+units (`MAX_HALF_GAP_MOTION`). In `sweep_two`, the length of their difference
+must also be at most 4,096 units. Exceeding any of these limits returns
+`QueryError::HalfGapMotionTooLong`. A sweep can meet its target in three ways.
 
 | First contact | Fraction | Depth |
 | --- | --- | --- |
@@ -64,9 +66,11 @@ to fraction one.
 
 ## Collider indexes and fixed collision
 
-Call `ColliderIndex::build` with colliders that have unique logical slots. Reuse
-the index storage and the output vectors. Each query can omit one slot, typically
-the mover's. Query positions in this index stay at the poses supplied to `build`.
+Call `ColliderIndex::build` with spheres, capsules or cuboids in strictly
+ascending logical slot order. A repeated or descending slot returns
+`BuildError::SlotOrder`. Reuse the index storage and the output vectors. Each
+query can omit one slot, typically the mover's. Query positions in this index
+stay at the poses supplied to `build`.
 
 | Query | Order and selection |
 | --- | --- |

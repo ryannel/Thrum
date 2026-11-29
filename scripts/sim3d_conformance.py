@@ -253,6 +253,7 @@ MESH_TRIANGLES = {"rock": 224, "hill": 8_192, "terrain": 61_664}
 MESH_PATHS = ("examples/starter/assets/meshes/rock", "examples/mirror/assets/meshes/hill",
               "examples/v1-game/assets/showcase/terrain")
 GROUNDS = (*MESH_TRIANGLES, "heightfield")
+REPEATS = (1, 2)
 NO_SIM2D = {
     "nearest": "No isolated nearest-k benchmark in the retained SIM-2D records.",
     "ray": "No ray in the retained SIM-2D records.",
@@ -274,7 +275,7 @@ def count(row, field, minimum=0):
         raise ValueError(f"{cost_key(row)}: invalid {field}: {value!r}")
 
 
-def validate_cost_rows(rows):
+def validate_cost_rows(rows, *, previous=False):
     expected = ({(kind, size) for kind in INDEX_KINDS for size in COLLIDER_COUNTS}
                 | {("mesh_piece", ground) for ground in MESH_TRIANGLES}
                 | {("moves", ground) for ground in GROUNDS}
@@ -298,8 +299,11 @@ def validate_cost_rows(rows):
             count(row, "pair_tests", 2_000)
             if (row["moves"], row["floor_support"]) != (2_000, 2_000):
                 raise ValueError(f"{cost_key(row)}: final floor support must be 2,000 / 2,000: {row}")
-        elif kind == "mesh_piece" and row["triangles"] != MESH_TRIANGLES[workload]:
-            raise ValueError(f"{cost_key(row)}: wrong triangle count")
+        elif kind == "mesh_piece":
+            if row["triangles"] != MESH_TRIANGLES[workload]:
+                raise ValueError(f"{cost_key(row)}: wrong triangle count")
+            if not previous or "vertices" in row:
+                count(row, "vertices", 1)
         elif kind == "heightfield_piece" and row["samples_per_side"] != 65:
             raise ValueError("cost heightfield must have 65 samples per side")
         elif kind == "level" and row["pieces"] != 257:
@@ -311,15 +315,20 @@ def sim2d_costs(target):
     record = load_cost_record(path)
     if record["target"] != target:
         raise ValueError(f"{path}: expected target {target}")
+    runs = record["runs"]
+    repeats = [run.get("repeat") for run in runs]
+    if any(type(repeat) is not int for repeat in repeats) or sorted(repeats) != list(REPEATS):
+        raise ValueError(f"{path}: expected SIM-2D repeats 1 and 2 exactly once, got {repeats}")
     fields = ("index_median_ms", "tick_median_ms", "neighbours_per_tick", "tick_ms_per_neighbour")
     by_size = {size: [] for size in COLLIDER_COUNTS}
-    for run in record["runs"]:
+    for run in sorted(runs, key=lambda run: run["repeat"]):
         rows = [row for row in run["rows"] if row["trace"] == "crowd" and not row["parallel"]]
         if len(rows) != len(COLLIDER_COUNTS) or {row["bodies"] for row in rows} != set(COLLIDER_COUNTS):
             raise ValueError(f"{path}: expected one serial Crowd row per collider count in each run")
         for row in rows:
             figures = {field: row[field] for field in fields}
-            if any(not math.isfinite(value) or value <= 0 for value in figures.values()):
+            if any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+                   for value in figures.values()):
                 raise ValueError(f"{path}: invalid SIM-2D cost figures: {figures}")
             by_size[row["bodies"]].append({"repeat": run["repeat"], "load": run["load"], **figures})
     metadata = {name: record[name] for name in ("commit", "utc", "load", "machine")}
@@ -354,19 +363,37 @@ def add_tripwires(row, same_size, smaller):
     if row["kind"] == "moves" and row["ms"] > 16.7:
         flags["60_hz_move_period"] = {"period_ms": 16.7, "ms": row["ms"]}
     counters = ("boxes_examined", "pair_tests")
-    if same_size and all(row.get(name) == same_size.get(name) for name in counters) and same_size["ms"] > 0:
+    kind = row["kind"]
+    work_fields = ("colliders",) if kind == "index_build" else counters
+    if kind == "mesh_piece":
+        work_fields = ("vertices", "triangles")
+    if (same_size and same_size["ms"] > 0
+            and all(row.get(name) == same_size[name] for name in work_fields if name in same_size)):
         ratio = row["ms"] / same_size["ms"]
         row["same_work_time_ratio"] = ratio
         if ratio > 1.25:
             flags["25_percent_slower"] = ratio
     if smaller and smaller["ms"] > 0:
         time_ratio = row["ms"] / smaller["ms"]
-        work_fields = ("colliders",) if row["kind"] == "index_build" else counters
         growth = {field: row[field] / smaller[field] for field in work_fields}
-        row["growth_from_smaller_workload"] = {"colliders": smaller["colliders"],
+        workload_field = "ground" if kind == "mesh_piece" else "colliders"
+        row["growth_from_smaller_workload"] = {workload_field: smaller[workload_field],
                                                "time_ratio": time_ratio, **growth}
         if time_ratio > max(growth.values()):
             flags["time_outgrew_work"] = time_ratio
+
+
+def report_cost_rows(rows, sim2d, prior):
+    predecessors = {
+        (kind, larger): (kind, smaller)
+        for kind in (*INDEX_KINDS, "mesh_piece")
+        for smaller, larger in itertools.pairwise(MESH_TRIANGLES if kind == "mesh_piece" else COLLIDER_COUNTS)
+    }
+    current = {cost_key(row): row for row in rows}
+    for key, row in current.items():
+        add_comparison(row, sim2d)
+        add_tripwires(row, prior.get(key), current.get(predecessors.get(key)))
+    return current
 
 
 def costs(target, previous):
@@ -376,7 +403,7 @@ def costs(target, previous):
         record = load_cost_record(previous)
         if record["target"] != target:
             raise ValueError(f"{previous}: cost baseline must be from {target}")
-        validate_cost_rows(record["runs"][-1]["rows"])
+        validate_cost_rows(record["runs"][-1]["rows"], previous=True)
         prior = {cost_key(row): row for row in record["runs"][-1]["rows"]}
     source = identity()
     asset_paths = [ROOT / (mesh + suffix) for mesh in MESH_PATHS for suffix in (".gltf", ".bin")]
@@ -392,23 +419,15 @@ def costs(target, previous):
             if target == "chrome-webgpu":
                 content = content.decode("latin-1").encode("utf-8")
             (scratch / path.name).write_bytes(content)
-        for repeat in (1, 2):
+        for repeat in REPEATS:
             load_before = os.getloadavg()
             output, details = execute(target, artifact, scratch, "browser_costs")
             load_after = os.getloadavg()
             rows = output if target == "chrome-webgpu" else json.loads(output)
             validate_cost_rows(rows)
-            current = {}
-            for row in rows:
-                kind, workload = cost_key(row)
-                add_comparison(row, sim2d)
-                smaller = (current.get((kind, COLLIDER_COUNTS[COLLIDER_COUNTS.index(workload) - 1]))
-                           if workload in COLLIDER_COUNTS[1:] else None)
-                add_tripwires(row, prior.get((kind, workload)), smaller)
-                current[kind, workload] = row
+            prior = report_cost_rows(rows, sim2d, prior)
             runs.append({"repeat": repeat, "profile": "release", "load_before": load_before,
                          "load_after": load_after, "rows": rows, **details})
-            prior = current
     return {"source": source, "target": target, "load_scope": "taken under load", "assets": assets,
             "artifact_sha256": digest(artifact), "sim2d_source": sim2d_source,
             "previous": str(previous) if previous else None, "runs": runs}

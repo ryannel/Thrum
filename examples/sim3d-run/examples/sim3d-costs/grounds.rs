@@ -27,7 +27,7 @@ const MESHES: [MeshInput; 3] = [
 ];
 
 impl MeshInput {
-    fn read(&self, load: &impl Fn(&str) -> Vec<u8>) -> (MeshSource, V, V) {
+    fn read(&self, load: &impl Fn(&str) -> Vec<u8>) -> (MeshSource, V, V, usize) {
         let description = load(&format!("{}.gltf", self.name));
         let gltf = gltf::Gltf::from_slice(&description).expect("tracked glTF");
         let buffers = gltf.buffers().collect::<Vec<_>>();
@@ -85,10 +85,12 @@ impl MeshInput {
             low = V::new(low.x.min(p.x), low.y.min(p.y), low.z.min(p.z));
             high = V::new(high.x.max(p.x), high.y.max(p.y), high.z.max(p.z));
         }
+        let vertices = corners.len();
         (
             MeshSource::new(corners, triangles.to_vec()).expect("cost mesh source"),
             low,
             high,
+            vertices,
         )
     }
 }
@@ -168,13 +170,14 @@ fn measure_moves(rows: &mut Vec<Value>, name: &str, piece: &Piece, low: V, high:
 pub(super) fn measure(rows: &mut Vec<Value>, load: &impl Fn(&str) -> Vec<u8>) {
     let mut builder = PieceBuilder::default();
     for mesh in &MESHES {
-        let (source, low, high) = mesh.read(load);
+        let (source, low, high, vertices) = mesh.read(load);
         let (piece, ms) = timed(|| {
             builder
                 .mesh(0, &source, MeshPlacement::IDENTITY)
                 .expect("build cost mesh")
         });
-        rows.push(json!({"kind": "mesh_piece", "ground": mesh.name, "triangles": mesh.triangles, "ms": ms}));
+        rows.push(json!({"kind": "mesh_piece", "ground": mesh.name, "triangles": mesh.triangles,
+                         "vertices": vertices, "ms": ms}));
         measure_moves(rows, mesh.name, &piece, low, high);
     }
     let low = v(-32, 0, -32);
