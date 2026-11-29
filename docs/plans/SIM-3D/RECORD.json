@@ -665,12 +665,12 @@
       }
     },
     "WP4": {
-      "definitions": "94470d6aadfb867661e1190867a3e4ad8e7bbab07d5df20943146f613e400d45",
+      "definitions": "f5f0c4aea14163aa0a449513ceade59d81a7fae474ba870eeac9607e9770a6f3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module SIM-3D, up to WP4: write their items in its done-when file. Its plan names them al",
-        "at": "2026-11-29T02:52:32Z"
+        "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-11-29T02:58:54Z"
       },
       "ends_stretch": true
     }
@@ -699,11 +699,15 @@
     {
       "task": "Plan the next work packages of module SIM-3D, up to WP4: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings References: folder hold the answer; write the new items against it.",
       "at": "2026-11-29T02:52:32Z"
+    },
+    {
+      "task": "The design review of SIM-3D at .orchestrate/evidence/SIM-3D/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-11-29T02:58:54Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T02:52:32Z"
+    "at": "2026-11-29T02:58:54Z"
   },
   "design_history": [
     {
