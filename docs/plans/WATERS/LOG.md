@@ -2360,3 +2360,35 @@
   ends of their ranges with the same pipelines. WP10.10 also requires mirror-view count and extent,
   whose runtime consumer belongs to WP14. The full WP10 checks and visual review remain open.
   [WP10 handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).
+
+## WP10 controls, quality and target proof
+
+- 2026-11-30 Solar time moves the Sun through a complete day in the same typed controls on both hosts.
+  The breeze sea submitted four 1440p solar checkpoints on portable Metal and Chrome WebGPU. Chrome also
+  accepted both lake and tide endpoints at the bank, source and mouth. Live wind and swell remain open.
+  [Metal solar](../../../.orchestrate/evidence/WATERS/WP10/solar-metal/fixed.json) ·
+  [Chrome solar](../../../.orchestrate/evidence/WATERS/WP10/solar-chrome/run.json) ·
+  [Chrome stage endpoints](../../../.orchestrate/evidence/WATERS/WP10/stage-chrome/run.json).
+- 2026-11-30 Added runtime gather resolution, long-wave cache reach, and foam level size and cadence.
+  Portable Metal proved the active cache dispatches, explicit sea query equality, prepared optics pipelines
+  and transported foam's submitted endpoints. The profile supplies no smallest force wavelength. Body
+  query radius zero legally reads all three Fourier cascades, which currently come from the same frame
+  product that the surface reads. The planner needs to settle the cutoff and query ownership before
+  the cascade cadence can satisfy WP10.10. WP14.7 owns mirror-view count and extent.
+  [Cache proof](../../../.orchestrate/evidence/WATERS/WP10/field-cache-metal-final.log) ·
+  [Optics proof](../../../.orchestrate/evidence/WATERS/WP10/field-cache-materials-metal.log) ·
+  [Foam proof](../../../.orchestrate/evidence/WATERS/WP10/foam-cadence-metal.log).
+- 2026-11-30 WP10.11 passed again on the changed renderer. The sea had Metal timestamp faults and reports
+  completion brackets separately. The lake retained its timestamps. The record includes the same-view
+  prior and the tripwire investigations.
+  [Paired gale cost](../../../.orchestrate/evidence/WATERS/WP10/gale-cost-2c33871a5f0d.json).
+- 2026-11-30 The full-resolution TAAU pan retained 148 submissions with no capture omissions. The host's
+  transform history chained across the sequence. Seventy-five adjacent submissions still crossed more
+  than one world tick, where the water invalidates its own history. The underwater shaft retake retained
+  38 submissions, with 32 such intervals. Both are diagnostic takes.
+  [Gale pan](../../../.orchestrate/evidence/WATERS/WP10/taau-pan-retake/realtime.json) ·
+  [Sea shafts](../../../.orchestrate/evidence/WATERS/WP10/taau-shafts-dense/realtime.json).
+- 2026-11-30 A 67% internal render retake kept the 1440p output and brought median submission spacing
+  from 30.16 ms to 11.91 ms in those runs. Ninety adjacent submissions still crossed more than one
+  tick, and the take hit its submission cap at 3.46 seconds of the four-second pan.
+  [Reduced render take](../../../.orchestrate/evidence/WATERS/WP10/taau-pan-scaled/realtime.json).
