@@ -3315,7 +3315,7 @@
       }
     },
     "WP20": {
-      "definitions": "bbedaffe158349c20edf17a2efb1289eb10ac4e7ef733f65fd72a17d4adf1cf5",
+      "definitions": "5e5fb6204d01562d2892f706e4d001908056055bd8a91a4651c2eb21ac61d3be",
       "reviews": [
         {
           "verdict": "fail",
@@ -3407,8 +3407,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Unblock WATERS WP20 and revise the surf and shoreline look against the whole look, not only WP20's items. The builder's ",
-        "at": "2026-11-29T15:26:57Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-11-29T15:34:51Z"
       }
     },
     "WP21": {
@@ -4171,11 +4171,15 @@
     {
       "task": "Unblock WATERS WP20 and revise the surf and shoreline look against the whole look, not only WP20's items. The builder's handoff, .orchestrate/evidence/WATERS/WP20-handoff.md, says three bounded repairs of the gale handoff front each moved a blunt edge to a new time (13.16 s, then 3.263 s) and the plan stops after three failed looks; its work is unmerged on build/waters at 57a7594c9.\n\nThe lead judged the whole frame of the latest review (.orchestrate/evidence/WATERS/WP20-review/30c260f/gale-shoulder.jpg in the Waters worktree) and it fails the whole-look question: would this pass as surf on a beach in a shipped high-end game? No:\n- breaking waves read as isolated white sticks and commas on flat water, not as continuous lines of surf rolling along the shore; nothing gives a breaking wave its height or silhouette;\n- the shallow-water foam is a uniform, regular scatter of white blotches that reads as a repeating texture, not as foam left by broken waves;\n- the breaking front is a soft white bar with a hook, not a curling wave.\nEach item can pass while the coast as a whole fails, which is why another bounded repair of the shoulder will not fix it.\n\nDecide the representation of breaking surf and shoreline foam from how shipped high-end games of the last few years do it, not from the code that exists, and say in the design why it removes each defect above. Write the whole-look inspection list first in every visual item of the work packages you write, keep the 67% render-scale cost bar for 120 Hz with an unloaded measurement, and keep what already passes (the close crest without tabs, strands or bands). If you keep WP20 as it is, end with `KEEP WATERS WP20: builder: <where the plan provides it>`.\n",
       "at": "2026-11-29T15:26:57Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-11-29T15:34:51Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T15:26:57Z"
+    "at": "2026-11-29T15:34:51Z"
   },
   "design_history": [
     {
