@@ -514,6 +514,43 @@ sys.exit(exit_code)
                 manifest_path.write_text(json.dumps(dict(legacy, capture_complete=False)))
                 self.assert_verdict(self.finalize_command(name), 1, failure)
 
+    def test_legacy_incomplete_source_access_failure_can_be_retried(self):
+        encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)
+        changed = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA[::-1])
+        self.assertEqual(len(changed), len(encoded))
+        for member in ('frames.rgba', 'frames.zst'):
+            with self.subTest(member=member):
+                compressed = member == 'frames.zst'
+                pixels = encoded if compressed else RGBA
+                runtime = self.frame_runtime(complete=False,
+                                             spool_encoding='ZstdDelta' if compressed else 'Raw')
+                runtime['writer_result']['Ok']['encoded_bytes'] = len(pixels)
+                captured = self.assert_verdict(self.run_capture(member, runtime, pixels=pixels),
+                                               75, 'interval incomplete')
+                output = self.root / member
+                source = output / member
+                manifest_path = output / 'manifest.json'
+                report = (output / 'runtime.json').read_bytes()
+                # A pre-WP5 deferred read denial replaced the diagnostic and
+                # cleared could_not_judge, leaving incomplete_conditions intact.
+                failure = ('truncated lossless spool' if compressed else
+                           str(PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(source))))
+                legacy = json.dumps(dict(captured, could_not_judge=False, failure=failure))
+                manifest_path.write_text(legacy)
+
+                retried = self.assert_verdict(self.finalize_command(member), 75, 'interval incomplete')
+                self.assertEqual(retried['failure'], captured['failure'])
+                self.assertNotIn('verification_failure', retried)
+                self.assertEqual(source.read_bytes(), pixels)
+                self.assertEqual((output / 'runtime.json').read_bytes(), report)
+
+                manifest_path.write_text(legacy)
+                source.write_bytes(changed if compressed else RGBA[::-1])
+                refused = self.assert_verdict(self.finalize_command(member), 1, HASH_FAILURE)
+                self.assertNotIn('incomplete_conditions', refused)
+                source.write_bytes(pixels)
+                self.assert_verdict(self.finalize_command(member), 1, HASH_FAILURE)
+
     def test_legacy_zstd_open_error_reported_as_truncation_is_rechecked(self):
         name = 'retained-zstd-open'
         encoded = subprocess.check_output(['zstd', '-q', '-c'], input=RGBA)

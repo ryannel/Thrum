@@ -137,7 +137,17 @@ def legacy_packaging_failure(failure, *, capture_complete):
 
 def legacy_source_verification_failure(failure, manifest):
     """Recognize old diagnostics that could record a failure to read the source."""
-    if manifest.get('capture_complete') is not True:
+    # A pre-WP5 finalization failure replaced the diagnostic and cleared
+    # could_not_judge but left the original interval condition in the manifest.
+    # Admit a fresh source check and let the runtime report supply the verdict.
+    condition = manifest.get('incomplete_conditions')
+    interrupted_incomplete_verification = (
+        manifest.get('capture_complete') is False
+        and manifest.get('could_not_judge') is False
+        and isinstance(condition, str)
+        and bool(condition.strip())
+    )
+    if manifest.get('capture_complete') is not True and not interrupted_incomplete_verification:
         return False
     spool_file = manifest.get('spool_file')
     # The old zstd invocation opened the spool itself. It could exit before
