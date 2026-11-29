@@ -766,9 +766,7 @@ impl SceneContext<'_> {
         draw_contribution: bool,
     ) -> Option<shadow::HeightKey> {
         let contribution = match self.contribution.as_deref() {
-            Some(contribution) if draw_contribution => {
-                Some(contribution.shadow_caster_revision()?)
-            }
+            Some(contribution) if draw_contribution => Some(contribution.shadow_caster_revision()?),
             _ => None,
         };
         let (casters, moving) = self.prepared.instance_upload.height_casters();

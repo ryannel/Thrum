@@ -107,7 +107,8 @@ impl HeightCasters {
 
     fn set(&mut self, slot: usize, row: &InstanceRecord) {
         let moving = self.interpolates(slot, row);
-        self.moving_count = self.moving_count + usize::from(moving) - usize::from(self.moving[slot]);
+        self.moving_count =
+            self.moving_count + usize::from(moving) - usize::from(self.moving[slot]);
         self.moving[slot] = moving;
     }
 }
