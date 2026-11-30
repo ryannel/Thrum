@@ -17,6 +17,7 @@ use thrum_render::{
 const WHITE: [u8; 4] = [255; 4];
 const CYAN: [u8; 4] = [0, 255, 255, 255];
 const PURE_BLUE: [u8; 4] = [0, 0, 255, 255];
+const YELLOW: [u8; 4] = [255, 255, 0, 255];
 const FLASHED_BLACK: [u8; 4] = [188, 0, 0, 255];
 const FLASHED_CYAN: [u8; 4] = [188, 188, 188, 255];
 const FLASHED_BLUE: [u8; 4] = [188, 0, 188, 255];
@@ -116,7 +117,9 @@ fn scene_config() -> SpriteScene {
             (WHITE, 2),
             (CLEAR, 2),
             (PURE_BLUE, 2),
-            (BLUE, 16),
+            (BLUE, 1),
+            (YELLOW, 1),
+            (BLUE, 14),
         ] {
             for _ in 0..width {
                 pixels.extend(colour);
@@ -380,12 +383,35 @@ fn check_order_and_reuse(host: &mut Host, device: &wgpu::Device, recipe: &str) {
                 "sort {sort}, pivot separation {}",
                 bx - ax
             );
+            if transformable {
+                // At aligned 2×, both output pixels in column 1 must
+                // reconstruct from the displaced pivot.
+                for x in [ax + 26, ax + 27] {
+                    assert_eq!(
+                        pixel(&image.rgba, [x, -5], EXTENT),
+                        YELLOW,
+                        "sort {sort}, transformed marking at x={x}"
+                    );
+                }
+            }
         }
         assert_eq!(host.sprite_world_order(), Some([1, 0].as_slice()));
         println!(
             "{recipe}: fixed overlap pixel B, B, B, A at {} units separation",
             bx - ax
         );
+        if transformable {
+            host.continuous_source_mut().changes[0].flip_x = true;
+            let mirrored = submit(host, device, first_tick + 3, 1.0);
+            for x in [ax + 20, ax + 21] {
+                assert_eq!(
+                    pixel(&mirrored.rgba, [x, -5], EXTENT),
+                    YELLOW,
+                    "mirrored transformed marking at x={x}"
+                );
+            }
+            println!("{recipe}: aligned 2× marking follows the displaced pivot and both X signs");
+        }
     }
     let scene = host.continuous_source_mut();
     scene.marked.0 = 2;
