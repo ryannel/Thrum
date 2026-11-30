@@ -1041,3 +1041,12 @@
 - 2026-11-30 WP20 closed on its [item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json).
   The [WP2 review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md) passed after WP20 landed.
   WP12 uses the contact tolerance established by WP2.12 for both initial and reported contact.
+
+- 2026-11-30 WP12 compiles the exposed solid tile spans and convex corners into the fixed sweep
+  index. Compilation visits neighbouring runs for four faces per run, joins collinear spans and
+  retains one entry per exposed feature. The run index still resolves initial penetration and
+  preserves authored cells for overlaps. On the Mac, the seeded rectangle comparison matched all
+  three layouts across 32 paths each for rays, boxes and circles.
+- Both shapes stayed supported after landing on the one-way platform and from the near-contact
+  start. An SDK rule read the full Time row and the reviewed field types from RON and a fixture.
+  All twelve item commands passed. [Mac evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#twelve-item-revision)
