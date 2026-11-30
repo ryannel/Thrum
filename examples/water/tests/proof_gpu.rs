@@ -455,6 +455,21 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     if river_route() {
         fixture.parameters(&format!(r#"{{"camera.river":{}}}"#, river_cost_view()));
     }
+    if mode == "fixed"
+        && matches!(settings(), Settings::Mirror(_))
+        && let Ok(count) = std::env::var("THRUM_WATER_MIRROR_COUNT")
+    {
+        let control = fixture
+            .host
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name.ends_with("water.mirror_view_count"))
+            .expect("mirror count");
+        fixture
+            .host
+            .set_quality_knob(&control.name, count.parse().expect("mirror count"))
+            .expect("fixed mirror count treatment");
+    }
     for index in 0..8 {
         fixture.frame(f64::from(index) / 120.0);
     }

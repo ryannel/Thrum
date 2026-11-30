@@ -13,10 +13,9 @@ pub(crate) fn fixture(
     gpu: &thrum_test_support::Gpu,
     mirrors: bool,
 ) -> (Rig, water_scene::SharedReport, QueryMailbox) {
-    // A tall dividing bank isolates the upper basin. Both wet surfaces span
-    // many of the equal-area cells from the oblique test camera.
-    let ridge = [-3.0, -3.0, -3.0, 6.0, 2.0, 2.0, 2.0, 6.0];
-    let wall = [-3.0, -3.0, -3.0, 6.0, 6.0, 6.0, 6.0, 6.0];
+    // Two dividing banks isolate the basins from the sea and each other.
+    let ridge = [-3.0, -3.0, -3.0, 6.0, 2.0, 2.0, 2.0, 10.0, 6.0, 6.0, 10.0];
+    let wall = [-3.0, -3.0, -3.0, 6.0, 6.0, 6.0, 6.0, 10.0, 10.0, 10.0, 10.0];
     let heights = [wall, ridge, ridge, ridge, ridge, ridge, wall].concat();
     let body = |kind, name: &str, level| Body {
         kind,
@@ -31,10 +30,11 @@ pub(crate) fn fixture(
         gains: [0.0; 4],
     };
     let map = Map::prepare(
-        Bed::new([-14.0, -12.0], 4.0, [8, 7], heights).expect("fixture bed"),
+        Bed::new([-14.0, -12.0], 4.0, [11, 7], heights).expect("fixture bed"),
         vec![
             body(BodyKind::Sea, "sea", 0.0),
             body(BodyKind::Basin { seed: [6.0, 0.0] }, "lake", 4.0),
+            body(BodyKind::Basin { seed: [18.0, 0.0] }, "pond", 8.0),
         ],
         thrum_water_model::Profile {
             margin_height: 0.5,

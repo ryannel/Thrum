@@ -20,5 +20,10 @@ fn two_viewports_draw_and_keep_level_identity() {
         });
         assert!(levels.contains(&0.0) && levels.contains(&4.0), "{levels:?}");
     }
+    let view = support::optics::camera([19.0, 21.0, -6.0], [20.0, 5.0, 1.0], 0.8, 1.0 / 2048.0);
+    rig.host.continuous_source_mut().view = view;
+    rig.frame();
+    let draws = report.lock().expect("water report").submitted_mirrors.expect("prepared mirrors");
+    assert!(draws.iter().flatten().any(|draw| draw.level.to_bits() == 8.0_f32.to_bits()), "{draws:?}");
 }
 }
