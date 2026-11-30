@@ -1106,7 +1106,33 @@
         "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its Must Fix ",
         "at": "2026-11-30T14:07:54Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "15d5e59fc061a0ec0f743c20aebb3ba006b338fd",
+        "checked": "15d5e59fc061a0ec0f743c20aebb3ba006b338fd",
+        "at": "2026-11-30T20:06:38Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 849376,
+          "cached": 137649408,
+          "output": 181911,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 849376,
+          "cached": 137649408,
+          "output": 181911,
+          "turns": 3
+        }
+      }
     }
   },
   "tasks": [
