@@ -975,8 +975,8 @@ The following work packages address the build, the recurring cost before tests s
 CPU and Metal. Run the comparisons on this Mac through the configured command with builders still working.
 For each pair keep the same candidate/base, selection, toolchain and starting artifact state in both arms,
 apart from the change being tested. Record actual concurrent builders and checks, load samples, command wall
-including waits, and the phase breakdown. Alternate the arm order across pairs. Keep failures and interrupted
-trials with their reasons. A report of phase times alone cannot promote a change.
+including waits, and the phase breakdown. Alternate the arm order across pairs or use WP21's load comparison
+below. Keep failures and interrupted trials with their reasons. A report of phase times alone cannot promote a change.
 
 ### WP18 Retain the output at verification time
 
@@ -1065,17 +1065,24 @@ admission waits in configured-command wall time. Start the ten-second first-atte
 WP17's exact serial retry, live 10/30-second rule and hard failure on assertions still apply.
 
 Choose the capacity from paired overlapping checks with ordinary builders active (the incident load was
-about ten builders). Use one broad selection with GPU-heavy tests and one other real Rust selection, first
-under WP20 then under WP21 with matched inputs and warm artifacts. Both checks must pass the same cases in
-a shorter interval from first dispatch to last exit, including admission waits. If the WP20 pair has retries,
-require fewer first-pass timeouts and less combined serial retry wall time. If WP20 has zero timeouts and
-zero retry time, WP21 must keep both at zero. A quiet control must keep its former concurrency and verdict.
-Verify recovery when a participant dies. Combine WP19–WP21 on three
-predeclared representative transitions (two package selections of different breadth and one whole workspace)
-under comparable builder load with overlapping checks. Count the ordinary cache admission or fallback on
-each transition, including at least one cold or fallback. Qualify the enabled route at a median of at most
-300 s for the three full command times. WP5 independently judges the production tail. If the trial misses, keep
-its timings and address the remaining dominant phase before activating the acceptance window.
+about ten builders). In each arm, overlap one broad GPU-heavy selection with one other real Rust selection.
+Use equivalent inputs and warm artifacts under WP20 and WP21. Record the outside load separately for each
+arm, excluding the measured checks and their workers. Compare the arms at similar load through the phases
+that determine timeouts and final exit. A comparable pair suffices. Where load differs, compare repeats
+in similar load bands, interleave WP20 and WP21 runs (ABAB), or use the measurements to bound how much of
+the observed gain the load difference could explain.
+
+Both checks must pass the same cases. At similar load, WP21 must shorten the interval from first dispatch
+to last exit, including admission waits. If WP20 retries, require fewer first-pass timeouts and less combined
+serial retry wall time. If WP20 has zero timeouts and zero retry time, WP21 must keep both at zero.
+A lone warm control must keep its former concurrency and verdict. Verify recovery when a participant dies.
+
+Qualify the WP19–WP21 runner code being merged on three predeclared transitions under representative builder
+load with overlapping checks. Use two package selections of different breadth and one whole workspace.
+Count ordinary cache admission and waits, including at least one cold or fallback transition. The median
+of the three full command times must be at most 300 s. If the trial misses, retain the timings and address
+the remaining dominant phase. Qualification can run before or after activation. WP5 counts its first 20
+eligible production landings from the original activation push independently of the qualification date.
 
 ## Interfaces
 

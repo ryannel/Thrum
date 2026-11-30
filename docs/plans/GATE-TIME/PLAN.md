@@ -11,7 +11,6 @@ another module's: change nothing those tests assert about the engine. The work p
 ## Open for the user
 
 - Assumption: WP19 starts at WP15’s 8 GiB cache cap. If the useful build still exceeds it after reducing debug information, WP19 may resize the cap to the measured working set while preserving the 30 GB free-space floor and transient headroom.
-- Assumption: WP5’s fresh window begins at the main push that activates the qualified WP21 runner. The first 20 eligible Rust landings then measure retention and all the speedups together. The 300 s median and at most five above 300 s still apply.
 - Assumption: the 30-second serial retry qualified for the workspace check is long enough for a merge under overlapping CPU and Metal work. WP17 tests that assumption against the 28 November failures. The merge runner enforces ten seconds on a quiet Mac and accepts a longer pass only with observed overlap from another test run during that retry.
 - Assumption: "the number of test binaries can only go down" counts the binaries no plan names, 43 of 275 today, because approved open items name 147 not yet written; WP11 takes the whole number from 263 to about 110. The other choice rewrites the 176 binary names in 17 modules' open items now, and freezes the whole number.
 - Assumption: the stepped hour, the foam's ten-minute moored run, the three field flythroughs and the shore-blend solve run whole on main after merges, like the gale. The other choice keeps a short run of any in every merge's check.
@@ -87,7 +86,7 @@ Measure the fixed costs on top of WP19. Qualify the chosen step schedule with bu
 
 ## WP21 Overlapping Rust checks finish sooner under builder load
 
-Qualify first-pass capacity across overlapping runs and keep WP17’s timeout verdicts. Record the integrated three-transition trial before activation, then record the actual activation push and UTC timestamp for WP5.
+Compare WP20 and WP21 at similar measured outside load and keep WP17’s timeout verdicts. The integrated three-transition trial can qualify the runner code being merged before or after activation. WP5 measures the first 20 eligible landings from the recorded activation push and UTC timestamp.
 
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 
