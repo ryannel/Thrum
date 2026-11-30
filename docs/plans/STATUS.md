@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-22 of 40 modules done · 17 in progress · 1 to come
+23 of 40 modules done · 16 in progress · 1 to come
 
 ### Needs you now
 
@@ -376,7 +376,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - The Mac render worker spends its deadline on work the current display interval needs (APPLE-PRESENTATION WP20): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md)
 - Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16): In Progress · [plan](ATMOSPHERE/PLAN.md) · [latest review](../../.orchestrate/evidence/ATMOSPHERE/WP16-review.md)
-- Submitted resume frames stay reproducible when the world worker runs late (EFFECT-GRAPH WP8): Ready for Review · [plan](EFFECT-GRAPH/PLAN.md)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10): Not Started · [plan](WATERS/PLAN.md)
 - A small solved valley keeps the three wetting checks fast (RIVERS WP12): Not Started · [plan](RIVERS/PLAN.md)
 - Overlapping Rust checks finish sooner under builder load (GATE-TIME WP21): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP21-review.md)
@@ -384,6 +383,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- Submitted resume frames stay reproducible when the world worker runs late (EFFECT-GRAPH WP8), 30 Nov · [review](../../.orchestrate/evidence/EFFECT-GRAPH/WP8-review.md)
 - The ten-minute fleet checks run in the long tier on main (WATERS WP29), 30 Nov · [review](../../.orchestrate/evidence/WATERS/WP29-review.md)
 - A burst of material edits draws the newest hook regardless of compiler scheduling (CREATOR WP5), 30 Nov · [review](../../.orchestrate/evidence/CREATOR/WP5-review.md)
 - The Apple renderer prepares and records recurring commands within less render-worker time (APPLE-TILE WP16), 30 Nov · [review](../../.orchestrate/evidence/APPLE-TILE/WP16-review.md)
@@ -531,7 +531,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | WP16 of 14 · In Progress |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | WP4 of 4 · Invalid |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
-| 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | WP8 of 8 · Ready for Review |
+| 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | Done 26 Nov |
 | 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP17 as well to close | Waiting: On Dependency, APPLE-PRESENTATION:WP17 |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
