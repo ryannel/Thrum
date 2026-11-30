@@ -403,7 +403,8 @@ fi
         key = archive.checkout_key(self.root, self.base)
         memo_path = checks / f"{key[:24]}-{archive.digest(archive.COMMAND)[:16]}.json"
 
-        def finish(child, release, wall, expected, *, interrupt=False, end_floor=0, checkout_key=key):
+        def finish(child, release, wall, expected, *, interrupt=False, end_floor=0, checkout_key=key,
+                   started_s=None):
             if interrupt:
                 os.killpg(child.pid, signal.SIGTERM)
             else:
@@ -412,9 +413,13 @@ fi
             self.assertEqual(child.returncode, expected, stderr)
             invocation = archive.MARKER_PATTERN.search(stdout)[1]
             ended = max(time.time(), end_floor)
+            if started_s is None:
+                started_s = round(ended - wall, 1)
+            else:
+                wall = ended - started_s
             log_key = "changed" if expected == 37 else checkout_key[:24]
             stem = f"{log_key}-{archive.digest(archive.COMMAND)[:16]}-{child.pid}-{int(ended * 1e9)}"
-            run = {"command": archive.COMMAND, "started_s": round(ended - wall, 1),
+            run = {"command": archive.COMMAND, "started_s": started_s,
                    "seconds": wall, "exit": expected, "lock": None, "role": "build"}
             for field, value in (("stdout", stdout), ("stderr", stderr)):
                 path = checks / f"{stem}.{field}"
@@ -436,8 +441,11 @@ fi
         memo(row_a, end_a + 0.01)
         watcher = archive.Collector(common, saved)
         watcher.poll(end_a + 0.02)
+        # This interruption can take longer than a synthetic duration under builder load.
+        started = time.time()
         interrupted, never_release = self.start_retained(one, "interrupted", THRUM_MERGE_CACHE="0")
-        stuck, interrupted_row, _ = finish(interrupted, never_release, 12, 143, interrupt=True)
+        stuck, interrupted_row, _ = finish(interrupted, never_release, None, 143, interrupt=True,
+                                           started_s=started)
         self.assertEqual(archive.read_json(saved / a / "record.json")["state"], "complete")
 
         b, row_b, end_b = finish(second, release_b, 294.3, 0, end_floor=end_a + 0.25)

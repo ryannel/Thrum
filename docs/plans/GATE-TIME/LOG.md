@@ -238,3 +238,8 @@
   integrated trial. The warm shared-cache narrow selection took 209.452 s, the caller-local medium
   selection took 197.543 s and whole-workspace fallback took 564.786 s. The median was 209.452 s.
   [Mac transition coverage and timing](../../../.orchestrate/evidence/GATE-TIME/WP21/integrated-qualification.md)
+- 2026-11-30 WP21 found that the archive fixture's synthetic 12 s interruption could put the
+  ledger start after the real archive start under builder load. The fixture now records its
+  observed start and duration. The Mac fixture passed with and without a 13 s delay at the
+  interruption gate. [Standard fixture](../../../.orchestrate/evidence/GATE-TIME/WP21/retained-fixture-standard.log) ·
+  [Delayed replay](../../../.orchestrate/evidence/GATE-TIME/WP21/retained-fixture-delay-fixed.log)
