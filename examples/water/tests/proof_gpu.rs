@@ -790,7 +790,7 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                         fixture
                             .report
                             .lock()
-                            .unwrap()
+                            .expect("water report")
                             .submitted_forcing_witness
                             .as_ref()
                             .filter(|witness| witness.publication.revision() > 0)

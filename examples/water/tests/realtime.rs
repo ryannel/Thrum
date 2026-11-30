@@ -360,11 +360,22 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             |_| BTreeMap::new(),
             |json| serde_json::from_str(&json).expect("capture quality knobs"),
         );
-    for (name, &value) in &capture_knobs {
-        runtime
-            .host_mut()
-            .set_quality_knob(name, value)
-            .expect("stage capture quality knob");
+    if !capture_knobs.is_empty() {
+        let declared = runtime.host().quality_knobs();
+        for (name, &value) in &capture_knobs {
+            let mut matches = declared
+                .iter()
+                .filter(|knob| knob.name.rsplit('/').next() == Some(name.as_str()));
+            let knob = matches.next().expect("declared capture quality knob");
+            assert!(
+                matches.next().is_none(),
+                "ambiguous capture quality knob {name}"
+            );
+            runtime
+                .host_mut()
+                .set_quality_knob(&knob.name, value)
+                .expect("stage capture quality knob");
+        }
     }
     let reconstruction = runtime.host().reconstruction();
     if temporal {

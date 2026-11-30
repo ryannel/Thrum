@@ -464,12 +464,12 @@ class Cdp {
 function png(rgba,width,height) {
   const chunk=(name,data)=>{
     const body=Buffer.concat([Buffer.from(name),data]);let crc=~0;
-    for(const b of body){crc^=b;for(let k=0;k<8;k++)crc=crc&1?(crc>>>1)^0xedb88320:crc>>>1;}
-    const out=Buffer.alloc(body.length+8);out.writeUInt32BE(data.length);body.copy(out,4);out.writeUInt32BE(~crc>>>0,body.length+4);return out;
+    if(!zlib.crc32)for(const b of body){crc^=b;for(let k=0;k<8;k++)crc=crc&1?(crc>>>1)^0xedb88320:crc>>>1;}
+    const out=Buffer.alloc(body.length+8);out.writeUInt32BE(data.length);body.copy(out,4);out.writeUInt32BE(zlib.crc32?.(body)??(~crc>>>0),body.length+4);return out;
   };
   const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;
   const rows=Buffer.concat(Array.from({length:height},(_,y)=>Buffer.concat([Buffer.from([0]),rgba.subarray(y*width*4,(y+1)*width*4)])));
-  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(rows)),chunk('IEND',Buffer.alloc(0))]);
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(rows,{level:1})),chunk('IEND',Buffer.alloc(0))]);
 }
 // This observer only appends copies to the ordinary frame encoder. No field shader is replaced.
 const observer = `
@@ -975,9 +975,10 @@ try {
   const evaluate=async expression=>{const r=await cdp.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sid);if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const pixels=async expression=>{
     const size=await evaluate(`${expression}.length`),chunks=[];
-    for(let offset=0;offset<size;offset+=1024*1024){
+    const chunkSize=4*1024*1024;
+    for(let offset=0;offset<size;offset+=chunkSize){
       const data=await evaluate(`(()=>{
-        const bytes=${expression}.subarray(${offset},${offset+1024*1024});
+        const bytes=${expression}.subarray(${offset},${offset+chunkSize});
         if(bytes.toBase64)return bytes.toBase64();
         let text='';
         for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));

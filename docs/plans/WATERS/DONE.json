@@ -2223,8 +2223,8 @@
           "statement": "Calm, Breeze, Trade and Strong give a readable progression on the exposed sea. Calm is mirror-like, Breeze ruffles the surface, Trade carries wind waves over swell, and the wind sea strengthens in Strong. At the low eye the camera clears the local drawn surface by one metre.",
           "inspect": "Does the sea read as each wind state from deck to masthead? Inspect unmarked fixed 2560\u00d71440 frames for the four presets at 1, 10 and 40 m on portable Metal, at noon, low Sun and twilight. Compare the settled live endpoints with their startup presets, judge the progression from near water to the horizon, and verify the clearance in each 1 m receipt.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/resume/side-lit/review.md",
           "verdict": "",
           "review": ""
         },
