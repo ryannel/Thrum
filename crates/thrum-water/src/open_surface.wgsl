@@ -11,3 +11,4 @@ fn surface_opacity(row: SurfaceRow, world: vec3<f32>, view_y: f32) -> f32 {
 fn surface_pixel(point: vec2<f32>, slot: u32) -> SurfaceRow {
     return surface_vertex(point, slot);
 }
+fn is_basin(_slot: u32) -> bool { return false; }

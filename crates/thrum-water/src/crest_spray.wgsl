@@ -37,7 +37,7 @@ fn spray_hash(cell: vec2<f32>) -> f32 {
     let envelope = smoothstep(0.0, 0.17, progress) * (1.0 - smoothstep(0.39, 1.0, progress));
     let coverage = storm * birth * smoothstep(0.10, 0.38, stock) * envelope;
     if coverage < 0.01 { return blank; }
-    let origin = lifted + crest_shift(lifted, point, row, row.level, water.crest_now) - wave.velocity.xyz * age;
+    let origin = lifted + crest_shift(lifted, point, row, row.level, water.crest_now, false) - wave.velocity.xyz * age;
     let drift = (0.24 * wind + row.current) * age;
     let rise = 0.12 + age * (2.25 - 1.4 * age);
     let world = origin + vec3(drift.x, rise, drift.y);

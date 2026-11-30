@@ -1,4 +1,7 @@
 }
+fn is_basin(slot: u32) -> bool {
+    return slot != 0u && map.bodies[surface_body(slot)].layers.x == 1u;
+}
 fn tail_gain(row: SurfaceRow) -> f32 { return row.gains.w; }
 
 fn optical_weights(t: f32) -> vec4<f32> {
