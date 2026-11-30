@@ -273,3 +273,8 @@
   ten-second deadline. A queued 14-slot case then passed without manual cleanup. The same build passed the
   late-join, cancellation, parent-death and WP17 item checks.
   [Mac deadline and lease proof](../../../.orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/admission.md)
+- 2026-11-30 WP21 repeated the three configured Mac transitions with the deadline supervisor and matching baseline
+  cases and guards. The narrow and medium commands overlapped for 113.567 s. The workspace fallback passed on
+  an unchanged candidate replay after 40 exact serial retries. The three complete clocks had a 296.052 s
+  median. The original WP5 activation still governs its observation window.
+  [Mac qualification on the supervisor build](../../../.orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/qualification.md)

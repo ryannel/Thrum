@@ -1051,8 +1051,8 @@
           "statement": "The configured runner being merged passes three predeclared distinct candidate transitions under representative concurrent builder load, with a median whole-command wall time of at most 300 seconds including waits. The record gives the bases, candidates, starting cache states, active builders, overlapping checks and full output for two package selections of different breadth and one whole workspace, including at least one cold or fallback transition. Qualification counts before or after WP5 activation.",
           "ask": "Do the candidate revisions exercise the runner code being merged? Do the retained load samples, cache routes, case identities, guards and exits establish representative contention and equivalent baseline coverage for the three predeclared transitions? From dispatch to exit, including waits, is the median at most 300 s?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/qualification.md",
           "verdict": "",
           "review": ""
         }
