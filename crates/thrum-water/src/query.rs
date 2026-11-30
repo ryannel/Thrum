@@ -2,6 +2,7 @@
 mod gpu;
 mod rain;
 
+use crate::LiveForcing;
 pub(super) use gpu::Readback;
 pub(super) use gpu::validate;
 use gpu::{Correction, ReadyBody};
@@ -14,6 +15,23 @@ use std::{
 use thrum_render::extract::SourceTick;
 use thrum_sea_model::LongWaves;
 use thrum_water_model::{Map, Surface};
+
+type LiveField = Arc<Mutex<Option<LiveForcing>>>;
+
+/// Exact-tick analytic fallback and the published water row that supported it.
+#[derive(Clone, Copy, Debug)]
+pub struct LiveFallback {
+    /// Analytic long-wave surface, with short waves and wake omitted.
+    pub surface: Surface,
+    /// Bed height at the station, if surveyed.
+    pub bed: Option<f64>,
+    /// The unmodified still-water level of the sampled row.
+    pub level: f64,
+    /// Four shelter gains in ambient band order, before depth limiting.
+    pub gains: [f64; 4],
+    /// Forcing revision sampled at this use tick.
+    pub revision: u64,
+}
 
 const QUERY_RECORDS: &str = include_str!("query/records.wgsl");
 
@@ -206,7 +224,7 @@ struct QueryRecords {
 }
 
 struct HeldBody {
-    answer: BodyAnswers,
+    ready: ReadyBody,
     last_taken: u64,
 }
 
@@ -280,8 +298,8 @@ impl State {
 
     fn expire_held(&mut self, oldest: u64) {
         self.held.retain(|id, held| {
-            held.answer.posted >= oldest
-                && self.generations.get(id) == Some(&held.answer.generation)
+            held.ready.answers.posted >= oldest
+                && self.generations.get(id) == Some(&held.ready.answers.generation)
         });
     }
 
@@ -337,6 +355,8 @@ pub struct QueryMailbox {
     correction: Arc<Correction>,
     limits: QueryLimits,
     rain: Option<rain::QueryRain>,
+    live: Option<LiveField>,
+    display_only: [bool; 3],
 }
 
 impl QueryMailbox {
@@ -352,6 +372,8 @@ impl QueryMailbox {
             correction: Arc::new(Correction::new(long_waves, heights)),
             limits,
             rain: None,
+            live: None,
+            display_only: [false; 3],
         }
     }
 
@@ -374,6 +396,39 @@ impl QueryMailbox {
             self.state.lock().expect("water query mailbox").rain_tracks =
                 map.map(crate::map_gpu::MapGpu::wave_tracks);
         }
+    }
+
+    pub(super) fn set_live_forcing(&mut self, field: LiveField, display_only: [bool; 3]) {
+        self.live = Some(field);
+        self.display_only = display_only;
+    }
+
+    pub(super) fn live_forcing(&self) -> Option<LiveField> {
+        self.live.as_ref().map(Arc::clone)
+    }
+
+    /// Count and evaluate a live-field CPU fallback at its actual use tick.
+    /// # Panics
+    /// Panics if the mailbox or live field lock was poisoned.
+    pub fn live_fallback(
+        &self,
+        endpoint: SourceTick,
+        step: Duration,
+        point: [f64; 2],
+    ) -> Option<LiveFallback> {
+        self.report_unavailable();
+        let field = self.live.as_ref()?.lock().expect("live query field");
+        let time = endpoint.tick as f64 * step.as_secs_f64();
+        let sample = field.as_ref()?.resolve(endpoint, 1.0, time)?;
+        let row = sample.map.sample(point)?;
+        let (level, surface) = sample.surface(point, time)?;
+        Some(LiveFallback {
+            surface,
+            bed: row.bed,
+            level,
+            gains: row.row.gains,
+            revision: sample.revision,
+        })
     }
 
     /// Enqueue a complete tick's requests and live generations. Requests for the
@@ -453,6 +508,11 @@ impl QueryMailbox {
     /// Panics if a thread panicked while mutating the mailbox.
     pub fn drain(&self, endpoint: SourceTick, step: Duration) -> Vec<BodyAnswers> {
         let tick = endpoint.tick;
+        let live = self
+            .live
+            .as_ref()
+            .map(|field| field.lock().expect("live query field"));
+        let live = live.as_ref().and_then(|field| field.as_ref());
         let map = self.map.lock().expect("water query map");
         let mut state = self.state.lock().expect("water query mailbox");
         state.enter_world(endpoint);
@@ -461,6 +521,28 @@ impl QueryMailbox {
         state.expire_pages(oldest);
         state.expire_held(oldest);
         state.remember_map(tick, &map, self.limits.max_age);
+        let mut timed = BTreeMap::new();
+        if let Some(live) = live {
+            for use_tick in state
+                .ready
+                .values()
+                .flat_map(|body| body.answers.points.iter().map(|point| point.point.use_tick))
+            {
+                timed.entry(use_tick).or_insert_with(|| {
+                    live.resolve(
+                        SourceTick {
+                            tick: use_tick,
+                            ..endpoint
+                        },
+                        1.0,
+                        use_tick as f64 * step.as_secs_f64(),
+                    )
+                });
+            }
+            timed
+                .entry(tick)
+                .or_insert_with(|| live.resolve(endpoint, 1.0, tick as f64 * step.as_secs_f64()));
+        }
         let mut answers: Vec<BodyAnswers> = Vec::new();
         let mut ready = std::mem::take(&mut state.ready).into_iter().peekable();
         while let Some(((id, posted), mut body)) = ready.next() {
@@ -468,7 +550,7 @@ impl QueryMailbox {
                 || state
                     .held
                     .get(&id)
-                    .is_some_and(|held| held.answer.posted >= posted)
+                    .is_some_and(|held| held.ready.answers.posted >= posted)
             {
                 continue;
             }
@@ -487,13 +569,23 @@ impl QueryMailbox {
             {
                 continue;
             }
-            if tick <= posted || answers.last().is_some_and(|answer| answer.id == id) {
+            let future_live_use = self.live.is_some()
+                && body
+                    .answers
+                    .points
+                    .iter()
+                    .any(|point| point.point.use_tick > tick);
+            if tick <= posted
+                || future_live_use
+                || answers.last().is_some_and(|answer| answer.id == id)
+            {
                 state.ready.insert((id, posted), body);
                 continue;
             }
-            if self
-                .correction
-                .resolve(&mut body, |use_tick| {
+            let resolved = if self.live.is_some() {
+                Correction::resolve_live(&mut body, &timed, self.display_only)
+            } else {
+                self.correction.resolve(&mut body, |use_tick| {
                     if use_tick >= tick {
                         return &map;
                     }
@@ -502,8 +594,8 @@ impl QueryMailbox {
                         .checked_sub(1)
                         .map_or(&map, |index| &state.maps[index].1)
                 })
-                .is_none()
-            {
+            };
+            if resolved.is_none() {
                 state.stats.unavailable += 1;
                 continue;
             }
@@ -517,7 +609,7 @@ impl QueryMailbox {
             state.held.insert(
                 id,
                 HeldBody {
-                    answer: body.answers,
+                    ready: body,
                     last_taken: tick,
                 },
             );
@@ -534,7 +626,19 @@ impl QueryMailbox {
             if tick <= body.last_taken {
                 continue;
             }
-            let mut taken = body.answer.clone();
+            let mut taken = if self.live.is_some() {
+                let mut pending = body.ready.clone();
+                for answer in &mut pending.answers.points {
+                    answer.point.use_tick = tick;
+                }
+                if Correction::resolve_live(&mut pending, &timed, self.display_only).is_none() {
+                    stats.unavailable += 1;
+                    continue;
+                }
+                pending.answers
+            } else {
+                body.ready.answers.clone()
+            };
             taken.held = true;
             body.last_taken = tick;
             carry_heights(&mut taken, tick, step);

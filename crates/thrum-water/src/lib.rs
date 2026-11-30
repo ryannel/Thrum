@@ -269,7 +269,7 @@ impl Water {
     /// The game seeds the field at tick zero, before the first rendered view.
     ///
     /// # Errors
-    /// Requires ambient waves and excludes prepared surf, flow and body-query consumers.
+    /// Requires ambient waves and excludes prepared surf, flow, rain and interaction waves.
     pub fn with_live_waves(
         mut self,
         field: Arc<Mutex<Option<LiveForcing>>>,
@@ -277,16 +277,24 @@ impl Water {
         let map = self.map.lock().map_err(|_| WaterError::UnavailableMap)?;
         if self.profile.omit_waves
             || map.surf_profile().is_some()
-            || self.query.is_some()
+            || (0..).map_while(|id| map.body(id)).any(|body| {
+                !matches!(
+                    body.kind,
+                    thrum_water_model::BodyKind::Sea | thrum_water_model::BodyKind::Basin { .. }
+                )
+            })
             || self.interaction.is_some()
             || self.rain_quality.is_some()
             || self.flow.is_some()
         {
             return Err(WaterError::InvalidSpectrum(
-                "live forcing requires still water without prepared surf or body queries".into(),
+                "live forcing requires a still-water map without prepared surf".into(),
             ));
         }
         drop(map);
+        if let Some(query) = &mut self.query {
+            query.set_live_forcing(Arc::clone(&field), self.display_only);
+        }
         self.live_waves = Some(live_waves::LiveWaves::new(field));
         Ok(self)
     }
@@ -1379,6 +1387,10 @@ impl SceneContribution for Water {
         let resources_grew = if let Some(p) = &mut self.prepared
             && let Some(query) = &mut p.query
         {
+            let live = query.live_forcing();
+            let live = live
+                .as_ref()
+                .map(|field| field.lock().expect("live query field"));
             let map = self.map.lock().expect("water map lock");
             let grew = query.record(
                 &p.queue,
@@ -1388,6 +1400,7 @@ impl SceneContribution for Water {
                 &map,
                 p.map.as_ref(),
                 p.interaction.as_ref(),
+                live.as_ref().and_then(|field| field.as_ref()),
             );
             if let Some(time) = query.flow_query_time()
                 && self

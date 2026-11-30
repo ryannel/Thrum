@@ -69,3 +69,39 @@ fn worker_prepares_the_authored_shelter_energy_with_the_wave_target() {
     assert!(trade_lake.blend(strong_lake, 0.5).gains()[1] > strong_lake.gains()[1]);
     assert!(trade_lake.blend(strong_lake, 0.5).gains()[1] < 1.0);
 }
+
+#[test]
+fn the_same_drag_can_admit_or_coalesce_the_middle_target() {
+    let route = Route::HighLakeCraft;
+    let initial = prepare(route, Target::Named(Wind::Calm)).unwrap();
+    let run = |delays| {
+        let schedule = PreparedSchedule::new(route, delays).unwrap();
+        let mut worker = Worker::new(route, &initial.sea, Some(schedule)).unwrap();
+        let mut admitted = Vec::new();
+        for tick in 0..12 {
+            let input = match tick {
+                1 => Some((Wind::Breeze, [0.0, 2.75])),
+                3 => Some((Wind::Strong, [0.0, 2.75])),
+                5 => Some((Wind::Gale, [0.25, 2.7])),
+                _ => None,
+            };
+            if let Some((wind, stage)) = input {
+                worker.request(Request {
+                    revision: tick,
+                    target: Target::Named(wind),
+                    stage,
+                });
+            }
+            if let Some((request, prepared)) = worker.take_ready(tick) {
+                assert!(prepared.unwrap().shelter.is_some());
+                admitted.push((tick, request.revision, request.stage.map(f32::to_bits)));
+            }
+            worker.start_pending(tick);
+        }
+        admitted
+    };
+    let old = [0.0_f32, 2.75].map(f32::to_bits);
+    let new = [0.25_f32, 2.7].map(f32::to_bits);
+    assert_eq!(run([1, 1, 1]), [(2, 1, old), (4, 3, old), (6, 5, new)]);
+    assert_eq!(run([5, 1, 1]), [(6, 1, old), (7, 5, new)]);
+}

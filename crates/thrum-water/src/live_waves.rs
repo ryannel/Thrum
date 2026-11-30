@@ -217,21 +217,44 @@ impl LiveForcing {
         seconds: f64,
         point: [f64; 2],
     ) -> Option<(f64, Surface)> {
+        self.resolve(source, alpha, seconds)?
+            .surface(point, seconds)
+    }
+
+    pub(crate) fn resolve(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        seconds: f64,
+    ) -> Option<ResolvedForcing> {
         let publication = self.at(source.epoch, source.timeline, seconds)?;
         let map = self
             .display_data(source, alpha, seconds, publication)?
             .sample()?;
-        let sample = map.sample(point)?;
         let long = publication.transition().long_at(seconds).ok()?;
         let chop = choppiness(&long);
-        let energies = publication.band_variances_at(seconds).ok()?;
-        let gain = limit(sample.row, sample.depth, energies, map.profile()).gains[0];
-        let mut wave = LongWaves::new(long, chop)
-            .ok()?
-            .scaled(gain)
-            .ok()?
-            .evaluate(point, seconds)
-            .ok()?;
+        Some(ResolvedForcing {
+            map,
+            long: LongWaves::new(long, chop).ok()?,
+            energies: publication.band_variances_at(seconds).ok()?,
+            revision: publication.revision(),
+        })
+    }
+}
+
+pub(crate) struct ResolvedForcing {
+    pub(crate) map: Map,
+    pub(crate) long: LongWaves,
+    pub(crate) energies: [f64; 4],
+    pub(crate) revision: u64,
+}
+
+impl ResolvedForcing {
+    pub(crate) fn surface(&self, point: [f64; 2], seconds: f64) -> Option<(f64, Surface)> {
+        let map = &self.map;
+        let sample = map.sample(point)?;
+        let gain = limit(sample.row, sample.depth, self.energies, map.profile()).gains[0];
+        let mut wave = self.long.scaled(gain).ok()?.evaluate(point, seconds).ok()?;
         let level = sample.row.level;
         wave.height += level;
         for (velocity, current) in [0, 2].into_iter().zip(sample.row.current) {
@@ -255,7 +278,9 @@ impl LiveForcing {
             },
         ))
     }
+}
 
+impl LiveForcing {
     fn display_data(
         &self,
         source: SourceTick,
@@ -298,6 +323,7 @@ pub struct ForcingWitness {
     /// The publication selected at presentation time.
     pub publication: Arc<ForcingPublication>,
     shelter: Option<Arc<ShelterResponse>>,
+    levels: [Option<f64>; super::map_gpu::BODY_LIMIT],
 }
 
 impl ForcingWitness {
@@ -309,6 +335,12 @@ impl ForcingWitness {
             .target
             .iter()
             .find_map(|&(candidate, energy)| (candidate == body).then(|| energy.gains()))
+    }
+
+    /// Still-water level used by the submitted surface for this body.
+    #[must_use]
+    pub fn level(&self, body: usize) -> Option<f64> {
+        self.levels.get(body).copied().flatten()
     }
 }
 
@@ -417,13 +449,20 @@ impl LiveWaves {
         let covariance = records::long_variances(&long);
         let full_covariance = records::long_covariance(&long, 0.0);
         let [start, end] = cached.jacobian_variances;
+        let shelter = map.as_ref().and_then(|data| data.shelter.clone());
+        let map = map.and_then(DisplayMap::sample);
         let witness = ForcingWitness {
             publication: Arc::clone(&publication),
-            shelter: map.as_ref().and_then(|data| data.shelter.clone()),
+            shelter,
+            levels: std::array::from_fn(|id| {
+                map.as_ref()?
+                    .body(id)
+                    .map(|body| body.level + body.stage.value)
+            }),
         };
         Some(Sample {
             witness,
-            map: map.and_then(DisplayMap::sample),
+            map,
             wind: publication
                 .wind_at(seconds)
                 .expect("finite display time")

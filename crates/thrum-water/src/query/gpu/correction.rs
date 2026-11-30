@@ -1,7 +1,8 @@
 //! Recompose an in-flight answer if its predicted water map changed.
 use super::super::{BodyAnswers, QueryAnswer, seconds_between};
+use crate::live_waves::ResolvedForcing;
 use bytemuck::{Pod, Zeroable};
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 use thrum_sea_model::{LongWaves, Sample};
 use thrum_water_model::{Map, Surface};
 
@@ -33,6 +34,7 @@ impl CascadeSample {
     }
 }
 
+#[derive(Clone)]
 pub(in crate::query) struct ReadyBody {
     pub(in crate::query) answers: BodyAnswers,
     pub(super) predictions: Vec<MapPrediction>,
@@ -44,8 +46,11 @@ pub(in crate::query) struct ReadyBody {
 
 pub(super) type FlowPrediction = ([[f32; 4]; 2], [[f32; 4]; 2]);
 
+#[derive(Clone)]
 pub(super) struct MapPrediction {
     revision: [u64; 2],
+    forcing_revision: Option<u64>,
+    available_bands: [bool; 3],
     cascades: [CascadeSample; 3],
     advection_rate: [f32; 3],
     wake: [f32; 4],
@@ -55,6 +60,8 @@ pub(super) struct MapPrediction {
 impl MapPrediction {
     pub(super) fn new(
         revision: [u64; 2],
+        forcing_revision: Option<u64>,
+        available_bands: [bool; 3],
         cascades: [CascadeSample; 3],
         advection_rate: [f32; 3],
         wake: [f32; 4],
@@ -62,6 +69,8 @@ impl MapPrediction {
     ) -> Self {
         Self {
             revision,
+            forcing_revision,
+            available_bands,
             cascades,
             advection_rate,
             wake,
@@ -121,10 +130,54 @@ impl Correction {
         Some(())
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the public bed and individual wave heights are expressed in f32 metres"
-    )]
+    pub(in crate::query) fn resolve_live(
+        ready: &mut ReadyBody,
+        timed: &BTreeMap<u64, Option<ResolvedForcing>>,
+        display_only: [bool; 3],
+    ) -> Option<()> {
+        for (answer, prediction) in ready.answers.points.iter_mut().zip(&ready.predictions) {
+            let use_tick = answer.point.use_tick;
+            let sample = timed.get(&use_tick)?.as_ref()?;
+            let revision = prediction.forcing_revision?;
+            let point = answer.point.position.map(f64::from);
+            let dt = ready.frame_offset + seconds_between(use_tick, ready.frame_tick, ready.step);
+            let carry_bound = ready.step.as_secs_f64() * super::CARRY_TICKS;
+            let mut variances = sample.energies;
+            for (energy, visual) in variances[1..].iter_mut().zip(display_only) {
+                if visual {
+                    *energy = 0.0;
+                }
+            }
+            if let Some(row) = sample.map.sample(point) {
+                let overturned = sample.map.query_revision() != prediction.revision
+                    || sample.revision != revision;
+                let (gains, _) = sample.map.layer_gains(variances, point, row);
+                let needs_short = |index| gains[index + 1] * variances[index + 1] > 0.0;
+                if (0..3).any(|index| {
+                    needs_short(index)
+                        && (!prediction.available_bands[index]
+                            || (overturned && answer.surface.body.is_none())
+                            || dt.abs() > carry_bound)
+                }) {
+                    return None;
+                }
+            }
+            let time = use_tick as f64 * ready.step.as_secs_f64();
+            *answer = Self::recompose_with(
+                *answer,
+                prediction,
+                &sample.map,
+                time,
+                dt,
+                carry_bound,
+                ready.frame_seconds,
+                &sample.long,
+                variances,
+            )?;
+        }
+        Some(())
+    }
+
     fn recompose(
         &self,
         answer: QueryAnswer,
@@ -134,6 +187,34 @@ impl Correction {
         dt: f64,
         carry_bound: f64,
         frame_seconds: f64,
+    ) -> Option<QueryAnswer> {
+        Self::recompose_with(
+            answer,
+            prediction,
+            map,
+            time,
+            dt,
+            carry_bound,
+            frame_seconds,
+            &self.long_waves,
+            self.variances,
+        )
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the public bed and individual wave heights are expressed in f32 metres"
+    )]
+    fn recompose_with(
+        answer: QueryAnswer,
+        prediction: &MapPrediction,
+        map: &Map,
+        time: f64,
+        dt: f64,
+        carry_bound: f64,
+        frame_seconds: f64,
+        long_waves: &LongWaves,
+        variances: [f64; 4],
     ) -> Option<QueryAnswer> {
         let point = answer.point.position.map(f64::from);
         let row = map.sample(point);
@@ -153,7 +234,7 @@ impl Correction {
         let Some(row) = row else {
             return Some(corrected);
         };
-        let (gains, flow_gains) = map.layer_gains(self.variances, point, row);
+        let (gains, flow_gains) = map.layer_gains(variances, point, row);
         let mut sample = Sample {
             height: row.row.level,
             slope: map.level_slope(row.body, point),
@@ -161,16 +242,12 @@ impl Correction {
             height_dt: 0.0,
         };
         for (layer, gain) in gains.into_iter().enumerate() {
-            if gain == 0.0 || self.variances[layer] == 0.0 {
+            if gain == 0.0 || variances[layer] == 0.0 {
                 continue;
             }
             let wave = if layer == 0 {
                 corrected.sources[layer] = Some(time);
-                self.long_waves
-                    .scaled(gain)
-                    .ok()?
-                    .evaluate(point, time)
-                    .ok()?
+                long_waves.scaled(gain).ok()?.evaluate(point, time).ok()?
             } else {
                 corrected.sources[layer] = Some(frame_seconds);
                 prediction.cascades[layer - 1].with_gain(

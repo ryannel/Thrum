@@ -6,8 +6,10 @@ use super::{
     QuerySubmissionRecord, record_event, sampling_source, seconds_between,
 };
 use crate::{
+    LiveForcing,
     column::{COMPONENT_LIMIT, Component},
     interaction::{Interaction, SampleSettings},
+    live_waves::ResolvedForcing,
     map_gpu::MapGpu,
     surf::{QUERY_ONE_SHEET, QUERY_WAVE_LANES, SurfGpu},
 };
@@ -16,7 +18,7 @@ use coarse::CoarsePlan;
 use correction::{CascadeSample, FlowPrediction, MapPrediction};
 pub(super) use correction::{Correction, ReadyBody};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -358,12 +360,93 @@ struct Batch {
     wake_tick: Option<u64>,
     count: u32,
     bodies: Vec<BodyQuery>,
-    map_revisions: Vec<[u64; 2]>,
+    map_revisions: Vec<([u64; 2], Option<u64>)>,
+    available_bands: [bool; 3],
     coarse_groups: u32,
     fine_groups: u32,
     single_sheet: bool,
     fine_width: u32,
     flow: bool,
+}
+
+struct QueryWaves {
+    display: Option<ResolvedForcing>,
+    at_use_tick: BTreeMap<u64, Option<ResolvedForcing>>,
+    heights: [f32; 4],
+}
+
+impl QueryWaves {
+    fn new(
+        live: Option<&LiveForcing>,
+        display_only: [bool; 3],
+        time: EffectTime,
+        mut heights: [f32; 4],
+        use_ticks: impl Iterator<Item = u64>,
+    ) -> Option<Self> {
+        let mut waves = Self {
+            display: None,
+            at_use_tick: BTreeMap::new(),
+            heights,
+        };
+        let Some(field) = live else {
+            return Some(waves);
+        };
+        let source = SourceTick {
+            tick: time.tick,
+            epoch: time.epoch,
+            timeline: time.timeline,
+        };
+        let display = field.resolve(source, time.alpha, thrum_sea::display_seconds(time))?;
+        heights = crate::records::significant_heights(display.energies);
+        for (height, visual) in heights[1..].iter_mut().zip(display_only) {
+            if visual {
+                *height = 0.0;
+            }
+        }
+        waves.heights = heights;
+        waves.display = Some(display);
+        let step = time.tick_duration.as_secs_f64();
+        for tick in use_ticks {
+            waves.at_use_tick.entry(tick).or_insert_with(|| {
+                field.resolve(SourceTick { tick, ..source }, 1.0, tick as f64 * step)
+            });
+        }
+        Some(waves)
+    }
+
+    fn at_use_tick(&self, tick: u64) -> Option<&ResolvedForcing> {
+        self.at_use_tick.get(&tick).and_then(Option::as_ref)
+    }
+
+    fn available_bands(&self) -> [bool; 3] {
+        std::array::from_fn(|band| self.heights[band + 1] > 0.0)
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "query choppiness is a bounded GPU value"
+    )]
+    fn components(
+        &self,
+        point: super::QueryPoint,
+        spectrum: &Spectrum,
+        seconds: f64,
+        mut lengths_chop: [f32; 4],
+    ) -> (Vec<Component>, [f32; 4]) {
+        let predicted = self.at_use_tick(point.use_tick);
+        if let Some(predicted) = predicted {
+            lengths_chop[3] = predicted.long.choppiness() as f32;
+        }
+        let long = predicted
+            .or(self.display.as_ref())
+            .map_or(spectrum.long.as_slice(), |sample| sample.long.components());
+        let components = long
+            .iter()
+            .filter(|component| component.amplitude > 0.0)
+            .map(|component| Component::at(component, point.position, seconds))
+            .collect();
+        (components, lengths_chop)
+    }
 }
 
 pub(crate) struct Readback {
@@ -398,6 +481,9 @@ fn buffer(
 }
 
 impl Readback {
+    pub(crate) fn live_forcing(&self) -> Option<super::LiveField> {
+        self.mailbox.live_forcing()
+    }
     pub(crate) fn new(
         device: &thrum_render::runtime::DeviceSite,
         ambient: Option<&thrum_sea::Ambient>,
@@ -642,6 +728,7 @@ impl Readback {
         map: &Map,
         frame_map: Option<&MapGpu>,
         wake: Option<&Interaction>,
+        live: Option<&LiveForcing>,
     ) -> bool {
         let chop = water_profile.waves.choppiness;
         self.pending.clear();
@@ -674,6 +761,19 @@ impl Readback {
             gpu.record_query(queue, committed, frame_map.expect("surf frame map"));
         }
         let seconds = thrum_sea::display_seconds(time);
+        if self.mailbox.live.is_some() && live.is_none() {
+            return false;
+        }
+        let use_ticks = work.iter().flat_map(|(_, _, bodies)| {
+            bodies
+                .iter()
+                .flat_map(|body| body.points.iter().map(|point| point.use_tick))
+        });
+        let Some(waves) =
+            QueryWaves::new(live, self.mailbox.display_only, time, heights, use_ticks)
+        else {
+            return false;
+        };
         let step = time.tick_duration.as_secs_f64();
         let frame_offset = (1.0 - f64::from(time.alpha)) * step;
         let wake_settings = wake.and_then(Interaction::query_settings);
@@ -692,13 +792,9 @@ impl Readback {
         for (slot, endpoint, bodies) in work {
             let mut receivers = river_map.map(|_| Vec::new());
             let mut flows = self.flow.then(Vec::new);
-            let origin = bodies[0].points[0].position;
-            let components: Vec<_> = spectrum
-                .long
-                .iter()
-                .filter(|component| component.amplitude > 0.0)
-                .map(|component| Component::at(component, origin, seconds))
-                .collect();
+            let first = bodies[0].points[0];
+            let (components, lengths_chop) =
+                waves.components(first, spectrum, seconds, lengths_chop);
             let (mut points, map_revisions): (Vec<_>, Vec<_>) = bodies
                 .iter()
                 .flat_map(|body| body.points.iter().map(move |point| (body.id, point)))
@@ -709,7 +805,9 @@ impl Readback {
                     // A future use tick holds the latest authored stage. A
                     // known past tick uses its saved stage and connectivity.
                     let index = maps.partition_point(|(tick, _)| *tick <= point.use_tick);
-                    let domain = if index > 0 { &maps[index - 1].1 } else { map };
+                    let prior = if index > 0 { &maps[index - 1].1 } else { map };
+                    let predicted = waves.at_use_tick(point.use_tick);
+                    let domain = predicted.map_or(prior, |sample| &sample.map);
                     let mut input = Point::new(point, dt, domain, frame_map);
                     if let Some(flows) = &mut flows {
                         let flow = flow_point(input, domain);
@@ -728,7 +826,13 @@ impl Readback {
                     if let Some((receivers, gpu)) = receivers.as_mut().zip(river_map) {
                         receivers.push(RiverReceiver::new(&mut input, domain, gpu));
                     }
-                    (input, domain.query_revision())
+                    (
+                        input,
+                        (
+                            domain.query_revision(),
+                            predicted.map(|sample| sample.revision),
+                        ),
+                    )
                 })
                 .unzip();
             let count = u32::try_from(points.len()).expect("points admitted by query capacity");
@@ -780,11 +884,11 @@ impl Readback {
                 (0, 0, 0)
             };
             let settings = Settings {
-                origin,
+                origin: first.position,
                 count,
                 components: u32::try_from(components.len()).expect("bounded component count"),
                 lengths_chop,
-                heights,
+                heights: waves.heights,
                 coarse_jobs: [coarse_groups, coarse_nodes, 0, 0],
                 swash_margin: {
                     let [_, period, _, seconds] =
@@ -813,6 +917,7 @@ impl Readback {
                 count,
                 bodies,
                 map_revisions,
+                available_bands: waves.available_bands(),
                 coarse_groups,
                 fine_groups,
                 fine_width: map
@@ -1156,7 +1261,7 @@ impl Batch {
                 .into_iter()
                 .zip(fields)
                 .enumerate()
-                .map(|(index, (point, ((raw, flow), revision)))| {
+                .map(|(index, (point, ((raw, flow), (revision, forcing))))| {
                     cut_nodes[0] += u64::from(raw.cut_coarse_nodes);
                     cut_nodes[1] += u64::from(raw.cut_fine_nodes);
                     let mut sources = [None; 5];
@@ -1185,6 +1290,8 @@ impl Batch {
                         raw.decode(index, point, sources, supported),
                         MapPrediction::new(
                             revision,
+                            forcing,
+                            self.available_bands,
                             raw.cascades,
                             raw.advection_rate,
                             raw.wake,

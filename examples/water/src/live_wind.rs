@@ -8,6 +8,7 @@ use std::{
 use thrum_app::sky::{
     ControlId, Controls, Display, Edited, SceneControls, SkyGame, Slider, Text, Value,
 };
+use thrum_render::extract::SourceTick;
 use thrum_sea::PreparedForcing;
 use thrum_sea_model::{Forcing, GRAVITY, SeaError, Spectrum, Swell};
 use thrum_water::LiveForcing;
@@ -21,6 +22,11 @@ use web_worker::Transport;
 pub use web_worker::prepare_water_forcing;
 
 use crate::{SharedMap, island::Wind};
+
+mod replay;
+use replay::PreparedSchedule;
+pub(super) use replay::Run;
+pub use replay::{ForcingCapture, ForcingRecording};
 
 const PRESETS: [Wind; 5] = [
     Wind::Calm,
@@ -294,7 +300,7 @@ impl WindControls {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Request {
     revision: u64,
     target: Target,
@@ -367,19 +373,34 @@ impl Transport {
 }
 
 struct Worker {
-    transport: Transport,
-    ready: mpsc::Receiver<Prepared>,
+    preparation: Preparation,
     in_flight: Option<(Request, bool)>,
     pending: Option<Request>,
 }
 
+enum Preparation {
+    Worker {
+        transport: Transport,
+        ready: mpsc::Receiver<Prepared>,
+    },
+    Scheduled(Box<PreparedSchedule>),
+}
+
 impl Worker {
-    fn new(route: Route, basis: &PreparedForcing) -> Result<Self, Box<dyn Error>> {
-        let (responses, ready) = mpsc::channel();
-        let transport = Transport::new(route, basis, responses)?;
+    fn new(
+        route: Route,
+        basis: &PreparedForcing,
+        scheduled: Option<PreparedSchedule>,
+    ) -> Result<Self, Box<dyn Error>> {
+        let preparation = if let Some(scheduled) = scheduled {
+            Preparation::Scheduled(Box::new(scheduled))
+        } else {
+            let (responses, ready) = mpsc::channel();
+            let transport = Transport::new(route, basis, responses)?;
+            Preparation::Worker { transport, ready }
+        };
         Ok(Self {
-            transport,
-            ready,
+            preparation,
             in_flight: None,
             pending: None,
         })
@@ -396,11 +417,15 @@ impl Worker {
         }
     }
 
-    fn start_pending(&mut self) {
+    fn start_pending(&mut self, tick: u64) {
         if self.in_flight.is_none()
             && let Some(request) = self.pending.take()
         {
-            if self.transport.send(request.target) {
+            let started = match &mut self.preparation {
+                Preparation::Worker { transport, .. } => transport.send(request.target),
+                Preparation::Scheduled(schedule) => schedule.start(request.target, tick),
+            };
+            if started {
                 self.in_flight = Some((request, false));
             } else {
                 report("forcing preparation worker stopped");
@@ -415,13 +440,16 @@ impl Worker {
         }
     }
 
-    fn take_ready(&mut self) -> Option<(Request, Prepared)> {
-        let result = match self.ready.try_recv() {
-            Ok(prepared) => prepared,
-            Err(mpsc::TryRecvError::Empty) => return None,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                Err("forcing preparation worker stopped".into())
-            }
+    fn take_ready(&mut self, tick: u64) -> Option<(Request, Prepared)> {
+        let result = match &mut self.preparation {
+            Preparation::Worker { ready, .. } => match ready.try_recv() {
+                Ok(prepared) => prepared,
+                Err(mpsc::TryRecvError::Empty) => return None,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    Err("forcing preparation worker stopped".into())
+                }
+            },
+            Preparation::Scheduled(schedule) => schedule.ready(tick)?,
         };
         let (request, obsolete) = self.in_flight.take()?;
         (!obsolete).then_some((request, result))
@@ -447,10 +475,52 @@ pub(super) fn install(
     field: SharedField,
     map: SharedMap,
 ) -> Result<SkyGame, Box<dyn Error>> {
+    install_run(
+        game,
+        controls,
+        stages,
+        initial,
+        initial_spectrum,
+        field,
+        map,
+        Run::Live(None),
+    )
+}
+
+pub(super) fn install_run(
+    game: SkyGame,
+    controls: WindControls,
+    stages: (Slider, Option<Slider>),
+    initial: Wind,
+    initial_spectrum: PreparedTarget,
+    field: SharedField,
+    map: SharedMap,
+    run: Run,
+) -> Result<SkyGame, Box<dyn Error>> {
+    let initial = Target::Named(initial);
+    let (capture, scheduled) = match run {
+        Run::Live(capture) => (capture, None),
+        Run::Scheduled(capture, delay) => (
+            Some(capture),
+            Some(PreparedSchedule::new(controls.route, delay)?),
+        ),
+        Run::Replay(recording, capture) => {
+            return replay::install(
+                game,
+                recording,
+                controls.route,
+                initial,
+                initial_spectrum,
+                field,
+                map,
+                capture,
+            );
+        }
+    };
     let pending = Arc::new(Mutex::new(None));
     let accepted = Arc::clone(&pending);
-    let mut worker = Worker::new(controls.route, &initial_spectrum.sea)?;
-    let mut current = Target::Named(initial);
+    let mut worker = Worker::new(controls.route, &initial_spectrum.sea, scheduled)?;
+    let mut current = initial;
     let mut recent_targets = VecDeque::from([(0, current)]);
     let mut committed_revision = 0;
     let mut initial_spectrum = Some(initial_spectrum);
@@ -490,6 +560,17 @@ pub(super) fn install(
                     )
                     .expect("validated initial sea field"),
                 );
+                if let Some(capture) = &capture {
+                    capture.record(replay::Admission {
+                        source: endpoint,
+                        request: Request {
+                            target: current,
+                            revision: 0,
+                            stage: current_stages(&map),
+                        },
+                        response: Some(RESPONSE_SECONDS),
+                    });
+                }
             }
             let field = field.as_mut().expect("seeded sea field");
             if source.is_some_and(|old| old != (endpoint.epoch, endpoint.timeline)) {
@@ -510,19 +591,25 @@ pub(super) fn install(
                 if request.target == current {
                     committed_revision = request.revision;
                     worker.pending = None;
-                    publish_stages(&map, request.stage, stages.1.is_some());
+                    let changed = publish_stages(&map, request.stage, stages.1.is_some());
+                    if let Some(capture) = &capture
+                        && changed
+                    {
+                        capture.record(replay::Admission {
+                            source: endpoint,
+                            request,
+                            response: None,
+                        });
+                    }
                 } else {
                     worker.request(request);
                 }
             }
-            if let Some((request, result)) = worker.take_ready()
+            if let Some((request, result)) = worker.take_ready(endpoint.tick)
                 && request.revision > committed_revision
             {
                 match result.and_then(|target| {
-                    let (sea, shelter) = target.into_parts();
-                    field
-                        .commit(endpoint, request.revision, sea, shelter, RESPONSE_SECONDS)
-                        .map_err(|error| error.to_string())
+                    commit_target(field, endpoint, request, target, RESPONSE_SECONDS)
                 }) {
                     Ok(()) => {
                         current = request.target;
@@ -534,17 +621,46 @@ pub(super) fn install(
                             recent_targets.pop_front();
                         }
                         publish_stages(&map, request.stage, stages.1.is_some());
+                        if let Some(capture) = &capture {
+                            capture.record(replay::Admission {
+                                source: endpoint,
+                                request,
+                                response: Some(RESPONSE_SECONDS),
+                            });
+                        }
                     }
                     Err(error) => report(&error),
                 }
             }
             field.record_map(endpoint, &map.lock().expect("published water map"));
-            worker.start_pending();
+            worker.start_pending(endpoint.tick);
         }),
     )
 }
 
-fn publish_stages(map: &SharedMap, stages: [f32; 2], lake: bool) {
+fn commit_target(
+    field: &mut LiveForcing,
+    endpoint: SourceTick,
+    request: Request,
+    target: PreparedTarget,
+    response_seconds: f64,
+) -> Result<(), String> {
+    let (sea, shelter) = target.into_parts();
+    field
+        .commit(endpoint, request.revision, sea, shelter, response_seconds)
+        .map_err(|error| error.to_string())
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the authored stages are typed f32 values"
+)]
+fn current_stages(map: &SharedMap) -> [f32; 2] {
+    let map = map.lock().expect("water map");
+    [0, 1].map(|id| map.body(id).map_or(0.0, |body| body.stage.value as f32))
+}
+
+fn publish_stages(map: &SharedMap, stages: [f32; 2], lake: bool) -> bool {
     let mut map = map.lock().expect("water map");
     let stages = &stages[..=usize::from(lake)];
     if stages.iter().enumerate().any(|(id, &stage)| {
@@ -566,7 +682,9 @@ fn publish_stages(map: &SharedMap, stages: [f32; 2], lake: bool) {
             })
             .collect();
         *map = map.sample_stages(&values).expect("bounded water stages");
+        return true;
     }
+    false
 }
 
 #[cfg(test)]

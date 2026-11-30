@@ -4,7 +4,8 @@ use super::{
 use crate::{
     SharedMap, SharedReport,
     live_wind::{
-        self, HIGH_LAKE_STATION, PreparedTarget, Route, SharedField, Target, WindControls,
+        self, ForcingCapture, ForcingRecording, HIGH_LAKE_STATION, PreparedTarget, Route, Run,
+        SharedField, Target, WindControls,
     },
 };
 use std::{
@@ -178,13 +179,56 @@ pub fn build_dive(
 /// Returns invalid map, spectrum, or control declarations.
 #[doc(hidden)]
 pub fn build_dive_controls(wind: Wind) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
+    controls_dive(wind, Run::Live(None))
+}
+
+/// Run the high-lake controls with a recorder for their admitted physical edits.
+/// # Errors
+/// Returns invalid scene preparation or control declarations.
+#[doc(hidden)]
+pub fn record_dive_controls(
+    wind: Wind,
+) -> Result<(SkyGame, SharedReport, ForcingCapture), Box<dyn Error>> {
+    let capture = ForcingCapture::high_lake();
+    let (game, report) = controls_dive(wind, Run::Live(Some(capture.clone())))?;
+    Ok((game, report, capture))
+}
+
+/// Record the controls with precomputed named targets and tick-scheduled preparation.
+/// The delays apply to the first three jobs that actually start.
+/// # Errors
+/// Returns invalid target or scene preparation.
+#[doc(hidden)]
+pub fn record_dive_preparation(
+    wind: Wind,
+    delays: [u64; 3],
+) -> Result<(SkyGame, SharedReport, ForcingCapture), Box<dyn Error>> {
+    let capture = ForcingCapture::high_lake();
+    let (game, report) = controls_dive(wind, Run::Scheduled(capture.clone(), delays))?;
+    Ok((game, report, capture))
+}
+
+/// Run the same high-lake scene using a recording as its only physical input.
+/// # Errors
+/// Refuses an invalid recording, an incompatible startup wind or a scene preparation failure.
+#[doc(hidden)]
+pub fn replay_dive_controls(
+    wind: Wind,
+    recording: ForcingRecording,
+) -> Result<(SkyGame, SharedReport, ForcingCapture), Box<dyn Error>> {
+    let capture = ForcingCapture::high_lake();
+    let (game, report) = controls_dive(wind, Run::Replay(recording, capture.clone()))?;
+    Ok((game, report, capture))
+}
+
+fn controls_dive(wind: Wind, run: Run) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
     build(
         wind,
         DiveSite::HighLake,
         true,
         true,
         false,
-        DiveGeometry::CraftOnly,
+        DiveGeometry::CraftOnly(run),
     )
 }
 
@@ -228,10 +272,9 @@ pub fn build_dive_shade(
     Ok((game.with_sun_optical_depth(shade), report))
 }
 
-#[derive(Clone, Copy)]
 enum DiveGeometry {
     Cooked,
-    CraftOnly,
+    CraftOnly(Run),
 }
 
 fn build(
@@ -242,7 +285,11 @@ fn build(
     under_light: bool,
     geometry: DiveGeometry,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
-    let terrain = matches!(geometry, DiveGeometry::Cooked);
+    let (terrain, run) = match geometry {
+        DiveGeometry::Cooked => (true, Run::Live(None)),
+        DiveGeometry::CraftOnly(run) => (false, run),
+    };
+    let station = run.capture();
     let (eye_at_surface, vertical_offset, initial_depth, max_depth) = match site {
         DiveSite::Lake => ([183.0, LAKE_LEVEL, 5.0], 0.0, 1.0, 3.4),
         DiveSite::HighLake => (
@@ -306,6 +353,12 @@ fn build(
     profile.underwater = terrain;
     profile.caustics = under_light;
     profile.shafts = under_light;
+    if station.is_some() {
+        profile.query = Some(thrum_water::query::QueryLimits {
+            points: 1,
+            max_age: 8,
+        });
+    }
     let meter_field = if draw_water && under_light {
         let [outer, middle, inner] = &spectrum.cascades;
         Some(Field {
@@ -344,7 +397,7 @@ fn build(
         &map,
         meter_field,
         optics,
-        live,
+        live.map(|(wind, target, field)| (wind, target, field, run)),
     )?;
     #[cfg(target_arch = "wasm32")]
     let game = if read_live {
@@ -353,6 +406,15 @@ fn build(
         game
     };
     let [x, level, z] = eye_at_surface;
+    let game = if let Some(station) = station {
+        station.station(
+            game,
+            water.query_mailbox().expect("craft station query"),
+            [x + 1.7, z],
+        )
+    } else {
+        game
+    };
     let game = if terrain {
         let meshes = dive_meshes(&map, site, eye_at_surface, vertical_offset, draw_craft);
         game.with_meshes_and_material(
@@ -390,7 +452,7 @@ fn dive_camera_game(
     map: &Arc<Mutex<thrum_water_model::Map>>,
     meter_field: Option<Field>,
     optics: Optics,
-    live: Option<(Wind, PreparedTarget, SharedField)>,
+    live: Option<(Wind, PreparedTarget, SharedField, Run)>,
 ) -> Result<SkyGame, Box<dyn Error>> {
     let mut controls = Controls::new();
     let depth = controls
@@ -436,7 +498,7 @@ fn dive_camera_game(
         .add()?;
     let solar_time = crate::settings::solar_time(&mut controls)?;
     let live = live
-        .map(|(wind, initial, field)| {
+        .map(|(wind, initial, field, run)| {
             let wind_controls = WindControls::declare(&mut controls, wind, Route::HighLakeCraft)?;
             let tide = controls
                 .slider("sea.stage", "Tide (m)", -0.5..=0.5)
@@ -448,7 +510,7 @@ fn dive_camera_game(
                 .step(0.01)
                 .default(HIGH_LAKE_STAGE)
                 .add()?;
-            Ok::<_, Box<dyn Error>>((wind, initial, field, wind_controls, tide, lake))
+            Ok::<_, Box<dyn Error>>((wind, initial, field, wind_controls, tide, lake, run))
         })
         .transpose()?;
     let step = Duration::from_secs_f64(STEP_SECONDS);
@@ -481,8 +543,8 @@ fn dive_camera_game(
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(step)?;
-    let game = if let Some((wind, initial, field, controls, tide, lake)) = live {
-        let game = live_wind::install(
+    let game = if let Some((wind, initial, field, controls, tide, lake, run)) = live {
+        let game = live_wind::install_run(
             game,
             controls,
             (tide, Some(lake)),
@@ -490,6 +552,7 @@ fn dive_camera_game(
             initial,
             SharedField::clone(&field),
             SharedMap::clone(map),
+            run,
         )?;
         return Ok(with_live_camera(
             game,

@@ -15,9 +15,11 @@ use crate::{SharedMap, SharedReport};
 
 mod dive;
 mod rain_yard;
+#[doc(hidden)]
+pub use crate::live_wind::{ForcingCapture, ForcingRecording};
 pub use dive::{
     DiveSite, build_dive, build_dive_controls, build_dive_cost, build_dive_light_cost,
-    build_dive_shade,
+    build_dive_shade, record_dive_controls, record_dive_preparation, replay_dive_controls,
 };
 
 pub(crate) fn island_material(vertical_offset: f32) -> String {
