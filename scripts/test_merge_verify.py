@@ -296,6 +296,7 @@ fi
         ignores.write_text(ignores.read_text() + "**/target/\n")
         self.git("commit", "--quiet", "-am", "Ignore generated package targets")
         candidate = self.git("rev-parse", "HEAD")
+        proof = {}
         for route in ("builder", "_MERGE-BATCH"):
             caller = self.root.parent / route
             self.git("worktree", "add", "--quiet", "--detach", str(caller), candidate)
@@ -317,10 +318,12 @@ fi
             ordinary = subprocess.run(["./dev", "check"], cwd=caller, env=self.env,
                                       capture_output=True, text=True, timeout=FIXTURE_TIMEOUT)
             self.assert_check(ordinary, 38, "caller-local water input failed")
-            self.assert_check(self.run_check(root=caller), ordinary.returncode,
+            local = self.run_check(root=caller)
+            self.assert_check(local, ordinary.returncode,
                               f"ordinary check in {caller}", f"ignored path {verify.LEGACY_WATER_TARGET}",
                               "caller-local water input failed")
             self.assertEqual(before, contents(legacy))
+            local_files = {str(path): payload.hex() for path, payload in before.items()}
             extra.unlink()
             one_product = rivers / next(iter(products))
             intact = one_product.read_bytes()
@@ -330,12 +333,22 @@ fi
             self.assertEqual(b"not a product", one_product.read_bytes())
             one_product.write_bytes(intact)
             before = contents(legacy)
-            self.assert_check(self.run_check(root=caller), 0, "relocated verified legacy water test products",
+            detached = self.run_check(root=caller)
+            self.assert_check(detached, 0, "relocated verified legacy water test products",
                               f"warm candidate={candidate}", f"check cwd={self.checkout}")
             self.assertFalse(legacy.exists())
             relocated, = (caller / "target").glob("legacy-water-test-*/target")
             self.assertEqual(before, contents(relocated))
             self.assert_check(self.run_check(root=caller), 0, f"warm candidate={candidate}")
+            proof[route] = {
+                "ordinary": {"exit": ordinary.returncode, "stdout": ordinary.stdout},
+                "configured_local": {"exit": local.returncode, "stdout": local.stdout},
+                "additional_file_tree_unchanged": local_files,
+                "detached": {"exit": detached.returncode, "stdout": detached.stdout},
+                "relocated_paths": sorted(str(path) for path in contents(relocated)),
+            }
+        if destination := os.environ.get("WP22_ROUTE_EVIDENCE"):
+            archive.write_json(Path(destination), proof)
 
     def test_busy_cache_and_interrupted_run(self):
         self.assert_check(self.run_check(), 0, "cold")
