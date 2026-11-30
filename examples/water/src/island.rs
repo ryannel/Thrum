@@ -965,6 +965,17 @@ fn build_island(
         .slider("lake.waves", "Lake wave gain", 0.0..=1.0)
         .default(1.0)
         .add()?;
+    let ranking = mirror
+        .then(|| {
+            controls
+                .slider(
+                    "camera.mirror_rank",
+                    "Move above the pond and lake",
+                    0.0..=1.0,
+                )
+                .add()
+        })
+        .transpose()?;
     let initial_camera = if let Some((clouds, _)) = clouds {
         clouds.camera()
     } else if yard {
@@ -1006,6 +1017,24 @@ fn build_island(
                 _ => CAMERAS.get(index).copied().unwrap_or(BEACH_OVERHEAD),
             }
         };
+        if index == 3
+            && let Some(ranking) = ranking
+        {
+            let progress = c.get(ranking);
+            let start = CAMERAS[3];
+            let across = Camera::look_at([179.0, 50.0, 61.0], [195.0, 12.0, 10.0], 91.0);
+            let blend = |a, b| {
+                glam::Vec3::from_array(a)
+                    .lerp(glam::Vec3::from_array(b), progress)
+                    .to_array()
+            };
+            sky.camera = Camera::look_at(
+                blend(start.position, across.position),
+                blend(start.target, across.target),
+                (across.vertical_fov_degrees - start.vertical_fov_degrees)
+                    .mul_add(progress, start.vertical_fov_degrees),
+            );
+        }
         if !surf_route {
             pan_camera(&mut sky.camera, c.get(pan), c.get(tilt));
         }

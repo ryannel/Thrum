@@ -856,21 +856,19 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 .parameters(&format!(r#"{{"camera.bearing":{bearing:.5}}}"#))
                 .expect("slow sea pan");
         }
-        if mirror_pan || mirror_select {
+        if mirror_pan {
             let progress = (elapsed / interval).clamp(0.0, 1.0);
-            let yaw = if mirror_select {
-                (-108.0_f64).mul_add(1.0 - progress, 16.0 * progress)
-            } else {
-                (-46.0_f64).mul_add(1.0 - progress, 46.0 * progress)
-            };
-            let tilt = if mirror_select {
-                -16.0
-            } else {
-                -27.8 * (std::f64::consts::PI * progress).sin()
-            };
+            let yaw = 92.0_f64.mul_add(progress, -46.0);
+            let tilt = -27.8 * (std::f64::consts::PI * progress).sin();
             runtime
                 .parameters(&format!(r#"{{"camera.pan":{yaw},"camera.tilt":{tilt}}}"#))
                 .expect("mirror pan");
+        }
+        if mirror_select {
+            let progress = (elapsed / interval).clamp(0.0, 1.0);
+            runtime
+                .parameters(&format!(r#"{{"camera.mirror_rank":{progress}}}"#))
+                .expect("move above the pond and lake");
         }
         if mirror_wind {
             let gain = ((elapsed - 0.75) / 5.0).clamp(0.0, 1.0);
