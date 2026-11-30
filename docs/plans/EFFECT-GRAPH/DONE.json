@@ -591,7 +591,7 @@
     {
       "id": "WP8",
       "name": "Submitted resume frames stay reproducible when the world worker runs late",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The WP4.9 lifecycle and display-time identities hold on submitted Metal frames even when the resident worker is scheduled late.",
       "items": [
         {
@@ -603,8 +603,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/EFFECT-GRAPH/WP8/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/EFFECT-GRAPH/WP8-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -898,7 +898,33 @@
     },
     "WP8": {
       "definitions": "5cd2132e1759e0045b916e385b1a1c6219b178c68c0612608e574256b8c0e72a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "f6099a0a755164729ed7211f6be67599383fe4d9",
+          "review": ".orchestrate/evidence/EFFECT-GRAPH/WP8-review.md",
+          "items": {
+            "WP8.1": "pass"
+          },
+          "summary": "WP8 passes. At both observation gaps, three completed Metal frames recovered the same resume origin within that run\u2019s request-to-reply interval. With a 20 ms delay, each frame retained its submitted tick, alpha and phase even after the render owner observed two newer ticks.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 90654,
+            "cached": 981248,
+            "output": 4927,
+            "turns": 1
+          },
+          "at": "2026-11-30T07:53:30Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
@@ -930,6 +956,13 @@
           "output": 55244,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f6099a0a755164729ed7211f6be67599383fe4d9",
+        "review": ".orchestrate/evidence/EFFECT-GRAPH/WP8-review.md",
+        "checked": "5283c17b813abf9f240cc2cc44022331b002dd2c",
+        "at": "2026-11-30T07:53:30Z"
       }
     }
   },
