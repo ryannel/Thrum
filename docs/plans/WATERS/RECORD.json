@@ -2104,12 +2104,12 @@
       }
     },
     "WP10": {
-      "definitions": "6010ff3b1bb5860e681476f22d0992f97e1b88b2c449717b942a82d232da35ef",
+      "definitions": "daed369ca3c3e9554098ac148b7335eb8e650358574e91834819d7096ae947ec",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-30T01:11:33Z"
+        "task": "Unblock WATERS WP10. The builder wrote: WP10.3 reached the design\u2019s three-look stop with rounded gale crests and needs a",
+        "at": "2026-11-30T02:43:26Z"
       }
     },
     "WP11": {
@@ -4329,11 +4329,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-30T01:11:33Z"
+    },
+    {
+      "task": "Unblock WATERS WP10. The builder wrote: WP10.3 reached the design\u2019s three-look stop with rounded gale crests and needs a revised crest-shaping approach and a surface-relative 1 m retake. The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at 796ea49acafe, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. The lead judged gale-noon-10m too: the gale reads as a moderate sea. The swell is low and rounded, foam is a few specks, and the only strong feature is the sun glitter path. A gale in shipped games (Sea of Thieves, Assassin's Creed IV, Atlas, current FFT ocean practice) has tall, steep, peaked crests from strong horizontal (choppy) displacement, wide whitecap and foam-streak cover driven by the displacement Jacobian and accumulated over time, wind-aligned foam streaks, and spray off the crests. Plan a revised crest-shaping and foam approach from that, keeping the sea field's exact body queries (choppiness and foam are visual; WP10.10's query rule stands) and the cost budget, and use a surface-relative eye height for the low views so the camera never sits under a crest. Give it the same whole-look gate and a stop.",
+      "at": "2026-11-30T02:43:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T01:11:33Z"
+    "at": "2026-11-30T02:43:26Z"
   },
   "design_history": [
     {

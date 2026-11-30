@@ -2167,7 +2167,7 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2200,7 +2200,7 @@
         {
           "id": "WP10.3",
           "statement": "Across all five presets the sea progresses from mirror calm through wind waves over swell in Trade to a breaking gale. In Gale, tall faces end in narrow peaks, broad whitecaps break across the near and middle distance, ageing foam trails downwind and spray lifts off nearby lips. The gale is distinct from Trade at 40 m and legible outside the glitter path. The 1 m eye clears the local drawn surface by one metre.",
-          "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked fixed 2560×1440 stills on portable Metal for all five presets at 1, 10 and 40 m, at noon, low Sun and twilight. Compare matched Trade and Gale views, near water through horizon. Verify the 1 m clearance in each receipt, including twilight Gale. In a short realtime gale sequence at 1×, follow a crest into a whitecap, its lingering wind-aligned streak and the spray leaving its lip. Use the fresh whole-look judgement and three-look stop in the design.",
+          "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked fixed 2560\u00d71440 stills on portable Metal for all five presets at 1, 10 and 40 m, at noon, low Sun and twilight. Compare matched Trade and Gale views, near water through horizon. Verify the 1 m clearance in each receipt, including twilight Gale. In a short realtime gale sequence at 1\u00d7, follow a crest into a whitecap, its lingering wind-aligned streak and the spray leaving its lip. Use the fresh whole-look judgement and three-look stop in the design.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2322,17 +2322,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP10.3 reached the design\u2019s three-look stop with rounded gale crests and needs a revised crest-shaping approach and a surface-relative 1 m retake.",
-        "work": {
-          "commit": "796ea49acafe811b601b7297c256c3219fce97b3",
-          "branch": "build/waters-wp28",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/WATERS/WP10-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP14",
