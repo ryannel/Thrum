@@ -54,8 +54,12 @@ fn relative(position: vec4<f32>) -> vec2<f32> {
     return (position.xy - view.centre_high) + (position.zw - view.centre_low);
 }
 
-fn sprite_pivot(row: SpriteRow) -> vec2<f32> {
-    return mix(relative(row.previous), relative(row.current), view.alpha);
+fn picture_pivot(row: SpriteRow) -> vec2<f32> {
+    return mix(relative(row.previous), relative(row.current), view.alpha) + row.picture_offset;
+}
+
+fn picture_signed_scale(row: SpriteRow) -> vec2<f32> {
+    return mix(row.scales.xy, row.scales.zw, view.alpha) * row.picture_scale;
 }
 
 @vertex fn vertex(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> Vertex {
@@ -65,9 +69,9 @@ fn sprite_pivot(row: SpriteRow) -> vec2<f32> {
     let row = rows[row_index];
     let frame = frames[row.frame];
     let size = vec2<f32>(frame.size);
-    let pivot = sprite_pivot(row) + row.picture_offset;
+    let pivot = picture_pivot(row);
     let angle = row.rotation + row.rotation_delta * view.alpha;
-    let scale = mix(row.scales.xy, row.scales.zw, view.alpha) * row.picture_scale;
+    let scale = picture_signed_scale(row);
     let footprint = 1.0 / max(vec2(0.000001), abs(scale * view.pixels_per_unit));
     // A standalone sprite can reach across its outline. Tiles must retain
     // their original vertices so the rasterizer assigns their shared edge once.
@@ -171,8 +175,10 @@ fn projected_pixels(position: vec2<f32>) -> vec2<f32> {
     return (position - 0.5 * extent) * vec2(1.0, -1.0);
 }
 
-fn pixel_distance_from_pivot(pixel: vec2<f32>, pivot: vec4<f32>) -> vec2<f32> {
-    return fma(view.centre_high - pivot.xy, vec2(view.pixels_per_unit), pixel) +
+fn pixel_distance_from_pivot(pixel: vec2<f32>, pivot: vec4<f32>, offset: vec2<f32>) -> vec2<f32> {
+    // Apply the picture offset to both split endpoints before interpolation.
+    let relative_high = (view.centre_high - pivot.xy) - offset;
+    return fma(relative_high, vec2(view.pixels_per_unit), pixel) +
         (view.centre_low - pivot.zw) * view.pixels_per_unit;
 }
 
@@ -188,9 +194,9 @@ fn reconstruct_two_x(row: SpriteRow, frame: SpriteFrameRecord, position: vec2<f3
     let sin_angle = sin(angle);
     let cos_angle = cos(angle);
     let rotation = mat2x2(vec2(cos_angle, sin_angle), vec2(-sin_angle, cos_angle));
-    let axes = sign(mix(row.scales.xy, row.scales.zw, view.alpha)) * vec2(1.0, -1.0);
+    let axes = sign(picture_signed_scale(row)) * vec2(1.0, -1.0);
     let texels_per_pixel = axes * footprint;
-    let delta = pixels - sprite_pivot(row) * view.pixels_per_unit;
+    let delta = pixels - picture_pivot(row) * view.pixels_per_unit;
     let texel = (transpose(rotation) * delta) * texels_per_pixel - row.trim_from_pivot;
     let cell = vec2<i32>(floor(texel - vec2(0.5)));
     let edge = vec2<f32>(cell) + vec2(1.0);
@@ -207,8 +213,8 @@ fn reconstruct_two_x(row: SpriteRow, frame: SpriteFrameRecord, position: vec2<f3
         // Work relative to the nearest edge and keep the pivot's low part
         // until after the fused subtraction so the blend is still resolved.
         let at_edge = pixels - rotation * ((edge + row.trim_from_pivot) / texels_per_pixel);
-        let previous = pixel_distance_from_pivot(at_edge, row.previous);
-        let current = pixel_distance_from_pivot(at_edge, row.current);
+        let previous = pixel_distance_from_pivot(at_edge, row.previous, row.picture_offset);
+        let current = pixel_distance_from_pivot(at_edge, row.current, row.picture_offset);
         let edge_phase = (transpose(rotation) * mix(previous, current, view.alpha)) * texels_per_pixel;
         phase = mix(phase, edge_phase, aligned);
     }
