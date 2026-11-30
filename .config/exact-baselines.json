@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-a-capture-that-drops-frames",
-        "module": "T2-CAPTURE",
-        "milestone": "WP5",
-        "reason": "Persist native matrix source verification failures on the retained capture"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "BASELINE-GUARD",
+        "milestone": "WP4",
+        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
       },
-      "pin": "0d63dcf188be6854afbe09233b225a74b9a32614ec9b8d395f5b0807d171046d"
+      "pin": "2200ca638ee263dfb2f02ee0c282e05d6bfc7df92285e7c61af965b21fe2a113"
     },
     {
       "id": "chrome-day-sdr",
@@ -56,12 +56,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Refresh after fixing distant contact and rejecting grazing self-occlusion"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "BASELINE-GUARD",
+        "milestone": "WP4",
+        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
       },
-      "pin": "0c0b72fcd8dbd112a4259886f82b360f9637f7eed435327123c9ce351b9a3302"
+      "pin": "a8bdc511125584194bfb15cb094b049fd6564e65bd11429e63dad12a2aafdc7b"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -77,12 +77,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Refresh after fixing distant contact and rejecting grazing self-occlusion"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "BASELINE-GUARD",
+        "milestone": "WP4",
+        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
       },
-      "pin": "387160d694b06fd48110e01d53b7f2e429abbb6afd9dee4f968cbe6b6fcd626a"
+      "pin": "050d399989e5ed32895073f35b97fe945076785c6f6ef78e58ceac2b2972e995"
     },
     {
       "id": "chrome-night-sdr",
@@ -98,12 +98,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Refresh after fixing distant contact and rejecting grazing self-occlusion"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "BASELINE-GUARD",
+        "milestone": "WP4",
+        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
       },
-      "pin": "97d7933e5036b17462bed2351f0e2c545a852ac3ef6998a71609c8af0b7d2e14"
+      "pin": "95d7e023665e248d7bbff1836a4f2b9dc3098f87e0d57ad9247a91de3baa274b"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -119,12 +119,12 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Refresh after fixing distant contact and rejecting grazing self-occlusion"
+        "anchor": "ruling-on-exact-images-and-realtime-motion",
+        "module": "BASELINE-GUARD",
+        "milestone": "WP4",
+        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
       },
-      "pin": "fd1f7d0fc18286f9075aca62d3730bc3250831281bc2a3fba171abfbf5ad5b2e"
+      "pin": "c574b314eafa283c5984f9d1aea58527d27b2473ef82b89dcec02a50b1e1b700"
     }
   ],
   "retired": []
