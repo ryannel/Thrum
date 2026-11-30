@@ -125,6 +125,8 @@ impl MirrorRoughness {
 /// The optical coefficients and screen-space trace budget for a water type.
 #[derive(Clone, Copy, Debug)]
 pub struct Optics {
+    /// Paths prepared by this water type.
+    pub paths: OpticsPaths,
     /// RGB extinction in inverse metres along a viewed path.
     pub extinction: [f32; 3],
     /// RGB attenuation in inverse metres for incident light above a receiver.
@@ -140,12 +142,50 @@ pub struct Optics {
 impl Default for Optics {
     fn default() -> Self {
         Self {
+            paths: OpticsPaths::ALL,
             extinction: [0.62, 0.27, 0.20],
             downwelling: [0.34, 0.16, 0.11],
             reflection_reach: 64.0,
             slope_allowance: 20.0,
             mirror_limit: 0.045,
         }
+    }
+}
+
+/// Admission of the three paths that share an opaque gather.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OpticsPaths {
+    /// Transmit unregistered opaque scenery in shallow water.
+    pub see_through: bool,
+    /// Trace reflections of unregistered opaque scenery.
+    pub scene_reflection: bool,
+    /// Trace reflection and transmission for registered bodies.
+    pub body_optics: bool,
+}
+
+impl OpticsPaths {
+    /// Prepare every gather path.
+    pub const ALL: Self = Self {
+        see_through: true,
+        scene_reflection: true,
+        body_optics: true,
+    };
+
+    pub(crate) fn any(self) -> bool {
+        self.see_through || self.scene_reflection || self.body_optics
+    }
+
+    pub(crate) fn shader(self) -> String {
+        let Self {
+            see_through,
+            scene_reflection,
+            body_optics,
+        } = self;
+        format!(
+            "const SEE_THROUGH_WATER: bool = {see_through};\n\
+             const SCENE_REFLECTION: bool = {scene_reflection};\n\
+             const BODY_OPTICS: bool = {body_optics};\n"
+        )
     }
 }
 
@@ -274,6 +314,10 @@ pub(super) fn entry(buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
 }
 
 impl Gather {
+    pub(super) fn paths(&self) -> OpticsPaths {
+        self.profile.paths
+    }
+
     pub(super) fn buffer(&self) -> &wgpu::Buffer {
         &self.buffer
     }
@@ -379,7 +423,7 @@ impl Gather {
     ) {
         let boxes = opaque.0.lock().expect("water optics bodies");
         let mut reflectors = [BodyBounds::zeroed(); BODY_CAPACITY];
-        let bounds = if !self.surface {
+        let bounds = if !self.surface || !self.profile.paths.body_optics {
             &[][..]
         } else if falls.is_empty() {
             boxes.as_slice()

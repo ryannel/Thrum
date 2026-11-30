@@ -30,6 +30,8 @@ pub const LONG_WAVE_CONTRACTION_LIMIT: f64 = 0.9;
 pub const SHADER: &str = concat!(
     include_str!("field.wgsl"),
     "\n",
+    include_str!("dispatch.wgsl"),
+    "\n",
     include_str!("ambient.wgsl"),
     "\n",
     include_str!("long_waves.wgsl")
@@ -141,6 +143,18 @@ pub const MAX_QUERIES: u32 = 4096;
 // Eleven real fields share six complex transforms. The last lane is unused.
 const PACKED_CHANNELS: u32 = 6;
 
+fn pack_dispatch_bands(mask: u32) -> (u32, u32) {
+    let mut indices = 0;
+    let mut count = 0;
+    for band in 0..spec::CASCADES {
+        if mask & (1 << band) != 0 {
+            indices |= band << (2 * count);
+            count += 1;
+        }
+    }
+    (indices, count)
+}
+
 /// Display seconds under C02: committed tick minus one plus interpolation alpha.
 /// Captures supply their own clock. At tick zero the analytic field can be
 /// sampled before zero; alpha one samples exactly zero, without a tick of advance.
@@ -197,6 +211,9 @@ pub struct Ambient {
     modes_initialized: bool,
     last_upload: UploadBytes,
     active_cache_levels: u32,
+    dispatch_bands: (u32, u32),
+    rebuild_cache: bool,
+    submitted_levels: Option<[CacheLevel; LEVELS as usize]>,
     /// Exact world cache addresses for this frame's oracle and consumers.
     pub levels: [CacheLevel; LEVELS as usize],
 }
@@ -261,12 +278,17 @@ impl Ambient {
             })
             .collect();
         for pass in self.graph().passes.iter().skip(self.specs.len()) {
-            let pack = pass.name == filtered::PACK_PASS;
-            let slots = if pack { &[0, 1, 2, 3][..] } else { &[4, 5][..] };
+            let (entry, slots) = if pass.name == filtered::PACK_PASS {
+                ("pack", &[0, 1, 2, 3, 6][..])
+            } else if pass.name.starts_with("sea filtered 0 ") {
+                ("reduce_wind", &[4, 5, 6][..])
+            } else {
+                ("reduce_texture", &[4, 5][..])
+            };
             for (access, &slot) in pass.accesses.iter().zip(slots) {
                 bindings.push(BindingAccess {
                     pass: pass.name.clone(),
-                    entry: if pack { "pack" } else { "reduce_texture" },
+                    entry,
                     group: 0,
                     binding: slot,
                     resource: access.resource,
@@ -342,6 +364,36 @@ impl Ambient {
         self.active_cache_levels = levels.clamp(MIN_ACTIVE_CACHE_LEVELS, LEVELS);
     }
 
+    /// Choose the wind bands and visual long-wave cache work for the next upload.
+    /// Unselected layers retain their preceding samples. Explicit long-wave points
+    /// always evaluate at the uploaded time.
+    pub fn set_display_work(&mut self, wind_bands: [bool; 3], rebuild_cache: bool) {
+        let [coarse, middle, fine] = wind_bands.map(u32::from);
+        self.dispatch_bands = pack_dispatch_bands(coarse | (middle << 1) | (fine << 2));
+        self.rebuild_cache = rebuild_cache;
+    }
+
+    /// Publish the addresses of the cache written by the submitted encoder.
+    pub fn display_submitted(&mut self) {
+        if self.rebuild_cache {
+            self.submitted_levels = Some(self.levels);
+        }
+    }
+
+    /// Whether the recorded view needs this wind or long-cache pass.
+    #[must_use]
+    pub fn pass_has_work(&self, index: usize) -> bool {
+        match self.specs.get(index).map(|spec| spec.key) {
+            Some(spec::PassKey::Long) => true,
+            Some(_) => self.dispatch_bands.1 != 0,
+            None => self.filtered.has_work(
+                index - self.specs.len(),
+                self.dispatch_bands.1,
+                self.rebuild_cache,
+            ),
+        }
+    }
+
     /// Upload the time of the next flow-band evaluation.
     pub fn upload_flow(&mut self, queue: &wgpu::Queue, time: f64) {
         if let Some(flow) = &mut self.flow {
@@ -360,7 +412,7 @@ impl Ambient {
         resources
     }
 
-    /// Declare actual hazards. All resources are transient in content, even though allocation is reused.
+    /// Declare actual hazards, including the filtered textures retained across views.
     pub fn graph(&self) -> EffectGraph {
         debug_assert_eq!(
             prepare::sizes().iter().sum::<u64>(),
@@ -383,8 +435,13 @@ impl Ambient {
             return;
         }
         if index >= self.specs.len() {
-            self.filtered
-                .encode(index - self.specs.len(), self.active_cache_levels, pass);
+            self.filtered.encode(
+                index - self.specs.len(),
+                self.active_cache_levels,
+                self.dispatch_bands.1,
+                self.rebuild_cache,
+                pass,
+            );
             return;
         }
         // The contribution API supplies a graph ordinal; translate once, then use typed keys.
@@ -396,11 +453,23 @@ impl Ambient {
         for (group, binding) in &prepared.groups {
             pass.set_bind_group(group.slot(), binding, &[]);
         }
-        let [mut x, y, z] = spec.dispatch;
-        if spec.key == spec::PassKey::Long {
-            x = (MAX_QUERIES + self.active_cache_levels * CACHE_SIZE * CACHE_SIZE).div_ceil(64);
+        let [mut x, mut y, z] = spec.dispatch;
+        let bands = self.dispatch_bands.1;
+        match spec.key {
+            spec::PassKey::Long => {
+                let levels = if self.rebuild_cache {
+                    self.active_cache_levels
+                } else {
+                    0
+                };
+                x = (MAX_QUERIES + levels * CACHE_SIZE * CACHE_SIZE).div_ceil(64);
+            }
+            spec::PassKey::Rows | spec::PassKey::Columns => y = bands * PACKED_CHANNELS,
+            spec::PassKey::Evolve | spec::PassKey::Unpack => x = (bands * PIXELS).div_ceil(64),
         }
-        pass.dispatch_workgroups(x, y, z);
+        if x > 0 && y > 0 {
+            pass.dispatch_workgroups(x, y, z);
+        }
     }
 
     /// Read-only lending of cascade displacement/Jacobian, slopes/differentials and velocity.

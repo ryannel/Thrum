@@ -44,9 +44,13 @@ fn live_light_knobs_use_the_prepared_pipelines() {
     let knobs: Vec<_> = rig.host.quality_knobs().into_iter()
         .filter(|knob| knob.name.starts_with("water."))
         .collect();
-    assert_eq!(knobs.len(), 13);
+    assert_eq!(knobs.len(), 16);
     for knob in knobs {
-        let expected = if knob.name.starts_with("water.caustic_") || knob.name=="water.field_cache_levels" {
+        let expected = if knob.name == "water.surface_mesh_density" {
+            QualityInvalidation::ViewHistory
+        } else if knob.name.starts_with("water.caustic_") || knob.name.starts_with("water.field_cache_")
+            || knob.name == "water.visual_cascade_cadence"
+        {
             QualityInvalidation::EffectHistory
         } else {
             QualityInvalidation::None

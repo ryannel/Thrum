@@ -71,6 +71,7 @@ pub(super) struct Prepared {
     pub(super) bodies: Vec<(String, u32)>,
     pub(super) indices: Option<wgpu::Buffer>,
     pub(super) draws: Vec<WaterDraw>,
+    pub(super) surface_indices: [usize; 2],
     pub(super) hollow_tiles: Option<hollow_tiles::HollowTiles>,
 }
 pub(super) struct UnderwaterPipelines {
@@ -674,6 +675,13 @@ pub(super) fn new(
         bound: None,
         submitted: None,
     });
+    let surface_indices = [false, true].map(|reduced| {
+        geometry
+            .draws
+            .iter()
+            .map(|draw| draw.indices(reduced).len())
+            .sum()
+    });
     Ok(Prepared {
         caustics: pipelines.caustics,
         shafts,
@@ -708,6 +716,7 @@ pub(super) fn new(
         surf_cache,
         bodies: geometry.bodies,
         draws: geometry.draws,
+        surface_indices,
         hollow_tiles: hollow_tiles::HollowTiles::new(device, geometry.hollow_tiles)?,
         indices,
     })
@@ -869,6 +878,11 @@ fn surface_pipelines(
         )
     };
     let mut suffix = Cache::source(cache, tidal_grid);
+    suffix.push_str(
+        &surface_gather
+            .map_or(optics::OpticsPaths::default(), Gather::paths)
+            .shader(),
+    );
     let wind_base_mip = if rain {
         thrum_sea::rain::WIND_BASE_MIP
     } else {
@@ -1510,7 +1524,8 @@ fn create_pipeline(
 }
 
 pub(super) struct WaterDraw {
-    pub(super) indices: Range<u32>,
+    indices: Range<u32>,
+    reduced_indices: Option<Range<u32>>,
     pub(super) river: bool,
     offshore: Option<OffshoreRing>,
 }
@@ -1522,6 +1537,13 @@ struct OffshoreRing {
 }
 
 impl WaterDraw {
+    pub(super) fn indices(&self, reduced: bool) -> Range<u32> {
+        if reduced && let Some(indices) = &self.reduced_indices {
+            return indices.clone();
+        }
+        self.indices.clone()
+    }
+
     pub(super) fn visible(
         &self,
         frame: &thrum_render::contribution::ContributionFrame,
@@ -1570,6 +1592,7 @@ impl WaterDraw {
 struct Geometry {
     vertices: Vec<[f32; 4]>,
     indices: Vec<u32>,
+    reduced_indices: Vec<u32>,
     bodies: Vec<(String, u32)>,
     draws: Vec<WaterDraw>,
     hollow_tiles: Vec<hollow_tiles::Rectangle>,
@@ -1601,7 +1624,21 @@ fn surface_mesh(
         ..Geometry::default()
     };
     let Some(map) = map else {
-        geometry.vertices = mesh(geometry.rest_mesh.as_mut());
+        for level in 0..17 {
+            geometry.sea_ring(
+                level,
+                SEA_RING_HALF_WIDTH,
+                if level == 0 {
+                    0
+                } else {
+                    SEA_RING_HALF_WIDTH / 2
+                },
+                false,
+                false,
+                None,
+            );
+        }
+        geometry.join_indices();
         return geometry;
     };
     let surf = map.surf_profile().is_some();
@@ -1634,26 +1671,20 @@ fn surface_mesh(
                         .unwrap_or(SEA_RING_HALF_WIDTH),
                     _ => SEA_RING_HALF_WIDTH,
                 };
-                let first_index = geometry.indices.len() as u32;
                 let spacing = 0.25 * 2.0_f32.powi(level);
-                geometry.grid(
-                    [-half_width; 2],
-                    [half_width; 2],
-                    spacing,
-                    0.0,
+                let radius = half_width as f32 * spacing;
+                geometry.sea_ring(
+                    level,
+                    half_width,
                     previous_half_width / 2,
                     surf,
-                );
-                let radius = half_width as f32 * spacing;
-                geometry.draws.push(WaterDraw {
-                    indices: first_index..geometry.indices.len() as u32,
-                    river: receiver && level <= 3,
-                    offshore: (radius < 524_288.0).then_some(OffshoreRing {
+                    receiver && level <= 3,
+                    (radius < 524_288.0).then_some(OffshoreRing {
                         radius,
                         levels,
                         bed,
                     }),
-                });
+                );
                 previous_half_width = half_width;
             }
         } else if let thrum_water_model::BodyKind::Hollows(hollows) = &declaration.kind {
@@ -1672,6 +1703,7 @@ fn surface_mesh(
             geometry.grid(start, end, spacing, (body + 1) as f32, 0, surf);
             geometry.draws.push(WaterDraw {
                 indices: first_index..geometry.indices.len() as u32,
+                reduced_indices: None,
                 river: map_gpu::sampled_river(map, body) || receiver,
                 offshore: None,
             });
@@ -1681,10 +1713,93 @@ fn surface_mesh(
             geometry.vertices.len() as u32 - first,
         ));
     }
+    geometry.join_indices();
     geometry
 }
 
 impl Geometry {
+    fn sea_ring(
+        &mut self,
+        level: i32,
+        half_width: i32,
+        inner_half_width: i32,
+        surf: bool,
+        river: bool,
+        offshore: Option<OffshoreRing>,
+    ) {
+        let spacing = 0.25 * 2.0_f32.powi(level);
+        let first = u32::try_from(self.indices.len()).expect("bounded sea indices");
+        let base = u32::try_from(self.vertices.len()).expect("bounded sea vertices");
+        self.grid(
+            [-half_width; 2],
+            [half_width; 2],
+            spacing,
+            0.0,
+            inner_half_width,
+            surf,
+        );
+        let end = u32::try_from(self.indices.len()).expect("bounded sea indices");
+        // Only the outer rings use the reduced mesh. The lens and near shore
+        // keep the prepared surface triangles, including the shore cache's folds.
+        let reduced_indices =
+            (spacing >= 8.0).then(|| self.reduce_ring(base, half_width, inner_half_width));
+        self.draws.push(WaterDraw {
+            indices: first..end,
+            reduced_indices,
+            river,
+            offshore,
+        });
+    }
+
+    fn reduce_ring(&mut self, base: u32, half: i32, inner: i32) -> Range<u32> {
+        const PATCH: i32 = 4;
+        assert_eq!(
+            half % PATCH,
+            0,
+            "outer ring perimeter aligns with patch edges"
+        );
+        assert_eq!(inner % PATCH, 0, "inner ring seam aligns with patch edges");
+        let width = u32::try_from(2 * half + 1).expect("bounded grid");
+        let index = |x, z| {
+            base + u32::try_from(z + half).expect("grid row") * width
+                + u32::try_from(x + half).expect("grid column")
+        };
+        let perimeter = (0..PATCH)
+            .map(|i| [0, i])
+            .chain((0..PATCH).map(|i| [i, PATCH]))
+            .chain((0..PATCH).map(|i| [PATCH, PATCH - i]))
+            .chain((0..PATCH).map(|i| [PATCH - i, 0]))
+            .collect::<Vec<_>>();
+        let start = u32::try_from(self.reduced_indices.len()).expect("bounded sea indices");
+        for z in (-half..half).step_by(PATCH as usize) {
+            for x in (-half..half).step_by(PATCH as usize) {
+                if (-inner..inner).contains(&x) && (-inner..inner).contains(&z) {
+                    continue;
+                }
+                // Keep every boundary vertex. Adjacent patches and rings share
+                // the same deformed edges, including their original midpoints.
+                let centre = index(x + PATCH / 2, z + PATCH / 2);
+                let edge = perimeter.iter().map(|&[dx, dz]| index(x + dx, z + dz));
+                for (a, b) in edge.clone().zip(edge.cycle().skip(1)) {
+                    self.reduced_indices.extend([centre, a, b]);
+                }
+            }
+        }
+        start..u32::try_from(self.reduced_indices.len()).expect("bounded sea indices")
+    }
+
+    fn join_indices(&mut self) {
+        let offset = u32::try_from(self.indices.len()).expect("bounded sea indices");
+        for range in self
+            .draws
+            .iter_mut()
+            .filter_map(|draw| draw.reduced_indices.as_mut())
+        {
+            *range = offset + range.start..offset + range.end;
+        }
+        self.indices.append(&mut self.reduced_indices);
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "bounded mesh using GPU metres"
@@ -1790,39 +1905,4 @@ impl Geometry {
             }
         }
     }
-}
-fn mesh(mut rest: Option<&mut super::underwater::RestMesh>) -> Vec<[f32; 4]> {
-    let mut vertices = Vec::new();
-    let half_width = i16::try_from(SEA_RING_HALF_WIDTH).expect("bounded sea ring");
-    // Nested world-snapped square rings. Every outer boundary has the next ring's
-    // even vertices; boundary heights are interpolated at the shared coarse edge.
-    for level in 0_i32..17 {
-        let spacing = 0.25 * 2.0_f32.powi(level);
-        let inner = if level == 0 { 0 } else { half_width / 2 };
-        if let Some(rest) = &mut rest {
-            rest.grid(
-                [-i32::from(half_width); 2],
-                [i32::from(half_width); 2],
-                spacing,
-                i32::from(inner),
-                true,
-                super::underwater::Vertices::Expanded {
-                    first: u32::try_from(vertices.len()).expect("bounded mesh"),
-                },
-            );
-        }
-        for z in -half_width..half_width {
-            for x in -half_width..half_width {
-                if (-inner..inner).contains(&x) && (-inner..inner).contains(&z) {
-                    continue;
-                }
-                for [dx, dz] in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]] {
-                    let px = f32::from(x + dx);
-                    let pz = f32::from(z + dz);
-                    vertices.push([px * spacing, pz * spacing, spacing, 0.0]);
-                }
-            }
-        }
-    }
-    vertices
 }

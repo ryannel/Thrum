@@ -54,6 +54,7 @@ impl Differential {
 #[derive(Clone, Debug)]
 pub struct Cascade {
     length: f64,
+    longest_wavelength: Option<f64>,
     modes: Vec<Component>,
 }
 
@@ -75,8 +76,13 @@ impl Cascade {
         {
             return Err(SeaError::InvalidInput);
         }
+        let longest_wavelength = modes
+            .iter()
+            .map(|&(x, z, _, _)| length / f64::from(x).hypot(f64::from(z)))
+            .reduce(f64::max);
         Ok(Self::from_components(
             length,
+            longest_wavelength,
             modes
                 .iter()
                 .map(|&(x, z, p, phase)| Component {
@@ -88,12 +94,25 @@ impl Cascade {
         ))
     }
 
-    pub(crate) fn from_components(length: f64, modes: Vec<Component>) -> Self {
-        Self { length, modes }
+    pub(crate) fn from_components(
+        length: f64,
+        longest_wavelength: Option<f64>,
+        modes: Vec<Component>,
+    ) -> Self {
+        Self {
+            length,
+            longest_wavelength,
+            modes,
+        }
     }
     /// Patch side in metres.
     pub fn length(&self) -> f64 {
         self.length
+    }
+    /// Upper wavelength of the band, independent of its current modal power.
+    /// An empty custom band has no declared upper wavelength.
+    pub fn longest_wavelength(&self) -> Option<f64> {
+        self.longest_wavelength
     }
     /// Fixed travelling-mode identities and their amplitudes.
     pub fn components(&self) -> &[Component] {

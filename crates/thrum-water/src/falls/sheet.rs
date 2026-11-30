@@ -150,7 +150,7 @@ impl Sheet {
         let stocks = foam.map_or_else(
             || "fn fall_foam(_point: vec2<f32>) -> vec2<f32> { return vec2(0.0); }".into(),
             |foam| foam.stock_source()
-                + "fn fall_foam(point: vec2<f32>) -> vec2<f32> { return foam_at(point, vec4(0.0)).stocks.xy; }",
+                + "fn fall_foam(point: vec2<f32>) -> vec2<f32> { return foam_at(point, vec4(0.0), vec2(0.0)).stocks.xy; }",
         );
         let source = format!(
             "{library}\n{}\nconst FALL_LOOP: f32 = {:?};\nconst FALL_CONTACT_DROPS: f32 = {}.0;\nconst FALL_TEAR: f32 = {:?};\nconst FALL_TONGUE_EDGE: f32 = {TONGUE_EDGE:?};\nfn fall_cloud(point: vec3<f32>) -> f32 {{ return {cloud}; }}\n{}\n{stocks}\n{}\n{}",

@@ -98,6 +98,13 @@ impl Parameters {
             level[3] = moment;
         }
     }
+
+    pub(super) fn set_wave_age(&mut self, cache: f32, wind: [f32; 3]) {
+        self.long_covariance[0][3] = cache;
+        for (level, age) in self.cache[5..].iter_mut().zip(wind) {
+            level[3] = age;
+        }
+    }
 }
 
 #[expect(

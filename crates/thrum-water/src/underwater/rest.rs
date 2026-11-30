@@ -14,7 +14,6 @@ struct Grid {
 #[derive(Clone, Copy)]
 pub(crate) enum Vertices {
     Indexed { first: u32, surf_diagonal: bool },
-    Expanded { first: u32 },
     Hollows { first: u32 },
 }
 
@@ -144,20 +143,6 @@ impl Grid {
                     return [a + 1, a, a + stride + 1, a + stride];
                 }
                 [a, a + 1, a + stride, a + stride + 1]
-            }
-            Vertices::Expanded { first } => {
-                let inner = self.inner;
-                let prior_inner_rows = (z + inner).clamp(0, 2 * inner) as u32;
-                let skipped_in_row = if (-inner..inner).contains(&z) && x >= inner {
-                    (2 * inner) as u32
-                } else {
-                    0
-                };
-                let a = first
-                    + 6 * (row * width + column
-                        - prior_inner_rows * (2 * inner) as u32
-                        - skipped_in_row);
-                [a, a + 2, a + 1, a + 5]
             }
             Vertices::Hollows { first } => {
                 let a = first + 4 * (row * width + column);

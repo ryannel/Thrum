@@ -1,10 +1,4 @@
 // Physical Fourier amplitudes: unnormalized positive-sign transforms.
-struct Params {
-    time: vec4<u32>, // loop fraction, long count, query count, unused
-    physical: vec4<f32>, // choppiness, unused
-    lengths: vec4<f32>,
-    levels: array<vec4<f32>, 8>, // local origin x/z, texel width, max k
-}
 struct Bin { physical: vec4<f32>, clock: vec4<u32> }
 struct Long { physical: vec4<f32>, rate: vec4<f32> }
 struct Query { point: vec2<f32> }
@@ -43,10 +37,9 @@ fn fourier(bin: Bin, patch_length: f32) -> array<vec2<f32>, 11> {
 }
 @compute @workgroup_size(64)
 fn evolve(@builtin(global_invocation_id) id: vec3<u32>) {
-    let i = id.x;
-    if i >= 3u*PIXELS { return; }
-    let band = i/PIXELS;
-    let xy = i%PIXELS;
+    let band = dispatch_band(id.x/PIXELS, p.time.w);
+    let xy = id.x%PIXELS;
+    let i = band*PIXELS + xy;
     let opposite = band*PIXELS + ((N-xy/N)%N)*N + (N-xy%N)%N;
     let positive = fourier(modes[i], p.lengths[band]);
     let negative = fourier(modes[opposite], p.lengths[band]);
@@ -79,25 +72,29 @@ fn transform(lane: u32) {
 }
 @compute @workgroup_size(256)
 fn rows(@builtin(local_invocation_index) lane: u32, @builtin(workgroup_id) group: vec3<u32>) {
+    let channel_index = dispatch_band(group.y/PACKED_CHANNELS, p.time.w)*PACKED_CHANNELS
+        + group.y%PACKED_CHANNELS;
     let reversed = reverseBits(lane)>>24u;
-    values[reversed]=a[group.y*PIXELS+group.x*N+lane];
+    values[reversed]=a[channel_index*PIXELS+group.x*N+lane];
     workgroupBarrier(); transform(lane);
-    b[group.y*PIXELS+group.x*N+lane]=values[lane];
+    b[channel_index*PIXELS+group.x*N+lane]=values[lane];
 }
 @compute @workgroup_size(256)
 fn columns(@builtin(local_invocation_index) lane: u32, @builtin(workgroup_id) group: vec3<u32>) {
+    let channel_index = dispatch_band(group.y/PACKED_CHANNELS, p.time.w)*PACKED_CHANNELS
+        + group.y%PACKED_CHANNELS;
     let reversed = reverseBits(lane)>>24u;
-    values[reversed]=b[group.y*PIXELS+lane*N+group.x];
+    values[reversed]=b[channel_index*PIXELS+lane*N+group.x];
     workgroupBarrier(); transform(lane);
-    a[group.y*PIXELS+lane*N+group.x]=values[lane];
+    a[channel_index*PIXELS+lane*N+group.x]=values[lane];
 }
 fn channel(band: u32, c: u32, i: u32) -> f32 {
     return a[(band*PACKED_CHANNELS+c/2u)*PIXELS+i][c%2u];
 }
 @compute @workgroup_size(64)
 fn unpack(@builtin(global_invocation_id) id: vec3<u32>) {
-    let i=id.x; if i>=3u*PIXELS { return; }
-    let band=i/PIXELS; let pixel=i%PIXELS;
+    let band=dispatch_band(id.x/PIXELS,p.time.w); let pixel=id.x%PIXELS;
+    let i=band*PIXELS+pixel;
     let dx=channel(band,5u,pixel); let cross=channel(band,6u,pixel); let dz=channel(band,7u,pixel);
     let jac=(1.0+dx)*(1.0+dz)-cross*cross;
     let sx=channel(band,3u,pixel); let sz=channel(band,4u,pixel);

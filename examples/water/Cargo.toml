@@ -37,6 +37,14 @@ name = "surf_capability_gpu"
 [[test]]
 name = "surf_floating_gpu"
 
+# WATERS WP10.10 names the shared runtime knob proof.
+[[test]]
+name = "knobs_gpu"
+
+# WATERS WP10.12 names the capability opt-out proof.
+[[test]]
+name = "capabilities_gpu"
+
 [lints]
 workspace = true
 

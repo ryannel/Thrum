@@ -214,6 +214,7 @@ pub(super) fn new(
         device,
         &buffers[&BufferKey::Cascades],
         &buffers[&BufferKey::LongField],
+        &buffers[&BufferKey::Params],
         rain,
         flow.is_some(),
     );
@@ -243,6 +244,9 @@ pub(super) fn new(
         modes_initialized: false,
         last_upload: crate::UploadBytes::default(),
         active_cache_levels: LEVELS,
+        dispatch_bands: crate::pack_dispatch_bands(0b111),
+        rebuild_cache: true,
+        submitted_levels: None,
         levels: [CacheLevel {
             origin: [0.0; 2],
             texel: 1.0,

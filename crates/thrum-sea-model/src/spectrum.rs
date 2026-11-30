@@ -248,7 +248,7 @@ impl Spectrum {
             for mode in &mut modes {
                 mode.amplitude *= scale;
             }
-            Cascade::from_components(length, modes)
+            Cascade::from_components(length, Some(TAU / edges[band]), modes)
         });
         // The gravity-only spectrum's slope tail diverges logarithmically. A
         // declared 1 cm cutoff bounds this model; capillarity is outside it.

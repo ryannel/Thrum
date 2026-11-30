@@ -19,12 +19,13 @@ mod records;
 mod sampling_tests;
 mod surf;
 mod underwater;
+mod wave_quality;
 pub mod wet_ground;
 
 mod caustics;
 
 pub use caustics::{CausticTap, shafts::ShaftTap};
-pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies};
+pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies, OpticsPaths};
 use std::sync::{Arc, Mutex};
 pub use surf::cache::{SurfTap, SurfWitness};
 use thrum_render::contribution::{
@@ -51,6 +52,9 @@ const VIEW_RECORDS: &str = include_str!("view.wgsl");
 pub struct Profile {
     /// Ambient wave field configuration.
     pub waves: thrum_sea::Profile,
+    /// Minimum wavelength in metres for body forces. Whole wind bands below it
+    /// are display-only. None admits all bands.
+    pub smallest_force_wavelength_m: Option<f64>,
     /// Deep-water backscatter divided by extinction, RGB in zero through one.
     /// The game supplies its water type; the default is a pure absorber.
     pub deep_scatter: [f32; 3],
@@ -97,6 +101,8 @@ pub enum WaterError {
     FallMap(thrum_water_model::WaterError),
     /// Surface detail cannot renew at a zero period.
     InvalidCarriagePeriod,
+    /// A declared force wavelength was zero, negative or nonfinite.
+    InvalidForceWavelength,
 }
 impl std::fmt::Display for WaterError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -113,6 +119,7 @@ impl std::fmt::Display for WaterError {
             Self::InvalidFalls => f.write_str("falls require mapped water, valid settings and a unique river with fall records"),
             Self::FallMap(error) => write!(f, "{}: {}", error.name, error.reason),
             Self::InvalidCarriagePeriod => f.write_str("carriage period must be positive"),
+            Self::InvalidForceWavelength => f.write_str("smallest force wavelength must be finite and positive"),
             Self::InvalidInteractionLimits => {
                 f.write_str("interaction requires 1–16 solves and at most 64 sources of each kind; the fine level requires interaction")
             }
@@ -150,6 +157,12 @@ pub struct WaterReport {
     pub flow_bands_ran: Option<bool>,
     /// Tick submissions that evaluated the flow field for posted query points.
     pub flow_query_evaluations: u64,
+    /// Ambient bands evaluated by the last history-advancing view, coarse to fine.
+    pub submitted_wind_bands: Option<[bool; 3]>,
+    /// Whether that view evaluated the display's long-wave cache.
+    pub submitted_long_cache: Option<bool>,
+    /// Index count of the selected surface topology, before per-view culling.
+    pub submitted_surface_indices: Option<usize>,
 }
 
 /// A single contribution containing the ambient passes and the displaced surface.
@@ -164,6 +177,8 @@ pub struct Water {
     height_rms: f32,
     mirror_roughness: optics::MirrorRoughness,
     layer_heights: [f32; 4],
+    force_heights: [f32; 4],
+    display_only: [bool; 3],
     offshore_displacement: [f32; 2],
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
@@ -188,6 +203,8 @@ pub struct Water {
     foam_quality: Option<QualitySettings>,
     cache_quality: QualitySettings,
     submitted_cache_levels: u32,
+    cache_cadence: wave_quality::Cadence,
+    cascade_cadence: wave_quality::Cadence,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
     previous: Option<(f64, u64, f64)>,
@@ -238,9 +255,15 @@ impl Water {
         map: Arc<Mutex<Map>>,
         body: usize,
         spectrum: Spectrum,
-        profile: Profile,
+        mut profile: Profile,
         mapped: bool,
     ) -> Result<Self, WaterError> {
+        if profile
+            .smallest_force_wavelength_m
+            .is_some_and(|wavelength| !wavelength.is_finite() || wavelength <= 0.0)
+        {
+            return Err(WaterError::InvalidForceWavelength);
+        }
         if profile
             .carriage_period
             .is_some_and(|period| period.is_zero())
@@ -254,7 +277,11 @@ impl Water {
         {
             return Err(WaterError::InvalidInteractionLimits);
         }
-        if (profile.underwater && profile.optics.is_none())
+        profile.optics = profile.optics.filter(|optics| optics.paths.any());
+        if (profile.underwater
+            && !profile
+                .optics
+                .is_some_and(|optics| optics.paths.see_through))
             || profile.optics.is_some_and(|optics| !optics.valid())
             || profile
                 .deep_scatter
@@ -312,6 +339,17 @@ impl Water {
             return Err(WaterError::InvalidLevel);
         }
         let layer_heights = records::layer_heights(&spectrum);
+        let display_only = spectrum.cascades.each_ref().map(|band| {
+            band.longest_wavelength()
+                .zip(profile.smallest_force_wavelength_m)
+                .is_some_and(|(longest, cutoff)| longest < cutoff)
+        });
+        let mut force_heights = layer_heights;
+        for (visual, height) in display_only.into_iter().zip(&mut force_heights[1..]) {
+            if visual {
+                *height = 0.0;
+            }
+        }
         let underwater = profile
             .underwater
             .then(|| underwater::Underwater::new(long_waves.clone(), &spectrum, layer_heights));
@@ -320,18 +358,25 @@ impl Water {
             .filter(|limits| limits.points != 0)
             .map(|limits| {
                 let mailbox =
-                    query::QueryMailbox::new(limits, Arc::clone(&map), long_waves, layer_heights);
+                    query::QueryMailbox::new(limits, Arc::clone(&map), long_waves, force_heights);
                 if rain_quality.is_some() {
                     let variance = |band: &[thrum_sea_model::Component]| {
                         band.iter().map(|wave| 0.5 * wave.amplitude.powi(2)).sum()
                     };
+                    let variances = [
+                        variance(&spectrum.long),
+                        variance(spectrum.cascades[0].components()),
+                        variance(spectrum.cascades[1].components()),
+                        variance(spectrum.cascades[2].components()),
+                    ];
                     mailbox.with_rain(
-                        [
-                            variance(&spectrum.long),
-                            variance(spectrum.cascades[0].components()),
-                            variance(spectrum.cascades[1].components()),
-                            variance(spectrum.cascades[2].components()),
-                        ],
+                        std::array::from_fn(|i| {
+                            if force_heights[i] > 0.0 {
+                                variances[i]
+                            } else {
+                                0.0
+                            }
+                        }),
                         profile.carriage_period,
                         flow.is_some(),
                     )
@@ -357,6 +402,8 @@ impl Water {
                     )
                 }),
             layer_heights,
+            force_heights,
+            display_only,
             offshore_displacement,
             surf_cache_bounds,
             lens_horizontal,
@@ -384,16 +431,10 @@ impl Water {
                 .then(|| caustics::quality::settings(profile.shafts)),
             optics_quality: profile.optics.map(|_| optics::quality_settings()),
             foam_quality: None,
-            cache_quality: QualitySettings::new(vec![QualityKnob {
-                name: "water.field_cache_levels".into(),
-                effect: "Number of long-wave cache levels, doubling reach per level",
-                value: thrum_sea::LEVELS,
-                range: thrum_sea::MIN_ACTIVE_CACHE_LEVELS..=thrum_sea::LEVELS,
-                invalidation: QualityInvalidation::EffectHistory,
-                governor_steps: None,
-            }])
-            .expect("field cache quality declaration"),
+            cache_quality: wave_quality::settings(),
             submitted_cache_levels: 0,
+            cache_cadence: wave_quality::Cadence::default(),
+            cascade_cadence: wave_quality::Cadence::default(),
             flow,
             flow_query_pending: None,
             previous: None,
@@ -759,9 +800,14 @@ impl SceneContribution for Water {
             rain_drops: None,
             flow_bands_ran: None,
             flow_query_evaluations: 0,
+            submitted_wind_bands: None,
+            submitted_long_cache: None,
+            submitted_surface_indices: None,
         };
         self.previous = None;
         self.submitted_cache_levels = 0;
+        self.cache_cadence = wave_quality::Cadence::default();
+        self.cascade_cadence = wave_quality::Cadence::default();
         self.flow_query_pending = None;
         if let Some(flow) = &mut self.flow {
             flow.reset();
@@ -856,6 +902,10 @@ impl SceneContribution for Water {
             .as_mut()
             .map_or(QualityInvalidation::None, QualitySettings::commit);
         let cache = self.cache_quality.commit();
+        if cache == QualityInvalidation::EffectHistory {
+            self.cache_cadence = wave_quality::Cadence::default();
+            self.cascade_cadence = wave_quality::Cadence::default();
+        }
         let falls = self
             .falls
             .as_mut()
@@ -891,8 +941,23 @@ impl SceneContribution for Water {
                 .previous
                 .is_none_or(|(_, tick, _)| frame.time.tick > tick.saturating_add(1));
         let cache_levels = self.cache_quality.knobs()[0].value;
-        self.invalid |= self.submitted_cache_levels != cache_levels;
+        let cache_changed = self.submitted_cache_levels != cache_levels;
+        self.invalid |= cache_changed;
         p.ambient.set_active_cache_levels(cache_levels);
+        let refresh = frame.history_reset || frame.time.capture;
+        let anchor = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
+        let (rebuild_cache, cache_age) = self.cache_cadence.record(
+            self.cache_quality.knobs()[1].value,
+            now,
+            refresh || cache_changed,
+        );
+        let (rebuild_visual, cascade_age) =
+            self.cascade_cadence
+                .record(self.cache_quality.knobs()[2].value, now, refresh);
+        p.ambient.set_display_work(
+            self.display_only.map(|visual| rebuild_visual || !visual),
+            rebuild_cache,
+        );
         let previous = self.previous.map_or(now, |(time, _, _)| time);
         let map = self.map.lock().expect("water map lock");
         let row = reference_row(&map, self.body);
@@ -1056,14 +1121,7 @@ impl SceneContribution for Water {
         self.recorded = (now, frame.time.tick, row.level);
         let previous_level = self.previous.map_or(row.level, |(_, _, level)| level);
         p.ambient
-            .upload(
-                &p.queue,
-                encoder,
-                &self.spectrum,
-                now,
-                [f64::from(frame.camera[0]), f64::from(frame.camera[2])],
-                &[],
-            )
+            .upload(&p.queue, encoder, &self.spectrum, now, anchor, &[])
             .expect("validated water spectrum and camera");
         let mut parameters = records::Parameters::new(
             row,
@@ -1079,6 +1137,11 @@ impl SceneContribution for Water {
             records::carriage(now, self.profile.carriage_period),
         );
         parameters.set_cache_budget(cache_levels, self.full_long_covariance);
+        parameters.set_wave_age(
+            cache_age,
+            self.display_only
+                .map(|visual| if visual { cascade_age } else { 0.0 }),
+        );
         if let Some(flow) = &mut self.flow {
             let age = flow.record(frame, now, self.invalid);
             #[expect(
@@ -1122,10 +1185,14 @@ impl SceneContribution for Water {
             {
                 !frame.time.capture && caustics.runs(index)
             } else if index < p.ambient_passes {
-                p.ambient
+                if p.ambient
                     .flow_pass_start()
-                    .is_none_or(|start| index < start)
-                    || self.flow.as_ref().is_some_and(flow::Flow::runs)
+                    .is_some_and(|start| index >= start)
+                {
+                    self.flow.as_ref().is_some_and(flow::Flow::runs)
+                } else {
+                    p.ambient.pass_has_work(index)
+                }
             } else if index == p.ambient_passes
                 && let Some(interaction) = &p.interaction
             {
@@ -1192,7 +1259,7 @@ impl SceneContribution for Water {
                 &p.queue,
                 &self.spectrum,
                 &self.profile,
-                self.layer_heights,
+                self.force_heights,
                 &map,
                 p.map.as_ref(),
                 p.interaction.as_ref(),
@@ -1300,8 +1367,10 @@ impl SceneContribution for Water {
             let mut river_active = false;
             if let Some(indices) = &p.indices {
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                let reduced = self.cache_quality.knobs()[3].value == 1;
                 for draw in &p.draws {
-                    if !draw.indices.is_empty()
+                    let triangles = draw.indices(reduced);
+                    if !triangles.is_empty()
                         && (self.interaction.is_some()
                             || draw.visible(frame, self.offshore_displacement))
                     {
@@ -1314,11 +1383,9 @@ impl SceneContribution for Water {
                             pass.set_pipeline(pipeline);
                             river_active = draw.river;
                         }
-                        pass.draw_indexed(draw.indices.clone(), 0, 0..1);
+                        pass.draw_indexed(triangles, 0, 0..1);
                     }
                 }
-            } else if p.map.is_none() {
-                pass.draw(0..p.vertices, 0..1);
             }
             if let Some(tiles) = &p.hollow_tiles
                 && tiles.index_count() > 0
@@ -1379,6 +1446,12 @@ impl SceneContribution for Water {
         }
     }
     fn submitted(&mut self, history_advanced: bool) {
+        if let Some(p) = &mut self.prepared {
+            p.ambient.display_submitted();
+        }
+        self.cache_cadence.submit(self.recorded.0, history_advanced);
+        self.cascade_cadence
+            .submit(self.recorded.0, history_advanced);
         if history_advanced
             && let Some(caustics) = self
                 .prepared
@@ -1414,6 +1487,13 @@ impl SceneContribution for Water {
                 self.submitted_cache_levels = p.ambient.active_cache_levels();
                 let (pattern, changed) = p.submit_pattern();
                 let mut report = self.report.lock().expect("water report");
+                report.submitted_wind_bands = Some(
+                    self.display_only
+                        .map(|visual| !visual || self.cascade_cadence.evaluates()),
+                );
+                report.submitted_long_cache = Some(self.cache_cadence.evaluates());
+                report.submitted_surface_indices =
+                    Some(p.surface_indices[usize::from(self.cache_quality.knobs()[3].value == 1)]);
                 report.foam_pattern = pattern;
                 report.foam_pattern_invalidations += u64::from(changed);
                 if let Some(tap) = &self.surf_tap {

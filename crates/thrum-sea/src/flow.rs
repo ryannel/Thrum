@@ -120,6 +120,7 @@ impl Flow {
             .collect();
         let mut modes = vec![Bin::zeroed(); (BANDS * PIXELS) as usize];
         let mut params = Params::zeroed();
+        params.time[3] = crate::pack_dispatch_bands(0b011).0;
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,

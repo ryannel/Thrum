@@ -78,13 +78,25 @@ pub(super) fn frame(
         loop_fraction(time),
         u32::try_from(spectrum.long.len()).expect("validated count"),
         u32::try_from(queries.len()).expect("validated count"),
-        0,
+        sea.dispatch_bands.0,
     ];
     params.physical[0] = sea.profile.choppiness as f32;
+    params.physical[1] = sea.dispatch_bands.1 as f32;
+    params.physical[2] = f32::from(sea.rebuild_cache);
     for (length, cascade) in params.lengths.iter_mut().zip(&spectrum.cascades) {
         *length = cascade.length() as f32;
     }
-    for (i, level) in sea.levels.iter_mut().enumerate() {
+    if !sea.rebuild_cache
+        && let Some(levels) = sea.submitted_levels
+    {
+        sea.levels = levels;
+    }
+    for (i, level) in sea
+        .levels
+        .iter_mut()
+        .enumerate()
+        .filter(|_| sea.rebuild_cache)
+    {
         level.texel = f64::from(1_u32 << i);
         level.max_wavenumber = PI / level.texel;
         level.origin = anchor.map(|v| (v / level.texel).floor() * level.texel - 64.0 * level.texel);

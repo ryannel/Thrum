@@ -144,7 +144,10 @@ fn underside_light(world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, variance: f32,
         let c = max(cosine, critical + 0.0001);
         let out_cos = sqrt(max(0.0, 1.0 - WATER_INDEX * WATER_INDEX * (1.0 - c * c)));
         let ray = normalize(-v * WATER_INDEX + (WATER_INDEX * cosine - out_cos) * normal);
-        let body = trace_bodies(world, ray, reach, bodies, 1.0);
+        var body = empty_hit();
+        if BODY_OPTICS {
+            body = trace_bodies(world, ray, reach, bodies, 1.0);
+        }
         let scene_reach = select(reach, dot(body.point - world, ray), body.edge >= 1.0);
         let hit = trace(world, ray, vec2(0.03, scene_reach), scenery, false, vec2(0.0), 1.0);
         transmitted = environment_sky_radiance(normalize(vec3(ray.x, max(0.001, ray.y), ray.z)));
@@ -165,7 +168,10 @@ fn underside_light(world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, variance: f32,
     let reflected = reflect(-v, normal);
     let reflection_reach = min(reach, optics.extinction_sight.w);
     let bank = bank_crossing(world, reflected, reflection_reach);
-    let body = trace_bodies(world, reflected, bank + 0.06, bodies, -1.0);
+    var body = empty_hit();
+    if BODY_OPTICS {
+        body = trace_bodies(world, reflected, bank + 0.06, bodies, -1.0);
+    }
     let body_along = dot(body.point - world, reflected);
     let scene_reach = select(bank + 0.06, body_along, body.edge >= 1.0);
     let hit = trace(world, reflected, vec2(0.03, scene_reach), scenery, false, vec2(0.0), -1.0);

@@ -9,6 +9,8 @@ use thrum_render::{
 pub(super) const SHADER: &str = concat!(
     include_str!("field.wgsl"),
     "\n",
+    include_str!("dispatch.wgsl"),
+    "\n",
     include_str!("filtered.wgsl")
 );
 pub(super) const PACK_PASS: &str = "sea filtered pack";
@@ -21,7 +23,7 @@ const USAGE: wgpu::TextureUsages = wgpu::TextureUsages::STORAGE_BINDING
 struct Pass {
     pipeline: wgpu::ComputePipeline,
     group: wgpu::BindGroup,
-    dispatch: [u32; 3],
+    dispatch: [u32; 2],
     long_planes: bool,
 }
 pub(super) struct Filtered {
@@ -36,6 +38,7 @@ impl Filtered {
         device: &DeviceSite,
         cascades: &wgpu::Buffer,
         long: &wgpu::Buffer,
+        params: &wgpu::Buffer,
         rain: bool,
         flow: bool,
     ) -> Self {
@@ -99,21 +102,43 @@ impl Filtered {
             )
         };
         let buffer = |binding| binding::storage(binding, wgpu::ShaderStages::COMPUTE, true, 0);
+        let dispatch_layout = binding::buffer(
+            6,
+            wgpu::ShaderStages::COMPUTE,
+            wgpu::BufferBindingType::Uniform,
+            0,
+        );
+        let dispatch_binding = wgpu::BindGroupEntry {
+            binding: 6,
+            resource: params.as_entire_binding(),
+        };
         let pack_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sea filtered pack"),
-            entries: &[buffer(0), buffer(1), storage(2), storage(3)],
+            entries: &[
+                buffer(0),
+                buffer(1),
+                storage(2),
+                storage(3),
+                dispatch_layout,
+            ],
         });
+        let reduce_entries = [
+            binding::texture(
+                4,
+                wgpu::ShaderStages::COMPUTE,
+                wgpu::TextureSampleType::Float { filterable: false },
+                wgpu::TextureViewDimension::D2Array,
+            ),
+            storage(5),
+            dispatch_layout,
+        ];
         let reduce_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sea filtered reduce"),
-            entries: &[
-                binding::texture(
-                    4,
-                    wgpu::ShaderStages::COMPUTE,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    wgpu::TextureViewDimension::D2Array,
-                ),
-                storage(5),
-            ],
+            entries: &reduce_entries[..2],
+        });
+        let wind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sea filtered wind reduce"),
+            entries: &reduce_entries,
         });
         let pipeline = |layout: &wgpu::BindGroupLayout, entry: &str| {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -132,6 +157,7 @@ impl Filtered {
         };
         let pack_pipeline = pipeline(&pack_layout, "pack");
         let reduce_pipeline = pipeline(&reduce_layout, "reduce_texture");
+        let wind_pipeline = pipeline(&wind_layout, "reduce_wind");
         let mip_view = |i: usize, mip| {
             textures[i].create_view(&wgpu::TextureViewDescriptor {
                 base_mip_level: mip + if i == 0 { cascade_mip } else { 0 },
@@ -161,12 +187,13 @@ impl Filtered {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&base[1]),
                 },
+                dispatch_binding.clone(),
             ],
         });
         let mut passes = vec![Pass {
             pipeline: pack_pipeline,
             group,
-            dispatch: [32, 32, 40],
+            dispatch: [32, 32],
             long_planes: true,
         }];
         for (i, texture) in textures.iter().enumerate() {
@@ -174,33 +201,33 @@ impl Filtered {
             for mip in 1..texture.mip_level_count() - first {
                 let parent = mip_view(i, mip - 1);
                 let child = mip_view(i, mip);
+                let entries = [
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::TextureView(&parent),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: wgpu::BindingResource::TextureView(&child),
+                    },
+                    dispatch_binding.clone(),
+                ];
+                let wind = i == 0;
                 let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("sea filtered reduce"),
-                    layout: &reduce_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 4,
-                            resource: wgpu::BindingResource::TextureView(&parent),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 5,
-                            resource: wgpu::BindingResource::TextureView(&child),
-                        },
-                    ],
+                    layout: if wind { &wind_layout } else { &reduce_layout },
+                    entries: if wind { &entries } else { &entries[..2] },
                 });
                 let width = texture.width() >> (mip + first);
                 passes.push(Pass {
-                    pipeline: reduce_pipeline.clone(),
+                    pipeline: if wind {
+                        &wind_pipeline
+                    } else {
+                        &reduce_pipeline
+                    }
+                    .clone(),
                     group,
-                    dispatch: [
-                        width.div_ceil(8),
-                        width.div_ceil(8),
-                        if i == 0 {
-                            CASCADE_PLANES
-                        } else {
-                            texture.depth_or_array_layers()
-                        },
-                    ],
+                    dispatch: [width.div_ceil(8); 2],
                     long_planes: i == 1,
                 });
             }
@@ -213,6 +240,18 @@ impl Filtered {
             passes,
         }
     }
+    pub(super) fn has_work(&self, index: usize, winds: u32, cache: bool) -> bool {
+        self.passes.get(index).is_some_and(|pass| {
+            if index == 0 {
+                winds != 0 || cache
+            } else if pass.long_planes {
+                cache
+            } else {
+                winds != 0
+            }
+        })
+    }
+
     pub(super) fn pass_count(&self) -> usize {
         self.passes.len()
     }
@@ -221,31 +260,42 @@ impl Filtered {
         &self,
         index: usize,
         active_cache_levels: u32,
+        wind_bands: u32,
+        rebuild_cache: bool,
         pass: &mut wgpu::ComputePass<'_>,
     ) {
         let p = &self.passes[index];
         pass.set_pipeline(&p.pipeline);
         pass.set_bind_group(0, &p.group, &[]);
-        let [x, y, mut z] = p.dispatch;
-        if p.long_planes {
-            z = active_cache_levels * PLANES;
+        let [mut x, mut y] = p.dispatch;
+        let long = if rebuild_cache {
+            active_cache_levels * PLANES
+        } else {
+            0
+        };
+        let wind = wind_bands * PLANES;
+        let z = if index == 0 {
+            if wind == 0 {
+                x /= 2;
+                y /= 2;
+            }
+            long.max(wind)
+        } else if p.long_planes {
+            long
+        } else {
+            wind
+        };
+        if z > 0 {
+            pass.dispatch_workgroups(x, y, z);
         }
-        pass.dispatch_workgroups(x, y, z);
     }
     pub(super) fn append_graph(&self, graph: &mut EffectGraph) {
         let offset = graph.resources.len();
-        for (i, texture) in self.textures.iter().enumerate() {
-            let scope = if i == 0
-                && (self.cascade_mip != 0
-                    || self.textures[0].depth_or_array_layers() > CASCADE_PLANES)
-            {
-                ResourceScope::Persistent {
-                    owner: 0x7261_696e,
-                    epoch: 0,
-                    initialized: true,
-                }
-            } else {
-                ResourceScope::Transient
+        for (i, texture) in (0_u64..).zip(&self.textures) {
+            let scope = ResourceScope::Persistent {
+                owner: 0x7261_696e + i,
+                epoch: 0,
+                initialized: true,
             };
             graph
                 .resources
@@ -267,14 +317,19 @@ impl Filtered {
                 history: None,
             }
         };
+        let uniform_access = || EffectAccess {
+            kind: AccessKind::UniformRead,
+            ..buffer_access(super::spec::BufferKey::Params)
+        };
         let mut accesses = vec![
             buffer_access(super::spec::BufferKey::Cascades),
             buffer_access(super::spec::BufferKey::LongField),
         ];
         accesses.extend((0..2).map(|i| self.access(offset, i, 0, AccessKind::StorageWrite)));
+        accesses.push(uniform_access());
         let pass = |name: String, accesses| EffectPass {
             name,
-            cadence: EffectCadence::EveryFrame,
+            cadence: EffectCadence::Skippable,
             async_eligible: false,
             accesses,
         };
@@ -282,13 +337,16 @@ impl Filtered {
         for (i, texture) in self.textures.iter().enumerate() {
             let first = if i == 0 { self.cascade_mip } else { 0 };
             for mip in 1..texture.mip_level_count() - first {
-                graph.passes.push(pass(
-                    format!("sea filtered {i} mip {mip}"),
-                    vec![
-                        self.access(offset, i, mip - 1, AccessKind::SampledRead),
-                        self.access(offset, i, mip, AccessKind::StorageWrite),
-                    ],
-                ));
+                let mut accesses = vec![
+                    self.access(offset, i, mip - 1, AccessKind::SampledRead),
+                    self.access(offset, i, mip, AccessKind::StorageWrite),
+                ];
+                if i == 0 {
+                    accesses.push(uniform_access());
+                }
+                graph
+                    .passes
+                    .push(pass(format!("sea filtered {i} mip {mip}"), accesses));
             }
         }
     }

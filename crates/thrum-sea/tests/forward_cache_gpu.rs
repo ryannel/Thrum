@@ -3,6 +3,63 @@ use crate::support;
 use std::fmt::Write as _;
 
 #[test]
+fn held_visual_band_and_long_cache_keep_their_filtered_texels() {
+    let Some(mut h) = support::Harness::new(true) else {
+        return;
+    };
+    let spectrum = support::spectrum(20.0);
+    let query = [support::ANCHOR];
+    let first = h.frame(&spectrum, 1.0, &query, true).expect("initial view");
+    let mip = |h: &support::Harness, field, level| {
+        read(
+            &h.device,
+            &h.queue,
+            h.sea.filtered_texture(field).unwrap(),
+            level,
+        )
+    };
+    let first_mips = [mip(&h, 0, 1), mip(&h, 0, 5), mip(&h, 1, 5)];
+
+    // Hold a band in the middle to exercise the compacted dispatch indices.
+    h.sea.set_display_work([true, false, true], false);
+    let held = h.frame(&spectrum, 1.02, &query, true).expect("held view");
+    let held_mips = [mip(&h, 0, 1), mip(&h, 0, 5), mip(&h, 1, 5)];
+
+    h.sea.set_display_work([true; 3], true);
+    let all = h.frame(&spectrum, 1.02, &query, true).expect("fresh view");
+    let all_mips = [mip(&h, 0, 1), mip(&h, 0, 5)];
+    let cascade = thrum_sea::PIXELS as usize * 12;
+    for (band, actual) in held.cascades.chunks_exact(cascade).enumerate() {
+        let expected = if band == 1 { &first } else { &all };
+        assert_eq!(
+            actual,
+            &expected.cascades[band * cascade..(band + 1) * cascade]
+        );
+    }
+    for level in 0..2 {
+        let band_size = held_mips[level].len() / 3;
+        for (band, actual) in held_mips[level].chunks_exact(band_size).enumerate() {
+            let expected = if band == 1 {
+                &first_mips[level]
+            } else {
+                &all_mips[level]
+            };
+            assert_eq!(actual, &expected[band * band_size..(band + 1) * band_size]);
+        }
+    }
+    let cache = thrum_sea::MAX_QUERIES as usize * 12;
+    assert_eq!(held.long[cache..], first.long[cache..]);
+    assert_eq!(held_mips[2], first_mips[2]);
+    assert_ne!(held.long[..12], first.long[..12]);
+    assert_eq!(held.long[..12], all.long[..12]);
+    assert_ne!(
+        first.cascades[cascade..2 * cascade],
+        all.cascades[cascade..2 * cascade]
+    );
+    h.save("held-display-fields");
+}
+
+#[test]
 fn reduced_reach_skips_outer_cache_levels_and_preserves_queries() {
     let Some(mut h) = support::Harness::new(true) else {
         return;

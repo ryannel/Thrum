@@ -221,6 +221,7 @@ pub(super) fn passes() -> Vec<PassSpec> {
             "sea cascade rows",
             "rows",
             &[
+                (0, B::Params, U),
                 (4, B::TransformA, R),
                 (5, B::TransformB, W),
                 (9, B::Twiddles, R),
@@ -232,6 +233,7 @@ pub(super) fn passes() -> Vec<PassSpec> {
             "sea cascade columns",
             "columns",
             &[
+                (0, B::Params, U),
                 (5, B::TransformB, R),
                 (4, B::TransformFinal, W),
                 (9, B::Twiddles, R),
@@ -242,7 +244,11 @@ pub(super) fn passes() -> Vec<PassSpec> {
             P::Unpack,
             "sea cascade unpack",
             "unpack",
-            &[(4, B::TransformFinal, R), (6, B::Cascades, W)],
+            &[
+                (0, B::Params, U),
+                (4, B::TransformFinal, R),
+                (6, B::Cascades, W),
+            ],
             [(CASCADES * PIXELS).div_ceil(64), 1, 1],
         ),
     ]

@@ -10,7 +10,7 @@ fn water_optical_paths(
     let refracted_ray = refract(-v, n, 1.0 / 1.333);
     var reflected = empty_hit();
     var through = empty_hit();
-    if (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
+    if BODY_OPTICS && (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
         reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0);
         through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
     }
@@ -30,7 +30,7 @@ fn water_optical_paths(
         body = ReflectionLayer(reflected, along, weight);
     }
     var scene = no_reflection(reach);
-    if optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
+    if SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
         scene = scene_reflection(world, reflected_ray, reach, still, body);
     }
     var outgoing: vec3<f32>;
@@ -43,7 +43,7 @@ fn water_optical_paths(
     var edge_depth = depth;
     let surface_distance = length(world - view.camera_xyz_time.xyz);
     var straight = empty_hit();
-    if (mask & (GATHER_SHALLOW | GATHER_BODY_MASK)) != 0u {
+    if SEE_THROUGH_WATER && (mask & (GATHER_SHALLOW | GATHER_BODY_MASK)) != 0u {
         let sample = gather_at(optics_uv(pixel));
         // Registered objects contribute through their traced optical path.
         // The shallow scenery approximation must not pick them up again.
@@ -56,7 +56,7 @@ fn water_optical_paths(
     var thickness = depth / max(0.08, -refracted_ray.y);
     var behind = vec3(0.0);
     var moved = empty_hit();
-    if through.distance == 0.0 && (mask & GATHER_SHALLOW) != 0u
+    if SEE_THROUGH_WATER && through.distance == 0.0 && (mask & GATHER_SHALLOW) != 0u
         && depth < optics.extinction_sight.w {
         if straight.distance > 0.0 {
             through = straight;

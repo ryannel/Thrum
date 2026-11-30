@@ -20,7 +20,9 @@ fn displacement_at(field: texture_2d_array<f32>, uv: vec2<f32>, layer: i32, side
 }
 fn cascade_at(point:vec2<f32>,band:u32)->Field {
     let uv=point/water.lengths[band];let layer=i32(band*5u);
-    return Field(displacement_at(cascades,uv,layer,256,true,WIND_BASE_MIP),textureSampleLevel(cascades,periodic,uv,layer+1,0.0),textureSampleLevel(cascades,periodic,uv,layer+2,0.0));
+    var field=Field(displacement_at(cascades,uv,layer,256,true,WIND_BASE_MIP),textureSampleLevel(cascades,periodic,uv,layer+1,0.0),textureSampleLevel(cascades,periodic,uv,layer+2,0.0));
+    field.displacement += vec4(field.velocity.xyz * water.cache[5u+band].w, 0.0);
+    return field;
 }
 fn long_max_level() -> u32 {
     return u32(water.cache[1].w) - 1u;
@@ -31,7 +33,8 @@ fn long_fade(point: vec2<f32>) -> f32 {
 }
 fn long_level(point:vec2<f32>,level:u32)->Field {
     let uv=(point-water.cache[level].xy)/(128.0*water.cache[level].z);let layer=i32(level*5u);
-    let result=Field(displacement_at(long_field,uv,layer,128,false,0),textureSampleLevel(long_field,bounded,uv,layer+1,0.0),textureSampleLevel(long_field,bounded,uv,layer+2,0.0));
+    var result=Field(displacement_at(long_field,uv,layer,128,false,0),textureSampleLevel(long_field,bounded,uv,layer+1,0.0),textureSampleLevel(long_field,bounded,uv,layer+2,0.0));
+    result.displacement += vec4(result.velocity.xyz * water.long_covariance[0].w, 0.0);
     // The skirt closes at the mathematical horizon, beyond all resolved waves.
     let fade=long_fade(point);
     return add_field(Field(vec4(0.0),vec4(0.0),vec4(0.0)),result,fade);

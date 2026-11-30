@@ -329,7 +329,8 @@ impl Shallows {
                     if !shallow && !surface_mirror {
                         continue;
                     }
-                    let mirror = roughness.can_mirror(gain_floor, depth, profile.mirror_limit);
+                    let mirror = profile.paths.scene_reflection
+                        && roughness.can_mirror(gain_floor, depth, profile.mirror_limit);
                     if !shallow && !mirror {
                         continue;
                     }
@@ -435,13 +436,15 @@ impl Shallows {
                 }
             }
         }
-        if let Some(map) = map {
+        if let Some(map) = map.filter(|_| profile.paths.see_through || profile.paths.scene_reflection) {
             self.refresh(map, profile, sight, displacement, roughness);
             let mut mirror_visible = false;
             for &(tile, mirror) in &self.shallow_tiles {
                 if let Some(rect) = view.project(tile) {
                     mirror_visible |= mirror;
-                    mark(&mut packed.mask, view.coarse(rect), SOURCE | SHALLOW);
+                    if profile.paths.see_through {
+                        mark(&mut packed.mask, view.coarse(rect), SOURCE | SHALLOW);
+                    }
                 }
             }
             // An unbounded sea with an empty bed never requests a scene mirror.
@@ -450,7 +453,7 @@ impl Shallows {
                     .surface_mirrors
                     .iter()
                     .any(|&area| view.project(area).is_some());
-            if mirror {
+            if profile.paths.scene_reflection && mirror {
                 packed.reach_slope_scene[2] = 1.0;
                 mark(
                     &mut packed.mask,
