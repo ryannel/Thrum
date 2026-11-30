@@ -76,7 +76,8 @@ fn check_prefab_defaults() -> Result {
                 });
                 scene.rules(
                     |species: Single<'_, &Species>, enemies: Content<'_, Enemy>| {
-                        assert_eq!(enemies.get(species.0.unwrap()[0]).speed, 3);
+                        let [id] = species.0.expect("the prefab supplies an enemy ID");
+                        assert_eq!(enemies.get(id).speed, 3);
                     },
                 );
             })
