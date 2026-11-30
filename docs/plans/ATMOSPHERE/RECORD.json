@@ -1608,7 +1608,7 @@
         {
           "verdict": "fail",
           "commit": "14dc377ad0a96c9d6a16d6ae2a9894dc8795d170",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review-1.md",
           "items": {
             "WP16.1": "fail",
             "WP16.2": "fail",
@@ -1644,6 +1644,42 @@
             "turns": 1
           },
           "at": "2026-11-30T06:39:08Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a03377d311f63f940f33b93c502ef06a744a0782",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "fail",
+            "WP16.3": "pass",
+            "WP16.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "Complete exit replays do not show a net saving in both orders",
+              "item": "WP16.2",
+              "different": "The prior review found no matched mandatory refresh on the authored exit clock. Exact inputs now match, but reader costs outweigh the producer saving in the complete WP16-first replays.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP16 passes chart currency and both visual inspections. It fails WP16.2 because mandatory refreshes on the complete authored exit replays saved a median 0.008 ms with the redraw first and cost an extra 0.258 ms with WP16 first, including affected readers. Both defects named in the previous review have been corrected.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 252549,
+            "cached": 13521280,
+            "output": 28797,
+            "turns": 1
+          },
+          "at": "2026-11-30T10:16:08Z"
         }
       ],
       "authorised": {
