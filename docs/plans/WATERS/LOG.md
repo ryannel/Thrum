@@ -2493,3 +2493,8 @@
   WP10.3 and WP10.8 remain open. The third renderer is the retained work
   package checkpoint, with the second look kept as a foam reference.
   [Three whole-Gale looks](../../../.orchestrate/evidence/WATERS/WP10/gale-whole-look-review.md).
+- 2026-11-30 WP10.5 passed on portable Metal. The 40 m Trade and Gale frames
+  at noon and low Sun locate the 1, 5 and 20 km bands from submitted depth.
+  Whitecap contrast thins toward the clean horizon across the slow pan,
+  with no observed repeat or level-of-detail edge. The close Gale cue
+  remains open in WP10.3. [Vista proof](../../../.orchestrate/evidence/WATERS/WP10/continuation/vista/review.md).

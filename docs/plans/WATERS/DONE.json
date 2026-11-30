@@ -2243,8 +2243,8 @@
           "statement": "From 40 m above, a vista of 1 km to 20 km holds: no tile or repeat, a clean horizon, whitecaps and haze that thin with distance, and no line where a level of detail ends.",
           "inspect": "`fixed` stills from 40 m in a trade wind and a gale at noon and low Sun, and a `realtime` slow pan: the sea at about 1, 5 and 20 km.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/vista/review.md",
           "verdict": "",
           "review": ""
         },
