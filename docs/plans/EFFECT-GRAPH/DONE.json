@@ -591,7 +591,7 @@
     {
       "id": "WP8",
       "name": "Submitted resume frames stay reproducible when the world worker runs late",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The WP4.9 lifecycle and display-time identities hold on submitted Metal frames even when the resident worker is scheduled late.",
       "items": [
         {
@@ -601,8 +601,8 @@
           "ask": "Is the threaded arm driven by acknowledged lifecycle and tick publication with controlled time, with independently derived expected times and actual post-resume interpolation on completed GPU frames for both observation gaps?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/EFFECT-GRAPH/WP8/README.md",
           "verdict": "",
           "review": ""
         }

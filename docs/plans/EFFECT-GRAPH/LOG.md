@@ -327,3 +327,8 @@
   extracts the existing ordering rule into `take_completed`. Slot diagnostics start disabled on
   these hosts.
   The focused required-Metal case also exceeded ten seconds during planning. WP8 bounds its submissions by the lifecycle states and distinct interpolating ticks needed for the origin check.
+- 2026-11-30 Builder, WP8. The V1 resident resume test waits for lifecycle replies and tick publications
+  on a stepped clock. The submitted Metal case passed on its first attempt in 1.379 s under overlapping
+  builds. At both observation gaps it recovered one resume origin at all three leads and kept each
+  completed sample tied to its submitted view after the render owner observed a newer publication.
+  [Target evidence](../../../.orchestrate/evidence/EFFECT-GRAPH/WP8/README.md).
