@@ -1,6 +1,6 @@
 fn crest_weight(rest: vec2<f32>, depth: f32, gain: f32, shape: CrestField) -> f32 {
     let dr = abs(rest - shape.anchor_gain.xy);
-    return gain * smoothstep(8.0, 32.0, depth) *
+    return clamp(gain, 0.0, 1.0) * smoothstep(8.0, 32.0, depth) *
         (1.0 - smoothstep(120.0, 240.0, max(dr.x, dr.y)));
 }
 

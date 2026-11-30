@@ -37,6 +37,14 @@ fn field_signed(value: f32) -> vec3<f32> {
         case 11u: {
             colour = field_signed(input.breaking_face_weight);
         }
+        case 12u, 13u: {
+            let shore = overlay_shore(input);
+            if shore.w == 0.0 || (shore.z == 0.0 && water.overlay.x == 12u) { discard; }
+            colour = field_signed(shore.x / 20.0);
+            if water.overlay.x == 13u {
+                colour = mix(vec3(0.08, 0.10, 0.32), vec3(1.0, 0.72, 0.12), shore.y);
+            }
+        }
         default: { discard; }
     }
     if !row.owned { discard; }

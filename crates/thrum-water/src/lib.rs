@@ -190,6 +190,7 @@ pub struct Water {
     live_waves: Option<live_waves::LiveWaves>,
     overlay: Option<OverlaySelection>,
     recorded_overlay: u32,
+    crest_wind: Option<[f32; 2]>,
     recorded_crest: crest::Crests,
     previous_crest: Option<crest::Crests>,
     recorded_forcing: Option<ForcingWitness>,
@@ -200,6 +201,7 @@ pub struct Water {
     layer_heights: [f32; 4],
     force_heights: [f32; 4],
     display_only: [bool; 3],
+    offshore_base: [f32; 2],
     offshore_displacement: [f32; 2],
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
@@ -309,7 +311,22 @@ impl Water {
     /// Prepare the optional post-reconstruction field overlay for this surface.
     #[must_use]
     pub fn with_field_overlay(mut self, selection: OverlaySelection) -> Self {
+        if let Some(query) = &self.query {
+            query.inspect(selection.clone());
+        }
         self.overlay = Some(selection);
+        self
+    }
+
+    /// Shape the resolved crests of a still-water surface with a fixed wind.
+    /// Use the same wind the scene supplies to its wave spectrum and foam.
+    /// A live forcing field supplies its own wind whenever it publishes a view.
+    #[must_use]
+    pub fn with_crest_wind(mut self, metres_per_second: [f32; 2]) -> Self {
+        let [x, z] = metres_per_second;
+        if !self.profile.omit_waves && x.hypot(z).is_finite() && x.hypot(z) > 8.0 {
+            self.crest_wind = Some(metres_per_second);
+        }
         self
     }
 
@@ -463,6 +480,7 @@ impl Water {
             live_waves: None,
             overlay: None,
             recorded_overlay: 0,
+            crest_wind: None,
             recorded_crest: bytemuck::Zeroable::zeroed(),
             previous_crest: None,
             recorded_forcing: None,
@@ -481,6 +499,7 @@ impl Water {
             layer_heights,
             force_heights,
             display_only,
+            offshore_base: offshore_displacement,
             offshore_displacement,
             surf_cache_bounds,
             lens_horizontal,
@@ -856,7 +875,7 @@ impl SceneContribution for Water {
                 &map,
                 self.mapped,
                 self.spectrum.long.len(),
-                self.live_waves.is_some(),
+                (self.live_waves.is_some(), self.crest_wind.is_some()),
                 self.overlay.as_ref(),
                 self.query.clone(),
                 self.interaction.clone(),
@@ -1030,14 +1049,35 @@ impl SceneContribution for Water {
             .and_then(|field| field.sample(frame.time, now));
         self.recorded_forcing = live.as_ref().map(|frame| frame.witness.clone());
         let anchor = [frame.camera[0].floor(), frame.camera[2].floor()];
-        self.recorded_crest = live
-            .as_ref()
-            .map_or_else(bytemuck::Zeroable::zeroed, |sample| {
-                crest::Crests::new(&sample.long, sample.wind, anchor, now)
-            });
-        if let Some(live) = &live {
-            self.offshore_displacement = self.recorded_crest.expand_bounds(live.displacement);
-        }
+        self.recorded_crest = live.as_ref().map_or_else(
+            || {
+                self.crest_wind
+                    .map_or_else(bytemuck::Zeroable::zeroed, |wind| {
+                        crest::Crests::new(
+                            &self.spectrum.long,
+                            wind,
+                            anchor,
+                            now,
+                            self.height_rms,
+                            self.profile.waves.choppiness,
+                        )
+                    })
+            },
+            |sample| {
+                crest::Crests::new(
+                    &sample.long,
+                    sample.wind,
+                    anchor,
+                    now,
+                    sample.rms,
+                    sample.choppiness,
+                )
+            },
+        );
+        self.offshore_displacement = self.recorded_crest.expand_bounds(
+            live.as_ref()
+                .map_or(self.offshore_base, |sample| sample.displacement),
+        );
         self.recorded_overlay = self.overlay.as_ref().map_or(0, OverlaySelection::word);
 
         self.invalid = frame.history_reset
@@ -1085,6 +1125,11 @@ impl SceneContribution for Water {
             }
             None => surface_map,
         };
+        if self.recorded_overlay == FieldOverlay::Queries as u32
+            && let Some((markers, mailbox)) = p.query_markers.as_mut().zip(self.query.as_ref())
+        {
+            markers.record(&p.queue, &mailbox.markers(displayed_map));
+        }
         let light_quality = self
             .light_quality
             .as_ref()
@@ -1146,7 +1191,8 @@ impl SceneContribution for Water {
                 .as_mut()
                 .zip(p.rest_mesh.as_ref())
                 .is_some_and(|(water, mesh)| {
-                    let horizontal = if live.is_some() {
+                    let expanded_crest = live.is_some() || self.recorded_crest.active();
+                    let horizontal = if expanded_crest {
                         f64::from(self.offshore_displacement[0])
                     } else if displayed_map.surf_profile().is_some() {
                         self.lens_horizontal
@@ -1163,9 +1209,8 @@ impl SceneContribution for Water {
                             transformed_ceiling: self
                                 .surf_cache_bounds
                                 .map(|limits| f64::from(limits[1])),
-                            live_ceiling: live
-                                .as_ref()
-                                .map(|_| f64::from(self.offshore_displacement[1])),
+                            live_ceiling: expanded_crest
+                                .then(|| f64::from(self.offshore_displacement[1])),
                             wake: p.interaction.as_ref(),
                             rain: p.rain.as_ref().is_some_and(rain::Rain::active),
                             domain: if self.mapped {
@@ -1280,6 +1325,12 @@ impl SceneContribution for Water {
             records::carriage(now, self.profile.carriage_period),
         );
         parameters.overlay[0] = self.recorded_overlay;
+        if matches!(self.recorded_overlay, value if value == FieldOverlay::ShoreLag as u32
+            || value == FieldOverlay::ShoreExposure as u32)
+            && let Some(incident) = overlay::shore_component(&self.spectrum.long)
+        {
+            parameters.overlay[1..3].copy_from_slice(&incident);
+        }
         parameters.crest_now = self.recorded_crest;
         parameters.crest_before = if self.invalid {
             self.recorded_crest
@@ -1502,12 +1553,18 @@ impl SceneContribution for Water {
                 return;
             }
             if p.overlay_index() == Some(index) {
-                p.draw_overlay(
-                    pass,
-                    frame,
-                    self.cache_quality.knobs()[3].value == 1,
-                    self.offshore_displacement,
-                );
+                if self.recorded_overlay == FieldOverlay::Queries as u32 {
+                    if let Some(markers) = &p.query_markers {
+                        markers.draw(pass);
+                    }
+                } else {
+                    p.draw_overlay(
+                        pass,
+                        frame,
+                        self.cache_quality.knobs()[3].value == 1,
+                        self.offshore_displacement,
+                    );
+                }
                 return;
             }
             let gather_index = p.gather_index();

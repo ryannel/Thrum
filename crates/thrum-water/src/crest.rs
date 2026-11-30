@@ -9,6 +9,7 @@ const TARGET_WAVELENGTH: f64 = 44.0;
 pub(super) struct Crests {
     modes: [[f32; 4]; DIRS],
     anchor_gain: [f32; 4],
+    crown: [f32; 4],
 }
 
 impl Crests {
@@ -20,7 +21,14 @@ impl Crests {
         clippy::cast_possible_truncation,
         reason = "bounded crest records use GPU metres and angles"
     )]
-    pub(super) fn new(long: &[Component], wind: [f32; 2], anchor: [f32; 2], seconds: f64) -> Self {
+    pub(super) fn new(
+        long: &[Component],
+        wind: [f32; 2],
+        anchor: [f32; 2],
+        seconds: f64,
+        height_rms: f32,
+        choppiness: f64,
+    ) -> Self {
         let [x, z] = wind.map(f64::from);
         let speed = x.hypot(z);
         if speed <= 8.0 {
@@ -55,10 +63,28 @@ impl Crests {
         if contraction == 0.0 {
             return Self::zeroed();
         }
-        let gain = (0.42 / contraction).min(6.0);
+        let gain = (0.56 / contraction).min(7.0);
+        let (added_variance, cross_term) =
+            band.iter()
+                .zip(modes)
+                .fold((0.0, 0.0), |sum, (wave, mode)| {
+                    let k = length(wave);
+                    let compression = gain * k * f64::from(mode[3]);
+                    let field = choppiness * k * wave.amplitude;
+                    (
+                        sum.0 + 0.5 * compression * compression,
+                        sum.1 + field * compression,
+                    )
+                });
         Self {
             modes,
             anchor_gain: [anchor[0], anchor[1], gain as f32, strength as f32],
+            crown: [
+                height_rms.max(0.001),
+                2.05 * height_rms * strength as f32,
+                added_variance as f32,
+                cross_term as f32,
+            ],
         }
     }
 
@@ -69,7 +95,7 @@ impl Crests {
         let amplitude: f32 = self.modes.iter().map(|mode| mode[3]).sum();
         [
             (displacement[0] + amplitude * self.anchor_gain[2]).next_up(),
-            (displacement[1] + 0.24 * amplitude).next_up(),
+            (displacement[1] + 0.24 * amplitude + self.crown[1]).next_up(),
         ]
     }
 }

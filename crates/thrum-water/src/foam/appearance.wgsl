@@ -37,8 +37,17 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
     // A cap's body is churned water, not a flat sheet: its density varies.
     let churned = mix(0.72, 1.0, foam_noise(point * vec2(1.9, 2.3) + 11.0));
     let core = smoothstep(0.30, 0.90, stocks.y);
-    let near = max(feather, core) * mix(1.0, churned, smoothstep(0.35, 0.85, cover));
-    let filtered = max(cover, core) * mix(mix(1.0, churned, smoothstep(0.35, 0.85, cover)), 1.0,
+    let storm = water.crest_now.anchor_gain.w;
+    // Retain open breaks inside bright fresh film. Older film travels as
+    // narrow bands inside the stock's elongated support.
+    let cap_gaps = mix(0.19, 1.0, smoothstep(0.30, 0.65,
+        foam_noise(point * vec2(0.93, 1.46) + 7.0)));
+    let fresh_share = clamp(stocks.y / max(cover, 0.002), 0.0, 1.0);
+    let strip = mix(0.09 + 0.91 * streak, cap_gaps, fresh_share);
+    let density = mix(1.0, strip, storm);
+    let near = density * max(feather, core) * mix(1.0, churned, smoothstep(0.35, 0.85, cover));
+    let filtered = mix(density, 1.0, smoothstep(1.0, 5.0, footprint)) * max(cover, core) *
+        mix(mix(1.0, churned, smoothstep(0.35, 0.85, cover)), 1.0,
         smoothstep(0.5, 4.0, footprint));
     return mix(near, filtered, smoothstep(0.16, 1.0, footprint)) * smoothstep(0.008, 0.028, cover);
 }
@@ -56,7 +65,10 @@ fn gaussian_lower_tail(x: f32) -> f32 {
 }
 fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, footprint: f32, jacobian: f32,
     face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
-    let variance = max(0.001, dot(row.gains * row.gains, foam_settings.jacobian_variance));
+    let shape = water.crest_now;
+    let support = select(crest_weight(rest, row.level - row.bed, row.gains.x, shape), 0.0, SURF_CACHE_ENABLED);
+    let variance = max(0.001, dot(row.gains * row.gains, foam_settings.jacobian_variance)
+        + support * (support * shape.crown.z + row.gains.x * shape.crown.w));
     let wind = smoothstep(5.0, 18.0, length(foam_settings.time_wind.zw));
     let caps = wind * gaussian_lower_tail((0.82 - mix(jacobian, 1.0, smoothstep(1.0, 9.0, footprint))) / sqrt(variance));
     let shore = 1.0 - exp(-1.65 * row.loss);

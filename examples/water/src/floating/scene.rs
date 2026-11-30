@@ -287,7 +287,8 @@ fn build_scene(
         Water::mapped(Arc::clone(&map), spectrum, profile)?
     } else {
         Water::new(Arc::clone(&map), 0, spectrum, profile)?
-    };
+    }
+    .with_crest_wind(wind.velocity());
     let foam_input = whitewater
         .then(|| water.enable_foam(wind.velocity()))
         .transpose()?;

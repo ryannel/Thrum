@@ -278,6 +278,8 @@ struct State {
     epoch: u64,
     stats: QueryStats,
     cut_tap: Weak<Mutex<QueryRecords>>,
+    overlay: Option<crate::OverlaySelection>,
+    inspected_post: Option<Page>,
 }
 
 impl State {
@@ -291,6 +293,7 @@ impl State {
             self.generations.clear();
             self.last_post = None;
             self.last_drain = None;
+            self.inspected_post = None;
             self.epoch += 1;
             self.world = Some(world);
         }
@@ -360,6 +363,68 @@ pub struct QueryMailbox {
 }
 
 impl QueryMailbox {
+    pub(super) fn inspect(&self, selection: crate::OverlaySelection) {
+        self.state.lock().expect("water query mailbox").overlay = Some(selection);
+    }
+
+    pub(super) fn marker_capacity(&self) -> u32 {
+        self.limits.points.saturating_mul(2)
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "query markers are drawn in GPU metres"
+    )]
+    pub(super) fn markers(&self, map: &Map) -> Vec<super::overlay::QueryMarker> {
+        use super::overlay::QueryMarker;
+        let state = self.state.lock().expect("water query mailbox");
+        let mut markers = Vec::new();
+        let mut report = |answer: &QueryAnswer| {
+            let [x, z] = answer.point.position;
+            let support = answer
+                .supported
+                .iter()
+                .enumerate()
+                .fold(32, |bits, (band, supported)| {
+                    bits | (u32::from(*supported) << band)
+                });
+            QueryMarker {
+                position: [x, answer.surface.sample.height as f32, z],
+                support,
+            }
+        };
+        for held in state.held.values() {
+            markers.extend(held.ready.answers.points.iter().map(&mut report));
+        }
+        if let Some(page) = &state.inspected_post {
+            for body in &page.bodies {
+                let posted = page.endpoint.tick;
+                if state
+                    .held
+                    .get(&body.id)
+                    .is_some_and(|held| held.ready.answers.posted == posted)
+                {
+                    continue;
+                }
+                if let Some(ready) = state.ready.get(&(body.id, posted)) {
+                    markers.extend(ready.answers.points.iter().map(&mut report));
+                    continue;
+                }
+                for point in &body.points {
+                    if let Some(row) = map.sample(point.position.map(f64::from)) {
+                        let [x, z] = point.position;
+                        markers.push(QueryMarker {
+                            position: [x, row.row.level as f32, z],
+                            support: 0,
+                        });
+                    }
+                }
+            }
+        }
+        markers.truncate(self.marker_capacity() as usize);
+        markers
+    }
+
     pub(super) fn new(
         limits: QueryLimits,
         map: Arc<Mutex<Map>>,
@@ -492,6 +557,14 @@ impl QueryMailbox {
             valid && !body.points.is_empty()
         });
         state.stats.refused += refused;
+        state.inspected_post = state
+            .overlay
+            .as_ref()
+            .is_some_and(|selection| selection.word() == crate::FieldOverlay::Queries as u32)
+            .then(|| Page {
+                endpoint,
+                bodies: bodies.clone(),
+            });
         if !bodies.is_empty() {
             state.pages.push_back(Page { endpoint, bodies });
         }

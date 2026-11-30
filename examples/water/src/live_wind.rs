@@ -49,6 +49,9 @@ const OVERLAYS: &[&str] = &[
     "foam-aged",
     "foam-hull",
     "breaking",
+    "shore-lag",
+    "shore-exposure",
+    "queries",
 ];
 const KEYS: [&str; 8] = [
     "wind.preset",
@@ -347,6 +350,9 @@ impl OverlayControl {
             "foam-aged" => FieldOverlay::FoamAged,
             "foam-hull" => FieldOverlay::FoamHull,
             "breaking" => FieldOverlay::Breaking,
+            "shore-lag" => FieldOverlay::ShoreLag,
+            "shore-exposure" => FieldOverlay::ShoreExposure,
+            "queries" => FieldOverlay::Queries,
             _ => FieldOverlay::Off,
         });
     }

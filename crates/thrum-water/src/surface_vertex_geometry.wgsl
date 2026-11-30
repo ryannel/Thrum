@@ -53,11 +53,11 @@
     if water.crest_now.anchor_gain.w > 0.0 {
         let support = crest_support(rest, row, water.crest_now);
         crest_map = crest_map_differential(world.xz, water.crest_now, support);
-        crest_slope = crest_height_gradient(rest, water.crest_now, support);
-        world += crest_shift(world, rest, row, water.crest_now);
+        crest_slope = crest_height_gradient(rest, f.displacement.y, f.slope.xy, row, water.crest_now, support);
+        world += crest_shift(world, rest, row, row.level, water.crest_now);
     }
     if water.crest_before.anchor_gain.w > 0.0 {
-        old_world += crest_shift(old_world, rest, row, water.crest_before);
+        old_world += crest_shift(old_world, rest, row, row.previous_level, water.crest_before);
     }
     var clip=view.view_proj*vec4(world,1.0);clip.z=max(clip.z,0.0000001);
     let current=view.unjittered_view_proj*vec4(world,1.0);

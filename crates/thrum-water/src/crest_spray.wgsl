@@ -23,31 +23,37 @@ fn spray_hash(cell: vec2<f32>) -> f32 {
     let row = surface_vertex(point, 0u);
     if !row.owned || row.level - row.bed < 10.0 { return blank; }
     let stock = foam_at(point, vec4(0.0), 0.027 * wind + row.current).stocks.y;
-    if stock < 0.18 { return blank; }
+    if stock < 0.10 { return blank; }
     let wave = field_at(point, 0.5, row);
     let lifted = vec3(point.x, row.level, point.y) + wave.displacement.xyz;
     let support = crest_support(point, row, water.crest_now);
     let base_j = (1.0 + wave.slope.z) * (1.0 + wave.velocity.w) - wave.slope.w * wave.slope.w;
     let compression = base_j * crest_map_jacobian(lifted.xz, water.crest_now, support);
-    let birth = (1.0 - smoothstep(0.46, 0.75, compression))
-        * smoothstep(0.12, 0.48, wave.displacement.y / max(water.scatter.w, 0.01));
-    let life = mix(0.34, 0.66, seed);
+    let birth = (1.0 - smoothstep(0.43, 0.74, compression))
+        * smoothstep(0.15, 0.65, wave.displacement.y / max(water.scatter.w, 0.01));
+    let life = mix(0.37, 0.85, seed);
     let progress = fract(view.camera_xyz_time.w / life + seed);
     let age = progress * life;
     let envelope = smoothstep(0.0, 0.17, progress) * (1.0 - smoothstep(0.39, 1.0, progress));
-    let coverage = storm * birth * smoothstep(0.18, 0.60, stock) * envelope;
+    let coverage = storm * birth * smoothstep(0.10, 0.38, stock) * envelope;
     if coverage < 0.01 { return blank; }
-    let origin = lifted + crest_shift(lifted, point, row, water.crest_now) - wave.velocity.xyz * age;
-    let drift = (0.18 * wind + row.current) * age;
-    let rise = 0.09 + age * (1.8 - 1.1 * age);
+    let origin = lifted + crest_shift(lifted, point, row, row.level, water.crest_now) - wave.velocity.xyz * age;
+    let drift = (0.24 * wind + row.current) * age;
+    let rise = 0.12 + age * (2.25 - 1.4 * age);
     let world = origin + vec3(drift.x, rise, drift.y);
     var clip = view.view_proj * vec4(world, 1.0);
     if clip.w <= 0.1 { return blank; }
     let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
         vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex];
-    let half_angle = min(vec2(0.014, 0.012), vec2(0.62, 0.30) *
-        (0.24 + 0.5 * progress) / clip.w);
-    clip = vec4(clip.xy + corner * half_angle * clip.w, clip.zw);
+    let along = normalize(wind);
+    let tip = view.view_proj * vec4(world + vec3(along.x, 0.29, along.y), 1.0);
+    let projected = tip.xy / max(0.1, tip.w) - clip.xy / clip.w;
+    let axis = projected / max(0.0001, length(projected));
+    let normal = vec2(-axis.y, axis.x);
+    let half_angle = min(vec2(0.021, 0.006), vec2(1.40, 0.20) *
+        (0.30 + 0.55 * progress) / clip.w);
+    let ndc = corner.x * half_angle.x * axis + corner.y * half_angle.y * normal;
+    clip = vec4(clip.xy + ndc * clip.w, clip.zw);
     return SprayVertex(clip, corner, coverage, world, seed);
 }
 
@@ -55,9 +61,13 @@ fn spray_hash(cell: vec2<f32>) -> f32 {
     let dims = vec2<i32>(textureDimensions(spray_depth));
     let at = clamp(vec2<i32>(input.clip.xy), vec2(0), dims - 1);
     if input.clip.z < textureLoad(spray_depth, at, 0) - 0.000001 { discard; }
-    let tip = dot(input.local, input.local);
-    let broken = mix(0.40, 1.0, foam_noise(5.0 * input.local + 17.0 * input.seed));
-    let cover = 0.48 * input.coverage * broken * (1.0 - smoothstep(0.08, 1.0, tip));
+    let along = 0.5 + 0.5 * input.local.x;
+    let curl = 0.20 * sin(4.0 * along + input.seed * 6.28);
+    let width = (0.24 + 0.51 * along) * (1.0 - smoothstep(0.80, 1.0, along));
+    let silhouette = 1.0 - smoothstep(0.0, width + 0.01, abs(input.local.y - curl));
+    let broken = mix(0.15, 1.0,
+        foam_noise(input.local * vec2(4.5, 9.0) + 17.0 * input.seed));
+    let cover = 0.64 * input.coverage * broken * silhouette * smoothstep(0.0, 0.15, along);
     if cover < 0.006 { discard; }
     let lit = vec3(0.28, 0.36, 0.44) + 0.16 * water_sun(input.world);
     return Output(vec4(lit, cover), vec2(0.0), min(1.0, 2.0 * cover));
