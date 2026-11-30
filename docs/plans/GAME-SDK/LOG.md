@@ -1051,6 +1051,13 @@
   start. An SDK rule read the full Time row and the reviewed field types from RON and a fixture.
   All twelve item commands passed. [Mac evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#twelve-item-revision)
 
+- 2026-11-30 WP12's finite face sweep checks the later crossing when initial contact misses the span.
+  Fixed impacts use the surface to place a resting endpoint. A convex corner uses the representable
+  contact position for its normal, and rounding in a projected tangent no longer cuts the remaining
+  travel short. Mac guards cover one-way edge entries and misses, long solid-floor drops, and mirrored
+  circle slides on a whole map, split maps and an authored rectangle.
+  [Target results](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#fixed-contact-and-corner-travel)
+
 - 2026-11-30 Ten runtime fixture cases timed out while linking under load and passed on the serial retry. WP21 takes their per-test compile cost out of the fast path before WP12 resumes.
   WP12's split at `0003c3417` and stripping at `4c00d3c30` still leave a fresh link inside each
   timed case.
