@@ -372,9 +372,13 @@ def pair_identity(builds):
     parent, candidate = (identity['builds'][label] for label in ('parent', 'candidate'))
     if parent['v1_game_sha256'] == candidate['v1_game_sha256'] or parent['wasm_sha256'] == candidate['wasm_sha256']:
         raise ValueError('The parent and candidate artifacts are identical')
-    identity['source_diff'] = command_text([
-        'git', 'diff', parent['commit'], candidate['commit'], '--stat', '--', 'crates', 'examples', 'Cargo.lock'
-    ]).splitlines()
+    revisions = (parent['commit'], candidate['commit'])
+    # A pinned historical source can be rebuilt from its retained source archive after Git prunes the commit.
+    if all(subprocess.run(['git', 'cat-file', '-e', f'{rev}^{{commit}}'], cwd=ROOT,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 for rev in revisions):
+        identity['source_diff'] = command_text([
+            'git', 'diff', *revisions, '--stat', '--', 'crates', 'examples', 'Cargo.lock'
+        ]).splitlines()
     return identity
 
 
