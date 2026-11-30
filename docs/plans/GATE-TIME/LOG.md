@@ -308,3 +308,9 @@
   reuse, guard scheduling and shared test capacity. Their reviews are linked from the plan. Earlier planning
   assumptions about test tiers, reference tests, binary counts, retry limits and disk headroom are recorded
   with their mechanisms in the [design](DESIGN.md#mechanisms). WP23 follows up on the observed retry exhaustion.
+- 2026-11-30 WP22 moved the default water test products to the workspace target. The configured
+  launcher preserves the two recognized legacy products under the caller's workspace target as a
+  unit and admits a legacy-only caller to the detached cache. Additional caller inputs keep the
+  configured invocation local. The Mac fixture checks both caller paths and the local verdict.
+  The window collector retains independent activation markers and Git evidence for exclusions
+  while routine records expire. [Mac fixtures](../../../.orchestrate/evidence/GATE-TIME/WP22/item-checks.json)
