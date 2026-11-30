@@ -2322,3 +2322,10 @@
   still execute by default.
   All three passed together in 8.91 s in the overflow-checked release build during planning. The
   ignored-only selection currently runs zero of them.
+
+- 2026-11-30 After the third planner round reached its three-look stop, the lead moved the exposed Gale
+  portion of WP10.3 and WP10.8 to WP30, after WP14. WP10 resumes at `c31e686e4094` with its four
+  non-Gale preset views and remaining temporal inspections. The lead saw real swell with whitecaps,
+  flat-topped crowns, tiled cyan-white foam in rectangular patches and crumpled-foil near normals.
+  WP30 starts with shipped-renderer research and an isolated prototype. [Lead's frame](../../../.orchestrate/evidence/WATERS/WP10/gale-look-3/metal/noon-10m.png) ·
+  [Builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) · [WP30 design](DESIGN.md#gale-crests-and-whitewater-wp30).

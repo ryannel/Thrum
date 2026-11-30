@@ -108,24 +108,34 @@ the case names and results.
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
-Resume at `796ea49acafe` on `build/waters-wp28`. Start with the surface-relative twilight Gale retake and
-the noon 10 m crest section in [Gale crests and whitewater](DESIGN.md#gale-crests-and-whitewater-wp10).
-The [builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) records passes for WP10.6 and
-WP10.10–12 and identifies the unfinished high-lake publication and replay work under the
-[live wind and swell interface](DESIGN.md#live-wind-and-swell-wp10).
+Resume the unmerged `build/waters-wp28` at `c31e686e4094`. The checkpoint records builder passes
+for WP10.1, .2, .4–.6, .9–.12 and .15. Carry their evidence forward from that branch. The
+[handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) records the remaining motion gaps
+and the outstanding full workspace check.
 
-- **WP10.1, .2.** Exercise a multi-key file and all five presets on both hosts. On the high-lake dive with the craft, switch between Trade and Strong while the five physical values stay fixed. Compare the three committed target powers and the lake band gain with each authored startup endpoint, then repeat via named parameter files.
-- **WP10.6, .15.** Capture the 30-second wind sweep. For replay, retarget mid-response with a sheltered float, a stage edit and a query in flight. Choose a station with a nonzero long-wave gain and distinct wind targets. Compare the CPU fallback at the float's use ticks for the two preparation schedules in WP10.15.
-- **WP10.3–5, .8.** Compare live endpoints with the five startup winds. Judge the complete exposed gale
-  and its motion against the references, with the 1 m clearance recorded. Inspect the sheltered lake's
-  short steep waves and the sea's whitecaps at 1, 5 and 20 km. Apply the three-look stop in the design.
-- **WP10.7, .8, .14.** Inspect the portable TAAU routes on both targets at 1440p output. For stability use consecutive submissions with valid history. For a cut or profile rebuild inspect the first submitted frame. If tick gaps dominate, reduce internal scale and record it alongside source ticks and history validity. Isolate persistent defects with matched reconstruction-on/off takes.
-- **WP10.9.** Compare each [field overlay](DESIGN.md#field-overlay-wp10) on both hosts. At matching fixed checkpoints verify that switching it off restores the overlay-off replay exactly.
-- **WP10.10–12.** Preserve the [force-band admission and prepared capabilities](DESIGN.md#capabilities-recipes-limits-and-knobs). Repeat the paired sea/lake gale cost on the finished path against the same-view prior. WP14.7 covers mirror-view count and extent.
+- **WP10.3 and .8.** Inspect the settled live and startup views of Calm, Breeze, Trade and Strong at
+  1, 10 and 40 m. Use noon, low Sun and twilight on portable Metal, and noon on hardware Chrome.
+  Verify the [low-eye receipts](DESIGN.md#above-water-inspection-views-wp10). The Gale crest and foam
+  have reached their stop in WP10 and resume in WP30.
+- **WP10.7, .14 and the motion part of .8.** Start with continuous portable Metal takes under TAAU at
+  1440p output, then complete the missing Chrome routes, particularly the low beach and undersea takes.
+  The Gale pan still tests shimmer and glitter stability. Record internal scale, source ticks and
+  submitted history validity. Judge each cut or profile reset on its first submitted image and recovery
+  on the next continuous image. Use consecutive valid history for the motion and lens inspections;
+  isolate a persistent defect with matched reconstruction-on/off takes.
+  [Metal receipts](../../../.orchestrate/evidence/WATERS/WP10/continuation/metal-temporal/review.md) ·
+  [Chrome counts](../../../.orchestrate/evidence/WATERS/WP10/continuation/chrome-temporal/counts.json)
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 
 Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-consumer-reads), and log what it lacks as a proposal.
+
+## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
+
+Start with the [research spike and isolated prototype](DESIGN.md#gale-crests-and-whitewater-wp30).
+Use the lead's [noon 10 m frame](../../../.orchestrate/evidence/WATERS/WP10/gale-look-3/metal/noon-10m.png)
+as the baseline. Build the selected treatment into the normal sea route once the prototype demonstrates
+it. WP30 follows WP14 so PUDDLES WP7 can proceed on its existing prerequisites.
 
 ## WP11 On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed
 
