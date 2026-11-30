@@ -2570,6 +2570,33 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         })
     }
 
+    fn submit_segments(
+        queue: &wgpu::Queue,
+        segments: Vec<wgpu::CommandBuffer>,
+        encoder: wgpu::CommandEncoder,
+        recording: Option<&mut CommandRecording>,
+        output_clock: Option<Clock>,
+        (direct_commands, prepared_draws): (u32, u32),
+    ) {
+        let observed = recording.is_some();
+        let output = Clock::stop(output_clock);
+        let clock = Clock::start(observed);
+        let trailing = encoder.finish();
+        let finish = Clock::stop(clock);
+        let command_buffers = segments.len() + 1;
+        let clock = Clock::start(observed);
+        queue.submit(segments.into_iter().chain(std::iter::once(trailing)));
+        let submit = Clock::stop(clock);
+        if let Some(recording) = recording {
+            recording.output = output;
+            recording.finish = finish;
+            recording.submit = submit;
+            recording.command_buffers = command_buffers;
+            recording.direct_commands += direct_commands;
+            recording.prepared_draws += prepared_draws;
+        }
+    }
+
     fn finish_encoded(
         &mut self,
         recorded: RecordedScene,
@@ -2583,6 +2610,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     // A platform/queue admission fault must be observed before committing history.
     // The ordinary queue API is infallible; explicit refusal and device-loss
     // adapters can reject here without manufacturing a submitted sample.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "drawable refusal, encoder finish, ordered submit and history publication form one transaction"
+    )]
     fn finish_encoded_with(
         &mut self,
         recorded: RecordedScene,
@@ -2719,23 +2750,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
         let slot = &mut self.slots[slot_index];
         slot.render_done.store(false, Ordering::Release);
-        let output = Clock::stop(output_clock);
-        let clock = Clock::start(observed);
-        let trailing = encoder.finish();
-        let finish = Clock::stop(clock);
-        let command_buffers = segments.len() + 1;
-        let clock = Clock::start(observed);
-        self.queue
-            .submit(segments.into_iter().chain(std::iter::once(trailing)));
-        let submit = Clock::stop(clock);
-        if let Some(recording) = &mut sample.command_recording {
-            recording.output = output;
-            recording.finish = finish;
-            recording.submit = submit;
-            recording.command_buffers = command_buffers;
-            recording.direct_commands += direct_commands;
-            recording.prepared_draws += prepared_draws;
-        }
+        Self::submit_segments(
+            &self.queue,
+            segments,
+            encoder,
+            sample.command_recording.as_deref_mut(),
+            output_clock,
+            (direct_commands, prepared_draws),
+        );
         let native = native.map(|native| {
             let (completion, segment) = native.submitted(
                 self.generation,

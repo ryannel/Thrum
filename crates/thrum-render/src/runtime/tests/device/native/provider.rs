@@ -569,19 +569,45 @@ fn native_provider_crop_changes_inside_one_generation_and_owns_timing() {
                 host.slots[0].target.capture_source(),
                 CaptureSource::SceneLinear
             );
-            host.enable_submitted_capture_from(3, limits, CaptureSource::Sdr)
-                .unwrap();
+            host.enable_submitted_capture_from(
+                3,
+                CaptureLimits {
+                    staging_slots: 2,
+                    cpu_buffers: 2,
+                    byte_allowance: 150_000,
+                },
+                CaptureSource::Sdr,
+            )
+            .unwrap();
             assert!(crate::synthetic::target_allocation::starts() > allocations);
             assert!(
-                record(host, SECOND)
+                record(host, FIRST)
                     .submit(Some(&surface))
                     .unwrap()
                     .surface_presented
             );
-            let (extent, pixels) = image_with_extent(host);
-            assert_eq!(extent, OUTPUT);
-            assert_eq!(pixels.len(), OUTPUT_PIXELS * 4);
-            assert!(pixels[(OUTPUT_PIXELS - 1) * 4] > 0);
+            // Admit slot two while the owner still holds the first submission.
+            host.source.native_content_origin = Some(SECOND);
+            let (report, advance) = host.admit_world(Duration::ZERO).unwrap();
+            let second = crate::runtime::AdvancedFrame {
+                host: Some(host),
+                report: Some(report),
+                tick_cpu: advance.tick_cpu,
+                wall_start: std::time::Instant::now(),
+                recovered_publication: advance.recovered_publication,
+            }
+            .encode_scene()
+            .unwrap();
+            assert!(second.submit(Some(&surface)).unwrap().surface_presented);
+            assert_eq!(host.pending_frames(), 2);
+            let pixels = std::array::from_fn::<_, 2, _>(|_| {
+                let (extent, pixels) = image_with_extent(host);
+                assert_eq!(extent, OUTPUT);
+                assert_eq!(pixels.len(), OUTPUT_PIXELS * 4);
+                assert!(pixels[(OUTPUT_PIXELS - 1) * 4] > 0);
+                pixels
+            });
+            assert_ne!(pixels[0], pixels[1], "the second slot uses its live crop");
             sdr.push(pixels);
         }
         assert_eq!(sdr[0], sdr[1]);

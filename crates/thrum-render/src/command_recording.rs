@@ -89,7 +89,8 @@ fn thread_time() -> Option<u64> {
     // Darwin's <time.h> defines CLOCK_THREAD_CPUTIME_ID as 16.
     const CLOCK_THREAD_CPUTIME_ID: std::ffi::c_int = 16;
     // SAFETY: a Darwin clock selector, with no pointers or mutable parameters.
-    Some(unsafe { clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) })
+    let cpu = unsafe { clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) };
+    (cpu != 0).then_some(cpu)
 }
 
 #[cfg(not(target_os = "macos"))]
