@@ -1,27 +1,14 @@
 {
   "module": "RIVERS",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/RIVERS/design-review.md",
-    "commit": "fd26eea901043ddcec2b746af755f6a729739231",
-    "hash": "178cf5a8b0ccfc4d7e2529af46b168d1be3ae229689524c17a0d8021820564d9",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 65006,
-      "cached": 996352,
-      "output": 5370,
-      "turns": 1
-    },
-    "at": "2026-11-29T23:50:44Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "2b0d557b4ccf78b5124d50627bc156082a7f0aea1e2c8a899637992d4d4a5ab6",
+    "after": [
+      ".orchestrate/evidence/RIVERS/design-review-24.md",
+      ".orchestrate/evidence/RIVERS/design-review.md"
+    ],
+    "at": "2026-11-30T00:33:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -1058,7 +1045,7 @@
       }
     },
     "WP6": {
-      "definitions": "b4c8508d3042b1dfa2a0588267974ea2a93611a71eca54f8659ca436c8e330c8",
+      "definitions": "eca2eb45f8cb6e2da90d8fdb15c4417784d4b60befdcfcf0a5f83cd077c4f545",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1190,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-29T23:47:32Z"
+        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-11-30T00:33:24Z"
       },
       "human_feedback": [
         {
@@ -1600,11 +1587,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-29T23:47:32Z"
+    },
+    {
+      "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-30T00:33:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T23:47:32Z"
+    "at": "2026-11-30T00:33:24Z"
   },
   "design_history": [
     {
@@ -2200,6 +2191,29 @@
         "turns": 1
       },
       "at": "2026-11-29T23:24:39Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/RIVERS/design-review.md",
+      "commit": "fd26eea901043ddcec2b746af755f6a729739231",
+      "hash": "178cf5a8b0ccfc4d7e2529af46b168d1be3ae229689524c17a0d8021820564d9",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 65006,
+        "cached": 996352,
+        "output": 5370,
+        "turns": 1
+      },
+      "at": "2026-11-29T23:50:44Z"
     }
   ],
   "decisions": [
