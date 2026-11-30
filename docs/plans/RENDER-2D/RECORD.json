@@ -1,27 +1,14 @@
 {
   "module": "RENDER-2D",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
-    "commit": "2cced5c43a202d66a642e1cd0db28a49b0267e33",
-    "hash": "1eeddd6f46fd2b9a6cd14fe9e2030a2316ac67988cf04868fdde74fad5c1ebc1",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 61182,
-      "cached": 664064,
-      "output": 4344,
-      "turns": 1
-    },
-    "at": "2026-11-30T12:15:21Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "55406119baea1567561a4e2ae1ee1e23d9bdf0d012f2839b846fe05b02bc12ae",
+    "after": [
+      ".orchestrate/evidence/RENDER-2D/design-review-1.md",
+      ".orchestrate/evidence/RENDER-2D/design-review.md"
+    ],
+    "at": "2026-11-30T12:18:15Z"
   },
   "work_packages": {
     "WP1": {
@@ -1099,12 +1086,12 @@
       }
     },
     "WP7": {
-      "definitions": "cb08ad1eeb03f82eb51cd4111a4df961155df6246558ef589e2dc73f0e8b459b",
+      "definitions": "4d886f8e0ab1b71de65a5fc3bc2d53b297eadfa600429ba18a5f3513c8e8f98c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its 3 Must Fi",
-        "at": "2026-11-30T12:11:43Z"
+        "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its 1 Must Fi",
+        "at": "2026-11-30T12:18:15Z"
       },
       "ends_stretch": true
     }
@@ -1165,11 +1152,15 @@
     {
       "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-11-30T12:11:43Z"
+    },
+    {
+      "task": "The design review of RENDER-2D at .orchestrate/evidence/RENDER-2D/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-11-30T12:18:15Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T12:11:43Z"
+    "at": "2026-11-30T12:18:15Z"
   },
   "design_history": [
     {
@@ -1427,6 +1418,29 @@
         "turns": 1
       },
       "at": "2026-11-30T12:05:57Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
+      "commit": "2cced5c43a202d66a642e1cd0db28a49b0267e33",
+      "hash": "1eeddd6f46fd2b9a6cd14fe9e2030a2316ac67988cf04868fdde74fad5c1ebc1",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 61182,
+        "cached": 664064,
+        "output": 4344,
+        "turns": 1
+      },
+      "at": "2026-11-30T12:15:21Z"
     }
   ]
 }
