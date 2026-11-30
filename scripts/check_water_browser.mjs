@@ -2293,7 +2293,9 @@ try {
     const duration=quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
       captureScale!==null?routeDuration:surfInspection?12000:dive?5000:waterMotion?4000:1000;
     const lensDryClearance=2.0;
-    const spacing=captureScale!==null?0:quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
+    // Bound offered frames for a full 1440p take. Each accepted frame still
+    // uses the page's current RAF time and is retained in submission order.
+    const spacing=captureScale!==null?(routeDuration>1800?25:0):quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
     if(shoreWalk){
       const view=Number(process.env.THRUM_WATER_CHANNEL_CAMERA??6);
       await evaluate(`game.edit_control('camera.channel',${view})`);
@@ -2504,6 +2506,7 @@ try {
     assert(ids.length>1&&ids.every((v,i)=>i===0||v===ids[i-1]+1),'submitted motion IDs are not contiguous');
     assert(result.frames.every(f=>f.identity.includes('presented=true')),'motion contains an unpresented source');
     result.export_allowance_bytes=exportFrames*width*height*4;
+    result.requested_spacing_ms=spacing;
     result.extent=[width,height];
     result.clock_scope='Page requestAnimationFrame timestamps; observer ON, export after the interval. Neither display swaps nor physical cadence.';
   }
