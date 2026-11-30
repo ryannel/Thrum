@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review.md",
-    "commit": "8ae04b7cac6f0c80438fc6f672947215d1cb5da6",
-    "hash": "5f01bc61484eadd86e11a4ae2ea47da28e52fb833dc81c88f5ce2bd42f5ddce4",
+    "commit": "3aff8955febbfe909c208bebf6830dc2c4cd30cd",
+    "hash": "b578feacce7b05a4222c3ebf27fe34cbd1ee4589b902a5262aaed562284affd9",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,15 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 43248,
-      "cached": 343040,
-      "output": 2805,
+      "input": 68994,
+      "cached": 692608,
+      "output": 3690,
       "turns": 1
     },
-    "at": "2026-11-28T23:28:24Z",
-    "items_owed": [
-      "WP20"
-    ]
+    "at": "2026-11-30T02:40:40Z"
   },
   "work_packages": {
     "WP1": {
@@ -3149,6 +3146,32 @@
         "turns": 1
       },
       "at": "2026-11-28T23:23:25Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review-28.md",
+      "commit": "8ae04b7cac6f0c80438fc6f672947215d1cb5da6",
+      "hash": "5f01bc61484eadd86e11a4ae2ea47da28e52fb833dc81c88f5ce2bd42f5ddce4",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 43248,
+        "cached": 343040,
+        "output": 2805,
+        "turns": 1
+      },
+      "at": "2026-11-28T23:28:24Z",
+      "items_owed": [
+        "WP20"
+      ]
     }
   ],
   "decisions": [
