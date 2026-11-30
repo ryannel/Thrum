@@ -24,9 +24,9 @@ fn mirror_light(
     let slope = sqrt(max(0.0, covariance.x + covariance.z));
     // Once the footprint spans many wave normals, centre its broad lobe
     // close to the level reflection. Keep the resolved ray in the breeze.
-    let broad = smoothstep(0.045, 0.24, slope);
-    let n = normalize(mix(surface_normal, vec3(0.0, 1.0, 0.0), 0.78 * broad));
-    let world = mix(surface, flat, 0.72 * broad);
+    let broad = smoothstep(0.045, 0.18, slope);
+    let n = normalize(mix(surface_normal, vec3(0.0, 1.0, 0.0), 0.92 * broad));
+    let world = mix(surface, flat, 0.86 * broad);
     let incident = normalize(world - view.camera_xyz_time.xyz);
     let ray = reflect(incident, n);
     if ray.y <= 0.0 { return vec4(0.0); }
@@ -81,8 +81,12 @@ fn mirror_light(
     if abs(xy) > 0.0001 {
         direction = normalize(vec2(xy, major - xx));
     }
-    let footprint = max(1.0, 2.0 * sqrt(minor));
-    let offset = direction * min(sqrt(major), 3.0 * footprint);
+    // Bound the core of the footprint by its angular width. At glancing
+    // incidence one large isotropic mip would average the strip of lit land
+    // into the uncovered sky. Send the remaining spread along the major axis.
+    let core_limit = max(2.0, 0.012 * record.extent.y);
+    let footprint = clamp(sqrt(minor), 1.0, core_limit);
+    let offset = direction * min(sqrt(major), 2.75 * footprint);
     let lod = log2(footprint);
     let border = min(pixel, record.extent.xy - pixel);
     let fade = smoothstep(0.0, footprint + length(offset), min(border.x, border.y))
