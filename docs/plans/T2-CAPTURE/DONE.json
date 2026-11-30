@@ -308,8 +308,8 @@
           "statement": "The suite preserves the WP3.3 exits through capture, finalize, M1, M2, the native adapter and the verifier. A complete valid result passes. An explicitly incomplete interval, missing image count, ring or writer omission, writer deadline or overload reports its condition and exits 75. Wrong backend, source, identity, join, byte count or hash, crash, missing report, expired wait, process timeout and unsubstantiated exit 75 are failures where applicable. A prior mismatch wins. Retention keeps the latest failed and unjudged captures. Guard: the existing capture suite exercises the production verdicts with deterministic children and records.",
           "check": "python3 -m unittest discover -s scripts -p test_capture_unjudged.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/T2-CAPTURE/WP5/matrix-verdict.md",
           "ask": "Compare the exercised cases with the suite at a7c9ad5d6. Do the same outcomes reach the production code, including a real child exit and manifest read, with the old timeout exceptions still tested and diagnostics available on an unexpected exit? Does xtask still discover the suite for both ordinary checks?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md"

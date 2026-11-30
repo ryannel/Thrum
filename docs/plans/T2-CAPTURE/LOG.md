@@ -172,3 +172,8 @@
   On mac-metal, both raw and ZstdDelta retries returned exit 75 with the original interval condition
   once access returned. The same-size hash mismatch and failed-child controls returned exit 1.
   [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/incomplete-access.md).
+
+- 2026-11-30 WP5 saves the capture verdict before propagating a matrix source verification failure.
+  On mac-metal, M1 and M2 retained their writer-hash failures across byte restoration and standalone
+  retry. The fixed checkpoint reread also recorded a mismatch. The native pin records the verdict change.
+  [Evidence](../../../.orchestrate/evidence/T2-CAPTURE/WP5/matrix-verdict.md).
