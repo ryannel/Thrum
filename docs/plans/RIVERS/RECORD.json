@@ -1554,6 +1554,32 @@
         "by": "plan",
         "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked",
         "at": "2026-11-30T15:41:15Z"
+      },
+      "ready_for_review": {
+        "commit": "75c5419dff17d4631c21fb1cd21da51521ddd0f1",
+        "checked": "75c5419dff17d4631c21fb1cd21da51521ddd0f1",
+        "at": "2026-11-30T21:39:24Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 429910,
+          "cached": 28968064,
+          "output": 68858,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 429910,
+          "cached": 28968064,
+          "output": 68858,
+          "turns": 2
+        }
       }
     }
   },
