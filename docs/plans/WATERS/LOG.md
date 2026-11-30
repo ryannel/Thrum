@@ -2463,3 +2463,19 @@
   20.78333 seconds. The crests still read as rounded. The portable Metal noon section records the
   visible triangles before reconstruction and supplies the baseline for crest shaping.
   [Revised gale baseline](../../../.orchestrate/evidence/WATERS/WP10/gale-surface-relative/review.md).
+
+- 2026-11-30 WP10.15 passed on portable Metal at `da5262ac4`. The recorded
+  high-lake drag admits A, B, C with quick preparation and A, C when the first
+  job is held. Replays reproduce the admitted targets, stages and ticks, and the
+  counted fallback agrees bit for bit at the sheltered craft station.
+  [Replay and query evidence](../../../.orchestrate/evidence/WATERS/WP10/high-lake-replay.md).
+- 2026-11-30 High-lake Trade and Strong now share startup, worker preparation
+  and fixed-tick publication on Mac and Chrome. The surface, optics, camera
+  and meter read the prepared field at presentation time. Hardware Chrome
+  checked both startup cases, named clicks and files on the cooked route.
+  [Chrome endpoint evidence](../../../.orchestrate/evidence/WATERS/WP10/high-lake-live-chrome-retake.json).
+- 2026-11-30 The continuous-field comparison for the original noon Gale
+  checkpoint reaches 2.54 m at the crest, matching the drawn height. The
+  resolved wind cascades contribute up to 0.48 m over the section. WP10.3
+  still needs the revised crest, whitewater and spray treatment.
+  [Drawn and sampled section](../../../.orchestrate/evidence/WATERS/WP10/gale-surface-relative/continuous-section.json).

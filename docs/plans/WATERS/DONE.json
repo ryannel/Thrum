@@ -2340,8 +2340,8 @@
           "statement": "For a three-edit wind drag A, B, C with a lake-stage change at C, one live preparation schedule admits A, B, C and another admits A, C. Replaying each recording with the opposite preparation delays reproduces its admitted revisions, targets, stages and effective ticks. At a fixed sheltered float station, the CPU fallback reads the live run's long-wave height, four shelter gains and lake level at the same use ticks during B's possible response and during C's response.",
           "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/high-lake-replay.md",
           "verdict": "",
           "review": ""
         }
