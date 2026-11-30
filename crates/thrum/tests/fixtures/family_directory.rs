@@ -1,3 +1,5 @@
+//! Counts directory-sized allocations in windowless family rules.
+
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
@@ -19,7 +21,11 @@ fn observe(bytes: usize) {
     });
 }
 
-// SAFETY: Every request is forwarded unchanged to `System`.
+#[expect(
+    unsafe_code,
+    reason = "the test allocator forwards unchanged requests to System"
+)]
+// SAFETY: Every request is forwarded unchanged to the system allocator.
 unsafe impl GlobalAlloc for Counter {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         observe(layout.size());
@@ -42,7 +48,11 @@ unsafe impl GlobalAlloc for Counter {
 #[global_allocator]
 static ALLOCATOR: Counter = Counter;
 
-fn arm(query: Query<Entity>) {
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn arm(query: Query<'_, Entity>) {
     let count = query.count() as usize;
     assert!(count >= 32);
     ROOT_SIZED.set(0);
@@ -54,20 +64,24 @@ fn control() {
     assert_eq!(ROOT_SIZED.get(), 0);
 }
 
-fn family(_: Family) {
+fn family(_: Family<'_>) {
     control();
 }
 
-fn structural(_: Entities) {
+fn structural(_: Entities<'_>) {
     control();
 }
 
+#[expect(
+    clippy::print_stdout,
+    reason = "the integration test reads the fixture output"
+)]
 fn main() -> Result {
     for count in [32, 128, 256] {
         let mut game = Game::new("shared live directory")
             .max_entities(count)
             .scene(move |scene: &mut Scene| {
-                scene.on_enter(move |mut entities: Entities| {
+                scene.on_enter(move |mut entities: Entities<'_>| {
                     for _ in 0..count {
                         entities.spawn(());
                     }
@@ -76,7 +90,9 @@ fn main() -> Result {
             })
             .test()?;
         game.step_ticks(2)?;
-        println!("{count} independent roots: zero directory-sized allocations for Family, Entities and the control");
+        println!(
+            "{count} independent roots: zero directory-sized allocations for Family, Entities and the control"
+        );
     }
     Ok(())
 }

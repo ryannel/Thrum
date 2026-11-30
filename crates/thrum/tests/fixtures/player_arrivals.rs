@@ -1,3 +1,5 @@
+//! Checks how linked player and bot prefabs enter a scene.
+
 use thrum::prelude::*;
 
 #[derive(Component)]
@@ -24,38 +26,52 @@ struct Arena;
 
 prefabs! { const HERO: Prefab = "hero"; }
 
-fn spawn(joined: Joined, placement: Res<Placement>) -> impl Spawn + use<> {
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn spawn(joined: Joined, placement: Res<'_, Placement>) -> impl Spawn + use<> {
     HERO.at(joined.player.index(), 0)
         .child((Child(placement.0 + joined.player.index()),))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn early(
-    events: Events<CharacterSpawned>,
-    left: Events<PlayerLeft>,
-    scores: Res<PerPlayer<u32>>,
-    mut seen: ResMut<Observed>,
-    players: Players,
-    children: Query<&Child>,
+    events: Events<'_, CharacterSpawned>,
+    left: Events<'_, PlayerLeft>,
+    scores: Res<'_, PerPlayer<u32>>,
+    mut seen: ResMut<'_, Observed>,
+    players: Players<'_>,
+    children: Query<'_, &Child>,
 ) {
-    seen.early = events.read().count() as u32;
+    seen.early = u32::try_from(events.read().count()).expect("fixture count fits in u32");
     for event in events.read() {
         assert_eq!(players.character(event.player), Some(event.character));
     }
-    assert!(children.count() >= players.count() as u32);
+    assert!(children.count() >= u32::try_from(players.count()).expect("fixture count fits in u32"));
     for event in left.read() {
         assert_eq!(scores.get(event.player), None);
-        seen.departed = *scores.departed(event.player).unwrap();
+        seen.departed = *scores
+            .departed(event.player)
+            .expect("the fixture has a character at this point");
     }
     if left.read().next().is_none() {
         seen.departed = 0;
     }
 }
 
-fn late(events: Events<CharacterSpawned>, mut seen: ResMut<Observed>) {
-    seen.late = events.read().count() as u32;
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn late(events: Events<'_, CharacterSpawned>, mut seen: ResMut<'_, Observed>) {
+    seen.late = u32::try_from(events.read().count()).expect("fixture count fits in u32");
 }
 
-fn change_character(mut players: PlayersMut, mut request: ResMut<CharacterRequest>) {
+fn change_character(mut players: PlayersMut<'_>, mut request: ResMut<'_, CharacterRequest>) {
     if std::mem::take(&mut request.respawn) {
         players.respawn(Player::FIRST);
     }
@@ -64,7 +80,7 @@ fn change_character(mut players: PlayersMut, mut request: ResMut<CharacterReques
     }
 }
 
-fn score(players: Players, mut values: ResMut<PerPlayer<u32>>) {
+fn score(players: Players<'_>, mut values: ResMut<'_, PerPlayer<u32>>) {
     for player in players.iter() {
         assert_eq!(values.departed(player), None);
         values[player] += 1;
@@ -97,7 +113,12 @@ fn main() -> Result {
     let first_hero = game.character(first)?;
     let second_hero = game.character(second)?;
     let read_child = |game: &mut thrum::TestGame, hero| -> Result<u32> {
-        let child = game.run(move |entities: Entities| entities.children(hero).next().unwrap())?;
+        let child = game.run(move |entities: Entities<'_>| {
+            entities
+                .children(hero)
+                .next()
+                .expect("the fixture has a character at this point")
+        })?;
         Ok(game.get::<Child>(child)?.0)
     };
     assert_eq!(read_child(&mut game, first_hero)?, 20);
@@ -106,7 +127,7 @@ fn main() -> Result {
     assert_eq!(game.resource::<Observed>()?.early, 2);
     assert_eq!(game.resource::<Observed>()?.late, 2);
     assert_eq!(game.events::<CharacterSpawned>().len(), 2);
-    assert!(game.events::<PlayerJoined>().is_empty());
+    assert_eq!(game.events::<PlayerJoined>(), []);
     game.step()?;
     assert_eq!(game.resource::<Observed>()?.early, 0);
     let third = game.join()?;
@@ -116,8 +137,12 @@ fn main() -> Result {
     let third_hero = game.character(third)?;
     assert_eq!(read_child(&mut game, third_hero)?, 22);
     let bot_hero = game.character(bot)?;
-    let bot_child =
-        game.run(move |entities: Entities| entities.children(bot_hero).next().unwrap())?;
+    let bot_child = game.run(move |entities: Entities<'_>| {
+        entities
+            .children(bot_hero)
+            .next()
+            .expect("the fixture has a character at this point")
+    })?;
     assert_eq!(game.get::<Child>(bot_child)?.0, 23);
     let person = game.join()?;
     assert_eq!(person.index(), bot.index());
@@ -163,7 +188,7 @@ fn main() -> Result {
     assert_eq!(game.character(first)?, other);
     assert!(game.alive(hero));
     assert_eq!(game.resource::<Observed>()?.late, 0);
-    assert!(game.events::<CharacterSpawned>().is_empty());
+    assert_eq!(game.events::<CharacterSpawned>(), []);
     Ok(())
 }
 
@@ -177,17 +202,27 @@ fn scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tic
         players.respawn(Player::FIRST);
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK lends rule parameters by value"
+    )]
     fn before(players: Players<'_>, arrivals: Events<'_, CharacterSpawned>) {
         assert_eq!(players.character(Player::FIRST), None);
         assert!(arrivals.read().next().is_none());
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK lends rule parameters by value"
+    )]
     fn after(
         players: Players<'_>,
         arrivals: Events<'_, CharacterSpawned>,
         mut poses: Query<'_, &Transform2d>,
     ) {
-        let character = players.character(Player::FIRST).unwrap();
+        let character = players
+            .character(Player::FIRST)
+            .expect("the fixture has a character at this point");
         assert_eq!(poses.under(character).count(), 1);
         assert_eq!(
             arrivals
@@ -198,6 +233,10 @@ fn scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tic
         );
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the SDK lends rule parameters by value"
+    )]
     fn after_respawn(players: Players<'_>, arrivals: Events<'_, CharacterSpawned>) {
         let events: Vec<_> = arrivals.read().collect();
         assert_eq!(events.len(), 2);
@@ -231,8 +270,8 @@ fn scene_entry_runs_in_written_order_and_delivers_each_arrival_through_first_tic
     let landing = game.events::<CharacterSpawned>();
     assert_eq!(landing.len(), 2);
     game.step()?;
-    assert!(game.events::<CharacterSpawned>().is_empty());
+    assert_eq!(game.events::<CharacterSpawned>(), []);
     game.step()?;
-    assert!(game.events::<CharacterSpawned>().is_empty());
+    assert_eq!(game.events::<CharacterSpawned>(), []);
     Ok(())
 }

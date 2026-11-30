@@ -1,15 +1,8 @@
 use thrum::prelude::*;
 
-use crate::prefabs::rustc;
-
 #[test]
 fn choosing_children_and_querying_their_owner() {
-    let output = rustc(include_str!("fixtures/ownership_game.rs.in"), true);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-ownership-game"), &[]);
 }
 
 #[derive(Component)]
@@ -144,42 +137,7 @@ fn under_yields_distinct_mutable_rows_in_attachment_order() -> Result {
 
 #[test]
 fn spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch() {
-    let output = rustc(
-        r#"
-        use thrum::prelude::*;
-        prefabs! { const RELIC: Prefab = "relic"; }
-        fn main() -> Result {
-            let mut game = Game::new("retired parent")
-                .prefab(RELIC, ())
-                .scene(|_: &mut Scene| {})
-                .test()?;
-            let parent = game.spawn(())?;
-            let before = game.digest();
-            let error = game.run(move |mut entities: Entities| {
-                assert!(entities.despawn(parent));
-                entities.spawn(RELIC.at_local(1, 0).under(parent));
-            }).expect_err("the retired parent cannot take a child");
-            let message = error.to_string();
-            assert_eq!(error.code(), "T0313");
-            assert!(message.contains(&format!("{parent:?}")));
-            assert!(message.contains("live or reserved entity"));
-            assert_eq!(game.digest(), before);
-            assert!(game.alive(parent));
-            let child = game.spawn(RELIC.at_local(1, 0).under(parent))?;
-            assert!(game.alive(child));
-            game.despawn(parent)?;
-            assert!(!game.alive(child));
-            assert_eq!(game.run(move |mut all: Query<Entity>| all.under(parent).count())?, 0);
-            Ok(())
-        }
-        "#,
-        true,
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-retired-parent"), &[]);
 }
 
 #[test]

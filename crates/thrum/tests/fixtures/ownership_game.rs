@@ -1,3 +1,5 @@
+//! Checks ownership queries and child visibility in a linked game.
+
 #![forbid(unsafe_code)]
 
 use thrum::prelude::*;
@@ -15,7 +17,7 @@ struct Charge(u32);
 #[derive(Resource, Default)]
 struct Owners(Option<[Entity; 5]>);
 
-fn start(mut entities: Entities, mut owners: ResMut<Owners>) {
+fn start(mut entities: Entities<'_>, mut owners: ResMut<'_, Owners>) {
     let keeper = entities.spawn(
         KEEPER
             .at(2, 3)
@@ -35,8 +37,12 @@ fn start(mut entities: Entities, mut owners: ResMut<Owners>) {
     owners.0 = Some([keeper, other, independent, no_children, gone]);
 }
 
-fn take_or_set_down(owners: Res<Owners>, mut entities: Entities, tick: Tick) {
-    let [keeper, _, wand, _, _] = owners.0.unwrap();
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn take_or_set_down(owners: Res<'_, Owners>, mut entities: Entities<'_>, tick: Tick) {
+    let [keeper, _, wand, _, _] = owners.0.expect("the fixture spawned this entity");
     let back = entities.part(keeper, BACK);
     if let Some(carried) = entities.children(back).next() {
         assert_eq!(carried, wand);
@@ -54,15 +60,19 @@ fn take_or_set_down(owners: Res<Owners>, mut entities: Entities, tick: Tick) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn inspect_before(
-    owners: Res<Owners>,
-    mut sleeping: Query<(Entity, &Charge), Disabled>,
-    enabled: Query<Entity>,
-    family: Family,
+    owners: Res<'_, Owners>,
+    mut sleeping: Query<'_, (Entity, &Charge), Disabled>,
+    enabled: Query<'_, Entity>,
+    family: Family<'_>,
     tick: Tick,
 ) {
     if tick.seconds() == seconds(1) {
-        let [keeper, _, _, _, _] = owners.0.unwrap();
+        let [keeper, _, _, _, _] = owners.0.expect("the fixture spawned this entity");
         let children: Vec<_> = family.children(keeper).collect();
         assert_eq!(children.len(), 3);
         assert_eq!(family.part(keeper, BACK), children[0]);
@@ -85,13 +95,18 @@ fn inspect_before(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn use_wands(
-    owners: Res<Owners>,
-    mut weapons: Query<(Entity, &mut Charge)>,
-    family: Family,
+    owners: Res<'_, Owners>,
+    mut weapons: Query<'_, (Entity, &mut Charge)>,
+    family: Family<'_>,
     tick: Tick,
 ) {
-    let [keeper, other, independent, empty, gone] = owners.0.unwrap();
+    let [keeper, other, independent, empty, gone] =
+        owners.0.expect("the fixture spawned this entity");
     if tick.seconds() == seconds(1) {
         let back = family.part(keeper, BACK);
         assert_eq!(family.parent(independent), Some(back));
@@ -121,8 +136,22 @@ fn use_wands(
         assert_eq!(weapons.under(other).count(), 1);
         assert_eq!(weapons.under(empty).count(), 0);
         assert_eq!(weapons.under(gone).count(), 0);
-        assert_eq!(weapons.get(independent).unwrap().1.0, 1);
-        assert_eq!(weapons.get(children[1]).unwrap().1.0, 12);
+        assert_eq!(
+            weapons
+                .get(independent)
+                .expect("the fixture spawned this entity")
+                .1
+                .0,
+            1
+        );
+        assert_eq!(
+            weapons
+                .get(children[1])
+                .expect("the fixture spawned this entity")
+                .1
+                .0,
+            12
+        );
     } else if tick.seconds() == seconds(2) {
         assert!(!family.alive(keeper));
         assert!(family.alive(independent));

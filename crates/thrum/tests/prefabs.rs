@@ -17,22 +17,15 @@ impl Drop for LinkedGame {
     }
 }
 
-pub(super) fn rustc(source: &str, link: bool) -> Output {
-    compile(source, if link { Compile::Run } else { Compile::Check })
+pub(super) fn check_game(source: &str) -> Output {
+    compile(source, true)
 }
 
 pub(super) fn build_game(source: &str) -> Output {
-    compile(source, Compile::Build)
+    compile(source, false)
 }
 
-#[derive(Clone, Copy)]
-enum Compile {
-    Check,
-    Build,
-    Run,
-}
-
-fn compile(source: &str, mode: Compile) -> Output {
+fn compile(source: &str, metadata_only: bool) -> Output {
     let (sdk_directory, dependencies) = compiler_dependencies();
     let sdk = sdk_library(&sdk_directory, &dependencies);
     let directory = std::env::current_exe()
@@ -49,12 +42,8 @@ fn compile(source: &str, mode: Compile) -> Output {
     let binary = directory.0.join("game");
     let mut rustc = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
     rustc.args(["--edition=2024", "--crate-name", "linked_game"]);
-    if matches!(mode, Compile::Check) {
+    if metadata_only {
         rustc.arg("--emit=metadata");
-    }
-    if matches!(mode, Compile::Run) {
-        // Keep the throwaway executable small for the host's first-launch assessment.
-        rustc.args(["-C", "strip=symbols"]);
     }
     for dependency in dependencies {
         rustc
@@ -78,36 +67,16 @@ fn compile(source: &str, mode: Compile) -> Output {
         .expect("rustc input")
         .write_all(source.as_bytes())
         .expect("send fixture source");
-    let output = child.wait_with_output().expect("collect compiler output");
-    if matches!(mode, Compile::Run) {
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        Command::new(binary).output().expect("run the linked game")
-    } else {
-        output
-    }
+    child.wait_with_output().expect("collect compiler output")
 }
 
 #[test]
 fn defaults_variants_required_inputs_and_definition_children() {
-    let output = rustc(include_str!("fixtures/prefab_game.rs.in"), true);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-prefab-game"), &[]);
 }
 
 #[test]
 fn family_parameters_share_the_live_directory_without_allocating() {
-    let output = rustc(include_str!("fixtures/family_directory.rs.in"), true);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-family-directory"), &[]);
     print!("{}", String::from_utf8_lossy(&output.stdout));
 }

@@ -1,6 +1,6 @@
 use thrum::prelude::*;
 
-use crate::prefabs::{build_game, rustc};
+use crate::prefabs::{build_game, check_game};
 
 fn assert_text(text: &str, parts: &[&str]) {
     for part in parts {
@@ -10,7 +10,7 @@ fn assert_text(text: &str, parts: &[&str]) {
 
 #[test]
 fn required_input_is_a_compile_error() {
-    let output = rustc(
+    let output = check_game(
         r#"
         use thrum::prelude::*;
         #[derive(Component)] struct Shot;
@@ -19,7 +19,6 @@ fn required_input_is_a_compile_error() {
         fn fire(mut entities: Entities<'_>) { entities.spawn(SHOT.at(0, 0)); }
         fn main() {}
     "#,
-        false,
     );
     assert!(!output.status.success());
     assert_text(
@@ -69,62 +68,44 @@ fn other_spawn_overrides_do_not_satisfy_required_inputs() {
 #[test]
 fn linked_declaration_with_a_defined_sibling_is_refused_at_startup() {
     assert_missing_declaration(
-        PAIR_OF_DECLARATIONS,
-        "game.prefab(BAT, ())",
-        LATE_SPAWN_RULE,
+        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
+        &["sibling"],
     );
 }
 
 #[test]
 fn linked_declaration_from_an_unused_block_is_refused_at_startup() {
-    assert_missing_declaration(r#"const LOST: Prefab = "lost";"#, "game", LATE_SPAWN_RULE);
+    assert_missing_declaration(
+        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab-alone"),
+        &[],
+    );
 }
 
 #[test]
 fn linked_declaration_used_as_a_base_is_refused_at_startup() {
     assert_missing_declaration(
-        PAIR_OF_DECLARATIONS,
-        "game.prefab(BAT, LOST.variant())",
-        "let _ = scene;",
+        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
+        &["base"],
     );
 }
 
 #[test]
 fn linked_declaration_used_as_a_part_is_refused_at_startup() {
     assert_missing_declaration(
-        PAIR_OF_DECLARATIONS,
-        r#"game.prefab(BAT, PrefabDef::new(()).part(Part::new("eye"), LOST.at_local(1, 2)))"#,
-        "let _ = scene;",
+        env!("CARGO_BIN_EXE_sdk-fixture-undefined-prefab"),
+        &["part"],
     );
 }
 
-const PAIR_OF_DECLARATIONS: &str = r#"const BAT: Prefab = "bat"; const LOST: Prefab = "lost";"#;
-const LATE_SPAWN_RULE: &str = "
-    scene.rules(|tick: Tick, mut entities: Entities<'_>| {
-        if tick.seconds() == seconds(100) {
-            entities.spawn(LOST.at(0, 0));
-        }
-    });
-";
-
-fn assert_missing_declaration(names: &str, definition: &str, rule: &str) {
-    let source = format!(
-        r#"
-        use thrum::prelude::*;
-        prefabs! {{ {names} }}
-        fn main() {{
-            let game = Game::new("missing prefab").tick_rate(1);
-            let game = {definition}.scene(|scene: &mut Scene| {{ {rule} }});
-            let error = game.test().err().expect("must refuse at startup");
-            println!("{{error}}");
-        }}
-        "#
-    );
-    let output = rustc(&source, true);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+fn assert_missing_declaration(binary: &str, args: &[&str]) {
+    let output = crate::fixture(binary, args);
+    let block = format!(
+        "prefabs! block {} at ",
+        std::path::Path::new(binary)
+            .file_stem()
+            .and_then(std::ffi::OsStr::to_str)
+            .expect("fixture binary")
+            .replace('-', "_")
     );
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
@@ -132,7 +113,7 @@ fn assert_missing_declaration(names: &str, definition: &str, rule: &str) {
             "T0210",
             "lost",
             "LOST",
-            "prefabs! block linked_game",
+            &block,
             "declared without a definition",
             "Game::prefab",
         ],
@@ -141,32 +122,7 @@ fn assert_missing_declaration(names: &str, definition: &str, rule: &str) {
 
 #[test]
 fn prefab_components_are_checked_against_rule_parameters_at_startup() {
-    let output = rustc(
-        r#"
-        use thrum::prelude::*;
-        #[derive(Component)] struct Health(u32);
-        #[derive(Component)] struct Left;
-        #[derive(Component)] struct Right;
-        prefabs! { const BAT: Prefab = "bat"; }
-        #[derive(Params)]
-        struct Fetch<'a> {
-            left: Query<'a, Option<&'a mut Health>, With<Left>>,
-            right: Query<'a, &'a Health, With<Right>>,
-        }
-        fn conflicting(_: Fetch) {}
-        fn main() {
-            let game = Game::new("query overlap").prefab(BAT, (Left, Right, Health(3)))
-                .scene(|scene: &mut Scene| scene.rules(conflicting));
-            println!("{}", game.test().err().expect("overlap must refuse at startup"));
-        }
-    "#,
-        true,
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-prefab-overlap"), &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -184,31 +140,7 @@ fn prefab_components_are_checked_against_rule_parameters_at_startup() {
 
 #[test]
 fn tuple_part_overlap_names_the_owning_prefab() {
-    let output = rustc(
-        r#"
-        use thrum::prelude::*;
-        #[derive(Component)] struct Charge(u32);
-        prefabs! { const PACK: Prefab = "field pack"; }
-        #[derive(Params)]
-        struct Access<'a> {
-            writer: Query<'a, &'a mut Charge>,
-            reader: Query<'a, &'a Charge>,
-        }
-        fn conflicting(_: Access) {}
-        fn main() {
-            let game = Game::new("tuple part overlap")
-                .prefab(PACK, PrefabDef::new(()).part(Part::new("battery"), (Charge(1),)))
-                .scene(|scene: &mut Scene| scene.rules(conflicting));
-            println!("{}", game.test().err().expect("overlap must refuse at startup"));
-        }
-        "#,
-        true,
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-tuple-part-overlap"), &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &[
@@ -225,36 +157,9 @@ fn tuple_part_overlap_names_the_owning_prefab() {
 
 #[test]
 fn startup_overlap_includes_disabled_ancestors() {
-    let output = rustc(
-        r#"
-        use thrum::prelude::*;
-        #[derive(Component)] struct Charge(u32);
-        prefabs! {
-            const RELIC: Prefab = "relic";
-            const PACK: Prefab = "pack";
-            const KEEPER: Prefab = "keeper";
-        }
-        #[derive(Params)]
-        struct SharedCharge<'a> {
-            writer: Query<'a, &'a mut Charge, Disabled>,
-            reader: Query<'a, &'a Charge, Disabled>,
-        }
-        fn conflicting(_: SharedCharge) {}
-        fn main() {
-            let game = Game::new("authored disabling")
-                .prefab(RELIC, (Charge(1),))
-                .prefab(PACK, PrefabDef::new(()).child(RELIC.at_local(1, 0)))
-                .prefab(KEEPER, PrefabDef::new(()).child(PACK.at_local(0, 0).disabled()))
-                .scene(|scene: &mut Scene| scene.rules(conflicting));
-            println!("{}", game.test().err().expect("inherited overlap must refuse at startup"));
-        }
-        "#,
-        true,
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+    let output = crate::fixture(
+        env!("CARGO_BIN_EXE_sdk-fixture-disabled-ancestor-overlap"),
+        &[],
     );
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
@@ -358,36 +263,7 @@ fn invalid_family_edits_leave_the_tick_and_places_unchanged() -> Result {
 
 #[test]
 fn a_missing_named_part_refuses_the_prefab_tick() {
-    let output = rustc(
-        r#"
-        use thrum::prelude::*;
-        prefabs! { const BAT: Prefab = "bat"; }
-        const EYE: Part = Part::new("eye");
-        fn inspect(bat: Single<'_, Entity>, mut entities: Entities<'_>) {
-            entities.part(*bat, EYE);
-            entities.despawn(*bat);
-        }
-        fn main() -> Result {
-            let mut game = Game::new("missing part").max_entities(4)
-                .prefab(BAT, ())
-                .scene(|scene: &mut Scene| scene.rules(inspect)).test()?;
-            let bat = game.spawn(BAT.at(2, 3))?;
-            let digest = game.digest();
-            let error = game.step().expect_err("the bat's prefab has no eye");
-            assert_eq!(game.digest(), digest);
-            assert!(game.alive(bat));
-            assert_eq!(game.get::<Transform2d>(bat)?, Transform2d::at(2, 3));
-            println!("{error}");
-            Ok(())
-        }
-        "#,
-        true,
-    );
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-missing-part"), &[]);
     assert_text(
         &String::from_utf8_lossy(&output.stdout),
         &["T0309", "inspect", "eye", "no such part", "PrefabDef::part"],

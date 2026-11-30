@@ -1,6 +1,6 @@
 use thrum::{TestGame, prelude::*};
 
-use crate::prefabs::rustc;
+use crate::prefabs::check_game;
 
 fn text(error: &Error, expected: &[&str]) {
     let text = error.to_string();
@@ -84,10 +84,7 @@ fn compile_time_input_mistakes_name_the_cause_and_repair() {
         ),
     ];
     for (code, diagnostics) in cases {
-        let output = rustc(
-            &format!("use thrum::prelude::*; {code} fn main() {{}}"),
-            false,
-        );
+        let output = check_game(&format!("use thrum::prelude::*; {code} fn main() {{}}"));
         assert!(!output.status.success(), "{code}");
         let stderr = String::from_utf8_lossy(&output.stderr);
         for needle in *diagnostics {

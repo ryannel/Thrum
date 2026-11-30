@@ -1,5 +1,7 @@
 //! Windowless examples and regression checks for the game SDK.
 
+use std::process::{Command, Output};
+
 mod arrivals;
 mod input;
 mod mistakes;
@@ -28,3 +30,18 @@ mod level_pieces;
 mod one_way_platform;
 mod placed_glyphs;
 mod tiled_geometry;
+
+fn fixture(binary: &str, args: &[&str]) -> Output {
+    let output = Command::new(binary)
+        .args(args)
+        .output()
+        .expect("run the Cargo-built game fixture");
+    assert!(
+        output.status.success(),
+        "{binary} {args:?} exited with {}\n{}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}

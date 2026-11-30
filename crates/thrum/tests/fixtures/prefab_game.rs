@@ -1,3 +1,5 @@
+//! Checks required fields, defaults, variants, and authored prefab children.
+
 use thrum::prelude::*;
 
 prefabs! {
@@ -47,22 +49,36 @@ fn prefabs(game: Game) -> Game {
             .with(Health(4))
             .with(DefaultOnly(17))
             .child(GEM.at_local(1, 0))
-            .part(EYE, GEM.at_local(0, 2).tweak(|pose: &mut Transform2d| pose.scale = Num::from(2)))
+            .part(
+                EYE,
+                GEM.at_local(0, 2)
+                    .tweak(|pose: &mut Transform2d| pose.scale = Num::from(2)),
+            )
             .part(BACK, ()),
     )
     .prefab(GEM, (Gem,))
     .prefab(SHOT, ())
     .prefab(CELL, ())
-    .prefab(LARGE_CELL, CHARGED.variant().tweak(|pose: &mut Transform2d| pose.scale = Num::from(3)))
+    .prefab(
+        LARGE_CELL,
+        CHARGED
+            .variant()
+            .tweak(|pose: &mut Transform2d| pose.scale = Num::from(3)),
+    )
     .prefab(
         CHARGED,
         PrefabDef::new((Health(1), Transform2d::at(1, 2).turned(Angle::degrees(90))))
             .child(RELIC.at_point(vec3(2, 0, 4))),
     )
-    .prefab(RELIC, (Transform3d::at(1, 2, 3).turned_y(Angle::degrees(90)).scaled(2),))
+    .prefab(
+        RELIC,
+        (Transform3d::at(1, 2, 3)
+            .turned_y(Angle::degrees(90))
+            .scaled(2),),
+    )
 }
 
-fn populate(mut entities: Entities, mut actors: ResMut<Actors>) {
+fn populate(mut entities: Entities<'_>, mut actors: ResMut<'_, Actors>) {
     let bat = entities.spawn(BAT.at(2, 3));
     let elite = entities.spawn(
         ELITE_BAT
@@ -89,7 +105,10 @@ fn main() -> Result {
     )
     .test()?;
     game.step()?;
-    let [bat, elite, gem, shot] = game.resource::<Actors>()?.0.unwrap();
+    let [bat, elite, gem, shot] = game
+        .resource::<Actors>()?
+        .0
+        .expect("the fixture spawned this entity");
     assert_eq!(game.get::<Health>(bat)?, Health(4));
     assert_eq!(game.get::<Health>(elite)?, Health(10));
     assert_eq!(game.get::<DefaultOnly>(elite)?, DefaultOnly(17));
@@ -106,7 +125,7 @@ fn main() -> Result {
     assert_eq!(game.get::<Velocity>(shot)?, Velocity(vec2(6, 0)));
     assert_eq!(game.get::<Transform2d>(gem)?, Transform2d::at(8, 9));
     assert_eq!(game.get::<Transform2d>(bat)?, Transform2d::at(2, 3));
-    let children = game.run(move |tree: Family| {
+    let children = game.run(move |tree: Family<'_>| {
         let children: Vec<_> = tree.children(bat).collect();
         assert_eq!(children.len(), 3);
         assert_eq!(tree.part(bat, EYE), children[1]);
@@ -116,7 +135,10 @@ fn main() -> Result {
         children
     })?;
     assert_eq!(game.get::<Transform2d>(children[0])?, Transform2d::at(1, 0));
-    assert_eq!(game.get::<Transform2d>(children[1])?, Transform2d::at(0, 2).scaled(2));
+    assert_eq!(
+        game.get::<Transform2d>(children[1])?,
+        Transform2d::at(0, 2).scaled(2)
+    );
     assert!(game.despawn(bat)?);
     assert!(children.into_iter().all(|child| !game.alive(child)));
     let more = game.spawn(ELITE_BAT.at(6, 7))?;
@@ -132,8 +154,14 @@ fn main() -> Result {
             .tweak(|pose: &mut Transform3d| pose.scale = Num::from(2)),
     )?;
     let placed_last = game.spawn(GEM.at(2, 3).with(Transform2d::at(7, 8)).at(5, 6))?;
-    assert_eq!(game.get::<Transform2d>(replaced)?, Transform2d::at(7, 8).scaled(2));
-    assert_eq!(game.get::<Transform3d>(tweaked)?, Transform3d::at(2, 3, 4).scaled(2));
+    assert_eq!(
+        game.get::<Transform2d>(replaced)?,
+        Transform2d::at(7, 8).scaled(2)
+    );
+    assert_eq!(
+        game.get::<Transform3d>(tweaked)?,
+        Transform3d::at(2, 3, 4).scaled(2)
+    );
     assert_eq!(game.get::<Transform2d>(placed_last)?, Transform2d::at(5, 6));
     ordered_spawn_edits()?;
     point_placement_and_required_inputs()?;
@@ -153,13 +181,19 @@ fn ordered_spawn_edits() -> Result {
             .tweak(|pose: &mut Transform2d| pose.position.y = Num::from(7))
             .turned(turn),
     )?;
-    assert_eq!(game.get::<Transform2d>(moved)?, Transform2d::at(9, 7).scaled(3).turned(turn));
+    assert_eq!(
+        game.get::<Transform2d>(moved)?,
+        Transform2d::at(9, 7).scaled(3).turned(turn)
+    );
     let replaced = game.spawn(
         GEM.at_point(vec3(1, 2, 3))
             .with(Transform3d::at(7, 8, 9).scaled(2))
             .turned(turn),
     )?;
-    assert_eq!(game.get::<Transform3d>(replaced)?, Transform3d::at(7, 8, 9).scaled(2).turned_y(turn));
+    assert_eq!(
+        game.get::<Transform3d>(replaced)?,
+        Transform3d::at(7, 8, 9).scaled(2).turned_y(turn)
+    );
     let cell = game.spawn(CELL.at(3, 4).with(Shot(5)).with(Transform2d::at(8, 9)))?;
     assert_eq!(game.get::<Shot>(cell)?, Shot(5));
     assert_eq!(game.get::<Transform2d>(cell)?, Transform2d::at(8, 9));
@@ -171,8 +205,11 @@ fn ordered_spawn_edits() -> Result {
 
 fn point_placement_and_required_inputs() -> Result {
     let mut game = prefabs(
-        Game::new("point placement and required inputs").component::<Health>().scene(|_: &mut Scene| {}),
-    ).test()?;
+        Game::new("point placement and required inputs")
+            .component::<Health>()
+            .scene(|_: &mut Scene| {}),
+    )
+    .test()?;
     let turn = Angle::degrees(90);
     let placed = game.spawn(LARGE_CELL.at(4, 5).with(Health(7)).with(Shot(42)))?;
     let unmoved = game.spawn(LARGE_CELL.with(Shot(42)).with(Health(7)))?;
@@ -180,29 +217,62 @@ fn point_placement_and_required_inputs() -> Result {
         assert_eq!(game.get::<Shot>(entity)?, Shot(42));
         assert_eq!(game.get::<Health>(entity)?, Health(7));
     }
-    assert_eq!(game.get::<Transform2d>(placed)?, Transform2d::at(4, 5).turned(turn).scaled(3));
-    assert_eq!(game.get::<Transform2d>(unmoved)?, Transform2d::at(1, 2).turned(turn).scaled(3));
-    let child = game.run(move |tree: Family| tree.children(placed).next().unwrap())?;
-    assert_eq!(game.get::<Transform3d>(child)?, Transform3d::at(2, 0, 4).turned_y(turn).scaled(2));
+    assert_eq!(
+        game.get::<Transform2d>(placed)?,
+        Transform2d::at(4, 5).turned(turn).scaled(3)
+    );
+    assert_eq!(
+        game.get::<Transform2d>(unmoved)?,
+        Transform2d::at(1, 2).turned(turn).scaled(3)
+    );
+    let child = game.run(move |tree: Family<'_>| {
+        tree.children(placed)
+            .next()
+            .expect("the fixture spawned this entity")
+    })?;
+    assert_eq!(
+        game.get::<Transform3d>(child)?,
+        Transform3d::at(2, 0, 4).turned_y(turn).scaled(2)
+    );
 
     let placed = game.spawn(RELIC.at_point(vec3(4, 5, 6)))?;
     let unmoved = game.spawn(RELIC.with(()))?;
-    assert_eq!(game.get::<Transform3d>(placed)?, Transform3d::at(4, 5, 6).turned_y(turn).scaled(2));
-    assert_eq!(game.get::<Transform3d>(unmoved)?, Transform3d::at(1, 2, 3).turned_y(turn).scaled(2));
+    assert_eq!(
+        game.get::<Transform3d>(placed)?,
+        Transform3d::at(4, 5, 6).turned_y(turn).scaled(2)
+    );
+    assert_eq!(
+        game.get::<Transform3d>(unmoved)?,
+        Transform3d::at(1, 2, 3).turned_y(turn).scaled(2)
+    );
 
     let ordered = game.spawn(
-        SHOT.at(0, 0).with(Health(7)).with(Velocity(vec2(4, 5))).with(Shot(3)).with(Shot(6)),
+        SHOT.at(0, 0)
+            .with(Health(7))
+            .with(Velocity(vec2(4, 5)))
+            .with(Shot(3))
+            .with(Shot(6)),
     )?;
     assert_eq!(game.get::<Shot>(ordered)?, Shot(6));
     assert_eq!(game.get::<Velocity>(ordered)?, Velocity(vec2(4, 5)));
     assert_eq!(game.get::<Health>(ordered)?, Health(7));
-    let bundled = game.spawn(SHOT.at(0, 0).with((Velocity(vec2(5, 6)), Health(8), Shot(7))))?;
+    let bundled = game.spawn(
+        SHOT.at(0, 0)
+            .with((Velocity(vec2(5, 6)), Health(8), Shot(7))),
+    )?;
     assert_eq!(game.get::<Shot>(bundled)?, Shot(7));
     assert_eq!(game.get::<Velocity>(bundled)?, Velocity(vec2(5, 6)));
     assert_eq!(game.get::<Health>(bundled)?, Health(8));
 
-    let overridden = game.spawn(GEM.with(Transform2d::at(7, 8).scaled(2)).turned(turn).at(5, 6))?;
-    assert_eq!(game.get::<Transform2d>(overridden)?, Transform2d::at(5, 6).turned(turn).scaled(2));
+    let overridden = game.spawn(
+        GEM.with(Transform2d::at(7, 8).scaled(2))
+            .turned(turn)
+            .at(5, 6),
+    )?;
+    assert_eq!(
+        game.get::<Transform2d>(overridden)?,
+        Transform2d::at(5, 6).turned(turn).scaled(2)
+    );
     Ok(())
 }
 
@@ -218,7 +288,11 @@ thread_local! {
     static ALLOCATIONS: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-// SAFETY: Every request is forwarded unchanged to System, the sole allocator.
+#[expect(
+    unsafe_code,
+    reason = "the test allocator forwards unchanged requests to System"
+)]
+// SAFETY: Every request is forwarded unchanged to the system allocator.
 unsafe impl GlobalAlloc for CountAllocations {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count_allocation();
@@ -249,7 +323,15 @@ fn count_allocation() {
     });
 }
 
-fn spawn_repeatedly(tick: Tick, existing: Query<Entity, WithDisabled>, mut entities: Entities) {
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn spawn_repeatedly(
+    tick: Tick,
+    existing: Query<'_, Entity, WithDisabled>,
+    mut entities: Entities<'_>,
+) {
     for entity in &existing {
         entities.despawn(entity);
     }
@@ -267,21 +349,24 @@ fn spawn_repeatedly(tick: Tick, existing: Query<Entity, WithDisabled>, mut entit
 }
 
 fn flat_transform_writes() -> Result {
-    let write = |mut query: Query<&mut Transform2d>, _entities: Entities| {
+    let write = |mut query: Query<'_, &mut Transform2d>, _entities: Entities<'_>| {
         ALLOCATIONS.set(Some(0));
         for pose in &mut query {
             pose.position.x += Num::ONE;
         }
         assert_eq!(ALLOCATIONS.replace(None), Some(0));
     };
-    let mut game = prefabs(Game::new("flat transforms").max_entities(256).scene(move |scene: &mut Scene| {
-        scene.on_enter(|mut entities: Entities| {
-            for _ in 0..256 {
-                entities.spawn((Transform2d::ORIGIN,));
-            }
-        });
-        scene.rules(write);
-    })).test()?;
+    let mut game = prefabs(Game::new("flat transforms").max_entities(256).scene(
+        move |scene: &mut Scene| {
+            scene.on_enter(|mut entities: Entities<'_>| {
+                for _ in 0..256 {
+                    entities.spawn((Transform2d::ORIGIN,));
+                }
+            });
+            scene.rules(write);
+        },
+    ))
+    .test()?;
     game.step_ticks(2)?;
     let digest = game.digest();
     game.rewind(1)?;
@@ -314,7 +399,7 @@ fn reuse_a_cancelled_birth() -> Result {
             .scene(|_: &mut Scene| {}),
     )
     .test()?;
-    let (cancelled, landed) = game.run(|mut entities: Entities| {
+    let (cancelled, landed) = game.run(|mut entities: Entities<'_>| {
         let queued = entities.spawn(
             SHOT.with((Shot(1), Velocity(vec2(1, 0))))
                 .at(1, 0)
@@ -340,7 +425,7 @@ fn retry_after_tweak_panic() -> Result {
     .test()?;
     let before = game.digest();
     let failure = game
-        .run(|mut entities: Entities| {
+        .run(|mut entities: Entities<'_>| {
             entities.spawn(
                 SHOT.with((Shot(3), Velocity(vec2(1, 0))))
                     .tweak(|_: &mut Shot| panic!("intentional tweak failure")),
