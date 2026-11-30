@@ -194,7 +194,7 @@ fn frame_admission_recovers_during_sustained_late_callbacks() {
     account.finish();
     assert_eq!(
         account.counts(),
-        "refresh opportunities=2547; served=1273; excess_present_records=0; display_link=0; late_request=1274; frame_slot=0; drawable=0; encode_submit=0"
+        "refresh opportunities=2547; served=1273; excess_present_records=0; display_link=0; late_request=1; frame_slot=0; drawable=0; encode_submit=1273"
     );
 }
 

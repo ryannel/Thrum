@@ -89,10 +89,26 @@ struct Closed {
     index: Option<usize>,
 }
 
-struct Request {
+struct RequestTarget {
     target: f64,
-    late: bool,
     closed: Option<Closed>,
+}
+
+struct Projection {
+    arrived: f64,
+    confirmed: Option<RequestTarget>,
+}
+
+struct ProjectedOutcome {
+    from: f64,
+    arrived: f64,
+    place: Place,
+}
+
+struct Request {
+    callback: RequestTarget,
+    late: bool,
+    projection: Option<Projection>,
 }
 
 #[derive(Clone, Copy)]
@@ -113,6 +129,7 @@ pub(super) struct Account {
     latest_closed: Option<Closed>,
     presents: [Option<Present>; 2],
     request: Option<Request>,
+    projected_outcome: Option<ProjectedOutcome>,
     measurement: Option<Measurement>,
     opportunities: u64,
     served: u64,
@@ -167,6 +184,25 @@ impl Account {
             self.previous_end = Some(target - period);
         }
         let mut current = Opportunity::new(target, Place::LateRequest);
+        let start = self.previous_end.expect("tracked interval start");
+        // The real callback can shift phase slightly. Match the immediately
+        // following interval by its start, and keep inferred gaps as link misses.
+        if let Some(outcome) = self.projected_outcome.take()
+            && start.to_bits() == outcome.from.to_bits()
+            && outcome.arrived < target
+        {
+            current.place = outcome.place;
+        }
+        if let Some(request) = &mut self.request
+            && let Some(projection) = &mut request.projection
+            && start.to_bits() == request.callback.target.to_bits()
+            && projection.arrived < target
+        {
+            projection.confirmed = Some(RequestTarget {
+                target,
+                closed: None,
+            });
+        }
         self.place_pending(&mut current);
         self.current = Some(current);
     }
@@ -190,9 +226,9 @@ impl Account {
                 })
             });
         self.request = Some(Request {
-            target,
+            callback: RequestTarget { target, closed },
             late: arrived >= target,
-            closed,
+            projection: None,
         });
         self.current
             .filter(|row| row.target.to_bits() == target.to_bits())
@@ -212,13 +248,20 @@ impl Account {
                 .is_some_and(|row| row.target.to_bits() == target.to_bits())
             && (target..target + period).contains(&arrived)
         {
+            let interval_served = self
+                .presents
+                .iter()
+                .flatten()
+                .any(|call| call.time >= target);
+            if !interval_served {
+                self.request.as_mut().expect("begun request").projection = Some(Projection {
+                    arrived,
+                    confirmed: None,
+                });
+            }
             return Admission {
                 target: target + period,
-                interval_served: self
-                    .presents
-                    .iter()
-                    .flatten()
-                    .any(|call| call.time >= target),
+                interval_served,
             };
         }
         Admission {
@@ -237,11 +280,7 @@ impl Account {
             let before = closed.row.unserved();
             closed.row.record_present(present);
             self.revise(closed, before);
-            if let Some(request) = &mut self.request
-                && request.target.to_bits() == closed.row.target.to_bits()
-            {
-                request.closed = Some(closed);
-            }
+            self.track_closed(closed);
             return;
         }
         if let Some(row) = &mut self.current
@@ -265,19 +304,40 @@ impl Account {
         };
         // Refusals can be retried on the same target. Preserve a stage reached by
         // an earlier on-time attempt if a later retry only finds an expired target.
-        let update = |row: &mut Opportunity| {
+        self.update_opportunity(&request.callback, |row| {
             if !request.late {
                 row.place = place;
             }
             if let Some((time, submission)) = call {
                 row.requested_present = Some(Present { time, submission });
             }
-        };
+        });
+        if let Some(projection) = request.projection {
+            if let Some(confirmed) = projection.confirmed {
+                self.update_opportunity(&confirmed, |row| row.place = place);
+            } else if self
+                .current
+                .is_some_and(|row| row.target.to_bits() == request.callback.target.to_bits())
+            {
+                self.projected_outcome = Some(ProjectedOutcome {
+                    from: request.callback.target,
+                    arrived: projection.arrived,
+                    place,
+                });
+            }
+        }
+    }
+
+    fn update_opportunity(
+        &mut self,
+        target: &RequestTarget,
+        update: impl FnOnce(&mut Opportunity),
+    ) {
         if let Some(row) = &mut self.current
-            && row.target.to_bits() == request.target.to_bits()
+            && row.target.to_bits() == target.target.to_bits()
         {
             update(row);
-        } else if let Some(mut closed) = request.closed {
+        } else if let Some(mut closed) = target.closed {
             let before = closed.row.unserved();
             update(&mut closed.row);
             self.revise(closed, before);
@@ -338,10 +398,21 @@ impl Account {
         });
         let closed = Closed { row, start, index };
         self.latest_closed = Some(closed);
-        if let Some(request) = &mut self.request
-            && row.target.to_bits() == request.target.to_bits()
-        {
-            request.closed = Some(closed);
+        self.track_closed(closed);
+    }
+
+    fn track_closed(&mut self, closed: Closed) {
+        if let Some(request) = &mut self.request {
+            if closed.row.target.to_bits() == request.callback.target.to_bits() {
+                request.callback.closed = Some(closed);
+            } else if let Some(confirmed) = request
+                .projection
+                .as_mut()
+                .and_then(|projection| projection.confirmed.as_mut())
+                && closed.row.target.to_bits() == confirmed.target.to_bits()
+            {
+                confirmed.closed = Some(closed);
+            }
         }
     }
 
@@ -508,6 +579,84 @@ mod tests {
         assert!(rows[0].interval_present.is_none());
         assert_eq!(rows[1].interval_present.unwrap().submission, 7);
         assert!(rows[1].unserved().is_none());
+    }
+
+    #[test]
+    fn projected_submission_miss_keeps_both_the_callback_and_actual_call() {
+        // Valley request 535 was admitted for the next deadline. It called
+        // present after that deadline, while the next callback was current.
+        let mut account = Account::default();
+        account.set_fixed_rate(true);
+        account.measure(0.0, 1.0);
+        account.callback(PERIOD, PERIOD);
+        let admission = account.admit(PERIOD, 0.13, Some(PERIOD));
+        assert_eq!(admission.target.to_bits(), (2.0 * PERIOD).to_bits());
+        account.callback(2.0 * PERIOD, PERIOD);
+        account.callback(3.0 * PERIOD, PERIOD);
+        account.present(0.27, 279);
+        account.complete(Place::EncodeSubmit, Some((0.27, 279)));
+        account.finish();
+
+        assert_eq!((account.opportunities, account.served), (3, 1));
+        assert_eq!(account.unserved, [0, 1, 0, 0, 1]);
+        let rows = account.measurement.unwrap().rows;
+        assert_eq!(rows[0].unserved(), Some(Place::LateRequest));
+        assert_eq!(rows[0].requested_present.unwrap().submission, 279);
+        assert_eq!(rows[1].unserved(), Some(Place::EncodeSubmit));
+        assert!(rows[1].requested_present.is_none());
+        assert_eq!(rows[2].interval_present.unwrap().submission, 279);
+    }
+
+    #[test]
+    fn projected_refusal_is_applied_when_the_next_callback_confirms_the_interval() {
+        // Valley request 715 found both slots occupied and completed before
+        // the projected deadline. Also cover a shifted real deadline.
+        for place in [Place::FrameSlot, Place::Drawable] {
+            let mut account = Account::default();
+            account.set_fixed_rate(true);
+            account.measure(0.0, 1.0);
+            account.callback(PERIOD, PERIOD);
+            account.admit(PERIOD, 0.13, Some(PERIOD));
+            account.complete(place, None);
+            account.callback(0.249, PERIOD);
+            // A later request for this interval expires without overwriting
+            // the failure already recorded by the earlier attempt.
+            account.begin(0.249, 0.250);
+            account.complete(Place::EncodeSubmit, None);
+            account.finish();
+
+            assert_eq!(account.unserved[place as usize], 1);
+            let rows = account.measurement.unwrap().rows;
+            assert_eq!(rows[0].unserved(), Some(Place::LateRequest));
+            assert_eq!(rows[1].unserved(), Some(place));
+        }
+    }
+
+    #[test]
+    fn an_unconfirmed_projection_preserves_link_gaps_and_late_arrivals() {
+        for (arrived, next, expected) in [
+            (0.13, 0.375, vec![Place::DisplayLink, Place::LateRequest]),
+            (0.245, 0.24, vec![Place::LateRequest]),
+        ] {
+            let mut account = Account::default();
+            account.set_fixed_rate(true);
+            account.measure(0.0, 1.0);
+            account.callback(PERIOD, PERIOD);
+            account.admit(PERIOD, arrived, Some(PERIOD));
+            account.complete(Place::FrameSlot, None);
+            account.callback(next, PERIOD);
+            account.finish();
+
+            let rows = account.measurement.unwrap().rows;
+            assert_eq!(rows[0].unserved(), Some(Place::LateRequest));
+            assert_eq!(
+                rows[1..]
+                    .iter()
+                    .filter_map(|row| row.unserved())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
     }
 
     #[test]
