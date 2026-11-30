@@ -179,7 +179,7 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         raise CaptureUnjudged(condition)
     if runtime["scenario"] == "off" or runtime.get("observer_only"):
         manifest.update(complete=True, packaging_pending=False, records=[])
-        return
+        return runtime
     frame_bytes = manifest['extent'][0] * manifest['extent'][1] * manifest.get('bytes_per_pixel', 4)
     verify_only = verify_only or manifest.get('capture_source', 'sdr') != 'sdr'
     encoding = runtime['spool_encoding']
@@ -216,6 +216,7 @@ def finalize(output, manifest, runtime=None, verify_only=False):
         manifest.pop('packaging_failure', None)
     manifest['deferred_packaging_total_ns'] = time.monotonic_ns() - begin
     manifest.update(complete=True, capture_complete=True, packaging_pending='packaging_failure' in manifest)
+    return runtime
 
 
 def preview(output, manifest, runtime, records):
@@ -342,18 +343,11 @@ def run(args):
     if args.finalize:
         manifest = json.loads((output / 'manifest.json').read_text())
         try:
-            finalize(output, manifest, verify_only=args.verify_only)
-        except CaptureUnjudged as error:
-            manifest.update(complete=False, capture_complete=False, could_not_judge=True, failure=str(error),
-                            packaging_pending=False, incomplete_conditions=str(error))
-        except CapturePackagingError as error:
-            manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
-        except OSError as error:
-            record_verification_failure(manifest, error)
-        except Exception as error:
-            manifest.update(complete=False, capture_complete=False, could_not_judge=False,
-                            packaging_pending=False, failure=str(error))
-            manifest.pop('incomplete_conditions', None)
+            with record_finalization(manifest):
+                finalize(output, manifest, verify_only=args.verify_only)
+        except Exception:
+            # The recorded verdict below supplies the exit code and diagnostic.
+            pass
         save_manifest(output, manifest)
         if not manifest['complete']:
             if manifest.get('could_not_judge'):
@@ -567,6 +561,28 @@ def run(args):
         if manifest.get('could_not_judge'):
             raise SystemExit(75)
         raise SystemExit(failure_detail(manifest))
+
+
+@contextmanager
+def record_finalization(manifest):
+    """Apply the same verdict when any finalizer fails on a retained capture."""
+    try:
+        yield
+    except CaptureUnjudged as error:
+        manifest.update(complete=False, capture_complete=False, could_not_judge=True,
+                        packaging_pending=False, failure=str(error), incomplete_conditions=str(error))
+        raise
+    except CapturePackagingError as error:
+        manifest.update(complete=False, packaging_pending=True, packaging_failure=str(error))
+        raise
+    except OSError as error:
+        record_verification_failure(manifest, error)
+        raise
+    except Exception as error:
+        manifest.update(complete=False, capture_complete=False, could_not_judge=False,
+                        packaging_pending=False, failure=str(error))
+        manifest.pop('incomplete_conditions', None)
+        raise
 
 
 def record_verification_failure(manifest, error):

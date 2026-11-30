@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 from apple_tile_m0 import digest, save
-from capture_v1_runtime import finalize, save_manifest
+from capture_v1_runtime import finalize, record_finalization, save_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK = ROOT / 'tmp/t2-capture-m3'
@@ -77,8 +77,11 @@ def session(output, name, case='variants', recipe='portable', policy=None, hold=
 
 
 def verify_images(directory, manifest, runtime, submitted):
-    finalize(directory, manifest, runtime, verify_only=True)
-    save_manifest(directory, manifest)
+    try:
+        with record_finalization(manifest):
+            finalize(directory, manifest, runtime, verify_only=True)
+    finally:
+        save_manifest(directory, manifest)
     assert manifest['complete'] and len(manifest['records']) == submitted
     assert [row['submit_ns'] for row in manifest['records']] == [row['submit_ns'] for row in runtime['images']]
 

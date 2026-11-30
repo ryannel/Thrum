@@ -17,7 +17,7 @@ import sys
 from compare_v1_pixels import compare
 from capture_progress import run_fixed_child, runtime_steps
 from capture_spool import decoded_frames
-from capture_v1_runtime import finalize, save_manifest
+from capture_v1_runtime import finalize, record_finalization, save_manifest
 from capture_result import CaptureUnjudged, reported_incomplete_condition
 from t2_writer_probe import package
 from run_v1_showcase import MOVING_IDENTITY, store_root
@@ -144,12 +144,30 @@ def run_t2(args, directory, name, options, stars='on'):
 
 def finish_t2(directory, viewing=False):
     manifest = json.loads((directory / 'manifest.json').read_text())
-    runtime = json.loads((directory / 'runtime.json').read_text())
-    finalize(directory, manifest, runtime, verify_only=not viewing)
-    save_manifest(directory, manifest)
+    try:
+        with record_finalization(manifest):
+            runtime = finalize(directory, manifest, verify_only=not viewing)
+        selected_paths = retain_t2_frames(directory, manifest, runtime, viewing)
+    finally:
+        save_manifest(directory, manifest)
     if not manifest['complete']:
         raise ValueError(f'{directory} source verification or packaging incomplete')
+    return {'complete': True, 'manifest_sha256': digest(directory / 'manifest.json'),
+            'images': len(runtime['images']), 'selected': selected_paths,
+            'exposure_packets': sum(len(row.get('exposure_gpu_words') or []) == 8 for row in runtime['images']),
+            'disk_free_after_bytes': shutil.disk_usage(directory).free}
+
+
+def checkpoint_frames(directory, manifest, runtime):
     frame_bytes = manifest['extent'][0] * manifest['extent'][1] * manifest['bytes_per_pixel']
+    source = directory / manifest['spool_file']
+    expected = runtime['writer_result']['Ok']['frame_sha256']
+    with record_finalization(manifest):
+        yield from decoded_frames(source, runtime['spool_encoding'], expected, frame_bytes,
+                                  manifest.get('record_limit', 1024))
+
+
+def retain_t2_frames(directory, manifest, runtime, viewing):
     selected = {0, len(runtime['images']) - 1}
     if viewing:
         selected.add(len(runtime['images']) // 2)
@@ -158,9 +176,7 @@ def finish_t2(directory, viewing=False):
                 selected.update(range(max(0, index - 2), min(len(runtime['images']), index + 3)))
     selected_paths = []
     if not viewing:
-        source = directory / manifest['spool_file']
-        expected = runtime['writer_result']['Ok']['frame_sha256']
-        for index, raw in enumerate(decoded_frames(source, runtime['spool_encoding'], expected, frame_bytes)):
+        for index, raw in enumerate(checkpoint_frames(directory, manifest, runtime)):
             if index not in selected:
                 continue
             suffix = 'rgba16f' if manifest['bytes_per_pixel'] == 8 else 'rgba8'
@@ -185,11 +201,7 @@ def finish_t2(directory, viewing=False):
                 removed += 1
         manifest['expanded_png_cleanup'] = {'removed_verified_duplicates': removed, 'retained': sorted(retained),
                                            'rebuild': 'rerun capture_v1_runtime.py --finalize with the retained source'}
-        save_manifest(directory, manifest)
-    return {'complete': True, 'manifest_sha256': digest(directory / 'manifest.json'),
-            'images': len(runtime['images']), 'selected': selected_paths,
-            'exposure_packets': sum(len(row.get('exposure_gpu_words') or []) == 8 for row in runtime['images']),
-            'disk_free_after_bytes': shutil.disk_usage(directory).free}
+    return selected_paths
 
 
 def run(args):

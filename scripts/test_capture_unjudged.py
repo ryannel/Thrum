@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -67,11 +68,12 @@ sys.exit(exit_code)
 """)
         self.binary.chmod(0o755)
 
-    def run_capture(self, name, runtime, *, pixels=b'', exit_code=0, child_diagnostic='', clock=(0,)):
+    def run_capture(self, name, runtime, *, pixels=b'', exit_code=0, child_diagnostic='', clock=(0,),
+                    admission='omit'):
         output = self.root / name
         args = argparse.Namespace(output=output, finalize=False, source='sdr', binary=self.binary,
             store=None, case=runtime['scenario'] if runtime else 'off', mode='realtime',
-            extent=[2, 2], params=self.params, profile=False, defer=True, verify_only=True)
+            extent=[2, 2], params=self.params, profile=False, defer=True, verify_only=True, admission=admission)
         encoding = 'zstd-delta' if (runtime or {}).get('spool_encoding') == 'ZstdDelta' else 'raw'
         environment = dict(CAPTURE_TEST_RUNTIME=json.dumps(runtime) if runtime else '',
                            CAPTURE_TEST_EXIT=str(exit_code), CAPTURE_TEST_PIXELS=pixels.hex(),
@@ -240,6 +242,108 @@ sys.exit(exit_code)
                     self.assertEqual(finalized['failure'], captured['failure'])
                     self.assertFalse(finalized.get('capture_complete'))
                     self.assertIn(condition, result[2])
+
+    def test_matrix_hash_failure_survives_spool_restore(self):
+        route = self.root / 'route.json'
+        route.write_text(json.dumps({'checkpoints': [], 'cooked_root': 'fixture'}))
+        encoded = subprocess.check_output(['zstd', '-qc'], input=RGBA)
+        changed = subprocess.check_output(['zstd', '-qc'], input=RGBA[::-1])
+        self.assertEqual(len(encoded), len(changed))
+        for owner, capture_name, scenario, admission, encoding, original, corrupt in [
+            (matrix1, 'portable-sun-sdr', 'pan', 'omit', 'Raw', RGBA, RGBA[::-1]),
+            (matrix2, 'portable-render-stall-motion', 'render-stall', 'wait', 'ZstdDelta', encoded, changed),
+        ]:
+            with self.subTest(matrix=owner.__name__):
+                runtime = self.frame_runtime(spool_encoding=encoding)
+                runtime.update(scenario=scenario, admission_policy=admission)
+                runtime['writer_result']['Ok']['encoded_bytes'] = len(original)
+                name = owner.__name__ + '-capture'
+                captured = self.assert_verdict(
+                    self.run_capture(name, runtime, pixels=original, admission=admission), 0)
+                original_directory = self.root / name
+                output = self.root / owner.__name__
+
+                def capture_arm(args, directory, name, options):
+                    self.assertEqual(name, capture_name)
+                    self.assertEqual(options.get('admission', 'omit'), admission)
+                    retained = directory / name
+                    shutil.copytree(original_directory, retained)
+                    (retained / captured['spool_file']).write_bytes(corrupt)
+                    return {'capture_complete': True}
+
+                def native_arm(*args, **kwargs):
+                    recipe = 'AppleTile' if os.environ['THRUM_RECIPE'] == 'apple-tile' else 'Portable'
+                    return {'header': {'recipe': f'Ok({recipe})'}}
+
+                with patch.multiple(owner, ROOT=self.root, ROUTE=route, validate_store=lambda *a: None,
+                                    run_native=native_arm, run_t2=capture_arm), \
+                        patch.object(owner.subprocess, 'check_output', side_effect=fixture_commands), \
+                        redirect_stdout(io.StringIO()) as stdout:
+                    code = run_matrix(owner.__name__, self.binary, self.root, output, self.root)
+                report = json.loads((output / 'manifest.json').read_text())
+                self.assertEqual(code, 1, (report, stdout.getvalue()))
+                self.assertEqual(report['failures'], [HASH_FAILURE])
+                retained = output / capture_name
+                failed = json.loads((retained / 'manifest.json').read_text())
+                self.assertEqual(failed['failure'], HASH_FAILURE)
+                self.assertFalse(failed['capture_complete'])
+                self.assertFalse(failed['complete'])
+                self.assertEqual(failed['session_id'], captured['session_id'])
+
+                (retained / captured['spool_file']).write_bytes(original)
+                refused = self.assert_verdict(self.finalize_command(retained), 1, HASH_FAILURE)
+                self.assertEqual(refused['session_id'], captured['session_id'])
+
+    def test_checkpoint_spool_mismatch_survives_restore(self):
+        name = 'checkpoint-source'
+        self.assert_verdict(self.run_capture(name, self.frame_runtime(), pixels=RGBA), 0)
+        output = self.root / name
+        source = output / 'frames.rgba'
+
+        def change_spool_after_verification(*args, **kwargs):
+            runtime = capture.finalize(*args, **kwargs)
+            source.write_bytes(RGBA[::-1])
+            return runtime
+
+        with patch.object(common, 'finalize', side_effect=change_spool_after_verification):
+            with self.assertRaisesRegex(ValueError, HASH_FAILURE):
+                common.finish_t2(output)
+        source.write_bytes(RGBA)
+        report = output / 'runtime.json'
+        unavailable = output / 'runtime.saved.json'
+        report.rename(unavailable)
+        with self.assertRaisesRegex(ValueError, HASH_FAILURE):
+            common.finish_t2(output)
+        unavailable.rename(report)
+        self.assert_verdict(self.finalize_command(name), 1, HASH_FAILURE)
+
+    def test_matrix_finalization_keeps_source_and_output_errors_retryable(self):
+        name = 'checkpoint-retry'
+        self.assert_verdict(self.run_capture(name, self.frame_runtime(), pixels=RGBA), 0)
+        output = self.root / name
+        manifest = output / 'manifest.json'
+        runtime = output / 'runtime.json'
+        unavailable = output / 'runtime.saved.json'
+        runtime.rename(unavailable)
+        with self.assertRaises(FileNotFoundError):
+            common.finish_t2(output)
+        intermediate = json.loads(manifest.read_text())
+        self.assertIn('runtime.json', intermediate['verification_failure'])
+        self.assertFalse(intermediate['complete'])
+        self.assertTrue(intermediate['capture_complete'])
+        unavailable.rename(runtime)
+
+        with patch.object(common, 'package', side_effect=OSError('output write failed')):
+            with self.assertRaisesRegex(OSError, 'output write failed'):
+                common.finish_t2(output)
+        intermediate = json.loads(manifest.read_text())
+        self.assertNotIn('verification_failure', intermediate)
+        self.assertNotIn('failure', intermediate)
+        self.assertTrue(intermediate['complete'])
+        self.assertTrue(intermediate['capture_complete'])
+
+        self.assertTrue(common.finish_t2(output)['complete'])
+        self.assertEqual((output / 'checkpoint-0.rgba8').read_bytes(), RGBA)
 
     def test_raw_byte_mismatch_wins_over_incomplete_interval(self):
         for complete in (True, False):
