@@ -21,8 +21,8 @@ BASELINE = 'ca763a6d1be3ba26ae6f56a6c81c92acc8144a1b'
 SHIPPING = '358b7d42c6e1217ad0699251a3e2f2469b9a6aaf'
 # Digests of the canonicalized rebuild manifests retained with the target receipts.
 RELEASE_MANIFESTS = {
-    'parent': 'd691e1510c70372f893e9ed36446c6bf8ac4503f25c59f7228357e94e75c74a9',
-    'candidate': '3ed8f678080714f2073085416d2781c84e6411226b4c9dd19a168b6d73a41755',
+    'parent': '40298073ba6c6ffa1bf7ede523e16c16316980c0854bb3b653b481d3adbc9453',
+    'candidate': 'f1b3708d30df2e556b025ab995e369e167fe2ab3ee21eddd3c903f872539d868',
 }
 ORIGINAL_DEFICIT_MS = {'valley': 2.08, 'exit': 4.30}
 QUANTILES = ('p50', 'p95')
@@ -129,6 +129,8 @@ def verify_row(row, builds, recipe, scene):
                     'The valley has no source sample with the executed unmeasured work')
         artifact = build['wasm_sha256' if recipe == 'chrome' else 'v1_game_sha256']
         verify_run(run, key, recipe, arm, artifact, label)
+        require(len(run['host_samples']['jobs']) == run['process_samples'],
+                f'{key}: process sample count differs from the host trace')
         if recipe != 'chrome':
             verify_refresh_sources(run)
         else:
@@ -248,11 +250,11 @@ def negative_controls(data, target):
     run = row[key]
     falsely_matched = {**row, key: {**run, 'pair_attempt': '0' * 32}}
     rejected(lambda: verify_row(falsely_matched, builds, recipe, 'valley'))
-    idle_left, idle_right = ({**take['host_samples'], 'idle': [idle] * 8}
-                            for take, idle in ((row[arm_key(2, 'parent', 'detailed')], 50), (run, 0)))
-    drift = {**row, arm_key(2, 'parent', 'detailed'): {
-        **row[arm_key(2, 'parent', 'detailed')], 'host_samples': idle_left},
-        key: {**run, 'host_samples': idle_right}}
+    drift = row.copy()
+    for label, idle in (('parent', 50), ('candidate', 0)):
+        arm = arm_key(2, label, 'detailed')
+        take = row[arm]
+        drift[arm] = {**take, 'host_samples': {**take['host_samples'], 'idle': [idle] * 8}}
     rejected(lambda: verify_row(drift, builds, recipe, 'valley'))
     fabricated_span = {**row, key: {**run, 'gpu_span_ms': {**run['gpu_span_ms'], 'p50': 0}}}
     rejected(lambda: verify_row(fabricated_span, builds, recipe, 'valley'))
