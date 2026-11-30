@@ -1949,7 +1949,7 @@
       }
     },
     "WP21": {
-      "definitions": "650afcca9876ad1507cd849f9389bca5cee1ee0c4c1173c7f9133da17b80513a",
+      "definitions": "5077d2517f802ff7bd9cc8c2993106c49320a842c0f3289c4d866144a3dfd87c",
       "reviews": [
         {
           "verdict": "fail",
@@ -2045,34 +2045,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
-        "at": "2026-11-28T17:28:49Z"
-      },
-      "ready_for_review": {
-        "commit": "70a34fb8602f1bb243f2fb8f0c3788dc172cb6e3",
-        "checked": "d329b3e6f4ed7839e45cbd5bfcf33bbbb3c1422e",
-        "at": "2026-11-30T10:37:38Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 445027,
-          "cached": 67364736,
-          "output": 119844,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 1681174,
-          "cached": 325228032,
-          "output": 510354,
-          "turns": 6
-        }
+        "task": "Change GATE-TIME WP21.2 and WP21.3. This is the lead's decision, within approved scope: the owner wants the fastest suit",
+        "at": "2026-11-30T10:50:46Z"
       }
     }
   },
@@ -2168,11 +2142,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-11-28T17:28:49Z"
+    },
+    {
+      "task": "Change GATE-TIME WP21.2 and WP21.3. This is the lead's decision, within approved scope: the owner wants the fastest suite possible, proof proportional to risk and no invented gates. Keep WP21.1 as it is. Its Must Fix is a real defect: a dead wrapper leaves its admitted test alive with no deadline and holding its lease, so the deadline must not depend on the wrapper staying alive. WP21.2 and WP21.3 fail on measurement protocol, not on the change. The pair improved from 535.6 s to 433.0 s end to end, with 43 to 25 first-pass timeouts and 173 s to 113 s of serial retry, and every case passed in both arms. Exactly matched outside load is not achievable on a Mac shared by several builders. WP21.3's only defect is that the loaded qualification ran after WP5's activation window opened. Revise WP21.2 to close on paired runs that record outside load per arm and show the improvement holding when the arms are compared at similar load. That can be by load-binned or interleaved repeats (ABAB) rather than one matched pair, or by an explicit lower bound. Revise WP21.3 so a qualification run under representative builder load counts whether it falls before or after activation, provided it runs the code being merged. Record the change in the log. Say whether the builder's existing evidence already meets the revised wording.\n",
+      "at": "2026-11-30T10:50:46Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-28T17:28:49Z"
+    "at": "2026-11-30T10:50:46Z"
   },
   "design_history": [
     {

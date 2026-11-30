@@ -1023,7 +1023,7 @@
     {
       "id": "WP21",
       "name": "Overlapping Rust checks finish sooner under builder load",
-      "status": "in_progress",
+      "status": "not_started",
       "items": [
         {
           "id": "WP21.1",
@@ -1033,8 +1033,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP21.2",
@@ -1043,8 +1043,8 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP21.3",
@@ -1053,32 +1053,14 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "A dead wrapper leaves its admitted test without an execution deadline",
-          "item": "WP21.1",
-          "different": "The supervised timeout now stops descendants. Killing the wrapper itself leaves its direct test alive beyond the deadline and blocks full capacity after Nextest exits.",
-          "repeat": false
-        },
-        {
-          "name": "The paired commands finish under materially different outside load",
-          "item": "WP21.2",
-          "repeat": true
-        },
-        {
-          "name": "Loaded qualification followed the production activation",
-          "item": "WP21.3",
-          "different": "The replay establishes representative outside load. Its dispatch timestamps fall after the fixed WP5 activation.",
-          "planner": "The proof requires qualification before the fixed WP5 activation. The retained pre-activation cohorts do not meet all conditions and another run cannot precede that push. Only a planner can decide how retrospective qualification counts while preserving the production window.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "diagnoses": 1,
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP5",
