@@ -175,23 +175,25 @@ impl Account {
                 ((target - previous.target) / period + phase_tolerance).floor() as u64
             };
             for gap in (1..periods).rev() {
-                self.close(Opportunity::new(
-                    target - gap as f64 * period,
-                    Place::DisplayLink,
-                ));
+                let row = self.open(target - gap as f64 * period, Place::DisplayLink);
+                self.close(row);
             }
         } else {
             self.previous_end = Some(target - period);
         }
-        let mut current = Opportunity::new(target, Place::LateRequest);
+        self.current = Some(self.open(target, Place::LateRequest));
+    }
+
+    fn open(&mut self, target: f64, place: Place) -> Opportunity {
+        let mut row = Opportunity::new(target, place);
         let start = self.previous_end.expect("tracked interval start");
-        // The real callback can shift phase slightly. Match the immediately
-        // following interval by its start, and keep inferred gaps as link misses.
+        // The real callback can shift phase slightly or skip a deadline. Match
+        // the attempted interval by its start and leave other gaps as link misses.
         if let Some(outcome) = self.projected_outcome.take()
             && start.to_bits() == outcome.from.to_bits()
             && outcome.arrived < target
         {
-            current.place = outcome.place;
+            row.place = outcome.place;
         }
         if let Some(request) = &mut self.request
             && let Some(projection) = &mut request.projection
@@ -203,8 +205,8 @@ impl Account {
                 closed: None,
             });
         }
-        self.place_pending(&mut current);
-        self.current = Some(current);
+        self.place_pending(&mut row);
+        row
     }
 
     /// Start accounting for the request and report whether its interval already
@@ -633,9 +635,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unconfirmed_projection_preserves_link_gaps_and_late_arrivals() {
+    fn a_projection_attributes_only_the_attempted_interval_across_link_gaps() {
         for (arrived, next, expected) in [
-            (0.13, 0.375, vec![Place::DisplayLink, Place::LateRequest]),
+            (
+                0.13,
+                0.5,
+                vec![Place::FrameSlot, Place::DisplayLink, Place::LateRequest],
+            ),
             (0.245, 0.24, vec![Place::LateRequest]),
         ] {
             let mut account = Account::default();
