@@ -378,7 +378,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS WP13 Explain the dry lip and boxy sides of the parked waterfall: Blocked: Needs Context: How should the lead obtain the required 1× visual verdicts for the two trial takes? The lead finds the missing fact, or asks you for it
 - A frame function can dress a moving world sprite while the GPU interpolates its pose (RENDER-2D WP7): Not Started · [plan](RENDER-2D/PLAN.md)
 - Overlapping Rust checks finish sooner under builder load (GATE-TIME WP21): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP21-review.md)
-- The residual comparison records what can land at 67% output (V1-FRAME-COST WP7): Not Started · [plan](V1-FRAME-COST/PLAN.md)
+- The residual comparison records what can land at 67% output (V1-FRAME-COST WP7): Ready for Review · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
 
@@ -556,4 +556,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | Waiting: On Dependency, RENDER-2D:WP7 |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | WP7 of 8 · Not Started |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | WP7 of 8 · Ready for Review |
