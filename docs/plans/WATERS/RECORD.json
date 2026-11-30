@@ -2104,12 +2104,12 @@
       }
     },
     "WP10": {
-      "definitions": "12ed7f1d6b3ada5f2b54fcb4293a4343f6b56e7b746c093c16f860ad23c05f61",
+      "definitions": "43766bd2c83181cd3ab5aa2d7288d29f3c828f8c425cc1c6454e6e0994b3347f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
-        "at": "2026-11-30T06:12:57Z"
+        "task": "Unblock WATERS WP10. The builder wrote: The required 1440p routes need sustained submission throughput on portable Metal",
+        "at": "2026-11-30T09:09:47Z"
       }
     },
     "WP11": {
@@ -4425,11 +4425,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix findings.",
       "at": "2026-11-30T06:21:36Z"
+    },
+    {
+      "task": "Unblock WATERS WP10. The builder wrote: The required 1440p routes need sustained submission throughput on portable Metal and hardware Chrome to produce enough consecutive frames with valid water history. The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at 20fcb60203e8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. The lead read the handoff. The motion proofs fail because almost no frame keeps valid water history. The water renderer resets its history whenever more than one source tick passes between submissions, and the 1440p sea costs about 22-24 ms, so at 120 Hz ticks are skipped on nearly every frame, even under gpu.alone. Treat this as a design question, not a capture problem. First, check the reset rule against shipped practice. Temporal reconstruction in shipped engines keeps history across variable frame times: it reprojects with motion vectors and the elapsed time, and rejects history per pixel by disocclusion or colour clamping, not by a frame-cadence rule. Decide whether WP10's history should survive skipped ticks while still resetting on cuts, profile swaps and lens crossings. Second, plan the cost cuts the handoff names, in surface and lens work and in the repeated field evaluation across caustic rungs, against the V1 frame budget, measured as uncontended pass costs. Keep the fix in WATERS, and don't wait for a quiet machine unless a measurement truly needs one.",
+      "at": "2026-11-30T09:09:47Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T06:21:36Z"
+    "at": "2026-11-30T09:09:47Z"
   },
   "design_history": [
     {
