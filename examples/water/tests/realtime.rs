@@ -257,7 +257,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else if sea_vista {
         ([2560, 1440], 7.0, 45.0, 315)
     } else if history_transitions {
-        ([2560, 1440], 7.0, 120.0, DIVE_SUBMISSIONS)
+        ([2560, 1440], 1.75, 120.0, DIVE_SUBMISSIONS)
     } else if temporal_pan || temporal_craft {
         // Offer a submission on each display opportunity. The portable recipe
         // invalidates water history across gaps of more than one world tick.
@@ -590,14 +590,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut shut_plunge = false;
     while begin.elapsed() < Duration::from_secs_f64(deadline) && submitted < max_submissions {
         let elapsed = begin.elapsed().as_secs_f64();
-        if history_transitions && elapsed >= 1.5 && cut.is_none() {
+        if history_transitions && elapsed >= 0.30 && cut.is_none() {
             runtime
                 .parameters(r#"{"camera.bearing":155}"#)
                 .expect("hard camera cut");
             runtime.invalidate_history();
             cut = Some(json!({"driver_elapsed": elapsed, "next_capture_index": submitted}));
         }
-        if elapsed >= 3.0 && replacement.is_some() {
+        if elapsed >= 0.75 && replacement.is_some() {
             if runtime.pending_frames() != 0 {
                 device
                     .poll(wgpu::PollType::Poll)
@@ -614,7 +614,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 .expect("replace open-water profile");
             profile_change = Some(json!({"driver_elapsed": begin.elapsed().as_secs_f64(),
                 "next_capture_index": submitted, "enabled": "scene optics"}));
-            deadline = deadline.max(begin.elapsed().as_secs_f64() + 1.5);
+            deadline = deadline.max(begin.elapsed().as_secs_f64() + 0.5);
         }
         if let Some(start) = footfall_start {
             let target_tick =

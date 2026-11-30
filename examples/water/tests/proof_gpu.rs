@@ -783,7 +783,7 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 let mut time = fixture.last_elapsed.as_secs_f64();
                 thrum_test_support::wait::until(
                     "live preset publication",
-                    std::time::Duration::from_secs(5),
+                    Duration::from_secs(5),
                     || {
                         time += 1.0 / 60.0;
                         fixture.frame_without_timings(time);
@@ -859,8 +859,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                         .as_ref()
                         .expect("submitted forcing");
                     let publication = &witness.publication;
-                    let seconds =
-                        (sample.tick.saturating_sub(1) as f64 + sample.presentation_alpha) / 60.0;
+                    let seconds = (sample.tick.saturating_sub(1) as f64
+                        + f64::from(sample.presentation_alpha))
+                        / 60.0;
                     let weight = publication
                         .transition()
                         .weight_at(seconds)
