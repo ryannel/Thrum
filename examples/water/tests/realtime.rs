@@ -238,8 +238,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     };
     let temporal = std::env::var_os("THRUM_WATER_TAAU").is_some();
     let temporal_pan = temporal && route == "optics-pan" && floating.is_some();
+    let temporal_craft = temporal && route == "craft-pass" && floating.is_some();
     let temporal_crossing = temporal && dive && route == "lens-crossing";
-    let (extent, interval, opportunities, max_submissions) = if temporal_pan {
+    let (extent, interval, opportunities, max_submissions) = if temporal_pan || temporal_craft {
         // Offer a submission on each display opportunity. The portable recipe
         // invalidates water history across gaps of more than one world tick.
         ([2560, 1440], 4.0, 120.0, DIVE_SUBMISSIONS)
