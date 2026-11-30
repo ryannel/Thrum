@@ -864,3 +864,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   window. The repaired host made 72, including eight from late requests with both slots free. The 20 scoped
   tests passed. Both repaired arms recorded zero shared intervals in the complete two-order comparison,
   which credits 0 ms of whole-frame budget. [Mac recovery evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/late-delivery/README.md)
+
+- 2026-11-30 WP20 records the frame outcome against the projected interval while retaining the original callback
+  and timestamp-based present placement. The 23 Metal-required tests passed. Twelve complete governed 67%
+  Mac takes in both orders recorded 98 shared intervals in the redraw parent and zero across the repaired arms.
+  The callback and worker trace audit verified 24 projected submission misses and 14 projected slot misses.
+  The mode proof recorded two stale-policy discards. Under-load timings credit 0 ms of whole-frame budget.
+  [Mac Metal attribution evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/projection-attribution/README.md)

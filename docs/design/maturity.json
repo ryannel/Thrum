@@ -1324,13 +1324,13 @@
         "scope": "Mac output grid, launch override and animated window-mode transitions."
       },
       "WP20": {
-        "implementation": "The Mac actor reuses settled extent policy, checks fixed-rate deadlines at slot admission, advances due ticks through display retirements and drains published frame reports in submission order.",
-        "functional_validation": "The 18 scoped Mac tests and the Metal tick-stage fixture passed. A tick posted during a retired target submits its tick work with zero view submissions. AppKit mode changes discarded two stale policy decisions. Both Apple tile routes verified full-slot retirement, ordered replies and timely admissions that called present in later empty intervals.",
-        "experienced_quality": "Capture-off replays exercised presentation of both complete authored routes.",
+        "implementation": "The Mac actor reuses settled extent policy, checks fixed-rate deadlines at slot admission, advances due ticks through display retirements and drains reports in submission order. The refresh account records projected frame outcomes in their effective interval and places actual calls by their media timestamps.",
+        "functional_validation": "The 23 scoped tests passed with Metal required. The Mac mode proof verified two AppKit generation switches and discarded two stale policies. Both governed Apple tile routes verified full-slot retirement, ordered reports and single-call service. The review receipts replay with submission and slot misses assigned to their effective intervals.",
+        "experienced_quality": "Capture-off replays completed both authored routes in both orders. The reverse integrated exit attempt that missed route coverage and its completed repeat are retained.",
         "platform_performance": {
-          "mac": "At forced 120 Hz and 67% output under load, both orders of the two routes contributed 125 shared present intervals in the redraw parent and zero in either repaired arm. Across four pairs, 5,796 policy reuses reduced median scheduled policy CPU by 1.00–1.25 microseconds. The whole-frame account credits 0 ms of recovered budget."
+          "mac": "At forced 120 Hz and 67% output under load, 98 shared intervals in the redraw parent and zero in either repaired arm. Across four pairs, 4,666 policy reuses reduced median scheduled policy CPU by 0.17–0.83 microseconds. The whole-frame account credits 0 ms of recovered budget."
         },
-        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/README.md",
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/projection-attribution/README.md",
         "scope": "Mac frame admission and present-call measurements. WP17 owns full-refresh qualification."
       }
     }
