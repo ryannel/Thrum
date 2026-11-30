@@ -36,7 +36,8 @@ fn surf_records_match_the_cache_and_query() {
             shore_size,
             camera_planes,
             vertical_bounds,
-            component_ends
+            component_ends,
+            shore_features
         )],
     );
     validate(&cache);

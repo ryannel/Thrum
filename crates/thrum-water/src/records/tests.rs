@@ -1,6 +1,10 @@
 use super::Parameters;
 use thrum_test_support::{record, records};
 
+impl records::Kind for crate::crest::Crests {
+    const KIND: Option<records::RecordScalar> = None;
+}
+
 /// One struct declaration from a shader that does not parse alone.
 fn declaration(shader: &str, name: &str) -> String {
     let body = shader
@@ -27,18 +31,24 @@ fn lent_wave_records_match_the_seas_host_layouts() {
 #[test]
 fn gpu_parameter_size_and_member_offsets_match_the_actual_shader() {
     records::named(
-        "water field Parameters",
-        &declaration(include_str!("../field.wgsl"), "Parameters"),
-        &[record!(
-            Parameters,
-            level_dt_reset,
-            gains,
-            lengths,
-            cache,
-            long_covariance,
-            scatter,
-            heights,
-            carriage
-        )],
+        "water field parameters",
+        include_str!("../field.wgsl"),
+        &[
+            crate::crest::record_layout(),
+            record!(
+                Parameters,
+                level_dt_reset,
+                gains,
+                lengths,
+                cache,
+                long_covariance,
+                scatter,
+                heights,
+                carriage,
+                overlay,
+                crest_now,
+                crest_before
+            ),
+        ],
     );
 }
