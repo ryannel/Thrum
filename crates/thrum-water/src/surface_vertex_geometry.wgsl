@@ -47,9 +47,21 @@
     var world=vec3(rest.x+f.displacement.x,row.level+f.displacement.y,rest.y+f.displacement.z);
     // Infinite final edge: clamp reverse-Z to the far plane, preserving the horizon.
     if sea && max(abs(vertex.x),abs(vertex.y))>=524288.0 {world=vec3(anchor.x+vertex.x*100.0,row.level,anchor.y+vertex.y*100.0);}
+    var old_world = world - f.velocity.xyz * water.level_dt_reset.y - surf_motion - vec3(0.0,row.level-row.previous_level,0.0);
+    var crest_map = vec3(1.0,0.0,1.0);
+    var crest_slope = vec2(0.0);
+    if water.crest_now.anchor_gain.w > 0.0 {
+        let support = crest_support(rest, row, water.crest_now);
+        crest_map = crest_map_differential(world.xz, water.crest_now, support);
+        crest_slope = crest_height_gradient(rest, water.crest_now, support);
+        world += crest_shift(world, rest, row, water.crest_now);
+    }
+    if water.crest_before.anchor_gain.w > 0.0 {
+        old_world += crest_shift(old_world, rest, row, water.crest_before);
+    }
     var clip=view.view_proj*vec4(world,1.0);clip.z=max(clip.z,0.0000001);
     let current=view.unjittered_view_proj*vec4(world,1.0);
-    let previous=view.previous_view_proj*vec4(world-f.velocity.xyz*water.level_dt_reset.y-surf_motion-vec3(0.0,row.level-row.previous_level,0.0),1.0);
+    let previous=view.previous_view_proj*vec4(old_world,1.0);
     // A coarsely drawn crest still carries its breaking-face cue over the
     // foam-window blend. Fade it once the mesh also loses the crest itself.
     let resolved_face = 1.0 - smoothstep(2.0, 16.0, vertex.z);

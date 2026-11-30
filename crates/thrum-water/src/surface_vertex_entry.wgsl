@@ -3,6 +3,8 @@
     @location(6) surf_weight:f32,
     @location(7) surf_normal_variance:vec4<f32>,
     @location(8) breaking_face_weight:f32,
+    @location(9) crest_map:vec3<f32>,
+    @location(10) crest_slope:vec2<f32>,
 }
 
 fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {

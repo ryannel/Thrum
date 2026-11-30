@@ -33,9 +33,22 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
             // Only the most compressed crests break, and they whiten fast, so a
             // gale holds bright caps on open water: about 15% steady cover in
             // the fine level, near the whitecap fractions measured at sea.
-            let whitecap = pow(smoothstep(5.0, 18.0, length(wind)), 1.30) * crest *
-                3.2 * smoothstep(0.54, 0.26, compression);
             let hull = hull_births(point, row.row.water.yz, spacing);
+            var breaking = smoothstep(0.54, 0.26, compression);
+            let shape = water.crest_now;
+            if shape.anchor_gain.w > 0.0 {
+                let support = crest_weight(point, depth, gain.x, shape) * (1.0 - hull.z);
+                let displaced = point + wave.horizontal;
+                // Sample both sides of the swept ridge footprint before
+                // averaging the nonlinear source. Keep the broad crest and
+                // neighbouring trough separate even at the coarse level.
+                let sweep = 0.5 * dt * 0.32 * wind;
+                let front = compression * crest_map_jacobian(displaced + sweep, shape, support);
+                let rear = compression * crest_map_jacobian(displaced - sweep, shape, support);
+                let swept = 0.5 * (smoothstep(0.64, 0.27, front) + smoothstep(0.64, 0.27, rear));
+                breaking = mix(breaking, swept, shape.anchor_gain.w);
+            }
+            let whitecap = pow(smoothstep(5.0, 18.0, length(wind)), 1.30) * crest * 3.2 * breaking;
             let wake_break = 0.6 * max(0.0, length(wake.yz) - 0.46) *
                 (1.0 - hull.z) * smoothstep(0.08, 0.30, abs(wake.w));
             let shore = shore_rates(level, local, loss * 0.39);

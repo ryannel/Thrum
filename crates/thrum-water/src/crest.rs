@@ -1,0 +1,75 @@
+use bytemuck::{Pod, Zeroable};
+use thrum_sea_model::Component;
+
+const DIRS: usize = 8;
+const TARGET_WAVELENGTH: f64 = 44.0;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub(super) struct Crests {
+    modes: [[f32; 4]; DIRS],
+    anchor_gain: [f32; 4],
+}
+
+impl Crests {
+    pub(super) fn active(self) -> bool {
+        self.anchor_gain[3] > 0.0
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded crest records use GPU metres and angles"
+    )]
+    pub(super) fn new(long: &[Component], wind: [f32; 2], anchor: [f32; 2], seconds: f64) -> Self {
+        let [x, z] = wind.map(f64::from);
+        let speed = x.hypot(z);
+        if speed <= 8.0 {
+            return Self::zeroed();
+        }
+        let ridge_k = std::f64::consts::TAU / TARGET_WAVELENGTH;
+        let length = |wave: &Component| wave.wave_vector[0].hypot(wave.wave_vector[1]);
+        let (bands, _) = long.as_chunks::<DIRS>();
+        let Some(band) = bands.iter().min_by(|a, b| {
+            let error = |band: &[Component; DIRS]| (length(&band[0]) / ridge_k).ln().abs();
+            error(a).total_cmp(&error(b))
+        }) else {
+            return Self::zeroed();
+        };
+        let t = ((speed - 8.0) / 10.0).min(1.0);
+        let strength = t * t * (3.0 - 2.0 * t);
+        let mut contraction = 0.0;
+        let modes = std::array::from_fn(|index| {
+            let wave = band[index];
+            let [kx, kz] = wave.wave_vector;
+            let k = length(&wave);
+            let direction = (kx.mul_add(x, kz * z) / (k * speed)).max(0.0);
+            let amplitude = strength * wave.amplitude * direction * direction;
+            contraction += amplitude * k;
+            [
+                kx as f32,
+                kz as f32,
+                wave.anchored_phase(anchor.map(f64::from), seconds) as f32,
+                amplitude as f32,
+            ]
+        });
+        if contraction == 0.0 {
+            return Self::zeroed();
+        }
+        let gain = (0.42 / contraction).min(6.0);
+        Self {
+            modes,
+            anchor_gain: [anchor[0], anchor[1], gain as f32, strength as f32],
+        }
+    }
+
+    pub(super) fn expand_bounds(self, displacement: [f32; 2]) -> [f32; 2] {
+        if self.anchor_gain[3] == 0.0 {
+            return displacement;
+        }
+        let amplitude: f32 = self.modes.iter().map(|mode| mode[3]).sum();
+        [
+            (displacement[0] + amplitude * self.anchor_gain[2]).next_up(),
+            (displacement[1] + 0.24 * amplitude).next_up(),
+        ]
+    }
+}

@@ -124,6 +124,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let route = std::env::var("THRUM_WATER_ROUTE").unwrap_or_default();
     let wind_sweep =
         route == "wind-sweep" && matches!(super::settings(), super::Settings::OpticsSea(_));
+    let quarter_turn =
+        route == "wind-quarter-turn" && matches!(super::settings(), super::Settings::OpticsSea(_));
     let fall_dry = fall && route == "plunge-dry";
     let plunge_inspection = fall && route == "plunge-inspection";
     let wet_yard = yard && matches!(route.as_str(), "wet-shower" | "wet-dry");
@@ -244,6 +246,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_crossing = temporal && dive && route == "lens-crossing";
     let (extent, interval, opportunities, max_submissions) = if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)
+    } else if quarter_turn {
+        ([2560, 1440], 9.0, 30.0, 270)
     } else if temporal_pan || temporal_craft {
         // Offer a submission on each display opportunity. The portable recipe
         // invalidates water history across gaps of more than one world tick.
@@ -427,6 +431,13 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         runtime.parameters(r#"{"wind.preset":"calm","camera.height":10,"camera.bearing":90,"camera.pitch":-18}"#)
             .expect("start the calm open-sea sweep");
     }
+    if quarter_turn {
+        runtime
+            .parameters(
+                r#"{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}"#,
+            )
+            .expect("fixed gale camera and sun");
+    }
     for _ in 0..8 {
         if let Some(shot) = &river_inspection {
             runtime
@@ -508,12 +519,19 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             },
         )
         .expect("tap");
-    let (file, encoding) =
-        if wind_sweep || floating.is_some() || whitewater || channel || river || yard || dive {
-            ("motion.spool.zst", SpoolEncoding::ZstdDelta)
-        } else {
-            ("motion.spool.raw", SpoolEncoding::Raw)
-        };
+    let (file, encoding) = if wind_sweep
+        || quarter_turn
+        || floating.is_some()
+        || whitewater
+        || channel
+        || river
+        || yard
+        || dive
+    {
+        ("motion.spool.zst", SpoolEncoding::ZstdDelta)
+    } else {
+        ("motion.spool.raw", SpoolEncoding::Raw)
+    };
     let output = std::fs::File::create(directory.join(file)).expect("spool");
     let writer =
         ImageWriter::start(output, writer_queue, 6 * 1024 * 1024 * 1024, encoding).expect("writer");
@@ -685,6 +703,13 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 weather_edits.push(json!({"elapsed": elapsed, "wind_speed": speed}));
                 sweep_checkpoint = checkpoint;
             }
+        } else if quarter_turn {
+            if elapsed >= 3.0 && weather_edits.is_empty() {
+                runtime
+                    .parameters(r#"{"wind.direction":90}"#)
+                    .expect("turn the live wind");
+                weather_edits.push(json!({"elapsed":elapsed,"wind_direction":90.0}));
+            }
         } else if !dive && !yard && !channel && !river && island.is_none() && floating.is_none() {
             runtime
                 .parameters(&format!(
@@ -839,7 +864,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                     "rotation": body.rotation.to_array(), "velocity": body.velocity.to_array(),
                 })).collect::<Vec<_>>());
             }
-            if wind_sweep
+            if (wind_sweep || quarter_turn)
                 && let Some((revision, variances)) =
                     report.lock().expect("water report").submitted_forcing
                 && sweep_revisions

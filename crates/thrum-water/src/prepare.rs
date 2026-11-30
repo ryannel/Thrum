@@ -54,6 +54,7 @@ pub(super) struct Prepared {
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
     overlay: Option<wgpu::RenderPipeline>,
+    spray: Option<wgpu::RenderPipeline>,
     pub(super) surface_sampled_textures: Option<usize>,
     wet_ground: Option<thrum_render::wetness::PreparedWetness>,
     standing_film: bool,
@@ -87,6 +88,7 @@ struct SurfacePipelines {
     river: Option<wgpu::RenderPipeline>,
     film: Option<wgpu::RenderPipeline>,
     overlay: Option<wgpu::RenderPipeline>,
+    spray: Option<wgpu::RenderPipeline>,
     underwater: Option<UnderwaterPipelines>,
     lens_shader: Option<thrum_render::runtime::PipelineInput<wgpu::ShaderModule>>,
     caustics: Option<Caustics>,
@@ -137,16 +139,49 @@ fn overlay_declaration() -> AfterOpaquePass {
         ..declaration(false)
     }
 }
+fn spray_declaration() -> AfterOpaquePass {
+    AfterOpaquePass {
+        name: "water crest spray".into(),
+        depth: true,
+        write_depth: false,
+        ..declaration(false)
+    }
+}
 impl Prepared {
+    fn surface_index(&self) -> usize {
+        self.gather_index()
+            + usize::from(self.gather.is_some())
+            + usize::from(self.film.is_some())
+            + usize::from(self.lens_cut.is_some())
+            + usize::from(self.shafts.is_some())
+    }
+
+    pub(super) fn spray_index(&self) -> Option<usize> {
+        self.spray.as_ref().map(|_| self.surface_index() + 1)
+    }
+
     pub(super) fn overlay_index(&self) -> Option<usize> {
-        self.overlay.as_ref().map(|_| {
-            self.gather_index()
-                + usize::from(self.gather.is_some())
-                + usize::from(self.film.is_some())
-                + usize::from(self.lens_cut.is_some())
-                + usize::from(self.shafts.is_some())
-                + 1
-        })
+        self.overlay
+            .as_ref()
+            .map(|_| self.surface_index() + usize::from(self.spray.is_some()) + 1)
+    }
+
+    pub(super) fn draw_spray(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &thrum_render::contribution::ContributionFrame,
+    ) {
+        let pipeline = self.spray.as_ref().expect("prepared spray pass");
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(
+            2,
+            self.environment
+                .group(frame.exposure_side)
+                .expect("exposure side"),
+            &[],
+        );
+        pass.set_bind_group(3, self.render_group(), &[]);
+        pass.draw(0..6, 0..32 * 32);
     }
 
     pub(super) fn draw_overlay(
@@ -385,13 +420,19 @@ impl Prepared {
             let read = shafts.declare(&mut graph, field, &surface.accesses, gather_index);
             surface.accesses.push(read);
         }
+        let mut diagnostics = Vec::new();
+        if self.spray.is_some() {
+            let mut spray = spray_declaration();
+            spray.accesses.clone_from(&surface.accesses);
+            diagnostics.push(spray);
+        }
         if self.overlay.is_some() {
             let mut overlay = overlay_declaration();
             overlay.accesses.clone_from(&surface.accesses);
-            graph.after_opaque.extend([surface, overlay]);
-        } else {
-            graph.after_opaque.push(surface);
+            diagnostics.push(overlay);
         }
+        graph.after_opaque.push(surface);
+        graph.after_opaque.extend(diagnostics);
         graph
     }
 }
@@ -667,7 +708,12 @@ pub(super) fn new(
     }
     let fallback = foam.as_ref().map(|_| fallback_pattern(device));
     if let (Some(foam), Some(fallback)) = (&foam, &fallback) {
-        entries.extend(Foam::sample_layout());
+        entries.extend(Foam::sample_layout().map(|mut entry| {
+            if live_waves {
+                entry.visibility |= wgpu::ShaderStages::VERTEX;
+            }
+            entry
+        }));
         entries.push(binding::texture(
             12,
             wgpu::ShaderStages::FRAGMENT,
@@ -749,7 +795,7 @@ pub(super) fn new(
         (wet_ground, standing_film),
         first_caustic,
         (profile.optics, shaft_image.is_some()),
-        field_overlay.is_some(),
+        (field_overlay.is_some(), live_waves && foam.is_some()),
     )?;
     let lens_cut = lens_buffers
         .as_ref()
@@ -804,6 +850,7 @@ pub(super) fn new(
         river_pipeline: pipelines.river,
         film: pipelines.film,
         overlay: pipelines.overlay,
+        spray: pipelines.spray,
         surface_sampled_textures: pipelines.sampled_textures,
         wet_ground: wet_ground.cloned(),
         standing_film,
@@ -997,7 +1044,7 @@ fn surface_pipelines(
     (wet_ground, standing_film): (Option<&thrum_render::wetness::PreparedWetness>, bool),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
-    field_overlay: bool,
+    (field_overlay, spray): (bool, bool),
 ) -> Result<SurfacePipelines, String> {
     use std::fmt::Write;
 
@@ -1121,6 +1168,10 @@ fn surface_pipelines(
         );
         create_pipeline(surface, layout, environment, &shader, SurfaceDraw::Overlay)
     });
+    let spray = spray.then(|| {
+        let shader = module(source.clone() + UNUSED_UNDERSIDE + include_str!("crest_spray.wgsl"));
+        create_pipeline(surface, layout, environment, &shader, SurfaceDraw::Spray)
+    });
     let film = if let Some(wet) = wet_ground.filter(|_| standing_film || foam.is_some() && shore) {
         let shader = if standing_film {
             let film_source = if surface_gather.is_some() {
@@ -1192,6 +1243,7 @@ fn surface_pipelines(
         river: river_pipeline,
         film,
         overlay,
+        spray,
         underwater,
         lens_shader: shader,
         caustics,
@@ -1324,7 +1376,10 @@ fn shader_source(
             + include_str!("surface_vertex.wgsl")
             + if has_rivers { "    body: u32,\n" } else { "" }
             + if flow { "    flow_gains: vec2<f32>,\n" } else { "" }
-            + "}\nstruct VertexOut {\n    "
+            + "}\n"
+            + include_str!("crest_map.wgsl")
+            + include_str!("crest.wgsl")
+            + "struct VertexOut {\n    "
             // Mixed maps draw the same geometry through regular and refined
             // entry points. Keep their raster positions invariant on Metal.
             + if has_rivers { "@invariant " } else { "" }
@@ -1569,6 +1624,7 @@ enum SurfaceDraw {
     River { gather: bool },
     Film { standing_water: bool },
     Overlay,
+    Spray,
     Lens,
 }
 
@@ -1591,6 +1647,7 @@ fn create_pipeline(
             "film_fragment",
         ),
         SurfaceDraw::Overlay => (overlay_declaration(), "water_vertex", "water_field_overlay"),
+        SurfaceDraw::Spray => (spray_declaration(), "spray_vertex", "spray_fragment"),
         SurfaceDraw::Lens => (
             declaration(true),
             "underwater_vertex",
@@ -1599,6 +1656,7 @@ fn create_pipeline(
     };
     let film = matches!(draw, SurfaceDraw::Film { .. });
     let overlay = matches!(draw, SurfaceDraw::Overlay);
+    let spray = matches!(draw, SurfaceDraw::Spray);
     let underwater = matches!(draw, SurfaceDraw::Lens);
     let mapped = matches!(
         draw,
@@ -1635,8 +1693,10 @@ fn create_pipeline(
             Some(wgpu::ColorTargetState {
                 format: *f,
                 blend: match i {
-                    0 if mapped || underwater || overlay => Some(wgpu::BlendState::ALPHA_BLENDING),
-                    2 if film || underwater => {
+                    0 if mapped || underwater || overlay || spray => {
+                        Some(wgpu::BlendState::ALPHA_BLENDING)
+                    }
+                    2 if film || underwater || spray => {
                         let max = wgpu::BlendComponent {
                             src_factor: wgpu::BlendFactor::One,
                             dst_factor: wgpu::BlendFactor::One,
@@ -1649,7 +1709,7 @@ fn create_pipeline(
                     }
                     _ => None,
                 },
-                write_mask: if (film || underwater) && i == 1 {
+                write_mask: if (film || underwater || spray) && i == 1 {
                     wgpu::ColorWrites::empty()
                 } else {
                     wgpu::ColorWrites::ALL
@@ -1664,7 +1724,7 @@ fn create_pipeline(
             module: shader,
             entry_point: Some(vertex),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: if film || underwater {
+            buffers: if film || underwater || spray {
                 &[]
             } else {
                 &[Some(wgpu::VertexBufferLayout {
@@ -1682,7 +1742,7 @@ fn create_pipeline(
             cull_mode: None,
             ..Default::default()
         },
-        depth_stencil: (!film && !overlay).then_some(wgpu::DepthStencilState {
+        depth_stencil: (!film && !overlay && !spray).then_some(wgpu::DepthStencilState {
             format: surface.depth_format,
             depth_write_enabled: Some(!underwater),
             depth_compare: Some(if underwater {

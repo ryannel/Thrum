@@ -2,6 +2,7 @@
 /// The render projection of ground stores.
 mod canopy;
 mod column;
+mod crest;
 mod falls;
 pub use falls::FallsProfile;
 mod flow;
@@ -189,6 +190,8 @@ pub struct Water {
     live_waves: Option<live_waves::LiveWaves>,
     overlay: Option<OverlaySelection>,
     recorded_overlay: u32,
+    recorded_crest: crest::Crests,
+    previous_crest: Option<crest::Crests>,
     recorded_forcing: Option<ForcingWitness>,
     long_variances: [[f32; 4]; 8],
     full_long_covariance: [f32; 3],
@@ -460,6 +463,8 @@ impl Water {
             live_waves: None,
             overlay: None,
             recorded_overlay: 0,
+            recorded_crest: bytemuck::Zeroable::zeroed(),
+            previous_crest: None,
             recorded_forcing: None,
             long_variances: records::long_variances(&spectrum.long),
             full_long_covariance: records::long_covariance(&spectrum.long, 0.0),
@@ -1024,8 +1029,14 @@ impl SceneContribution for Water {
             .as_mut()
             .and_then(|field| field.sample(frame.time, now));
         self.recorded_forcing = live.as_ref().map(|frame| frame.witness.clone());
+        let anchor = [frame.camera[0].floor(), frame.camera[2].floor()];
+        self.recorded_crest = live
+            .as_ref()
+            .map_or_else(bytemuck::Zeroable::zeroed, |sample| {
+                crest::Crests::new(&sample.long, sample.wind, anchor, now)
+            });
         if let Some(live) = &live {
-            self.offshore_displacement = live.displacement;
+            self.offshore_displacement = self.recorded_crest.expand_bounds(live.displacement);
         }
         self.recorded_overlay = self.overlay.as_ref().map_or(0, OverlaySelection::word);
 
@@ -1135,8 +1146,8 @@ impl SceneContribution for Water {
                 .as_mut()
                 .zip(p.rest_mesh.as_ref())
                 .is_some_and(|(water, mesh)| {
-                    let horizontal = if let Some(sample) = &live {
-                        f64::from(sample.displacement[0])
+                    let horizontal = if live.is_some() {
+                        f64::from(self.offshore_displacement[0])
                     } else if displayed_map.surf_profile().is_some() {
                         self.lens_horizontal
                     } else {
@@ -1154,7 +1165,7 @@ impl SceneContribution for Water {
                                 .map(|limits| f64::from(limits[1])),
                             live_ceiling: live
                                 .as_ref()
-                                .map(|sample| f64::from(sample.displacement[1])),
+                                .map(|_| f64::from(self.offshore_displacement[1])),
                             wake: p.interaction.as_ref(),
                             rain: p.rain.as_ref().is_some_and(rain::Rain::active),
                             domain: if self.mapped {
@@ -1269,6 +1280,12 @@ impl SceneContribution for Water {
             records::carriage(now, self.profile.carriage_period),
         );
         parameters.overlay[0] = self.recorded_overlay;
+        parameters.crest_now = self.recorded_crest;
+        parameters.crest_before = if self.invalid {
+            self.recorded_crest
+        } else {
+            self.previous_crest.unwrap_or(self.recorded_crest)
+        };
         if let Some(live) = &live {
             parameters.lengths[3] = live.tail;
             parameters.scatter[3] = live.rms;
@@ -1478,6 +1495,12 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
+            if p.spray_index() == Some(index) {
+                if self.recorded_crest.active() {
+                    p.draw_spray(pass, frame);
+                }
+                return;
+            }
             if p.overlay_index() == Some(index) {
                 p.draw_overlay(
                     pass,
@@ -1612,6 +1635,9 @@ impl SceneContribution for Water {
         }
     }
     fn submitted(&mut self, history_advanced: bool) {
+        if history_advanced {
+            self.previous_crest = Some(self.recorded_crest);
+        }
         if let Some(ambient) = self.prepared.as_mut().and_then(|p| p.ambient.as_mut()) {
             ambient.display_submitted();
         }

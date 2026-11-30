@@ -23,7 +23,10 @@ fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
     if !foam_inside(local) { return; }
     let level = id.z;
     let relative = local + foam_settings.origins[2u + level].xy - foam_settings.origins[level].xy;
-    let radius = select(2, 3, level == 0u && foam_settings.time_wind.x > 0.024);
+    let streak = water.crest_now.anchor_gain.w;
+    let wind = foam_settings.time_wind.zw;
+    let direction = wind / max(length(wind), 1.0);
+    let radius = select(2, 3, streak > 0.0 || (level == 0u && foam_settings.time_wind.x > 0.024));
     var sum = vec4(0.0);
     for (var z = -radius; z <= radius; z++) {
         for (var x = -radius; x <= radius; x++) {
@@ -32,7 +35,16 @@ fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
             let source = parcels[foam_index(0u, level, at)];
             let distance = vec2<f32>(f32(x), f32(z)) + source.movement.xy;
             let weight = kernel(distance.x, source.movement.z) * kernel(distance.y, source.movement.z);
-            sum += weight * source.stocks;
+            var arrival = weight * source.stocks;
+            if streak > 0.0 {
+                let offset = 0.55 * streak * direction;
+                let fore = distance + offset;
+                let aft = distance - offset;
+                let forward = kernel(fore.x, source.movement.z) * kernel(fore.y, source.movement.z);
+                let backward = kernel(aft.x, source.movement.z) * kernel(aft.y, source.movement.z);
+                arrival.z = source.stocks.z * (0.60 * weight + 0.30 * forward + 0.10 * backward);
+            }
+            sum += arrival;
         }
     }
     let film = sum.yz / max(1.0, sum.y + sum.z);

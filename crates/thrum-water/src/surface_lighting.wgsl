@@ -1,7 +1,11 @@
     // The cascades store derivatives in rest coordinates. The drawn horizontal
     // map compresses crests and stretches troughs; both normal and covariance
     // must be carried through the inverse of the summed horizontal Jacobian.
-    let determinant=max(0.05,differential.x*differential.z-differential.y*differential.y);
+    var determinant=max(0.05,differential.x*differential.z-differential.y*differential.y);
+    let crest_weight = 1.0 - smoothstep(2.0, 14.0, max(length(dx), length(dy)));
+    if water.crest_now.anchor_gain.w > 0.0 && !hollow_surface {
+        slope += crest_weight * input.crest_slope;
+    }
     slope=vec2(slope.x*differential.z-slope.y*differential.y,slope.y*differential.x-slope.x*differential.y)/determinant;
     let a=differential.z;let b=-differential.y;let c=differential.x;
     covariance=vec3(
@@ -13,6 +17,21 @@
         // fine ripple slopes. The depth test still selects the nearest branch.
         let up = select(-surf_normal, surf_normal, surf_normal.y >= 0.0);
         slope += -up.xz / max(up.y, length(up) * 0.03 + 1e-20);
+    }
+    if water.crest_now.anchor_gain.w > 0.0 {
+        if !hollow_surface {
+            let map = mix(vec3(1.0,0.0,1.0), input.crest_map, crest_weight);
+            let det = max(0.12, map.x * map.z - map.y * map.y);
+            let ca = map.z / det;
+            let cb = -map.y / det;
+            let cc = map.x / det;
+            slope = vec2(ca * slope.x + cb * slope.y, cb * slope.x + cc * slope.y);
+            covariance = vec3(
+                ca*ca*covariance.x + 2.0*ca*cb*covariance.y + cb*cb*covariance.z,
+                ca*cb*covariance.x + (ca*cc+cb*cb)*covariance.y + cb*cc*covariance.z,
+                cb*cb*covariance.x + 2.0*cb*cc*covariance.y + cc*cc*covariance.z);
+            determinant *= det;
+        }
     }
     var whitewater=vec4(0.0);
     if FOAM_ENABLED {

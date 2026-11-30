@@ -10,7 +10,8 @@ import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds');
-const opticsRoute = mode === 'fixed' ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
+const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-quarter-turn';
+const opticsRoute = mode === 'fixed' || quarterTurn ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
 const diveRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_DIVE : undefined;
 const surfInspection = process.env.THRUM_WATER_INSPECT_SURF === '1' && ['fixed','realtime'].includes(mode);
@@ -2201,8 +2202,12 @@ try {
     ]).get(process.env.THRUM_WATER_ROUTE)):undefined;
     const sweepDive=dive&&!diveView;
     const depthTour=dive&&Number.isFinite(Number(process.env.THRUM_WATER_DIVE_TRAVEL));
-    const duration=cloudMotion?20500:offshore?22000:depthTour?20000:surfInspection?12000:dive?5000:1000;
-    const spacing=cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:0;
+    const duration=quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:surfInspection?12000:dive?5000:1000;
+    const spacing=quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:0;
+    if(quarterTurn){
+      await evaluate(`game.apply_params('{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}')`);
+      now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
+    }
     if(dive){
       const [depth,pitch]=diveView??[-diveDepth,0];
       result.dive_camera=diveView?{depth,pitch,bearing:diveBearing,sun:diveSun}:
@@ -2247,7 +2252,7 @@ try {
         return /^Cooked generation [0-9]+ drawn/.test(status);
       },'cooked cloud scene drawn');
     }
-    await evaluate(`globalThis.__motion=[];globalThis.__intervals=[];globalThis.__motionDone=false;globalThis.__start=null;globalThis.__cameraCut=null;globalThis.__motionOmissions=null;
+    await evaluate(`globalThis.__motion=[];globalThis.__intervals=[];globalThis.__motionDone=false;globalThis.__start=null;globalThis.__cameraCut=null;globalThis.__windEdit=null;globalThis.__motionOmissions=null;
       let lastOpportunity=-Infinity;
       globalThis.__opportunities=0;const presented=()=>Number(/presented=(\\d+)/.exec(game.frame_info())[1]);
       globalThis.__firstPresented=presented();globalThis.__expected=0;
@@ -2284,14 +2289,18 @@ try {
           game.edit_control('camera.depth',depth);
         }
         else if(${causticWindow})game.edit_control('camera.setback',${diveSetback}+5*(1-Math.cos(2*Math.PI*elapsed/${duration})));
-        else if(!${dive}&&!${surfInspection}&&!${cloudMotion})game.edit_control('camera.bearing',90+elapsed*0.012);
+        else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${quarterTurn})game.edit_control('camera.bearing',90+elapsed*0.012);
+        if(${quarterTurn}&&elapsed>=3000&&__windEdit===null){
+          game.edit_control('wind.direction',90,timestamp);
+          __windEdit={from:0,to:90,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
+        }
         if(${handoffCut}&&elapsed>=5000&&__cameraCut===null){
           game.edit_control('camera.island',8);
           __cameraCut={from:7,to:8,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
         }
         const wait=${depthTour}&&Math.min(elapsed,${duration}-elapsed)<4000?115:${spacing};
         if(elapsed-lastOpportunity>=wait){
-          game.frame(${surfInspection||dive?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
+          game.frame(${surfInspection||dive||quarterTurn?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
         }
         if(game.capture_omissions())throw Error('submitted motion observer omitted an image');
         if(elapsed<${duration})__requestCaptureFrame(loop);else {__expected=presented()-__firstPresented;drain();}
@@ -2307,6 +2316,10 @@ try {
     if(handoffCut){
       result.camera_cut=await evaluate('__cameraCut');
       assert(result.camera_cut!==null,'capture did not reach the camera change');
+    }
+    if(quarterTurn){
+      result.wind_edit=await evaluate('__windEdit');
+      assert(result.wind_edit!==null,'capture did not reach the wind change');
     }
     const count=await evaluate('__motion.length');
     let clockOrigin=dive?undefined:now/1000;

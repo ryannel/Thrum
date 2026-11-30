@@ -7,6 +7,7 @@ struct Parcel {
 struct FilteredWave {
     height: f32,
     differential: vec3<f32>,
+    horizontal: vec2<f32>,
 }
 fn add_births(stocks: vec4<f32>, rates: vec4<f32>, dt: f32) -> vec4<f32> {
     let room = max(0.0, 1.0 - stocks.y - stocks.z);

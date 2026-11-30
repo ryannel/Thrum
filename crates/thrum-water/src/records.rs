@@ -16,6 +16,8 @@ pub(super) struct Parameters {
     pub(super) heights: [f32; 4],
     pub(super) carriage: [f32; 4],
     pub(super) overlay: [u32; 4],
+    pub(super) crest_now: crate::crest::Crests,
+    pub(super) crest_before: crate::crest::Crests,
 }
 pub(super) fn long_variances(long: &[Component]) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
@@ -91,6 +93,8 @@ impl Parameters {
             heights,
             carriage,
             overlay: [0; 4],
+            crest_now: bytemuck::Zeroable::zeroed(),
+            crest_before: bytemuck::Zeroable::zeroed(),
         }
     }
 
