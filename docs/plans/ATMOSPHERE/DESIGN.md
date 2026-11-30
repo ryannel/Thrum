@@ -2849,8 +2849,10 @@ median net saving on the valley in each order. On both routes, show that reader 
 are identical across builds or that reader-pass costs show no regression beyond the measured noise band.
 Report the whole-route GPU span p50/p95 and ordinary misses. At integration V1-FRAME-COST WP7 rechecks spread-1
 frequency with the CPU and admission repairs and owns the remaining whole-frame budget on both routes.
-APPLE-PRESENTATION WP17 measures the reader-inclusive exit figure at its quiet 120 Hz sitting and decides
-cadence and output scale.
+At the quiet 120 Hz sitting, APPLE-PRESENTATION D17.6 reports the median paired GPU-time difference
+(redraw parent minus WP16) for the producer and affected readers on matched mandatory exit refreshes at
+67% output. A saving, a cost increase or zero satisfies D17.6. D17.2 decides cadence and output scale.
+[WP17 acceptance items](../APPLE-PRESENTATION/DONE.json)
 [Combined frame repair](../V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
 
 Run WP12’s CPU schedule and GPU reader probes and check the protected references. On shared paths cover

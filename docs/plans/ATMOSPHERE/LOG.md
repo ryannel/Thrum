@@ -1464,6 +1464,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [WP16.2 complete route evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/full-exit-repeats/README.md)
 
 - 2026-11-30 Design review, Must Fix 1. APPLE-PRESENTATION now accepts WP16.2's deferred exit measurement
-  in [D17.6](../APPLE-PRESENTATION/DONE.json). Its quiet 120 Hz sitting reports the median paired GPU-time
+  in [D17.6](../APPLE-PRESENTATION/DONE.json). The WP16 design points to that item and gives its
+  subtraction order (redraw parent minus WP16). The quiet 120 Hz sitting reports the median paired GPU-time
   difference at 67%, including the producer and all affected readers. WP16.2 closes on its loaded evidence,
   and D17.2 decides cadence and output scale for either sign of the quiet result.
