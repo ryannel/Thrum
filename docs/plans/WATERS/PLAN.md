@@ -135,7 +135,10 @@ Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-cons
 Start with the [research spike and isolated prototype](DESIGN.md#gale-crests-and-whitewater-wp30).
 Use the lead's [noon 10 m frame](../../../.orchestrate/evidence/WATERS/WP10/gale-look-3/metal/noon-10m.png)
 as the baseline. Build the selected treatment into the normal sea route once the prototype demonstrates
-it. WP30 follows WP14 so PUDDLES WP7 can proceed on its existing prerequisites.
+it. Use the noon 10 m view to compare startup Gale with a settled live selection from Trade, then
+continue the wind turn from that selection. Repeat the low-Sun pan on both hosts. Use the retained
+WP10 checkpoint for body-query answers and WP10.11's same-view measurements for frame cost.
+WP30 follows WP14 so PUDDLES WP7 can proceed on its existing prerequisites.
 
 ## WP11 On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed
 

@@ -2329,3 +2329,12 @@
   flat-topped crowns, tiled cyan-white foam in rectangular patches and crumpled-foil near normals.
   WP30 starts with shipped-renderer research and an isolated prototype. [Lead's frame](../../../.orchestrate/evidence/WATERS/WP10/gale-look-3/metal/noon-10m.png) ·
   [Builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) · [WP30 design](DESIGN.md#gale-crests-and-whitewater-wp30).
+- 2026-11-30 WP30 design review, Must Fix 1. WP30.3 and WP30.4 compare the settled live Trade-to-Gale
+  selection with startup Gale at noon from 10 m on both hosts. The wind turn continues from live Gale.
+- 2026-11-30 WP30 design review, Must Fix 2. Both target inspections now repeat the low-Sun Gale pan
+  on the integrated treatment under portable TAAU, judging distant shimmer and glitter smear on consecutive
+  submitted frames with valid water history.
+- 2026-11-30 WP30 design review, Must Fix 3. WP30.5 compares the full body-query answers at radii 0 and
+  0.2 m with the retained checkpoint at the same wet point and use tick while the integrated Gale draws.
+- 2026-11-30 WP30 design review, Must Fix 4. WP30.6 repeats the capture-off 1440p sea and lake cost
+  pairs, compares them with the accepted WP10.11 run and requires an investigation for each tripped wire.

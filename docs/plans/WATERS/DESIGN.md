@@ -777,18 +777,29 @@ Include its excursion in view bounds, limit compression before the open sheet fo
 unresolved slopes and cover across ring joins. Foam is born on the breaking ridge and survives in the
 existing transported stocks; use texture to resolve its edges and interior. Preserve swell scale, lake
 fetch and the handoff to the prepared shore breaker. The authoritative field and force-band admission
-still supply queries and fallback. Compare the same tick and points at zero and positive radius against
-the checkpoint. Bound added samples, passes, storage and spray cover; whitewater opt-out omits foam and
-spray work. Record the finished path's capture-off sea/lake 1440p pairs beside WP10.11's same-view
-prior and investigate the usual [cost tripwires](#cost-account).
+still supply queries and fallback. WP30.5 compares the body mailbox on portable Metal against the
+retained checkpoint `c31e686e4094`. Sample beneath a breaking crest in the integrated Gale draw.
+Record the world position and use tick, then query the checkpoint with the same inputs, Gale forcing,
+profile and submitted tick sequence. The complete answers at radii 0 and 0.2 m must equal their
+respective checkpoint answers. Bound added samples, passes, storage and spray cover.
+Whitewater opt-out omits foam and spray work. WP30.6 repeats WP10.11's capture-off 2560×1440 Gale
+measurements on portable Metal. Compare full water with water absent at sea and at the lake, and each
+arm with the corresponding WP10.11 measurement. Record what triggered each [cost tripwire](#cost-account)
+and what the paired measurements show about it.
 
 Use Sea of Thieves for the deck-to-masthead progression, Assassin's Creed IV: Black Flag for the tall
 faces and narrow peaks, and Atlas for how the spray and foam reveal the wind. On both hosts start with
 unmarked native-size noon 10 m, twilight 1 m and the noon 40 m Trade/Gale pair. Measure surface-relative
-clearance as in WP10. Match and record the warm-up through successive foam steps. For the 1× sequence
-hold camera and swell fixed, follow a break at 0°, then turn only the wind to 90°. Once it settles,
-follow new spray from a breaking lip and the thinning streak its foam leaves downwind. A fresh reader
-judges the whole sea before seeing diagnostic views. WP30.3 and WP30.4 specify the final target matrices.
+clearance as in WP10. Match and record the warm-up through successive foam steps. On each host start
+in Trade, select Gale with the visitor's preset control and let the forcing settle. Compare that noon
+10 m view with startup Gale at the same camera, lighting and settled forcing, allowing the same foam
+warm-up. Both must show narrow breaking lips over coherent faces and irregular caps born at the lip.
+From the live selection, hold camera and swell fixed for the 1× sequence. Follow a break at 0°, then
+turn only the wind to 90°. Once it settles, follow new spray from a breaking lip and the thinning
+streak its foam leaves downwind. On each host repeat WP10's realtime low-Sun Gale pan with the finished
+treatment and portable TAAU at 2560×1440 output. Judge distant shimmer and glitter smear across
+consecutive submitted frames with valid water history. A fresh reader judges the whole sea before
+seeing diagnostic views. WP30.3 and WP30.4 specify the final target matrices.
 [Rare's technical art](https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf) ·
 [Black Flag ocean footage](https://www.youtube.com/watch?v=ga2ipDjr6oE) ·
 [WaveWorks in Atlas](https://developer.nvidia.com/blog/nvidia-waveworks-2-0-debuts-in-grapeshot-games-atlas/)
