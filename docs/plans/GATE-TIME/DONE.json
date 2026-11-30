@@ -1031,8 +1031,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_test_capacity/)' && rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
           "ask": "From the case start and finish events, when do A and B execute together, what is the peak combined weight, and how much is active when the weight-eight case starts? Do the traces include the capacity wait in command wall time and measure the pass and timeout from execution? Trace cached and fallback package, whole-workspace and draw-probe first passes to the same admission rule and Nextest group limits.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/admission.md",
           "verdict": "",
           "review": ""
         },
