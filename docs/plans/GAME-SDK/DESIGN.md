@@ -5046,16 +5046,27 @@ keeps reading as what is true.
 
 ## Linked game fixtures run within the fast test budget (WP21)
 
-Ten runtime cases in `thrum::it` launch rustc, link a disposable game and run it inside the ten-second
-test. In the second workspace run on `f4096dc5fffe` all ten timed out together and then passed
-individually in 1.49–4.60 s. WP12 already split multi-game cases and stripped the executables. Move the
-repeated compile and link out of the timed runtime cases. Reuse the Cargo-built fixture pattern in
-`level_content` where it preserves the game's declarations, rules-module identity and allocation counter.
-Isolate incompatible declaration sets so another fixture cannot supply a missing definition or make a
-valid game fail at startup. Actual compile-fail diagnostics still need the compiler.
+Fifteen runtime cases in `thrum::it` compile and link a disposable game inside the timed test.
+Ten timed out together in the second workspace run on `f4096dc5fffe` and passed individually in
+1.49–4.60 s. Five others timed out on `55c61b79125f` and took 8.391–9.285 s in the second run.
+WP12 already split multi-game cases and stripped the executables. Build the fixtures before nextest
+times the cases. Reuse the Cargo-built fixture pattern in `level_content` where it preserves the
+game's declarations, rules-module identity and allocation counter. Isolate incompatible declaration
+sets so another fixture cannot supply a missing definition or make a valid game fail at startup.
+Actual compile-fail diagnostics still need the compiler.
 
-The ten cases are the linked arrival case, both `prefabs` cases, the two linked ownership cases, the
-linked glyph placement/replay case and the four `mistakes_prefabs` cases for a missing part, prefab
-overlap, tuple-part overlap and a disabled ancestor. Keep their assertions and the filters used by open
-items. The guard runs on the default scheduler. GATE-TIME WP21 owns scheduling overlapping workspace
-builds.
+WP21.1 runs these fifteen cases on the default scheduler with retries off. Keep their existing
+assertions and the filters used by open items.
+
+- The linked arrival case, both `prefabs` cases, both linked ownership cases and the linked glyph
+  placement/replay case.
+- The four `mistakes_prefabs` cases for a missing part, prefab overlap, tuple-part overlap and a
+  disabled ancestor.
+- `family::prefab_under_lands_at_the_next_rule` checks that the spawning rule sees no child yet.
+  The next rule sees the child, its parent and its world position.
+- The four `mistakes_prefabs::linked_declaration_` cases each start their own game with a missing
+  definition: a defined sibling, an unused block, use as a base and use as a part. Each checks the
+  T0210 startup message for the prefab name and constant, the declaring block, the cause and the
+  suggested `Game::prefab` fix.
+
+GATE-TIME WP21 owns scheduling overlapping workspace builds.
