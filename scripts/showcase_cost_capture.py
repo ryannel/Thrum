@@ -392,6 +392,8 @@ def main():
                       help='alternating complete-route fixed-workload takes on the governed rows')
     mode.add_argument('--held-pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
                       help='alternating held-view fixed-workload parent and candidate takes on both Mac rows')
+    parser.add_argument('--capture-sources', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
+                        help='source page folders for a staged historical browser pair')
     parser.add_argument('--row', nargs=2, metavar=('RECIPE', 'ROUTE'),
                         help='retake one complete comparison row')
     parser.add_argument('--round', type=int, choices=(1, 2), help='retake only one pair order')
@@ -407,13 +409,16 @@ def main():
         parser.error('Fixed profiling requires --fixed-pair or --held-pair with historical builds')
     if args.lookup_binary:
         parser.error('The held lookup comparison requires a historical checkout with the fixed observer')
+    pair_paths = args.pair or args.fixed_pair or args.held_pair
+    if args.capture_sources and not pair_paths:
+        parser.error('Historical capture sources require a staged pair')
     os.chdir(ROOT)
     if args.stage_build:
         stage_build(SCRATCH / args.name)
         return
-    pair_paths = args.pair or args.fixed_pair or args.held_pair
     if pair_paths:
         pair = tuple(zip(('parent', 'candidate'), (path.resolve() for path in pair_paths)))
+        capture_sources = dict(zip(('parent', 'candidate'), (path.resolve() for path in args.capture_sources or ())))
         stores = prepare()
         session = SCRATCH / args.name
         session.mkdir()
@@ -437,7 +442,8 @@ def main():
                     continue
                 for arm in arms:
                     run_pair(session, f'{round_number}-{recipe}-{scene}', recipe, scene, arm, builds, stores,
-                             identity, held=bool(args.held_pair), locks_held=args.locks_held)
+                             identity, held=bool(args.held_pair), locks_held=args.locks_held,
+                             capture_sources=capture_sources)
         identity['host_after'] = host_state()
         showcase.write_json(session / 'session.json', identity)
         return
