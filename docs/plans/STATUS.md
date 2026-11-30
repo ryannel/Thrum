@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 40 modules done · 16 in progress · 1 to come
+24 of 40 modules done · 15 in progress · 1 to come
 
 ### Needs you now
 
@@ -373,7 +373,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Capture verdicts remain reliable when builders load the Mac (T2-CAPTURE WP5): Ready for Review · [plan](T2-CAPTURE/PLAN.md) · [latest review](../../.orchestrate/evidence/T2-CAPTURE/WP5-review.md)
+- Exact images run on busy main and elapsed motion runs in a scheduled quiet window (BASELINE-GUARD WP4): Not Started · [plan](BASELINE-GUARD/PLAN.md)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP10-review.md)
 - RIVERS WP13 Explain the dry lip and boxy sides of the parked waterfall: Blocked: Needs Context: How should the lead obtain the required 1× visual verdicts for the two trial takes? The lead finds the missing fact, or asks you for it
 - A frame function can dress a moving world sprite while the GPU interpolates its pose (RENDER-2D WP7): Not Started · [plan](RENDER-2D/PLAN.md)
@@ -382,6 +382,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- Capture verdicts remain reliable when builders load the Mac (T2-CAPTURE WP5), 30 Nov · [review](../../.orchestrate/evidence/T2-CAPTURE/WP5-review.md)
 - Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16), 30 Nov · [review](../../.orchestrate/evidence/ATMOSPHERE/WP16-review.md)
 - A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window (GAME-SDK WP12), 30 Nov · [review](../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 - The Mac render worker spends its deadline on work the current display interval needs (APPLE-PRESENTATION WP20), 30 Nov · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md)
@@ -519,13 +520,13 @@ A planner or the lead chose each of these where your words left it open. Each st
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | Done 14 Nov |
-| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | WP5 of 6 · Ready for Review |
+| 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 30 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | Waiting: On Dependency, T2-CAPTURE:WP5 |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | WP4 of 4 · Not Started |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | Done 26 Nov |
