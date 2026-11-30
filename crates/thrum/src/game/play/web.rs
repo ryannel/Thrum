@@ -1,0 +1,197 @@
+use std::{cell::RefCell, rc::Rc};
+
+use js_sys::{Object, Reflect, Uint8Array};
+use thrum_app::{
+    Game as _, PointerEvent,
+    web::{ControlTiming, PageGame, PageRuntime},
+};
+use thrum_asset::{BrowserFetch, DevClient};
+use thrum_asset_gpu::{CookedSource, RemoteFeed};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use web_sys::HtmlCanvasElement;
+
+use super::{Game, hosted::Hosted};
+use crate::{Error, Result};
+
+pub(super) fn launch(game: Game) -> Result {
+    let module = game.description.rules_module.expect("checked digest");
+    let assets = super::super::assets::Assets::load(module)?;
+    let game = game.test()?;
+    assets.verify(&game)?;
+    let window =
+        web_sys::window().ok_or_else(|| Error::invalid("game", "missing browser window"))?;
+    let canvas = window
+        .document()
+        .and_then(|document| document.get_element_by_id("game"))
+        .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
+        .ok_or_else(|| Error::invalid("game", "missing game canvas"))?;
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = async {
+            let store = Reflect::get(&window, &JsValue::from_str("thrumStore"))?.as_string();
+            let source = if let Some(store) = store {
+                let mut client = DevClient::new(BrowserFetch, &store).map_err(js)?;
+                let first = client
+                    .poll()
+                    .await
+                    .map_err(js)?
+                    .ok_or_else(|| js("no cooked store publication"))?;
+                let feed = RemoteFeed::new(first);
+                poll_assets(&window, client, feed.clone())?;
+                Some(CookedSource::Remote(feed))
+            } else {
+                None
+            };
+            let hosted = Hosted::new(game, assets, source);
+            PageGame::new(canvas, 1, hosted, ControlTiming::FrameSnapshot)
+                .await
+                .map_err(js)
+        }
+        .await;
+        match result {
+            Ok(page) => publish(&window, page),
+            Err(error) => set(&window, "thrumError", &error),
+        }
+    });
+    Ok(())
+}
+
+fn js(error: impl std::fmt::Display) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}
+
+fn set(object: &JsValue, key: &str, value: &JsValue) {
+    drop(Reflect::set(object, &JsValue::from_str(key), value));
+}
+
+fn poll_assets(
+    window: &web_sys::Window,
+    client: DevClient<BrowserFetch>,
+    feed: RemoteFeed,
+) -> std::result::Result<(), JsValue> {
+    let client = Rc::new(RefCell::new(Some(client)));
+    let timer = Closure::<dyn FnMut()>::new(move || {
+        let Some(mut active) = client.borrow_mut().take() else {
+            return;
+        };
+        let client = Rc::clone(&client);
+        let feed = feed.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Ok(Some(next)) = active.poll().await {
+                feed.publish(next);
+            }
+            client.replace(Some(active));
+        });
+    });
+    window.set_interval_with_callback_and_timeout_and_arguments_0(
+        timer.as_ref().unchecked_ref(),
+        200,
+    )?;
+    timer.forget();
+    Ok(())
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "proof counters are below the JS exact integer range"
+)]
+fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
+    let page = Rc::new(RefCell::new(page));
+    let api = Object::new();
+    let state = Rc::clone(&page);
+    let frame = Closure::<dyn FnMut(f64) -> std::result::Result<bool, JsValue>>::new(move |now| {
+        let mut game = state.borrow_mut();
+        let before = game.shell.presented();
+        PageRuntime::frame(&mut *game, now)?;
+        Ok(game.shell.presented() != before)
+    });
+    set(&api, "frame", &frame.into_js_value());
+    let state = Rc::clone(&page);
+    let key = Closure::<dyn FnMut(String, bool, f64) -> std::result::Result<bool, JsValue>>::new(
+        move |code: String, pressed, now| {
+            PageRuntime::key(&mut *state.borrow_mut(), &code, pressed, now)
+        },
+    );
+    set(&api, "key", &key.into_js_value());
+    let state = Rc::clone(&page);
+    let witness = Closure::<dyn FnMut() -> std::result::Result<String, JsValue>>::new(move || {
+        let page = state.borrow();
+        let report = page.shell.host().world().witness();
+        serde_json::to_string(&report).map_err(js)
+    });
+    set(&api, "witness", &witness.into_js_value());
+    let state = Rc::clone(&page);
+    let rewind = Closure::<dyn FnMut(u32)>::new(move |ticks| {
+        state
+            .borrow()
+            .game
+            .input()
+            .lock()
+            .expect("proof input")
+            .push(super::hosted::DeviceEvent::Rewind(ticks as usize));
+    });
+    set(&api, "rewind", &rewind.into_js_value());
+    let state = Rc::clone(&page);
+    let capture_request = Closure::<dyn FnMut() -> bool>::new(move || {
+        state.borrow().game.pointer_capture().unwrap_or(false)
+    });
+    set(&api, "wantsPointer", &capture_request.into_js_value());
+    let state = Rc::clone(&page);
+    let pointer = Closure::<dyn FnMut(u32, f32, f32)>::new(move |kind, a, b| {
+        let event = match kind {
+            0 => PointerEvent::Position([a, b]),
+            1 => PointerEvent::Motion([a, b]),
+            2 => PointerEvent::Captured(a != 0.0),
+            3 => PointerEvent::Button(
+                if a == 0.0 {
+                    0
+                } else if a == 2.0 {
+                    1
+                } else {
+                    2
+                },
+                b != 0.0,
+            ),
+            _ => return,
+        };
+        state.borrow_mut().game.pointer_event(event);
+    });
+    set(&api, "pointer", &pointer.into_js_value());
+    let state = Rc::clone(&page);
+    let visible = Closure::<dyn FnMut(bool, f64) -> std::result::Result<(), JsValue>>::new(
+        move |visible, now| PageRuntime::set_visible(&mut *state.borrow_mut(), visible, now),
+    );
+    set(&api, "visible", &visible.into_js_value());
+    let state = Rc::clone(&page);
+    let begin = Closure::<dyn FnMut() -> std::result::Result<(), JsValue>>::new(move || {
+        state
+            .borrow_mut()
+            .shell
+            .begin_submitted_capture(1)
+            .map_err(js)
+    });
+    set(&api, "capture", &begin.into_js_value());
+    let state = Rc::clone(&page);
+    let poll = Closure::<dyn FnMut() -> std::result::Result<JsValue, JsValue>>::new(move || {
+        let mut page = state.borrow_mut();
+        page.shell.poll_completed().map_err(js)?;
+        let Some(image) = page.shell.next_submitted_image().map_err(js)? else {
+            return Ok(JsValue::NULL);
+        };
+        let result = Object::new();
+        for (name, value) in [
+            ("tick", image.sample.tick as f64),
+            ("alpha", f64::from(image.sample.presentation_alpha)),
+            ("submission", image.sample.submission_order as f64),
+            ("observed_seconds", image.sample.observation.as_secs_f64()),
+            ("width", f64::from(image.extent[0])),
+            ("height", f64::from(image.extent[1])),
+        ] {
+            set(&result, name, &JsValue::from_f64(value));
+        }
+        set(&result, "pixels", &Uint8Array::from(&*image.rgba));
+        page.shell.recycle_submitted_image(image);
+        Ok(result.into())
+    });
+    set(&api, "poll", &poll.into_js_value());
+    set(window, "thrum", &api);
+}

@@ -6,6 +6,7 @@ use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
 
 mod rules_dependency;
+mod rules_sources;
 
 /// Resolve a rules dependency to its unambiguous library target during compilation.
 #[doc(hidden)]
@@ -15,6 +16,14 @@ pub fn rules_dependency(input: TokenStream) -> TokenStream {
     rules_dependency::resolve(&alias)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// Fingerprint the local rules module in the compiled game.
+#[doc(hidden)]
+#[proc_macro]
+pub fn rules_sources(input: TokenStream) -> TokenStream {
+    let module = parse_macro_input!(input as Ident);
+    rules_sources::local(&module).into()
 }
 
 /// Declare portable world data.
@@ -98,18 +107,48 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut action_bytes = Vec::new();
     let mut action_fields = Vec::new();
     let mut sent_fields = Vec::new();
+    let mut field_bindings = Vec::new();
+    let mut mouse_look = false;
+    let context = input
+        .attrs
+        .iter()
+        .find(|attr| attr.path().is_ident("context"))
+        .map(syn::Attribute::parse_args::<syn::Expr>)
+        .transpose()?;
+    let context = match context {
+        Some(context) => quote!(Some(#context)),
+        None if shared => quote!(Some(::thrum::InputContext::PLAY)),
+        None => quote!(None),
+    };
     for field in &fields.named {
         let field_name = field.ident.as_ref().expect("named field");
         let ty = &field.ty;
-        let binding = field.attrs.iter().any(|attr| attr.path().is_ident("bind"));
+        let binding = field.attrs.iter().find(|attr| attr.path().is_ident("bind"));
         let sent = field.attrs.iter().any(|attr| attr.path().is_ident("sent"));
-        if !binding && !sent {
+        if binding.is_none() && !sent {
             return Err(syn::Error::new(
                 field_name.span(),
                 format!(
                     "T0231: action {name}::{field_name} has no input source. Add #[bind(..)] or #[sent]."
                 ),
             ));
+        }
+        if let Some(bindings) = binding.filter(|_| !sent) {
+            let arguments = bindings.parse_args_with(
+                syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
+            )?;
+            let arguments: Vec<_> = arguments.iter().collect();
+            mouse_look |= arguments.iter().any(|argument| {
+                let source = quote!(#argument).to_string().replace(' ', "");
+                source.starts_with("Mouse::look") || source == "Pointer::LOOK"
+            });
+            field_bindings.push(quote! {
+                ::thrum::__derive::BoundField::sample(
+                    &mut self.#field_name,
+                    &[#(stringify!(#arguments)),*],
+                    input,
+                );
+            });
         }
         let constant = format_ident!(
             "{}",
@@ -184,9 +223,60 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     Ok(quote! {
         #data
         #implementation
+        impl ::thrum::__derive::ScreenActions for #name {
+            const CONTEXT: Option<::thrum::InputContext> = #context;
+            const LOCAL: bool = !#shared;
+            const MOUSE_LOOK: bool = #mouse_look;
+
+            fn sample(&mut self, input: &::thrum::__derive::DeviceInput<'_>) {
+                #(#field_bindings)*
+            }
+        }
         impl #name { #(#constants)* }
         impl ::core::default::Default for #name {
             fn default() -> Self { Self { #(#defaults),* } }
+        }
+    })
+}
+
+fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
+    let Data::Struct(shape) = &input.data else {
+        return None;
+    };
+    let type_name = &input.ident;
+    let members = members(&shape.fields);
+    let types = types(&shape.fields);
+    let form = match &shape.fields {
+        Fields::Named(named) => {
+            let names = named
+                .named
+                .iter()
+                .map(|field| field.ident.as_ref().expect("named field"));
+            quote!(::thrum::__derive::ContentShape::Named(&[#(stringify!(#names)),*]))
+        }
+        Fields::Unnamed(tuple) => {
+            let count = tuple.unnamed.len();
+            quote!(::thrum::__derive::ContentShape::Tuple(#count))
+        }
+        Fields::Unit => quote!(::thrum::__derive::ContentShape::Unit),
+    };
+    let read = members
+        .iter()
+        .zip(types)
+        .enumerate()
+        .map(|(index, (member, ty))| {
+            let field = quote!((&&::thrum::__derive::SceneField::<#ty>::default()));
+            match member {
+                Member::Named(name) => quote!(#field.named(&fields, stringify!(#name))?),
+                Member::Unnamed(_) => quote!(#field.indexed(&fields, #index)?),
+            }
+        });
+    let value = construct(quote!(Self), &shape.fields, &members, read);
+    Some(quote! {
+        fn __authored(text: &str) -> ::thrum::Result<Self> {
+            use ::thrum::__derive::ReadSceneField as _;
+            let fields = ::thrum::__derive::ContentInput::new(text).fields(stringify!(#type_name), #form)?;
+            Ok(#value)
         }
     })
 }
@@ -313,8 +403,9 @@ fn expand_data_with(
             writable = Some(quote!(impl #parameters ::thrum::__derive::WritableComponent for #name #args #requirements {}));
         }
         let (implementation_generics, use_generics, requirements) = generics.split_for_impl();
+        let scene = (marker == "SceneType").then(|| scene_authored(input)).flatten();
         let marker = format_ident!("{marker}");
-        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements {} #writable)
+        quote!(impl #implementation_generics ::thrum::#marker for #name #use_generics #requirements { #scene } #writable)
     });
     let update = variants.iter().map(|(path, fields)| {
         let values = bindings(fields);

@@ -350,6 +350,16 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    #[cfg(feature = "play")]
+    pub(crate) fn reference_name(&self, kind: TypeId, key: u128) -> Option<&str> {
+        self.types
+            .iter()
+            .find(|(id, _)| *id == kind)?
+            .1
+            .names()
+            .find(|name| schema_id(name, &[]) == key)
+    }
+
     fn table_mut<T: ContentType>(&mut self) -> &mut Records<T> {
         let id = TypeId::of::<T>();
         let index = self
@@ -377,23 +387,27 @@ impl Catalog {
     pub(crate) fn compile<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
+        embedded: Option<&BTreeMap<String, String>>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         prefabs: &crate::prefab::Catalog,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
-        fields::scope(|| Self::compile_inner(sources, fixtures, initial_values, prefabs, glyphs))
+        fields::scope(|| {
+            Self::compile_inner(sources, fixtures, embedded, initial_values, prefabs, glyphs)
+        })
     }
 
     fn compile_inner<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
+        embedded: Option<&BTreeMap<String, String>>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         prefabs: &crate::prefab::Catalog,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
         let mut result = Self::default();
         for source in sources {
-            (source.load)(&source.folder, &mut result)?;
+            (source.load)(&source.folder, embedded, &mut result)?;
         }
         for fixture in fixtures {
             (fixture.0)(&mut result)?;
@@ -516,7 +530,7 @@ pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {
 
 pub(crate) struct Source {
     folder: PathBuf,
-    load: fn(&Path, &mut Catalog) -> Result,
+    load: fn(&Path, Option<&BTreeMap<String, String>>, &mut Catalog) -> Result,
 }
 
 impl Source {
@@ -554,7 +568,23 @@ impl Fixture {
     }
 }
 
-fn load<T: ContentType>(folder: &Path, catalog: &mut Catalog) -> Result {
+fn load<T: ContentType>(
+    folder: &Path,
+    embedded: Option<&BTreeMap<String, String>>,
+    catalog: &mut Catalog,
+) -> Result {
+    catalog.table_mut::<T>();
+    if let Some(files) = embedded {
+        for (path, text) in files {
+            let path = Path::new(path);
+            if path.parent() == Some(folder)
+                && path.extension().and_then(|ext| ext.to_str()) == Some("ron")
+            {
+                load_record::<T>(path, text, catalog)?;
+            }
+        }
+        return Ok(());
+    }
     let fs_error = |error: std::io::Error| {
         Error::refused(
             "T0600",
@@ -563,7 +593,6 @@ fn load<T: ContentType>(folder: &Path, catalog: &mut Catalog) -> Result {
             "Put the content folder under assets/content or correct its path.",
         )
     };
-    catalog.table_mut::<T>();
     let mut paths = std::fs::read_dir(folder)
         .map_err(fs_error)?
         .map(|entry| entry.map(|entry| entry.path()))
@@ -574,53 +603,57 @@ fn load<T: ContentType>(folder: &Path, catalog: &mut Catalog) -> Result {
         if path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
             continue;
         }
-        let source = path.display().to_string();
-        let name = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .ok_or_else(|| {
-                Error::refused(
-                    "T0600",
-                    &source,
-                    "record name is not UTF-8",
-                    "Rename the content file.",
-                )
-            })?
-            .to_owned();
         let text = std::fs::read_to_string(&path).map_err(|error| {
             Error::refused(
                 "T0600",
-                &source,
+                path.display().to_string(),
                 error.to_string(),
                 "Make the content file readable UTF-8.",
             )
         })?;
-        let data = T::decode(ContentInput::new(&text)).map_err(|error| {
-            let (code, location, cause) = match error {
-                Error::Invalid { object, cause } if !object.is_empty() => {
-                    ("T0601", format!("{source} field {object}"), cause)
-                }
-                Error::Invalid { cause, .. } => ("T0601", source.clone(), cause),
-                other @ Error::Refused(_) => (other.code(), source.clone(), other.to_string()),
-            };
-            Error::refused(
-                code,
-                location,
-                cause,
-                "Correct the named field in the RON record.",
-            )
-        })?;
-        insert(
-            catalog,
-            Record::<T> {
-                id: Id::new(&name),
-                name,
-                source,
-                data,
-            },
-        )?;
+        load_record::<T>(&path, &text, catalog)?;
     }
     Ok(())
+}
+
+fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -> Result {
+    let source = path.display().to_string();
+    let name = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .ok_or_else(|| {
+            Error::refused(
+                "T0600",
+                &source,
+                "record name is not UTF-8",
+                "Rename the content file.",
+            )
+        })?
+        .to_owned();
+    let data = T::decode(ContentInput::new(text)).map_err(|error| {
+        let (code, location, cause) = match error {
+            Error::Invalid { object, cause } if !object.is_empty() => {
+                ("T0601", format!("{source} field {object}"), cause)
+            }
+            Error::Invalid { cause, .. } => ("T0601", source.clone(), cause),
+            other @ Error::Refused(_) => (other.code(), source.clone(), other.to_string()),
+        };
+        Error::refused(
+            code,
+            location,
+            cause,
+            "Correct the named field in the RON record.",
+        )
+    })?;
+    insert(
+        catalog,
+        Record::<T> {
+            id: Id::new(&name),
+            name,
+            source,
+            data,
+        },
+    )
 }
 
 fn insert<T: ContentType>(catalog: &mut Catalog, record: Record<T>) -> Result {

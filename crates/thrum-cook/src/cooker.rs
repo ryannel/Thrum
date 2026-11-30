@@ -860,7 +860,7 @@ impl Cooker {
                 if job.kind == ProductKind::Font {
                     font::cook(&description, images).map(PreparedSource::Font)
                 } else {
-                    sheet::prepare(&description, images).map(PreparedSource::Sheet)
+                    sheet::prepare(&job.source, &description, images).map(PreparedSource::Sheet)
                 }
             }
         }

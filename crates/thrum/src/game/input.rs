@@ -45,6 +45,10 @@ impl Sampler {
         frames
     }
 
+    pub(super) fn poll_devices(&mut self, input: &crate::frame::input::ScreenInput) {
+        self.maps.poll_devices(Player::FIRST, input);
+    }
+
     pub(super) fn finish(&mut self) {
         for loss in &mut self.losses {
             if loss.remaining > 0 {

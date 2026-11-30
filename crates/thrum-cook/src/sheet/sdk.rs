@@ -1,0 +1,338 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+
+use serde::{Deserialize, Serialize};
+
+use super::{
+    Description, Frame, PreparedSheet, Sampling, default_page_size, frame_rect, invalid, pages,
+};
+use crate::CookError;
+
+#[derive(Clone, Copy, Default, Deserialize)]
+enum Origin {
+    #[default]
+    Center,
+    BottomCenter,
+    TopLeft,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename = "Clip", deny_unknown_fields)]
+struct Clip {
+    frames: Vec<String>,
+    fps: f32,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename = "Tile", deny_unknown_fields)]
+struct Tile {
+    fill: u32,
+    #[serde(default, deserialize_with = "read_top")]
+    top: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "Sheet", deny_unknown_fields)]
+struct Sheet {
+    grid: (u32, u32),
+    #[serde(default, deserialize_with = "read_unit")]
+    unit: Option<f32>,
+    #[serde(default)]
+    origin: Origin,
+    #[serde(default)]
+    frames: Vec<String>,
+    #[serde(default)]
+    clips: BTreeMap<String, Clip>,
+    #[serde(default)]
+    tiles: BTreeMap<String, Tile>,
+}
+
+fn read_unit<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Option<f32>, D::Error> {
+    f32::deserialize(decoder).map(Some)
+}
+
+fn read_top<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Option<u32>, D::Error> {
+    u32::deserialize(decoder).map(Some)
+}
+
+impl Sheet {
+    fn image_name(description: &Path) -> Option<String> {
+        Some(format!(
+            "{}.png",
+            description
+                .file_name()?
+                .to_str()?
+                .strip_suffix(".sheet.ron")?
+        ))
+    }
+
+    fn frame_names(&self) -> BTreeMap<u32, String> {
+        let mut names: BTreeMap<_, _> = self
+            .frames
+            .iter()
+            .enumerate()
+            .map(|(index, name)| {
+                (
+                    u32::try_from(index).expect("finite sheet frame list"),
+                    name.clone(),
+                )
+            })
+            .collect();
+        for tile in self.tiles.values() {
+            for index in [Some(tile.fill), tile.top].into_iter().flatten() {
+                names
+                    .entry(index)
+                    .or_insert_with(|| format!("tile.{index}"));
+            }
+        }
+        names
+    }
+}
+
+#[derive(Serialize)]
+struct Record {
+    sheet: String,
+    frames: Vec<String>,
+    clips: BTreeMap<String, Clip>,
+    tiles: BTreeMap<String, Tile>,
+    cells: BTreeMap<u32, String>,
+}
+
+#[derive(Debug, Serialize)]
+struct Diagnostic {
+    code: &'static str,
+    file: String,
+    line: usize,
+    column: usize,
+    message: String,
+    suggested_fix: Option<String>,
+}
+
+impl std::fmt::Display for Diagnostic {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            out,
+            "{}:{}:{}: {}: {}",
+            self.file, self.line, self.column, self.code, self.message
+        )?;
+        if let Some(fix) = &self.suggested_fix {
+            write!(out, ". Use {fix:?}.")?;
+        }
+        Ok(())
+    }
+}
+
+fn load(path: &Path, text: &str) -> Result<Sheet, Diagnostic> {
+    let sheet: Sheet =
+        ron::from_str(text).map_err(|error: ron::error::SpannedError| Diagnostic {
+            code: "T0610",
+            file: path.display().to_string(),
+            line: error.span.start.line,
+            column: error.span.start.col,
+            message: error.code.to_string(),
+            suggested_fix: None,
+        })?;
+    let mut names = BTreeSet::new();
+    for frame in sheet.frame_names().into_values() {
+        if frame.is_empty() || !names.insert(frame) {
+            return Err(at(
+                path,
+                text,
+                "",
+                "sheet frame names must be nonempty and unique".into(),
+                None,
+            ));
+        }
+    }
+    if sheet.grid.0 == 0
+        || sheet.grid.1 == 0
+        || sheet
+            .unit
+            .is_some_and(|unit| !unit.is_finite() || unit <= 0.0)
+    {
+        return Err(at(
+            path,
+            text,
+            "grid",
+            "grid and unit must be positive".into(),
+            None,
+        ));
+    }
+    for (name, clip) in &sheet.clips {
+        if clip.frames.is_empty() || !clip.fps.is_finite() || clip.fps <= 0.0 {
+            return Err(at(
+                path,
+                text,
+                name,
+                format!("clip {name:?} needs frames and a positive frame rate"),
+                None,
+            ));
+        }
+        for frame in &clip.frames {
+            if !names.contains(frame) {
+                let fix = names
+                    .iter()
+                    .min_by_key(|name| distance(frame, name))
+                    .cloned();
+                return Err(at(
+                    path,
+                    text,
+                    frame,
+                    format!("clip {name:?} names missing frame {frame:?}"),
+                    fix,
+                ));
+            }
+        }
+    }
+    Ok(sheet)
+}
+
+fn at(
+    path: &Path,
+    text: &str,
+    token: &str,
+    message: String,
+    suggested_fix: Option<String>,
+) -> Diagnostic {
+    let needle = format!("\"{token}\"");
+    let prefix = &text[..text.find(&needle).unwrap_or(0)];
+    Diagnostic {
+        code: "T0611",
+        file: path.display().to_string(),
+        line: prefix.lines().count() + usize::from(prefix.is_empty() || prefix.ends_with('\n')),
+        column: prefix
+            .rsplit('\n')
+            .next()
+            .map_or(1, |line| line.chars().count() + 1),
+        message,
+        suggested_fix,
+    }
+}
+
+fn distance(from: &str, to: &str) -> usize {
+    let target: Vec<_> = to.chars().collect();
+    let mut row: Vec<_> = (0..=target.len()).collect();
+    for (i, from) in from.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, &to) in target.iter().enumerate() {
+            let old = row[j + 1];
+            row[j + 1] = (diagonal + usize::from(from != to)).min(old.min(row[j]) + 1);
+            diagonal = old;
+        }
+    }
+    row[target.len()]
+}
+
+pub(super) fn prepare<'a>(
+    path: &Path,
+    bytes: &[u8],
+    images: impl Iterator<Item = Result<(&'a Path, Vec<u8>), CookError>>,
+) -> Result<PreparedSheet, CookError> {
+    let text = std::str::from_utf8(bytes).map_err(|error| invalid(error.to_string()))?;
+    let sheet = load(path, text).map_err(|error| invalid(error.to_string()))?;
+    let image_name = Sheet::image_name(path).expect("SDK description extension");
+    let mut image = None;
+    for input in images {
+        let (path, bytes) = input?;
+        if path.file_name().and_then(|name| name.to_str()) == Some(&image_name) {
+            image = Some(
+                image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+                    .map_err(|error| invalid(format!("{image_name}: {error}")))?
+                    .into_rgba8(),
+            );
+        }
+    }
+    let image =
+        image.ok_or_else(|| invalid(format!("{}: missing image {image_name}", path.display())))?;
+    let size = [sheet.grid.0, sheet.grid.1];
+    if !image.width().is_multiple_of(size[0]) || !image.height().is_multiple_of(size[1]) {
+        return Err(invalid(format!(
+            "{image_name}: grid cells must divide the image"
+        )));
+    }
+    let cols = image.width() / size[0];
+    let cells = cols * (image.height() / size[1]);
+    let names = sheet.frame_names();
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "PNG dimensions fit texture coordinates"
+    )]
+    let [width, height] = size.map(|value| value as f32);
+    let pivot = match sheet.origin {
+        Origin::Center => [width / 2.0, height / 2.0],
+        Origin::BottomCenter => [width / 2.0, height],
+        Origin::TopLeft => [0.0, 0.0],
+    };
+    let description = Description {
+        kind: Sampling::Pixel,
+        density: sheet.unit.unwrap_or(width),
+        page_size: default_page_size(),
+        grids: BTreeMap::new(),
+        pivots: names.values().map(|name| (name.clone(), pivot)).collect(),
+        tiles: sheet
+            .tiles
+            .values()
+            .flat_map(|tile| [Some(tile.fill), tile.top])
+            .flatten()
+            .filter_map(|index| names.get(&index).cloned())
+            .collect(),
+    };
+    let mut frames = Vec::with_capacity(names.len());
+    for (index, name) in names {
+        if index >= cells {
+            return Err(invalid(format!(
+                "{image_name}: frame {name:?} is outside the grid"
+            )));
+        }
+        let cell = [(index % cols) * size[0], (index / cols) * size[1]];
+        let rect = frame_rect(&description, &name, &image, cell, size)?;
+        frames.push(Frame {
+            name,
+            image: 0,
+            cell,
+            rect,
+        });
+    }
+    if frames.is_empty() {
+        return Err(invalid(format!("{image_name}: no frames are named")));
+    }
+    frames.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    pages::pack(&description, frames, &[image])
+}
+
+pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error::Error>> {
+    let mut records = Vec::new();
+    let mut directories = vec![root.to_path_buf()];
+    while let Some(folder) = directories.pop() {
+        for entry in fs::read_dir(folder)? {
+            let entry = entry?;
+            let path = entry.path();
+            if entry.file_type()?.is_dir() {
+                directories.push(path);
+            } else if super::is_sdk_description(&path) {
+                let text = fs::read_to_string(&path)?;
+                let sheet = match load(&path, &text) {
+                    Ok(sheet) => sheet,
+                    Err(error) => return Ok((serde_json::to_string(&error)?, false)),
+                };
+                let folder = path.parent().expect("asset folder").strip_prefix(root)?;
+                let cells = sheet.frame_names();
+                records.push(Record {
+                    sheet: folder
+                        .to_string_lossy()
+                        .replace(std::path::MAIN_SEPARATOR, "/"),
+                    cells,
+                    frames: sheet.frames,
+                    clips: sheet.clips,
+                    tiles: sheet.tiles,
+                });
+            }
+        }
+    }
+    records.sort_unstable_by(|a, b| a.sheet.cmp(&b.sheet));
+    Ok((serde_json::to_string(&records)?, true))
+}

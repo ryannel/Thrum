@@ -2,6 +2,8 @@
 
 use thrum::prelude::*;
 
+use crate::art;
+
 #[derive(Actions)]
 /// Actions used by the platforming rules.
 pub struct Controls {
@@ -11,6 +13,12 @@ pub struct Controls {
     #[bind(Key::Space, Touch::button("Jump"))]
     /// Jump press and release.
     pub jump: Button,
+    #[bind(Key::R)]
+    /// Change the current roof sheet.
+    pub relight: Button,
+    #[bind(Key::T)]
+    /// Return to the current checkpoint for the camera cut.
+    pub restart: Button,
 }
 
 #[derive(Content)]
@@ -108,6 +116,8 @@ pub struct Run {
     pub coins: u32,
     /// Following level, if one is available.
     pub next: Option<Id<LevelDef>>,
+    piece: Option<LevelPiece>,
+    dusk: bool,
 }
 
 #[derive(Event)]
@@ -130,14 +140,31 @@ prefabs! {
 
 /// Register the hero and the map’s pickup prefab.
 pub fn prefabs(game: Game) -> Game {
-    game.prefab(HERO, (Collider2d::rect(0.8, 1.4), Facing(Side::Right)))
-        .prefab(COIN, (Coin, Collider2d::circle(0.3).on(COINS)))
+    game.prefab(
+        HERO,
+        (
+            Collider2d::rect(0.8, 1.4),
+            Facing(Side::Right),
+            Sprite::new(art::hero::IDLE),
+        ),
+    )
+    .prefab(
+        COIN,
+        (
+            Coin,
+            Collider2d::circle(0.3).on(COINS),
+            Shape2d::circle(0.19).color(Color::rgb(1.0, 0.74, 0.2)),
+        ),
+    )
 }
 
 /// Describe the authoritative rules for a course.
 pub fn level(scene: &mut Scene<Level>) {
     scene.tiles(
-        Tileset::new("tiles")
+        Tileset::new(art::ROOFS)
+            .draws('#', art::roofs::BRICK)
+            .draws('=', art::roofs::RAIL)
+            .draws('^', art::roofs::SPIKES)
             .solid('#', TERRAIN)
             .one_way('=', TERRAIN)
             .solid('^', SPIKES)
@@ -152,7 +179,7 @@ pub fn level(scene: &mut Scene<Level>) {
     scene.on_enter(build_level);
     scene.players().spawn(hero_at_start).control(run_and_jump);
     scene.rules((collect_coins, touch_flags).during((Stage::Playing, Stage::Practice)));
-    scene.rules(reach_the_end.during(Stage::Playing));
+    scene.rules((reach_the_end.during(Stage::Playing), relight));
 }
 
 #[expect(
@@ -166,8 +193,29 @@ fn build_level(
     mut run: ResMut<'_, Run>,
 ) {
     let definition = levels.get(level.def);
-    tiles.load(&definition.tiles);
+    run.piece = Some(tiles.load(&definition.tiles).piece());
     run.next = level.route.first().copied().or(definition.next);
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "SDK rule parameters are passed by value"
+)]
+fn relight(
+    input: Inputs<'_, Controls>,
+    level: Res<'_, Level>,
+    levels: Content<'_, LevelDef>,
+    mut tiles: LevelMut2d<'_>,
+    mut run: ResMut<'_, Run>,
+) {
+    if input.of(Player::FIRST).relight.pressed {
+        if let Some(piece) = run.piece {
+            tiles.remove(piece);
+        }
+        run.dusk = !run.dusk;
+        let sheet = if run.dusk { art::DUSK } else { art::ROOFS };
+        run.piece = Some(tiles.load(&levels.get(level.def).tiles).drawn_with(sheet));
+    }
 }
 
 fn hero_at_start(tiles: Level2d<'_>) -> impl Spawn + use<> {
@@ -200,6 +248,10 @@ fn run_and_jump(
     mut jump: Jump<'_>,
 ) {
     let tick = jump.tick;
+    if controls.restart.pressed {
+        at.teleport(hero.checkpoint);
+        hero.velocity = Vec2::ZERO;
+    }
     if phase.is(Stage::Cleared) || hero.dying.running(tick) {
         return;
     }

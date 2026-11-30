@@ -642,7 +642,7 @@ impl Program {
             validation.map_err(|error| rule_failure(invocation.name, call.tick, &error))?;
         }
         let tick = Tick {
-            number: TickNumber(call.tick),
+            number: TickNumber(call.candidate.state.tick_number(call.tick)),
             rate: self.rate,
             scene_entered: TickNumber(call.candidate.state.scene_entered),
             phase_time: call.candidate.state.phase_clock.time(self.rate),
@@ -809,11 +809,18 @@ impl Program {
         for edit in candidate.player_edits.drain(..) {
             match edit {
                 PlayerEdit::Roster(command) => {
+                    let tick_number = state.tick_number(call.tick);
+                    let waiting_joins = state
+                        .pause
+                        .as_mut()
+                        .filter(|pause| pause.by.is_some())
+                        .map(|pause| &mut pause.waiting_joins);
                     if let Some(entity) = command.apply(
                         &mut state.roster,
                         &mut candidate.events,
-                        TickNumber(call.tick),
+                        TickNumber(tick_number),
                         state.away,
+                        waiting_joins,
                     ) {
                         changes.retire(entity);
                     }
@@ -941,7 +948,10 @@ impl Program {
                 candidate.state.away = self.scenes[*index].away;
                 candidate.state.entry_characters.clear();
                 candidate.state.scene_value = Some(SceneValue(Arc::clone(value)));
-                candidate.state.scene_entered = call.tick;
+                candidate.state.scene_entered = candidate.state.tick_number(call.tick);
+                if let Some(pause) = &mut candidate.state.pause {
+                    pause.by = None;
+                }
                 candidate.state.resources.remove_scene();
                 for resource in &self.scenes[*index].resources {
                     candidate.state.resources.install(resource.as_ref(), true);
@@ -969,6 +979,29 @@ impl Program {
 
     fn start_tick(&self, authority: &Authority, call: &mut Call<'_, '_, '_>) -> Result {
         let has_roster_edits = !authority.inputs.roster.is_empty();
+        let state = &mut call.candidate.state;
+        if let Some(request) = authority.inputs.pause {
+            let pause = state
+                .pause
+                .get_or_insert_with(|| crate::runtime::PauseState {
+                    game_tick: call.tick.saturating_sub(1),
+                    ..crate::runtime::PauseState::default()
+                });
+            pause.by = request.then_some(crate::Player::FIRST);
+        }
+        let paused = state.paused();
+        if paused && !has_roster_edits && authority.inputs.pause.is_none() {
+            return Ok(());
+        }
+        if !paused && let Some(pause) = &mut state.pause {
+            pause.game_tick = pause.game_tick.saturating_add(1);
+            call.candidate.events.extend(
+                pause
+                    .waiting_joins
+                    .drain(..)
+                    .map(|player| crate::PlayerJoined { player }),
+            );
+        }
         if has_roster_edits || call.candidate.state.space_cell.is_some() {
             let world = call.world.read();
             collect_entities(
@@ -992,15 +1025,17 @@ impl Program {
         }
         let state = &mut call.candidate.state;
         state.resources.update_players(&state.roster, true);
-        call.candidate
-            .events
-            .extend(state.entry_characters.drain(..));
-        if std::mem::take(&mut state.roster.announce_first) {
+        if !paused {
             call.candidate
                 .events
-                .extend(std::iter::once(crate::PlayerJoined {
-                    player: crate::Player::FIRST,
-                }));
+                .extend(state.entry_characters.drain(..));
+            if std::mem::take(&mut state.roster.announce_first) {
+                call.candidate
+                    .events
+                    .extend(std::iter::once(crate::PlayerJoined {
+                        player: crate::Player::FIRST,
+                    }));
+            }
         }
         if has_roster_edits {
             call.candidate.player_edits.extend(
@@ -1027,6 +1062,9 @@ impl Program {
             }
             scratch.return_prefab_buffers();
             result?;
+        }
+        if paused {
+            return Ok(());
         }
         let state = &mut call.candidate.state;
         state.input.synchronize(&state.roster);
@@ -1057,6 +1095,8 @@ impl Program {
     ) -> Result {
         let scene = call.candidate.state.scene;
         let phase = call.candidate.state.phase;
+        let paused = call.candidate.state.paused();
+        let paused_admits = authority.inputs.pause.is_some() || !authority.inputs.roster.is_empty();
         match step {
             Step::Manual => {
                 let mut operation = authority.operation.lock().expect("operation");
@@ -1076,13 +1116,17 @@ impl Program {
                 if matches!(
                     *authority.operation.lock().expect("operation"),
                     Operation::Tick
-                ) {
+                ) && (!paused || (!rule.control && rule.even_when_paused && paused_admits))
+                {
                     let elapsed = if rule.cadence.is_none() {
                         0
                     } else if when_phase.is_some() {
                         call.candidate.state.phase_clock.elapsed
                     } else {
-                        call.tick.saturating_sub(call.candidate.state.scene_entered)
+                        call.candidate
+                            .state
+                            .tick_number(call.tick)
+                            .saturating_sub(call.candidate.state.scene_entered)
                     };
                     if rule.control {
                         for player in crate::Players(&call.candidate.state.roster).iter() {
@@ -1121,7 +1165,8 @@ impl Program {
                 if matches!(
                     *authority.operation.lock().expect("operation"),
                     Operation::Tick
-                ) && call.candidate.state.phase_clock.remaining == Some(0)
+                ) && !paused
+                    && call.candidate.state.phase_clock.remaining == Some(0)
                 {
                     let mut requests = call.candidate.requests.lock().expect("requests");
                     if requests.next.is_none()
@@ -1137,7 +1182,8 @@ impl Program {
                 if matches!(
                     *authority.operation.lock().expect("operation"),
                     Operation::Tick
-                ) && call.candidate.state.phase_clock.remaining == Some(0)
+                ) && !paused
+                    && call.candidate.state.phase_clock.remaining == Some(0)
                 {
                     self.rule(
                         rule,
@@ -1155,9 +1201,11 @@ impl Program {
                         Some(Transition::Scene(*index, Arc::clone(value)))
                     }
                     Operation::Transition(transition) => Some(transition.clone()),
+                    Operation::Tick if paused && !paused_admits => None,
                     Operation::Tick | Operation::Manual(_) => requests.next.take(),
                 };
                 if matches!(*operation, Operation::Tick)
+                    && !paused
                     && call.candidate.state.phase_clock.remaining == Some(0)
                 {
                     call.candidate.state.phase_clock.remaining = None;
@@ -1232,7 +1280,7 @@ impl Program {
             SpawnAt::AfterAdmission => {
                 let operation = authority.operation.lock().expect("operation");
                 let active = match &*operation {
-                    Operation::Tick => true,
+                    Operation::Tick => !candidate.state.paused(),
                     Operation::Manual(rule) => crate::player::mutates_roster(&rule.signature),
                     _ => false,
                 };
@@ -1247,6 +1295,7 @@ impl Program {
                     _ => true,
                 };
                 (active
+                    && !candidate.state.paused()
                     && matches!(
                         *authority.operation.lock().expect("operation"),
                         Operation::Tick

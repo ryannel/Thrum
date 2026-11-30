@@ -27,10 +27,16 @@ use crate::{
 
 const DEFAULT_HISTORY: NonZeroUsize = NonZeroUsize::new(512).expect("positive history");
 
+mod assets;
+mod checked;
 mod input;
+#[cfg(feature = "play")]
+mod play;
 mod rules_module;
+mod screen;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
+pub use screen::TestScreen;
 
 macro_rules! example {
     ($description:literal; $fence:literal; $($code:expr),+ $(,)?) => {
@@ -130,6 +136,18 @@ impl Game {
         self.description.rules_module.map(RulesModule::path)
     }
 
+    /// Return the portable rules digest captured when the game compiled.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let game = Game::new("Sketch").scene(|_: &mut Scene| {});
+    /// assert_eq!(game.__rules_digest(), None);
+    /// ```
+    #[doc(hidden)]
+    pub fn __rules_digest(&self) -> Option<&'static str> {
+        self.description.rules_module.and_then(RulesModule::digest)
+    }
+
     /// Describe a new game.
     /// ```
     /// use thrum::{Game, Scene};
@@ -191,7 +209,7 @@ impl Game {
         let Description {
             name,
             scenes,
-            columns,
+            mut columns,
             resources,
             capacity,
             rate,
@@ -209,7 +227,7 @@ impl Game {
                 "Use a positive tick rate of at most one billion ticks per second.",
             ));
         }
-        let (names, scenes): (Vec<_>, Vec<_>) = scenes
+        let (names, mut scenes): (Vec<_>, Vec<_>) = scenes
             .into_iter()
             .collect::<Result<Vec<_>>>()?
             .into_iter()
@@ -237,15 +255,55 @@ impl Game {
                 .chain(names.iter().flat_map(|scene| &scene.phase_values))
                 .map(Arc::as_ref),
         );
+        let embedded = rules_module
+            .and_then(RulesModule::content)
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
         let content = crate::content::Catalog::compile(
             content,
             fixtures,
+            embedded.as_ref(),
             initial_values,
             &prefabs,
             |glyph| scenes.iter().any(|scene| scene.tiles.names(glyph)),
         )?;
         let global: Vec<TypeId> = resources.iter().map(|value| value.id()).collect();
-        let (mut program, registry, systems) = Program::compile(
+        let views: Vec<_> = scenes
+            .iter()
+            .map(|scene| screen::SceneView {
+                camera: scene.camera.unwrap_or_default(),
+                background: scene.background.unwrap_or(crate::Color::NIGHT),
+                context: scene.context.unwrap_or_default(),
+            })
+            .collect();
+        let visible = scenes
+            .iter()
+            .any(|scene| scene.camera.is_some() || !scene.frames.is_empty());
+        if visible {
+            for column in [
+                Column::of::<crate::Transform2d>(),
+                Column::of::<crate::Shape2d>(),
+                Column::of::<crate::Sprite>(),
+            ] {
+                if !columns
+                    .iter()
+                    .any(|registered| registered.key == column.key)
+                {
+                    columns.push(column);
+                }
+            }
+        }
+        let frames: Vec<_> = scenes
+            .iter_mut()
+            .map(|scene| std::mem::take(&mut scene.frames))
+            .collect();
+        let events = frames
+            .iter()
+            .flatten()
+            .any(|callback| callback.reads_events)
+            .then(crate::frame::EventRing::default);
+        let (mut program, mut registry, systems) = Program::compile(
             Names(names),
             scenes,
             columns,
@@ -256,6 +314,11 @@ impl Game {
             capacity as usize,
             rules_module,
         )?;
+        if visible {
+            select_view_column::<crate::Transform2d>(&mut registry, true)?;
+            select_view_column::<crate::Shape2d>(&mut registry, false)?;
+            select_view_column::<crate::Sprite>(&mut registry, false)?;
+        }
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
             WorldEpoch(0),
             capacity as usize,
@@ -274,6 +337,7 @@ impl Game {
         program.bind(&runtime);
         let mut state = State {
             seed,
+            presentation: visible,
             random_runs: program.rule_names.run_counters(),
             input: program.input.clone(),
             ..State::default()
@@ -307,8 +371,25 @@ impl Game {
             inputs: TickInputs::default(),
             sampler,
             history_ticks,
+            frames,
+            views,
+            shown_scene: None,
+            frames_events: events,
+            screen: crate::frame::ScreenState::default(),
         })
     }
+}
+
+fn select_view_column<T: Data>(
+    registry: &mut thrum_core::sim::ComponentRegistry,
+    temporal: bool,
+) -> Result {
+    if registry.schema(Column::of::<T>().key).is_some() {
+        registry
+            .select_publication::<crate::data::Stored<T>>(temporal)
+            .map_err(|error| Error::invalid(type_name::<T>(), error.to_string()))?;
+    }
+    Ok(())
 }
 
 #[doc = example!("A scene whose type can supply the game's starting value.", "# use thrum::__derive::FirstScene;", "# #[derive(Scene, Default)] struct Play;", "let _: Play = Play::first_value();")]
@@ -501,6 +582,11 @@ pub struct TestGame {
     inputs: TickInputs,
     sampler: input::Sampler,
     history_ticks: NonZeroUsize,
+    frames: Vec<Vec<crate::frame::FrameCallback>>,
+    views: Vec<screen::SceneView>,
+    shown_scene: Option<(usize, u64)>,
+    frames_events: Option<crate::frame::EventRing>,
+    screen: crate::frame::ScreenState,
 }
 
 impl TestGame {
@@ -574,6 +660,32 @@ impl TestGame {
         self.set_resource(value)
     }
 
+    /// Request a solo pause at the next step.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.pause();
+    /// game.step().unwrap();
+    /// ```
+    pub fn pause(&mut self) {
+        self.inputs.pause = Some(true);
+    }
+
+    /// Resume the game's clock at the next step.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.pause();
+    /// game.step().unwrap();
+    /// game.unpause();
+    /// game.step().unwrap();
+    /// ```
+    pub fn unpause(&mut self) {
+        self.inputs.pause = Some(false);
+    }
+
     #[doc = harness_example!("Advance the game by one tick.", "game.step().unwrap();", "assert_eq!(game.events::<Point>(), [Point]);")]
     /// # Errors
     /// A rule or transition refused the tick.
@@ -582,6 +694,14 @@ impl TestGame {
             .level_cache
             .discard_before(self.history.oldest_tick());
         let carried_arrivals = self.authority.state.entry_characters.len();
+        let poll = self.screen.input.physical
+            && !self
+                .inputs
+                .pause
+                .unwrap_or_else(|| self.authority.state.paused());
+        if poll {
+            self.sampler.poll_devices(&self.screen.input);
+        }
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
         let stepped = self.history.step(
             &mut self.runtime,
@@ -593,7 +713,12 @@ impl TestGame {
         stepped.map_err(history_error)?;
         self.collect_step_events(carried_arrivals);
         self.inputs.roster.clear();
+        self.inputs.pause = None;
         self.sampler.finish();
+        self.screen.input.paused(self.authority.state.paused());
+        if poll {
+            self.screen.input.finish_tick();
+        }
         Ok(())
     }
 
@@ -776,6 +901,13 @@ impl TestGame {
         self.candidate
             .events
             .discard_prefix::<crate::CharacterSpawned>(carried_arrivals);
+        if let Some(events) = &mut self.frames_events {
+            events.push(
+                self.runtime.tick(),
+                self.authority.program.rate() as usize,
+                &self.candidate.events,
+            );
+        }
         self.authority.events.collect(&mut self.candidate.events);
     }
 
@@ -829,7 +961,11 @@ impl TestGame {
             .rewind(&mut self.runtime, &mut self.authority, ticks)
             .map_err(history_error)?;
         self.authority.events.clear();
+        if let Some(events) = &mut self.frames_events {
+            events.truncate(self.runtime.tick());
+        }
         self.inputs.roster.clear();
+        self.inputs.pause = None;
         self.sampler.resume(&self.authority.state.input);
         Ok(())
     }

@@ -275,6 +275,10 @@ impl Window {
 }
 
 impl Timer {
+    pub(crate) fn bounds(&self) -> Option<(TickNumber, TickNumber)> {
+        self.0.map(|window| (window.start, window.end))
+    }
+
     /// A timer with no deadline.
     /// ```
     /// assert_eq!(thrum::Timer::IDLE, thrum::Timer::default());
@@ -361,6 +365,10 @@ impl Default for Timer {
 pub struct Cooldown(Option<Window>);
 
 impl Cooldown {
+    pub(crate) fn bounds(&self) -> Option<(TickNumber, TickNumber)> {
+        self.0.map(|window| (window.start, window.end))
+    }
+
     /// A gate ready for an immediate take.
     /// ```
     /// assert_eq!(thrum::Cooldown::READY, thrum::Cooldown::default());

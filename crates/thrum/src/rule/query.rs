@@ -549,7 +549,7 @@ fn journal_component<T: Component, R>(
     context: &mut Context<'_, '_>,
 ) -> Result {
     if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>()
-        && context.candidate.state.space_cell.is_some()
+        && (context.candidate.state.space_cell.is_some() || context.candidate.state.presentation)
     {
         for row in rows.iter_mut() {
             if let Some(value) = project(&mut row.data).as_ref() {

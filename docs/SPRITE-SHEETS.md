@@ -106,3 +106,22 @@ Run the [capture packager](../scripts/review_sprite_sheet_capture.py) with the c
 (`tmp/my-sheet-mac/capture` or `tmp/my-sheet-chrome`) and a new output directory. It preserves
 submission gaps at 1× and saves the eight frames around each switch as whole views and
 native-size crops.
+
+## Use sheets from the Game SDK
+
+In a game on `thrum`, put a `name.sheet.ron` beside `name.png`. A sheet specifies its cell grid,
+pixels per world unit, pivot, frame names, clips and tiles. Skylark has an
+[animated hero](../examples/skylark/assets/hero/hero.sheet.ron) and two
+[compatible tile sheets](../examples/skylark/assets/roofs/roofs.sheet.ron).
+From the game folder, `cargo play` writes `src/art.rs`, checks the rules, cooks and watches
+the images, and opens the game. `cargo play --check` reports stale catalogs and invalid source,
+and `--message-format=json` provides the location and replacement for a misspelled frame.
+`cargo play --web` serves the same game with its live cooked store on the printed loopback URL.
+
+The [SDK work-package driver](../scripts/game_sdk_proof.py) runs the command proofs.
+The [Chrome driver](../scripts/game_sdk_chrome.mjs) drives the browser page and records submitted
+engine pixels and the input that selected them.
+
+The [Mac shot launcher](../scripts/game_sdk_permission.swift) records the responsible application's
+read-only Screen Recording preflight before and after the command.
+The [Mac window input driver](../scripts/game_sdk_window.swift) sends the game’s test keys to its process.

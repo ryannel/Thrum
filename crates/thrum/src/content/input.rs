@@ -230,6 +230,14 @@ impl ContentFields<'_> {
         self.field(name, raw)
     }
 
+    pub(crate) fn optional<T: ContentField>(&self, name: &str) -> Result<Option<T>> {
+        self.values
+            .named
+            .iter()
+            .find_map(|&(key, raw)| (key == name).then(|| self.field(name, Some(raw))))
+            .transpose()
+    }
+
     /// Decode a positional field of the record.
     ///
     /// # Errors

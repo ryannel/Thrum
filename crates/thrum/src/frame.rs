@@ -1,0 +1,663 @@
+pub(crate) mod camera;
+pub(crate) mod input;
+pub(crate) mod look;
+pub use input::{InputContext, MyInput, Pointer, PointerCapture};
+
+use std::{
+    cell::{RefCell, RefMut},
+    collections::{HashMap, VecDeque},
+    ops::{Deref, DerefMut},
+};
+
+use crate::{
+    Cooldown, Data, Error, Event, Events, Res, Result, Tick, TickNumber, Timer,
+    runtime::{EventBuffers, State},
+};
+
+/// The screen's elapsed time and the game's time at the sampled picture.
+///
+/// ```
+/// fn animate(frame: thrum::Frame) -> f32 { frame.seconds() }
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    tick: Tick,
+    behind: f32,
+    age: f32,
+    dt: f32,
+}
+
+impl Frame {
+    pub(crate) fn sample(tick: Tick, alpha: f32, adjacent: bool, age: f32, dt: f32) -> Self {
+        Self {
+            tick,
+            behind: if adjacent {
+                1.0 - alpha.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
+            age,
+            dt,
+        }
+    }
+
+    /// Seconds since this screen began producing pictures.
+    ///
+    /// ```
+    /// fn age(frame: thrum::Frame) -> f32 { frame.seconds() }
+    /// ```
+    pub fn seconds(self) -> f32 {
+        self.age
+    }
+
+    /// Seconds since this screen's previous picture.
+    ///
+    /// ```
+    /// fn step(frame: thrum::Frame) -> f32 { frame.dt() }
+    /// ```
+    pub fn dt(self) -> f32 {
+        self.dt
+    }
+
+    /// Sampled seconds from the scene's entry.
+    ///
+    /// ```
+    /// fn age(frame: thrum::Frame) -> f32 { frame.in_scene() }
+    /// ```
+    pub fn in_scene(self) -> f32 {
+        (self.tick.in_scene().num().float() - self.behind * self.tick.dt().float()).max(0.0)
+    }
+
+    /// Sampled seconds from the phase's entry.
+    ///
+    /// ```
+    /// fn age(frame: thrum::Frame) -> f32 { frame.in_phase() }
+    /// ```
+    pub fn in_phase(self) -> f32 {
+        (self.tick.in_phase().num().float() - self.behind * self.tick.dt().float()).max(0.0)
+    }
+
+    /// Seconds until the supplied game tick.
+    ///
+    /// ```
+    /// fn wait(frame: thrum::Frame, now: thrum::TickNumber) -> f32 { frame.seconds_until(now) }
+    /// ```
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "screen time is a float by design"
+    )]
+    pub fn seconds_until(self, deadline: TickNumber) -> f32 {
+        if deadline < self.tick.number() {
+            return 0.0;
+        }
+        (deadline.0.saturating_sub(self.tick.number.0) as f32 + self.behind)
+            * self.tick.dt().float()
+    }
+
+    /// Sampled seconds remaining on a timer or cooldown.
+    ///
+    /// ```
+    /// fn wait(frame: thrum::Frame, timer: &thrum::Timer) -> f32 { frame.left(timer) }
+    /// ```
+    pub fn left(self, time: &impl FrameTime) -> f32 {
+        time.bounds()
+            .map_or(0.0, |(_, end)| self.seconds_until(end))
+    }
+
+    /// Sampled elapsed fraction of a timer or cooldown.
+    ///
+    /// ```
+    /// fn ready(frame: thrum::Frame, gate: &thrum::Cooldown) -> f32 { frame.fraction(gate) }
+    /// ```
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "screen time is a float by design"
+    )]
+    pub fn fraction(self, time: &impl FrameTime) -> f32 {
+        time.bounds().map_or_else(
+            || time.idle_fraction(),
+            |(start, end)| {
+                if self.tick.number < start {
+                    return 0.0;
+                }
+                if self.tick.number > end || start == end {
+                    return 1.0;
+                }
+                ((self.tick.number.0.saturating_sub(start.0) as f32 - self.behind)
+                    / end.0.saturating_sub(start.0) as f32)
+                    .clamp(0.0, 1.0)
+            },
+        )
+    }
+}
+
+/// The tick interval sampled by `Frame`.
+///
+/// ```
+/// fn progress(frame: thrum::Frame) -> f32 { frame.fraction(&thrum::Timer::IDLE) }
+/// ```
+#[doc(hidden)]
+pub trait FrameTime {
+    /// The start and deadline, when set.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameTime;
+    /// assert_eq!(thrum::Timer::IDLE.bounds(), None);
+    /// ```
+    fn bounds(&self) -> Option<(TickNumber, TickNumber)>;
+
+    /// The elapsed fraction when no interval is set.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameTime;
+    /// assert_eq!(thrum::Cooldown::READY.idle_fraction(), 1.0);
+    /// ```
+    fn idle_fraction(&self) -> f32;
+}
+
+impl FrameTime for Timer {
+    fn bounds(&self) -> Option<(TickNumber, TickNumber)> {
+        self.bounds()
+    }
+
+    fn idle_fraction(&self) -> f32 {
+        0.0
+    }
+}
+
+impl FrameTime for Cooldown {
+    fn bounds(&self) -> Option<(TickNumber, TickNumber)> {
+        self.bounds()
+    }
+
+    fn idle_fraction(&self) -> f32 {
+        1.0
+    }
+}
+
+/// A value belonging to one screen and shared by its frame functions.
+///
+/// ```
+/// fn toggle(mut menu: thrum::Screen<bool>) { *menu = !*menu; }
+/// ```
+pub struct Screen<'t, T>(RefMut<'t, T>);
+
+impl<T> Deref for Screen<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> DerefMut for Screen<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.0
+    }
+}
+
+/// The solo pause control supplied to a frame function.
+///
+/// ```
+/// fn toggle(pause: thrum::Pause) { pause.toggle(); }
+/// ```
+pub struct Pause<'t> {
+    current: Option<crate::Player>,
+    requested: &'t std::cell::Cell<Option<bool>>,
+}
+
+impl Pause<'_> {
+    /// Request a pause at the next committed tick.
+    ///
+    /// ```
+    /// fn menu(pause: thrum::Pause) { pause.on(); }
+    /// ```
+    pub fn on(&self) {
+        self.requested.set(Some(true));
+    }
+
+    /// Request the next game tick.
+    ///
+    /// ```
+    /// fn play(pause: thrum::Pause) { pause.off(); }
+    /// ```
+    pub fn off(&self) {
+        self.requested.set(Some(false));
+    }
+
+    /// Request the opposite pause state.
+    ///
+    /// ```
+    /// fn menu(pause: thrum::Pause) { pause.toggle(); }
+    /// ```
+    pub fn toggle(&self) {
+        self.requested
+            .set(Some(!self.requested.get().unwrap_or_else(|| self.is_on())));
+    }
+
+    /// Whether the sampled world is paused.
+    ///
+    /// ```
+    /// fn paused(pause: thrum::Pause) -> bool { pause.is_on() }
+    /// ```
+    pub fn is_on(&self) -> bool {
+        self.current.is_some()
+    }
+
+    /// The player whose pause is in force.
+    ///
+    /// ```
+    /// fn who(pause: thrum::Pause) -> Option<thrum::Player> { pause.by() }
+    /// ```
+    pub fn by(&self) -> Option<crate::Player> {
+        self.current
+    }
+}
+
+type Value = Box<dyn std::any::Any + Send>;
+type Values = HashMap<std::any::TypeId, RefCell<Value>>;
+type MakeValue = (std::any::TypeId, fn() -> RefCell<Value>);
+type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send;
+
+#[doc(hidden)]
+/// Compiled argument loans for one frame function.
+///
+/// ```
+/// use thrum::__derive::FrameFunction;
+/// let _ = (|_: thrum::Frame| {}).compile();
+/// ```
+pub struct FrameCallback {
+    call: Box<FrameCall>,
+    screens: Vec<MakeValue>,
+    cursor: EventCursor,
+    pub(crate) reads_events: bool,
+    capture: Vec<(Option<InputContext>, bool)>,
+}
+
+#[doc(hidden)]
+/// A callable made entirely of frame parameters.
+///
+/// ```
+/// fn view(_: thrum::Frame, _: thrum::Tick) {}
+/// let _ = thrum::__derive::FrameFunction::compile(view);
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "this function takes a parameter unavailable to a frame function",
+    note = "A frame function can read the published world and edit the screen. Move world writes to rules."
+)]
+pub trait FrameFunction<M> {
+    /// Compile the argument loans.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameFunction;
+    /// let _ = (|| {}).compile();
+    /// ```
+    fn compile(self) -> FrameCallback;
+}
+
+pub(crate) struct FrameContext<'a> {
+    pub(crate) frame: Frame,
+    pub(crate) world: &'a State,
+    pub(crate) events: &'a EventRing,
+    pub(crate) committed_tick: u64,
+    pub(crate) screens: &'a Values,
+    pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
+    input: &'a input::ScreenInput,
+    looks: &'a RefCell<look::Looks>,
+}
+
+#[derive(Default)]
+struct EventCursor {
+    last_tick: Option<u64>,
+}
+
+trait FrameArgument {
+    type Scratch: Default + Send;
+    type Item<'a>;
+
+    const READS_EVENTS: bool = false;
+    const CAPTURE: (Option<InputContext>, bool) = (None, false);
+
+    fn screen() -> Option<MakeValue> {
+        None
+    }
+
+    fn item<'a>(
+        scratch: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        cursor: &EventCursor,
+    ) -> Result<Self::Item<'a>>;
+}
+
+impl FrameArgument for Frame {
+    type Scratch = ();
+    type Item<'a> = Self;
+
+    fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
+        Ok(context.frame)
+    }
+}
+
+impl FrameArgument for Tick {
+    type Scratch = ();
+    type Item<'a> = Self;
+
+    fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
+        Ok(context.frame.tick)
+    }
+}
+
+impl<T: Data> FrameArgument for Res<'_, T> {
+    type Scratch = ();
+    type Item<'a> = Res<'a, T>;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Res<'a, T>> {
+        context.world.resource::<T>().map(Res::new).ok_or_else(|| {
+            Error::invalid(
+                std::any::type_name::<T>(),
+                "the published world has no such resource",
+            )
+        })
+    }
+}
+
+impl FrameArgument for crate::Players<'_> {
+    type Scratch = ();
+    type Item<'a> = crate::Players<'a>;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        Ok(crate::Players(&context.world.roster))
+    }
+}
+
+impl FrameArgument for Pause<'_> {
+    type Scratch = ();
+    type Item<'a> = Pause<'a>;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Pause<'a>> {
+        Ok(Pause {
+            current: context.world.pause.as_ref().and_then(|pause| pause.by),
+            requested: context.requested_pause,
+        })
+    }
+}
+
+impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
+    type Scratch = ();
+    type Item<'a> = Screen<'a, T>;
+
+    fn screen() -> Option<MakeValue> {
+        Some((std::any::TypeId::of::<T>(), || {
+            RefCell::new(Box::new(T::default()))
+        }))
+    }
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Screen<'a, T>> {
+        let name = std::any::type_name::<T>();
+        let value = context.screens[&std::any::TypeId::of::<T>()]
+            .try_borrow_mut()
+            .map_err(|_| {
+                Error::invalid(name, "this frame function already takes this screen value")
+            })?;
+        Ok(Screen(RefMut::map(value, |value| {
+            value.downcast_mut().expect("typed screen value")
+        })))
+    }
+}
+
+struct FrameEvents<E> {
+    events: Vec<E>,
+    tick: Option<u64>,
+    read: u64,
+}
+
+impl<E> Default for FrameEvents<E> {
+    fn default() -> Self {
+        Self {
+            events: Vec::new(),
+            tick: None,
+            read: 0,
+        }
+    }
+}
+
+impl<E: Event> FrameArgument for Events<'_, E> {
+    type Scratch = FrameEvents<E>;
+    type Item<'a> = Events<'a, E>;
+    const READS_EVENTS: bool = true;
+
+    fn item<'a>(
+        scratch: &'a mut FrameEvents<E>,
+        context: &'a FrameContext<'_>,
+        cursor: &EventCursor,
+    ) -> Result<Events<'a, E>> {
+        let missed = context
+            .events
+            .read(cursor.last_tick, context.committed_tick, scratch);
+        Ok(Events(&scratch.events, missed))
+    }
+}
+
+impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
+    fn compile(mut self) -> FrameCallback {
+        FrameCallback {
+            call: Box::new(move |_, _| {
+                self();
+                Ok(())
+            }),
+            screens: Vec::new(),
+            cursor: EventCursor::default(),
+            reads_events: false,
+            capture: Vec::new(),
+        }
+    }
+}
+
+macro_rules! functions {
+    ($(($($p:ident $v:ident $i:tt),+)),+ $(,)?) => {$(
+        impl<F, $($p,)+> FrameFunction<($($p,)+)> for F
+        where
+            F: FnMut($($p),+) + for<'a> FnMut($($p::Item<'a>),+) + Send + 'static,
+            $($p: FrameArgument + 'static,)+
+        {
+            fn compile(mut self) -> FrameCallback {
+                let mut scratch: ($($p::Scratch,)+) = Default::default();
+                FrameCallback {
+                    call: Box::new(move |context, cursor| {
+                        $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
+                        self($($v),+);
+                        Ok(())
+                    }),
+                    screens: [$($p::screen(),)+].into_iter().flatten().collect(),
+                    cursor: EventCursor::default(),
+                    reads_events: false $(|| $p::READS_EVENTS)+,
+                    capture: [$($p::CAPTURE,)+].into_iter().filter(|(_, enabled)| *enabled).collect(),
+                }
+            }
+        }
+    )+};
+}
+
+functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
+    (A a 0, B b 1, C c 2, D d 3), (A a 0, B b 1, C c 2, D d 3, E e 4),
+    (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5));
+
+#[derive(Default)]
+pub(crate) struct EventRing {
+    ticks: VecDeque<(u64, EventBuffers)>,
+    overwritten_through: Option<u64>,
+    overwritten: HashMap<std::any::TypeId, u64>,
+}
+
+impl EventRing {
+    pub(crate) fn push(&mut self, tick: u64, capacity: usize, events: &EventBuffers) {
+        let mut reusable = if self.ticks.len() == capacity {
+            let (oldest, buffers) = self.ticks.pop_front().expect("full event ring");
+            self.overwritten_through = Some(oldest);
+            for (kind, count) in buffers.lengths().filter(|(_, count)| *count != 0) {
+                let total = self.overwritten.entry(kind).or_default();
+                *total = total.saturating_add(count as u64);
+            }
+            buffers
+        } else {
+            EventBuffers::default()
+        };
+        reusable.copy_events(events);
+        self.ticks.push_back((tick, reusable));
+    }
+
+    fn read<E: Event>(
+        &self,
+        after: Option<u64>,
+        through: u64,
+        scratch: &mut FrameEvents<E>,
+    ) -> u32 {
+        scratch.events.clear();
+        if scratch.tick == after && after == Some(through) {
+            return 0;
+        }
+        let first = after.map_or(0, |tick| tick.saturating_add(1));
+        let mutable_cursor = scratch.tick != after;
+        let mut previous = if mutable_cursor {
+            self.overwritten
+                .get(&std::any::TypeId::of::<E>())
+                .copied()
+                .unwrap_or(0)
+        } else {
+            scratch.read
+        };
+        let mut through_count = self
+            .overwritten
+            .get(&std::any::TypeId::of::<E>())
+            .copied()
+            .unwrap_or(0);
+        for (tick, events) in self.ticks.iter().take_while(|(tick, _)| *tick <= through) {
+            let values = events.read::<E>();
+            through_count = through_count.saturating_add(values.len() as u64);
+            if *tick >= first {
+                scratch.events.extend_from_slice(values);
+            } else if mutable_cursor {
+                previous = through_count;
+            }
+        }
+        scratch.tick = Some(through);
+        scratch.read = through_count;
+        let missed = through_count
+            .saturating_sub(previous)
+            .saturating_sub(scratch.events.len() as u64);
+        u32::try_from(missed).unwrap_or(u32::MAX)
+    }
+
+    pub(crate) fn truncate(&mut self, tick: u64) {
+        self.ticks.retain(|(recorded, _)| *recorded <= tick);
+        if self.overwritten_through.is_some_and(|last| tick < last) {
+            self.overwritten_through = None;
+            self.overwritten.clear();
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ScreenState {
+    values: Values,
+    pub(crate) input: input::ScreenInput,
+    pub(crate) looks: RefCell<look::Looks>,
+    pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
+    pub(crate) seconds: f32,
+    pub(crate) last_tick: Option<u64>,
+    pub(crate) since_tick: f32,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) observed: std::time::Duration,
+}
+
+impl ScreenState {
+    pub(crate) fn set_value<T: Send + 'static>(&mut self, value: T) {
+        let kind = std::any::TypeId::of::<T>();
+        if let Some(slot) = self.values.get_mut(&kind) {
+            *slot
+                .get_mut()
+                .downcast_mut::<T>()
+                .expect("typed screen value") = value;
+        } else {
+            self.values.insert(kind, RefCell::new(Box::new(value)));
+        }
+    }
+
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
+        let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
+        slot.downcast_ref::<T>().copied()
+    }
+
+    pub(crate) fn capture(
+        &self,
+        callbacks: &[FrameCallback],
+        shared: impl Iterator<Item = (Option<InputContext>, bool)>,
+    ) -> Option<PointerCapture> {
+        let wants = self.input.needs_capture(
+            shared.chain(
+                callbacks
+                    .iter()
+                    .flat_map(|callback| callback.capture.iter().copied()),
+            ),
+        );
+        self.input.request(wants)
+    }
+
+    pub(crate) fn draw(
+        &mut self,
+        callbacks: &mut [FrameCallback],
+        world: &State,
+        events: &EventRing,
+        tick: u64,
+        frame: Frame,
+    ) -> Result {
+        if self.last_tick.is_some_and(|last| last > tick) {
+            for callback in callbacks.iter_mut() {
+                callback.cursor.last_tick = Some(tick);
+            }
+        }
+        self.last_tick = Some(tick);
+        self.looks.get_mut().begin(frame.seconds());
+        let (kind, initialize) = input::context_value();
+        self.values.entry(kind).or_insert_with(initialize);
+        for callback in callbacks {
+            for &(kind, make) in &callback.screens {
+                self.values.entry(kind).or_insert_with(make);
+            }
+            let context = FrameContext {
+                frame,
+                world,
+                events,
+                committed_tick: tick,
+                screens: &self.values,
+                requested_pause: &self.requested_pause,
+                input: &self.input,
+                looks: &self.looks,
+            };
+            (callback.call)(&context, &mut callback.cursor)?;
+            callback.cursor.last_tick = Some(tick);
+        }
+        let value = self.values[&kind].borrow();
+        self.input
+            .context(*value.downcast_ref::<InputContext>().expect("typed context"));
+        self.input.finish_frame();
+        Ok(())
+    }
+}

@@ -2804,6 +2804,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rockfall"
+version = "0.1.0"
+dependencies = [
+ "thrum",
+]
+
+[[package]]
 name = "ron"
 version = "0.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3362,13 +3369,27 @@ dependencies = [
 name = "thrum"
 version = "0.1.0"
 dependencies = [
+ "image",
+ "js-sys",
+ "pollster",
  "ron",
  "serde",
  "serde_json",
  "smallvec",
+ "thrum-app",
+ "thrum-asset",
+ "thrum-asset-gpu",
+ "thrum-controls",
  "thrum-core",
  "thrum-derive",
+ "thrum-render",
  "thrum-sim2d",
+ "thrum-test-support",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "wgpu",
 ]
 
 [[package]]
@@ -3500,6 +3521,7 @@ dependencies = [
  "ogg",
  "pollster",
  "rayon",
+ "ron",
  "rubato",
  "serde",
  "serde_json",
@@ -3533,6 +3555,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
+ "sha2",
  "syn 2.0.119",
 ]
 

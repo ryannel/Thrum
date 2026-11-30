@@ -10,6 +10,7 @@ use crate::{
     runtime::ValueRef,
 };
 
+pub(crate) mod authored;
 mod phase;
 mod players;
 mod program;
@@ -39,6 +40,7 @@ pub(crate) struct Names(pub(crate) Vec<SceneNames>);
 pub(crate) struct SceneNames {
     pub(crate) id: TypeId,
     pub(crate) phase_values: Vec<ValueRef>,
+    pub(crate) authored: fn(&str) -> Result<ValueRef>,
 }
 
 impl Names {
@@ -82,6 +84,49 @@ pub(crate) struct Definition {
     pub(crate) invalid: Option<Error>,
     pub(crate) player_spawn: Option<(usize, Arc<SpawnCallback>)>,
     pub(crate) away: crate::Away,
+    pub(crate) frames: Vec<crate::frame::FrameCallback>,
+    pub(crate) camera: Option<crate::Camera2d>,
+    pub(crate) background: Option<crate::Color>,
+    pub(crate) context: Option<crate::InputContext>,
+}
+
+impl Definition {
+    pub(crate) fn callback_names(&self, names: &mut Vec<&'static str>) {
+        fn list_rules<'a>(
+            rules: impl IntoIterator<Item = &'a Rule>,
+            names: &mut Vec<&'static str>,
+        ) {
+            for rule in rules {
+                names.push(rule.invoke.name);
+                names.extend(rule.conditions.iter().map(|condition| condition.name));
+            }
+        }
+        list_rules(
+            self.main
+                .iter()
+                .map(|(_, rule)| rule)
+                .chain(&self.enter)
+                .chain(&self.exit),
+            names,
+        );
+        for phase in &self.phases {
+            list_rules(phase.enter.iter().chain(&phase.exit), names);
+            if let Some(Duration::Read(read)) = &phase.duration {
+                names.push(read.name);
+            }
+            if let Some(Expiry::Run(rules)) = &phase.expiry {
+                list_rules(rules, names);
+            }
+        }
+        if let Some((_, spawn)) = &self.player_spawn {
+            names.push(spawn.name);
+        }
+        names.extend(
+            self.tiles
+                .callbacks()
+                .map(|callback| callback.invoke.lock().expect("glyph callback").name),
+        );
+    }
 }
 
 #[derive(Default)]
@@ -154,6 +199,53 @@ impl<S: SceneType> Default for Scene<S> {
 }
 
 impl<S: SceneType> Scene<S> {
+    /// Run a function once for each picture of this scene.
+    ///
+    /// ```
+    /// use thrum::{Frame, Scene};
+    /// fn draw(_: Frame) {}
+    /// Scene::<()>::default().each_frame(draw);
+    /// ```
+    ///
+    /// ```compile_fail
+    /// use thrum::{PlayersMut, Scene};
+    /// fn change(_: PlayersMut) {}
+    /// Scene::<()>::default().each_frame(change);
+    /// ```
+    pub fn each_frame<M>(&mut self, function: impl crate::frame::FrameFunction<M>) {
+        self.definition.frames.push(function.compile());
+    }
+
+    /// Choose the 2D camera this scene starts with.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.camera(thrum::Camera2d::fit_height(14.0));
+    /// ```
+    pub fn camera(&mut self, camera: crate::Camera2d) {
+        self.definition.camera = Some(camera);
+    }
+
+    /// Choose the scene's background colour.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.background(thrum::Color::NIGHT);
+    /// ```
+    pub fn background(&mut self, color: crate::Color) {
+        self.definition.background = Some(color);
+    }
+
+    /// Choose the input context at the first picture of this scene.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.input_context(thrum::InputContext::PLAY);
+    /// ```
+    pub fn input_context(&mut self, context: crate::InputContext) {
+        self.definition.context = Some(context);
+    }
+
     /// Describe how this scene provides and controls player characters.
     ///
     /// ```
@@ -267,6 +359,7 @@ impl<S: SceneType> Scene<S> {
         let names = SceneNames {
             id: TypeId::of::<S>(),
             phase_values: std::mem::take(&mut self.definition.phase_values),
+            authored: |text| S::__authored(text).map(|value| -> ValueRef { Arc::new(value) }),
         };
         Ok((names, self.definition))
     }

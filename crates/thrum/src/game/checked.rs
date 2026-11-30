@@ -1,0 +1,111 @@
+use super::Game;
+use crate::{Error, Result};
+
+impl Game {
+    /// Start the game without a device for the startup checks in Cargo play.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {});
+    /// assert!(sketch.__check_play().is_err());
+    /// ```
+    #[doc(hidden)]
+    pub fn __check_play(self) -> Result {
+        self.checked_digest()?;
+        let assets =
+            super::assets::Assets::load(self.description.rules_module.expect("checked digest"))?;
+        let game = self.test()?;
+        assets.verify(&game)
+    }
+
+    /// Verify that the running program was built from rules that passed the profile.
+    ///
+    /// ```
+    /// use thrum::{Game, Scene};
+    /// let sketch = Game::new("Sketch").scene(|_: &mut Scene| {});
+    /// assert!(sketch.__require_rules_pass().is_err());
+    /// ```
+    #[doc(hidden)]
+    pub fn __require_rules_pass(&self) -> Result {
+        let (digest, packaged_pass) = self.checked_digest()?;
+        if packaged_pass == Some(digest) || has_local_pass(digest) {
+            return Ok(());
+        }
+        Err(missing_pass(&self.description.name))
+    }
+
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(super) fn start_authored(self, text: &str) -> Result<super::TestGame> {
+        let label = text.split_once('(').map_or(text, |(label, _)| label).trim();
+        let (index, names) = self
+            .description
+            .scenes
+            .iter()
+            .enumerate()
+            .find_map(|(index, scene)| {
+                let (names, scene) = scene.as_ref().ok()?;
+                let name = scene.label.rsplit("::").next()?;
+                (name == label).then_some((index, names))
+            })
+            .ok_or_else(|| Error::invalid(label, "no scene with this name is registered"))?;
+        let value = if index == 0 && !text.contains('(') {
+            (self.first)()
+        } else {
+            (names.authored)(text)?
+        };
+        self.start(value, 0, super::DEFAULT_HISTORY)
+    }
+
+    fn checked_digest(&self) -> Result<(&'static str, Option<&'static str>)> {
+        let module = self.description.rules_module.ok_or_else(|| {
+            let mut callbacks = Vec::new();
+            for (_, scene) in self
+                .description
+                .scenes
+                .iter()
+                .filter_map(|scene| scene.as_ref().ok())
+            {
+                scene.callback_names(&mut callbacks);
+            }
+            callbacks.sort_unstable();
+            callbacks.dedup();
+            Error::refused(
+                "T0209",
+                &self.description.name,
+                format!(
+                    "world-changing functions need a checked rules module ({})",
+                    callbacks.join(", ")
+                ),
+                "Put them in mod rules { .. } and add .add(rules_module!(crate::rules)).",
+            )
+        })?;
+        let digest = module
+            .digest()
+            .ok_or_else(|| missing_pass(&self.description.name))?;
+        Ok((digest, module.packaged_pass()))
+    }
+}
+
+fn missing_pass(game: &str) -> Error {
+    Error::refused(
+        "T0211",
+        game,
+        "there is no passing rules check for the rules compiled into this program",
+        "Run cargo play --check, or launch with cargo play.",
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn has_local_pass(digest: &str) -> bool {
+    std::env::current_exe().is_ok_and(|executable| {
+        executable.ancestors().any(|directory| {
+            std::fs::read_to_string(directory.join("checked-rules").join(digest))
+                .is_ok_and(|receipt| receipt.trim_end() == digest)
+        })
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+fn has_local_pass(_: &str) -> bool {
+    false
+}

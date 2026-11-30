@@ -325,7 +325,8 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
         if let Some((entity, _, value)) = state.as_ref()
-            && context.candidate.state.space_cell.is_some()
+            && (context.candidate.state.space_cell.is_some()
+                || context.candidate.state.presentation)
         {
             crate::space::path::submit(value, *entity, context.candidate);
         }
@@ -393,6 +394,12 @@ unsafe impl Param for Entity {
 /// fn score(score: Res<Score>) -> u32 { score.0 }
 /// ```
 pub struct Res<'t, T: Data>(&'t T);
+
+impl<'t, T: Data> Res<'t, T> {
+    pub(crate) fn new(value: &'t T) -> Self {
+        Self(value)
+    }
+}
 
 impl<T: Data> std::ops::Deref for Res<'_, T> {
     type Target = T;
@@ -487,7 +494,7 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
 /// #[derive(Event)] struct Scored;
 /// fn scored(events: Events<Scored>) -> bool { events.read().next().is_some() }
 /// ```
-pub struct Events<'t, E: Event>(&'t [E]);
+pub struct Events<'t, E: Event>(pub(crate) &'t [E], pub(crate) u32);
 
 impl<E: Event> Events<'_, E> {
     /// Traverse events in send order.
@@ -498,6 +505,17 @@ impl<E: Event> Events<'_, E> {
     /// ```
     pub fn read(&self) -> std::slice::Iter<'_, E> {
         self.0.iter()
+    }
+
+    /// Count how many events of this type the frame's bounded history missed.
+    ///
+    /// ```
+    /// use thrum::{Event, Events};
+    /// #[derive(Event)] struct Scored;
+    /// fn skipped(events: Events<Scored>) -> u32 { events.missed() }
+    /// ```
+    pub fn missed(&self) -> u32 {
+        self.1
     }
 }
 
@@ -533,7 +551,7 @@ unsafe impl<E: Event> Param for Events<'_, E> {
         Ok(())
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Events<'t, E> {
-        Events(state)
+        Events(state, 0)
     }
 }
 impl<E: Event> ReadOnly for Events<'_, E> {}

@@ -1,0 +1,224 @@
+// Drive the actual SDK browser page through Chrome and retain only its submitted frames.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
+
+const [url, output, game, profile, sheet, edited] = process.argv.slice(2);
+const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const log = await fs.open(path.join(output, 'chrome.log'), 'a');
+const child = spawn(chrome, [
+  `--user-data-dir=${profile}`, '--remote-debugging-port=0',
+  '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+  '--window-size=640,425', 'about:blank',
+], { stdio: ['ignore', log.fd, log.fd] });
+await log.close();
+
+async function waitFor(run, what, limit = 20000) {
+  const end = performance.now() + limit;
+  while (performance.now() < end) {
+    const result = await run();
+    if (result) return result;
+    await pause(20);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+function client(socket) {
+  let next = 0;
+  const pending = new Map();
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    const call = pending.get(message.id);
+    if (!call) return;
+    clearTimeout(call.timer);
+    pending.delete(message.id);
+    if (message.error) call.reject(new Error(message.error.message));
+    else call.resolve(message.result);
+  });
+  return (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = ++next;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`${method} timed out`));
+    }, 30000);
+    pending.set(id, { resolve, reject, timer });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+}
+
+function png(width, height, pixels) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width);
+  head.writeUInt32BE(height, 4);
+  head[8] = 8;
+  head[9] = 6;
+  const row = width * 4;
+  const filtered = Buffer.alloc((row + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    pixels.copy(filtered, y * (row + 1) + 1, y * row, (y + 1) * row);
+  }
+  const chunk = (name, bytes) => {
+    const header = Buffer.alloc(8);
+    header.writeUInt32BE(bytes.length);
+    header.write(name, 4, 4, 'ascii');
+    const checksum = Buffer.alloc(4);
+    checksum.writeUInt32BE(crc32(Buffer.concat([header.subarray(4), bytes])));
+    return Buffer.concat([header, bytes, checksum]);
+  };
+  return Buffer.concat([signature, chunk('IHDR', head), chunk('IDAT', deflateSync(filtered)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+let socket;
+try {
+  const endpoint = await waitFor(async () => {
+    if (child.exitCode !== null) throw new Error('Chrome exited');
+    return fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8').catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }, 'DevTools');
+  const [port, address] = endpoint.trim().split('\n');
+  socket = new WebSocket(`ws://127.0.0.1:${port}${address}`);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  const call = client(socket);
+  const version = await call('Browser.getVersion');
+  const gpu = await call('SystemInfo.getInfo');
+  await fs.writeFile(path.join(output, 'browser-gpu.json'), JSON.stringify({ version, gpu }, null, 2));
+  assert.match(JSON.stringify(gpu.gpu.devices), /Apple M3 Max/);
+  assert.equal(gpu.gpu.featureStatus.webgpu, 'enabled');
+  const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+  const run = (method, params = {}) => call(method, params, sessionId);
+  const evaluate = async (expression) => {
+    const result = await run('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  };
+  await run('Page.enable');
+  await run('Page.bringToFront');
+  await run('Page.addScriptToEvaluateOnNewDocument', { source: 'window.thrumManual = true;' });
+  await run('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: false });
+  await run('Page.navigate', { url });
+  await waitFor(async () => {
+    const state = await evaluate('({ ready: !!window.thrum, error: document.querySelector("#error")?.textContent, exports: window.thrumExports })');
+    if (state.error) throw new Error(`game refused: ${state.error}`);
+    return state.ready;
+  }, `${game} WASM game`, 60000);
+  await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now()); window.thrum.capture()');
+  const frameTime = await evaluate('performance.now()');
+  await evaluate('window.thrum.frame(' + frameTime + ')');
+  const images = [];
+  const input = [];
+  const key = async (code, pressed, step) => {
+    const keyName = code.startsWith('Key') ? code.at(-1).toLowerCase() : code === 'Space' ? ' ' : code;
+    await run('Input.dispatchKeyEvent', { type: pressed ? 'rawKeyDown' : 'keyUp', code, key: keyName });
+    input.push({ code, pressed, step });
+  };
+  const toggle = async (code, step) => { await key(code, true, step); await key(code, false, step); };
+  const image = async (label) => {
+    const raw = await waitFor(() => evaluate(`(() => {
+      const picture = window.thrum.poll();
+      if (!picture) return null;
+      const { pixels, ...meta } = picture;
+      let bytes = '';
+      for (let index = 0; index < pixels.length; index += 8192)
+        bytes += String.fromCharCode(...pixels.subarray(index, index + 8192));
+      return { meta, base64: btoa(bytes) };
+    })()`), 'submitted engine pixels');
+    const bytes = Buffer.from(raw.base64, 'base64');
+    const file = `${String(images.length).padStart(4, '0')}-${label}.png`;
+    await fs.writeFile(path.join(output, file), png(raw.meta.width, raw.meta.height, bytes));
+    let editedPixels = 0;
+    for (let i = 0; i < bytes.length; i += 4) {
+      if (bytes[i] > 155 && bytes[i + 1] < 95 && bytes[i + 2] > 155) editedPixels += 1;
+    }
+    const world = await evaluate('window.thrum.witness ? JSON.parse(window.thrum.witness()) : null');
+    images.push({ ...raw.meta, world, file, editedPixels, mode: label, rgba_sha256: createHash('sha256').update(bytes).digest('hex') });
+  };
+  const click = async () => {
+    await run('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, x: 320, y: 180 });
+    await run('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 320, y: 180 });
+  };
+  for (let step = 0; step < 56; step += 1) {
+    if (step === 15 && sheet) {
+      const staging = sheet + '.editing';
+      await fs.copyFile(edited, staging);
+      await fs.rename(staging, sheet);
+      input.push({ step, sheet: 'roofs/roofs.png', action: 'save' });
+      await pause(1750);
+    }
+    if (step === 2) await key('KeyD', true, step);
+    if (game === 'skylark') {
+      if (step === 5) await click();
+      if (step === 10) await toggle('Space', step);
+      if (step === 20 || step === 28) await toggle('Escape', step);
+      if (step === 34 || step === 40) await toggle('Tab', step);
+      if (step === 43) await click();
+      if (step === 46) await toggle('KeyR', step);
+      if (step === 48) await toggle('KeyT', step);
+      if (step === 53) await evaluate('window.thrum.rewind(12)');
+      if (step === 50) await toggle('KeyM', step);
+    } else if (step === 30) {
+      await key('KeyD', false, step);
+      await key('KeyA', true, step);
+    }
+    await waitFor(() => evaluate(`window.thrum.frame(${frameTime + (step + 1) * (1000 / 60)})`), "frame submission at step " + step);
+    await image('fixed');
+    if (game === 'skylark' && [8, 38, 45].includes(step)) {
+      input.push({ step, locked: await evaluate('document.pointerLockElement === document.querySelector("canvas")') });
+    }
+  }
+  await key('KeyD', false, 56);
+  await key('KeyA', false, 56);
+  if (game === 'skylark') {
+    assert.equal(images[21].world.game_tick, images[27].world.game_tick, 'the same game tick is shown throughout the pause');
+    assert.ok(images[30].world.game_tick > images[27].world.game_tick, 'the same key resumes the game');
+    assert.deepEqual(input.filter((row) => 'locked' in row).map((row) => row.locked), [true, false, true]);
+    if (sheet) {
+      assert.ok(images.slice(0, 15).every((row) => row.editedPixels === 0), 'original roof palette');
+      assert.ok(images.slice(15, 46).some((row) => row.editedPixels > 64), 'edited roof palette in the same running page');
+    }
+    assert.ok(images.slice(46, 53).some((row) => row.world.tile_sheets.includes('dusk')));
+    assert.ok(images.slice(54).some((row) => row.world.tile_sheets.includes('roofs')));
+  }
+  const realtimeStart = performance.now();
+  let timestamp = frameTime + 56 * (1000 / 60);
+  for (let frame = 0; frame < 30; frame += 1) {
+    if (frame === 0) await key('KeyD', true, frame + 56);
+    if (frame === 4 && game === 'skylark') await toggle('Space', frame + 56);
+    if (frame === 15) {
+      await key('KeyD', false, frame + 56);
+      await key('KeyA', true, frame + 56);
+    }
+    if (frame === 28) await key('KeyA', false, frame + 56);
+    const offset = performance.now();
+    // Monotonic timestamps at each proof opportunity, with the page clock running.
+    timestamp = frameTime + 56 * (1000 / 60) + offset - realtimeStart + 1;
+    await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), 'realtime frame submission');
+    await image('realtime');
+    await pause(Math.max(0, 16.667 - (performance.now() - offset)));
+  }
+  for (const [label, width, height] of [['wide', 864, 360], ['tall', 400, 560]]) {
+    await run('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await waitFor(() => evaluate(
+      'document.querySelector("canvas").width === ' + width
+        + ' && document.querySelector("canvas").height === ' + height
+    ), 'resized canvas');
+    timestamp += 1000 / 60;
+    await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), label + ' frame submission');
+    await image(label);
+    assert.deepEqual([images.at(-1).width, images.at(-1).height], [width, height]);
+  }
+  await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify({ game, url, input, images }, null, 2));
+} finally {
+  socket?.close();
+  child.kill('SIGTERM');
+  await waitFor(() => child.exitCode !== null || child.signalCode !== null, 'Chrome teardown').catch(() => child.kill('SIGKILL'));
+}

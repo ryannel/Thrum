@@ -15,39 +15,98 @@ pub struct RulesModule {
     caller: &'static str,
     path: &'static str,
     defining_crate: Option<&'static str>,
+    digest: Option<&'static str>,
+    packaged_pass: Option<&'static str>,
+    build: (
+        Option<&'static str>,
+        Option<&'static str>,
+        &'static str,
+        Option<&'static str>,
+    ),
 }
 
 impl RulesModule {
     /// Construct the declaration emitted by [`crate::rules_module!`].
     ///
     /// ```
-    /// let _module = thrum::RulesModule::declared(module_path!(), "crate::rules");
+    /// let _module = thrum::RulesModule::declared(module_path!(), "crate::rules", None, None, (None, None, "example", None));
     /// ```
     #[doc(hidden)]
-    pub const fn declared(caller: &'static str, path: &'static str) -> Self {
+    pub const fn declared(
+        caller: &'static str,
+        path: &'static str,
+        digest: Option<&'static str>,
+        packaged_pass: Option<&'static str>,
+        build: (
+            Option<&'static str>,
+            Option<&'static str>,
+            &'static str,
+            Option<&'static str>,
+        ),
+    ) -> Self {
         Self {
             caller,
             path,
             defining_crate: None,
+            digest,
+            packaged_pass,
+            build,
         }
     }
 
     /// Construct a dependency declaration after resolving its library target.
     ///
     /// ```
-    /// let _module = thrum::RulesModule::dependency("combat", "arena_rules");
+    /// let _module = thrum::RulesModule::dependency("combat", ("arena_rules", None), None, (None, None, "example", None));
     /// ```
     #[doc(hidden)]
-    pub const fn dependency(path: &'static str, defining_crate: &'static str) -> Self {
+    pub const fn dependency(
+        path: &'static str,
+        (defining_crate, digest): (&'static str, Option<&'static str>),
+        packaged_pass: Option<&'static str>,
+        build: (
+            Option<&'static str>,
+            Option<&'static str>,
+            &'static str,
+            Option<&'static str>,
+        ),
+    ) -> Self {
         Self {
             caller: "",
             path,
             defining_crate: Some(defining_crate),
+            digest,
+            packaged_pass,
+            build,
         }
     }
 
     pub(super) const fn path(self) -> &'static str {
         self.path
+    }
+
+    pub(super) const fn digest(self) -> Option<&'static str> {
+        self.digest
+    }
+
+    pub(super) const fn packaged_pass(self) -> Option<&'static str> {
+        self.packaged_pass
+    }
+
+    pub(super) const fn assets(self) -> Option<&'static str> {
+        self.build.0
+    }
+
+    pub(super) const fn content(self) -> Option<&'static str> {
+        self.build.1
+    }
+
+    pub(super) const fn package(self) -> &'static str {
+        self.build.2
+    }
+
+    pub(super) const fn store(self) -> Option<&'static str> {
+        self.build.3
     }
 
     pub(crate) fn check(self, name: &str, named: bool, route: &str) -> Result {
@@ -99,15 +158,27 @@ impl RulesModule {
     reason = "a local rules module belongs to the game invoking the macro"
 )]
 macro_rules! rules_module {
+    (crate::rules) => {{
+        use crate::rules as _;
+        $crate::RulesModule::declared(
+            module_path!(),
+            "crate::rules",
+            $crate::__derive::rules_sources!(rules),
+            option_env!("THRUM_CHECKED_RULES_DIGEST"),
+            (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
+        )
+    }};
     (crate::$($module:ident)::+) => {{
         use crate::$($module)::+ as _;
-        $crate::RulesModule::declared(module_path!(), stringify!(crate::$($module)::+))
+        $crate::RulesModule::declared(module_path!(), stringify!(crate::$($module)::+), None, None, (None, None, match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")))
     }};
     ($dependency:ident) => {{
         use ::$dependency as _;
         $crate::RulesModule::dependency(
             stringify!($dependency),
             $crate::__derive::rules_dependency!($dependency),
+            option_env!("THRUM_CHECKED_RULES_DIGEST"),
+            (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
         )
     }};
 }

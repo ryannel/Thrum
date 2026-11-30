@@ -49,6 +49,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             demo::write_cloud_volume(&source.join("cloud.tvol"), 64, 1)?;
             writeln!(out, "demo sources written to {}", source.display())?;
         }
+        Some("sdk-catalog") => {
+            let (catalog, valid) = thrum_cook::sdk_catalog(&arg(1)?)?;
+            writeln!(out, "{catalog}")?;
+            if !valid {
+                out.flush()?;
+                std::process::exit(1);
+            }
+        }
         Some("cook") => {
             let mut cooker = Cooker::open(config()?)?;
             let report = cooker.cook_all()?;

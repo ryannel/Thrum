@@ -258,7 +258,7 @@ macro_rules! functions {
                         }
                         context.bindings.prepare_loans(context.world, &loan_types, &mut loans);
                         let read = ReadContext { loans: Some(&loans), ..read };
-                        let tracks_paths = writes_paths && read.candidate.state.space_cell.is_some();
+                        let tracks_paths = writes_paths && (read.candidate.state.space_cell.is_some() || read.candidate.state.presentation);
                         let output = catch_unwind(AssertUnwindSafe(|| {
                             let mut call = || {
                                 $(let $value = $parameter::item(&mut state.$index, &read);)*
@@ -353,6 +353,7 @@ pub struct Rule {
     pub(crate) cadence: Option<Seconds>,
     pub(crate) conditions: Vec<Arc<Condition>>,
     pub(crate) control: bool,
+    pub(crate) even_when_paused: bool,
     pub(crate) phases: Vec<Arc<dyn PhaseSelection>>,
 }
 
@@ -433,6 +434,7 @@ impl Rule {
             cadence: None,
             conditions: Vec::new(),
             control: false,
+            even_when_paused: false,
             phases: Vec::new(),
         }
     }
@@ -512,6 +514,27 @@ pub trait Rules<M> {
         let condition = Arc::new(Condition::new(condition.compile()));
         for rule in &mut rules {
             rule.conditions.push(Arc::clone(&condition));
+        }
+        ConfiguredRules(rules)
+    }
+
+    /// Run these rules when a paused tick admits input.
+    ///
+    /// ```
+    /// use thrum::{Game, Rules, Scene};
+    /// fn accept_join() {}
+    /// let _game = Game::new("Room").scene(|scene: &mut Scene| {
+    ///     scene.rules(accept_join.even_when_paused());
+    /// });
+    /// ```
+    fn even_when_paused(self) -> ConfiguredRules
+    where
+        Self: Sized,
+    {
+        let mut rules = Vec::new();
+        self.into_rules(&mut rules);
+        for rule in &mut rules {
+            rule.even_when_paused = true;
         }
         ConfiguredRules(rules)
     }

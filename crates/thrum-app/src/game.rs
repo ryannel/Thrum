@@ -150,6 +150,19 @@ pub struct DisplayRecord {
     pub output: thrum_render::runtime::FrameOutput,
 }
 
+/// A platform pointer event delivered independently of the interface toolkit.
+#[derive(Clone, Copy, Debug)]
+pub enum PointerEvent {
+    /// Absolute position in output pixels.
+    Position([f32; 2]),
+    /// Relative motion while captured.
+    Motion([f32; 2]),
+    /// A button transition. Buttons are ordered left, right, middle.
+    Button(usize, bool),
+    /// Whether the platform has captured the pointer.
+    Captured(bool),
+}
+
 /// The runtime half of a game, shared by window, browser and offscreen adapters.
 /// The adapter owns presentation, GPU recovery and the control view.
 pub trait Game {
@@ -314,6 +327,14 @@ pub trait Game {
     fn key(&mut self, _code: crate::KeyCode, _pressed: bool) -> Result<KeyResponse, GameError> {
         Ok(KeyResponse::Ignored)
     }
+    /// Whether the platform should keep the pointer captured.
+    fn pointer_capture(&self) -> Option<bool> {
+        None
+    }
+
+    /// Accept device pointer changes.
+    fn pointer_event(&mut self, _event: PointerEvent) {}
+
     /// Release held input when the host loses focus.
     /// # Errors
     /// A refused input, which ends the run.

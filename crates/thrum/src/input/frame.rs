@@ -1,3 +1,5 @@
+use crate::frame::input::{DeviceInput, InputContext, ScreenInput};
+
 use std::{
     any::{Any, TypeId, type_name},
     fmt,
@@ -162,6 +164,7 @@ pub(crate) struct Map {
     bits: usize,
     bytes: usize,
     allocate: fn() -> Box<dyn MapValues>,
+    capture: (Option<InputContext>, bool),
 }
 
 impl Map {
@@ -172,6 +175,7 @@ impl Map {
             bits: A::AXIS_BITS,
             bytes: A::ACTION_BYTES,
             allocate: || Box::new(Values::<A>::default()),
+            capture: (A::CONTEXT, A::MOUSE_LOOK),
         }
     }
 }
@@ -218,6 +222,20 @@ impl PartialEq for Maps {
 }
 
 impl Maps {
+    pub(crate) fn capture_bindings(&self) -> impl Iterator<Item = (Option<InputContext>, bool)> {
+        self.maps.iter().map(|(map, _)| map.capture)
+    }
+
+    pub(crate) fn poll_devices(&mut self, player: Player, input: &ScreenInput) {
+        let seat = player.seat();
+        if self.players[seat] != Some(player) {
+            self.reset_seat(seat, Some(player));
+        }
+        for (_, map) in &mut self.maps {
+            map.poll_devices(seat, input);
+        }
+    }
+
     pub(crate) fn layout(maps: impl Iterator<Item = Map>) -> Result<Self> {
         let mut unique = Vec::<Map>::new();
         for map in maps {
@@ -365,6 +383,7 @@ impl Maps {
 }
 
 trait MapValues: Send + Sync {
+    fn poll_devices(&mut self, seat: usize, input: &ScreenInput);
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn copy_from(&mut self, source: &dyn MapValues);
@@ -395,6 +414,10 @@ impl<A: Actions> Default for Values<A> {
 }
 
 impl<A: Actions> MapValues for Values<A> {
+    fn poll_devices(&mut self, seat: usize, input: &ScreenInput) {
+        self.admitted[seat].sample(&DeviceInput::tick::<A>(input));
+    }
+
     fn any(&self) -> &dyn Any {
         self
     }

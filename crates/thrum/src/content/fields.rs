@@ -516,3 +516,27 @@ impl ContentField for Tilemap {
         check.map(self)
     }
 }
+
+impl<T: ContentField, const N: usize> ContentField for crate::List<T, N> {
+    fn decode(value: ContentInput<'_>) -> Result<Self> {
+        let mut list = Self::new();
+        for item in value.sequence()? {
+            if !list.push(item) {
+                return Err(value.error("T0601", format!("this list holds at most {N} entries")));
+            }
+        }
+        Ok(list)
+    }
+
+    fn check(&mut self, check: &mut FieldCheck<'_>) -> Result {
+        self.iter_mut()
+            .enumerate()
+            .try_for_each(|(index, item)| check.index(index, |check| item.check(check)))
+    }
+
+    fn references(&self, check: &mut FieldCheck<'_>) -> Result {
+        self.iter()
+            .enumerate()
+            .try_for_each(|(index, item)| check.index(index, |check| item.references(check)))
+    }
+}

@@ -335,7 +335,7 @@ impl<A, T> Action<A, T> {
     message = "T0230: action map `{Self}` is unavailable to rules",
     note = "Use #[derive(Actions)] for shared input; read #[derive(LocalActions)] only from the screen."
 )]
-pub trait Actions: Data + Default {
+pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     #[doc(hidden)]
     ///
     /// ```
@@ -398,7 +398,7 @@ pub trait Actions: Data + Default {
 /// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] close: Button }
 /// assert!(!Menu::default().close.held);
 /// ```
-pub trait LocalActions: Default {}
+pub trait LocalActions: crate::frame::input::ScreenActions + Default {}
 
 #[doc(hidden)]
 ///
@@ -671,7 +671,9 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
         state.roster.clone_from(&context.candidate.state.roster);
         for (seat, value) in state.values.iter_mut().enumerate() {
-            if let Some(input) = context.candidate.state.input.read::<A>(seat) {
+            if context.candidate.state.paused() {
+                value.clone_from(&state.idle);
+            } else if let Some(input) = context.candidate.state.input.read::<A>(seat) {
                 value.clone_from(input);
             }
         }

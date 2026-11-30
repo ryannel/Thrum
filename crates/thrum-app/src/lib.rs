@@ -73,7 +73,7 @@ pub use game::DisplayRecord;
 pub use game::OutputMetrics;
 #[cfg(not(target_arch = "wasm32"))]
 pub use game::WorldLink;
-pub use game::{Edits, Game, GameError, Gpu, InlineWorld, KeyResponse, Prepared};
+pub use game::{Edits, Game, GameError, Gpu, InlineWorld, KeyResponse, PointerEvent, Prepared};
 #[cfg(feature = "interface")]
 pub use interface::{ClipboardAccess, interface_key};
 pub use key::KeyCode;

@@ -1,0 +1,146 @@
+use std::{
+    collections::BTreeMap,
+    env, fs, io,
+    path::{Path, PathBuf},
+};
+
+use proc_macro2::{Ident, TokenStream};
+use quote::quote;
+use sha2::{Digest, Sha256};
+use syn::Item;
+
+const PROFILE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/portable-profile.toml"));
+
+pub(super) fn local(module: &Ident) -> TokenStream {
+    let expression = || {
+        let root = env::args_os()
+            .map(PathBuf::from)
+            .find(|argument| is_rust_source(argument) && argument.is_file())?;
+        let root = root.canonicalize().ok()?;
+        let text = fs::read_to_string(&root).ok()?;
+        let (inline, body) = inline_module(&text, module)?;
+        let directory = root.parent()?;
+        let mut files = BTreeMap::new();
+        if inline {
+            files.insert("lib.rs".to_owned(), body.into_bytes());
+        } else {
+            collect(directory, &directory.join("rules"), &mut files).ok()?;
+            let source = directory.join("rules.rs");
+            if source.is_file() {
+                files.insert("rules.rs".to_owned(), fs::read(source).ok()?);
+            } else if !files.contains_key("rules/mod.rs") {
+                return None;
+            }
+        }
+        let tracked = if inline {
+            Vec::new()
+        } else {
+            files.keys().map(|path| directory.join(path)).collect()
+        };
+        Some(fingerprint(files, &tracked))
+    };
+    expression().unwrap_or_else(|| quote!(::core::option::Option::None))
+}
+
+// syn normally delegates tokenization to the compiler in a proc macro. The
+// fallback lexer gives this separately read file byte offsets on stable Rust.
+fn inline_module(source: &str, name: &Ident) -> Option<(bool, String)> {
+    let name = name.to_string();
+    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let source = if source.starts_with("#!") && !source[2..].trim_start().starts_with('[') {
+        source.find('\n').map_or("", |newline| &source[newline..])
+    } else {
+        source
+    };
+    proc_macro2::fallback::force();
+    let parsed = syn::parse_file(source);
+    proc_macro2::fallback::unforce();
+    parsed.ok()?.items.into_iter().find_map(|item| {
+        let Item::Mod(module) = item else {
+            return None;
+        };
+        if module.ident != name.as_str() {
+            return None;
+        }
+        Some(match module.content {
+            Some((brace, _)) => (
+                true,
+                source[brace.span.open().byte_range().end..brace.span.close().byte_range().start]
+                    .to_owned(),
+            ),
+            None => (false, String::new()),
+        })
+    })
+}
+
+pub(super) fn dependency(root: &Path) -> io::Result<TokenStream> {
+    let directory = root
+        .parent()
+        .ok_or(io::Error::other("missing rules directory"))?;
+    let mut files = BTreeMap::new();
+    collect(directory, directory, &mut files)?;
+    let tracked = files
+        .keys()
+        .map(|path| directory.join(path))
+        .collect::<Vec<_>>();
+    let name = root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(io::Error::other("missing rules library filename"))?;
+    if name != "lib.rs"
+        && let Some(bytes) = files.remove(name)
+    {
+        files.insert("lib.rs".to_owned(), bytes);
+    }
+    Ok(fingerprint(files, &tracked))
+}
+
+fn is_rust_source(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "rs")
+}
+
+fn collect(
+    directory: &Path,
+    folder: &Path,
+    files: &mut BTreeMap<String, Vec<u8>>,
+) -> io::Result<()> {
+    if !folder.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            collect(directory, &path, files)?;
+        } else if is_rust_source(&path) && path.is_file() {
+            let relative = path.strip_prefix(directory).map_err(io::Error::other)?;
+            let name = relative
+                .to_str()
+                .ok_or(io::Error::other("non-UTF-8 rules filename"))?
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            files.insert(name, fs::read(path)?);
+        }
+    }
+    Ok(())
+}
+
+fn fingerprint(files: BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenStream {
+    let mut hash = Sha256::new();
+    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types\0");
+    field(&mut hash, PROFILE);
+    for (path, bytes) in files {
+        field(&mut hash, path.as_bytes());
+        field(&mut hash, &bytes);
+    }
+    let digest = format!("{:x}", hash.finalize());
+    let tracked = tracked.iter().map(|path| path.to_string_lossy());
+    quote!({
+        #(const _: &[u8] = ::core::include_bytes!(#tracked);)*
+        ::core::option::Option::Some(#digest)
+    })
+}
+
+fn field(hash: &mut Sha256, bytes: &[u8]) {
+    hash.update((bytes.len() as u64).to_le_bytes());
+    hash.update(bytes);
+}

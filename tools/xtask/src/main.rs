@@ -990,6 +990,16 @@ fn main() -> TaskResult {
         }
         _ => {}
     }
+    if let [command, rest @ ..] = args.as_slice()
+        && command == "play"
+    {
+        // An external game's Cargo alias invokes this tool with its own
+        // working directory and the engine checkout's manifest.
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/play_game.py");
+        let mut arguments = vec![script.to_str().ok_or("non-UTF-8 play tool path")?];
+        arguments.extend(rest.iter().map(String::as_str));
+        return python(&arguments);
+    }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;
     if !Path::new(".config/architecture.toml").is_file() {

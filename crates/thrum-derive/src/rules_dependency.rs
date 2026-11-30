@@ -25,6 +25,7 @@ struct Package {
 struct Target {
     name: String,
     kind: Vec<String>,
+    src_path: PathBuf,
 }
 
 #[derive(Deserialize)]
@@ -150,7 +151,7 @@ fn collision(rules: &Package, target: &Target, other: &Package, other_target: &s
     )
 }
 
-fn defining_crate(alias: &str) -> Result<String, String> {
+fn defining_crate(alias: &str) -> Result<(String, PathBuf), String> {
     let manifest =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").ok_or("missing Cargo manifest")?)
             .join("Cargo.toml")
@@ -212,12 +213,14 @@ fn defining_crate(alias: &str) -> Result<String, String> {
                 .map(|dep| dep.pkg.as_str()),
         );
     }
-    Ok(name)
+    Ok((name, target.src_path.clone()))
 }
 
 pub(super) fn resolve(alias: &Ident) -> syn::Result<TokenStream> {
     let spelling = alias.to_string();
-    let name = defining_crate(spelling.trim_start_matches("r#"))
+    let (name, root) = defining_crate(spelling.trim_start_matches("r#"))
         .map_err(|error| syn::Error::new(alias.span(), error))?;
-    Ok(quote!(#name))
+    let sources = super::rules_sources::dependency(&root)
+        .map_err(|error| syn::Error::new(alias.span(), error))?;
+    Ok(quote!((#name, #sources)))
 }

@@ -187,17 +187,32 @@ struct Scored(u32);
 ```
 "
 );
-marker!(
-    SceneType,
-    "The data a scene is entered with.",
-    r"
-```
-use thrum::Scene;
-#[derive(Scene, Default)]
-struct Play;
-```
-"
-);
+/// The data a scene is entered with.
+///
+/// ```
+/// use thrum::Scene;
+/// #[derive(Scene, Default)]
+/// struct Play;
+/// ```
+pub trait SceneType: Data {
+    /// Decode an authored scene value.
+    ///
+    /// ```
+    /// use thrum::{Scene, SceneType};
+    /// #[derive(Scene, Default)] struct Play;
+    /// let _ = Play::__authored("Play").unwrap();
+    /// ```
+    ///
+    /// # Errors
+    /// The value has fields that cannot be read or the input is malformed.
+    #[doc(hidden)]
+    fn __authored(input: &str) -> crate::Result<Self> {
+        Err(crate::Error::invalid(
+            input,
+            "this scene cannot be read from RON",
+        ))
+    }
+}
 
 /// Canonical writer passed to a game-data derive.
 /// ```

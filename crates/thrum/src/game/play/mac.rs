@@ -1,0 +1,195 @@
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+use thrum_app::offscreen::Offscreen;
+use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
+
+use super::{Game, hosted::Hosted};
+
+mod capture;
+use crate::{Error, Result};
+
+pub(super) fn launch(game: Game) -> Result {
+    let name = game.description.name.clone();
+    let assets =
+        super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
+    let options = LaunchOptions::read()?;
+    let game = if let Some(scene) = options.scene {
+        game.start_authored(&scene)?
+    } else {
+        game.test()?
+    };
+    assets.verify(&game)?;
+    let source = assets.store.clone().map(Into::into);
+    let mut hosted = Hosted::new(game, assets, source);
+    if let Some(output) = options.capture {
+        return capture::record(
+            hosted,
+            &output,
+            &name,
+            options.realtime,
+            options.capture_edit.as_deref(),
+        )
+        .map_err(|error| Error::invalid(name, error.to_string()));
+    }
+    if let Some(output) = options.shot {
+        return shot(
+            hosted,
+            &output,
+            options.shot_witness.as_deref(),
+            options.shot_size.unwrap_or([960, 540]),
+        )
+        .map_err(|error| Error::invalid(name, error.to_string()));
+    }
+    if let Some(path) = options.window_witness {
+        hosted
+            .watch_window(&path)
+            .map_err(|error| Error::invalid(name.as_str(), error.to_string()))?;
+    }
+    let title = Box::leak(name.into_boxed_str());
+    thrum_app::run_until_closed(thrum_app::Config::new("thrum", title), || {
+        Ok::<_, Error>(hosted)
+    });
+    Ok(())
+}
+
+#[derive(Default)]
+struct LaunchOptions {
+    scene: Option<String>,
+    shot: Option<std::path::PathBuf>,
+    shot_witness: Option<std::path::PathBuf>,
+    shot_size: Option<[u32; 2]>,
+    capture: Option<std::path::PathBuf>,
+    capture_edit: Option<std::path::PathBuf>,
+    window_witness: Option<std::path::PathBuf>,
+    realtime: bool,
+}
+
+impl LaunchOptions {
+    fn read() -> Result<Self> {
+        let mut options = Self::default();
+        let mut args = std::env::args_os().skip(1);
+        while let Some(option) = args.next() {
+            let flag = option.to_string_lossy();
+            if !flag.starts_with("--thrum-") {
+                continue;
+            }
+            let value = args
+                .next()
+                .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
+            match flag.as_ref() {
+                "--thrum-fixed" => options.capture = Some(value.into()),
+                "--thrum-realtime" => {
+                    options.capture = Some(value.into());
+                    options.realtime = true;
+                }
+                "--thrum-capture-edit" => options.capture_edit = Some(value.into()),
+                "--thrum-window-witness" => options.window_witness = Some(value.into()),
+                "--thrum-shot" => options.shot = Some(value.into()),
+                "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
+                "--thrum-shot-size" => {
+                    let value = value.to_string_lossy();
+                    let invalid = || Error::invalid("shot size", "expected WIDTHxHEIGHT");
+                    let (width, height) = value.split_once('x').ok_or_else(invalid)?;
+                    options.shot_size = Some([
+                        width.parse().map_err(|_| invalid())?,
+                        height.parse().map_err(|_| invalid())?,
+                    ]);
+                }
+                "--thrum-scene" => {
+                    options.scene = Some(
+                        value
+                            .into_string()
+                            .map_err(|_| Error::invalid("scene", "expected UTF-8 RON"))?,
+                    );
+                }
+                _ => return Err(Error::invalid(flag.as_ref(), "unknown game launch option")),
+            }
+        }
+        Ok(options)
+    }
+}
+
+fn shot(
+    game: Hosted,
+    file: &Path,
+    witness: Option<&Path>,
+    extent: [u32; 2],
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(descriptor);
+    let OpenedDevice {
+        device,
+        queue,
+        capabilities,
+        ..
+    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    let mut offscreen = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
+    let target = 45_u32;
+    for tick in 0..target {
+        let now = Duration::from_nanos((u64::from(tick) * 1_000_000_000).div_ceil(60));
+        offscreen.step_at(now)?;
+        wait_frames(&mut offscreen)?;
+    }
+    offscreen.enable_capture(1)?;
+    let report = offscreen.step_at(Duration::from_millis(750))?;
+    if !report.submitted || report.tick != u64::from(target) {
+        return Err(format!("shot was not submitted at tick {target}: {report:?}").into());
+    }
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(20) {
+        offscreen.completed()?;
+        if let Some(image) = offscreen.image()? {
+            if image.sample.tick != u64::from(target) {
+                return Err("the captured image came from another submission".into());
+            }
+            image::save_buffer_with_format(
+                file,
+                &image.rgba,
+                image.extent[0],
+                image.extent[1],
+                image::ColorType::Rgba8,
+                image::ImageFormat::Png,
+            )?;
+            if let Some(witness) = witness {
+                let passes = offscreen.scene_pass_names()?;
+                let digest = thrum_asset::ContentHash::of(&image.rgba);
+                let row = serde_json::json!({
+                    "tick": image.sample.tick,
+                    "alpha": image.sample.presentation_alpha,
+                    "submission": image.sample.submission_order,
+                    "source": format!("{:?}", image.pixel_source),
+                    "rgba_content_hash": digest.to_string(),
+                    "extent": image.extent,
+                    "passes": passes,
+                    "device": capabilities.adapter().name,
+                    "world": offscreen.host().world().witness(),
+                });
+                std::fs::write(witness, serde_json::to_vec_pretty(&row)?)?;
+                std::fs::write(witness.with_extension("rgba"), &image.rgba)?;
+            }
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Err("the sampled frame did not produce submitted pixels".into())
+}
+
+pub(super) fn wait_frames<G: thrum_app::Game>(
+    offscreen: &mut Offscreen<G>,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let started = Instant::now();
+    while offscreen.pending_frames() != 0 {
+        offscreen.completed()?;
+        if started.elapsed() > Duration::from_secs(10) {
+            return Err("the frame's GPU slot did not retire".into());
+        }
+        if offscreen.pending_frames() != 0 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    Ok(())
+}

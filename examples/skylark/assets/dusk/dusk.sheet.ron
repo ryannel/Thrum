@@ -1,0 +1,9 @@
+Sheet(
+    grid: (16, 16),
+    unit: 16.0,
+    tiles: {
+        "brick": Tile(fill: 0, top: 1),
+        "rail": Tile(fill: 2),
+        "spikes": Tile(fill: 3),
+    },
+)

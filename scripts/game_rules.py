@@ -2,11 +2,12 @@
 """Check a game's authored rules against the portable profile."""
 import argparse
 from dataclasses import dataclass
+import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 
@@ -184,13 +185,23 @@ def declared_rules_path(package, workspace):
         [*command, "-"], cwd=directory, check=True, text=True,
         input='''fn main() {
     let entry: fn() -> _ = checked_game::game;
-    let path = entry().__declared_rules_path().unwrap_or("");
-    std::fs::write(std::env::args_os().nth(1).unwrap(), path).unwrap();
+    let game = entry();
+    if std::env::args_os().nth(2).as_deref() == Some(std::ffi::OsStr::new("validate")) {
+        if let Err(error) = game.__check_play() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let path = game.__declared_rules_path().unwrap_or("");
+    let digest = game.__rules_digest().unwrap_or("");
+    std::fs::write(std::env::args_os().nth(1).unwrap(), format!("{path}\n{digest}")).unwrap();
 }
 ''')
     result = workspace / "declared-rules"
     subprocess.run([probe, result], cwd=directory, check=True)
-    return "".join(result.read_text().split())
+    path, digest = result.read_text().split("\n", 1)
+    return "".join(path.split()), digest, probe
 
 
 @dataclass
@@ -198,11 +209,13 @@ class Rules:
     package: dict
     root: Path
     sources: dict
+    inline_body: bytes | None = None
+    dependency: bool = False
 
     @classmethod
     def find(cls, package, whole=False):
         _, _, root = target(package)
-        source = root.read_text()
+        source = root.read_bytes().decode()
         if whole:
             if package.get("features"):
                 raise ValueError(f"{root}: a rules package cannot declare features")
@@ -211,11 +224,11 @@ class Rules:
                 for dep in package["dependencies"]
             ):
                 raise ValueError(f"{root}: the rules package depends on thrum alone, with default features off")
-            sources = {file.relative_to(root.parent): file.read_text()
+            sources = {file.relative_to(root.parent): file.read_bytes().decode()
                        for file in root.parent.rglob("*.rs")}
             if root.name != "lib.rs":
                 sources[Path("lib.rs")] = sources.pop(Path(root.name))
-            return cls(package, root, sources)
+            return cls(package, root, sources, dependency=True)
 
         section = root_module(source)
         if section is None:
@@ -229,18 +242,37 @@ class Rules:
         if end is not None:
             # Keep line numbers from the original root for compiler diagnostics.
             lifted = "pub mod rules {" + "\n" * source.count("\n", 0, start) + source[start:end] + "}"
-            return cls(package, root, {Path("lib.rs"): lifted})
+            return cls(package, root, {Path("lib.rs"): lifted}, source[start:end].encode())
 
         rules = root.parent / "rules.rs"
         extra = root.parent / "rules"
-        sources = {file.relative_to(root.parent): file.read_text()
+        sources = {file.relative_to(root.parent): file.read_bytes().decode()
                    for file in extra.rglob("*.rs")}
         if rules.is_file():
-            sources[Path("rules.rs")] = rules.read_text()
+            sources[Path("rules.rs")] = rules.read_bytes().decode()
         elif not (extra / "mod.rs").is_file():
             raise ValueError(f"{root}: define mod rules in rules.rs or rules/mod.rs")
         sources[Path("lib.rs")] = "pub mod rules;\n"
         return cls(package, root, sources)
+
+    def digest(self, profile):
+        lints = ",".join(sim2d_profile.LINTS).encode()
+        digest = hashlib.sha256(b"thrum-rule-sources-v1\0" + lints + b"\0")
+
+        def field(data):
+            digest.update(len(data).to_bytes(8, "little"))
+            digest.update(data)
+
+        field(profile)
+        if self.inline_body is not None:
+            files = {"lib.rs": self.inline_body}
+        else:
+            files = {path.as_posix(): source.encode() for path, source in self.sources.items()
+                     if self.dependency or path != Path("lib.rs")}
+        for path, source in sorted(files.items()):
+            field(path.encode())
+            field(source)
+        return digest.hexdigest()
 
     def check_sources(self):
         errors = []
@@ -250,7 +282,7 @@ class Rules:
         if errors:
             raise ValueError("\n".join(errors))
 
-    def check_isolated(self, workspace, build_directory):
+    def check_isolated(self, workspace, build_directory, profile, art, outcomes):
         manifest = workspace / "Cargo.toml"
         manifest.write_text('[workspace]\n[package]\nname = "checked-game-rules"\n'
                             'version = "0.0.0"\nedition = "2024"\n'
@@ -261,12 +293,21 @@ class Rules:
             path = workspace / "src" / relative
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_text(source)
-        shutil.copyfile(sim2d_profile.PROFILE, workspace / "clippy.toml")
-        code, output = sim2d_profile.clippy(manifest, "native", "dev", build_directory)
-        if code:
-            output = output.replace("src/lib.rs", str(self.root))
-            output = re.sub(r"(?m)^(\s*--> )src/", lambda match: match[1] + str(self.root.parent) + "/", output)
-            raise ValueError(output.rstrip())
+        if art.is_file() and not self.dependency:
+            (workspace / "src" / "art.rs").write_bytes(art.read_bytes())
+            with (workspace / "src" / "lib.rs").open("a") as root:
+                root.write("\n#[doc(hidden)] pub mod art;\n")
+        (workspace / "clippy.toml").write_bytes(profile)
+        combinations = [("native", "dev")] if outcomes is None else product(
+            sim2d_profile.TARGETS, sim2d_profile.PROFILES)
+        for target, mode in combinations:
+            code, output = sim2d_profile.clippy(manifest, target, mode, build_directory)
+            if code:
+                output = output.replace("src/lib.rs", str(self.root))
+                output = re.sub(r"(?m)^(\s*--> )src/", lambda match: match[1] + str(self.root.parent) + "/", output)
+                raise ValueError(output.rstrip())
+            if outcomes is not None:
+                outcomes.append({"target": target, "profile": mode, "result": "pass", "output": output})
 
     def check_root_name(self):
         kind, name, _ = target(self.package)
@@ -298,7 +339,7 @@ def checked_rules(directory, workspace, info):
     package = packages[root]
     marked = lambda candidate: (candidate.get("metadata") or {}).get("thrum", {}).get("rules") is True
     if marked(package):
-        return Rules.find(package, whole=True)
+        return Rules.find(package, whole=True), None, None
     deps = next(node["deps"] for node in info["resolve"]["nodes"] if node["id"] == root)
     rules_packages = [dep for dep in deps if marked(packages[dep["pkg"]])]
     if len(rules_packages) > 1:
@@ -311,7 +352,7 @@ def checked_rules(directory, workspace, info):
     if dependency is None and root_module(source) is not None:
         # Report reserved root names even if game() delegates to that item.
         Rules(package, source_path, {}).check_root_name()
-    declared = declared_rules_path(package, workspace)
+    declared, compiled, probe = declared_rules_path(package, workspace)
     if not declared:
         if dependency:
             functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))
@@ -325,11 +366,11 @@ def checked_rules(directory, workspace, info):
     if declared != expected:
         raise ValueError(f"{source_path}: declared rules module {declared} disagrees with the checked selection {expected}. Add {repair}.")
     if dependency:
-        return Rules.find(packages[dependency["pkg"]], whole=True)
-    return Rules.find(package)
+        return Rules.find(packages[dependency["pkg"]], whole=True), compiled, probe
+    return Rules.find(package), compiled, probe
 
 
-def check(directory):
+def check(directory, *, validate_startup=False, outcomes=None):
     directory = directory.resolve()
     info = metadata(directory)
     target_dir = Path(info["target_directory"])
@@ -337,9 +378,30 @@ def check(directory):
     scratch.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
         workspace = Path(path)
-        rules = checked_rules(directory, workspace, info)
+        rules, compiled, probe = checked_rules(directory, workspace, info)
+        profile = sim2d_profile.PROFILE.read_bytes()
         rules.check_sources()
-        rules.check_isolated(workspace, target_dir / "rules-check")
+        rules.check_isolated(workspace, target_dir / "rules-check", profile, directory / "src" / "art.rs", outcomes)
+        digest = rules.digest(profile)
+        if compiled is not None and digest != compiled:
+            raise ValueError("checked rules do not match the compiled digest. Rebuild with cargo play --check.")
+        if validate_startup:
+            if probe is None:
+                raise ValueError("run cargo play from the game's package")
+            startup = subprocess.run([probe, "-", "validate"], cwd=directory, text=True, capture_output=True)
+            if startup.returncode:
+                raise ValueError(startup.stderr.strip() or f"startup refused with exit {startup.returncode}")
+        pass_dir = target_dir / "checked-rules"
+        pass_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=pass_dir, delete=False) as receipt:
+            path = Path(receipt.name)
+            try:
+                receipt.write(f"{digest}\n".encode())
+                receipt.flush()
+                os.replace(path, pass_dir / digest)
+            finally:
+                path.unlink(missing_ok=True)
+        return digest
 
 
 def main():

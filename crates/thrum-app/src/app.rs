@@ -54,15 +54,15 @@ use thrum_render::{
 };
 use winit::{
     application::ApplicationHandler,
-    event::{ElementState, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::PhysicalKey,
     platform::macos::WindowExtMacOS,
-    window::{Window, WindowId},
+    window::{CursorGrabMode, Window, WindowId},
 };
 
 use crate::{
-    Config, Game, Gpu, KeyCode, KeyResponse,
+    Config, Game, Gpu, KeyCode, KeyResponse, PointerEvent,
     file_watch::{self, FileWatch, Kinds, Reload},
     game::apply_params_file,
 };
@@ -127,6 +127,7 @@ struct App<G: Game> {
     frame_rate: Option<FrameRateRequest>,
     refresh_period: Option<f64>,
     window: Option<Arc<Window>>,
+    pointer_grab: CursorGrabMode,
     display_target: Option<f64>,
     governor_display: thrum_render::governor::DisplayRecord,
     display_tick: u64,
@@ -473,6 +474,7 @@ impl<G: WindowGame + 'static> App<G> {
             frame_rate: None,
             refresh_period: None,
             window: None,
+            pointer_grab: CursorGrabMode::None,
             display_target: None,
             governor_display: thrum_render::governor::DisplayRecord {
                 interval: Duration::ZERO,
@@ -619,6 +621,13 @@ impl<G: WindowGame + 'static> App<G> {
         }
     }
 
+    #[cfg_attr(
+        not(feature = "interface"),
+        expect(
+            clippy::unused_self,
+            reason = "the window uses the same call site without interface support"
+        )
+    )]
     fn window_interface_input(&self) -> bool {
         #[cfg(feature = "interface")]
         {
@@ -1156,6 +1165,7 @@ impl<G: WindowGame + 'static> App<G> {
         }
         if request.is_some_and(|request| self.edits.admits(request)) {
             self.game.observe(reply.platform.readback);
+            self.apply_pointer_capture();
         }
         self.sync_panel();
         self.worker_walls.push(reply.platform.worker_wall);
@@ -1740,6 +1750,35 @@ fn closed_without_frames(
     }
 }
 
+impl<G: WindowGame + 'static> App<G> {
+    fn apply_pointer_capture(&mut self) {
+        let Some(capture) = self.game.pointer_capture() else {
+            return;
+        };
+        self.set_pointer_capture(capture);
+    }
+
+    fn set_pointer_capture(&mut self, capture: bool) {
+        let mode = if capture {
+            CursorGrabMode::Locked
+        } else {
+            CursorGrabMode::None
+        };
+        if self.pointer_grab == mode {
+            return;
+        }
+        let Some(window) = &self.window else { return };
+        if capture && !window.has_focus() {
+            return;
+        }
+        if window.set_cursor_grab(mode).is_ok() {
+            window.set_cursor_visible(!capture);
+            self.pointer_grab = mode;
+            self.game.pointer_event(PointerEvent::Captured(capture));
+        }
+    }
+}
+
 impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -1933,6 +1972,23 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "pointer deltas are in physical pixels"
+    )]
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        if self.pointer_grab == CursorGrabMode::Locked
+            && let DeviceEvent::MouseMotion { delta } = event
+        {
+            self.game
+                .pointer_event(PointerEvent::Motion([delta.0 as f32, delta.1 as f32]));
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "pointer coordinates are in physical pixels"
+    )]
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if self.qualification_report.is_some() || self.render_stopped.load(Ordering::Acquire) {
             return;
@@ -2059,11 +2115,37 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 self.interface_input = interface::WindowInput::default();
                 self.interface_event(thrum_ui::Event::Interrupted)
             }
-            WindowEvent::Focused(false) => self
-                .game
-                .focus_lost()
-                .map(|()| self.input_changed())
-                .map_err(|error| error.to_string()),
+            WindowEvent::CursorMoved { position, .. } if self.game.pointer_capture().is_some() => {
+                self.game.pointer_event(PointerEvent::Position([
+                    position.x as f32,
+                    position.y as f32,
+                ]));
+                Ok(())
+            }
+            WindowEvent::MouseInput { state, button, .. }
+                if self.game.pointer_capture().is_some() =>
+            {
+                let button = match button {
+                    MouseButton::Left => Some(0),
+                    MouseButton::Right => Some(1),
+                    MouseButton::Middle => Some(2),
+                    _ => None,
+                };
+                if let Some(button) = button {
+                    self.game.pointer_event(PointerEvent::Button(
+                        button,
+                        state == ElementState::Pressed,
+                    ));
+                }
+                Ok(())
+            }
+            WindowEvent::Focused(false) => {
+                self.set_pointer_capture(false);
+                self.game
+                    .focus_lost()
+                    .map(|()| self.input_changed())
+                    .map_err(|error| error.to_string())
+            }
             _ => Ok(()),
         };
         if let Err(error) = result {

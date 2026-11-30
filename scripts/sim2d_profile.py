@@ -31,7 +31,11 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False):
     config = directory / "clippy.toml"
     if not config.exists() or config.read_bytes() != PROFILE.read_bytes():
         errors.append("missing profile configuration: clippy.toml must match .config/sim2d-profile/clippy.toml")
-    for path in directory.rglob("*.rs"):
+    paths = directory.rglob("*.rs")
+    if sdk_module:
+        paths = (path for path in paths if path.name == "rules.rs"
+                 or "rules" in path.relative_to(directory).parts[:-1])
+    for path in paths:
         source = path.read_text()
         if sdk_module:
             source = SDK_RULE_PARAMETER_LINT.sub("", source)
@@ -46,7 +50,7 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False):
         errors.append("outside dependency: rule packages cannot execute build scripts")
     if manifest.get("lib", {}).get("proc-macro"):
         errors.append("outside dependency: rule packages cannot be proc macros")
-    if manifest.get("features"):
+    if manifest.get("features") and not sdk_module:
         errors.append("outside dependency: rule packages cannot alter dependency features")
     scopes = [manifest, *manifest.get("target", {}).values()]
     for scope in scopes:
@@ -94,7 +98,10 @@ def check():
             raise RuntimeError(f"{name}: " + "; ".join(errors))
         if entry.get("rules_module"):
             from game_rules import check as check_game_rules
-            check_game_rules(manifest.parent)
+            outcomes = []
+            check_game_rules(manifest.parent, outcomes=outcomes)
+            results.extend({"package": name, **row} for row in outcomes)
+            continue
         for target, profile in product(TARGETS, PROFILES):
             code, output = clippy(manifest, target, profile)
             if code:

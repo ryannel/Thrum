@@ -50,6 +50,42 @@ pub(crate) struct Recipe {
 }
 
 impl Recipe {
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn visit_drawn(
+        &self,
+        tiles: &Tileset,
+        content: &Catalog,
+        mut cell: impl FnMut(&str, &str, Vec2, Num, bool),
+    ) {
+        for piece in &self.pieces {
+            let SolidPiece::Map(key, origin) = piece.solid else {
+                continue;
+            };
+            let sheet = piece.sheet.as_deref().unwrap_or(&tiles.sheet);
+            let map = &content.tiles[&key];
+            let (_, height) = map.size();
+            for ((x, y), glyph) in map.cells() {
+                let Some(tile) = tiles.drawn(glyph) else {
+                    continue;
+                };
+                let above = y.checked_sub(1).map(|above| map.glyph_at((x, above)));
+                let at = origin
+                    + vec2(
+                        Num::from(x) + crate::num(0.5),
+                        Num::from(height - y) - crate::num(0.5),
+                    ) * tiles.size;
+                let name = tile.rsplit('/').next().unwrap_or(tile);
+                cell(
+                    sheet,
+                    name,
+                    at,
+                    tiles.size,
+                    above.and_then(|above| tiles.drawn(above)) != Some(tile),
+                );
+            }
+        }
+    }
+
     pub(crate) fn encode(&self, writer: &mut DataWriter<'_, '_>) {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);

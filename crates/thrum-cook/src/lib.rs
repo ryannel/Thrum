@@ -128,3 +128,12 @@ impl From<thrum_asset::audio::AudioProductError> for CookError {
         Self::AudioProduct(error)
     }
 }
+
+/// Render the typed SDK asset inventory as JSON for the game command.
+///
+/// # Errors
+/// Reports an unreadable source folder or a failure to encode the inventory.
+#[doc(hidden)]
+pub fn sdk_catalog(root: &std::path::Path) -> Result<(String, bool), Box<dyn std::error::Error>> {
+    sheet::sdk::catalog(root)
+}

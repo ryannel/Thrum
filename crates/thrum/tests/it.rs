@@ -3,6 +3,8 @@
 use std::process::{Command, Output};
 
 mod arrivals;
+mod frame_events;
+mod frame_state;
 mod input;
 mod mistakes;
 mod mistakes_input;
@@ -10,6 +12,8 @@ mod numbers;
 mod replay;
 mod rules;
 mod scenes;
+mod screen_input;
+mod solo_pause;
 mod space;
 mod sweeps;
 mod worked_examples;

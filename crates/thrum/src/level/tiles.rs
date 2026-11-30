@@ -314,6 +314,11 @@ impl Default for Tileset {
 }
 
 impl Tileset {
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn drawn(&self, glyph: char) -> Option<&str> {
+        self.glyphs.get(&glyph)?.tile.as_deref()
+    }
+
     /// Select the default drawing sheet by its stable asset name.
     ///
     /// ```

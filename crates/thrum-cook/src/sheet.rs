@@ -15,6 +15,7 @@ use crate::texture::{self, Quality};
 use crate::write::{ContainerWriter, ktx2_layers};
 
 mod pages;
+pub(crate) mod sdk;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -43,7 +44,13 @@ fn default_page_size() -> u32 {
 }
 
 pub(crate) fn is_description(path: &Path) -> bool {
-    path.file_name().is_some_and(|name| name == "sheet.json")
+    path.file_name().is_some_and(|name| name == "sheet.json") || is_sdk_description(path)
+}
+
+pub(crate) fn is_sdk_description(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".sheet.ron"))
 }
 
 pub(crate) fn is_png(path: &Path) -> bool {
@@ -73,9 +80,13 @@ fn invalid(reason: impl Into<String>) -> CookError {
 }
 
 pub(crate) fn prepare<'a>(
+    path: &Path,
     description: &[u8],
     sources: impl Iterator<Item = Result<(&'a Path, Vec<u8>), CookError>>,
 ) -> Result<PreparedSheet, CookError> {
+    if is_sdk_description(path) {
+        return sdk::prepare(path, description, sources);
+    }
     let description: Description = serde_json::from_slice(description)
         .map_err(|error| invalid(format!("sheet.json: {error}")))?;
     if !description.density.is_finite() || description.density <= 0.0 {

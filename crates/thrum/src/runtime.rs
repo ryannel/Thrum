@@ -226,13 +226,19 @@ impl PartialEq for Resources {
 }
 
 trait EventsBuffer: Send + Sync {
+    fn len(&self) -> usize;
     fn clear(&mut self);
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn append(&mut self, other: &mut dyn EventsBuffer);
+    fn copy_from(&mut self, other: &dyn EventsBuffer);
+    fn clone_box(&self) -> Box<dyn EventsBuffer>;
 }
 
 impl<E: Event> EventsBuffer for Vec<E> {
+    fn len(&self) -> usize {
+        self.len()
+    }
     fn clear(&mut self) {
         self.clear();
     }
@@ -241,6 +247,17 @@ impl<E: Event> EventsBuffer for Vec<E> {
     }
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
+    }
+    fn copy_from(&mut self, other: &dyn EventsBuffer) {
+        self.clone_from(
+            other
+                .as_any()
+                .downcast_ref::<Self>()
+                .expect("same event type"),
+        );
+    }
+    fn clone_box(&self) -> Box<dyn EventsBuffer> {
+        Box::new(self.clone())
     }
     fn append(&mut self, other: &mut dyn EventsBuffer) {
         self.append(
@@ -256,6 +273,25 @@ impl<E: Event> EventsBuffer for Vec<E> {
 pub(crate) struct EventBuffers(Vec<(TypeId, Box<dyn EventsBuffer>)>);
 
 impl EventBuffers {
+    pub(crate) fn lengths(&self) -> impl Iterator<Item = (TypeId, usize)> + '_ {
+        self.0.iter().map(|(kind, events)| (*kind, events.len()))
+    }
+
+    pub(crate) fn copy_events(&mut self, source: &Self) {
+        for (kind, target) in &mut self.0 {
+            if let Some((_, events)) = source.0.iter().find(|(source, _)| source == kind) {
+                target.copy_from(events.as_ref());
+            } else {
+                target.clear();
+            }
+        }
+        for (kind, events) in &source.0 {
+            if !self.0.iter().any(|(target, _)| target == kind) {
+                self.0.push((*kind, events.clone_box()));
+            }
+        }
+    }
+
     pub(crate) fn read<E: Event>(&self) -> &[E] {
         self.0
             .iter()
@@ -363,6 +399,13 @@ impl PartialEq for SceneValue {
     }
 }
 
+#[derive(Clone, Default, PartialEq)]
+pub(crate) struct PauseState {
+    pub(crate) game_tick: u64,
+    pub(crate) by: Option<crate::Player>,
+    pub(crate) waiting_joins: Vec<crate::Player>,
+}
+
 #[derive(Default, PartialEq)]
 pub(crate) struct State {
     pub(crate) resources: Resources,
@@ -374,6 +417,9 @@ pub(crate) struct State {
     pub(crate) scene_entered: u64,
     pub(crate) phase: Option<usize>,
     pub(crate) phase_clock: PhaseTicks,
+    pub(crate) presentation: bool,
+    pub(crate) cuts: Vec<Entity>,
+    pub(crate) pause: Option<PauseState>,
     pub(crate) held: Option<Transition>,
     pub(crate) next_entity: u128,
     pub(crate) tree: Arc<crate::entity::family::Tree>,
@@ -402,6 +448,9 @@ impl Clone for State {
         self.scene_entered = source.scene_entered;
         self.phase = source.phase;
         self.phase_clock = source.phase_clock;
+        self.presentation = source.presentation;
+        self.cuts.clone_from(&source.cuts);
+        self.pause.clone_from(&source.pause);
         self.held.clone_from(&source.held);
         self.next_entity = source.next_entity;
         self.tree.clone_from(&source.tree);
@@ -415,6 +464,16 @@ impl Clone for State {
 }
 
 impl State {
+    pub(crate) fn paused(&self) -> bool {
+        self.pause.as_ref().is_some_and(|pause| pause.by.is_some())
+    }
+
+    pub(crate) fn tick_number(&self, committed: u64) -> u64 {
+        self.pause
+            .as_ref()
+            .map_or(committed, |pause| pause.game_tick)
+    }
+
     pub(crate) fn resource<T: Data>(&self) -> Option<&T> {
         self.scene_value
             .as_ref()
@@ -449,6 +508,16 @@ impl StateEncode for State {
             .map_or(u64::MAX, |phase| phase as u64)
             .encode(digest);
         self.phase_clock.write(&mut DataWriter::new(digest));
+        if let Some(pause) = &self.pause {
+            digest.bytes(b"thrum pause");
+            pause.game_tick.encode(digest);
+            let mut writer = DataWriter::new(digest);
+            pause.by.write(&mut writer);
+            (pause.waiting_joins.len() as u64).write(&mut writer);
+            for player in &pause.waiting_joins {
+                player.write(&mut writer);
+            }
+        }
         self.held.is_some().encode(digest);
         if let Some(request) = &self.held {
             request.encode(digest);
@@ -715,7 +784,12 @@ impl TickGame for Authority {
 
     fn apply(&mut self, _: &WorldRead<'_>, _: u64, candidate: &Candidate) {
         self.state.clone_from(&candidate.state);
-        candidate.space.lock().expect("motion scratch").end_motion();
+        let mut space = candidate.space.lock().expect("motion scratch");
+        if self.state.presentation {
+            self.state.cuts.clear();
+            space.cuts(&mut self.state.cuts);
+        }
+        space.end_motion();
     }
 }
 

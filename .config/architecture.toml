@@ -24,7 +24,7 @@ allowed_workspace_dependencies = ["thrum-test-support"]
 
 [packages.thrum]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-derive", "thrum-sim2d"]
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-render", "thrum-sim2d", "thrum-test-support"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -67,6 +67,10 @@ traces = [
 name = "platform-sine"
 bodies = 2000
 ticks = 240
+
+[packages.rockfall]
+manifest = "examples/rockfall/Cargo.toml"
+allowed_workspace_dependencies = ["thrum"]
 
 [packages.skylark]
 manifest = "examples/skylark/Cargo.toml"
@@ -532,8 +536,8 @@ target_cost = "Cooker: JSON and buffer import plus its image dependency. SIM-3D 
 [external_dependencies.image]
 requirement = "=0.25.10"
 license = "MIT OR Apache-2.0"
-purpose = "Authoring-only PNG/JPEG decode for the texture cooker, demo sources and cloud library import"
-target_cost = "Cooker and V1 cloud library authoring tool and proof only"
+purpose = "Decode authored images and encode the requested offscreen SDK PNG"
+target_cost = "Cooker, V1 cloud authoring and proof, and the Mac SDK offscreen shot"
 
 [external_dependencies.notify]
 requirement = "=8.2.1"
@@ -550,7 +554,7 @@ target_cost = "macOS/iOS thrum-app opt-in capture writer only; native zstd code,
 [external_dependencies.sha2]
 requirement = "=0.10.9"
 license = "MIT OR Apache-2.0"
-purpose = "Hash original RGBA records for independent decoder equality checks, check authored cloud sources, and derive the reference crowd rule-set identity at build time"
+purpose = "Hash original RGBA records for independent decoder equality checks, check authored cloud sources, and derive rule-source and rule-set identities at build time"
 target_cost = "Capture hashes run on the macOS/iOS writer thread. Session proof and cloud library hashing run in host tools and tests. The cloud renderer computes its form receipt once when a target proof requests it"
 
 [external_dependencies.cpu-time]

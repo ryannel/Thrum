@@ -710,18 +710,33 @@ impl RosterChange {
         events: &mut crate::runtime::EventBuffers,
         tick: TickNumber,
         away: Away,
+        mut waiting_joins: Option<&mut Vec<Player>>,
     ) -> Option<Entity> {
         match self {
             Self::Join { seat, bot } => {
                 let replaced = roster.occupant(seat);
-                let retired = replaced
-                    .and_then(|old| Self::Leave(old.player).apply(roster, events, tick, away));
+                let retired = replaced.and_then(|old| {
+                    Self::Leave(old.player).apply(
+                        roster,
+                        events,
+                        tick,
+                        away,
+                        waiting_joins.as_deref_mut(),
+                    )
+                });
                 let player = roster.enter(seat, bot);
-                events.extend(std::iter::once(PlayerJoined { player }));
+                if let Some(waiting) = waiting_joins {
+                    waiting.push(player);
+                } else {
+                    events.extend(std::iter::once(PlayerJoined { player }));
+                }
                 retired
             }
             Self::Leave(player) => {
                 let old = roster.leave(player)?;
+                if let Some(waiting) = waiting_joins {
+                    waiting.retain(|&waiting_player| waiting_player != player);
+                }
                 events.extend(std::iter::once(PlayerLeft {
                     player,
                     name: old.name,
@@ -754,6 +769,7 @@ impl RosterChange {
 
 #[derive(Default)]
 pub(crate) struct TickInputs {
+    pub(crate) pause: Option<bool>,
     pub(crate) roster: Vec<RosterChange>,
     pub(crate) frames: Box<[crate::input::frame::OfferedFrame; SEAT_COUNT]>,
 }
@@ -761,12 +777,14 @@ pub(crate) struct TickInputs {
 impl Clone for TickInputs {
     fn clone(&self) -> Self {
         Self {
+            pause: self.pause,
             roster: self.roster.clone(),
             frames: self.frames.clone(),
         }
     }
 
     fn clone_from(&mut self, source: &Self) {
+        self.pause = source.pause;
         self.roster.clone_from(&source.roster);
         self.frames.copy_from_slice(source.frames.as_slice());
     }

@@ -1,0 +1,404 @@
+"""GAME-SDK 2D work-package probes, invoked by the retained evidence drivers."""
+import hashlib
+import json
+import os
+import plistlib
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+from play_catalog import cargo_environment
+
+
+ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP3"
+
+
+def command(output, arguments, directory, *expected, refused=False, env=None):
+    initial = cargo_environment()
+    initial.update(CARGO_TARGET_DIR=str(ROOT / "target"), CARGO_INCREMENTAL="0")
+    if env:
+        initial.update(env)
+    result = subprocess.run(arguments, cwd=directory, env=initial, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    with output.open("a") as log:
+        log.write(f"\n$ {subprocess.list2cmdline(list(map(str, arguments)))}\n{result.stdout}\n")
+    if (result.returncode != 0) != refused:
+        raise RuntimeError(f"{arguments} returned {result.returncode}, see {output}")
+    for part in expected:
+        if part not in result.stdout:
+            raise RuntimeError(f"{arguments} did not report {part!r}, see {output}")
+    return result.stdout
+
+
+def start_log(name, target="mac-metal"):
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    log = EVIDENCE / name
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    log.write_text(f"revision {commit}\ntarget {target}\n")
+    return log
+
+
+def external_game(root, game):
+    (root / ".cargo").mkdir()
+    (root / "src").mkdir()
+    (root / "Cargo.toml").write_text(
+        f'[workspace]\n[package]\nname = "{game}"\nversion = "0.1.0"\nedition = "2024"\n'
+        '[features]\nsecond = []\n[dependencies]\n'
+        f'thrum = {{ path = {json.dumps(str(ROOT / "crates/thrum"))} }}\n')
+    engine = ROOT / "Cargo.toml"
+    hal = json.dumps(str(ROOT / "vendor/wgpu-hal-30.0.1"))
+    core = json.dumps(str(ROOT / "vendor/wgpu-core-30.0.1"))
+    (root / ".cargo" / "config.toml").write_text(
+        '[alias]\n'
+        f'play = "run --locked --offline --manifest-path {engine} -p xtask -- play"\n'
+        '[patch.crates-io]\n'
+        f'wgpu-hal = {{ path = {hal} }}\nwgpu-core = {{ path = {core} }}\n')
+
+
+def checked_play():
+    log = start_log("checked-play.log")
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="checked-", dir=scratch) as path:
+        fixture = Path(path)
+        name = "sdk-checked-play-proof"
+        external_game(fixture, name)
+        rules = """use thrum::prelude::*;
+
+#[derive(Resource)]
+pub struct Score(pub u32);
+
+pub fn first(mut score: ResMut<'_, Score>) {
+    score.0 += 1;
+}
+"""
+        # A new source digest makes the first build fresh without deleting shared receipts.
+        rules += f"\n// Fixture instance {fixture.name}\n"
+        library = """use thrum::prelude::*;
+mod rules;
+
+pub fn game() -> Game {
+    Game::new("Checked play")
+        .add(rules_module!(crate::rules))
+        .resource(rules::Score(if cfg!(feature = "second") { 20 } else { 10 }))
+        .scene(|scene: &mut Scene| {
+            scene.rules(rules::first);
+            scene.each_frame(picture);
+        })
+}
+
+fn picture(tick: Tick, score: Res<'_, rules::Score>) {
+    let mut screen = std::collections::HashMap::new();
+    screen.insert("readback", score.0 as f32 * 1.0);
+    if tick.number() == Tick::test(1).number() {
+        println!("first tick score {}", screen["readback"]);
+    }
+}
+"""
+        (fixture / "src/main.rs").write_text(f"fn main() -> thrum::Result {{ {name.replace('-', '_')}::game().run() }}\n")
+        (fixture / "src/lib.rs").write_text(library)
+        source = fixture / "src/rules.rs"
+        source.write_text(rules)
+        binary = ROOT / "target" / "debug" / name
+        shot = [binary, "--thrum-shot", fixture / "sample.png"]
+        command(log, ["cargo", "build", "--offline"], fixture)
+        command(log, shot, fixture, "T0211", "cargo play --check", refused=True)
+        checked = command(log, ["cargo", "play", "--check"], fixture, "Checked rules")
+        digest = checked.split("Checked rules ")[-1].splitlines()[0]
+        receipt = ROOT / "target" / "checked-rules" / digest
+        receipt_time = receipt.stat().st_mtime_ns
+        command(log, shot, fixture, "first tick score 11")
+        command(log, ["cargo", "build", "--locked", "--offline", "--features", "second"], fixture)
+        command(log, shot, fixture, "first tick score 21")
+        assert receipt.stat().st_mtime_ns == receipt_time
+        bad = rules.replace("    score.0 += 1;", '    let _ = std::fs::read("outside");\n    score.0 += 1;')
+        source.write_text(bad)
+        command(log, ["cargo", "build", "--locked", "--offline"], fixture)
+        command(log, shot, fixture, "T0211", refused=True)
+        command(log, ["cargo", "play", "--check"], fixture, "rules.rs:7", "file access is outside the tick", refused=True)
+        source.write_text(rules)
+        command(log, shot, fixture, "T0211", refused=True)
+        snapshot = EVIDENCE / "checked-sources"
+        snapshot.mkdir(exist_ok=True)
+        for file in ("Cargo.toml", ".cargo/config.toml", "src/lib.rs", "src/main.rs", "src/rules.rs"):
+            (snapshot / Path(file).name).write_bytes((fixture / file).read_bytes())
+        (snapshot / "rules-file-read.rs").write_text(bad)
+        sketch = library.replace("mod rules;", rules.replace("use thrum::prelude::*;", ""))
+        sketch = sketch.replace("        .add(rules_module!(crate::rules))\n", "").replace("rules::", "")
+        sketch += "#[test] fn sketch_steps() { game().test().unwrap().step().unwrap(); }\n"
+        (fixture / "src/lib.rs").write_text(sketch)
+        command(log, ["cargo", "test", "--locked", "--offline", "--lib"], fixture, "sketch_steps ... ok")
+        command(log, ["cargo", "build", "--locked", "--offline"], fixture)
+        command(log, shot, fixture, "T0209", "first", "mod rules { .. }", refused=True)
+        command(log, ["cargo", "play", "--check"], fixture, "first", "mod rules { .. }", refused=True)
+    game = ROOT / "examples" / "rockfall"
+    command(log, ["cargo", "play", "--check"], game, "Checked rules")
+    command(log, ["cargo", "run", "--locked", "--offline", "--", "--thrum-shot", EVIDENCE / "checked-rockfall.png"], game)
+    with log.open("a") as output:
+        output.write(f"checked-rockfall.png sha256 {hashlib.sha256((EVIDENCE / 'checked-rockfall.png').read_bytes()).hexdigest()}\n")
+    print(log.relative_to(ROOT))
+
+
+
+def check_catalog():
+    log = start_log("check-catalog.log")
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="catalog-", dir=scratch) as path:
+        fixture = Path(path)
+        package = "sdk-catalog-proof"
+        external_game(fixture, package)
+        source = fixture / "src"
+        (source / "main.rs").write_text("fn main() -> thrum::Result { sdk_catalog_proof::game().run() }")
+        game = """use thrum::prelude::*;
+mod art;
+mod rules;
+
+pub fn game() -> Game {
+    Game::new("Catalog")
+        .add(rules_module!(crate::rules))
+        .content::<rules::Feel>("config")
+        .prefab(rules::HERO, (Sprite::new(art::hero::IDLE), Transform2d::ORIGIN))
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera2d::fit(8.0, 4.0));
+            scene.on_enter(rules::place);
+        })
+}
+"""
+        library = source / "lib.rs"
+        library.write_text(game)
+        (source / "rules.rs").write_text("""use thrum::prelude::*;
+
+#[derive(Content)]
+pub struct Feel { speed: Num }
+prefabs! { pub const HERO: Prefab = "hero"; }
+pub fn place(mut things: Entities<'_>) { things.spawn(HERO.at(0, 0)); }
+""")
+        assets = fixture / "assets"
+        for item in ["hero", "roofs"]:
+            shutil.copytree(ROOT / "examples" / "skylark" / "assets" / item, assets / item)
+        tiles = assets / "roofs" / "roofs.sheet.ron"
+        tiles.write_text(tiles.read_text().replace('        "spikes": Tile(fill: 3),\n', ''))
+        content = assets / "content" / "config" / "feel.ron"
+        content.parent.mkdir(parents=True)
+        content.write_text("Feel(speed: 4.0)\n")
+        command(log, ["cargo", "generate-lockfile", "--offline"], fixture)
+        shot = fixture / "catalog-game.png"
+        command(log, ["cargo", "play", "--shot", shot], fixture)
+        assert shot.is_file()
+        command(log, ["cargo", "play", "--check"], fixture, "Checked rules")
+        art = source / "art.rs"
+        generated = art.read_text()
+        assert "SpriteAsset" in generated and "ClipAsset" in generated
+        assert generated.count("::thrum::TileAsset =") == 2
+        art.write_text(generated + "// stale\n")
+        command(log, ["cargo", "play", "--check"], fixture, "T0612", "stale", refused=True)
+        art.write_text(generated)
+        sheet = assets / "hero" / "hero.sheet.ron"
+        valid = sheet.read_text()
+        sheet.write_text(valid.replace('"stride", "cross", "stretch", "cross"', '"strdie", "cross", "stretch", "cross"'))
+        result = command(log, ["cargo", "play", "--check", "--message-format=json"], fixture,
+                         "T0611", refused=True)
+        row = next(json.loads(line) for line in result.splitlines() if line.startswith("{"))
+        assert row["suggested_fix"] == "stride" and row["line"] > 1 and row["file"].endswith("hero.sheet.ron")
+        sheet.write_text(valid)
+        content.write_text('Feel(speed: "invalid")\n')
+        command(log, ["cargo", "play", "--check"], fixture, "T0601", "speed", refused=True)
+        content.write_text("Feel(speed: 4.0)\n")
+        library.write_text(game.replace("Sprite::new(art::hero::IDLE)", 'Sprite::named("hero/missing")'))
+        command(log, ["cargo", "play", "--check"], fixture, "T0614", "hero/missing", "prefab hero", refused=True)
+        library.write_text(game.replace("Sprite::new(art::hero::IDLE)", "Sprite::new(art::hero::RUN)"))
+        command(log, ["cargo", "check", "--locked", "--offline"], fixture, "expected `SpriteAsset`", "ClipAsset", refused=True)
+        library.write_text(game)
+        command(log, ["cargo", "build", "--locked", "--offline"], fixture)
+        catalog_folder = ROOT / "target" / "sdk" / package
+        shutil.move(catalog_folder / "store", catalog_folder / "saved-store")
+        try:
+            command(log, [ROOT / "target" / "debug" / package, "--thrum-shot", shot], fixture,
+                    "T0613", "cargo play", refused=True)
+        finally:
+            shutil.move(catalog_folder / "saved-store", catalog_folder / "store")
+        snapshot = EVIDENCE / "catalog-sources"
+        shutil.copytree(fixture, snapshot, dirs_exist_ok=True)
+    print(log.relative_to(ROOT))
+
+
+def offscreen():
+    log = start_log("offscreen.log")
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="attributed-", dir=scratch) as directory:
+        bundle = Path(directory) / "ThrumSdkShot.app"
+        contents = bundle / "Contents"
+        identity = "org.thrum.sdk.offscreen." + uuid.uuid4().hex
+        executable = contents / "MacOS" / "Launcher"
+        executable.parent.mkdir(parents=True)
+        (contents / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleName": "Thrum SDK shot proof",
+            "CFBundleIdentifier": identity,
+            "CFBundleExecutable": "Launcher",
+            "CFBundlePackageType": "APPL",
+            "LSUIElement": True,
+        }))
+        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_permission.swift", "-o", executable], ROOT)
+        command(log, ["/usr/bin/codesign", "--force", "--sign", "-", bundle], ROOT)
+        environment = cargo_environment()
+        proof = EVIDENCE / "shot-permission.json"
+        image = EVIDENCE / "rockfall-offscreen.png"
+        witness = EVIDENCE / "rockfall-offscreen.json"
+        cargo = shutil.which("cargo", path=environment["PATH"])
+        command(log, ["/usr/bin/open", "-n", "-W", bundle, "--args",
+                      proof, cargo, ROOT / "examples" / "rockfall", environment["PATH"],
+                      "play", "--shot", image, "--shot-witness", witness], ROOT)
+        attribution = json.loads(proof.read_text())
+        assert attribution["launcher"] == identity
+        assert attribution["screen_recording_before"] is False and attribution["screen_recording_after"] is False
+        assert attribution["driver_pid"] > 0 and attribution["exit"] == 0
+        shot = json.loads(witness.read_text())
+        assert shot["source"] == "Sdr" and shot["tick"] == 45 and "Apple M3 Max" in shot["device"]
+        decoded = subprocess.check_output(["ffmpeg", "-v", "error", "-i", image, "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+        assert decoded == witness.with_suffix(".rgba").read_bytes()
+        assert shot["passes"] == ["sprites", "display-referred tone encode", "V1 surface present"]
+        with log.open("a") as output:
+            output.write(f"Submission {shot['submission']} decoded PNG matches the T2 bytes. SHA-256 {hashlib.sha256(decoded).hexdigest()}\n")
+    world = EVIDENCE / "skylark-scene.json"
+    scene = EVIDENCE / "skylark-foundry.png"
+    command(log, ["cargo", "play", "--scene", 'Level(def: "foundry")', "--shot", scene, "--shot-witness", world],
+            ROOT / "examples" / "skylark")
+    assert json.loads(world.read_text())["world"]["scene_references"] == ["foundry"]
+    command(log, ["uptime"], ROOT)
+    command(log, ["cargo", "test", "--locked", "--offline", "-p", "thrum", "--lib",
+                  "rockfall_tick_and_frame_allocations", "--", "--ignored", "--nocapture"], ROOT,
+            "device=Apple M3 Max", "ticks=120 sdk=", "submitted_frames=120 sdk=")
+    print(log.relative_to(ROOT))
+
+
+def edited_sheet(log, game, scratch):
+    assets = scratch / "proof-assets"
+    shutil.copytree(game / "assets", assets)
+    original = assets / "roofs" / "roofs.png"
+    edited = scratch / "edited.png"
+    command(log, ["ffmpeg", "-y", "-v", "error", "-i", original,
+                  "-vf", "lutrgb=r=255:g=0:b=255", "-frames:v", "1", edited], ROOT)
+    return assets, original, edited
+
+
+def window(log, name, game, scratch):
+    event_player = scratch / "window-input"
+    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
+    witness = EVIDENCE / f"window-{name}.txt"
+    witness.unlink(missing_ok=True)
+    environment = dict(cargo_environment(), CARGO_INCREMENTAL="0", THRUM_FRAMES="240", THRUM_REPORT="1")
+    output = EVIDENCE / f"window-{name}.log"
+    command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
+    with output.open("w") as sink:
+        player = subprocess.Popen(["caffeinate", "-d", "-i", "cargo", "play", "--window-witness", witness],
+                                  cwd=game, env=environment, stdout=sink, stderr=subprocess.STDOUT,
+                                  start_new_session=True)
+        try:
+            deadline = time.monotonic() + 180
+            while (not witness.is_file() or not witness.stat().st_size) and player.poll() is None:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Mac game did not enter its window launch path")
+                time.sleep(0.05)
+            pid = int(witness.read_text().splitlines()[0].split()[1])
+            command(log, [event_player, str(pid), name], ROOT, "game_pid=")
+            if player.wait(timeout=20):
+                raise RuntimeError(f"{name} window failed, see {output}")
+        finally:
+            if player.poll() is None:
+                os.killpg(player.pid, signal.SIGTERM)
+                player.wait(timeout=10)
+    if name == "skylark":
+        pointer = [line for line in witness.read_text().splitlines() if line.startswith("pointer")]
+        assert ["pointer true", "pointer false", "pointer true"] == pointer[:3], pointer
+
+
+def browser(log, name, game, output, profile):
+    environment = dict(cargo_environment(), CARGO_INCREMENTAL="0")
+    launch_log = output / "launch.log"
+    browser_args = []
+    if name == "skylark":
+        assets, sheet, edited = edited_sheet(log, game, Path(profile))
+        environment["THRUM_PROOF_ASSETS"] = str(assets)
+        browser_args.extend([sheet, edited])
+    with launch_log.open("w") as server_output:
+        server = subprocess.Popen(["cargo", "play", "--web"], cwd=game, env=environment,
+                                  stdout=server_output, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            deadline = time.monotonic() + 480
+            while time.monotonic() < deadline and server.poll() is None:
+                urls = [line.split("=", 1)[1] for line in launch_log.read_text().splitlines()
+                        if line.startswith("THRUM_GAME_URL=http://127.0.0.1:")]
+                if urls:
+                    break
+                time.sleep(1)
+            else:
+                raise RuntimeError(f"cargo play --web did not serve {name}, see {launch_log}")
+            command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
+            command(log, ["caffeinate", "-d", "-i", "node", ROOT / "scripts/game_sdk_chrome.mjs",
+                          urls[-1], output, name, profile, *browser_args], ROOT)
+        finally:
+            if server.poll() is None:
+                os.killpg(server.pid, signal.SIGTERM)
+                server.wait(timeout=15)
+
+
+def play_2d(target):
+    log = start_log(f"play-{target}.log", target=target)
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
+    for name in ("rockfall", "skylark"):
+        game = ROOT / "examples" / name
+        if target == "chrome-webgpu":
+            output = EVIDENCE / f"chrome-{name}"
+            output.mkdir(exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=f"chrome-{name}-", dir=scratch) as profile:
+                browser(log, name, game, output, profile)
+        elif target == "mac-metal":
+            with tempfile.TemporaryDirectory(prefix=f"window-{name}-", dir=scratch) as work:
+                window(log, name, game, Path(work))
+            for mode in ("fixed", "realtime"):
+                output = EVIDENCE / f"metal-{name}-{mode}"
+                with tempfile.TemporaryDirectory(prefix=f"capture-{name}-", dir=scratch) as work:
+                    args = ["cargo", "play", f"--capture-{mode}", output]
+                    environment = {}
+                    if name == "skylark":
+                        work = Path(work)
+                        assets, sheet, edited = edited_sheet(log, game, work)
+                        edit = work / "edit.json"
+                        edit.write_text(json.dumps(list(map(str, [sheet, edited]))))
+                        environment["THRUM_PROOF_ASSETS"] = str(assets)
+                        args.extend(["--capture-edit", edit])
+                    command(log, args, game, env=environment)
+                data = json.loads((output / "frames.json").read_text())
+                assert "Apple M3 Max" in data["device"]
+                assert len(data["pictures"]) >= (120 if mode == "fixed" else 36)
+                assert data["pictures"][-1]["tick"] > data["pictures"][0]["tick"]
+                if name == "skylark":
+                    assert data["pictures"][0]["edited_pixels"] == 0
+                    assert any(row["edited_pixels"] > 64 for row in data["pictures"])
+                    assert {("dusk",), ("roofs",)} == {tuple(row["tile_sheets"]) for row in data["world"]}
+                    if mode == "fixed":
+                        dropped = data["dropped"]
+                        assert dropped["bursts"] == data["world"][17]["bursts"] == 1
+                        assert dropped["commit_tick"] not in {row["tick"] for row in data["pictures"]}
+                        assert data["world"][34]["pose"] == data["world"][45]["pose"]
+                        assert data["world"][49]["game_tick"] > data["world"][45]["game_tick"]
+            if name == "skylark":
+                for label, size in [("wide", "864x360"), ("tall", "400x560")]:
+                    command(log, ["cargo", "play", "--shot", EVIDENCE / f"metal-skylark-{label}.png",
+                                  "--shot-size", size], game)
+        else:
+            raise ValueError(f"unknown target {target}")
+    print(log.relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    {"checked": checked_play, "catalog": check_catalog, "offscreen": offscreen, "play": play_2d}[sys.argv[1]](*sys.argv[2:])

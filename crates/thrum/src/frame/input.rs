@@ -1,0 +1,538 @@
+use std::ops::Deref;
+
+use crate::{Angle, Axis, Button, Heading, Num, Stick};
+
+use super::{EventCursor, FrameArgument, FrameContext, MakeValue};
+
+/// The action maps driven by a screen's devices.
+///
+/// ```
+/// const SHOP: thrum::InputContext = thrum::InputContext::new("shop");
+/// assert_ne!(SHOP, thrum::InputContext::PLAY);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InputContext(&'static str);
+
+impl InputContext {
+    /// The initial context for a shared action map.
+    ///
+    /// ```
+    /// assert_eq!(thrum::InputContext::default(), thrum::InputContext::PLAY);
+    /// ```
+    pub const PLAY: Self = Self::new("play");
+
+    /// Name a context.
+    ///
+    /// ```
+    /// const DIALOGUE: thrum::InputContext = thrum::InputContext::new("dialogue");
+    /// ```
+    pub const fn new(name: &'static str) -> Self {
+        Self(name)
+    }
+}
+
+impl Default for InputContext {
+    fn default() -> Self {
+        Self::PLAY
+    }
+}
+
+macro_rules! keys {
+    ($($name:ident),+ $(,)?) => {
+        /// A physical key used by the local screen.
+        ///
+        /// ```
+        /// let pause = thrum::Key::Escape;
+        /// ```
+        #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+        pub enum Key {
+            $(
+                #[doc = concat!("The ", stringify!($name), " input.")]
+                #[doc = concat!("```\nlet input = thrum::Key::", stringify!($name), ";\n```")]
+                $name,
+            )+
+        }
+
+        impl Key {
+            const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
+
+            fn named(name: &str) -> Option<Self> {
+                match name {
+                    $(stringify!($name) => Some(Self::$name),)+
+                    "ArrowLeft" => Some(Self::Left),
+                    "ArrowRight" => Some(Self::Right),
+                    "ArrowUp" => Some(Self::Up),
+                    "ArrowDown" => Some(Self::Down),
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+keys!(
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    L,
+    M,
+    N,
+    O,
+    P,
+    Q,
+    R,
+    S,
+    T,
+    U,
+    V,
+    W,
+    X,
+    Y,
+    Z,
+    Left,
+    Right,
+    Up,
+    Down,
+    Escape,
+    Space,
+    Enter,
+    Tab,
+    MouseLeft,
+    MouseRight,
+    MouseMiddle
+);
+
+#[derive(Clone, Copy, Default)]
+struct KeyState {
+    held: bool,
+    epoch: u64,
+    shared: bool,
+    frames: usize,
+    ticks: usize,
+    released: bool,
+}
+
+/// A captured pointer's transition requested by the active context.
+///
+/// ```
+/// let request = thrum::PointerCapture::Release;
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointerCapture {
+    /// Capture on the next gesture if the platform needs one.
+    ///
+    /// ```
+    /// let request = thrum::PointerCapture::Acquire;
+    /// ```
+    Acquire,
+    /// Return the pointer to ordinary movement.
+    ///
+    /// ```
+    /// let request = thrum::PointerCapture::Release;
+    /// ```
+    Release,
+}
+
+pub(crate) struct ScreenInput {
+    keys: [KeyState; Key::COUNT],
+    pub(crate) physical: bool,
+    context: InputContext,
+    epoch: u64,
+    paused: bool,
+    captured: bool,
+    heading: Angle,
+    position: [f32; 2],
+}
+
+impl Default for ScreenInput {
+    fn default() -> Self {
+        Self {
+            keys: [KeyState::default(); Key::COUNT],
+            physical: false,
+            context: InputContext::PLAY,
+            epoch: 0,
+            paused: false,
+            captured: false,
+            heading: Angle::ZERO,
+            position: [0.0; 2],
+        }
+    }
+}
+
+impl ScreenInput {
+    pub(crate) fn key(&mut self, key: Key, pressed: bool) {
+        self.physical = true;
+        let entry = &mut self.keys[key as usize];
+        if pressed && !entry.held {
+            entry.epoch = self.epoch;
+            entry.shared = !self.paused;
+            entry.frames = entry.frames.saturating_add(1);
+            if entry.shared {
+                entry.ticks = entry.ticks.saturating_add(1);
+            }
+        } else if !pressed && entry.held {
+            entry.released = true;
+        }
+        entry.held = pressed;
+    }
+
+    pub(crate) fn context(&mut self, context: InputContext) {
+        if self.context != context {
+            self.epoch = self.epoch.wrapping_add(1);
+            self.context = context;
+        }
+    }
+
+    pub(crate) fn paused(&mut self, paused: bool) {
+        self.paused = paused;
+    }
+
+    pub(crate) fn finish_frame(&mut self) {
+        for key in &mut self.keys {
+            key.frames = 0;
+            key.released = false;
+        }
+    }
+
+    pub(crate) fn finish_tick(&mut self) {
+        for key in &mut self.keys {
+            key.ticks = 0;
+        }
+    }
+
+    pub(crate) fn needs_capture(&self, maps: impl Iterator<Item = CaptureBinding>) -> bool {
+        maps.into_iter()
+            .any(|(context, wants)| wants && context.is_none_or(|context| context == self.context))
+    }
+
+    pub(crate) fn pointer(&mut self, position: [f32; 2], dx: f32) {
+        self.position = position;
+        if self.captured {
+            self.heading = self.heading + Angle::degrees(num_or_zero(dx * 0.15));
+        }
+    }
+
+    pub(crate) fn request(&self, wants_capture: bool) -> Option<PointerCapture> {
+        match (self.captured, wants_capture) {
+            (false, true) => Some(PointerCapture::Acquire),
+            (true, false) => Some(PointerCapture::Release),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn release_all(&mut self) {
+        for key in &mut self.keys {
+            key.held = false;
+            key.frames = 0;
+            key.ticks = 0;
+            key.released = false;
+        }
+    }
+
+    pub(crate) fn movement(&mut self, delta: [f32; 2]) {
+        self.pointer(self.position, delta[0]);
+    }
+
+    pub(crate) fn captured(&mut self, captured: bool) {
+        self.captured = captured;
+    }
+}
+
+fn num_or_zero(value: f32) -> Num {
+    if value.is_finite() {
+        crate::num(value)
+    } else {
+        Num::ZERO
+    }
+}
+
+type CaptureBinding = (Option<InputContext>, bool);
+
+/// Device input at one read of an action map.
+///
+/// ```
+/// fn record(_: &thrum::__derive::DeviceInput<'_>) {}
+/// ```
+#[doc(hidden)]
+pub struct DeviceInput<'a> {
+    screen: &'a ScreenInput,
+    context: Option<InputContext>,
+    at_tick: bool,
+    local: bool,
+}
+
+impl<'a> DeviceInput<'a> {
+    pub(crate) fn frame<A: ScreenActions>(screen: &'a ScreenInput) -> Self {
+        Self {
+            screen,
+            context: A::CONTEXT,
+            local: A::LOCAL,
+            at_tick: false,
+        }
+    }
+
+    pub(crate) fn tick<A: ScreenActions>(screen: &'a ScreenInput) -> Self {
+        Self {
+            screen,
+            context: A::CONTEXT,
+            local: false,
+            at_tick: true,
+        }
+    }
+
+    fn active(&self) -> bool {
+        self.context
+            .is_none_or(|context| context == self.screen.context)
+    }
+
+    fn key(&self, name: &str) -> KeyState {
+        let Some(key) = Key::named(name) else {
+            return KeyState::default();
+        };
+        let state = self.screen.keys[key as usize];
+        if self.active()
+            && (self.context.is_none() || state.epoch == self.screen.epoch)
+            && (self.local || state.shared)
+        {
+            state
+        } else {
+            KeyState::default()
+        }
+    }
+
+    fn held(&self, key: &str) -> i32 {
+        i32::from(self.key(key).held)
+    }
+
+    fn axis(&self, negative: &str, positive: &str) -> Num {
+        Num::from(self.held(positive) - self.held(negative))
+    }
+}
+
+/// An action map a screen can fill from its devices.
+///
+/// ```
+/// use thrum::{Button, LocalActions, __derive::ScreenActions};
+/// #[derive(LocalActions)] struct Keys { #[bind(Key::Escape)] close: Button }
+/// assert!(Keys::LOCAL);
+/// ```
+#[doc(hidden)]
+pub trait ScreenActions: Default + Send + 'static {
+    /// Restrict the device bindings to this context.
+    ///
+    /// ```
+    /// use thrum::{Button, Actions, InputContext, __derive::ScreenActions};
+    /// #[derive(Actions)] struct Controls { #[bind(Key::Space)] jump: Button }
+    /// assert_eq!(Controls::CONTEXT, Some(InputContext::PLAY));
+    /// ```
+    const CONTEXT: Option<InputContext>;
+
+    /// Whether the map is exclusive to the screen.
+    ///
+    /// ```
+    /// fn local<A: thrum::__derive::ScreenActions>() -> bool { A::LOCAL }
+    /// ```
+    const LOCAL: bool;
+
+    /// Whether these bindings acquire the mouse.
+    ///
+    /// ```
+    /// fn capture<A: thrum::__derive::ScreenActions>() -> bool { A::MOUSE_LOOK }
+    /// ```
+    const MOUSE_LOOK: bool;
+
+    /// Apply the sampled device bindings to the map.
+    ///
+    /// ```
+    /// fn sample<A: thrum::__derive::ScreenActions>(map: &mut A, input: &thrum::__derive::DeviceInput<'_>) {
+    ///     map.sample(input);
+    /// }
+    /// ```
+    fn sample(&mut self, input: &DeviceInput<'_>);
+}
+
+/// Assign a typed action field from its authored bindings.
+///
+/// ```
+/// fn field<F: thrum::__derive::BoundField>() {}
+/// field::<thrum::Axis>();
+/// ```
+#[doc(hidden)]
+pub trait BoundField {
+    /// Apply one field's combined bindings.
+    ///
+    /// ```
+    /// use thrum::{Axis, __derive::{BoundField, DeviceInput}};
+    /// fn steer(axis: &mut Axis, input: &DeviceInput<'_>) { axis.sample(&["Keys::A_D"], input); }
+    /// ```
+    fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>);
+}
+
+impl BoundField for Button {
+    fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
+        let mut count = 0;
+        let mut held = false;
+        let mut released = false;
+        for binding in bindings {
+            let name = match *binding {
+                "Mouse :: LEFT" | "Mouse::LEFT" => "MouseLeft",
+                "Mouse :: RIGHT" | "Mouse::RIGHT" => "MouseRight",
+                "Mouse :: MIDDLE" | "Mouse::MIDDLE" => "MouseMiddle",
+                key => key.rsplit_once("::").map_or("", |(_, key)| key.trim()),
+            };
+            let state = input.key(name);
+            count += if input.at_tick {
+                state.ticks
+            } else {
+                state.frames
+            };
+            held |= state.held;
+            released |= state.released;
+        }
+        self.held = held;
+        self.pressed = count != 0;
+        self.released = released && !held;
+        let count = u8::try_from(count & 3).unwrap_or_default();
+        self.presses = if input.at_tick {
+            self.presses.wrapping_add(count) & 3
+        } else {
+            count
+        };
+    }
+}
+
+impl BoundField for Axis {
+    fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
+        let mut value = Num::ZERO;
+        for binding in bindings {
+            let pair = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
+                Some("A_D") => ["A", "D"],
+                Some("LEFT_RIGHT") => ["Left", "Right"],
+                Some("W_S") => ["S", "W"],
+                Some("UP_DOWN") => ["Down", "Up"],
+                _ => continue,
+            };
+            value += input.axis(pair[0], pair[1]);
+        }
+        *self = Self::of(value);
+    }
+}
+
+impl BoundField for Stick {
+    fn sample(&mut self, bindings: &[&str], input: &DeviceInput<'_>) {
+        let mut value = crate::Vec2::ZERO;
+        for binding in bindings {
+            let axes = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
+                Some("WASD") => ["A", "D", "S", "W"],
+                Some("ARROWS") => ["Left", "Right", "Down", "Up"],
+                _ => continue,
+            };
+            value += crate::vec2(input.axis(axes[0], axes[1]), input.axis(axes[2], axes[3]));
+        }
+        *self = Self::toward(value);
+    }
+}
+
+impl BoundField for Heading {
+    fn sample(&mut self, _bindings: &[&str], input: &DeviceInput<'_>) {
+        *self = if input.active() {
+            Self::of(input.screen.heading)
+        } else {
+            Self::default()
+        };
+    }
+}
+
+/// The current screen's sampled shared or local action map.
+///
+/// ```
+/// use thrum::{Button, LocalActions, MyInput};
+/// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] pub close: Button }
+/// fn closes(menu: MyInput<Menu>) -> bool { menu.close.pressed }
+/// ```
+pub struct MyInput<'a, A>(&'a A);
+
+impl<A> Deref for MyInput<'_, A> {
+    type Target = A;
+
+    fn deref(&self) -> &A {
+        self.0
+    }
+}
+
+impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
+    type Scratch = A;
+    type Item<'a> = MyInput<'a, A>;
+
+    const CAPTURE: CaptureBinding = (A::CONTEXT, A::MOUSE_LOOK);
+
+    fn item<'a>(
+        scratch: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> crate::Result<Self::Item<'a>> {
+        scratch.sample(&DeviceInput::frame::<A>(context.input));
+        Ok(MyInput(scratch))
+    }
+}
+
+impl FrameArgument for Pointer {
+    type Scratch = ();
+    type Item<'a> = Self;
+
+    fn item<'a>(
+        (): &'a mut (),
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> crate::Result<Self> {
+        Ok(Self {
+            position: context.input.position,
+            captured: context.input.captured,
+        })
+    }
+}
+
+/// Pointer state on the screen, in physical output pixels.
+///
+/// ```
+/// fn visible(pointer: thrum::Pointer) -> bool { !pointer.captured() }
+/// ```
+#[derive(Clone, Copy)]
+pub struct Pointer {
+    position: [f32; 2],
+    captured: bool,
+}
+
+impl Pointer {
+    /// The last pointer position in output pixels.
+    ///
+    /// ```
+    /// fn at(pointer: thrum::Pointer) -> [f32; 2] { pointer.position() }
+    /// ```
+    pub fn position(self) -> [f32; 2] {
+        self.position
+    }
+
+    /// Whether the platform has captured this pointer.
+    ///
+    /// ```
+    /// fn captured(pointer: thrum::Pointer) -> bool { pointer.captured() }
+    /// ```
+    pub fn captured(self) -> bool {
+        self.captured
+    }
+}
+
+pub(super) fn context_value() -> MakeValue {
+    (std::any::TypeId::of::<InputContext>(), || {
+        std::cell::RefCell::new(Box::new(InputContext::PLAY))
+    })
+}

@@ -380,6 +380,14 @@ impl SpaceRows {
             })
     }
 
+    pub(crate) fn cuts(&self, output: &mut Vec<Entity>) {
+        output.extend(
+            self.paths
+                .iter()
+                .filter_map(|(entity, trace)| trace.cut.then_some(*entity)),
+        );
+    }
+
     pub(crate) fn end_motion(&mut self) {
         if !self.paths.is_empty() {
             Arc::make_mut(&mut self.paths).clear();

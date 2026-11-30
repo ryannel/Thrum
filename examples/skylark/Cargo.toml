@@ -7,8 +7,17 @@ publish.workspace = true
 description = "A precision platformer authored with the Thrum SDK"
 autotests = false
 
+[features]
+default = ["play"]
+play = ["thrum/play"]
+
 [dependencies]
 thrum = { path = "../../crates/thrum", default-features = false }
+
+[[bin]]
+name = "skylark"
+path = "src/main.rs"
+required-features = ["play"]
 
 [[test]]
 name = "it"

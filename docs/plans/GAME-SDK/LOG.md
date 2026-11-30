@@ -1104,3 +1104,24 @@
   WP6.8 and WP6.9 require Enter from initial focus to take a scored run back to play at zero.
 - 2026-11-30 Finding 4. WP4.4 and WP4.5 compare the lit granite and its cast-shadow outline at two
   decorative turns with fixed camera, Sun and world transform in the existing Mac and Chrome sequences.
+### WP3 checked rules and 2D play
+
+- Rockfall and Skylark share the SDK launch path. The external fixture used Cargo alone
+  to build two variants of the same checked rules and observed 11 and 21 at the first tick.
+  A build containing a file read refused startup even after the source was restored.
+  The fixture pins Thrum's vendored wgpu crates in .cargo/config.toml because the upstream
+  crates lack the Metal hooks linked by thrum-render.
+  [Checked play](../../../.orchestrate/evidence/GAME-SDK/WP3/checked-play.log)
+- The attributed Rockfall shot retained SDR bytes from Metal submission 44 at tick 45.
+  The PNG decodes to the same bytes. Skylark's entered Level contains foundry.
+  The warmed allocation comparison ran 120 ticks and 120 submissions per path on an M3 Max.
+  Both tick paths made 2,427 allocation calls. The SDK frame path made 23,321 and the
+  engine frame path made 23,322.
+  [Shot](../../../.orchestrate/evidence/GAME-SDK/WP3/offscreen-proof.md)
+- Proposal for the RENDER-2D interface. The world-sprite writer accepts both poses but
+  runs when a publication changes. The sampled frame callback has the host's actual
+  alpha and varies a cooked sprite's clip, tint and visibility on each picture. Its
+  frame rows accept a single pose. Give 2D frame preparation an additive way to apply
+  picture-local appearance to retained sprite rows. The SDK can then supply the poses
+  through the existing extraction path and apply the picture's appearance after frame
+  callbacks. Keep the stable sort and submitted-output contract.
