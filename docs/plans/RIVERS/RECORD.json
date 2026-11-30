@@ -21,7 +21,10 @@
       "output": 2690,
       "turns": 1
     },
-    "at": "2026-11-30T05:33:11Z"
+    "at": "2026-11-30T05:33:11Z",
+    "items_owed": [
+      "WP13"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1546,6 +1549,15 @@
         "checked": "ef247ceb54f65ff103159d6f666524e52731ad12",
         "at": "2026-11-30T08:47:28Z"
       }
+    },
+    "WP13": {
+      "definitions": "cac4539ad79f9478f5fcf55be6916af07100586dd8bb3345d13ebf9bde4dc278",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked",
+        "at": "2026-11-30T15:41:15Z"
+      }
     }
   },
   "tasks": [
@@ -1688,11 +1700,15 @@
     {
       "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lead read both attempts. They fail different tests, and every failure is load-bound: 10 s nextest timeouts in thrum::it (arrivals, prefabs, ownership, mistakes_prefabs), thrum-river-model wetting and water-scene floating_gpu ten_minutes_of_gale_*, plus two v1-game GPU tests (cooked_material_gpu a_burst_during_a_compile..., effect_resume_gpu submitted_frames_exclude_stopped_time...) that fail in one attempt and pass in the other. Seven builders were loading the Mac at the time. No deterministic break is evident; confirm that by checking the failing tests' own logic against recent commits, especially APPLE-PRESENTATION WP20's frame-policy change for the two v1-game tests. Then plan the fix in the owning modules so the default workspace suite is deterministic under builder load: tests that cannot finish in budget under load move to the long tier on main, as WATERS WP28 did for the sea test (the ten-minute gale tests read as exactly that); GPU tests take the gpu lock or wait on readiness rather than wall-clock time, as APPLE-TILE WP15 did; and nothing duplicates GATE-TIME WP21, which is already building faster overlapping Rust checks under load. Keep the fix small and the suite fast.\n",
       "at": "2026-11-30T05:17:17Z"
+    },
+    {
+      "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked, or run the diagnostic spike?\", said \"4 - run the diagnostic spike.\"\n\nContext: six waterfall candidates have failed the whole look. The last, kept on branch park/rivers-wp6 at 90ba26415, still shows a dry shelf at the lip and boxy sides. More look iterations without a diagnosis are not wanted.\n\nAdd one spike work package, ahead of any further WP6 look work. Its first step is diagnosis, not a new look. On the parked candidate, capture per-pixel coverage, depth, normals and the sheet's own UV and flow parameters at the lip and the sides, on Metal and Chrome. From those captures, say exactly why the lip reads dry and the sides read boxy: geometry, coverage or alpha, shading, or the recorded flow path. Then name the smallest change to the representation that removes each defect, checked against how shipped high-end games build mid-size waterfalls.\n\nThe spike may close on a negative or inconclusive result as long as it keeps its stopping evidence. Give it a stated attempt bound and a whole-look gate that the lead judges. Keep WP6's later items waiting on the spike's finding. Change nothing outside RIVERS's plan and design.",
+      "at": "2026-11-30T15:41:15Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T05:17:17Z"
+    "at": "2026-11-30T15:41:15Z"
   },
   "design_history": [
     {
