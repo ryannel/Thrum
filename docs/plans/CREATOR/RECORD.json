@@ -474,7 +474,34 @@
     },
     "WP5": {
       "definitions": "21b17610003ffa84dfae688f1980f3c3fe9b82edfc8c822b7546b994a22a8637",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "250ba1907958b51ff0c8e115ecb16bc15cd29b97",
+          "review": ".orchestrate/evidence/CREATOR/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "summary": "WP5 passes. The CPU tests establish what happens to waiting requests while a compile is outstanding. On both Metal draw paths, the compact test requires four supersessions, one promotion, the newest hook\u2019s accepted name, and blue rock pixels from the submission that reports promotion.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 79279,
+            "cached": 876928,
+            "output": 5063,
+            "turns": 1
+          },
+          "at": "2026-11-30T07:30:21Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
@@ -506,6 +533,13 @@
           "output": 38630,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "250ba1907958b51ff0c8e115ecb16bc15cd29b97",
+        "review": ".orchestrate/evidence/CREATOR/WP5-review.md",
+        "checked": "cfe22176b4e376d54c90ffe4020a769922ec6cca",
+        "at": "2026-11-30T07:30:21Z"
       }
     }
   },
