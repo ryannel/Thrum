@@ -90,7 +90,7 @@
       }
     },
     "main-tier": {
-      "version": 8,
+      "version": 9,
       "files": {
         ".config/long-tests.txt": 16,
         "crates/thrum-sea/tests/ambient_gpu.rs": 1,
@@ -100,7 +100,7 @@
         "examples/v1-game/tests/simulation.rs": 1,
         "examples/v1-game/tests/support/field_occlusion_gpu.rs": 2,
         "examples/water/tests/current_ladder_gpu.rs": 2,
-        "examples/water/tests/floating_gpu.rs": 1,
+        "examples/water/tests/floating_gpu.rs": 4,
         "examples/water/tests/foam_scene_gpu.rs": 1,
         "examples/water/tests/river_gpu.rs": 2,
         "examples/water/tests/wake_scene_gpu.rs": 3

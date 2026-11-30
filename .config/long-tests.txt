@@ -11,6 +11,8 @@
 #   release  release with overflow checks on (debug assertions off)
 #   debug    the debug build, for a test that failed in release; docs/plans/GATE-TIME/LOG.md gives
 #            the release failure and names the module that owns the test
+# The three CPU gale speeds (rest, 5 m/s and 15 m/s) can show accumulated energy drift, loss
+# of immersion or late capsize after the short hydrostatic and running Metal fleet checks end.
 water-scene floating_gpu release
 water-scene current_ladder_gpu release # RIVERS WP6.10 measures five seconds of carriage and cumulative blend diffusion
 water-scene river_gpu release # the two full-trade tidal series retain every submitted frame for seven seconds to catch transient depth misses outside the compact merge-tier window
