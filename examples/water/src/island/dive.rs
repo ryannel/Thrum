@@ -593,15 +593,20 @@ fn dive_camera_game(
             .with_meter_medium(move |camera, source, alpha| {
                 let [x, y, z] = camera.position.map(f64::from);
                 let time = display_time(source.tick, alpha, step);
-                let Some(height) = map
+                let Some(surface) = map
                     .lock()
                     .ok()
-                    .and_then(|map| map.wet_height(&field, [x, z], time).ok().flatten())
+                    .and_then(|map| map.surface(&field, [x, z], time).ok())
+                    .filter(|surface| surface.wet)
                 else {
                     return [1.0; 3];
                 };
-                thrum_water_model::meter_light_factor(height - y, downwelling, SURFACE_TRANSMISSION)
-                    .map(adapt_transmission)
+                thrum_water_model::meter_light_factor(
+                    surface.sample.height - y,
+                    downwelling,
+                    SURFACE_TRANSMISSION,
+                )
+                .map(adapt_transmission)
             })
             .and_fixed_update(move |tick, _| wave_tick.store(tick, Ordering::Relaxed)))
     } else {

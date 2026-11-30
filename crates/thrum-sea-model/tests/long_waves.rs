@@ -2,37 +2,6 @@
 use thrum_sea_model::{Component, GRAVITY, LongWaves, SeaError};
 
 #[test]
-fn height_attenuation_matches_the_full_wave_sample() {
-    let components = vec![
-        Component {
-            wave_vector: [0.17, 0.08],
-            amplitude: 1.4,
-            phase: 0.7,
-        },
-        Component {
-            wave_vector: [-0.04, 0.11],
-            amplitude: 0.8,
-            phase: 2.1,
-        },
-    ];
-    for choppiness in [0.0, 1.0] {
-        let waves = LongWaves::new(components.clone(), choppiness).unwrap();
-        for gain in [0.0, 0.3, 1.0] {
-            let point = [20_000.0, -17_000.0];
-            let time = 86_400.0;
-            let expected = waves
-                .scaled(gain)
-                .unwrap()
-                .evaluate(point, time)
-                .unwrap()
-                .height;
-            let height = waves.height(point, time, gain).unwrap();
-            assert!((expected - height).abs() < 1.0e-14);
-        }
-    }
-}
-
-#[test]
 fn the_uniform_contraction_bound_retains_orthogonal_directions() {
     let components = vec![
         Component {

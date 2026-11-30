@@ -153,32 +153,6 @@ impl LongWaves {
         Self::new(components, self.choppiness)
     }
 
-    /// Height at a fixed world point using the supplied amplitude gain.
-    ///
-    /// # Errors
-    /// Rejects invalid inputs or a nonconvergent horizontal displacement.
-    pub fn height(&self, point: [f64; 2], time: f64, gain: f64) -> Result<f64, SeaError> {
-        if self.choppiness != 0.0 {
-            return self
-                .scaled(gain)?
-                .evaluate(point, time)
-                .map(|wave| wave.height);
-        }
-        if !time.is_finite() || point.iter().any(|v| !v.is_finite()) || !(0.0..=1.0).contains(&gain)
-        {
-            return Err(SeaError::InvalidInput);
-        }
-        let mut height = 0.0;
-        for component in &self.components {
-            let phase = component.anchored_phase(point, time);
-            if !phase.is_finite() {
-                return Err(SeaError::NonConvergent);
-            }
-            height += (component.amplitude * gain) * phase.sin_cos().1;
-        }
-        Ok(height)
-    }
-
     /// Evaluate the parametric sheet once at a rest place, without inversion.
     /// Derivatives are with respect to that rest place, before the horizontal map.
     /// # Errors

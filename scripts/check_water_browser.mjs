@@ -975,7 +975,7 @@ try {
   const evaluate=async expression=>{const r=await cdp.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sid);if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const pixels=async expression=>{
     const size=await evaluate(`${expression}.length`),chunks=[];
-    const chunkSize=4*1024*1024;
+    const chunkSize=1024*1024;
     for(let offset=0;offset<size;offset+=chunkSize){
       const data=await evaluate(`(()=>{
         const bytes=${expression}.subarray(${offset},${offset+chunkSize});

@@ -355,28 +355,6 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             .set_render_scale(scale)
             .expect("portable TAAU render scale");
     }
-    let capture_knobs: BTreeMap<String, u32> = std::env::var("THRUM_WATER_CAPTURE_KNOBS")
-        .map_or_else(
-            |_| BTreeMap::new(),
-            |json| serde_json::from_str(&json).expect("capture quality knobs"),
-        );
-    if !capture_knobs.is_empty() {
-        let declared = runtime.host().quality_knobs();
-        for (name, &value) in &capture_knobs {
-            let mut matches = declared
-                .iter()
-                .filter(|knob| knob.name.rsplit('/').next() == Some(name.as_str()));
-            let knob = matches.next().expect("declared capture quality knob");
-            assert!(
-                matches.next().is_none(),
-                "ambiguous capture quality knob {name}"
-            );
-            runtime
-                .host_mut()
-                .set_quality_knob(&knob.name, value)
-                .expect("stage capture quality knob");
-        }
-    }
     let reconstruction = runtime.host().reconstruction();
     if temporal {
         assert_eq!(
@@ -1130,9 +1108,6 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         if sea_vista {
             receipt["sea_route"] = json!("vista pan");
         }
-    }
-    if !capture_knobs.is_empty() {
-        receipt["quality_knobs"] = json!(capture_knobs);
     }
     receipt["profile_change"] = json!(profile_change);
     receipt
