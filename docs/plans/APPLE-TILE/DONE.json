@@ -540,7 +540,7 @@
     {
       "id": "WP16",
       "name": "The Apple renderer prepares and records recurring commands within less render-worker time",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
