@@ -290,3 +290,8 @@
   counts. Giving stock the fastest observed early Apple Tile fixture and final script tail still leaves
   a 4.931 s gain at the admitted arm's measured exit.
   [Configured Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP21/configured-repeat/interleaved-sdk/record.md)
+- 2026-11-30 WP5 replan. The frozen post-WP21 audit at `c7d300fb0` had 13 overruns in 14 landings,
+  all on caller-local verification. WP22 qualifies the water tests’ default store change on matched
+  Mac checks and prepares retention for a second window. Its first enabled main push sets the new
+  WP5.1 boundary. The original miss and the guide work at `ee1a0e1110dd` remain available to WP5.
+  [Builder’s handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)

@@ -1063,6 +1063,39 @@
       "diagnosed_for_planner_finding": true
     },
     {
+      "id": "WP22",
+      "name": "Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner",
+      "status": "not_started",
+      "items": [
+        {
+          "id": "WP22.1",
+          "statement": "A default water test in a clean caller writes two keyed river products under the workspace target, reads the same products warm and leaves the next eligible candidate able to use the detached cache. A caller with another ignored input still takes the ordinary fallback. Explicit river and cooked-store locations retain their precedence.",
+          "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_caller_inputs_take_fallback",
+          "ask": "From a package-directory test run, trace the cold writes and warm reads to the two keys and the immediately following cache admission. Do the explicit river and cooked-store cases still resolve correctly? How does the rollout restore a caller containing the previous generated products while preserving unrelated files and their fallback verdict?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP22.2",
+          "statement": "Across the two predeclared package and whole-workspace transitions, the qualified Mac runner has a lower median whole-command wall time than WP21 at comparable outside load. Both arms pass the same guards and test cases.",
+          "ask": "Do the matched bases, candidate changes, predecessor cache states and generated river products reproduce the stock fallback and corrected admission? Compare load during the critical phases, selected cases, retries, verdicts and command timings including waits and cleanup. Does the wall-time gain survive the load comparison?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP22.3",
+          "statement": "At cutover the Mac collector retains the post-WP22 window from its own activation. Through routine expiry, both windows can be read independently with their original evidence, and a missing eligible invocation still leaves a gap.",
+          "check": "cd scripts && python3 -m unittest test_merge_window",
+          "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector’s active window to the first main push enabling the qualified change.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
       "status": "blocked",
@@ -1076,14 +1109,14 @@
       "items": [
         {
           "id": "WP5.1",
-          "statement": "The first 20 ordinary Rust landings after the main push activating WP21 have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. Each row traces to its successful post-activation pre-push invocation, ledger wall time and retained WP18 output. The audit accounts for intervening pushes, batches, memo reuse, cold runs and fallbacks, load, selections and phase times, and explains every run over 600 s. It retains the three historical samples, current successful main-tier workspace-tests and long-tests timings, and matching contributor-guide timing. Record: fixed-window audit, original logs and reproducible calculation.",
-          "ask": "From the recorded activation push and UTC time, independently walk the main pushes to observation 20. Can each inclusion or exclusion be traced to a retained selection, tree, command and timed invocation or a documented non-candidate reason? Recompute the median and tail count. Do both bounds pass with cold and fallback runs included once and no unresolved gap? Can the retained output explain each run over 600 s, and does the guide report the observed times?",
+          "statement": "The first 20 ordinary Rust landings after the first main push enabling the qualified WP22 river-store change have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. Each row links the pushed tree to its successful post-activation pre-push invocation, ledger time and WP18 output. The audit accounts for intervening pushes, batches, memo reuse, cold and fallback runs, load, selections and phase times, and explains each run over 600 s. The record retains the three earlier historical samples and the fixed post-WP21 miss. The contributor guide reports the observed merge times and successful workspace-tests and long-tests durations.",
+          "ask": "Does the recorded tip and UTC time identify the first push enabling the qualified change? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse and fallback? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the historical samples retain their boundaries, and do the guide’s times match the records?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": "",
-          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP21"
+          "check": "python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP22"
         },
         {
           "id": "WP5.2",

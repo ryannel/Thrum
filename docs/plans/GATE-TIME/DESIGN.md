@@ -71,12 +71,19 @@ correctness verdict. WP15's activation at `b527c1680` on 25 November is now a hi
 selection and step summaries survived. Treat the 17 reconstructed selections as inferred. The thirty-landing
 trend and the failed 45-landing sample also stay in the record. [WP5 handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)
 
-**Fresh window.** WP17's production retry landed in the push to `e8d40741f` on 28 November at 14:48:59 UTC.
-WP16 subsequently landed the main-tier change. WP18 retains the check output, and WP19–WP21 change the work
-on the critical path. Fix the boundary in advance to the first main push containing the enabled WP21 runner
-and all three preceding changes. Record that push's full tip, UTC time and configured test command. Count the
-first 20 ordinary Rust landings strictly after that push whose verifying invocation started after activation.
-This measures the shipped changes under the usual builder load. The intervening post-WP17 runs are diagnostic.
+**Post-WP21 window.** The activation push was `33782e2c9e8225f43929736ba4fa095daad14414` at
+07:23:48 UTC on 30 November. Through `c7d300fb0`, 13 of the first 14 verified landings exceeded 300 s.
+Their median was 751.7 s. Even six zero-second landings would leave the final median at 584.15 s.
+Preserve the frozen audit and finish accounting for the original 20 as their records arrive. The outcome
+is already a miss, so WP22 can start now. [Post-WP21 audit](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP21/record.md)
+
+**WP5 acceptance window.** WP22 qualifies the corrective change on the Mac before enabling it on main.
+The boundary is the **first main push that enables the qualified WP22 river-store change** in the ordinary
+configured check. Record the full pushed tip (including a batch), UTC push time and
+`THRUM_MERGE_VERIFY=1 ./dev check` in `WP5/post-WP22/activation.json` in the common evidence folder.
+Count the first 20 ordinary Rust landings strictly after that push whose verifying invocation started
+after activation. The activation push itself and qualification replays supply no observations. A later
+review, guide edit or collector restart keeps the original boundary.
 
 Walk actual main pushes in order. Match the pushed non-plan tree and command to its successful pre-push
 verification and the unique invocation in the run ledger and WP18 archive. A Rust landing is one whose check
@@ -1081,8 +1088,41 @@ Qualify the WP19–WP21 runner code being merged on three predeclared transition
 load with overlapping checks. Use two package selections of different breadth and one whole workspace.
 Count ordinary cache admission and waits, including at least one cold or fallback transition. The median
 of the three full command times must be at most 300 s. If the trial misses, retain the timings and address
-the remaining dominant phase. Qualification can run before or after activation. WP5 counts its first 20
-eligible production landings from the original activation push independently of the qualification date.
+the remaining dominant phase. Qualification can run before or after WP21 activation. The historical
+post-WP21 audit counts from that original push independently of the qualification date.
+
+### WP22 Restore merge cache reuse after water tests generate river products
+
+All 14 checks in the frozen post-WP21 audit fell back because of `examples/water/target`. The tests step
+had a 524.45 s median and test builds had a 188.5 s median. Moving the two generated products under
+the workspace target restored eligibility in the admission probe. WP19 previously reduced matched test
+builds from 299.50 s to 92.645 s. WP22 must measure what this change saves on the whole configured command.
+[Admission probe](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP21/river-store-admission.txt) · [WP19 comparison](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-2.md)
+
+Route the water tests' default keyed river products to the checkout's workspace-owned target. Cargo can
+start a test in the package directory. Preserve the explicit river-store override, the cooked-store sibling
+directory, native preparation and the existing product keys. Exercise a real default test consumer from an
+empty store and again warm. Check the two products and verify that the next eligible candidate enters the
+detached cache. For a reused caller containing the old products, qualify the rollout on a fresh verifier
+checkout or relocate only verified generated products. Other ignored inputs still require caller-local
+verification. Keep the existing disk limits, lease and fallback verdict.
+
+Predeclare two distinct, ordinary candidate transitions from the audit, one package selection and one
+whole workspace. Compare stock WP21 with the proposed change on the same Mac while builders work, using
+the matched-arm rules above. Generate the river output through the test path in each arm. Give each arm
+equivalent predecessor work and let its normal cache admission and retention determine what it reuses.
+Record the route, compiled artifacts, test-build and retry times, outside load, guards, case inventories,
+exits and full command wall including waits and cleanup. Promote on a lower median whole-command wall
+at comparable load with equivalent coverage and verdicts. If the gain fails to materialize, retain both
+arms and return the dominant remaining phase to planning before activating a window.
+
+The running WP18 collector currently pins only `WP5/post-WP21`. Prepare retention for `WP5/post-WP22`
+at cutover, including a collector already running on the Mac. Keep the old audit reproducible from its
+own activation and preserve the new push history, invocation bindings and original logs through WP5 review.
+Exercise both markers across routine expiry in a disposable archive. Keep routine retention bounded.
+Where a fetch advances the reflog or an untimed settings push intervenes, retain its Git range and diff.
+The reader may exclude a proved non-candidate (for example a status-only range with the same non-plan
+tree throughout). A missing or ambiguous check for a possible Rust landing still reserves its slot.
 
 ## Interfaces
 
@@ -1144,7 +1184,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP19 | Merge cache helper and its tests, verification build profile and cache guidance in the contributor guide | WP18 | Shares the WP15 lease, measured retention cap and disk floor across singleton and batch checks |
 | WP20 | Check-step scheduling and its tests in xtask, plus verification-owned build/scratch setup | WP19 | Script suites and profile/lint guards retain their owners and candidate inputs |
 | WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP21 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP22 | Water test support and its existing test targets in `examples/water/tests/`, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP22 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 

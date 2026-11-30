@@ -86,15 +86,20 @@ Measure the fixed costs on top of WP19. Qualify the chosen step schedule with bu
 
 ## WP21 Overlapping Rust checks finish sooner under builder load
 
-Compare WP20 and WP21 at similar measured outside load and keep WP17’s timeout verdicts. The integrated three-transition trial can qualify the runner code being merged before or after activation. WP5 measures the first 20 eligible landings from the recorded activation push and UTC timestamp.
+Compare WP20 and WP21 at similar outside load and keep WP17’s timeout verdicts. The three-transition trial qualifies the runner on either side of WP21 activation.
+
+## WP22 Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner
+
+Start with the [river-store fallback](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md).
+Qualify the [matched transitions](DESIGN.md#wp22-restore-merge-cache-reuse-after-water-tests-generate-river-products)
+before enabling the change on main. Record that push and confirm the live collector protects the new window.
 
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 
-Use [the fixed window](DESIGN.md#the-goal) and [the loaded-check design](DESIGN.md#bringing-a-loaded-landing-toward-five-minutes).
-Resume the guide proof from `b88cff4af` on `build/gate-time-wp5-resume` and the
-[handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md). Keep WP5.2's evidence, check the guide
-against the shipped runner and update its timing from the new window. The WP15 audit closes as historical
-evidence with 17 inferred selections. No log recovery from that window is a prerequisite. Assemble
-`WP5/post-WP21` in the common evidence folder from the activation push forward. If fewer than 20 have landed,
-record the count and resume on new ordinary landings. Preserve and report any complete miss with its remaining
-costs. A missed threshold cannot close WP5.
+Recover the contributor-guide edits from the unmerged `ee1a0e1110dd` on `build/gate-time-wp5-resume`
+and reuse [WP5.2’s Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/contributor-guide-2026-11-30.md).
+Check the guide against the shipped runner and update its timing from the [post-WP22 window](DESIGN.md#the-goal).
+Preserve the 30- and 45-landing histories, the WP15 audit with 17 inferred selections, and the frozen
+14-row post-WP21 snapshot. Finish the original post-WP21 table with evidence for each exclusion.
+Score `WP5/post-WP22` independently. Report the remaining count while collecting, or the remaining
+costs if the completed window misses.
