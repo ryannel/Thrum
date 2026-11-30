@@ -756,7 +756,15 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 });
             for (session, (name, params, time)) in (2_u64..).zip(checkpoints) {
                 fixture.parameters(&params);
-                if whitewater() && !surf_route() {
+                let open_sea_stills = matches!(settings(), Settings::OpticsSea(_))
+                    && std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("wind-stills");
+                if open_sea_stills {
+                    // Warm the same transported stocks that the live view exposes.
+                    // Stay in successive ticks so the still captures a real settled crest.
+                    for tick in (1..=24).rev() {
+                        fixture.frame_without_timings(time - f64::from(tick) / 60.0);
+                    }
+                } else if whitewater() && !surf_route() {
                     let steps = if name.ends_with("-0") { 72 } else { 7 };
                     for index in (1..=steps).rev() {
                         fixture.frame_without_timings(time - f64::from(index) * 0.10);
