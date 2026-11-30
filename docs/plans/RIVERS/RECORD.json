@@ -1481,7 +1481,33 @@
     },
     "WP12": {
       "definitions": "3a1cfd83f76c41fc1f3bceeea00aa73a78e7db45a7726386169ce940412c1eb6",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "08440636dcd15d43443a396fed3ab80c892791aa",
+          "review": ".orchestrate/evidence/RIVERS/WP12-review.md",
+          "items": {
+            "WP12.1": "pass"
+          },
+          "summary": "WP12 passes. All three cases solve a compact valley, reproduce the two wrong wetting rules from WP3.8, and finish on their first attempt under builder load. The slowest case took 6.870 s against the default ten-second limit.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 67193,
+            "cached": 975744,
+            "output": 3390,
+            "turns": 1
+          },
+          "at": "2026-11-30T08:47:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
@@ -1512,6 +1538,13 @@
           "output": 42985,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "08440636dcd15d43443a396fed3ab80c892791aa",
+        "review": ".orchestrate/evidence/RIVERS/WP12-review.md",
+        "checked": "ef247ceb54f65ff103159d6f666524e52731ad12",
+        "at": "2026-11-30T08:47:28Z"
       }
     }
   },
