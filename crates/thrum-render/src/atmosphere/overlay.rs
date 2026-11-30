@@ -303,12 +303,7 @@ impl ChartBindings {
 }
 
 pub(crate) fn reflection_source() -> String {
-    reflection_source_with(super::reflection::ReflectionCoordinates::REFERENCE)
-}
-
-pub(super) fn reflection_source_with(
-    coordinates: super::reflection::ReflectionCoordinates,
-) -> String {
+    let coordinates = super::reflection::ReflectionCoordinates::REFERENCE;
     let integrate = "            let encoded = textureSampleLevel(reflection_sky,reflection_sampler,uv,0.0);\n            if !cloudy {\n                radiance += prepared.w * encoded;\n            } else {\n                radiance += vec4(prepared.w * overlay_radiance(direction,encoded,reflection_sampler) / OVERLAY_REFLECTION_GAIN,0.0);\n            }\n";
     with_reflection_gain(&format!(
         "{}\n{}\n{}\n{}

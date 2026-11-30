@@ -632,8 +632,7 @@ shader_catalog! {
             );
     AtmosphereReflection => crate::atmosphere::reflection::cube_source();
     AtmosphereOverlayReflection => crate::atmosphere::overlay::reflection_source();
-    AtmosphereGovernedReflection => crate::atmosphere::reflection::governed_cube_source(false);
-    AtmosphereGovernedOverlayReflection => crate::atmosphere::reflection::governed_cube_source(true);
+    AtmosphereGovernedReflection => crate::atmosphere::reflection::governed_cube_source();
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
 }
 

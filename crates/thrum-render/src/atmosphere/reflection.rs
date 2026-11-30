@@ -40,7 +40,7 @@ pub(super) struct ReflectionPrepared {
     sampler: wgpu::Sampler,
     cube_pipeline: wgpu::ComputePipeline,
     #[cfg(target_os = "macos")]
-    governed_cube_pipeline: wgpu::ComputePipeline,
+    governed_cube_pipeline: Option<wgpu::ComputePipeline>,
     cube_groups: [wgpu::BindGroup; MIP_COUNT as usize],
     dfg_pipeline: wgpu::ComputePipeline,
     dfg_group: wgpu::BindGroup,
@@ -103,8 +103,12 @@ impl ReflectionPrepared {
             &reflection_bindings(overlay.is_some()),
         );
         let cube_layout = cube_pipeline.get_bind_group_layout(0);
+        // Overlay products retain the reference projection arithmetic at
+        // every cadence, including when they switch per-level encoding.
         #[cfg(target_os = "macos")]
-        let governed_cube_pipeline = prepare_governed_cube(device, &cube_layout, overlay.is_some());
+        let governed_cube_pipeline = overlay
+            .is_none()
+            .then(|| prepare_governed_cube(device, &cube_layout));
         let cube_groups = std::array::from_fn(|mip| {
             let output = cube.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -251,11 +255,11 @@ impl ReflectionPrepared {
                 .get(mip as usize)
                 .ok_or(RenderError::GraphPassMismatch)?;
             #[cfg(target_os = "macos")]
-            let pipeline = if governed {
-                &self.governed_cube_pipeline
-            } else {
-                &self.cube_pipeline
-            };
+            let pipeline = self
+                .governed_cube_pipeline
+                .as_ref()
+                .filter(|_| governed)
+                .unwrap_or(&self.cube_pipeline);
             #[cfg(not(target_os = "macos"))]
             let pipeline = {
                 let _ = governed;
@@ -274,7 +278,6 @@ impl ReflectionPrepared {
 fn prepare_governed_cube(
     device: &crate::runtime::DeviceSite,
     group: &wgpu::BindGroupLayout,
-    overlay: bool,
 ) -> wgpu::ComputePipeline {
     let label = "atmosphere governed specular prefilter";
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -282,12 +285,7 @@ fn prepare_governed_cube(
         bind_group_layouts: &[Some(group)],
         immediate_size: 0,
     });
-    let shader = if overlay {
-        crate::shaders::Shader::AtmosphereGovernedOverlayReflection
-    } else {
-        crate::shaders::Shader::AtmosphereGovernedReflection
-    };
-    let module = shader.compile(device, label);
+    let module = crate::shaders::Shader::AtmosphereGovernedReflection.compile(device, label);
     device.compute(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&layout),
@@ -417,13 +415,8 @@ pub(crate) fn cube_source() -> String {
     cube_source_for(ReflectionCoordinates::REFERENCE)
 }
 
-pub(crate) fn governed_cube_source(overlay: bool) -> String {
-    let coordinates = ReflectionCoordinates::GOVERNED;
-    if overlay {
-        super::overlay::reflection_source_with(coordinates)
-    } else {
-        cube_source_for(coordinates)
-    }
+pub(crate) fn governed_cube_source() -> String {
+    cube_source_for(ReflectionCoordinates::GOVERNED)
 }
 
 fn cube_source_for(coordinates: ReflectionCoordinates) -> String {
