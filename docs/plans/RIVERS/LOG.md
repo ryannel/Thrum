@@ -666,3 +666,9 @@
   supported trial is the limit. A negative or inconclusive finding keeps the evidence and leaves WP6
   parked. Two whole-look passes from the lead on a confirmed trial release that revision to WP6.14.
   [Diagnostic and stop rule](DESIGN.md#parked-waterfall-diagnostic)
+
+- 2026-11-30 WP13 replayed the parked flank on M3 Max Metal and hardware Chrome WebGPU. The wet approach
+  discarded itself as chart water. The straight shoulders ended at the sheet's raster boundary. The single
+  unmerged trial `6b3937d8e` restored wet-approach depth across both shelf transects. The measured side shift
+  was at most two pixels and the hard silhouette persisted. WP6 stays parked.
+  [Target evidence and whole takes](../../../.orchestrate/evidence/RIVERS/WP13/README.md)
