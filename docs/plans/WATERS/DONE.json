@@ -2167,7 +2167,7 @@
     {
       "id": "WP29",
       "name": "The ten-minute fleet checks run in the long tier on main",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The full fleet at each speed is checked over the same ten simulated minutes and to the same physical bounds as WP5.4.",
       "items": [
         {

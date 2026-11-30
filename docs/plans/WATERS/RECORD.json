@@ -4038,6 +4038,32 @@
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
         "at": "2026-11-30T05:17:17Z"
+      },
+      "ready_for_review": {
+        "commit": "33782e2c9e8225f43929736ba4fa095daad14414",
+        "checked": "cfe22176b4e376d54c90ffe4020a769922ec6cca",
+        "at": "2026-11-30T07:25:28Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 149751,
+          "cached": 19769984,
+          "output": 23255,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 149751,
+          "cached": 19769984,
+          "output": 23255,
+          "turns": 1
+        }
       }
     },
     "WP30": {
