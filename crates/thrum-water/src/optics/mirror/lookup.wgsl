@@ -97,6 +97,12 @@ fn mirror_light(
         textureSampleLevel(mirror_colour, mirror_sampler, (center - offset) / size, slot, lod)
         + 2.0 * textureSampleLevel(mirror_colour, mirror_sampler, center / size, slot, lod)
         + textureSampleLevel(mirror_colour, mirror_sampler, (center + offset) / size, slot, lod)
-    ) * (0.25 * fade);
-    return vec4(filtered.rgb / environment_storage_scale(), filtered.a);
+    ) * 0.25;
+    // The few taps along the major axis underestimate the covered weight
+    // of a narrow, glancing lobe. Keep the colour and coverage paired while
+    // restoring part of that weight. A zero-coverage sample still gives sky.
+    let grazing = broad * (1.0 - smoothstep(0.06, 0.42, ray.y));
+    let coverage = mix(filtered.a, sqrt(max(0.0, filtered.a)), grazing);
+    let supported = filtered * (fade * coverage / max(filtered.a, 0.00001));
+    return vec4(supported.rgb / environment_storage_scale(), supported.a);
 }
