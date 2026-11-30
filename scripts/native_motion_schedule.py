@@ -50,7 +50,7 @@ def motion_child(loop, root, revision, token, folder):
         code = subprocess.run(device_command(command), cwd=tree, stdout=stream, stderr=subprocess.STDOUT).returncode
     records = set(tree.glob(pattern)) - before
     if len(records) != 1:
-        return {'result': 'fail', 'reason': f'motion exited {code} without one run record; see {log}'}
+        return {'result': 'fail', 'reason': f'motion exited {code} without one run record: {log.read_text()[-2000:]}'}
     path = records.pop()
     try:
         record = read(path)
@@ -87,12 +87,11 @@ def batch(loop, root, profile, release=None):
     def update_pending(record=None):
         with loop.file_lock(pending.with_suffix('.lock')):
             previous = reservation(pending)
-            if previous.get('observed_ns', 0) > observed:
-                return
-            if record is not None:
+            if record is None:
+                if previous.get('revision') == revision:
+                    pending.unlink(missing_ok=True)
+            elif previous.get('observed_ns', 0) <= observed:
                 put(pending, {**record, 'observed_ns': observed})
-            elif previous.get('revision') == revision:
-                pending.unlink(missing_ok=True)
 
     def defer(reason):
         record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now()}
