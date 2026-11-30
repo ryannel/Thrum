@@ -2406,3 +2406,9 @@
   admit the shared gather independently. The 8-bit wave-only and full open-sea comparison passed.
   [Capability check](../../../.orchestrate/evidence/WATERS/WP10/wave-free-validation-retake.log) ·
   [Independent optics paths](../../../.orchestrate/evidence/WATERS/WP10/wave-free-retake-metal.log).
+- 2026-11-30 WP10.1, WP10.2 and WP10.6 need a live-forcing interface decision. The
+  proposal is to publish one forcing transition and its sheltered gains at a committed
+  world tick. The surface, query, fallback, foam and optics would share that version.
+  SEA would blend resident endpoint powers at evaluation time. The Chrome host would
+  prepare an edited target off its frame callback. This needs the planner to place the
+  shared owner and accepted batch boundary. [Current handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).

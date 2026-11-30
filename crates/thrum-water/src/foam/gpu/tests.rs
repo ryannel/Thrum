@@ -10,7 +10,7 @@ impl records::Kind for super::HullRecord {
 fn foam_settings_match_the_shader_layout() {
     let source = include_str!("../../field.wgsl").to_owned()
         + crate::flow::UNIFORM_CARRIAGE
-        + &Foam::source(true);
+        + &Foam::source(true, true);
     records::named(
         "foam sampling shader",
         &source,

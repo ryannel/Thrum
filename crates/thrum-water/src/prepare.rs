@@ -93,7 +93,7 @@ struct SurfacePipelines {
 struct Pattern {
     device: DeviceSite,
     layout: wgpu::BindGroupLayout,
-    samplers: [wgpu::Sampler; 2],
+    samplers: FieldSamplers,
     shaft_image: Option<shafts::Image>,
     bound: Option<(u64, wgpu::BindGroup)>,
     submitted: Option<u64>,
@@ -426,8 +426,8 @@ pub(super) fn new(
                 .and_then(thrum_sea::Ambient::flow_first_layer),
         )
         .map(|(flow, first)| (flow.profile(), first));
-    let wind_samplers =
-        (ambient.is_some() || whitewater.is_some()).then(|| field_samplers(surface, 0.0));
+    let wind_samplers = (ambient.is_some() || whitewater.is_some())
+        .then(|| field_samplers(surface, 0.0, ambient.is_some()));
     let rain = map
         .rain()
         .zip(ambient.as_ref())
@@ -437,7 +437,11 @@ pub(super) fn new(
                 surface.queue,
                 model,
                 ambient.filtered_texture(0).expect("cascade array"),
-                wind_samplers.as_ref().expect("wind samplers")[0].clone(),
+                wind_samplers
+                    .as_ref()
+                    .expect("wind samplers")
+                    .periodic
+                    .clone(),
             )
         })
         .transpose()?;
@@ -593,13 +597,14 @@ pub(super) fn new(
         .transpose()?;
     let shared_samplers = rain
         .as_ref()
-        .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP)));
+        .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP), true));
     let samplers = shared_samplers.as_ref().or(wind_samplers.as_ref());
     if rain.is_some() || flow.is_some() {
         bindings[1].resource = wgpu::BindingResource::TextureView(
             &ambient.as_ref().expect("wave arrays").surface_views()[0],
         );
-        bindings[3].resource = wgpu::BindingResource::Sampler(&samplers.expect("wave samplers")[0]);
+        bindings[3].resource =
+            wgpu::BindingResource::Sampler(&samplers.expect("wave samplers").periodic);
     }
     let fallback = foam.as_ref().map(|_| fallback_pattern(device));
     if let (Some(foam), Some(fallback)) = (&foam, &fallback) {
@@ -675,8 +680,11 @@ pub(super) fn new(
         surf_cache.as_ref(),
         has_shore(map),
         tidal_grid,
-        ambient.is_some(),
-        rain.is_some(),
+        match (ambient.is_some(), rain.is_some()) {
+            (_, true) => SurfaceWaves::RainAndWind,
+            (true, false) => SurfaceWaves::Wind,
+            (false, false) => SurfaceWaves::Still,
+        },
         flow,
         falls,
         (wet_ground, standing_film),
@@ -770,7 +778,13 @@ fn has_shore(map: &thrum_water_model::Map) -> bool {
         })
 }
 
-fn field_samplers(surface: &SceneSurface<'_>, wind_min_mip: f32) -> [wgpu::Sampler; 2] {
+#[derive(Clone)]
+struct FieldSamplers {
+    periodic: wgpu::Sampler,
+    bounded: Option<wgpu::Sampler>,
+}
+
+fn field_samplers(surface: &SceneSurface<'_>, wind_min_mip: f32, waves: bool) -> FieldSamplers {
     let device = surface.device;
     let sampler = |mode, lod_min_clamp| {
         device.create_sampler(&wgpu::SamplerDescriptor {
@@ -792,16 +806,16 @@ fn field_samplers(surface: &SceneSurface<'_>, wind_min_mip: f32) -> [wgpu::Sampl
             ..Default::default()
         })
     };
-    [
-        sampler(wgpu::AddressMode::Repeat, wind_min_mip),
-        sampler(wgpu::AddressMode::ClampToEdge, 0.0),
-    ]
+    FieldSamplers {
+        periodic: sampler(wgpu::AddressMode::Repeat, wind_min_mip),
+        bounded: waves.then(|| sampler(wgpu::AddressMode::ClampToEdge, 0.0)),
+    }
 }
 
 fn field_entries<'a>(
     parameters: &'a wgpu::Buffer,
     views: Option<&'a [wgpu::TextureView; 2]>,
-    samplers: Option<&'a [wgpu::Sampler; 2]>,
+    samplers: Option<&'a FieldSamplers>,
     map: Option<(&'a MapGpu, &'a wgpu::TextureView)>,
     interaction: Option<&'a Interaction>,
 ) -> Vec<wgpu::BindGroupEntry<'a>> {
@@ -823,12 +837,12 @@ fn field_entries<'a>(
     if let Some(samplers) = samplers {
         bindings.push(wgpu::BindGroupEntry {
             binding: 3,
-            resource: Sampler(&samplers[0]),
+            resource: Sampler(&samplers.periodic),
         });
-        if views.is_some() {
+        if let Some(bounded) = &samplers.bounded {
             bindings.push(wgpu::BindGroupEntry {
                 binding: 4,
-                resource: Sampler(&samplers[1]),
+                resource: Sampler(bounded),
             });
         }
     }
@@ -881,6 +895,29 @@ fn bind_optics<'a>(
 
 const UNUSED_UNDERSIDE: &str = "fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> { return vec4(0.0); }";
 
+#[derive(Clone, Copy)]
+enum SurfaceWaves {
+    Still,
+    Wind,
+    RainAndWind,
+}
+
+impl SurfaceWaves {
+    fn shader_settings(self, flow: bool) -> String {
+        let Self::RainAndWind = self else {
+            return "\nconst WIND_BASE_MIP = 0;\n".into();
+        };
+        format!(
+            "\nconst WIND_BASE_MIP = {};\nconst RAIN_FIRST_LAYER = {}u;\nconst RAIN_SHARED_LAYERS = {}u;\n{}{}",
+            thrum_sea::rain::WIND_BASE_MIP,
+            thrum_sea::rain::FIRST_LAYER,
+            thrum_sea::rain::SHARED_LAYERS + if flow { 10 } else { 0 },
+            super::RAIN_GAIN_WGSL,
+            include_str!("rain.wgsl"),
+        )
+    }
+}
+
 fn surface_pipelines(
     surface: &SceneSurface<'_>,
     layout: &wgpu::BindGroupLayout,
@@ -893,8 +930,7 @@ fn surface_pipelines(
     cache: Option<&Cache>,
     shore: bool,
     tidal_grid: bool,
-    waves: bool,
-    rain: bool,
+    waves: SurfaceWaves,
     flow: Option<(thrum_water_model::FlowBandsProfile, u32)>,
     falls: Option<&falls::Falls>,
     (wet_ground, standing_film): (Option<&thrum_render::wetness::PreparedWetness>, bool),
@@ -914,7 +950,6 @@ fn surface_pipelines(
             foam,
             optics,
             waves,
-            rain,
             flow.is_some(),
             falls,
         )
@@ -925,23 +960,8 @@ fn surface_pipelines(
             .map_or(optics::OpticsPaths::default(), Gather::paths)
             .shader(),
     );
-    let wind_base_mip = if rain {
-        thrum_sea::rain::WIND_BASE_MIP
-    } else {
-        0
-    };
-    writeln!(&mut suffix, "\nconst WIND_BASE_MIP = {wind_base_mip};").expect("write shader source");
-    if rain {
-        writeln!(
-            &mut suffix,
-            "\nconst RAIN_FIRST_LAYER = {}u;\nconst RAIN_SHARED_LAYERS = {}u;",
-            thrum_sea::rain::FIRST_LAYER,
-            thrum_sea::rain::SHARED_LAYERS + if flow.is_some() { 10 } else { 0 }
-        )
-        .expect("write shader source");
-        suffix.push_str(super::RAIN_GAIN_WGSL);
-        suffix.push_str(include_str!("rain.wgsl"));
-    }
+    suffix.push_str(&waves.shader_settings(flow.is_some()));
+    let rain = matches!(waves, SurfaceWaves::RainAndWind);
     let has_rivers = map.is_some_and(MapGpu::has_rivers);
     if has_rivers {
         let sea_receives_river = map.is_some_and(MapGpu::sea_receives_river);
@@ -955,10 +975,10 @@ fn surface_pipelines(
             include_str!("map_gpu/river_surface_waves.wgsl"),
             include_str!("map_gpu/river_surface_depth.wgsl"),
         ));
-        suffix.push_str(if waves {
-            include_str!("map_gpu/river_swell.wgsl")
-        } else {
+        suffix.push_str(if matches!(waves, SurfaceWaves::Still) {
             "fn river_swell(_point: vec2<f32>, _spacing: f32, _row: SurfaceRow) -> f32 { return 0.0; }\n"
+        } else {
+            include_str!("map_gpu/river_swell.wgsl")
         });
         suffix.push_str(if flow.is_some() {
             include_str!("flow/river_column.wgsl")
@@ -1123,12 +1143,13 @@ fn shader_source(
     wake: bool,
     foam: Option<&Foam>,
     optics: ShaderOptics,
-    waves: bool,
-    rain: bool,
+    waves: SurfaceWaves,
     flow: bool,
     falls: Option<&falls::Falls>,
 ) -> String {
     let gather = matches!(optics, ShaderOptics::Surface);
+    let rain = matches!(waves, SurfaceWaves::RainAndWind);
+    let waves = !matches!(waves, SurfaceWaves::Still);
     let sun = if surface.sun_optical_depth {
         "fn water_sun(point: vec3<f32>) -> vec3<f32> { return sun_irradiance(point) * cloud_factor(point); }"
     } else {
