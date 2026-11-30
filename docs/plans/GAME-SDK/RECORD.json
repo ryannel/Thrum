@@ -1,10 +1,10 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "52bd81d1d67a078f4b3053f65d65378f39af9043",
-    "hash": "447158567dd1848e6283fb3ea0d0d703cbdc464a6ef108e31a0f46f732200653",
+    "commit": "82dcc555433aadb738833bb208a9f82b33cb559a",
+    "hash": "90b20877b2953b2d49924668d5b7cfaff97bb3bf79f30c3b42506e7b63478f96",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,16 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 38117,
-      "cached": 384768,
-      "output": 2611,
+      "input": 111771,
+      "cached": 2115584,
+      "output": 7235,
       "turns": 1
     },
-    "at": "2026-11-30T07:00:33Z",
-    "items_owed": [
-      "WP4",
-      "WP6"
-    ]
+    "at": "2026-11-30T12:24:11Z"
   },
   "work_packages": {
     "WP1": {
@@ -2274,6 +2270,33 @@
         "turns": 1
       },
       "at": "2026-11-30T06:51:54Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-20.md",
+      "commit": "52bd81d1d67a078f4b3053f65d65378f39af9043",
+      "hash": "447158567dd1848e6283fb3ea0d0d703cbdc464a6ef108e31a0f46f732200653",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 38117,
+        "cached": 384768,
+        "output": 2611,
+        "turns": 1
+      },
+      "at": "2026-11-30T07:00:33Z",
+      "items_owed": [
+        "WP4",
+        "WP6"
+      ]
     }
   ]
 }
