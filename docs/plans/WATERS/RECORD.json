@@ -4033,7 +4033,33 @@
     },
     "WP29": {
       "definitions": "40c162d10accee8aedcbd20914a2ad6fcd58447b6fb0cfc15c01609b44d34085",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "147d152662d2373c5610e81a2d986ff5e32036e9",
+          "review": ".orchestrate/evidence/WATERS/WP29-review.md",
+          "items": {
+            "WP29.1": "pass"
+          },
+          "summary": "WP29 passes. The scheduled release target runs all three CPU gale speeds with WP5.4\u2019s full fleet, ten-minute duration and physical bounds. On the review Mac, default selection ran both short controls and skipped all four long cases.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 54770,
+            "cached": 823296,
+            "output": 3873,
+            "turns": 1
+          },
+          "at": "2026-11-30T07:30:54Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
@@ -4064,6 +4090,13 @@
           "output": 23255,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "147d152662d2373c5610e81a2d986ff5e32036e9",
+        "review": ".orchestrate/evidence/WATERS/WP29-review.md",
+        "checked": "cfe22176b4e376d54c90ffe4020a769922ec6cca",
+        "at": "2026-11-30T07:30:54Z"
       }
     },
     "WP30": {
