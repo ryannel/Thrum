@@ -197,8 +197,8 @@ impl CloudSelection {
             config.weather.size = 128;
             config.weather.texels = WEATHER_TEXELS.to_vec();
             config.sun.size = 96;
-            // The same scrolling Sun windows retain their direction, movement
-            // and age admission. Spend the vertical samples close to play.
+            // Keep lobe-scale nodes along grazing Sun rays even in the
+            // far window. The three windows share the same bounded row updates.
             for (level, (texel, slices)) in config.sun.levels.iter_mut().zip(SUN_WINDOWS) {
                 level.texel = texel;
                 level.slices = slices;
@@ -270,7 +270,7 @@ impl CloudSelection {
 
 pub(crate) const HEAPED_FORM: thrum_cloud_model::HeapedForm = thrum_cloud_model::HeapedForm::Plumes;
 const WEATHER_TEXELS: [f64; 4] = [160.0, 480.0, 1200.0, 3200.0];
-const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 32), (320.0, 36), (1200.0, 40)];
+const SUN_WINDOWS: [(f64, u32); 3] = [(100.0, 96), (300.0, 112), (1200.0, 112)];
 pub(crate) const WORLD_LIGHT_AIR_SHADOW: bool = true;
 
 pub(crate) fn form_digest() -> &'static str {

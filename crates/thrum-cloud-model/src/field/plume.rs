@@ -9,6 +9,11 @@ use std::f64::consts::{PI, TAU};
 /// Voxel count along each axis of an authored plume.
 pub const HEAPED_PLUME_SIDE: usize = 17;
 const PROFILE_COUNT: usize = 4;
+// Each half-width is bounded by this fraction of the air-frame pitch.
+const BANK_HALF_WIDTH: f64 = 1.12;
+
+// A rotated support is no wider than the local rectangle's diagonal.
+const BANK_REACH: f64 = std::f64::consts::SQRT_2 * BANK_HALF_WIDTH;
 const PROFILE_VOXELS: usize = HEAPED_PLUME_SIDE.pow(3);
 /// Unsigned normalized voxel values, ordered by profile, height, Z and X.
 pub const HEAPED_PLUME_PROFILES: &[u8; PROFILE_COUNT * PROFILE_VOXELS] =
@@ -114,15 +119,29 @@ impl Field {
         }
     }
 
-    /// Visit every evolved plume of one air-frame lattice site.
+    /// Conservative horizontal support radius of a rotated bank, in metres.
+    pub fn heaped_bank_reach(&self) -> f64 {
+        self.profile.pitch * BANK_REACH
+    }
+
+    fn regional_growth(&self, centre: [f64; 2], coverage: f64) -> f64 {
+        let [x, z] = centre.map(|axis| axis / self.profile.pitch);
+        let broad = self.noise([x / 4.7 + 0.41, z / 3.4 - 0.73, 0.0], 311);
+        let margin = self.noise([x / 2.4 - 0.27, z / 2.0 + 0.39, 0.0], 312);
+        let wetness = 0.78 * broad + 0.22 * margin;
+        let threshold = 1.16 - 1.32 * coverage;
+        smooth((wetness - threshold + 0.16) / 0.38)
+    }
+
+    /// Visit every evolved bank of one air-frame lattice site.
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "a unit hash selects one of four baked profiles"
+        reason = "generation is a floor and a unit hash selects a bounded profile"
     )]
     pub fn visit_heaped_plumes(
         &self,
-        site: [i64; 2],
+        [i, j]: [i64; 2],
         time: f64,
         parameters: Parameters,
         share: f64,
@@ -134,36 +153,42 @@ impl Field {
             return;
         }
         let depth = self.types[self.types.len() - 1].depth;
-        self.visit_heaped_generations(
-            site,
-            time,
-            parameters.coverage,
-            share,
-            |cell, age, strength| {
-                let [i, j, g] = cell.identity;
-                let random = |stream| self.random(i, j, g, stream);
-                let height =
-                    (depth[0] + (depth[1] - depth[0]) * cell.depth) * (0.78 + 0.22 * random(306));
-                let width = cell.radius.min(self.profile.pitch * 0.65);
-                let (sin, cos) = (TAU * random(301)).sin_cos();
-                visit(HeapedPlume {
-                    origin: [
-                        cell.centre[0],
-                        kind.base + (strength - 1.0) * height,
-                        cell.centre[1],
-                    ],
-                    half_width: [
-                        width * (0.86 + 0.14 * random(302)),
-                        width * (0.79 + 0.21 * random(303)),
-                    ],
-                    height,
-                    heading: [cos, sin],
-                    profile: (random(304) * PROFILE_COUNT as f64) as usize,
-                    strength,
-                    age,
-                });
-            },
-        );
+        let generation = (time / self.profile.period - self.random(i, j, 0, 1)).floor() as i64;
+        for g in [generation.wrapping_sub(1), generation] {
+            let cell = self.cell(i, j, g);
+            let age = (time - cell.birth) / cell.life;
+            if !(0.0..1.0).contains(&age) {
+                continue;
+            }
+            let growth = self.regional_growth(cell.centre, parameters.coverage);
+            if growth == 0.0 {
+                continue;
+            }
+            let life = (PI * age).sin().powi(2);
+            let strength = life * growth * share;
+            let random = |stream| self.random(i, j, g, stream);
+            let profile = (random(304) * PROFILE_COUNT as f64) as usize;
+            let height = (depth[0] + (depth[1] - depth[0]) * cell.depth)
+                * (0.36 + 0.64 * growth)
+                * (0.86 + 0.14 * random(306));
+            let width = self.profile.pitch
+                * (0.31 + (BANK_HALF_WIDTH - 0.31) * growth)
+                * (0.74 + 0.26 * random(307));
+            let (sin, cos) = (TAU * random(301)).sin_cos();
+            visit(HeapedPlume {
+                origin: [
+                    cell.centre[0],
+                    kind.base + (life - 1.0) * height * 0.60,
+                    cell.centre[1],
+                ],
+                half_width: [width, width * (0.61 + 0.32 * random(303))],
+                height,
+                heading: [cos, sin],
+                profile,
+                strength,
+                age,
+            });
+        }
     }
 
     #[expect(
@@ -178,20 +203,19 @@ impl Field {
         share: f64,
         mut visit: impl FnMut(PlumeColumn),
     ) {
-        let [x, z] = air.map(|axis| (axis / self.profile.pitch).floor() as i64);
-        for dx in -1..=1 {
-            for dz in -1..=1 {
-                self.visit_heaped_plumes(
-                    [x.wrapping_add(dx), z.wrapping_add(dz)],
-                    time,
-                    parameters,
-                    share,
-                    |plume| {
-                        if let Some(column) = plume.column(air) {
-                            visit(column);
-                        }
-                    },
-                );
+        if parameters.coverage <= 0.0 || share <= 0.0 {
+            return;
+        }
+        let reach = self.heaped_bank_reach();
+        let first = air.map(|axis| ((axis - reach) / self.profile.pitch).floor() as i64);
+        let last = air.map(|axis| ((axis + reach) / self.profile.pitch).floor() as i64);
+        for x in first[0]..=last[0] {
+            for z in first[1]..=last[1] {
+                self.visit_heaped_plumes([x, z], time, parameters, share, |plume| {
+                    if let Some(column) = plume.column(air) {
+                        visit(column);
+                    }
+                });
             }
         }
     }
@@ -386,6 +410,25 @@ mod tests {
                     .all(|(&value, reached)| value == 0 || reached)
             );
         }
+    }
+
+    #[test]
+    fn regional_growth_leaves_dry_interiors_and_contiguous_wet_sites() {
+        let field = weather();
+        let pitch = field.profile.pitch;
+        let mut wet_pair = false;
+        let mut dry_pair = false;
+        for z in -16..=16 {
+            for x in -16..16 {
+                let centre = [f64::from(x) * pitch, f64::from(z) * pitch];
+                let growth = field.regional_growth(centre, 0.50);
+                let neighbour = field.regional_growth([centre[0] + pitch, centre[1]], 0.50);
+                wet_pair |= growth > 0.85 && neighbour > 0.85;
+                dry_pair |= growth == 0.0 && neighbour == 0.0;
+                assert!(field.regional_growth(centre, 0.60) >= growth);
+            }
+        }
+        assert!(wet_pair && dry_pair);
     }
 
     #[test]

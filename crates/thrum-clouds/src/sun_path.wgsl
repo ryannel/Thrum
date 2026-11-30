@@ -24,10 +24,10 @@ fn bilinear(field:texture_2d_array<f32>,coordinate:vec2<f32>,level:i32)->vec4<f3
 @group(0) @binding(11) var<storage, read> weather_profiles: array<u32>;
 @group(0) @binding(12) var<storage, read> weather_volume: WeatherVolumeView;
 
-fn density(point: vec3<f32>) -> f32 {
+fn density(point: vec3<f32>, footprint: f32) -> f32 {
     let uv = point / 6400.0 + vec3(p.erosion.y, 0.0, p.erosion.z);
     let threshold = weather_threshold(point, shape_noise, noise_sampler, p.puff_noise, p.volume.z, p.erosion.x, false);
-    return procedural_density(point, p.erosion.w, p.weather, shape_noise, noise_sampler,
+    return procedural_density(point, footprint, p.weather, shape_noise, noise_sampler,
         uv, p.bank_noise, p.physical.w, p.erosion.x, p.volume.xy, threshold).x;
 }
 
@@ -43,7 +43,10 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
     let start = vec3(xy.x, p.physical.x, xy.y) + p.direction.xyz * ((p.physical.y - p.physical.x) / p.direction.y);
     var distance = 0.0;
     var occupied_until = 0.0;
-    let sample_width = clamp(p.erosion.w * 0.6, 55.0, 240.0);
+    // The coarse light texel spans a bundle of rays. Resolve smaller
+    // features along each ray, then blend neighbouring rays at lookup.
+    let footprint = p.erosion.w * 0.60;
+    let sample_width = clamp(footprint * 0.60, 45.0, 180.0);
     for(var slice=0u;slice<p.rows.z;slice++) {
         if sparse && slice > 0u {
             let end = f32(slice) * dh / p.direction.y;
@@ -60,7 +63,7 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
                 let width = min(min(end, occupied_until) - distance, sample_width);
                 if width <= 0.0 { break; }
                 let point = start - p.direction.xyz * (distance + 0.5 * width);
-                tau += density(point) * width;
+                tau += density(point, footprint) * width;
                 tau += placed_sun_depth(point, width * p.direction.y);
                 distance += width;
             }
@@ -76,7 +79,7 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
                 let sub = max(0.0, min(spacing, dh - start));
                 let height = p.physical.y - (f32(slice - 1u) * dh + start + 0.5 * sub);
                 let offset=p.direction.xz*(height-p.physical.x)/p.direction.y;
-                tau+=density(vec3<f32>(xy.x+offset.x,height,xy.y+offset.y))*sub/p.direction.y;
+                tau+=density(vec3<f32>(xy.x+offset.x,height,xy.y+offset.y),p.erosion.w)*sub/p.direction.y;
                 tau += placed_sun_depth(vec3(xy.x + offset.x, height, xy.y + offset.y), sub);
             }
         }

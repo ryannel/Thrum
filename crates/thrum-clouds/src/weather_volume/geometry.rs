@@ -74,9 +74,14 @@ pub(crate) fn append(
     if count > capacity - offset {
         return Err(Error::DeviceLimit("weather puff bins"));
     }
-    let first = metres.map(|axis| (axis / pitch).floor() - 1.0);
+    let reach = if plume {
+        field.heaped_bank_reach() + apron
+    } else {
+        pitch
+    };
+    let first = metres.map(|axis| ((axis - reach) / pitch).floor());
     let last = std::array::from_fn::<_, 2, _>(|axis| {
-        ((metres[axis] + f64::from(size[axis]) * spacing) / pitch).floor() + 1.0
+        ((metres[axis] + f64::from(size[axis]) * spacing + reach) / pitch).floor()
     });
     let to_index = |value: f64| {
         if value.is_finite() && value.abs() < f64::from(i32::MAX - 1024) {
