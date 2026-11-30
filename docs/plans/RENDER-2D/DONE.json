@@ -818,7 +818,7 @@
     {
       "id": "WP7",
       "name": "A frame function can dress a moving world sprite while the GPU interpolates its pose",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The submitted sprite matches the existing sprite_rows pose and colour fixture. Its overlap follows the retained order defined in mechanism 4.",
       "items": [
         {
@@ -829,8 +829,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP7/revised-wp7-item-metal.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -839,22 +839,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RENDER-2D/WP7/revised-proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RENDER-2D/WP7-review.md"
         },
         {
           "id": "WP7.3",
           "statement": "An opting-in source can run its frame functions once per encoded 2D picture with the draw's published pair and alpha, including a picture later discarded. Host creation, resize and device replacement validate its view with zero frame-function calls. Existing sprite sources keep their original SpriteFrame behavior.",
           "ask": "Trace the renderer call sites for creation, resize and device replacement to the view-only operation. Trace normal picture encoding and endpoint capture to one picture callback each, using the sample that reaches the draw. Where do submission and discard finish that picture without repeating the callback? Show how a source implementing only the existing sprites method supplies its view and frame through the defaults.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RENDER-2D/WP7/revised-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RENDER-2D/WP7-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The picture callback cannot refresh its own borrowed changes",
+          "item": "WP7.3",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
