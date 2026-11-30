@@ -17,6 +17,7 @@ enum Measurement {
         top: f32,
         requested: f32,
         bed: Option<f64>,
+        lake_section: Vec<[f32; 3]>,
     },
     CrestSection(Vec<[f32; 3]>),
     Vista(Vec<Value>),
@@ -40,6 +41,7 @@ impl Placement {
             top,
             requested,
             bed,
+            lake_section,
         } = &self.measurement
         else {
             match &self.measurement {
@@ -75,6 +77,9 @@ impl Placement {
             "presentation_seconds": presentation_seconds,
             "warm_steps": 24
         });
+        if !lake_section.is_empty() {
+            record["lake_section"] = json!(lake_section);
+        }
     }
 }
 
@@ -164,10 +169,14 @@ pub(super) fn place(
         controls["camera.vertical_offset"] = json!(top + requested - (y - 8.0));
         controls[angle] = json!(saved_angle);
         fixture.parameters(&controls.to_string());
+        let lake_section = probe_bed.map_or_else(Vec::new, |map| {
+            lake_section(fixture, depth, time, &probe, map)
+        });
         Measurement::LowEye {
             top,
             requested,
             bed,
+            lake_section,
         }
     } else if vista {
         let mut bands = Vec::new();
@@ -204,4 +213,48 @@ pub(super) fn place(
         probe,
         horizontal: [x, z],
     })
+}
+
+fn lake_section(
+    fixture: &mut Fixture,
+    depth: &DepthTap,
+    time: f64,
+    nadir: &FrameSample,
+    map: &thrum_water_model::Map,
+) -> Vec<[f32; 3]> {
+    let view = fixture.frame_without_timings(time);
+    assert_eq!(view.tick, nadir.tick);
+    assert_eq!(
+        view.presentation_alpha.to_bits(),
+        nadir.presentation_alpha.to_bits()
+    );
+    let frame = fixture
+        .host
+        .source()
+        .frame(
+            fixture.host.world().source(),
+            view.presentation_alpha,
+            fixture.extent,
+            None,
+        )
+        .expect("lake section view");
+    let matrix = glam::Mat4::from_cols_array_2d(&frame.view.view_proj_columns());
+    let [width, height] = fixture.extent;
+    let samples = depth.read(fixture);
+    (0..height)
+        .filter_map(|row| {
+            let column = width / 2;
+            let reversed = samples[(row * width + column) as usize];
+            if reversed <= 0.0 {
+                return None;
+            }
+            let world = world_at(matrix, fixture.extent, [column, row], reversed).to_array();
+            let [x, y, z] = world.map(f64::from);
+            let lake = map.sample([x, z])?;
+            (lake.body == 1
+                && lake.bed.is_some_and(|bed| y > bed + 0.05)
+                && (y - lake.row.level).abs() < 0.75)
+                .then_some(world)
+        })
+        .collect()
 }

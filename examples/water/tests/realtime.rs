@@ -337,6 +337,11 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     };
     let mut runtime =
         Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game runtime");
+    if temporal {
+        // Motion review needs submitted images and history identities only.
+        // Keep the optional timestamp resolve and readback out of this take.
+        runtime.set_timing_requested(false);
+    }
     if let Ok(value) = std::env::var("THRUM_WATER_RENDER_SCALE") {
         let percent: u32 = value.parse().expect("render scale percent");
         let scale = thrum_render::synthetic::RenderScale::STEPS
