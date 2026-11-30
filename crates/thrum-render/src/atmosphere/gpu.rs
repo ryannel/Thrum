@@ -102,6 +102,7 @@ pub(crate) struct AtmospherePrepared {
     pending_sky: Option<(SyntheticView, [f32; 3])>,
     sky_pipeline: wgpu::RenderPipeline,
     sky_groups: [wgpu::BindGroup; 2],
+    sky_draws: Option<[wgpu::RenderBundle; 2]>,
     pub(super) overlay: Option<super::overlay::Target>,
     chart_lighting: Option<super::overlay::ChartLightingPass>,
     diffuse_pipeline: wgpu::ComputePipeline,
@@ -418,6 +419,7 @@ impl AtmospherePrepared {
             pending_sky: None,
             sky_pipeline,
             sky_groups,
+            sky_draws: None,
             overlay,
             chart_lighting,
             diffuse_pipeline,
@@ -836,10 +838,30 @@ impl AtmospherePrepared {
         Ok(())
     }
 
+    pub(crate) fn prepare_draws(&mut self, device: &wgpu::Device) {
+        self.sky_draws = Some(self.sky_groups.each_ref().map(|group| {
+            crate::command_recording::fullscreen_bundle(
+                device,
+                "atmosphere background draw",
+                &[
+                    Some(wgpu::TextureFormat::Rgba16Float),
+                    Some(wgpu::TextureFormat::Rg16Float),
+                    Some(wgpu::TextureFormat::R8Unorm),
+                ],
+                Some(DEPTH_FORMAT),
+                &self.sky_pipeline,
+                &[group],
+            )
+        }));
+    }
+
     pub(crate) fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, exposure_side: usize) {
-        pass.set_pipeline(&self.sky_pipeline);
-        pass.set_bind_group(0, &self.sky_groups[exposure_side], &[]);
-        pass.draw(0..3, 0..1);
+        crate::command_recording::draw_fullscreen(
+            pass,
+            &self.sky_pipeline,
+            &[&self.sky_groups[exposure_side]],
+            self.sky_draws.as_ref().map(|draws| &draws[exposure_side]),
+        );
     }
 }
 

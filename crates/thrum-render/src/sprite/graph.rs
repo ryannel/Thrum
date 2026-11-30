@@ -981,7 +981,7 @@ fn record_present(frame: &mut RecordContext<'_>, pass: &CompiledPass) -> Result<
             .encode(
                 frame.encoder,
                 pass,
-                (frame.target.generation, &frame.target.tone_input),
+                (frame.target.generation, &frame.target.tone_input, None),
                 GraphColorAttachment {
                     resource,
                     range: 0..1,

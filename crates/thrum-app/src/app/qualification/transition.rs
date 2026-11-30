@@ -637,17 +637,42 @@ fn sample_record(sample: &thrum_render::runtime::FrameSample) -> Value {
         "culling_counts": sample.camera_culling.map(|counts| [counts.active, counts.drawn, counts.prepass]),
         "native_segment": sample.native_segment.as_ref().map(|segment| json!({
             "pass": segment.pass_name(),
+            "generation": segment.generation,
+            "submission": segment.submission,
             "outcome": format!("{:?}", segment.outcome()),
         })),
+        "command_recording": sample.command_recording.as_deref().map(recording_record),
         "gpu_span_ns": sample.gpu_pass_ns.as_ref().and_then(thrum_render::timing::SceneGpuTimings::timed_pass_span_nanoseconds),
         "tick_cpu_ns": sample.tick_cpu.as_nanos(),
         "extract_cpu_ns": sample.extract_cpu.as_nanos(),
         "upload_cpu_ns": sample.upload_cpu.as_nanos(),
         "encode_cpu_ns": sample.encode_cpu.as_nanos(),
+        "wall_ns": sample.wall.as_nanos(),
         "render_cpu_ns": sample.render_cpu.as_nanos(),
         "culling": format!("{:?}", sample.culling_mode),
         "debug_load_ns": sample.gpu_pass_ns.as_ref().and_then(|gpu| gpu.passes().iter().find(|pass| pass.name.ends_with("debug load")).map(|pass| pass.nanoseconds)),
         "quality": sample.governor.as_ref().map(governor_record),
+    })
+}
+
+fn recording_record(record: &thrum_render::runtime::CommandRecording) -> Value {
+    let span = |s: thrum_render::runtime::RecordingSpan| json!([s.wall_ns, s.thread_ns]);
+    json!({
+        "prepare": span(record.prepare),
+        "scene": span(record.scene),
+        "output": span(record.output),
+        "finish": span(record.finish),
+        "submit": span(record.submit),
+        "direct_commands": record.direct_commands,
+        "prepared_draws": record.prepared_draws,
+        "command_buffers": record.command_buffers,
+        "native": record.native.as_ref().map(|native| json!({
+            "preceding_finish": span(native.preceding_finish),
+            "record": span(native.record),
+            "finish": span(native.finish),
+            "join": span(native.join),
+            "helper": native.helper,
+        })),
     })
 }
 

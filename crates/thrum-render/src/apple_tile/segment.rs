@@ -334,6 +334,10 @@ impl NativeBinding {
         Ok(NativeFrame {
             binding: Arc::clone(self),
             values,
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            pass: state.report.pass,
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            recording: std::cell::Cell::new(None),
             reset,
             twin: state.report.twin.is_some(),
             fail_completion: std::mem::take(&mut state.fail_next),
@@ -356,6 +360,10 @@ pub(crate) struct NativeFrame {
     twin: bool,
     fail_completion: bool,
     settled: bool,
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pass: &'static str,
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    recording: std::cell::Cell<Option<crate::command_recording::NativeRecording>>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     receipt: Mutex<Option<super::metal::Receipt>>,
 }
@@ -389,19 +397,69 @@ impl NativeFrame {
         }
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         {
+            use crate::command_recording::{Clock, NativeRecording};
+
             let preceding = std::mem::replace(
                 encoder,
                 device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default()),
             );
-            segments.push(preceding.finish());
-            let mut raw = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some(self.binding.report().pass),
-            });
-            let receipt = super::metal::record(&mut raw, |buffer| {
-                provider.record_native(buffer, self.values, self.reset);
-            });
+            let observed = crate::command_recording::observed();
+            let finish_preceding = move || {
+                let clock = Clock::start(observed);
+                (preceding.finish(), Clock::stop(clock))
+            };
+            let record_native = || {
+                let clock = Clock::start(observed);
+                let mut raw = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some(self.pass),
+                });
+                let receipt = super::metal::record(&mut raw, |buffer| {
+                    provider.record_native(buffer, self.values, self.reset);
+                });
+                let record = Clock::stop(clock);
+                let clock = Clock::start(observed);
+                let buffer = raw.finish();
+                (buffer, receipt, record, Clock::stop(clock))
+            };
+            let mut timing = NativeRecording::default();
+            #[cfg(target_os = "macos")]
+            {
+                timing.helper = crate::command_recording::parallel();
+            }
+            let ((preceding, preceding_finish), (raw, receipt, record, finish)) = if timing.helper {
+                std::thread::scope(|scope| {
+                    // Only the detached wgpu encoder moves. The native provider
+                    // still records on the render worker, with its slot reserved.
+                    let helper = scope.spawn(finish_preceding);
+                    let native = record_native();
+                    let join = Clock::start(observed);
+                    let preceding = helper.join().expect("preceding encoder finish");
+                    timing.join = Clock::stop(join);
+                    (preceding, native)
+                })
+            } else {
+                (finish_preceding(), record_native())
+            };
+            if observed {
+                timing.preceding_finish = preceding_finish;
+                timing.record = record;
+                timing.finish = finish;
+                self.recording.set(Some(timing));
+            }
+            segments.push(preceding);
             *self.receipt.lock().expect("exclusive native receipt") = Some(receipt);
-            segments.push(raw.finish());
+            segments.push(raw);
+        }
+    }
+
+    pub(crate) fn take_recording(&self) -> Option<crate::command_recording::NativeRecording> {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        {
+            self.recording.take()
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        {
+            None
         }
     }
 

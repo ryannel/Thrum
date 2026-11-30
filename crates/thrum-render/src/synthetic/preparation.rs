@@ -81,6 +81,9 @@ impl PreparedSynthetic {
         let selection = internal.or(admitted);
         let meshes = selection.as_ref();
         let generation = capabilities.generation();
+        let prepared_draws = crate::command_recording::prepares_draws(
+            capabilities.recipe().map_err(RenderError::Recipe)?,
+        );
         checked_display_gain(exposure)?;
         let (light_data, background, presentation_light_clamps) = pack_frame_lighting(lighting)?;
         // Prepare the declared shadow recipe even while the Sun is dark, so a
@@ -491,6 +494,9 @@ impl PreparedSynthetic {
                 shadow_enabled,
                 scene.sun_optical_depth.as_ref().zip(cloud.as_ref()),
             );
+            if prepared_draws {
+                air.prepare_draws(device);
+            }
         }
         let local_lights = storage_buffer(
             device,
@@ -1016,6 +1022,7 @@ impl PreparedSynthetic {
                 device,
                 PipelineRole::Display.pipeline_key(generation, SYNTHETIC_REVISION),
             )
+            .with_prepared_draws(prepared_draws)
         };
         let prepare_temporal = || {
             let temporal = temporal::TemporalInputs::new(device);

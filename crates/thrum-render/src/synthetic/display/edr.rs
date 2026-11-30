@@ -9,6 +9,8 @@ use crate::{
 };
 use wgpu::util::DeviceExt as _;
 
+pub(crate) type Input<'a> = (u64, &'a wgpu::BindGroup, Option<&'a wgpu::RenderBundle>);
+
 /// Prepared with the SDR stage so a display mode change needs no compilation.
 #[derive(Clone)]
 pub(crate) struct EdrTone {
@@ -18,6 +20,21 @@ pub(crate) struct EdrTone {
 }
 
 impl EdrTone {
+    pub(super) fn prepare_draw(
+        &self,
+        device: &wgpu::Device,
+        input: &wgpu::BindGroup,
+    ) -> wgpu::RenderBundle {
+        crate::command_recording::fullscreen_bundle(
+            device,
+            "EDR tone draw",
+            &[Some(wgpu::TextureFormat::Rgba16Float)],
+            None,
+            &self.pipeline,
+            &[input, &self.group],
+        )
+    }
+
     pub(super) fn prepare(
         device: &DeviceSite,
         shader: &wgpu::ShaderModule,
@@ -94,7 +111,7 @@ impl EdrTone {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         compiled: &CompiledPass,
-        input: (u64, &wgpu::BindGroup),
+        input: Input<'_>,
         output: GraphColorAttachment<'_>,
         timings: Option<&mut GpuTimings>,
         (presenter, binding): (&SurfacePresenter, &PresentationBinding),
@@ -103,15 +120,17 @@ impl EdrTone {
         if output.view.texture().format() != wgpu::TextureFormat::Rgba16Float {
             return Err(RenderError::TargetExtent);
         }
-        let (generation, group) = input;
+        let (generation, group, draw) = input;
         let mut pass = compiled
             .begin_render(encoder, [Some(output)], None, generation, timings)?
             .ok_or(RenderError::GraphPassMismatch)?;
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, group, &[]);
-        pass.set_bind_group(1, &self.group, &[]);
         presenter.set_viewport(&mut pass, binding);
-        pass.draw(0..3, 0..1);
+        crate::command_recording::draw_fullscreen(
+            &mut pass,
+            &self.pipeline,
+            &[group, &self.group],
+            draw,
+        );
         if let Some(overlay) = overlay {
             overlay.draw_float(&mut pass, presenter.profile().extent);
         }

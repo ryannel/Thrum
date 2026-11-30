@@ -14,6 +14,8 @@ use std::{
 #[cfg(target_arch = "wasm32")]
 pub(crate) use web_time::Instant;
 
+use crate::command_recording::{self, Clock};
+pub use crate::command_recording::{CommandRecording, NativeRecording, RecordingSpan};
 use crate::contribution::{ContributionPasses, SceneContribution};
 use crate::{
     capabilities::DeviceCapabilities,
@@ -496,6 +498,8 @@ pub struct FrameSample {
     pub view_update_ns: u32,
     /// CPU time through command encoding, finish, submit and completion registration.
     pub encode_cpu: Duration,
+    /// Detailed command recording receipt for an explicit Mac diagnostic run.
+    pub command_recording: Option<Box<CommandRecording>>,
     /// CPU wall time for this drive call, including nonblocking GPU polling.
     /// Separate completed-report draining is outside this value.
     pub wall: Duration,
@@ -2373,6 +2377,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 upload_cpu,
                 view_update_ns: duration_ns_u32(view_update_cpu),
                 encode_cpu: Duration::ZERO,
+                command_recording: None,
                 wall: Duration::ZERO,
                 render_cpu: Duration::ZERO,
                 gpu_pass_ns: None,
@@ -2448,6 +2453,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         slot_index: usize,
         mut prepared: PreparedSample,
     ) -> Result<RecordedScene, FrameError> {
+        let observed = command_recording::observed();
+        let preparation = Clock::start(observed);
         self.refresh_capture_capacity();
         prepared.sample.interface = self.sample_interface(slot_index)?;
         let start = Instant::now();
@@ -2485,6 +2492,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let timings = timing_requested.then_some(&mut slot.timing.queries);
         let readback = capture.map(|(_, readback)| readback);
         let contribution = self.contribution.as_deref_mut();
+        let prepare = Clock::stop(preparation);
+        command_recording::count_draws(observed);
+        let scene = Clock::start(observed);
         let encoded = match (&self.prepared, &slot.target) {
             (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) => scene
                 .encode_contributed(
@@ -2518,6 +2528,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             ),
             _ => Err(RenderError::StaleTarget),
         };
+        let scene = Clock::stop(scene);
+        let (direct_commands, prepared_draws) = command_recording::take_draw_counts();
         if let Err(error) = encoded {
             drop(encoder);
             if let Some(index) = capture_slot
@@ -2529,6 +2541,18 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.flush_staged_uploads()?;
             discarded.map_err(|timing| FrameError::gpu("render timing discard", timing))?;
             return Err(FrameError::gpu("render encode", error));
+        }
+        if observed {
+            prepared.sample.command_recording = Some(Box::new(CommandRecording {
+                prepare,
+                scene,
+                native: native
+                    .as_ref()
+                    .and_then(crate::synthetic::NativeFrame::take_recording),
+                direct_commands,
+                prepared_draws,
+                ..CommandRecording::default()
+            }));
         }
         if let Some(quality) = &mut prepared.sample.governor {
             let scene = self.prepared.three_d();
@@ -2582,6 +2606,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             view_history_epoch,
         } = prepared;
         let finish_start = Instant::now();
+        let observed = sample.command_recording.is_some();
+        let output_clock = Clock::start(observed);
         let admission = self.check_native_completion().and_then(|()| admit());
         let slot = &mut self.slots[slot_index];
         if let Err(error) = admission {
@@ -2601,6 +2627,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .submitted_capture
             .as_ref()
             .is_some_and(|tap| tap.source == crate::synthetic::CaptureSource::Edr);
+        command_recording::count_draws(observed);
         let (surface_presented, surface_error) = presentation::encode_surface_pass(
             &self.prepared,
             self.interface.as_deref(),
@@ -2612,6 +2639,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             capture_slot.is_some(),
             report,
         );
+        let (direct_commands, prepared_draws) = command_recording::take_draw_counts();
         if let Some(stats) = &mut sample.interface
             && let Some(stage) = &self.interface
         {
@@ -2691,11 +2719,23 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
         let slot = &mut self.slots[slot_index];
         slot.render_done.store(false, Ordering::Release);
-        self.queue.submit(
-            segments
-                .into_iter()
-                .chain(std::iter::once(encoder.finish())),
-        );
+        let output = Clock::stop(output_clock);
+        let clock = Clock::start(observed);
+        let trailing = encoder.finish();
+        let finish = Clock::stop(clock);
+        let command_buffers = segments.len() + 1;
+        let clock = Clock::start(observed);
+        self.queue
+            .submit(segments.into_iter().chain(std::iter::once(trailing)));
+        let submit = Clock::stop(clock);
+        if let Some(recording) = &mut sample.command_recording {
+            recording.output = output;
+            recording.finish = finish;
+            recording.submit = submit;
+            recording.command_buffers = command_buffers;
+            recording.direct_commands += direct_commands;
+            recording.prepared_draws += prepared_draws;
+        }
         let native = native.map(|native| {
             let (completion, segment) = native.submitted(
                 self.generation,

@@ -136,6 +136,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 upload_cpu,
                 view_update_ns: duration_ns_u32(upload_cpu),
                 encode_cpu: Duration::ZERO,
+                command_recording: None,
                 wall: Duration::ZERO,
                 render_cpu: Duration::ZERO,
                 gpu_pass_ns: None,

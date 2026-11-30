@@ -156,6 +156,7 @@ pub(crate) struct SdrToneStage {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     pub(super) edr: Option<edr::EdrTone>,
+    prepare_draws: bool,
 }
 
 /// Graph-bound colour, motion and matching exposure for the retained SDR stage.
@@ -194,6 +195,8 @@ pub(crate) struct PreToneViews<'a> {
 /// Replacing a binding requires a graph compiled with that binding's resources.
 pub(crate) struct PreparedPreToneInput {
     groups: [wgpu::BindGroup; 2],
+    sdr_draws: Option<[wgpu::RenderBundle; 2]>,
+    edr_draws: Option<[wgpu::RenderBundle; 2]>,
     pub(super) colour: wgpu::TextureView,
     input: PreToneInput,
     generation: u64,
@@ -216,8 +219,12 @@ impl PreparedPreToneInput {
         &self.input
     }
 
-    pub(super) fn edr_binding(&self, exposure_side: usize) -> (u64, &wgpu::BindGroup) {
-        (self.generation, &self.groups[exposure_side])
+    pub(super) fn edr_binding(&self, side: usize) -> edr::Input<'_> {
+        (
+            self.generation,
+            &self.groups[side],
+            self.edr_draws.as_ref().map(|draws| &draws[side]),
+        )
     }
 
     pub(super) fn check_pass(&self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -288,7 +295,13 @@ impl SdrToneStage {
             pipeline,
             layout: layout.into_raw(),
             edr,
+            prepare_draws: false,
         }
+    }
+
+    pub(super) fn with_prepared_draws(mut self, enabled: bool) -> Self {
+        self.prepare_draws = enabled;
+        self
     }
 
     /// Prepare an admitted input without compiling shaders or changing arithmetic.
@@ -320,17 +333,35 @@ impl SdrToneStage {
         }) {
             return Err(RenderError::GraphPassMismatch);
         }
+        let groups = views.exposure.each_ref().map(|exposure| {
+            prepare_group(device, &self.layout, views.colour, views.motion, exposure)
+        });
+        let sdr_draws = self.prepare_draws.then(|| {
+            groups.each_ref().map(|group| {
+                crate::command_recording::fullscreen_bundle(
+                    device,
+                    "SDR tone draw",
+                    &[Some(OUTPUT_FORMAT)],
+                    None,
+                    &self.pipeline,
+                    &[group],
+                )
+            })
+        });
+        let edr_draws = self
+            .edr
+            .as_ref()
+            .filter(|_| self.prepare_draws)
+            .map(|tone| {
+                groups
+                    .each_ref()
+                    .map(|group| tone.prepare_draw(device, group))
+            });
         Ok(PreparedPreToneInput {
             colour: views.colour.clone(),
-            groups: std::array::from_fn(|side| {
-                prepare_group(
-                    device,
-                    &self.layout,
-                    views.colour,
-                    views.motion,
-                    &views.exposure[side],
-                )
-            }),
+            groups,
+            sdr_draws,
+            edr_draws,
             input,
             generation: self.key.device_generation,
         })
@@ -445,9 +476,13 @@ impl SdrToneStage {
                 timings,
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &input.groups[output.exposure_side], &[]);
-        pass.draw(0..3, 0..1);
+        let side = output.exposure_side;
+        crate::command_recording::draw_fullscreen(
+            &mut pass,
+            &self.pipeline,
+            &[&input.groups[side]],
+            input.sdr_draws.as_ref().map(|draws| &draws[side]),
+        );
         Ok(())
     }
 }

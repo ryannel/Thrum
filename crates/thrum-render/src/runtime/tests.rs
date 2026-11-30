@@ -27,6 +27,7 @@ pub(super) fn sample(tick: u64) -> FrameSample {
     FrameSample {
         output: super::FrameOutput::native([64, 64]),
         native_segment: None,
+        command_recording: None,
         tick,
         presentation_alpha: 1.0,
         display_phase: 1.0,
