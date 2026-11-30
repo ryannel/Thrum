@@ -258,3 +258,8 @@
   fell from 43 to 25, and exact retry wall time from 173.423 s to 113.395 s. The phase-by-phase load
   record shows comparable load in the retries and higher stock load leading into the first pass.
   [Matched Mac pair](../../../.orchestrate/evidence/GATE-TIME/WP21/requalification/pair/record.md)
+- 2026-11-30 WP21's three Mac transition replays passed with matching baseline cases and guards at 255.907 s
+  median. The full-workspace fallback passed in 588.565 s after recovering 70 first-pass timeouts. The replay
+  recorded four to five other builder worktrees and overlapping outside checks. The stronger load evidence
+  follows the original activation, whose boundary still governs WP5.
+  [Integrated Mac qualification](../../../.orchestrate/evidence/GATE-TIME/WP21/requalification/integrated.md)

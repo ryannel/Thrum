@@ -1051,8 +1051,8 @@
           "statement": "The configured runner completes three predeclared distinct candidate transitions under the usual concurrent builder load at a median whole-command wall time of at most 300 seconds. Record: predeclared bases, candidates and starting cache states including a cold or fallback transition, two package selections and one whole workspace, with active builders, overlapping checks and full output.",
           "ask": "Do the three runs cover the design's transitions with comparable production contention, distinct candidate trees and equivalent baseline coverage? Using command wall time including waits, does their median meet 300 s before the production acceptance window opens?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/requalification/integrated.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         }
