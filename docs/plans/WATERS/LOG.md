@@ -2609,3 +2609,8 @@
   Metal and Chrome captures show the lake during pans and increasing wind. The Metal TAAU cut clears the
   predecessor on its first new frame. The 1440p Metal record compares zero, one and two active views under load.
   [Target proofs and inspection notes](../../../.orchestrate/evidence/WATERS/WP14/README.md).
+- 2026-12-01 WP14 rough reflection retake. A narrower 40 m sea view shows the island's broken olive and ochre
+  reflection below the shallow rim. The filter keeps premultiplied colour and coverage paired at grazing angles.
+  An independent inspection identified the reflection before seeing the matched zero-view control. The Metal and
+  Chrome wind retakes recorded zero omissions.
+  [Final reflection and wind captures](../../../.orchestrate/evidence/WATERS/WP14/README.md).
