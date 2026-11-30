@@ -222,7 +222,7 @@
         {
           "verdict": "fail",
           "commit": "2d4a1a199881e04a41f867e26fd92e4fe06c94af",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review-1.md",
           "items": {
             "WP3.1": "fail",
             "WP3.2": "fail",
@@ -272,6 +272,36 @@
             "turns": 1
           },
           "at": "2026-11-29T15:57:12Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "6a42da58a1bd07a8968af950841b14c1bdb43cfb",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass"
+          },
+          "summary": "All six items pass. On the WP6 integration, all 4,584 timed submissions across the valley and exit redrew the Sun horizon layer and ran its air-shadow reader. The submitted Sun map is readable and counted once per slot on both Mac recipes, the approved shadow cues survive, and WP7 receives **0 ms of WP3 recovery** on each route.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 149998,
+            "cached": 6915328,
+            "output": 22182,
+            "turns": 1
+          },
+          "at": "2026-11-30T01:16:57Z"
         }
       ],
       "authorised": {
@@ -307,6 +337,13 @@
           "output": 58740,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "6a42da58a1bd07a8968af950841b14c1bdb43cfb",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP3-review.md",
+        "checked": "0f881c3b6f8f38f18e1d10dd55460904b83a9a1d",
+        "at": "2026-11-30T01:16:57Z"
       }
     },
     "WP4": {
