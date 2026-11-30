@@ -230,6 +230,19 @@ mod flow {
             .find(|(name, _)| name == "water parameters")
             .expect("shared water uniform");
         *parameters -= FIELD_AND_CREST_BYTES;
+        // The accepted displacement snapshot belongs to wave history and
+        // has the same layout whether the map has flow bands or not.
+        for (label, expected_bytes) in [
+            ("accepted water long displacement", 5_242_880),
+            ("accepted water parameters", 704),
+            ("accepted water wind displacement", 7_864_320),
+        ] {
+            let index = resources
+                .iter()
+                .position(|(name, _)| name == label)
+                .expect("wave history allocation");
+            assert_eq!(resources.swap_remove(index).1, expected_bytes, "{label}");
+        }
         resources.sort();
         let before: serde_json::Value =
             serde_json::from_str(include_str!("fixtures/flow-opt-out-pre-wp5.json"))

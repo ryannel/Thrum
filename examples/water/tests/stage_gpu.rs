@@ -30,8 +30,8 @@ fn lake_stage_floods_and_drains_the_hollow_without_resetting_history() {
             let step = Duration::from_secs_f64(1.0 / 60.0);
             let before = scene.frame((step * 60 + step / 2).as_secs_f64());
             assert!(
-                scene.witness()[centre][2].abs() >= 65_000.0,
-                "multi-tick advance invalidates history"
+                scene.witness()[centre][2].abs() < 65_000.0,
+                "the compatible lake surface retains history across the forward tick gap"
             );
             assert_eq!(before.tick, 60);
             let px = [
