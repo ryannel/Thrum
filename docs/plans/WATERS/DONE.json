@@ -2263,8 +2263,8 @@
           "statement": "Under TAAU on the Mac's portable recipe the water is stable in motion: no shimmer in the distance, no ghost behind the craft or its foam, no smear on the glitter, no crawl along a waterline or in the channel's carried detail. A camera cut and a rebuild of the water each reset in one frame.",
           "inspect": "`realtime` sequences with temporal sampling selected, of a pan across a gale at low Sun, the craft passing at 12 m/s, a walk along the lake's shore and the channel, a cut, and a profile change: the far sea, the craft's edge, the glitter and the waterlines.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/resume/motion-metal/above-water-review.md",
           "verdict": "",
           "review": ""
         },
