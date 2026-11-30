@@ -197,6 +197,20 @@ impl BrowserScene {
     pub fn frame_ready(&mut self) -> Result<bool, JsValue> {
         self.page.shell.poll_completed().map_err(js)
     }
+    /// Hold the drawn scale for a submitted-capture experiment.
+    /// # Errors
+    /// Refuses an unsupported scale or a scene without portable reconstruction.
+    pub fn set_capture_render_scale(&mut self, percent: u32) -> Result<(), JsValue> {
+        let scale = thrum_render::synthetic::RenderScale::STEPS
+            .into_iter()
+            .find(|scale| scale.percent() == percent)
+            .ok_or_else(|| js("unknown render scale"))?;
+        self.page.shell.set_render_scale(scale).map_err(js)
+    }
+    /// Mark a discontinuous camera edit made by the capture driver.
+    pub fn mark_capture_camera_cut(&mut self) {
+        let _ = self.page.shell.source_mut();
+    }
     /// Enable the qualified submitted-output tap for a fixed capture.
     /// # Errors
     /// Reports asset, input, clock or graphics failures with their cause.
@@ -224,11 +238,15 @@ impl BrowserScene {
             &value,
             &js("frame"),
             &js(format!(
-                "tick={} alpha={} submission={} observation={:.9}",
+                "tick={} alpha={} submission={} observation={:.9} history_current={} history_previous={} render_width={} render_height={}",
                 image.sample.tick,
                 image.sample.presentation_alpha,
                 image.sample.submission_order,
-                image.sample.observation.as_secs_f64()
+                image.sample.observation.as_secs_f64(),
+                image.sample.history_identity[0],
+                image.sample.history_identity[1],
+                image.sample.render_extent[0],
+                image.sample.render_extent[1],
             )),
         )?;
         js_sys::Reflect::set(

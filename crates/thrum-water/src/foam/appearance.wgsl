@@ -63,14 +63,25 @@ fn foam_renewal(cycle: u32, salt: f32) -> vec2<f32> {
 fn gaussian_lower_tail(x: f32) -> f32 {
     return 0.5 * (1.0 + sign(x) * sqrt(1.0 - exp(-0.63662 * x * x)));
 }
-fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, footprint: f32, jacobian: f32,
+fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
     face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
+    let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;
     let support = select(crest_weight(rest, row.level - row.bed, row.gains.x, shape), 0.0, SURF_CACHE_ENABLED);
     let variance = max(0.001, dot(row.gains * row.gains, foam_settings.jacobian_variance)
         + support * (support * shape.crown.z + row.gains.x * shape.crown.w));
-    let wind = smoothstep(5.0, 18.0, length(foam_settings.time_wind.zw));
-    let caps = wind * gaussian_lower_tail((0.82 - mix(jacobian, 1.0, smoothstep(1.0, 9.0, footprint))) / sqrt(variance));
+    let wind_velocity = foam_settings.time_wind.zw;
+    let speed = length(wind_velocity);
+    let wind = smoothstep(5.0, 18.0, speed);
+    let heading = wind_velocity / max(speed, 0.001);
+    // The near field gets its shape from the transported stocks. Offshore,
+    // integrate the broad wind-sea crest across the part of a pixel that
+    // crosses the crest. A long footprint along the ridge does not average
+    // across a whole wave. Beyond one wind wavelength retain the mean only.
+    let cross_crest = abs(dot(dx, heading)) + abs(dot(dy, heading));
+    let crest_filter = smoothstep(6.0, 44.0, cross_crest);
+    let phase = mix(jacobian, 1.0, max(crest_filter, smoothstep(32.0, 96.0, footprint)));
+    let caps = wind * gaussian_lower_tail((0.82 - phase) / sqrt(variance));
     let shore = 1.0 - exp(-1.65 * row.loss);
     // Past the coarse level the caps continue with the mean the level held,
     // placed on crests by the estimator divided by its own expected mean.

@@ -14,9 +14,13 @@ fn crest_crown(height: f32, rest: vec2<f32>, row: SurfaceRow, shape: CrestField,
     let sheltered = 1.0 - smoothstep(0.06, 0.30, row.gains.x);
     let rms = clamp(0.25 * length(row.gains * water.heights), 0.001, shape.crown.x);
     let local_rms = mix(shape.crown.x, rms, sheltered);
-    let local_rise = crest_weight(rest, 4.0 * (row.level - row.bed), 1.0, shape);
+    // Metre-scale fetch waves can steepen in a much shallower column
+    // than the offshore modes. Reach full support above two metres and
+    // taper back through the swash without adding long-band energy.
+    let local_rise = crest_weight(rest, 16.0 * (row.level - row.bed), 1.0, shape);
     let hull_contact = smoothstep(0.02, 0.10, abs(wake_at(rest, 0.0).x));
-    let local_support = mix(support, 0.45 * local_rise * (1.0 - hull_contact), sheltered);
+    let lake_gale = smoothstep(0.5, 0.98, shape.anchor_gain.w);
+    let local_support = mix(support, 0.84 * local_rise * lake_gale * (1.0 - hull_contact), sheltered);
     let scale = 1.0 / (2.05 * local_rms);
     let x = clamp((height - 0.30 * local_rms) * scale, 0.0, 1.0);
     let rise = x * x * (3.0 - 2.0 * x);

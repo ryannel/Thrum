@@ -56,7 +56,7 @@
         let up = abs(sheet_area.y) / max(length(sheet_area), 1e-20);
         let incline = (1.0 - smoothstep(0.52, 0.92, up)) * smoothstep(0.004, 0.042, row.loss);
         let folded = !faces_camera && view.camera_xyz_time.y > row.level;
-        whitewater=foam_surface(input.world,input.rest,row,max(length(dx),length(dy)),determinant,
+        whitewater=foam_surface(input.world,input.rest,row,dx,dy,determinant,
             face, select(0.0, incline, input.surf_weight > 0.0), folded, distant);
         covariance*=1.0-0.65*whitewater.w;
     }
