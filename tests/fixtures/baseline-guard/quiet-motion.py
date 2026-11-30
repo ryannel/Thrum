@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 root = Path.cwd()
@@ -60,5 +61,6 @@ baselines = {'covered_paths': ['scripts/'], 'baselines': [{'id': 'native', 'owne
 with patch.object(verifier, 'registry', return_value=baselines), \
         patch.object(verifier, 'run_stage', side_effect=stage), \
         patch.object(verifier, 'git_version_command', return_value='fixture'), \
+        patch.object(verifier.shutil, 'disk_usage', return_value=SimpleNamespace(free=64 * 1024**3)), \
         patch('run_v1_showcase.store_root', return_value='fixture cooked root'):
     raise SystemExit(verifier.capture(root, motion=True, reservation=token))

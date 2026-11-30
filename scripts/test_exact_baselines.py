@@ -430,6 +430,7 @@ class WasmIdentityTests(unittest.TestCase):
                     patch.object(guard, 'git_version_command', return_value='fixture'), \
                     patch('run_v1_showcase.store_root', return_value='test root'), \
                     patch.object(guard.subprocess, 'check_output', return_value=b''), \
+                    patch.object(guard.shutil, 'disk_usage', return_value=SimpleNamespace(free=64 * 1024**3)), \
                     patch.object(guard, 'run_stage', side_effect=lambda *a, **k: child(*a, **k).returncode), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as stderr:
                 code = guard.verify(root)
