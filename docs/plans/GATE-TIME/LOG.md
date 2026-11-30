@@ -248,3 +248,8 @@
   196.196 s to 176.879 s. First-pass timeouts fell from seven to five and combined serial
   retry wall time fell from 16.720 s to 14.260 s.
   [Loaded Mac comparison](../../../.orchestrate/evidence/GATE-TIME/WP21/pair-v1-native-warm/record.md)
+- 2026-11-30 WP21 review follow-up placed each admitted test in a separate process group and stopped the group
+  on the first-pass deadline or cancellation. On the M3 Max, the review reproducer's helper stopped at the
+  timeout, a queued weight-14 case acquired capacity after timeout, cancellation and parent exit, and the
+  late-join and WP17 fixtures passed at `fe396cd05`.
+  [Mac admission and cleanup proof](../../../.orchestrate/evidence/GATE-TIME/WP21/requalification/admission.md)
