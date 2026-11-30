@@ -11,6 +11,7 @@ use std::{
 struct Policy {
     native: crate::synthetic::NativeWitness,
     native_content_origin: Option<[u32; 2]>,
+    exposure: Option<f32>,
     camera: f32,
     atmosphere: bool,
     reconstruction: bool,
@@ -81,6 +82,9 @@ impl SceneSource<SourceTick> for Policy {
             .with_reconstruction(self.reconstruction)
             .with_history_epoch(history_epoch)
             .with_native_witness(self.native);
+        let view = self
+            .exposure
+            .map_or(Ok(view), |gain| view.with_exposure(gain))?;
         let view = self
             .native_content_origin
             .map_or(view, |origin| view.with_native_content_rect(origin, [2, 2]));

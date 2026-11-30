@@ -580,6 +580,9 @@ fn native_provider_crop_changes_inside_one_generation_and_owns_timing() {
             )
             .unwrap();
             assert!(crate::synthetic::target_allocation::starts() > allocations);
+            // The original diagnostic values saturate the SDR transform at
+            // full exposure. Give both samples resolved, distinct markers.
+            host.source.exposure = Some(1.0 / 4096.0);
             assert!(
                 record(host, FIRST)
                     .submit(Some(&surface))
@@ -588,6 +591,7 @@ fn native_provider_crop_changes_inside_one_generation_and_owns_timing() {
             );
             // Admit slot two while the owner still holds the first submission.
             host.source.native_content_origin = Some(SECOND);
+            host.source.exposure = Some(1.0 / 2048.0);
             let (report, advance) = host.admit_world(Duration::ZERO).unwrap();
             let second = crate::runtime::AdvancedFrame {
                 host: Some(host),
@@ -607,10 +611,17 @@ fn native_provider_crop_changes_inside_one_generation_and_owns_timing() {
                 assert!(pixels[(OUTPUT_PIXELS - 1) * 4] > 0);
                 pixels
             });
-            assert_ne!(pixels[0], pixels[1], "the second slot uses its live crop");
+            let marker = (OUTPUT_PIXELS - 1) * 4;
+            assert!(
+                pixels[1][marker] > pixels[0][marker],
+                "the second slot uses its live crop and exposure"
+            );
             sdr.push(pixels);
         }
-        assert_eq!(sdr[0], sdr[1]);
+        assert!(
+            sdr[0] == sdr[1],
+            "both SDR submissions match the portable twin"
+        );
     });
 }
 

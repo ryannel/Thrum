@@ -5,6 +5,9 @@ use crate::runtime::Instant;
 #[cfg(target_os = "macos")]
 use std::cell::Cell;
 
+#[cfg(target_os = "macos")]
+const DIAGNOSTIC_BUILD: bool = cfg!(any(test, feature = "creation-counters"));
+
 /// Optional encoding measurements from a submitted frame.
 #[derive(Clone, Debug, Default)]
 pub struct CommandRecording {
@@ -108,7 +111,7 @@ fn mode() -> Option<&'static str> {
 pub(crate) fn observed() -> bool {
     #[cfg(target_os = "macos")]
     {
-        matches!(mode(), Some("direct" | "serial" | "parallel"))
+        DIAGNOSTIC_BUILD && matches!(mode(), Some("direct" | "serial" | "parallel"))
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -118,7 +121,9 @@ pub(crate) fn observed() -> bool {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn parallel() -> bool {
-    mode() == Some("parallel")
+    // The paired experiment removed worker CPU but added wall time through
+    // the join. Keep it available to the observer and lifecycle tests.
+    DIAGNOSTIC_BUILD && mode() == Some("parallel")
 }
 
 pub(crate) fn prepares_draws(recipe: crate::capabilities::Recipe) -> bool {
@@ -127,7 +132,7 @@ pub(crate) fn prepares_draws(recipe: crate::capabilities::Recipe) -> bool {
 
 #[cfg(target_os = "macos")]
 fn draw_bundles_enabled() -> bool {
-    mode() != Some("direct")
+    !DIAGNOSTIC_BUILD || mode() != Some("direct")
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -169,7 +174,7 @@ thread_local! {
 
 pub(crate) fn count_draws(run: bool) {
     #[cfg(target_os = "macos")]
-    if run {
+    if DIAGNOSTIC_BUILD && run {
         DRAW_COUNTS.set(Some((0, 0)));
     }
     #[cfg(not(target_os = "macos"))]
@@ -179,7 +184,11 @@ pub(crate) fn count_draws(run: bool) {
 pub(crate) fn take_draw_counts() -> (u32, u32) {
     #[cfg(target_os = "macos")]
     {
-        DRAW_COUNTS.take().unwrap_or_default()
+        if DIAGNOSTIC_BUILD {
+            DRAW_COUNTS.take().unwrap_or_default()
+        } else {
+            (0, 0)
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -194,18 +203,20 @@ pub(crate) fn draw_fullscreen(
     bundle: Option<&wgpu::RenderBundle>,
 ) {
     #[cfg(target_os = "macos")]
-    DRAW_COUNTS.update(|counts| {
-        counts.map(|(direct, prepared)| {
-            if bundle.is_some() {
-                (direct, prepared + 1)
-            } else {
-                (
-                    direct + 2 + u32::try_from(groups.len()).expect("fullscreen bindings"),
-                    prepared,
-                )
-            }
-        })
-    });
+    if DIAGNOSTIC_BUILD {
+        DRAW_COUNTS.update(|counts| {
+            counts.map(|(direct, prepared)| {
+                if bundle.is_some() {
+                    (direct, prepared + 1)
+                } else {
+                    (
+                        direct + 2 + u32::try_from(groups.len()).expect("fullscreen bindings"),
+                        prepared,
+                    )
+                }
+            })
+        });
+    }
     if let Some(bundle) = bundle {
         pass.execute_bundles([bundle]);
     } else {
