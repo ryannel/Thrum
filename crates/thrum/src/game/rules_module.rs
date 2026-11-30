@@ -2,7 +2,7 @@ use crate::{Error, Result};
 
 /// The module whose named functions a checked game may register.
 ///
-/// ```
+/// ```standalone_crate
 /// use thrum::{Game, Scene, rules_module};
 /// mod rules { pub fn step() {} }
 /// fn main() {
@@ -86,7 +86,7 @@ impl RulesModule {
 
 /// Declare the rules module of a checked game at its entry point.
 ///
-/// ```
+/// ```standalone_crate
 /// mod rules { pub fn advance() {} }
 /// fn main() {
 /// let _game = thrum::Game::new("Rockfall").add(thrum::rules_module!(crate::rules))

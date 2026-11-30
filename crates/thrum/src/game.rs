@@ -33,9 +33,12 @@ pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 
 macro_rules! example {
-    ($description:literal, $($code:expr),+ $(,)?) => {
-        concat!($description, "\n\n```\n# use thrum::prelude::*;\n",
+    ($description:literal; $fence:literal; $($code:expr),+ $(,)?) => {
+        concat!($description, "\n\n```", $fence, "\n# use thrum::prelude::*;\n",
                 $($code, "\n",)+ "```\n")
+    };
+    ($description:literal, $($code:expr),+ $(,)?) => {
+        example!($description; ""; $($code),+)
     };
 }
 
@@ -354,7 +357,8 @@ impl Description {
 macro_rules! settings {
     ($game:ident, $description:tt, $builder:literal) => {
         impl $game {
-            #[doc = example!("Declare the checked game's rules module.", "# mod rules {}", "# fn main() {", concat!("# let builder = ", $builder, ";"), "let _builder = builder.add(rules_module!(crate::rules));", "# }")]
+            // `crate::rules` needs the example's own crate root.
+            #[doc = example!("Declare the checked game's rules module."; "standalone_crate"; "# mod rules {}", "# fn main() {", concat!("# let builder = ", $builder, ";"), "let _builder = builder.add(rules_module!(crate::rules));", "# }")]
             #[expect(clippy::should_implement_trait, reason = "add composes the SDK game description")]
             pub fn add(self, part: impl GamePart<Self>) -> Self {
                 part.apply(self)
