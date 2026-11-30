@@ -647,3 +647,7 @@
 - 2026-11-30 Same review, Must Fix 2. The ordinary chart pass shades both the river grid and the connected
   mesh’s wet approach up to the turn. WP6.1 checks refracted bed detail and submitted river surface depth
   at a shallow pixel on each side of the upstream mesh boundary. [Contract checks](DESIGN.md#wp6-contract-checks)
+- 2026-11-30 WP6 builder unblock at `ab50acab3043`. The lead kept the curved mesh for its front-on read.
+  One candidate tucks the sheet under the wet approach, conceals its sides in bank rock, and fades the
+  lower third of unequal tongues into white impact foam and mist. WP6.14 judges the same move on both
+  targets before further qualification. [Curved-mesh verdicts](../../../.orchestrate/evidence/RIVERS/WP6/curved-mesh/EVALUATOR.md) · [Builder sequence](PLAN.md#wp6-a-waterfall-rolls-over-the-rock-breaks-into-accelerating-white-water-and-throws-spray-above-a-churning-pool)

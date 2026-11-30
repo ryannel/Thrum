@@ -606,11 +606,13 @@ pass after the gather, draw the river grid up to the mesh boundary and the mesh'
 there to the turn. Give the grid and approach complementary coverage and use the same chart material
 on both. It refracts the shallow bed from the gather and writes the displayed river surface depth even
 where the bed shows through. Match height, wave displacement, normal and flow phase at the boundary.
-At the turn the approach shares its last edge with the first airborne sheet faces. Only the airborne
-faces enter the pre-gather sheet draws. Bend them over the visible rock nose. Fit the rock beneath the
-wet span so it cannot cut across the turn as a dry shelf. Taper the water to the banks. A broad near
-fold and a recessed far fold give the flank depth. Adjacent triangles share positions, shading normals
-and flow coordinates across the surveyed corner. At trickle the wet width narrows into separate rivulets.
+At the turn, tuck the airborne sheet's first row beneath the moving chart surface within the wet span.
+Carry the chart water over that row as the sheet curves out from under it. Blend the streaks and
+surface normal through the overlap so a ripple can be followed over the rock nose. The chart owns
+the visible water and its depth up to the turn. Only airborne faces enter the pre-gather sheet draws.
+Keep the rock below the wet span and nest the lateral edges of the descent in rock or bank geometry
+on both flanks. From the existing side track the bank should frame the moving tongues while leaving
+the wet turn and central impact in view. At trickle the wet width narrows into separate rivulets.
 
 The presentation may curve across surveyed paths, protrude past the chart edge in air and spread within the
 wet receiving reach. The map supplies the wetted launch region, discharge and plunge line at the current
@@ -626,12 +628,13 @@ No other module needs a different definition of a brink.
 **Move water through the shape.** Use across-lip distance and downhill travel time as the sheet coordinates.
 Integrate distance divided by local speed along the visible curve, using launch speed and the gain from the
 drop. Scroll the material in that time coordinate so a feature covers more metres per second toward the foot.
-Carry the approach's flow direction and phase across the turn. Through the thin upper sheet the rock is
-visible between moving streaks. Farther down, the streaks lengthen and break into broad, shaded whitewater
-on one displaced foam overlay. Use flow-carried noise at coarse and fine scales to erode alpha along the
-sides and lower margin of both the water and the foam. Vary the breakup distance across the span. Apply
-that coverage in colour and opaque depth so rock shows through a torn edge and a faded edge leaves no
-depth silhouette. The lower folds retain opaque interiors lit by the water's Sun and sky.
+Carry the approach's flow direction and phase across the turn. Shape a few tongues of unequal width
+and projection across the connected mesh. Through the thin upper water, rock is visible between moving
+streaks. Let each tongue whiten at a different distance down the face as its streaks lengthen into
+aerated folds. Light their opaque interiors with the water's Sun and sky. Over the lower third of the
+drop, progressively erode each opaque core and its displaced foam overlay into translucent foam streaks
+of uneven length. Use the same eroded coverage for colour and opaque depth so the round ends of the
+folds leave no solid silhouette against the pool.
 
 **Carry the descent into the boil.** Extend the mesh below the locally displaced receiving surface, including
 its passing trough. Let the last visible white streaks overlap the boil at staggered places along the
@@ -639,7 +642,8 @@ displayed plunge line. In one GPU particle batch, throw coarse droplets up and o
 Build a dense centre with overlapping soft mist cards behind, between and in front of the splashes. Stagger their ages, expand and
 erode their masks, and soften intersections with the rock and pool. From the moving bank view the near
 spray crosses the far mist and both obscure the contact. During a lull the churn covers the submerged
-end. On the receiver, drive disturbed normals and broken foam outward from the same impacts into a wider
+end. Centre dense white impact foam and boil on the fading tongues so they overlap the foot even at the
+start of the take and as spray lifts. On the receiver, drive disturbed normals and broken foam outward from the same impacts into a wider
 patch of pale aerated water. The current carries the outer foam downstream. The existing air and foam
 stocks set its extent and the interaction waves carry the rings. The airborne mist stays local to the
 plunge under decision 24 and shares the [spray budget](#cost-account).
@@ -668,8 +672,10 @@ for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visua
 
 1. **Whole fall.** At 1×, would this pass as a waterfall in *Horizon Forbidden West* at this scale, from bank
    to flank? Can the eye follow a streak from the wet approach over the translucent lip, accelerating
-   into broken whitewater and disappearing into a moving pool? From the flank, look for a dry shelf or vertical joins. As the spray thins, look
-   for a straight side or bottom edge above the outward-spreading boil. The airborne spray and mist
+   into a few uneven white tongues and disappearing into a moving pool? From the flank, does the river
+   cover the lip continuously, with the banks hiding both side edges and the water clear of vertical seams?
+   As the spray thins, do the lower streaks disappear inside the outward-spreading boil, including under
+   the central fold, without a rounded outline or a dark gap? The airborne spray and mist
    should occupy visible depth around the impact. From the bank, does a wisp cross in front of a foam
    patch, partially veiling it as it passes? Record the evaluator's verdict against each take and renderer revision
    in WP6.14. Two passes open the remaining inspections, contract checks and cost proof immediately. On a no
@@ -680,9 +686,10 @@ for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visua
    the low (0.25) and middle gauges. Check the high (1) lip as well. Can you see water gather, roll
    out and narrow into the drop, with glimpses of rock through the thin tongue and an irregular wet edge
    against each bank? A flat strip or glass tube capped at the bank fails.
-3. **Body and motion.** Hold the middle front view, then move beside and behind it. Can you follow
-   broad folds of whitewater descending and stretching around the rock, with near and far
-   tongues distinct as the view moves? Past the crest, the lower body hides the cliff. A full-width tinted image
+3. **Body and motion.** Hold the middle front view, then move beside and behind it. Follow the uneven
+   tongues wherever the water is visible. Do they stretch and whiten as they descend, with near and far
+   tongues distinct as the view moves and bank rock concealing the sheet's sides? Past the crest,
+   the aerated cores hide the cliff until they break up in the lower third. A full-width tinted image
    of the grass, a comb of parallel threads, stationary scallops or uniformly sliding streaks fail.
    At low flow a few separate streams carry the same sense of weight. At 60 m and 200 m the core and
    broken outline read together without crawling pinstripes.

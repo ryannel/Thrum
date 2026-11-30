@@ -48,12 +48,15 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
-Resume `build/rivers` at `aca8306933bf` with the keyed island and prepared plunge in the
-[builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md). Build one candidate. The last
-wet reach and lip share one curved mesh. Draw its airborne sheet before the gather and its wet approach
-with the ordinary chart surface after the gather. Flow-mapped streaks cross the translucent turn,
-accelerate and break into whitewater with soft, eroded edges. Composite the GPU spray and mist over
-the finished pool where the descending streaks meet foam churning outward. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
+Resume `build/rivers` at `ab50acab3043` for **one candidate**. Keep the curved mesh and its front-on
+shape from renderer `018dac1a410b`. Start with the Metal flank at 4.849 s, the Chrome flank at 4.257 s
+and the Chrome bank at 0.057 s. Trace the chart coverage and visible rock at the lip, then the sheet
+coverage against the pool at the central fold. [Builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md) · [Timed verdicts](../../../.orchestrate/evidence/RIVERS/WP6/curved-mesh/EVALUATOR.md)
+
+Carry moving river water over the sheet's top edge and bury its sides in bank rock. Give the descent a
+few uneven tongues that turn from thin, translucent water to aerated whitewater. Fade their lower third
+into streaks inside overlapping impact foam, boil and mist. Use the existing keyed bed, prepared map
+and plunge sources. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
 
 **First deliverable, WP6.14.** Give a clean-context evaluator two five-second, normal-speed bank-to-flank takes
 of the same middle-gauge fall, one on Metal and one on hardware Chrome. Record the evaluator's whole-fall
