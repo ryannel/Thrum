@@ -615,7 +615,7 @@
     {
       "id": "WP12",
       "name": "A small solved valley keeps the three wetting checks fast",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The compact valley exposes both incorrect wetting rules from WP3.8 within the default CPU test budget.",
       "items": [
         {
