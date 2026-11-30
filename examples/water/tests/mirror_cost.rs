@@ -17,9 +17,15 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, output: &Path) {
             let mut fixture = super::support::Fixture::from_game(gpu, EXTENT, game, report);
             fixture.parameters(&format!(r#"{{"camera.island":{view}}}"#));
             fixture.warm_cooked();
+            let knob = fixture
+                .host
+                .quality_knobs()
+                .into_iter()
+                .find(|knob| knob.name.ends_with("water.mirror_view_count"))
+                .expect("listed mirror count");
             fixture
                 .host
-                .set_quality_knob("water.mirror_view_count", count)
+                .set_quality_knob(&knob.name, count)
                 .expect("mirror count");
             for i in 0..8 {
                 fixture.frame(1.0 + f64::from(i) / 120.0);

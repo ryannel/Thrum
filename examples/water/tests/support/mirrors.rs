@@ -5,7 +5,7 @@ use thrum_water::{
 };
 use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
 
-use super::support::optics::{Rig, camera, sun};
+use super::optics::{Rig, camera, sun};
 
 pub(crate) const EXTENT: [u32; 2] = [160, 90];
 

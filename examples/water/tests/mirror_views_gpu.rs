@@ -1,7 +1,6 @@
 //! WATERS' secondary view requests through the actual water contribution on Metal.
 #[cfg(target_os = "macos")]
-#[path = "support/mirrors.rs"]
-mod mirrors;
+use support::mirrors;
 #[cfg(target_os = "macos")]
 mod support;
 

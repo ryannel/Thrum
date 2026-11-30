@@ -106,6 +106,10 @@ fn colour(gpu: &thrum_test_support::Gpu, distance: f32, scale: f32) -> (f32, f32
 }
 
 #[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stderr,
+    reason = "record the absolute transport and both scales for the target proof"
+)]
 fn prove(meters: f32, scale: f32) {
     let Some(gpu) = thrum_test_support::gpu("water mirror units", Some(wgpu::Backend::Metal))
     else {
