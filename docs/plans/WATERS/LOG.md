@@ -2307,3 +2307,9 @@
 - 2026-11-30 WP10 design review, finding 2. The example's `wind.preset` selects the route's authored
   target for startup, clicks and parameter files. WP10.1–2 check the three short-mode powers and lake band
   gain that distinguish Trade from Strong on the high-lake dive with the craft, on Mac and Chrome.
+- 2026-11-30 WP10.3 reached its third look with rounded gale crests, sparse whitecaps and a submerged
+  twilight 1 m eye. From the builder's checkpoint `796ea49acafe`, WP10 now shapes resolved wind crests
+  in the draw, feeds their compression into transported foam and crest spray, and measures the low eye
+  from the drawn surface. The revised look has the same independent judgement and a three-look stop.
+  [Builder's matrix](../../../.orchestrate/evidence/WATERS/WP10/live-sea-matrix/review.md) ·
+  [Design](DESIGN.md#gale-crests-and-whitewater-wp10).

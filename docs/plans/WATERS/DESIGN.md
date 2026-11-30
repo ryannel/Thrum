@@ -97,9 +97,9 @@ streams and waterfalls) and `PUDDLES` (rain, puddles and wet ground).
 
 **Not built by any planned module**, with the reason:
 
-- Water that leaves the surface: spray thrown from a breaking crest, the splash where its lip lands, and a
-  barrel a camera can ride inside. The breaker here is one sheet that pitches forward and may overhang. Also
-  the currents surf drives: set-up of the mean level, the longshore drift and rips.
+- Spray and splash from a pitching beach breaker, a barrel a camera can ride inside and the currents surf
+  drives (set-up of the mean level, longshore drift and rips). The beach breaker is one sheet that pitches
+  forward and may overhang. WP10 draws windblown spray from exposed sea crests.
 - Bulk water that moves while the game runs: a flood, a dam break, a level change that travels downstream. Flow is
   prepared once. A live solver would write the same map, so it can come later without changing a reader.
 - Drops on a lens that has surfaced, and particles and bubbles drifting in the water: the engine has no
@@ -688,8 +688,8 @@ For that target use the exposed band energy as the lake's local endpoint energy,
 ordinary energy blend during a change. Strong targets the unmodified Strong powers and fetch-derived gains.
 Both use the route's fixed lattice and phases. The example resolves these powers and local energies together
 for startup and live edits.
-Use the example's existing bounded choppiness rule on the blended long waves, including the beach cap.
-This preserves each settled look and keeps intermediate spectra within the sea's contraction bound.
+Use the example's existing bounded choppiness rule on the blended physical long waves, including the beach
+cap. Intermediate spectra obey the sea's contraction bound. WP10 shapes the drawn wind sea after sampling it.
 
 `thrum-sea` keeps static Fourier identities resident. Upload target powers once per accepted target and
 blend start and target power in cascade evolution before the existing transforms. On retarget the GPU can
@@ -723,6 +723,76 @@ wake, foam and temporal history. The existing cut, tick-gap, epoch and profile-r
   follows the same validity rule. The fallback reads the current tick's map and analytic long waves directly
   from the publication, with the full field's band energies for the depth limit. Its normal omission of
   short-wave and wake displacement and the mailbox's timeline and age rules still apply.
+
+### Gale crests and whitewater (WP10)
+
+At noon from 10 m the submitted gale has rounded shoulders, isolated foam flecks and one conspicuous path
+of glitter. From 40 m Trade and Gale are hard to separate. Warming the stocks for 24 ticks left both defects.
+Use Sea of Thieves for the deck-to-masthead progression, Assassin's Creed IV for the scale of the faces and
+Atlas for the wind direction visible in foam and spray. [Failed views](../../../.orchestrate/evidence/WATERS/WP10/live-sea-matrix/review.md) ·
+[Rare's technical art](https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf) ·
+[Black Flag ocean footage](https://www.youtube.com/watch?v=ga2ipDjr6oE) ·
+[WaveWorks in Atlas](https://developer.nvidia.com/blog/nvidia-waveworks-2-0-debuts-in-grapeshot-games-atlas/).
+
+**Draw the peak in the mesh.** Start with the exposed sea's existing crest-to-trough height. Horizontal
+displacement narrows a face but cannot raise its summit. At the failed checkpoints take a cross-section
+along the wind, comparing the sampled wave, the drawn triangles and the silhouette with foam hidden.
+Carry the height of the resolved wind sea riding the swell into the mesh. Spend the existing ring
+vertices where the crest and both shoulders are resolvable. For those bands, weight the forward
+horizontal displacement by the developing local wind sea. In a gale, water from both shoulders crowds
+strongly toward the summit, leaving broad troughs between narrow peaks. If the sampled face itself is
+low, use a bounded, phase-locked second harmonic of the resolved wind ridge to lift and narrow its crown
+in the draw. The swell sets the spacing. Lake gains confine the same treatment to its short fetch waves.
+The correction goes smoothly to zero in calm water, at hull contact and into the prepared shore breaker.
+
+Write the resulting horizontal map as `x = r + D(r,t)` on the existing rest grid. Limit compression before
+the open sheet folds. Derive normals and breaking from that map's differential and motion from the same
+shape at current and previous presentation times. Include the drawn excursion in view bounds. Match at
+ring joins and hand subpixel slopes to the existing filtered moments. Apply this in WATERS when consuming
+the sea field. The authoritative field, its inversion and shelter gains still supply every body query
+and the counted fallback. Check the same
+points and use tick against the checkpoint with shaping active, at zero and positive radius. WP10.10's
+whole-band admission, including the all-bands default, applies across the knob range.
+
+**Leave a trail from each break.** At the existing foam step compute compression from
+`J = det(I + ∂D/∂r)`, with the local gains and display choppiness included. Integrate breaking strength
+below onset across the crest's swept footprint and deposit fresh film and submerged air where that
+crest lands. A breaking ridge leaves a broad, interrupted whitecap along its length. Across successive
+ticks the existing stocks accumulate, drift, age and decay. Elongate the older film along the local wind
+with stronger downwind than crosswind transport and spreading. This leaves thinner streaks behind bright
+active caps, with dark water between them. Build the far estimator's first and second moments from the
+shaped differential before filtering, and match its expected aged cover to the outer stock level across
+their blend. Filter cover over the pixel footprint so individual breaks give way to
+haze without a white belt. [Filtered Jacobian coverage](https://liris.cnrs.fr/Documents/Liris-5812.pdf).
+
+For exposed gale crests, use the strongest active births to place short, broken wisps of spray just
+above the lip. A wisp lifts, drifts downwind and fades over its brief life. Use a fixed budget of nearby
+foam cells with stable positions and birth times, one bounded batch, scene depth and reactive coverage.
+Fade out unresolved wisps. The wave and foam passes already hold the inputs. Reuse their samples, stock
+levels, cadence and transforms, keeping the FFT count and foam grid extents fixed. Size and record the
+maximum spray instances, bytes and projected cover before tuning. Whitewater opt-out omits foam and
+spray work. Repeat WP10.11's capture-off 1440p sea
+and lake pairs on the finished path, with the same-view prior, named pass times and resource sizes.
+Investigate a whole frame over the refresh interval (8.33 ms at 120 Hz), a pass about 25% over its
+comparable prior, or cost growing faster than the added work under the [cost account](#cost-account).
+
+**Retake the waterline first.** On both hosts place the 1 m eye one vertical metre above the *drawn*
+surface at the camera's world horizontal position and presentation time. For a fixed checkpoint the
+route can intersect the local displaced triangles at that time before the take. Include the horizontal
+shift, visual crest correction, resolved bands and stage. Apply the same vertical translation to the aim
+point. Record eye height, local top surface, clearance and presentation time for the submitted frame.
+Check twilight Gale first. A crest farther ahead can hide the horizon while the lens itself stays dry.
+Use this placement for low above-water inspection views, including the lake's 2 m view. Keep the
+intentional lens-crossing route and paired cost cameras on their prescribed paths.
+
+**Judge the sea as a whole.** Compare unmarked, native-size noon 10 m and twilight 1 m frames and the
+40 m Trade/Gale pair first, including water outside the glitter. Watch a short consecutive gale sequence
+at 1× to follow a break, the streak it leaves and spray peeling away. Warm through repeated breaking
+and decay at successive ticks, and record the warm-up for the matched takes. A fresh reader judges the
+shipped-game gale before seeing cuts, masks or counts. Then apply WP10.3's full matrix, WP10.8's Chrome
+noon views and the lake and vista inspections. Keep the first passing whole look. After at most three
+fresh looks at this revised approach, stop if the whole gale still fails on either required target.
+Keep the best checkpoint, log the matched frames and verdicts, and return WP10.3 open to the planner.
 
 ### Surf: the shore transform and the breaker
 
@@ -1571,7 +1641,7 @@ shore film in its own pass.
 **How much of the spike's open look work is inside S4.** Judged against the bar: caps with a bright core and a
 feathered edge are inside, because flat white cutouts do not read as whitecaps. Pale water over submerged air
 under and behind foam is inside, because it is most of how the bar's wake reads. A trail that widens and thins is
-inside, as the dispersion term. Wind streaks are outside. The parked spikes stay parked.
+inside, as the dispersion term. WP10 adds wind-aligned streaks from ageing open-water whitecaps.
 
 ### Optics
 

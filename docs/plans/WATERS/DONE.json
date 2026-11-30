@@ -2174,7 +2174,7 @@
       "depends_on": [
         "APPLE-PRESENTATION:WP3"
       ],
-      "quality_bar": "The whole range of the sea of Sea of Thieves: a mirror calm, a working breeze and a gale under any hour's sky, from the deck and from the masthead, with a vista to the horizon, stable under temporal reconstruction as a shipped game's water is. The lake and the channel hold across the same range.",
+      "quality_bar": "Sea of Thieves sets the range from mirror calm to working breeze to gale, seen from deck and masthead under any hour's sky. In the exposed gale, faces have the height and steep peaks of Assassin's Creed IV: Black Flag, and breaking caps, streaks and crest spray show the wind direction as in Atlas. The vista reaches the horizon and holds in motion under temporal reconstruction. The lake and channel retain their own fetch and scale.",
       "items": [
         {
           "id": "WP10.1",
@@ -2199,8 +2199,8 @@
         },
         {
           "id": "WP10.3",
-          "statement": "At each of the five presets, from 1 m, 10 m and 40 m above the water, at noon, low Sun and twilight, the sea reads as that sea: flat and reflective in a calm, wind waves over swell in a trade wind, steep and breaking in a gale, with crests that sharpen as the wind rises.",
-          "inspect": "`fixed` stills on the Mac's portable recipe for each preset, height and hour: the near water and the horizon.",
+          "statement": "Across all five presets the sea progresses from mirror calm through wind waves over swell in Trade to a breaking gale. In Gale, tall faces end in narrow peaks, broad whitecaps break across the near and middle distance, ageing foam trails downwind and spray lifts off nearby lips. The gale is distinct from Trade at 40 m and legible outside the glitter path. The 1 m eye clears the local drawn surface by one metre.",
+          "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked fixed 2560×1440 stills on portable Metal for all five presets at 1, 10 and 40 m, at noon, low Sun and twilight. Compare matched Trade and Gale views, near water through horizon. Verify the 1 m clearance in each receipt, including twilight Gale. In a short realtime gale sequence at 1×, follow a crest into a whitecap, its lingering wind-aligned streak and the spray leaving its lip. Use the fresh whole-look judgement and three-look stop in the design.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2250,7 +2250,7 @@
         {
           "id": "WP10.8",
           "statement": "In Chrome under TAAU the sea passes WP10.7's list, the surf and the lens pass WP10.14's, and the five presets pass WP10.3's list at noon.",
-          "inspect": "The same `realtime` sequences and the noon stills in Chrome, judged by WP10.7's, WP10.14's and WP10.3's lists.",
+          "inspect": "Does the whole Chrome gale read as the shipped reference? Judge WP10.3's noon matrix on hardware Chrome at the same heights, with the 1 m clearance receipts. Follow the caps, streaks and crest spray in a consecutive gale sequence. Inspect WP10.7's and WP10.14's realtime sequences against their motion and reset criteria.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

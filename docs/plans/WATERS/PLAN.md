@@ -103,11 +103,17 @@
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
-Resume at `af96a5af41e5` on `build/waters-wp28`. Start with the [live wind and swell interface](DESIGN.md#live-wind-and-swell-wp10). The [builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) identifies reusable captures and checks.
+Resume at `796ea49acafe` on `build/waters-wp28`. Start with the surface-relative twilight Gale retake and
+the noon 10 m crest section in [Gale crests and whitewater](DESIGN.md#gale-crests-and-whitewater-wp10).
+The [builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) records passes for WP10.6 and
+WP10.10–12 and identifies the unfinished high-lake publication and replay work under the
+[live wind and swell interface](DESIGN.md#live-wind-and-swell-wp10).
 
 - **WP10.1, .2.** Exercise a multi-key file and all five presets on both hosts. On the high-lake dive with the craft, switch between Trade and Strong while the five physical values stay fixed. Compare the three committed target powers and the lake band gain with each authored startup endpoint, then repeat via named parameter files.
 - **WP10.6, .15.** Capture the 30-second wind sweep. For replay, retarget mid-response with a sheltered float, a stage edit and a query in flight. Choose a station with a nonzero long-wave gain and distinct wind targets. Compare the CPU fallback at the float's use ticks for the two preparation schedules in WP10.15.
-- **WP10.3–5, .8.** Compare live endpoints with the five startup winds. Use the corrected 1 m sea views. Inspect gale crests at sea and on the lake, and whitecaps at 1, 5 and 20 km.
+- **WP10.3–5, .8.** Compare live endpoints with the five startup winds. Judge the complete exposed gale
+  and its motion against the references, with the 1 m clearance recorded. Inspect the sheltered lake's
+  short steep waves and the sea's whitecaps at 1, 5 and 20 km. Apply the three-look stop in the design.
 - **WP10.7, .8, .14.** Inspect the portable TAAU routes on both targets at 1440p output. For stability use consecutive submissions with valid history. For a cut or profile rebuild inspect the first submitted frame. If tick gaps dominate, reduce internal scale and record it alongside source ticks and history validity. Isolate persistent defects with matched reconstruction-on/off takes.
 - **WP10.9.** Compare each [field overlay](DESIGN.md#field-overlay-wp10) on both hosts. At matching fixed checkpoints verify that switching it off restores the overlay-off replay exactly.
 - **WP10.10–12.** Preserve the [force-band admission and prepared capabilities](DESIGN.md#capabilities-recipes-limits-and-knobs). Repeat the paired sea/lake gale cost on the finished path against the same-view prior. WP14.7 covers mirror-view count and extent.
