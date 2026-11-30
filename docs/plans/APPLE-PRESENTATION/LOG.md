@@ -851,3 +851,10 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   admission and integrated arms recorded zero. Policy reuse reduced median scheduled policy CPU by
   0.83–1.21 µs. The loaded comparison credits 0 ms of recovered whole-frame budget.
   [Mac Metal evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/README.md)
+
+- 2026-11-30 WP20 checks the fixed-rate target after world advance and GPU polling at the slot admission
+  boundary. Retired targets still submit tick work posted by that advance, and ordered reply draining keeps prior
+  samples. The 18 scoped Mac tests and the two-slot Metal query fixture passed. The fresh valley and exit
+  comparisons cover both launch orders and distinguish reply-drain retirement from a clock conversion error.
+  Both repaired arms recorded zero shared present intervals. The loaded comparison credits 0 ms of whole-frame
+  budget. [Review repair evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/review-fix/README.md)

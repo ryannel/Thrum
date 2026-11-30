@@ -1362,8 +1362,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-app --lib -E 'test(/refresh_account/) | test(/slot_wait/) | test(/frame_admission/)' --no-tests=fail",
           "ask": "Do the host tests exercise those transitions through the admission and reply paths? Trace an ordinary full-slot interval through completion and retirement, and a subsequent present through the actual call-time ledger, counting every missed interval and any shared call.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP20/review-fix/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md"
         },
@@ -1372,8 +1372,8 @@
           "statement": "On both complete governed Apple tile routes at 67%, a matched host-only parent/fix comparison accounts for the effect of WP17 admission separately from policy reuse. It reports both orders, host load, policy CPU and wall time, slot waits and retire-to-admit delay, actual present timing and miss counts by cause.",
           "ask": "On the same renderer, compare the original and WP17 admission in isolation, then the selected host changes together. Trace the occupying submission and the next admitted request on each route. Do the measurements distinguish observed completion, late retirement, deliberate pacing and actual worker computation, and give only the resolved return to the frame account?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP20/review-fix/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md"
         }
