@@ -179,7 +179,8 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
     };
     let hollow: Vec<usize> = (0..n).filter(|&i| in_hollow(grid.point(i))).collect();
     let notch: Vec<usize> = (0..n).filter(|&i| in_notch(grid.point(i))).collect();
-    assert!(!hollow.is_empty() && !notch.is_empty());
+    assert_ne!(hollow.len(), 0);
+    assert_ne!(notch.len(), 0);
     let channel = &file.reaches[cr];
     // The hollow is dry in the lowest sample and wet in the middle one; the ridge's wetting is
     // its lowest point's, the notch's.
@@ -230,7 +231,7 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
         .iter()
         .filter(|&&i| grid.point(i)[0] >= landing_x && unjoined(&file, tr, grid.point(i)))
         .collect();
-    assert!(!below_landing.is_empty());
+    assert_ne!(below_landing.len(), 0);
     println!(
         "samples at {gauges:?}; the ridge's notch wets at {ridge:.4} m, the second way out's lip at \
          {lip:.4} m; {} hollow cells, {} terrace cells wet at the top, {} unblended along the terrace \
