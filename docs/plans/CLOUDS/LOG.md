@@ -1549,3 +1549,13 @@ The cost record calls for an isolated ground pass with matching slice values.
   1. WP27.2 times the full +3° to −6° descent at 2 m and 40 m. Matching the solar trajectory in both clouds-off controls isolates the cloud work. Each descent has its own budget verdict and cadence trigger, so cheaper held frames cannot hide lighting refreshes.
   2. WP27.1 replays the fair 10° views toward, across and away from the Sun on Metal and Chrome, including the procedural and placed overlap. A stripe repair that changes density or its reconstruction also carries the affected WP17.7 player-view and Sun-path comparisons onto the candidate digest.
   3. WP27 now declares `"alone": true`, the same quiet-machine reservation used by WP17 and WP25.
+## WP26 Local density volume trial
+
+- 2026-11-30. Checkpoint `3fab013c8` uses the connected profiles at the near weather keys and in
+  distant local volumes. The view and Sun path skip empty intervals. WorldLight uses the cached
+  light-space path with local refinement at grazing Sun. The unmarked 2 m and 40 m pans and held
+  sunset all have verified elapsed playback on Metal and Chrome. Metal ran at the 67% gameplay
+  floor with TAAU. [Candidate, digest and receipts](../../../.orchestrate/evidence/CLOUDS/WP26/README.md)
+- The builder would hold the whole look at the shipped-game bar. Distant heaps still read as
+  detached forms and the held sunset shows bands in lower clouds. The owner judges this checkpoint
+  for WP26.2 before WP17's capture-off cost and cadence qualification.
