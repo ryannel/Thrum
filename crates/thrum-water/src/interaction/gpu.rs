@@ -25,6 +25,7 @@ const BASE_LEVELS: u32 = 2;
 const BASE_PLANES: u32 = BASE_LEVELS * 2;
 const FINE_SCRATCH: u32 = BASE_PLANES + 2;
 const FINE_SPLIT: u32 = 1 << 2;
+const HISTORY_BINDING: u32 = 38;
 
 fn fine_base(bank: u32) -> u32 {
     (BASE_PLANES + bank) * GRID_CELLS
@@ -137,6 +138,10 @@ struct Pressure {
 pub(crate) struct Interaction {
     pub(super) mailbox: Mailbox,
     pub(crate) endpoints: wgpu::Buffer,
+    history_endpoints: wgpu::Buffer,
+    history_sample: wgpu::Buffer,
+    accepted_sample: Option<SampleSettings>,
+    recorded_sample: SampleSettings,
     pub(crate) sample: wgpu::Buffer,
     cells: wgpu::Buffer,
     patches: wgpu::Buffer,
@@ -286,6 +291,29 @@ impl Interaction {
         entries
     }
 
+    pub(crate) fn history_layout() -> [wgpu::BindGroupLayoutEntry; 2] {
+        Self::sample_layout(HISTORY_BINDING, wgpu::ShaderStages::VERTEX)
+    }
+
+    pub(crate) fn history_entries(&self) -> [wgpu::BindGroupEntry<'_>; 2] {
+        [
+            (HISTORY_BINDING, &self.history_endpoints),
+            (HISTORY_BINDING + 1, &self.history_sample),
+        ]
+        .map(|(binding, buffer)| wgpu::BindGroupEntry {
+            binding,
+            resource: buffer.as_entire_binding(),
+        })
+    }
+
+    pub(crate) fn history_source(enabled: bool) -> &'static str {
+        if enabled {
+            include_str!("history.wgsl")
+        } else {
+            "fn accepted_wake_height(_world: vec2<f32>) -> f32 { return 0.0; }"
+        }
+    }
+
     pub(crate) fn query_settings(&self) -> Option<(u64, SampleSettings)> {
         let frame = self.committed.as_ref()?;
         let tick = frame.endpoint[1].tick;
@@ -333,6 +361,14 @@ impl Interaction {
             ("interaction pressure patches".into(), self.patches.size()),
             ("interaction step settings".into(), self.steps.size()),
             ("interaction sample settings".into(), self.sample.size()),
+            (
+                "accepted interaction endpoints".into(),
+                self.history_endpoints.size(),
+            ),
+            (
+                "accepted interaction sample".into(),
+                self.history_sample.size(),
+            ),
         ]
         .into_iter()
         .chain(
@@ -363,6 +399,18 @@ impl Interaction {
             "interaction wave endpoints",
             u64::from(plane_count) * PLANE_BYTES,
             Usage::STORAGE | Usage::COPY_DST | Usage::COPY_SRC,
+        );
+        let history_endpoints = buffer(
+            device,
+            "accepted interaction endpoints",
+            endpoints.size(),
+            Usage::STORAGE | Usage::COPY_DST,
+        );
+        let history_sample = buffer(
+            device,
+            "accepted interaction sample",
+            size_of::<SampleSettings>() as u64,
+            Usage::UNIFORM | Usage::COPY_DST,
         );
         let work = buffer(
             device,
@@ -496,6 +544,10 @@ impl Interaction {
         Self {
             mailbox,
             endpoints,
+            history_endpoints,
+            history_sample,
+            accepted_sample: None,
+            recorded_sample: SampleSettings::zeroed(),
             sample,
             cells,
             patches,
@@ -541,6 +593,17 @@ impl Interaction {
         self.recorded = None;
         self.dispatches.clear();
         self.recorded_pressures.clear();
+        self.recorded_sample = SampleSettings::zeroed();
+        if let Some(accepted) = &self.accepted_sample {
+            queue.write_buffer(&self.history_sample, 0, bytemuck::bytes_of(accepted));
+            encoder.copy_buffer_to_buffer(
+                &self.endpoints,
+                0,
+                &self.history_endpoints,
+                0,
+                self.endpoints.size(),
+            );
+        }
         let time = frame.time;
         if time.capture {
             if let Some(committed) = self.committed {
@@ -1040,6 +1103,7 @@ impl Interaction {
     }
 
     pub(crate) fn submit(&mut self) -> Option<Report> {
+        self.accepted_sample = Some(self.recorded_sample);
         if let Some(new) = self.recorded.take() {
             let reseek = self.committed.is_some_and(|old| {
                 old.time.epoch != new.time.epoch
@@ -1111,8 +1175,9 @@ impl Interaction {
         })
     }
 
-    fn write_sample(&self, queue: &wgpu::Queue, frame: &Frame, time: EffectTime) {
+    fn write_sample(&mut self, queue: &wgpu::Queue, frame: &Frame, time: EffectTime) {
         let settings = self.sample_settings(frame, time, false);
+        self.recorded_sample = settings;
         queue.write_buffer(&self.sample, 0, bytemuck::bytes_of(&settings));
     }
 

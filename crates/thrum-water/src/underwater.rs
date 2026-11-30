@@ -4,6 +4,7 @@ use thrum_sea_model::{LongWaves, Spectrum};
 use thrum_water_model::Map;
 
 pub(crate) mod cut_gpu;
+pub(crate) mod history;
 mod rest;
 mod short;
 pub(super) use rest::{RestMesh, Vertices};

@@ -261,8 +261,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else if history_transitions {
         ([2560, 1440], 1.75, 120.0, DIVE_SUBMISSIONS)
     } else if temporal_pan || temporal_craft {
-        // Offer a submission on each display opportunity. The portable recipe
-        // invalidates water history across gaps of more than one world tick.
+        // Offer a submission on each display opportunity to observe motion
+        // across the source ticks that the renderer can actually submit.
         ([2560, 1440], 4.0, 120.0, DIVE_SUBMISSIONS)
     } else if temporal_walk || temporal_beach || temporal && dive && route == "under-light" {
         ([2560, 1440], 5.0, 120.0, DIVE_SUBMISSIONS)

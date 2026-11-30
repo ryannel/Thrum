@@ -22,6 +22,8 @@ mod surf_running;
 #[cfg(target_os = "macos")]
 mod surface_eye;
 #[cfg(target_os = "macos")]
+mod temporal_cost;
+#[cfg(target_os = "macos")]
 use serde_json::json;
 #[cfg(target_os = "macos")]
 use std::{path::PathBuf, time::Duration};
@@ -314,6 +316,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
             serde_json::to_vec_pretty(&result).expect("json"),
         )
         .expect("record");
+        return;
+    }
+    if mode == "temporal-cost" {
+        temporal_cost::run(gpu, &directory);
         return;
     }
     if mode == "dive-cost" {
@@ -1132,7 +1138,10 @@ fn sample_json(sample: &FrameSample) -> serde_json::Value {
     if let Some(present) = sample.gpu_present_ns {
         passes.insert(thrum_render::present::PASS_NAME.into(), present / 1e6);
     }
-    json!({"tick":sample.tick,"alpha":sample.presentation_alpha,"tick_frame":sample.completed_ticks>0,"submission":sample.submission_order,"gpu_ms":(gpu.sum()+sample.gpu_present_ns.unwrap_or(0.0))/1e6,"scene_gpu_ms":gpu.sum()/1e6,"present_gpu_ms":sample.gpu_present_ns.map(|v|v/1e6),"gpu_scope":"timed scene and surface-present pass sum; untimed copies and query readback are not imputed as zero","cpu_wall_ms":sample.wall.as_secs_f64()*1000.0,"passes_ms":passes})
+    json!({"tick":sample.tick,"alpha":sample.presentation_alpha,"tick_frame":sample.completed_ticks>0,"submission":sample.submission_order,
+        "whole_timed_gpu_ms":gpu.timed_pass_span_nanoseconds().map(|ns| ns / 1e6),
+        "render_cpu_ms":sample.render_cpu.as_secs_f64()*1000.0,
+        "gpu_ms":(gpu.sum()+sample.gpu_present_ns.unwrap_or(0.0))/1e6,"scene_gpu_ms":gpu.sum()/1e6,"present_gpu_ms":sample.gpu_present_ns.map(|v|v/1e6),"gpu_scope":"timed scene and surface-present pass sum; untimed copies and query readback are not imputed as zero","cpu_wall_ms":sample.wall.as_secs_f64()*1000.0,"passes_ms":passes})
 }
 
 #[cfg(target_os = "macos")]

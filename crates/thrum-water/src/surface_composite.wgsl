@@ -1,5 +1,8 @@
     if FOAM_ENABLED { opacity=max(opacity,whitewater.y); }
     var reactive = clamp(fresnel + 0.1 + whitewater.y, 0.0, 1.0);
+    if switched_lens_medium(vec2<u32>(input.clip.xy), input.before_lens) {
+        reactive = 1.0;
+    }
     if under.a > 0.0 {
         // Mix in premultiplied form and return straight alpha for the sheet's
         // blend state. At zero coverage this approaches the dry composition.

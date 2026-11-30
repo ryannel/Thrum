@@ -1,4 +1,4 @@
-use super::{Plane, RestMesh};
+use super::{Plane, RestMesh, history::History};
 use thrum_render::{
     binding,
     contribution::{
@@ -75,6 +75,9 @@ pub(crate) struct Cut {
     field: wgpu::BindGroup,
     work: wgpu::BindGroup,
     pipeline: wgpu::ComputePipeline,
+    resolve: wgpu::ComputePipeline,
+    resolve_field: wgpu::BindGroup,
+    resolve_output: wgpu::BindGroup,
     cells: Vec<[u32; 4]>,
 }
 
@@ -102,35 +105,43 @@ impl Cut {
         buffers: Buffers,
         entries: &[wgpu::BindGroupLayoutEntry],
         bindings: &[wgpu::BindGroupEntry<'_>],
+        history: &History,
     ) -> Self {
         let device = surface.device;
         let stages = wgpu::ShaderStages::COMPUTE;
-        let field_entries: Vec<_> = entries
-            .iter()
-            .filter(|entry| vertex_field(entry))
-            .map(|entry| wgpu::BindGroupLayoutEntry {
-                visibility: stages,
-                ..*entry
-            })
-            .collect();
-        let field_bindings: Vec<_> = bindings
-            .iter()
-            .filter(|entry| {
-                field_entries
-                    .iter()
-                    .any(|layout| layout.binding == entry.binding)
-            })
-            .cloned()
-            .collect();
-        let field_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lens vertex fields"),
-            entries: &field_entries,
-        });
-        let field = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("lens vertex fields"),
-            layout: &field_layout,
-            entries: &field_bindings,
-        });
+        let field_group = |resolve: bool| {
+            let field_entries: Vec<_> = entries
+                .iter()
+                .filter(|entry| {
+                    vertex_field(entry) || resolve && [OUTPUT, 14].contains(&entry.binding)
+                })
+                .map(|entry| wgpu::BindGroupLayoutEntry {
+                    visibility: stages,
+                    ..*entry
+                })
+                .collect();
+            let field_bindings: Vec<_> = bindings
+                .iter()
+                .filter(|entry| {
+                    field_entries
+                        .iter()
+                        .any(|layout| layout.binding == entry.binding)
+                })
+                .cloned()
+                .collect();
+            let field_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("lens vertex fields"),
+                entries: &field_entries,
+            });
+            let field = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("lens vertex fields"),
+                layout: &field_layout,
+                entries: &field_bindings,
+            });
+            (field_layout, field)
+        };
+        let (field_layout, field) = field_group(false);
+        let (resolve_layout, resolve_field) = field_group(true);
         let work_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("lens cut input and output"),
             entries: &[binding::storage(25, stages, false, 0)],
@@ -162,11 +173,43 @@ impl Cut {
             cache: None,
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         });
+        let output_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("lens coverage output"),
+            entries: &[History::output_layout()],
+        });
+        let resolve_output = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("lens coverage output"),
+            layout: &output_layout,
+            entries: &[history.output_entry()],
+        });
+        let resolve_inputs = History::resolve_pass().input_layout(device);
+        let resolve_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("water lens coverage"),
+                immediate_size: 0,
+                bind_group_layouts: &[
+                    Some(surface.view_layout),
+                    Some(&resolve_inputs),
+                    Some(&output_layout),
+                    Some(&resolve_layout),
+                ],
+            });
+        let resolve = device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some("water lens coverage"),
+            layout: Some(&resolve_pipeline_layout),
+            module: shader,
+            entry_point: Some("resolve_lens_coverage"),
+            cache: None,
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        });
         Self {
             buffers,
             field,
             work,
             pipeline,
+            resolve,
+            resolve_field,
+            resolve_output,
             cells: Vec::new(),
         }
     }
@@ -238,6 +281,13 @@ impl Cut {
 
     pub(crate) fn runs(&self) -> bool {
         !self.cells.is_empty()
+    }
+
+    pub(crate) fn resolve(&self, pass: &mut wgpu::ComputePass<'_>, [width, height]: [u32; 2]) {
+        pass.set_pipeline(&self.resolve);
+        pass.set_bind_group(2, &self.resolve_output, &[]);
+        pass.set_bind_group(3, &self.resolve_field, &[]);
+        pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
     }
 
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {

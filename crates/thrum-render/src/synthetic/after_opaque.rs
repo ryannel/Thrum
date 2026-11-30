@@ -425,7 +425,7 @@ impl SceneContext<'_> {
             AfterOpaqueKind::Render => false,
             AfterOpaqueKind::PreTone => true,
         };
-        if pre_tone
+        if (pre_tone || declaration.cadence == crate::contribution::EffectCadence::Skippable)
             && !self
                 .contribution
                 .as_deref()

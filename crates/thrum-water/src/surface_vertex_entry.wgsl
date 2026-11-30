@@ -5,6 +5,7 @@
     @location(8) breaking_face_weight:f32,
     @location(9) crest_map:vec3<f32>,
     @location(10) crest_slope:vec2<f32>,
+    @location(11) before_lens:vec3<f32>,
 }
 
 fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {
@@ -28,7 +29,7 @@ fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {
     return normal/max(length(normal), 1e-20);
 }
 
-fn displaced_water_vertex(vertex: vec4<f32>, index: u32) -> VertexOut {
+fn displaced_water_vertex(vertex: vec4<f32>, index: u32, track_history: bool) -> VertexOut {
     let sea=vertex.w==0.0;
     let body=u32(vertex.w);
     let anchor=select(vec2(0.0),floor(view.camera_xyz_time.xz),sea);

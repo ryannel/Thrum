@@ -43,7 +43,7 @@ pub struct AfterOpaquePass {
     pub name: String,
     /// Render composition or compute into effect-owned outputs.
     pub kind: AfterOpaqueKind,
-    /// Runtime scheduling class. Render passes load attachments and must run every frame.
+    /// Runtime scheduling class. A skipped render pass preserves its loaded attachments.
     pub cadence: super::EffectCadence,
     /// Effect-local resource hazards, including history previous/next/result bindings.
     pub accesses: Vec<super::EffectAccess>,

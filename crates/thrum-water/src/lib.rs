@@ -22,6 +22,7 @@ mod records;
 mod sampling_tests;
 mod surf;
 mod underwater;
+mod wave_history;
 mod wave_quality;
 pub mod wet_ground;
 
@@ -232,8 +233,8 @@ pub struct Water {
     cascade_cadence: wave_quality::Cadence,
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
-    previous: Option<(f64, u64, f64)>,
-    recorded: (f64, u64, f64),
+    previous: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
+    recorded: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
     invalid: bool,
 }
 // A mapped scene may start with a hollows body anywhere in world space.
@@ -536,7 +537,7 @@ impl Water {
             flow,
             flow_query_pending: None,
             previous: None,
-            recorded: (0.0, 0, 0.0),
+            recorded: None,
             invalid: true,
         })
     }
@@ -713,6 +714,12 @@ impl Water {
             if let Some(cut) = &p.lens_cut {
                 resources.extend(cut.resource_bytes());
             }
+            if let Some(history) = &p.wave_history {
+                resources.extend(history.resource_bytes());
+            }
+            if let Some(history) = &p.lens_history {
+                resources.push(("water lens coverage history".into(), history.bytes()));
+            }
             if let Some(surf) = &p.surf {
                 resources.extend(surf.bytes());
             }
@@ -859,10 +866,14 @@ impl SceneContribution for Water {
         }
     }
     fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
-        self.prepared
-            .as_ref()
-            .and_then(|p| p.overlay_depth.as_ref())
-            .is_some_and(|depth| depth.needs_capacity(extent))
+        self.prepared.as_ref().is_some_and(|p| {
+            p.overlay_depth
+                .as_ref()
+                .is_some_and(|depth| depth.needs_capacity(extent))
+                || p.lens_history
+                    .as_ref()
+                    .is_some_and(|lens| lens.needs_capacity(extent))
+        })
     }
 
     fn rebuild(
@@ -1094,9 +1105,12 @@ impl SceneContribution for Water {
         self.recorded_overlay = self.overlay.as_ref().map_or(0, OverlaySelection::word);
 
         self.invalid = frame.history_reset
-            || self
-                .previous
-                .is_none_or(|(_, tick, _)| frame.time.tick > tick.saturating_add(1));
+            || self.previous.is_none_or(|(time, before, _)| {
+                frame.time.epoch != before.epoch
+                    || frame.time.timeline != before.timeline
+                    || frame.time.tick < before.tick
+                    || now < time
+            });
         let cache_levels = self.cache_quality.knobs()[0].value;
         let cache_changed = self.submitted_cache_levels != cache_levels;
         self.invalid |= cache_changed;
@@ -1311,7 +1325,7 @@ impl SceneContribution for Water {
             query.record_frame(frame.time, &map);
         }
         drop(map);
-        self.recorded = (now, frame.time.tick, row.level);
+        self.recorded = Some((now, frame.time, row.level));
         let previous_level = self.previous.map_or(row.level, |(_, _, level)| level);
         if let Some(ambient) = &mut p.ambient {
             if let Some(live) = &live {
@@ -1383,6 +1397,18 @@ impl SceneContribution for Water {
             {
                 ambient.upload_flow(&p.queue, now);
             }
+        }
+        if let Some(history) = &mut p.lens_history {
+            history.record(
+                &p.queue,
+                frame,
+                p.gather.as_ref().is_some_and(|gather| gather.under),
+                self.invalid,
+                &self.opaque,
+            );
+        }
+        if let Some((history, ambient)) = p.wave_history.as_mut().zip(p.ambient.as_ref()) {
+            history.record(encoder, &p.queue, ambient, parameters, frame.camera);
         }
         p.queue
             .write_buffer(&p.parameters, 0, bytemuck::bytes_of(&parameters));
@@ -1562,6 +1588,20 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
+            if p.lens_compare_index() == Some(index) {
+                let under = p.underwater.as_ref().expect("lens medium pipeline");
+                pass.set_pipeline(&under.lens_medium);
+                pass.set_bind_group(
+                    2,
+                    p.environment
+                        .group(frame.exposure_side)
+                        .expect("exposure side"),
+                    &[],
+                );
+                pass.set_bind_group(3, p.render_group(), &[]);
+                pass.draw(0..3, 0..1);
+                return;
+            }
             if p.spray_index() == Some(index) {
                 if self.recorded_crest.active() {
                     p.draw_spray(pass, frame);
@@ -1602,10 +1642,12 @@ impl SceneContribution for Water {
             let film = p.film.as_ref().filter(|_| {
                 index == usize::from(p.gather.is_some()) + usize::from(p.lens_cut.is_some())
             });
-            let under = p
-                .underwater
-                .as_ref()
-                .filter(|_| p.gather.as_ref().is_some_and(|gather| gather.under));
+            let under = p.underwater.as_ref().filter(|_| {
+                p.gather.as_ref().is_some_and(|gather| gather.under)
+                    || p.lens_history
+                        .as_ref()
+                        .is_some_and(underwater::history::History::compares)
+            });
             let surface = under.map_or(&p.pipeline, |pipelines| &pipelines.surface);
             let river = under.map_or(p.river_pipeline.as_ref(), |pipelines| {
                 pipelines.river.as_ref()
@@ -1623,7 +1665,9 @@ impl SceneContribution for Water {
                 pass.draw(0..3, 0..1);
                 return;
             }
-            if let Some(under) = under {
+            if let Some(under) = under
+                && p.gather.as_ref().is_some_and(|gather| gather.under)
+            {
                 pass.set_pipeline(&under.through_lens);
                 pass.draw(0..3, 0..1);
                 pass.set_pipeline(surface);
@@ -1671,8 +1715,12 @@ impl SceneContribution for Water {
                 self.recorded_overlay != 0 && self.recorded_overlay != FieldOverlay::Queries as u32
             } else if index == p.gather_index() {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
-            } else if p.shaft_index() == Some(index) {
+            } else if p.shaft_index() == Some(index) || p.lens_resolve_index() == Some(index) {
                 p.gather.as_ref().is_some_and(|gather| gather.under)
+            } else if p.lens_compare_index() == Some(index) {
+                p.lens_history
+                    .as_ref()
+                    .is_some_and(underwater::history::History::compares)
             } else {
                 p.lens_cut
                     .as_ref()
@@ -1697,6 +1745,11 @@ impl SceneContribution for Water {
                             .expect("exposure side"),
                     );
                 }
+            } else if p.lens_resolve_index() == Some(index) {
+                p.lens_cut
+                    .as_ref()
+                    .expect("lens resolver")
+                    .resolve(pass, frame.render_extent);
             } else if p.shaft_index() == Some(index) {
                 let quality = caustics::quality::Values::read(
                     self.light_quality.as_ref().expect("shaft quality"),
@@ -1723,8 +1776,16 @@ impl SceneContribution for Water {
         if history_advanced {
             self.previous_crest = Some(self.recorded_crest);
         }
-        if let Some(ambient) = self.prepared.as_mut().and_then(|p| p.ambient.as_mut()) {
-            ambient.display_submitted();
+        if let Some(p) = &mut self.prepared {
+            if let Some(ambient) = &mut p.ambient {
+                ambient.display_submitted();
+            }
+            if let Some(history) = &mut p.wave_history {
+                history.submitted(history_advanced);
+            }
+            if let Some(history) = &mut p.lens_history {
+                history.submitted(history_advanced);
+            }
         }
         if self.live_waves.is_some() {
             let mut report = self.report.lock().expect("water report");
@@ -1736,9 +1797,10 @@ impl SceneContribution for Water {
             });
             report.submitted_forcing_witness = self.recorded_forcing.take();
         }
-        self.cache_cadence.submit(self.recorded.0, history_advanced);
-        self.cascade_cadence
-            .submit(self.recorded.0, history_advanced);
+        if let Some((now, _, _)) = self.recorded {
+            self.cache_cadence.submit(now, history_advanced);
+            self.cascade_cadence.submit(now, history_advanced);
+        }
         if history_advanced
             && let Some(caustics) = self
                 .prepared
@@ -1790,7 +1852,7 @@ impl SceneContribution for Water {
                         p.surf_cache.as_ref().map(|cache| cache.witness(&p.mesh));
                 }
             }
-            self.previous = Some(self.recorded);
+            self.previous = self.recorded.take();
             if let Some(map) = self.prepared.as_mut().and_then(|p| p.map.as_mut()) {
                 map.commit();
             }

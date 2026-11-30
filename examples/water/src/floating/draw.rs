@@ -229,22 +229,31 @@ impl SceneContribution for Draw {
             .recorded
             .iter()
             .zip(&fleet.current)
+            .enumerate()
             .take(self.visible_count)
-            .filter(|(_, body)| !matches!(body.hull, Hull::Craft) || fleet.craft_present)
-            .map(|(pose, body)| {
+            .filter(|(_, (_, body))| !matches!(body.hull, Hull::Craft) || fleet.craft_present)
+            .map(|(index, (pose, body))| {
                 let bounds = prepared.bounds[usize::from(matches!(body.hull, Hull::Float))];
-                placed_bounds(Mat4::from_cols_array_2d(pose), bounds)
+                let model = Mat4::from_cols_array_2d(pose);
+                let motion = self
+                    .previous
+                    .get(index)
+                    .filter(|_| !frame.history_reset)
+                    .map(|before| Mat4::from_cols_array_2d(before) * model.inverse());
+                (placed_bounds(model, bounds), motion)
             })
             .collect::<Vec<_>>();
         let boxes = placements
             .iter()
-            .filter_map(|&(lo, hi)| BodyBounds::new(lo, hi))
+            .filter_map(|&((lo, hi), motion)| {
+                BodyBounds::new(lo, hi).map(|bounds| (bounds, motion))
+            })
             .collect::<Vec<_>>();
-        self.opaque.publish(&boxes);
+        self.opaque.publish_rigid(&boxes);
         self.shadow_bounds = prepared.shadow.as_ref().and_then(|_| {
             placements
                 .iter()
-                .filter_map(|&(lo, hi)| ShadowBounds::new(lo, hi))
+                .filter_map(|&((lo, hi), _)| ShadowBounds::new(lo, hi))
                 .reduce(ShadowBounds::union)
         });
         drop(fleet);

@@ -241,7 +241,13 @@ impl BodyBounds {
 
 /// A frame's opaque bounds, written by the producer of the corresponding geometry.
 #[derive(Clone, Default)]
-pub struct OpticsBodies(Arc<Mutex<Vec<BodyBounds>>>);
+pub struct OpticsBodies(Arc<Mutex<PublishedBodies>>);
+
+#[derive(Default)]
+struct PublishedBodies {
+    boxes: Vec<BodyBounds>,
+    motion: Vec<crate::underwater::history::HullHistory>,
+}
 
 impl OpticsBodies {
     /// Replace the complete visible body set in publication order.
@@ -253,9 +259,47 @@ impl OpticsBodies {
             return false;
         }
         let mut published = self.0.lock().expect("water optics bodies");
-        published.clear();
-        published.extend_from_slice(boxes);
+        published.boxes.clear();
+        published.boxes.extend_from_slice(boxes);
+        published.motion.clear();
         true
+    }
+
+    /// Publish bounds and the current-world to previous-world transforms of
+    /// the same rigid draws. A missing transform describes a stationary box.
+    /// Returns false and retains the former set when capacity is exceeded.
+    /// # Panics
+    /// If the body lock was poisoned.
+    pub fn publish_rigid(&self, boxes: &[(BodyBounds, Option<glam::Mat4>)]) -> bool {
+        if boxes.len() > BODY_CAPACITY {
+            return false;
+        }
+        let mut published = self.0.lock().expect("water optics bodies");
+        published.boxes.clear();
+        published.motion.clear();
+        for &(bounds, before_from_world) in boxes {
+            published.boxes.push(bounds);
+            if let Some(transform) = before_from_world.filter(|transform| transform.is_finite()) {
+                published
+                    .motion
+                    .push(crate::underwater::history::HullHistory {
+                        low: bounds.min,
+                        high: bounds.max,
+                        before_from_world: transform.to_cols_array_2d(),
+                    });
+            }
+        }
+        true
+    }
+
+    pub(crate) fn copy_hull_history(
+        &self,
+        out: &mut [crate::underwater::history::HullHistory],
+    ) -> u32 {
+        let published = self.0.lock().expect("water optics bodies");
+        let count = published.motion.len();
+        out[..count].copy_from_slice(&published.motion);
+        u32::try_from(count).expect("bounded water bodies")
     }
 }
 
@@ -425,7 +469,8 @@ impl Gather {
         shaft_extent: [u32; 2],
         quality: Option<&QualitySettings>,
     ) {
-        let boxes = opaque.0.lock().expect("water optics bodies");
+        let published = opaque.0.lock().expect("water optics bodies");
+        let boxes = &published.boxes;
         let mut reflectors = [BodyBounds::zeroed(); BODY_CAPACITY];
         let bounds = if !self.surface || !self.profile.paths.body_optics {
             &[][..]

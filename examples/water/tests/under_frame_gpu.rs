@@ -77,3 +77,114 @@ fn underside_writes_depth_motion_and_reactivity_without_a_cut() {
     assert_eq!(rig.host.pipeline_creation_count(), creations);
 }
 }
+
+thrum_test_support::macos_gpu_test! {
+#[expect(clippy::cast_precision_loss, reason = "the optical fixture is 192 by 108")]
+fn split_lens_rejects_only_changed_opaque_paths() {
+    use glam::{Mat4, Vec3};
+    use support::optics::{EXTENT, Panel, Rig, attach, camera, sun, water_with_profile};
+    use thrum_render::synthetic::DisplayOverlay;
+    use thrum_test_support::readback::{Mip, texture};
+
+    let Some(gpu) = thrum_test_support::gpu("lens history at the opaque hull", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
+    let fov: f32 = 0.8;
+    let dry_y = 0.06;
+    let split_y: f32 = -0.025;
+    let near = 0.1;
+    let lens_half_height = near * (fov * 0.5).tan();
+    assert!(dry_y - lens_half_height > 0.0);
+    assert!(split_y.abs() < lens_half_height);
+    let view = |y| camera([0.0, y, 0.0], [0.0, y, 1.0], fov, 1.0 / 32768.0)
+        .with_temporal_inputs(true)
+        .with_display_overlay(DisplayOverlay::TemporalInputs);
+    let above = view(dry_y);
+    let split = view(split_y);
+    let hull = Panel { centre: [0.0, 0.04, 0.20], half_size: [0.15, 0.12, 0.01], radiant: true };
+    let front = hull.centre[2] - hull.half_size[2];
+    let mut rig = Rig::new(&gpu, &above, sun(0.0, 0.0), &[hull], None);
+    let mut opaque = Rig::new(&gpu, &above, sun(0.0, 0.0), &[hull], None);
+    let water = water_with_profile(None, true, true);
+    let report = water.report();
+    assert!(attach(&mut rig, water).publish(&[hull.bounds()]));
+    rig.host.set_timing_requested(true);
+
+    let witness = |rig: &Rig, pixel: [u32; 2]| -> [f32; 4] {
+        let offset = ((pixel[1] * EXTENT[0] + pixel[0]) * 8) as usize;
+        let bytes = texture(&rig.device, &rig.queue, rig.witness.as_ref().expect("temporal attachments"),
+            Mip::level(0), ..);
+        std::array::from_fn(|lane| {
+            let i = offset + lane * 2;
+            support::half_value(u16::from_le_bytes([bytes[i], bytes[i + 1]]))
+        })
+    };
+    let point = |pixel: [u32; 2], y: f32| {
+        Vec3::new(0.0, y + (1.0 - 2.0 * (pixel[1] as f32 + 0.5) / EXTENT[1] as f32)
+            * (fov * 0.5).tan() * front, front)
+    };
+    let near_y = |world: Vec3, eye_y: f32| eye_y + (world.y - eye_y) * near / front;
+    let came_through_sheet = |world: Vec3, eye_y: f32| near_y(world, eye_y).signum() != world.y.signum();
+    let index = |pixel: [u32; 2]| (pixel[1] * EXTENT[0] + pixel[0]) as usize;
+    let check_pixels = |rig: &Rig, opaque: &Rig, images: (&[[f32; 3]], &[[f32; 3]]), switch, dry| {
+        for (pixel, changes) in [(switch, true), (dry, false)] {
+            let actual = witness(rig, pixel);
+            let plain = witness(opaque, pixel);
+            assert!(plain[1] > 0.0 && plain[2].abs() < 100.0 && plain[3].abs() < 100.0);
+            assert!(plain[0] < 0.99, "the opaque witness admits history");
+            assert_eq!(actual[0].to_bits(), if changes { 1.0_f32 } else { plain[0] }.to_bits(),
+                "reactive at {pixel:?}: {actual:?}, opaque {plain:?}");
+            assert_eq!(actual[1..].iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                plain[1..].iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                "the water sheet does not own the hull pixel");
+            if !changes || !report.lock().expect("water report").underwater_admitted.expect("lens") {
+                assert_eq!(images.0[index(pixel)].map(f32::to_bits), images.1[index(pixel)].map(f32::to_bits));
+            }
+        }
+    };
+
+    for _ in 0..2 {
+        rig.scene_colour();
+        opaque.scene_colour();
+    }
+    let descent_switch = [96, 42];
+    let descent_dry = [96, 15];
+    let descent_point = point(descent_switch, split_y);
+    assert!(descent_point.y < 0.0 && near_y(descent_point, split_y) < 0.0);
+    assert!(near_y(descent_point, dry_y) > 0.0);
+    assert!(near_y(point(descent_dry, split_y), split_y) > 0.0);
+
+    let mut prior = rig.host.last_submission().expect("dry submission");
+    rig.host.continuous_source_mut().view = split;
+    opaque.host.continuous_source_mut().view = split;
+    let (descent, _, wet) = rig.scene_colour_with_sample();
+    let (_, _, plain) = opaque.scene_colour_with_sample();
+    assert!(descent.history_identity[1] != 0 && descent.submission_order > prior);
+    assert!(report.lock().expect("water report").underwater_admitted.expect("lens CPU admission"));
+    check_pixels(&rig, &opaque, (&wet, &plain), descent_switch, descent_dry);
+    assert_ne!(wet[index(descent_switch)].map(f32::to_bits), plain[index(descent_switch)].map(f32::to_bits));
+
+    let ascent_switch = [96, 86];
+    let ascent_dry = [96, 61];
+    for pixel in [ascent_switch, ascent_dry] {
+        let world = point(pixel, dry_y);
+        assert!(world.y > 0.0 && !came_through_sheet(world, dry_y));
+    }
+    assert!(near_y(point(ascent_switch, dry_y), split_y) < 0.0);
+    assert!(near_y(point(ascent_dry, dry_y), split_y) > 0.0);
+    let uv = Mat4::from_cols_array_2d(&split.view_proj_columns()).project_point3(point(ascent_switch, dry_y));
+    assert!(uv.y.abs() < 1.0, "the exposed point was in the split image");
+
+    prior = descent.submission_order;
+    rig.host.continuous_source_mut().view = above;
+    opaque.host.continuous_source_mut().view = above;
+    let (ascent, _, exposed) = rig.scene_colour_with_sample();
+    let (_, _, plain) = opaque.scene_colour_with_sample();
+    assert!(ascent.history_identity[1] != 0 && ascent.submission_order > prior);
+    assert!(!report.lock().expect("water report").underwater_admitted.expect("lens CPU admission"));
+    let times = ascent.gpu_pass_ns.expect("timed Metal ascent");
+    assert!(times.passes().iter().any(|pass| pass.name.contains("water lens medium rejection")));
+    assert!(!times.passes().iter().any(|pass| pass.name.contains("water lens coverage")));
+    check_pixels(&rig, &opaque, (&exposed, &plain), ascent_switch, ascent_dry);
+}
+}

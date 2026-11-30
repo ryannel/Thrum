@@ -1,6 +1,6 @@
 @vertex fn water_overlay_vertex(@location(0) vertex: vec4<f32>,
     @builtin(vertex_index) index: u32) -> VertexOut {
-    var output = displaced_water_vertex(vertex, index);
+    var output = displaced_water_vertex(vertex, index, false);
     output.clip = vec4(output.current.xy, max(output.current.z, 0.0000001), output.current.w);
     return output;
 }

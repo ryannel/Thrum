@@ -40,10 +40,10 @@ fn lens_face(a: VertexOut, b: VertexOut, c: VertexOut) -> LensFace {
 
 fn lens_vertices(cell: u32) -> array<VertexOut, 4> {
     let nodes = lens_work.cells[cell];
-    return array(displaced_water_vertex(lens_mesh[nodes.x], nodes.x),
-        displaced_water_vertex(lens_mesh[nodes.y], nodes.y),
-        displaced_water_vertex(lens_mesh[nodes.z], nodes.z),
-        displaced_water_vertex(lens_mesh[nodes.w], nodes.w));
+    return array(displaced_water_vertex(lens_mesh[nodes.x], nodes.x, false),
+        displaced_water_vertex(lens_mesh[nodes.y], nodes.y, false),
+        displaced_water_vertex(lens_mesh[nodes.z], nodes.z, false),
+        displaced_water_vertex(lens_mesh[nodes.w], nodes.w, false));
 }
 
 fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {

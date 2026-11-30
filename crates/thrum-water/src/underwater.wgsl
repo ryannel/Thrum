@@ -11,11 +11,11 @@ struct LensPoint {
     signed_depth: f32,
 }
 
-fn read_lens(uv: vec2<f32>) -> LensPoint {
+fn trace_lens(uv: vec2<f32>) -> LensPoint {
     let point = lens_point(uv);
     let highest = highest_lens_face(point.xz);
     if highest <= reflection_bed(point.xz) {
-        return LensPoint(point, point.y, -1.0);
+        return LensPoint(point, point.y - 1.0, -1.0);
     }
     return LensPoint(point, highest, highest - point.y);
 }
@@ -99,7 +99,7 @@ fn water_to_gather(eye: LensPoint, uv: vec2<f32>) -> vec3<f32> {
 @fragment fn underwater_fragment(@builtin(position) clip: vec4<f32>) -> Output {
     let pixel = vec2<u32>(clip.xy);
     let uv = optics_uv(pixel);
-    let eye = read_lens(uv);
+    let eye = read_lens(pixel);
     let coverage = lens_coverage(eye.signed_depth, fwidth(eye.signed_depth));
     if coverage == 0.0 { discard; }
     let medium = water_to_gather(eye, uv);
@@ -217,8 +217,7 @@ fn reflected_water_hit(
 }
 
 fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> {
-    let uv = optics_uv(vec2<u32>(input.clip.xy));
-    let eye = read_lens(uv);
+    let eye = read_lens(vec2<u32>(input.clip.xy));
     let pixel_depth = max(fwidth(eye.signed_depth), 0.00001);
     let footprint = max(length(dpdx(input.world)), length(dpdy(input.world)));
     let coverage = lens_coverage(eye.signed_depth, pixel_depth);

@@ -13,7 +13,10 @@ use super::{
     rain::Rain,
     records::Parameters,
     surf::{SurfGpu, cache::Cache},
-    underwater::cut_gpu::{self, Cut},
+    underwater::{
+        cut_gpu::{self, Cut},
+        history::History,
+    },
 };
 use std::ops::Range;
 use thrum_render::binding;
@@ -43,6 +46,7 @@ pub(super) struct Prepared {
     pub(super) shafts: Option<shafts::Shafts>,
     pub(super) ambient: Option<thrum_sea::Ambient>,
     pub(super) ambient_passes: usize,
+    pub(super) wave_history: Option<super::wave_history::WaveHistory>,
     pub(super) rain: Option<Rain>,
     pub(super) query: Option<Readback>,
     pub(super) interaction: Option<Interaction>,
@@ -70,6 +74,7 @@ pub(super) struct Prepared {
     pub(super) vertices: u32,
     pub(super) rest_mesh: Option<super::underwater::RestMesh>,
     pub(super) lens_cut: Option<Cut>,
+    pub(super) lens_history: Option<History>,
     pub(super) queue: wgpu::Queue,
     pub(super) map: Option<MapGpu>,
     pub(super) surf: Option<SurfGpu>,
@@ -84,6 +89,7 @@ pub(super) struct UnderwaterPipelines {
     pub(super) surface: wgpu::RenderPipeline,
     pub(super) river: Option<wgpu::RenderPipeline>,
     pub(super) through_lens: wgpu::RenderPipeline,
+    pub(super) lens_medium: wgpu::RenderPipeline,
 }
 
 struct SurfacePipelines {
@@ -153,11 +159,26 @@ fn spray_declaration() -> AfterOpaquePass {
 }
 impl Prepared {
     fn surface_index(&self) -> usize {
+        self.before_lens_history_index()
+            + usize::from(self.shafts.is_some())
+            + 2 * usize::from(self.lens_history.is_some())
+    }
+
+    fn before_lens_history_index(&self) -> usize {
         self.gather_index()
             + usize::from(self.gather.is_some())
             + usize::from(self.film.is_some())
             + usize::from(self.lens_cut.is_some())
-            + usize::from(self.shafts.is_some())
+    }
+
+    pub(super) fn lens_resolve_index(&self) -> Option<usize> {
+        self.lens_history
+            .as_ref()
+            .map(|_| self.before_lens_history_index())
+    }
+
+    pub(super) fn lens_compare_index(&self) -> Option<usize> {
+        self.lens_history.as_ref().map(|_| self.surface_index() - 1)
     }
 
     pub(super) fn spray_index(&self) -> Option<usize> {
@@ -287,6 +308,15 @@ impl Prepared {
                 if let Some(image) = &pattern.shaft_image {
                     entries.push(image.read_entry());
                 }
+                if let Some(interaction) = &self.interaction {
+                    entries.extend(interaction.history_entries());
+                }
+                if let Some(history) = &self.wave_history {
+                    entries.extend(history.entries());
+                }
+                if let Some(history) = &self.lens_history {
+                    entries.extend(history.entries());
+                }
                 (
                     product.serial,
                     pattern
@@ -322,12 +352,9 @@ impl Prepared {
     }
 
     pub(super) fn shaft_index(&self) -> Option<usize> {
-        self.shafts.as_ref().map(|_| {
-            self.gather_index()
-                + usize::from(self.gather.is_some())
-                + usize::from(self.lens_cut.is_some())
-                + usize::from(self.film.is_some())
-        })
+        self.shafts
+            .as_ref()
+            .map(|_| self.before_lens_history_index() + usize::from(self.lens_history.is_some()))
     }
 
     pub(super) fn gather_index(&self) -> usize {
@@ -433,8 +460,18 @@ impl Prepared {
                 .insert(gather_index + usize::from(self.gather.is_some()), pass);
             surface.accesses.push(read);
         }
+        let lens_coverage = self
+            .lens_history
+            .as_ref()
+            .map(|history| history.declare(&mut graph, &surface.accesses));
         if let Some((shafts, field)) = self.shafts.as_ref().zip(caustic_field) {
             let read = shafts.declare(&mut graph, field, &surface.accesses, gather_index);
+            surface.accesses.push(read);
+        }
+        if let Some(read) = lens_coverage {
+            let mut reject = History::compare_pass();
+            reject.accesses.push(read.clone());
+            graph.after_opaque.push(reject);
             surface.accesses.push(read);
         }
         let surface_accesses = surface.accesses.clone();
@@ -798,6 +835,11 @@ pub(super) fn new(
         entries.extend(cut_gpu::Buffers::render_bindings());
         bindings.extend(buffers.render_entries(&mesh));
     }
+    let lens_history = lens_buffers.as_ref().map(|_| History::new(surface));
+    if let Some(history) = &lens_history {
+        entries.extend(History::layout());
+        bindings.extend(history.entries());
+    }
     let shaft_image = (profile.shafts
         && profile.caustics
         && profile.underwater
@@ -807,6 +849,17 @@ pub(super) fn new(
     if let Some(image) = &shaft_image {
         entries.push(shafts::Image::read_layout());
         bindings.push(image.read_entry());
+    }
+    if let Some(interaction) = &interaction {
+        entries.extend(Interaction::history_layout());
+        bindings.extend(interaction.history_entries());
+    }
+    let wave_history = ambient
+        .as_ref()
+        .map(|ambient| super::wave_history::WaveHistory::new(device, ambient, rain.is_some()));
+    if let Some(history) = &wave_history {
+        entries.extend(super::wave_history::WaveHistory::layout());
+        bindings.extend(history.entries());
     }
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("water field"),
@@ -857,7 +910,17 @@ pub(super) fn new(
     let lens_cut = lens_buffers
         .as_ref()
         .zip(pipelines.lens_shader.as_ref())
-        .map(|(buffers, shader)| Cut::new(surface, shader, buffers.clone(), &entries, &bindings));
+        .zip(lens_history.as_ref())
+        .map(|((buffers, shader), history)| {
+            Cut::new(
+                surface,
+                shader,
+                buffers.clone(),
+                &entries,
+                &bindings,
+                history,
+            )
+        });
     let shafts = shaft_image
         .as_ref()
         .zip(pipelines.lens_shader.as_ref())
@@ -894,6 +957,7 @@ pub(super) fn new(
         shafts,
         ambient,
         ambient_passes,
+        wave_history,
         rain,
         query,
         plunges: (falls.is_some() && (foam.is_some() || interaction.is_some()))
@@ -922,6 +986,7 @@ pub(super) fn new(
         vertices: count,
         rest_mesh: geometry.rest_mesh,
         lens_cut,
+        lens_history,
         queue: surface.queue.clone(),
         map: map_gpu,
         surf,
@@ -1061,7 +1126,11 @@ fn bind_optics<'a>(
     }
 }
 
-const UNUSED_UNDERSIDE: &str = "fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> { return vec4(0.0); }";
+const UNUSED_UNDERSIDE: &str = "
+    fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> { return vec4(0.0); }
+    fn previous_lens_clip(world: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
+    fn switched_lens_medium(pixel: vec2<u32>, before: vec3<f32>) -> bool { return false; }
+";
 
 #[derive(Clone, Copy)]
 enum SurfaceWaves {
@@ -1307,6 +1376,7 @@ fn surface_pipelines(
                 + include_str!("underwater/cut_gpu.wgsl")
                 + sheet
                 + include_str!("underwater.wgsl")
+                + include_str!("underwater/history.wgsl")
                 + &lens,
         )
     });
@@ -1314,6 +1384,13 @@ fn surface_pipelines(
         surface: create_pipeline(surface, layout, environment, shader, sheet),
         river: has_rivers.then(|| create_pipeline(surface, layout, environment, shader, river)),
         through_lens: create_pipeline(surface, layout, environment, shader, SurfaceDraw::Lens),
+        lens_medium: create_pipeline(
+            surface,
+            layout,
+            environment,
+            shader,
+            SurfaceDraw::LensMedium,
+        ),
     });
     Ok(SurfacePipelines {
         sampled_textures,
@@ -1448,7 +1525,7 @@ fn shader_source(
             )
         },
         include_str!("field.wgsl"),
-        Interaction::sample_source(3, 7, 8, wake),
+        Interaction::sample_source(3, 7, 8, wake) + Interaction::history_source(wake),
         crate::flow::carriage_source(flow).into_owned()
             + include_str!("surface/field_math.wgsl")
             + &if waves {
@@ -1464,6 +1541,11 @@ fn shader_source(
                     + "    return f;\n}\n"
             } else {
                 include_str!("surface/still.wgsl").into()
+            }
+            + if waves {
+                include_str!("wave_history.wgsl")
+            } else {
+                "fn accepted_displacement(_point: vec2<f32>, _spacing: f32, _row: SurfaceRow, _short_only: bool) -> vec3<f32> { return vec3(0.0); }"
             }
             + include_str!("surface_vertex.wgsl")
             + if has_rivers { "    body: u32,\n" } else { "" }
@@ -1727,6 +1809,7 @@ enum SurfaceDraw<'a> {
     },
     Spray,
     Lens,
+    LensMedium,
 }
 
 fn create_pipeline(
@@ -1758,11 +1841,17 @@ fn create_pipeline(
             "underwater_vertex",
             "underwater_fragment",
         ),
+        SurfaceDraw::LensMedium => (
+            History::compare_pass(),
+            "underwater_vertex",
+            "lens_medium_fragment",
+        ),
     };
     let film = matches!(draw, SurfaceDraw::Film { .. });
     let overlay = matches!(draw, SurfaceDraw::Overlay { .. });
     let spray = matches!(draw, SurfaceDraw::Spray);
     let underwater = matches!(draw, SurfaceDraw::Lens);
+    let lens_medium = matches!(draw, SurfaceDraw::LensMedium);
     let mapped = matches!(
         draw,
         SurfaceDraw::Sheet { mapped: true, .. }
@@ -1807,7 +1896,7 @@ fn create_pipeline(
                     0 if mapped || underwater || overlay || spray => {
                         Some(wgpu::BlendState::ALPHA_BLENDING)
                     }
-                    2 if film || underwater || spray => {
+                    2 if film || underwater || spray || lens_medium => {
                         let max = wgpu::BlendComponent {
                             src_factor: wgpu::BlendFactor::One,
                             dst_factor: wgpu::BlendFactor::One,
@@ -1820,7 +1909,7 @@ fn create_pipeline(
                     }
                     _ => None,
                 },
-                write_mask: if (film || underwater || spray) && i == 1 {
+                write_mask: if (film || underwater || spray) && i == 1 || lens_medium && i < 2 {
                     wgpu::ColorWrites::empty()
                 } else {
                     wgpu::ColorWrites::ALL
@@ -1835,7 +1924,7 @@ fn create_pipeline(
             module: shader,
             entry_point: Some(vertex),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: if film || underwater || spray {
+            buffers: if film || underwater || spray || lens_medium {
                 &[]
             } else {
                 &[Some(wgpu::VertexBufferLayout {
@@ -1853,17 +1942,19 @@ fn create_pipeline(
             cull_mode: None,
             ..Default::default()
         },
-        depth_stencil: (!film && !overlay && !spray).then_some(wgpu::DepthStencilState {
-            format: surface.depth_format,
-            depth_write_enabled: Some(!underwater),
-            depth_compare: Some(if underwater {
-                wgpu::CompareFunction::Always
-            } else {
-                wgpu::CompareFunction::GreaterEqual
-            }),
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
+        depth_stencil: (!film && !overlay && !spray && !lens_medium).then_some(
+            wgpu::DepthStencilState {
+                format: surface.depth_format,
+                depth_write_enabled: Some(!underwater),
+                depth_compare: Some(if underwater {
+                    wgpu::CompareFunction::Always
+                } else {
+                    wgpu::CompareFunction::GreaterEqual
+                }),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            },
+        ),
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: shader,

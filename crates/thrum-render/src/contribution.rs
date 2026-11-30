@@ -736,8 +736,7 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         }))
     }
 
-    /// Whether a declared late compute or pre-tone pass runs, asked after upload.
-    /// Scene render composition always runs.
+    /// Whether a late compute, skippable render or pre-tone pass runs, asked after upload.
     fn after_opaque_runs(&self, _index: usize, _frame: &ContributionFrame) -> bool {
         true
     }

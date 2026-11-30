@@ -39,7 +39,7 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
         return;
     }
     let uv = (vec2<f32>(slot.xy) + 0.5) / vec2<f32>(extent);
-    let eye = read_lens(uv);
+    let eye = trace_lens(uv);
     if eye.signed_depth <= 0.0 {
         store_dry_shaft(slot.xy);
         return;
