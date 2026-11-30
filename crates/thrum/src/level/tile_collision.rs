@@ -71,15 +71,7 @@ fn one_way_contact(shape: Shape, path: &BodyPath) -> Result<Option<CircleContact
             to: planar(to),
             radius: radius.0,
         };
-        Ok(face_contact(face, motion, half)?.map(|mut hit| {
-            if hit.fraction > Num::ZERO.0 {
-                // Remove cancellation on the normal axis so the next query
-                // starts on a supported face under its own initial tolerance.
-                hit.mover_position.y = (y + half.y + radius).0;
-                hit.remaining_motion.y = motion.to.y - hit.mover_position.y;
-            }
-            hit
-        }))
+        face_contact(face, motion, half)
     })
 }
 

@@ -1,6 +1,6 @@
 use smallvec::SmallVec;
 
-use crate::{Collider2d, Data, Entity, Hit, Layers, Num, Vec2, vec2};
+use crate::{Collider2d, Data, Entity, Hit, Layers, Num, Vec2, num, vec2};
 
 use super::{
     path::{Path, Waypoint},
@@ -139,7 +139,7 @@ impl<'t> Move2d<'t> {
                         hits.push(initial);
                     }
                 }
-                if hit.normal.dot(step) < 0
+                if approaches(step, hit.normal)
                     && nearest.is_none_or(|prior| hit_order(hit, prior).is_lt())
                 {
                     nearest = Some(hit);
@@ -215,8 +215,16 @@ fn same_contact(first: Hit, second: Hit) -> bool {
         && first.fraction == second.fraction
 }
 
+fn approaches(step: Vec2, normal: Vec2) -> bool {
+    let x = step.x * normal.x;
+    let y = step.y * normal.y;
+    // A projected tangent can have a negative dot product from
+    // cancellation alone. Axis-aligned contacts still use the strict sign.
+    x + y < -(x.abs() + y.abs()) * num(f32::EPSILON)
+}
+
 fn clip(velocity: Vec2, normals: &[Vec2]) -> Vec2 {
-    if normals.iter().all(|&normal| velocity.dot(normal) >= 0) {
+    if normals.iter().all(|&normal| !approaches(velocity, normal)) {
         return velocity;
     }
     let mut best = Vec2::ZERO;
@@ -226,7 +234,7 @@ fn clip(velocity: Vec2, normals: &[Vec2]) -> Vec2 {
         let projected = tangent * (velocity.dot(tangent) / tangent.length_squared());
         if normals
             .iter()
-            .all(|&other| other == normal || projected.dot(other) >= 0)
+            .all(|&other| other == normal || !approaches(projected, other))
         {
             let deviation = (velocity - projected).length_squared();
             if deviation < distance {

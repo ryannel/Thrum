@@ -44,5 +44,32 @@ fn landing_supports_the_next_step() -> Result {
             assert!((next.position - start).length() <= tolerance);
         }
     }
+    for (body, left) in [
+        (Collider2d::rect(1, 1), num(31.5)),
+        (Collider2d::circle(0.5), num(32.0)),
+    ] {
+        let step = vec2(1, -0.05);
+        let from = vec2(left - num(0.0001), 1.50002);
+        let fall = level.move_shape(from, &body, step).on(LEDGE);
+        let hit = fall
+            .contacts()
+            .first()
+            .expect("crosses the top after entering its span");
+        assert!(hit.fraction > 0 && hit.approach_speed > 0);
+        assert_eq!((hit.normal, hit.depth), (vec2(0, 1), Num::ZERO));
+        assert_eq!(fall.position, vec2(from.x + 1, 1.5));
+        assert!(fall.on_floor());
+        let next = level
+            .move_shape(fall.position, &body, vec2(0, -0.2))
+            .on(LEDGE);
+        assert!(next.on_floor());
+        assert_eq!(next.contacts()[0].fraction, Num::ZERO);
+        assert_eq!(next.position, fall.position);
+
+        let from = vec2(left - num(0.001), 1.50002);
+        let missed = level.move_shape(from, &body, step).on(LEDGE);
+        assert!(missed.contacts().is_empty());
+        assert_eq!(missed.position, from + step);
+    }
     Ok(())
 }

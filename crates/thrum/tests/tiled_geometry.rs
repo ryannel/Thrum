@@ -252,8 +252,81 @@ fn queries_match_the_exterior() -> Result {
     assert!((tile.normal - rect.normal).length() <= 0.000_01);
     assert!((tile.fraction - rect.fraction).abs() <= 0.000_01);
     assert!((tile.approach_speed - rect.approach_speed).abs() <= 0.000_1);
-    super::level_contacts::tiled_face_rays_match_the_same_rect_at_a_row_join()
+    super::level_contacts::tiled_face_rays_match_the_same_rect_at_a_row_join()?;
+    check_corner_arrivals()
 }
 
 #[derive(Content)]
 struct Opening(Tilemap);
+
+fn check_corner_arrivals() -> Result {
+    let game = Game::new("Rectangle corners")
+        .tick_rate(1)
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("wall").solid('#', WHOLE).solid('%', SPLIT));
+            scene.on_enter(|walls: Content<'_, Wall>, mut level: LevelMut2d<'_>| {
+                let wall = walls.get(test_id("wall"));
+                level.load(&wall.whole);
+                level.add_tiles(&wall.first, Vec2::ZERO);
+                level.add_tiles(&wall.second, vec2(0, 1));
+                level.add_rect(Rect::new(Vec2::ZERO, vec2(3, 3)), RECTANGLE);
+            });
+        })
+        .test_setup()
+        .with_content(
+            "wall",
+            Wall {
+                whole: map(3, 3, '#'),
+                first: map(3, 1, '%'),
+                second: map(3, 2, '%'),
+            },
+        )
+        .start()?;
+    let level = game.level2d();
+    let ray_from = vec2(-0.00001, 3.000002);
+    let ray_to = vec2(1, 2.95);
+    for layer in [RECTANGLE, WHOLE, SPLIT] {
+        let hit = level
+            .ray(ray_from, ray_to)
+            .on(layer)
+            .first_hit()
+            .expect("ray enters the top");
+        assert_eq!((hit.normal, hit.depth), (vec2(0, 1), Num::ZERO));
+        assert!((hit.fraction - num(0.000_038_15)).abs() <= 0.000_001);
+        assert!((hit.approach_speed - num(0.05)).abs() <= 0.000_004);
+
+        for (corner, outward) in [
+            (vec2(3, 3), vec2(1, 1)),
+            (vec2(0, 3), vec2(-1, 1)),
+            (vec2(3, 0), vec2(1, -1)),
+            (Vec2::ZERO, vec2(-1, -1)),
+        ] {
+            let orient = |x: Num, y: Num| vec2(x * outward.x, y * outward.y);
+            let from = corner + orient(num(0.81), num(0.27));
+            let step = orient(num(-1.06), num(-0.21));
+            let moved = level
+                .move_shape(from, &Collider2d::circle(0.5), step)
+                .on(layer);
+            let hit = moved
+                .contacts()
+                .first()
+                .expect("circle meets convex corner");
+            let normal = orient(num(0.9162617), num(0.4005802));
+            let endpoint = corner + orient(num(0.3959925), num(0.342421));
+            let slid = orient(num(-0.0930144), num(0.2127557));
+            assert!((hit.fraction - num(0.331_951_98)).abs() <= 0.000_004);
+            assert_eq!(hit.point, corner);
+            assert!((hit.normal - normal).length() <= 0.000_004);
+            assert!((hit.approach_speed - num(1.0553594)).abs() <= 0.000_004);
+            assert!(
+                (moved.position - endpoint).length() <= 0.000_004,
+                "lost corner slide on {layer:?} at {corner:?}: {:?} from {:?}",
+                moved.position,
+                moved.contacts()
+            );
+            assert!((moved.slide(step) - slid).length() <= 0.000_004);
+            assert_eq!(moved.contacts().len(), 1);
+        }
+    }
+    Ok(())
+}

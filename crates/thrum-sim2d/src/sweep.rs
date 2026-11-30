@@ -186,14 +186,32 @@ pub fn sweep_circle_shape(
         return Err(QueryError::Query);
     }
     if let crate::Shape::Circle { centre, radius } = shape {
-        return sweep_circles(
+        let hit = sweep_circles(
             mover,
             CircleMotion {
                 from: centre,
                 to: add_scaled(centre, displacement, N::ONE),
                 radius,
             },
-        );
+        )?;
+        return Ok(hit.map(|hit| {
+            if hit.fraction == N::ZERO || displacement.x != N::ZERO || displacement.y != N::ZERO {
+                return hit;
+            }
+            let radial = sub(hit.mover_position, centre);
+            let normal = if radial.x == N::ZERO && radial.y == N::ZERO {
+                hit.normal
+            } else {
+                unit(radial)
+            };
+            let travel = sub(mover.to, mover.from);
+            let centre_contact =
+                place_fixed_contact(hit, mover.to, travel, centre, normal, mover.radius + radius);
+            CircleContact {
+                point: add_scaled(centre, centre_contact.normal, radius),
+                ..centre_contact
+            }
+        }));
     }
     let round = match shape {
         crate::Shape::Capsule { radius, .. } => radius,
@@ -251,14 +269,19 @@ pub fn sweep_circle_shape(
     Ok(first.map(|fraction| {
         let relative_position = add_scaled(mover.from, relative, fraction);
         let (anchor, normal, _) = surface(relative_position, shape);
-        pack_contact(
+        let hit = pack_contact(
             mover,
             relative,
             fraction,
             normal,
             add_scaled(anchor, displacement, fraction),
             N::ZERO,
-        )
+        );
+        if displacement.x == N::ZERO && displacement.y == N::ZERO {
+            place_fixed_contact(hit, mover.to, relative, anchor, normal, mover.radius)
+        } else {
+            hit
+        }
     }))
 }
 
@@ -284,6 +307,35 @@ fn pack_contact(
         remaining_motion: sub(mover.to, mover_position),
         approach: -dot(relative, normal),
     }
+}
+
+// A rounded contact fraction can lose normal distance when interpolated
+// from a faraway start. Place a fixed impact on its surface so the next
+// sweep begins within the local resting tolerance.
+fn place_fixed_contact(
+    mut hit: CircleContact,
+    end: Vector,
+    travel: Vector,
+    anchor: Vector,
+    normal: Vector,
+    radius: N,
+) -> CircleContact {
+    hit.mover_position = add_scaled(anchor, normal, radius);
+    hit.remaining_motion = sub(end, hit.mover_position);
+    let radial = sub(hit.mover_position, anchor);
+    hit.normal = if radius > N::ZERO
+        && normal.x != N::ZERO
+        && normal.y != N::ZERO
+        && (radial.x != N::ZERO || radial.y != N::ZERO)
+    {
+        // Use the representable position's normal, as a new sweep from
+        // a rounded corner does.
+        unit(radial)
+    } else {
+        normal
+    };
+    hit.approach = -dot(travel, hit.normal);
+    hit
 }
 
 /// Sweep a rounded box against the outward side of one axis-aligned face.
@@ -341,18 +393,18 @@ pub fn sweep_axis_face(
             .max(high.abs())
             .max(support)
             .max(extend + mover.radius);
-    let fraction = if gap.abs() <= tolerance {
-        let along_gap = start_along - start_along.clamp(lower, upper);
-        if along_gap != N::ZERO
-            && length(Vector {
+    let along_gap = start_along - start_along.clamp(lower, upper);
+    let fraction = if gap.abs() <= tolerance
+        && (along_gap == N::ZERO
+            || length(Vector {
                 x: gap,
                 y: along_gap,
-            }) > tolerance
-        {
-            return Ok(None);
-        }
+            }) <= tolerance)
+    {
         N::ZERO
     } else {
+        // Start beside the finite face? The path can still enter its
+        // span before crossing the plane.
         if gap < N::ZERO || normal_step >= N::ZERO {
             return Ok(None);
         }
@@ -366,20 +418,40 @@ pub fn sweep_axis_face(
         }
         fraction
     };
-    let along = (start_along + step_along * fraction).clamp(low, high);
-    let point = if vertical {
-        Vector { x: plane, y: along }
-    } else {
-        Vector { x: along, y: plane }
+    let along = start_along + step_along * fraction;
+    let position = |axis, tangent| {
+        if vertical {
+            Vector {
+                x: axis,
+                y: tangent,
+            }
+        } else {
+            Vector {
+                x: tangent,
+                y: axis,
+            }
+        }
     };
-    Ok(Some(pack_contact(
+    let hit = pack_contact(
         mover,
         motion,
         fraction,
         normal,
-        point,
+        position(plane, along.clamp(low, high)),
         N::ZERO,
-    )))
+    );
+    Ok(Some(if fraction == N::ZERO {
+        hit
+    } else {
+        place_fixed_contact(
+            hit,
+            mover.to,
+            motion,
+            position(plane + direction * outset, along),
+            normal,
+            mover.radius,
+        )
+    }))
 }
 
 // The closest surface point, its outward normal and signed distance.
@@ -665,12 +737,13 @@ fn sweep_convex(mover: CircleMotion, hull: &[Vector]) -> Option<CircleContact> {
         .chain(vertices.filter_map(|point| point_fraction(mover.from, travel, point, mover.radius)))
         .min_by(|a, b| a.partial_cmp(b).expect("finite fraction"))?;
     let (anchor, normal, _) = convex_surface(add_scaled(mover.from, travel, fraction), hull);
-    Some(pack_contact(
-        mover,
+    let hit = pack_contact(mover, travel, fraction, normal, anchor, N::ZERO);
+    Some(place_fixed_contact(
+        hit,
+        mover.to,
         travel,
-        fraction,
-        normal,
         anchor,
-        N::ZERO,
+        normal,
+        mover.radius,
     ))
 }

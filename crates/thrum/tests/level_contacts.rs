@@ -6,6 +6,8 @@ const CEILING: Layer = Layer::new("ceiling");
 const LEDGE: Layer = Layer::new("ledge");
 const ACTORS: Layer = Layer::new("actors");
 const MOVER: Layer = Layer::new("mover");
+const SOLID_TILES: Layer = Layer::new("solid-tiles");
+const SOLID_SEGMENT: Layer = Layer::new("solid-segment");
 
 #[derive(Content)]
 struct Room {
@@ -64,6 +66,47 @@ fn box_and_circle_land_slide_and_cross_one_way_from_below() -> Result {
         let down = level.move_shape(up.position, &body, vec2(0, -4)).on(LEDGE);
         assert!(down.on_floor());
         assert_eq!(down.position, vec2(0, 3.5));
+    }
+    Ok(())
+}
+
+#[test]
+fn long_drop_ends_at_rest_on_solid_floor() -> Result {
+    let game = Game::new("Solid-floor landing")
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("stone").solid('#', SOLID_TILES));
+            scene.on_enter(|room: Content<'_, Room>, mut level: LevelMut2d<'_>| {
+                level.load(&room.get(test_id("floor")).map);
+                level.add_rect(Rect::new(Vec2::ZERO, vec2(3, 3)), FLOOR);
+                level.add_segment(vec2(0, 3), vec2(3, 3), SOLID_SEGMENT);
+            });
+        })
+        .test_setup()
+        .with_content(
+            "floor",
+            Room {
+                map: Tilemap::from_rows(["###"; 3]),
+            },
+        )
+        .start()?;
+    let level = game.level2d();
+    for body in [Collider2d::rect(1, 1), Collider2d::circle(0.5)] {
+        for layer in [FLOOR, SOLID_TILES, SOLID_SEGMENT] {
+            let fall = level
+                .move_shape(vec2(1.5, 46), &body, vec2(0, -79))
+                .on(layer);
+            let hit = fall.contacts().first().expect("floor impact");
+            assert!(hit.fraction > 0);
+            assert_eq!((hit.normal, hit.depth), (vec2(0, 1), Num::ZERO));
+            assert_eq!(fall.position, vec2(1.5, 3.5));
+            assert!(fall.on_floor());
+            let next = level
+                .move_shape(fall.position, &body, vec2(0, -0.1))
+                .on(layer);
+            assert!(next.on_floor());
+            assert_eq!(next.contacts()[0].fraction, Num::ZERO);
+            assert_eq!(next.position, fall.position);
+        }
     }
     Ok(())
 }
