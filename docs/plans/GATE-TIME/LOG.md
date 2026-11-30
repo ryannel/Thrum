@@ -284,3 +284,9 @@
   exact serial retry. Both selections passed with the same inventories. The lone control retained peak
   weight 12. The full V1/SDK comparison and every replay remain in the evidence.
   [Loaded Mac pair](../../../.orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/pair.md)
+- 2026-11-30 WP21.2 repeated the complete V1/iOS and SDK checks on the M3 Max in WP20–WP21 order twice.
+  All arms passed the same 398 cases, with pair wall time, first-pass timeouts and exact retry time decreasing
+  in both repeats. In repeat 1 the capture fixtures ran at comparable measured outside CPU and test-worker
+  counts. Giving stock the fastest observed early Apple Tile fixture and final script tail still leaves
+  a 4.931 s gain at the admitted arm's measured exit.
+  [Configured Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP21/configured-repeat/interleaved-sdk/record.md)
