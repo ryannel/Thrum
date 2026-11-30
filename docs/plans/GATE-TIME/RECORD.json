@@ -2047,6 +2047,32 @@
         "by": "plan",
         "task": "Change GATE-TIME WP21.2 and WP21.3. This is the lead's decision, within approved scope: the owner wants the fastest suit",
         "at": "2026-11-30T10:50:46Z"
+      },
+      "ready_for_review": {
+        "commit": "599985b50e91a29d45c638aefff1d496cef45187",
+        "checked": "599985b50e91a29d45c638aefff1d496cef45187",
+        "at": "2026-11-30T12:55:32Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 228066,
+          "cached": 61801472,
+          "output": 81962,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 1909240,
+          "cached": 387029504,
+          "output": 592316,
+          "turns": 7
+        }
       }
     }
   },
