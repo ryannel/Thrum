@@ -35,12 +35,12 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-atmosphere-wp14",
-        "module": "ATMOSPHERE",
-        "milestone": "WP14",
-        "reason": "Refresh after fixing distant contact and rejecting grazing self-occlusion"
+        "anchor": "ruling-on-a-capture-that-drops-frames",
+        "module": "T2-CAPTURE",
+        "milestone": "WP5",
+        "reason": "Persist native matrix source verification failures on the retained capture"
       },
-      "pin": "7d9f4cd5a197e4e43655b13c63abc1fe3f29008b3a7f5155ae7fcd632d2a65ec"
+      "pin": "0d63dcf188be6854afbe09233b225a74b9a32614ec9b8d395f5b0807d171046d"
     },
     {
       "id": "chrome-day-sdr",
