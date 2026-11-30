@@ -1028,6 +1028,5 @@ fn key(code: thrum_app::KeyCode) -> Option<Key> {
 #[cfg(test)]
 mod allocation_proof;
 
-// platform-only tests: the diagnostic drives Metal and the Mac capture wait.
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod appearance_tests;

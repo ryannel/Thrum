@@ -1,17 +1,23 @@
 //! Metal submitted-output diagnostic. The proof driver cooks its fixture first.
 
+#[cfg(target_os = "macos")]
 use std::{path::Path, time::Duration};
 
+#[cfg(target_os = "macos")]
 use thrum_app::{Game as _, offscreen::Offscreen};
+#[cfg(target_os = "macos")]
 use thrum_render::{
     capabilities::{DeviceRecipe, OpenedDevice},
     runtime::SubmittedImage,
     synthetic::CaptureSource,
 };
 
+#[cfg(target_os = "macos")]
 use super::{Assets, Hosted, ScreenEdits};
+#[cfg(target_os = "macos")]
 use crate::prelude::*;
 
+#[cfg(target_os = "macos")]
 #[derive(Clone, Copy, Default)]
 struct Witness {
     screen_seconds: f32,
@@ -20,6 +26,7 @@ struct Witness {
     transforms: u32,
 }
 
+#[cfg(target_os = "macos")]
 fn dress(
     frame: Frame,
     players: Players<'_>,
@@ -42,6 +49,7 @@ fn dress(
     }
 }
 
+#[cfg(target_os = "macos")]
 fn proof_scene(scene: &mut Scene) {
     scene.background(Color::NIGHT);
     scene.camera(Camera2d::exactly(8.0, 4.0));
@@ -52,10 +60,12 @@ fn proof_scene(scene: &mut Scene) {
     scene.each_frame(dress);
 }
 
+#[cfg(target_os = "macos")]
 fn move_sprite(at: &mut Transform2d) {
     at.position.x += num(0.4);
 }
 
+#[cfg(target_os = "macos")]
 fn observed(host: &Offscreen<Hosted>) -> Witness {
     host.host()
         .source()
@@ -67,6 +77,7 @@ fn observed(host: &Offscreen<Hosted>) -> Witness {
         .expect("proof frame function ran")
 }
 
+#[cfg(target_os = "macos")]
 fn readback(
     host: &mut Offscreen<Hosted>,
 ) -> std::result::Result<SubmittedImage, Box<dyn std::error::Error>> {
@@ -82,6 +93,7 @@ fn readback(
     Err("no submitted image".into())
 }
 
+#[cfg(target_os = "macos")]
 #[expect(clippy::cast_precision_loss, reason = "proof coordinates fit a float")]
 #[expect(
     clippy::print_stdout,
@@ -162,6 +174,7 @@ fn verify_picture(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 #[ignore = "diagnostic: cooks a sprite and records Metal submissions"]
 fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::Error>> {
