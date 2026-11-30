@@ -16,6 +16,7 @@ import json
 import zlib
 import os
 from pathlib import Path
+from itertools import product
 import shutil
 import subprocess
 import sys
@@ -140,7 +141,7 @@ def guard(root=ROOT):
 KEEP_RECORDS = 48
 
 
-def prune_scratch(root=ROOT):
+def prune_scratch(root=ROOT, tier='verify'):
     """Only prune completed, verifier-owned directories; never follow symlinks."""
     scratch = root / SCRATCH
     if not scratch.exists():
@@ -148,7 +149,7 @@ def prune_scratch(root=ROOT):
     if scratch.is_symlink() or scratch.resolve() != root.resolve() / SCRATCH:
         raise ValueError('scratch must be inside this checkout')
     completed = []
-    for directory in sorted(scratch.glob('verify-*'), reverse=True):
+    for directory in sorted(scratch.glob(f'{tier}-*'), reverse=True):
         if not directory.is_dir() or directory.is_symlink():
             continue
         try:
@@ -235,91 +236,193 @@ def archive_completed_runs(directory, output):
         shutil.rmtree(capture)
 
 
+NATIVE_MATRICES = ('apple_tile_m1', 'apple_tile_m2')
+RECIPES = ('portable', 'apple-tile')
+
+
+def matrix_arms(name, selection):
+    if selection == 'realtime':
+        case = {'apple_tile_m1': 'variants', 'apple_tile_m2': 'render-stall'}[name]
+        return {f'{recipe}-{arm}-motion' for recipe, arm in product(RECIPES, (case, 'route'))}
+    if name == 'apple_tile_m1':
+        sources = ('sdr', 'scene-linear')
+        return ({f'{recipe}-{source}' for recipe, source in product(RECIPES, sources)}
+                | {f'portable-{source}-repeat' for source in sources}
+                | {f'{recipe}-{light}-{source}' for recipe, light, source in
+                   product(RECIPES, ('sun', 'night'), ('sdr', 'linear'))})
+    if name == 'apple_tile_m2':
+        return {f'{recipe}-{format}' for recipe, format in product(RECIPES, ('bgra8', 'bgra8-srgb'))}
+    raise ValueError(f'unknown native matrix: {name}')
+
+
+def validate_matrix(root, name, selection, manifest, report):
+    expected = matrix_arms(name, selection)
+    actual = set(manifest['runs'])
+    if actual != expected:
+        raise ValueError(f'{name} {selection} arms: missing {sorted(expected - actual)}, '
+                         f'unexpected {sorted(actual - expected)}')
+    for key in ('revision', 'binary_sha256', 'diff_sha256'):
+        value = report['native_binary_sha256' if key == 'binary_sha256' else key]
+        if manifest.get(key) != value:
+            raise ValueError(f'{name}: matrix {key} identity differs')
+    comparisons = manifest['comparisons']
+    expected_comparisons = set()
+    if selection == 'fixed':
+        route = json.loads((root / 'examples/v1-game/routes/moving-v1.json').read_text())
+        checkpoints = [row['name'] for row in route['checkpoints']]
+        for arm in expected:
+            if name == 'apple_tile_m2':
+                expected_comparisons.add(f'{arm}-mirror-light')
+            elif '-sun-' in arm or '-night-' in arm:
+                expected_comparisons.add(arm)
+            else:
+                expected_comparisons.update(f'{arm}-{checkpoint}' for checkpoint in checkpoints)
+    if set(comparisons) != expected_comparisons:
+        raise ValueError(f'{name}: missing comparisons {sorted(expected_comparisons - comparisons.keys())}, '
+                         f'unexpected comparisons {sorted(comparisons.keys() - expected_comparisons)}')
+    if any(row.get('equal') is not True for row in comparisons.values()):
+        raise ValueError(f'{name}: matrix contains a failed byte comparison')
+    return {'passed': True, 'selection': selection, 'arms': sorted(actual), 'comparisons': len(comparisons)}
+
+
+def run_stage(command, *, root, environment, stream, name, output, baseline, motion):
+    from capture_progress import run_fixed_child
+    options = dict(cwd=root, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+    if motion and name in NATIVE_MATRICES:
+        return subprocess.run(command, timeout=3000, **options).returncode
+    directory = output / name
+    if name in NATIVE_MATRICES:
+        steps = {directory / 'manifest.json': 'matrix checkpoint record'}
+        for arm in matrix_arms(name, 'fixed'):
+            steps[directory / arm / 'route-progress.txt'] = 'completed fixed route ticks'
+            steps[directory / arm / 'frames.zst'] = 'encoded still sample'
+            steps[directory / arm / 'manifest.json'] = 'completed still capture'
+    elif baseline and not name.endswith('-compare'):
+        steps = {directory / 'frames' / f'{i:06}.rgba.gz': 'completed Chrome sample'
+                 for i in range(baseline['records'])}
+        steps[directory / 'frames.rgba'] = 'completed Chrome frame spool'
+        steps[directory / 'runtime.json'] = 'completed Chrome route'
+    else:
+        steps = {Path(stream.name): 'build or comparison output'}
+    return run_fixed_child(command, name=name, seconds=600, steps=steps, **options)
+
+
+def read_motion_reservation(root, token, revision):
+    from capture_result import CaptureUnjudged
+    try:
+        common = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir', root=root))
+        claim = json.loads((common / 'orchestrate/quiet.json').read_text())
+        if claim.get('motion_token') != token or claim.get('revision') != revision or not token:
+            raise ValueError('claim changed')
+        os.kill(claim['pid'], 0)
+    except (OSError, ValueError, KeyError) as error:
+        raise CaptureUnjudged('quiet reservation lost') from error
+
+
 def verify(root=ROOT):
+    return capture(root)
+
+
+def capture(root, *, motion=False, reservation=None):
+    from capture_result import CaptureUnjudged, reported_incomplete_condition
+
     if git('status', '--porcelain', '--untracked-files=all', root=root):
         raise ValueError('dirty tree: verifier requires a clean checkout (including untracked sources)')
     key = content_key(root)
-    prune_scratch(root)
+    tier = 'motion' if motion else 'verify'
+    selection = 'realtime' if motion else 'fixed'
+    prune_scratch(root, tier)
     if shutil.disk_usage(root).free < 16 * 1024**3:
         raise ValueError('LOW_DISK_SPACE: verifier requires 16 GiB free')
-    output = root / SCRATCH / ('verify-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ'))
+    output = root / SCRATCH / (tier + '-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ'))
     output.mkdir(parents=True)
     started = time.monotonic()
     report = {'passed': False, 'revision': git('rev-parse', 'HEAD', root=root), 'content_key': key,
-              'target': 'mac-metal + chrome-webgpu', 'commands': [], 'comparisons': {},
+              'target': 'mac-metal' if motion else 'mac-metal + chrome-webgpu',
+              'selection': selection, 'commands': [], 'comparisons': {},
               'diff_sha256': hashlib.sha256(subprocess.check_output(['git', 'diff', 'HEAD'], cwd=root)).hexdigest(),
               'load': os.getloadavg(), 'disk_free_before_bytes': shutil.disk_usage(root).free}
     environment = {k: v for k, v in os.environ.items() if not k.startswith('THRUM_') and k not in
                    ['CARGO_TARGET_DIR', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC', 'RUSTC_WRAPPER']}
     environment['RUSTC_WRAPPER'] = ''
 
+    def check_reservation():
+        if motion:
+            read_motion_reservation(root, reservation, report['revision'])
+
     def run(name, command, baseline=None):
+        check_reservation()
         start = time.monotonic()
         log = output / (name + '.log')
+        identity = f"baseline {baseline['id']} owner {baseline['owner']}: " if baseline else ''
         print(f'RUN {name}', flush=True)
-        with log.open('w') as stream:
-            result = subprocess.run(command, cwd=root, env=environment, stdout=stream,
-                                    stderr=subprocess.STDOUT, timeout=3000)
-            code = result.returncode
+        try:
+            with log.open('w') as stream:
+                code = run_stage(command, root=root, environment=environment, stream=stream,
+                                 name=name, output=output, baseline=baseline, motion=motion)
+        except (OSError, TimeoutError, subprocess.TimeoutExpired) as error:
+            raise ValueError(f'{identity}stage {name}: {error}') from error
         report['commands'].append({'name': name, 'command': command, 'exit': code,
                                    'seconds': time.monotonic() - start, 'log': str(log.relative_to(root))})
         save(output / 'record.json', report)
         if code:
-            if code == 75 and name in ('apple_tile_m1', 'apple_tile_m2'):
-                from capture_result import CaptureUnjudged, reported_incomplete_condition
+            if code == 75 and name in NATIVE_MATRICES:
                 manifest = json.loads((output / name / 'manifest.json').read_text())
                 condition = reported_incomplete_condition(manifest, 'incomplete_capture')
-                if condition and not manifest.get('passed'):
+                if condition and manifest.get('passed') is False:
                     raise CaptureUnjudged(f'{name}: {condition}')
-            identity = f"baseline {baseline['id']} owner {baseline['owner']}: " if baseline else ''
             detail = log.read_text()[-3000:]
             raise ValueError(f'{identity}comparison/stage {name} failed (exit {code}): {detail}')
 
     try:
         entries = registry(root)['baselines']
-        report['references'] = {}
-        # Fail distinctly on absent/unreadable references before drawing anything.
-        for entry in entries:
-            reference = root / entry['reference']
-            files = [reference] if reference.is_file() else [root / p for p in
-                     git('ls-files', '--', entry['reference'], root=root).splitlines()]
-            if not files:
-                raise ValueError(f"baseline {entry['id']} owner {entry['owner']}: unreadable reference {reference}")
-            for path in files:
-                try:
-                    data = path.read_bytes()
-                    if path.suffix == '.gz':
-                        gzip.decompress(data)
-                    report['references'][str(path.relative_to(root))] = hashlib.sha256(data).hexdigest()
-                except (OSError, ValueError, EOFError, zlib.error) as error:
-                    raise ValueError(f"baseline {entry['id']} owner {entry['owner']}: unreadable reference {path}: {error}") from error
+        if not motion:
+            report['references'] = {}
+            # Fail distinctly on absent/unreadable references before drawing anything.
+            for entry in entries:
+                reference = root / entry['reference']
+                files = [reference] if reference.is_file() else [root / p for p in
+                         git('ls-files', '--', entry['reference'], root=root).splitlines()]
+                if not files:
+                    raise ValueError(f"baseline {entry['id']} owner {entry['owner']}: unreadable reference {reference}")
+                for path in files:
+                    try:
+                        data = path.read_bytes()
+                        if path.suffix == '.gz':
+                            gzip.decompress(data)
+                        report['references'][str(path.relative_to(root))] = hashlib.sha256(data).hexdigest()
+                    except (OSError, ValueError, EOFError, zlib.error) as error:
+                        raise ValueError(f"baseline {entry['id']} owner {entry['owner']}: unreadable reference {path}: {error}") from error
         run('native-build', ['rustup', 'run', '1.99.1', 'cargo', 'build', '--release', '--locked', '--offline',
                              '-p', 'v1-game', '--features', 'draw-probe,thrum-render/creation-counters'])
         run('cooker-build', ['rustup', 'run', '1.99.1', 'cargo', 'build', '--release', '--locked', '--offline', '-p', 'thrum-cook'])
         web_root = output / 'web-proving'
-        run('web-build', ['env', f'THRUM_V1_WEB_OUTPUT={web_root}',
-                          'sh', 'examples/v1-game/web/build.sh', '--proving'])
+        if not motion:
+            run('web-build', ['env', f'THRUM_V1_WEB_OUTPUT={web_root}',
+                              'sh', 'examples/v1-game/web/build.sh', '--proving'])
+            report['wasm_artifact_hashes'] = {p.name: sha(p) for p in sorted(web_root.iterdir()) if p.is_file()}
         run('cook', ['target/release/thrum-cook', 'cook', 'examples/v1-game/assets/showcase', str(output / 'valley')])
         from run_v1_showcase import store_root
         report.update(native_binary_sha256=sha(root / 'target/release/v1-game'),
-                      wasm_artifact_hashes={p.name: sha(p) for p in sorted(web_root.iterdir()) if p.is_file()},
                       cooked_root=store_root(output / 'valley'),
                       compiler=git_version_command(['rustup', 'run', '1.99.1', 'rustc', '-Vv'], root),
                       host=git_version_command(['sw_vers'], root))
         native = entries[0]
-        for script in native['comparisons']:
-            name = Path(script).stem
+        if tuple(Path(script).stem for script in native['comparisons']) != NATIVE_MATRICES:
+            raise ValueError(f"baseline {native['id']} owner {native['owner']}: native matrix list differs")
+        for name in NATIVE_MATRICES:
             directory = output / name
             run(name, [sys.executable, 'scripts/exact_baselines_native.py', '--matrix', name,
-                       '--binary', str(root / 'target/release/v1-game'), '--store', str(output / 'valley'),
-                       '--output', str(directory), '--records', str(output)], native)
+                       '--selection', selection, '--binary', str(root / 'target/release/v1-game'),
+                       '--store', str(output / 'valley'), '--output', str(directory),
+                       '--records', str(output)], native)
             manifest = json.loads((directory / 'manifest.json').read_text())
-            if not manifest['passed']:
+            if manifest.get('passed') is not True or manifest.get('failures'):
                 raise ValueError(f"baseline {native['id']} owner {native['owner']}: {name} did not pass")
-            report['comparisons'][name] = {'passed': True, 'comparisons': len(manifest['comparisons'])}
+            report['comparisons'][name] = validate_matrix(root, name, selection, manifest, report)
             archive_completed_runs(directory, output)
             archive_manifest(directory, output / (name + '-manifest.json.gz'))
-        for entry in entries[1:]:
+        for entry in ([] if motion else entries[1:]):
             name = entry['id']
             directory = output / name
             run(name, ['node', 'scripts/capture_v1_browser.mjs', '--mode', 'fixed', '--scene', entry['scene'],
@@ -345,16 +448,18 @@ def verify(root=ROOT):
             run(name + '-compare', command, entry)
             comparison.update(passed=True, records=entry['records'])
             archive_manifest(directory, output / (name + '-manifest.json.gz'))
-        if git('status', '--porcelain', '--untracked-files=all', root=root) or key != content_key(root):
+        if git('status', '--porcelain', '--untracked-files=all', root=root) or key != content_key(root) or git('rev-parse', 'HEAD', root=root) != report['revision']:
             raise ValueError('checkout changed while verifier ran; run cannot pass')
-        shutil.rmtree(web_root)
-        report.update(passed=True, baselines=[entry['id'] for entry in entries])
+        check_reservation()
+        if not motion:
+            shutil.rmtree(web_root)
+            report['baselines'] = [entry['id'] for entry in entries]
+        report['passed'] = True
         report['seconds'] = time.monotonic() - started
         save(output / 'record.json', report)
-        print(f'PASS exact baselines; record {output.relative_to(root)}/record.json; {report["seconds"]:.2f}s')
+        print(f'PASS {selection} capture; record {output.relative_to(root)}/record.json; {report["seconds"]:.2f}s')
     except Exception as error:
         report.update(error=str(error), seconds=time.monotonic() - started)
-        from capture_result import CaptureUnjudged
         if isinstance(error, CaptureUnjudged):
             report.update(could_not_judge=True, incomplete_capture=str(error))
         save(output / 'record.json', report)
@@ -369,13 +474,16 @@ def git_version_command(command, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['verify', 'guard'])
+    parser.add_argument('command', choices=['verify', 'guard', 'motion'])
     parser.add_argument('--full', action='store_true',
                         help='with verify: draw and compare every registered baseline at this commit')
+    parser.add_argument('--reservation', help='quiet batch reservation token for motion')
     args = parser.parse_args()
     try:
         if args.command == 'verify':
             return verify() if args.full else covered_by_main()
+        if args.command == 'motion':
+            return capture(ROOT, motion=True, reservation=args.reservation)
         start = time.monotonic()
         guard()
         print(f'Guard seconds: {time.monotonic() - start:.6f}; load: {os.getloadavg()}')
