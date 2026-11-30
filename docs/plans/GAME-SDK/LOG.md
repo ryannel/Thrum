@@ -1072,3 +1072,10 @@
   attempt on the Mac under builder load. After moving the executable sources beside the integration
   test directory, all fifteen still passed and the slowest took 3.507 seconds.
   [Mac evidence and assertion review](../../../.orchestrate/evidence/GAME-SDK/WP21/index.md)
+
+- 2026-11-30 WP12's two-sided segment rays keep the normal of the face they cross.
+  Character movement compares the speed retained by each feasible projection, so a nearly
+  perpendicular landing still travels along the face. Public SDK regressions verify both
+  segment endpoint orders and the analytic landing endpoint and velocity on the rectangle,
+  whole map and split maps. All twelve item checks passed on the Mac.
+  [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#entered-segment-faces-and-near-perpendicular-landings)
