@@ -2112,8 +2112,8 @@
             "type": "human_feedback",
             "what": "The owner\u2019s fair-weather decision on these four clips is already recorded under WP26.2 for 628b0d2d3."
           },
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP26/fair-weather-acceptance.md",
           "verdict": "",
           "review": ""
         }

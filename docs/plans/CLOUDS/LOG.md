@@ -1574,3 +1574,10 @@ The cost record calls for an isolated ground pass with matching slice values.
   first reply, “2 - replan”, is recorded against the earlier look.
   [WP26.2 feedback](RECORD.json) ·
   [Independent visual opinion](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/independent-visual-review.md)
+
+- 2026-11-30. WP26.2 passes on the four fair pans at `628b0d2d3`. The closeout
+  verifier matched the Metal and portable Chrome WebGPU captures at both eye
+  heights to the recorded checkpoint and form digest. WP17 owns the gameplay
+  cost and cadence qualification. WP27 uses the two held sunset clips as its
+  baseline. [Acceptance and verification](../../../.orchestrate/evidence/CLOUDS/WP26/fair-weather-acceptance.md) ·
+  [WP26.2 owner feedback](RECORD.json)
