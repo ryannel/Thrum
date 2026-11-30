@@ -1189,7 +1189,7 @@ fn surface_pipelines(
 
     let under = gather.is_some_and(|gather| gather.underwater);
     let surface_gather = gather.filter(|gather| gather.surface);
-    let assemble = |optics| {
+    let assemble = |optics, track_history| {
         shader_source(
             surface,
             library,
@@ -1197,7 +1197,7 @@ fn surface_pipelines(
             interaction.is_some(),
             foam,
             optics,
-            waves,
+            (waves, track_history),
             flow.is_some(),
             falls,
         )
@@ -1260,11 +1260,12 @@ fn surface_pipelines(
         suffix.push_str(&crate::flow::constants(profile, first));
         suffix.push_str(include_str!("flow/surface.wgsl"));
     }
-    let source = assemble(if surface_gather.is_some() {
+    let optics = if surface_gather.is_some() {
         ShaderOptics::Surface
     } else {
         ShaderOptics::Disabled
-    }) + &suffix;
+    };
+    let source = assemble(optics, true) + &suffix;
     let module = |source: String| {
         surface
             .device
@@ -1324,7 +1325,7 @@ fn surface_pipelines(
             let film_source = if surface_gather.is_some() {
                 source.clone()
             } else {
-                assemble(ShaderOptics::Film) + &suffix
+                assemble(ShaderOptics::Film, false) + &suffix
             };
             compose_rain_film(film_source, wet, foam.is_some(), rain)
         } else {
@@ -1353,7 +1354,7 @@ fn surface_pipelines(
             )
         })
     };
-    let shader = under.then(|| {
+    let lens_source = || {
         let sheet = if has_rivers {
             include_str!("underwater/river_sheet.wgsl")
         } else {
@@ -1370,16 +1371,18 @@ fn surface_pipelines(
             "const SHAFTS_USE_LENS_CEILING: bool = {};\n",
             shafts && !has_rivers
         );
-        module(
-            source
-                + &ceiling
-                + include_str!("underwater/cut_gpu.wgsl")
-                + sheet
-                + include_str!("underwater.wgsl")
-                + include_str!("underwater/history.wgsl")
-                + &lens,
-        )
-    });
+        ceiling
+            + include_str!("underwater/cut_gpu.wgsl")
+            + sheet
+            + include_str!("underwater.wgsl")
+            + include_str!("underwater/history.wgsl")
+            + &lens
+    };
+    let lens_source = under.then(lens_source);
+    let lens_shader = lens_source
+        .as_ref()
+        .map(|lens| module(assemble(optics, false) + &suffix + lens));
+    let shader = lens_source.map(|lens| module(source + &lens));
     let underwater = shader.as_ref().map(|shader| UnderwaterPipelines {
         surface: create_pipeline(surface, layout, environment, shader, sheet),
         river: has_rivers.then(|| create_pipeline(surface, layout, environment, shader, river)),
@@ -1400,7 +1403,7 @@ fn surface_pipelines(
         overlay,
         spray,
         underwater,
-        lens_shader: shader,
+        lens_shader,
         caustics,
     })
 }
@@ -1462,7 +1465,7 @@ fn shader_source(
     wake: bool,
     foam: Option<&Foam>,
     optics: ShaderOptics,
-    waves: SurfaceWaves,
+    (waves, track_history): (SurfaceWaves, bool),
     flow: bool,
     falls: Option<&falls::Falls>,
 ) -> String {
@@ -1525,7 +1528,7 @@ fn shader_source(
             )
         },
         include_str!("field.wgsl"),
-        Interaction::sample_source(3, 7, 8, wake) + Interaction::history_source(wake),
+        Interaction::sample_source(3, 7, 8, wake) + Interaction::history_source(wake && track_history),
         crate::flow::carriage_source(flow).into_owned()
             + include_str!("surface/field_math.wgsl")
             + &if waves {
@@ -1542,7 +1545,7 @@ fn shader_source(
             } else {
                 include_str!("surface/still.wgsl").into()
             }
-            + if waves {
+            + if waves && track_history {
                 include_str!("wave_history.wgsl")
             } else {
                 "fn accepted_displacement(_point: vec2<f32>, _spacing: f32, _row: SurfaceRow, _short_only: bool) -> vec3<f32> { return vec3(0.0); }"

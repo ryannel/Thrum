@@ -10,7 +10,6 @@ use thrum_render::{
     graph::{AccessKind, ResourceDescriptor, ResourceScope},
 };
 
-const PARAMETERS: u32 = 36;
 const COVERAGE: u32 = 37;
 pub(super) const OUTPUT: u32 = 26;
 const HULLS: usize = 16;
@@ -54,6 +53,7 @@ pub(crate) struct History {
 }
 
 impl History {
+    pub(super) const PARAMETERS: u32 = 36;
     pub(crate) fn new(surface: &SceneSurface<'_>) -> Self {
         let capacity = surface.render_capacity.unwrap_or([1; 2]);
         let device = surface.device;
@@ -100,7 +100,7 @@ impl History {
 
     pub(crate) fn layout() -> [wgpu::BindGroupLayoutEntry; 2] {
         [
-            binding::uniform(PARAMETERS, wgpu::ShaderStages::VERTEX_FRAGMENT, 0),
+            binding::uniform(Self::PARAMETERS, wgpu::ShaderStages::VERTEX_FRAGMENT, 0),
             binding::texture(
                 COVERAGE,
                 wgpu::ShaderStages::FRAGMENT,
@@ -113,7 +113,7 @@ impl History {
     pub(crate) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 2] {
         [
             wgpu::BindGroupEntry {
-                binding: PARAMETERS,
+                binding: Self::PARAMETERS,
                 resource: self.buffer.as_entire_binding(),
             },
             wgpu::BindGroupEntry {

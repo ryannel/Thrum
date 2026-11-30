@@ -67,6 +67,20 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, output: &Path) {
         }
     }
 
+    assert!(
+        frames
+            .iter()
+            .any(|frame| frame["whole_timed_gpu_ms"].is_number()),
+        "GPU frame timestamps"
+    );
+    if present {
+        assert!(
+            frames
+                .iter()
+                .any(|frame| frame["water_history_valid"].as_bool() == Some(true)),
+            "the water contribution submits reusable history"
+        );
+    }
     let commit = std::env::var("THRUM_WATER_COMMIT").expect("measured revision");
     let controls: std::collections::BTreeMap<_, _> = std::env::vars()
         .filter(|(key, _)| key.starts_with("THRUM_WATER_") && key != "THRUM_WATER_OUTPUT")

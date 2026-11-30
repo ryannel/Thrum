@@ -17,25 +17,18 @@
         let fraction = fract(coarse);
         let blend = select(0.5, max(fraction.x, fraction.y), SURF_CACHE_ENABLED);
         let ap = surface_vertex(p, body);
-        let a = field_at(p, spacing, ap);
+        let a = field_at_with_long(p, spacing, ap, !use_surf);
         f = a;
         if has_history { before = accepted_displacement(p, spacing, ap, use_surf); }
         if blend > 0.0 && any(q != p) {
             let bp = surface_vertex(q, body);
-            let b = field_at(q, spacing, bp);
+            let b = field_at_with_long(q, spacing, bp, !use_surf);
             f = add_field(add_field(Field(vec4(0.0), vec4(0.0), vec4(0.0)), a, 1.0 - blend), b, blend);
             if has_history { before = mix(before, accepted_displacement(q, spacing, bp, use_surf), blend); }
-            if use_surf {
-                f = add_field(f, long_at(p, spacing), -(1.0 - blend) * ap.gains.x);
-                f = add_field(f, long_at(q, spacing), -blend * bp.gains.x);
-            }
-        } else if use_surf {
-            f = add_field(f, long_at(p, spacing), -ap.gains.x);
         }
     } else {
-        f = field_at(rest, vertex.z, row);
+        f = field_at_with_long(rest, vertex.z, row, !use_surf);
         if has_history { before = accepted_displacement(rest, vertex.z, row, use_surf); }
-        if use_surf { f = add_field(f, long_at(rest, vertex.z), -row.gains.x); }
     }
     if use_surf {
         surf_weight = 1.0;

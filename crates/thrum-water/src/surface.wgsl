@@ -76,6 +76,12 @@ fn transported_field(motion: CascadeMotion, band: u32) -> Field {
     return sample;
 }
 
-fn field_at(point:vec2<f32>,spacing:f32,row:SurfaceRow)->Field {
-    let long=long_at(point,spacing);
-    var f=add_field(Field(vec4(0.0),vec4(0.0),vec4(0.0)),long,row.gains.x);
+fn field_at(point: vec2<f32>, spacing: f32, row: SurfaceRow) -> Field {
+    return field_at_with_long(point, spacing, row, true);
+}
+
+fn field_at_with_long(point: vec2<f32>, spacing: f32, row: SurfaceRow, include_long: bool) -> Field {
+    var f = Field(vec4(0.0), vec4(0.0), vec4(0.0));
+    if include_long && row.gains.x > 0.0 {
+        f = add_field(f, long_at(point, spacing), row.gains.x);
+    }
