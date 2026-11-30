@@ -2310,7 +2310,7 @@
         {
           "verdict": "fail",
           "commit": "423311e34bc6326750ea990bd9f562bd88c96ec2",
-          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP10-review-5.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -2357,6 +2357,44 @@
             "turns": 1
           },
           "at": "2026-11-30T20:34:09Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "10364f93ac0baed2e2ef0fefb16d577d159414ab",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "summary": "All fourteen WP10 items pass, including the 12 m/s Trade launch that previously stopped presentation on portable Metal and hardware Chrome. The hull stays upright and leaves a continuous wake, the deck and masthead views show the Sea of Thieves progression from mirror calm to working seas, and the lake and channel retain their shorter wave scale. The measured 1440p frame cost still exceeds the 8.33 ms budget.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 453509,
+            "cached": 22853888,
+            "output": 39256,
+            "turns": 1
+          },
+          "at": "2026-11-30T22:13:43Z"
         }
       ],
       "authorised": {
@@ -2392,6 +2430,13 @@
           "output": 86126,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "10364f93ac0baed2e2ef0fefb16d577d159414ab",
+        "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+        "checked": "4fa253d4d94b2b9cc55f010f6cac5f21153bf05f",
+        "at": "2026-11-30T22:13:43Z"
       }
     },
     "WP11": {
