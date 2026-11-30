@@ -3668,6 +3668,16 @@
         "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The 2560 × 1440 capture-off Metal cost record pairs all seven views with optics disabled and records tripwire investigations under shared load.",
         "evidence": "../../.orchestrate/evidence/WATERS/WP8/basin-admission/README.md"
       },
+      "waters_scene_mirrors": {
+        "implementation": "feature_complete",
+        "functional_validation": "target_guards_passed",
+        "experienced_quality": "builder_inspected_review_owed",
+        "scope": "WATERS WP14 selects up to two level planes and uses SCENE-VIEWS to draw opaque scenery reflected beyond the main view. Water owns the filtered radiance, coverage and depth lookup. An omitted capability prepares no mirror resources.",
+        "correctness": "Metal and hardware Chrome compare a jittered flat-water lookup with CPU projection. Metal checks the reflected path at 20 m and 3 km under 16-times-apart storage exposures. The runtime knob test changes count and viewport without new pipelines or different answers at the same tick.",
+        "visuals": "Submitted Metal stills and elapsed sequences cover dawn and noon, off-screen scenery, rising wind, mirror selection, the lake outlet and a moving craft with a TAAU cut. Chrome noon stills and elapsed pan and wind sequences reproduce the Metal lake cues. Independent work-package review is pending.",
+        "device": "Portable Metal on Apple M3 Max and hardware Chrome WebGPU. Paired capture-off 2560 × 1440 Metal timings cover zero, one and two active secondary views under shared load, with prior scene timings and tripwire investigations.",
+        "evidence": "../../.orchestrate/evidence/WATERS/WP14/README.md"
+      },
       "waters_whitewater": {
         "implementation": "partial",
         "functional_validation": "passed",

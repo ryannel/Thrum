@@ -72,6 +72,16 @@ radiance and distance only where the gather copied them. Registered boxes admit 
 geometry and the bed controls shore transmission. Still water can reflect visible scenery
 within reach. When that source is unavailable, the reflected path uses the lent sky.
 
+Run `THRUM_WATER_MIRROR=calm ./dev scene examples/water`, or open `?mirror=calm` in
+Chrome, for the lake, pond and outlet with scenery mirrors. Island views 1 and 7 show the lake
+from 2 m and 10 m. View 3's **Move above the pond and lake** control changes which basin has the
+larger projected area. Views 12–14 show the outlet's source and the island from the sea. Use
+`trade` and **Lake wave gain** to see how reflected scenery softens as wind rises.
+
+A water profile enables this path with `thrum_water::Profile::scene_mirror` and scene reflection
+in its optics. **Mirror view count** and **Mirror view extent** appear in the renderer's runtime
+quality list. Levels without an active secondary view use the screen-space reflection path.
+
 ## Clouds and fog
 
 Clouds are off by default. Select fair or broken cloud over the open sea, a sea

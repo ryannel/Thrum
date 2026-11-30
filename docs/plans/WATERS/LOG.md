@@ -2603,3 +2603,9 @@
   route uses the authored outlet and runs a craft across the lake at 3 m/s. The projection probe passed on Metal
   at 2 m and 10 m. Full-scene preparation exceeded the portable fragment uniform limit on both hosts until the
   filter packed the active secondary records into a single storage buffer.
+- 2026-12-01 WP14 target proofs. The Metal and Chrome jittered texel checks pass. The Metal panel agrees with the
+  reflected path quadrature at 20 m and 3 km under 16-times-apart storage exposures. The live controls preserve the
+  same-tick body answers and pipeline count. The hill traverse switches the second slot from pond to lake once.
+  Metal and Chrome captures show the lake during pans and increasing wind. The Metal TAAU cut clears the
+  predecessor on its first new frame. The 1440p Metal record compares zero, one and two active views under load.
+  [Target proofs and inspection notes](../../../.orchestrate/evidence/WATERS/WP14/README.md).
