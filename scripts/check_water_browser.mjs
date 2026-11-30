@@ -5,11 +5,13 @@ import path from 'node:path';
 import {spawn, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import zlib from 'node:zlib';
+import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds');
 const opticsRoute = mode === 'fixed' ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
+const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
 const diveRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_DIVE : undefined;
 const surfInspection = process.env.THRUM_WATER_INSPECT_SURF === '1' && ['fixed','realtime'].includes(mode);
 const handoffCut = surfInspection && mode === 'realtime' && process.env.THRUM_WATER_ROUTE === 'handoff-cut';
@@ -969,7 +971,7 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='controls'?forcingObserver:'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'?forcingObserver:'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
   const route=cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   const navigate=async search=>{
@@ -2018,13 +2020,57 @@ try {
       checkpoints=authored.map(([name,parameters,seconds])=>[name,JSON.parse(parameters),seconds]);
       result.controls=await evaluate('JSON.parse(game.controls_json()).controls');
     }
+    const stepSeconds = 0.016666667;
+    const displaySeconds = frame => (frame.tick - 1 + frame.alpha) * stepSeconds;
+    let clockOffset = 0;
+    if(surfaceRelative){
+      await until(()=>evaluate('game.frame_ready()'),'free fixed clock calibration slot');
+      await drive(2000);
+      const anchor = frameInfo(await evaluate('game.frame_info()'));
+      clockOffset = now / 1000 - displaySeconds(anchor) - stepSeconds;
+    }
     for(const [index,[name,params,seconds]] of checkpoints.entries()){
-      const refusal=await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(params))})`);
-      assert(!refusal,`${name}: ${refusal}`);
-      const advance=seconds===undefined ? (causticWindow&&index>0?0:1000/60) : seconds*1000-now;
+      const set = async values => {
+        const refusal = await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(values))})`);
+        assert(!refusal, `${name}: ${refusal}`);
+      };
+      if(surfaceRelative) await set({'camera.vertical_offset':0});
+      await set(params);
+      if(surfaceRelative){
+        for(let step=24;step>=1;step--){
+          const time=(seconds + clockOffset - step * stepSeconds)*1000;
+          assert(time>=now,`${name}: warm-up precedes the browser clock`);
+          await until(()=>evaluate('game.frame_ready()'),'free warm-up frame slot');
+          await drive(time-now);
+        }
+      }
+      const advance=seconds===undefined ? (causticWindow&&index>0?0:1000/60) : (seconds + clockOffset)*1000-now;
       assert(advance>=0,`${name}: checkpoint precedes the browser clock`);
-      const frame=await capture(name,advance);
-      frame.camera_controls=params;
+      if(surfaceRelative && params['camera.height']===1){
+        const pitch = await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='camera.pitch').value");
+        await set({'camera.pitch':-89.99,'camera.vertical_offset':8});
+        await evaluate('__armWaterSurfaceEye()');
+        await until(()=>evaluate('game.frame_ready()'),'free surface probe frame slot');
+        await drive(advance);
+        const probeFrame = frameInfo(await evaluate('game.frame_info()'));
+        const probe = await evaluate('__readWaterSurfaceEye()');
+        const top = surfaceTop(probe);
+        await set({'camera.pitch':pitch,'camera.vertical_offset':top});
+        const frame = await capture(name,0);
+        const eye = await evaluate('__waterSurfaceEyeView()');
+        assert(frame.tick===probeFrame.tick&&frame.alpha===probeFrame.alpha,`${name}: surface probe time differs`);
+        assert(Math.abs(displaySeconds(frame) - (seconds - stepSeconds)) < stepSeconds,
+          `${name}: calibrated presentation time differs from the fixed checkpoint`);
+        assert(eye[0]===probe.view[32]&&eye[2]===probe.view[34],`${name}: eye moved horizontally`);
+        assert(Math.abs(eye[1]-top-1)<0.001,`${name}: eye clearance differs`);
+        frame.surface_relative={top_surface_m:top,eye_height_m:eye[1],clearance_m:eye[1]-top,
+          probe_tick:probeFrame.tick,probe_alpha:probeFrame.alpha,probe_submission:probeFrame.submission,
+          presentation_seconds:displaySeconds(probeFrame),warm_steps:24};
+        frame.camera_controls={...params,'camera.vertical_offset':top};
+      }else{
+        const frame=await capture(name,advance);
+        frame.camera_controls=params;
+      }
     }
   } else if(mode==='fixed' && surfInspection){
     const views=['sand','beach','offshore','lee','headland','island','seaward','handoff','approach'];

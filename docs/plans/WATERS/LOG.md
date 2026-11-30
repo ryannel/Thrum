@@ -2457,3 +2457,9 @@
   [River rerun](../../../.orchestrate/evidence/WATERS/WP10/river-band-regression.log) ·
   [Shoreline rerun](../../../.orchestrate/evidence/WATERS/WP10/shore-profile-regression.log) ·
   [Earlier workspace gate](../../../.orchestrate/evidence/WATERS/WP10/dev-check-fc12bc9f9.log).
+- 2026-11-30 WP10.3 resumed under the revised gale design. The fixed twilight Gale retake reads
+  submitted water depth and reshoots at the same presentation time with the eye one metre above
+  the local sheet. Metal and hardware Chrome show the corrected above-water view at about
+  20.78333 seconds. The crests still read as rounded. The portable Metal noon section records the
+  visible triangles before reconstruction and supplies the baseline for crest shaping.
+  [Revised gale baseline](../../../.orchestrate/evidence/WATERS/WP10/gale-surface-relative/review.md).

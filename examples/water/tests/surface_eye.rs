@@ -1,0 +1,140 @@
+//! Place the low inspection eye from the depth of the displaced sea mesh.
+
+use serde_json::{Value, json};
+use thrum_app::Game;
+use thrum_render::runtime::{FrameSample, FrameWorld, SceneSource};
+
+use crate::support::{Fixture, depth::DepthTap, world_at};
+
+pub(super) struct Placement {
+    measurement: Measurement,
+    probe: FrameSample,
+    horizontal: [f32; 2],
+}
+
+enum Measurement {
+    LowEye(f32),
+    CrestSection(Vec<[f32; 3]>),
+}
+
+impl Placement {
+    pub(super) fn record(&self, record: &mut Value, eye: [f32; 3], sample: &FrameSample) {
+        assert_eq!(sample.tick, self.probe.tick);
+        assert_eq!(
+            sample.presentation_alpha.to_bits(),
+            self.probe.presentation_alpha.to_bits()
+        );
+        assert_eq!(
+            [eye[0], eye[2]].map(f32::to_bits),
+            self.horizontal.map(f32::to_bits)
+        );
+        let tick = u32::try_from(sample.tick).expect("fixed inspection tick");
+        let presentation_seconds = (f64::from(tick) - 1.0 + f64::from(sample.presentation_alpha))
+            * std::time::Duration::from_secs_f64(1.0 / 60.0).as_secs_f64();
+        let Measurement::LowEye(top) = &self.measurement else {
+            if let Measurement::CrestSection(points) = &self.measurement {
+                record["crest_section"] = json!({
+                    "source": "water depth after displaced triangles, before reconstruction",
+                    "points_xyz_m": points,
+                    "probe_submission": self.probe.submission_order,
+                    "presentation_seconds": presentation_seconds
+                });
+            }
+            return;
+        };
+        let clearance = eye[1] - top;
+        assert!((clearance - 1.0).abs() < 0.001);
+        record["surface_relative"] = json!({
+            "top_surface_m": top,
+            "eye_height_m": eye[1],
+            "clearance_m": clearance,
+            "probe_tick": self.probe.tick,
+            "probe_alpha": self.probe.presentation_alpha,
+            "probe_submission": self.probe.submission_order,
+            "presentation_seconds": presentation_seconds,
+            "warm_steps": 24
+        });
+    }
+}
+
+pub(super) fn place(
+    fixture: &mut Fixture,
+    depth: &DepthTap,
+    params: &str,
+    time: f64,
+) -> Option<Placement> {
+    let mut controls: Value = serde_json::from_str(params).expect("checkpoint parameters");
+    let eye_height = controls["camera.height"].as_f64()?.to_bits();
+    let low = eye_height == 1.0_f64.to_bits();
+    if !low && eye_height != 10.0_f64.to_bits() {
+        return None;
+    }
+    let model = fixture.game.controls();
+    let pitch = model.lookup("camera.pitch").expect("camera pitch");
+    let thrum_app::sky::Value::Number(pitch) = model.value(pitch) else {
+        panic!("camera pitch is numeric");
+    };
+    let pitch = *pitch;
+    if low {
+        controls["camera.pitch"] = json!(-89.99);
+        controls["camera.vertical_offset"] = json!(8.0);
+        fixture.parameters(&controls.to_string());
+    }
+    let probe = fixture.frame_without_timings(time);
+    assert!(
+        probe.jitter_phase.is_none(),
+        "fixed surface probe uses unjittered depth"
+    );
+    let frame = fixture
+        .host
+        .source()
+        .frame(
+            fixture.host.world().source(),
+            probe.presentation_alpha,
+            fixture.extent,
+            None,
+        )
+        .expect("probe view");
+    let [x, _, z] = frame.view.camera_position();
+    let matrix = glam::Mat4::from_cols_array_2d(&frame.view.view_proj_columns());
+    let [width, height] = fixture.extent;
+    let depths = depth.read(fixture);
+    let hit = |pixel: [u32; 2]| {
+        let value = depths[(pixel[1] * width + pixel[0]) as usize];
+        (value > 0.0).then(|| world_at(matrix, fixture.extent, pixel, value))
+    };
+    let centre = [width / 2, height / 2];
+    let measurement = if low {
+        let points = [
+            [centre[0] - 1, centre[1]],
+            centre,
+            [centre[0], centre[1] - 1],
+        ];
+        let [a, b, c] = points.map(|pixel| hit(pixel).expect("water under the eye"));
+        let normal = (b - a).cross(c - a);
+        assert!(normal.y.abs() > 1.0e-8);
+        // Intersect the plane measured immediately below the camera with the
+        // vertical through the eye, accounting for the probe's slight tilt.
+        let top = a.y - (normal.x * (x - a.x) + normal.z * (z - a.z)) / normal.y;
+        controls["camera.vertical_offset"] = json!(top);
+        controls["camera.pitch"] = json!(pitch);
+        fixture.parameters(&controls.to_string());
+        Measurement::LowEye(top)
+    } else {
+        // Keep the shot's camera so its section follows visible wave faces all
+        // the way out from the foot of the frame instead of crossing the trough
+        // directly under the eye. Water depth excludes reflected light and foam.
+        let points: Vec<_> = (0..height)
+            .filter_map(|row| hit([centre[0], row]))
+            .filter(|point| (point.x - x).hypot(point.z - z) <= 200.0)
+            .map(|point| point.to_array())
+            .collect();
+        assert!(!points.is_empty(), "the crest section sees water");
+        Measurement::CrestSection(points)
+    };
+    Some(Placement {
+        measurement,
+        probe,
+        horizontal: [x, z],
+    })
+}

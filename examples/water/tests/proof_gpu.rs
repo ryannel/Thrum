@@ -20,6 +20,8 @@ mod surf_cost;
 #[cfg(target_os = "macos")]
 mod surf_running;
 #[cfg(target_os = "macos")]
+mod surface_eye;
+#[cfg(target_os = "macos")]
 use serde_json::json;
 #[cfg(target_os = "macos")]
 use std::{path::PathBuf, time::Duration};
@@ -381,6 +383,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("record");
         return;
     }
+    let surface_eye = (mode == "fixed"
+        && matches!(settings(), Settings::OpticsSea(_))
+        && std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("surface-relative"))
+    .then(support::depth::DepthTap::default);
     let mut yard_map = None;
     let mut fixture = if let Settings::RainYard(wind) = settings() {
         let (game, report, map, _) =
@@ -402,6 +408,13 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         )
     {
         let (game, report) = proof_game(true);
+        let game = if let Some(depth) = &surface_eye {
+            game.with_contribution(Box::new(depth.contribution([2560, 1440])), || {
+                thrum_app::sky::ContentStatus::Drawn(1)
+            })
+        } else {
+            game
+        };
         let mut fixture = support::Fixture::from_game(gpu, [2560, 1440], game, report);
         if std::env::var_os(thrum_app::sky::STORE_VARIABLE).is_some() {
             fixture.warm_cooked();
@@ -755,9 +768,13 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     serde_json::from_slice(&route).expect("parse fixed checkpoint route")
                 });
             for (session, (name, params, time)) in (2_u64..).zip(checkpoints) {
+                if surface_eye.is_some() {
+                    fixture.parameters(r#"{"camera.vertical_offset":0}"#);
+                }
                 fixture.parameters(&params);
                 let open_sea_stills = matches!(settings(), Settings::OpticsSea(_))
-                    && std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("wind-stills");
+                    && (surface_eye.is_some()
+                        || std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("wind-stills"));
                 if open_sea_stills {
                     // Warm the same transported stocks that the live view exposes.
                     // Stay in successive ticks so the still captures a real settled crest.
@@ -770,6 +787,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                         fixture.frame_without_timings(time - f64::from(index) * 0.10);
                     }
                 }
+                let placement = surface_eye
+                    .as_ref()
+                    .and_then(|depth| surface_eye::place(&mut fixture, depth, &params, time));
                 fixture
                     .host
                     .enable_submitted_capture_with_limits(session, limits())
@@ -796,6 +816,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     "parameters":serde_json::from_str::<serde_json::Value>(&params).expect("checkpoint parameters"),
                     "engine_time":time,"sample":sample_json(&sample),
                     "exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
+                if let Some(placement) = placement {
+                    placement.record(&mut record, eye, &sample);
+                }
                 if let Some(map) = &yard_map {
                     let levels = rain_cost::levels(&map.lock().expect("yard map"));
                     if name.starts_with("yard-brim-") {

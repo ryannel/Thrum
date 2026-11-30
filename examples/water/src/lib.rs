@@ -222,10 +222,25 @@ pub(crate) fn build_open_sea(
     };
     let pitch = wind
         .map(|_| {
+            let minimum = if clouds.is_none() { -89.99 } else { -55.0 };
             controls
-                .slider("camera.pitch", "Camera pitch", -55.0..=0.0)
+                .slider("camera.pitch", "Camera pitch", minimum..=0.0)
                 .default(-initial_drop.atan2(100.0).to_degrees())
                 .display(Display::plain(1, "°"))
+                .add()
+        })
+        .transpose()?;
+    let vertical_offset = wind
+        .filter(|_| clouds.is_none())
+        .map(|_| {
+            controls
+                .slider(
+                    "camera.vertical_offset",
+                    "Camera vertical offset",
+                    -8.0..=12.0,
+                )
+                .display(Display::plain(3, "m"))
+                .default(0.0)
                 .add()
         })
         .transpose()?;
@@ -306,7 +321,9 @@ pub(crate) fn build_open_sea(
             solar_time(c, sky);
             let angle = c.get(bearing).to_radians();
             let h = c.get(height);
-            let eye = sea_camera_position(h, c.get(bearing));
+            let mut eye = sea_camera_position(h, c.get(bearing));
+            let lift = vertical_offset.map_or(0.0, |offset| c.get(offset).max(-eye[1]));
+            eye[1] += lift;
             let look_drop = pitch.map_or(CAMERA_LOOK_DROP, |pitch| {
                 -100.0 * c.get(pitch).to_radians().tan()
             });
@@ -314,7 +331,7 @@ pub(crate) fn build_open_sea(
                 eye,
                 [
                     eye[0] + angle.sin() * 100.0,
-                    h - look_drop,
+                    h + lift - look_drop,
                     eye[2] - angle.cos() * 100.0,
                 ],
                 fov,
