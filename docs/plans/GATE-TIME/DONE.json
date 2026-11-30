@@ -1023,7 +1023,7 @@
     {
       "id": "WP21",
       "name": "Overlapping Rust checks finish sooner under builder load",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP21.1",
@@ -1031,8 +1031,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_test_capacity/)' && rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
           "ask": "From the case start and finish events, when do A and B execute together, what is the peak combined weight, and how much is active when the weight-eight case starts? Do the traces include the capacity wait in command wall time and measure the pass and timeout from execution? Trace cached and fallback package, whole-workspace and draw-probe first passes to the same admission rule and Nextest group limits.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/requalification/admission.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         },
@@ -1041,8 +1041,8 @@
           "statement": "On the matched loaded Mac pair, WP21 passes the same cases as WP20 in less time from first dispatch to last exit, including waits. If WP20 retries, both the first-pass timeout count and combined serial retry seconds fall. If WP20 records zero timeouts and zero retry seconds, WP21 records zero for both. The lone warm control passes the same cases at its existing concurrency.",
           "ask": "Compare the broad GPU-heavy and companion selections, starting artifacts, load samples, case identities and exit verdicts in both arms. Using the measured WP20 timeout count, do the retry totals meet the applicable bound, and is first dispatch to last exit strictly shorter with both checks green?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/requalification/pair/record.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         },
@@ -1051,28 +1051,31 @@
           "statement": "The configured runner completes three predeclared distinct candidate transitions under the usual concurrent builder load at a median whole-command wall time of at most 300 seconds. Record: predeclared bases, candidates and starting cache states including a cold or fallback transition, two package selections and one whole workspace, with active builders, overlapping checks and full output.",
           "ask": "Do the three runs cover the design's transitions with comparable production contention, distinct candidate trees and equivalent baseline coverage? Using command wall time including waits, does their median meet 300 s before the production acceptance window opens?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/requalification/integrated.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "First-pass timeout leaves test descendants running",
+          "name": "A dead wrapper leaves its admitted test without an execution deadline",
           "item": "WP21.1",
+          "different": "The supervised timeout now stops descendants. Killing the wrapper itself leaves its direct test alive beyond the deadline and blocks full capacity after Nextest exits.",
           "repeat": false
         },
         {
           "name": "The paired commands finish under materially different outside load",
           "item": "WP21.2",
-          "repeat": false
+          "repeat": true
         },
         {
-          "name": "The integrated median lacks comparable production builder load",
+          "name": "Loaded qualification followed the production activation",
           "item": "WP21.3",
+          "different": "The replay establishes representative outside load. Its dispatch timestamps fall after the fixed WP5 activation.",
+          "planner": "The proof requires qualification before the fixed WP5 activation. The retained pre-activation cohorts do not meet all conditions and another run cannot precede that push. Only a planner can decide how retrospective qualification counts while preserving the production window.",
           "repeat": false
         }
       ]

@@ -1954,7 +1954,7 @@
         {
           "verdict": "fail",
           "commit": "b45e621f82937f9d92cf572c2ccbbc065c1fef75",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review-1.md",
           "items": {
             "WP21.1": "fail",
             "WP21.2": "fail",
@@ -1994,6 +1994,53 @@
             "turns": 1
           },
           "at": "2026-11-30T07:39:51Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "67d79de25035b569935cf121966ca45a8ee3eca4",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "items": {
+            "WP21.1": "fail",
+            "WP21.2": "fail",
+            "WP21.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "A dead wrapper leaves its admitted test without an execution deadline",
+              "item": "WP21.1",
+              "different": "The supervised timeout now stops descendants. Killing the wrapper itself leaves its direct test alive beyond the deadline and blocks full capacity after Nextest exits.",
+              "repeat": false
+            },
+            {
+              "name": "The paired commands finish under materially different outside load",
+              "item": "WP21.2",
+              "repeat": true
+            },
+            {
+              "name": "Loaded qualification followed the production activation",
+              "item": "WP21.3",
+              "different": "The replay establishes representative outside load. Its dispatch timestamps fall after the fixed WP5 activation.",
+              "planner": "The proof requires qualification before the fixed WP5 activation. The retained pre-activation cohorts do not meet all conditions and another run cannot precede that push. Only a planner can decide how retrospective qualification counts while preserving the production window.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP21 fails all three items. On the M3 Max, killing the first-pass wrapper left its test alive beyond the ten-second deadline and blocked full capacity after Nextest exited. The paired timings improved under materially different outside load, and the three-transition median measured under representative load came after WP5\u2019s activation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 122287,
+            "cached": 3248512,
+            "output": 14773,
+            "turns": 1
+          },
+          "at": "2026-11-30T10:45:43Z"
         }
       ],
       "authorised": {
