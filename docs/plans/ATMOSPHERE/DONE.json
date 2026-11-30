@@ -1090,13 +1090,13 @@
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
-      "quality_bar": "The redraw parent and WP12\u2019s governor-off comparison at matched Sun and camera poses set the reference for the sky, ground light and rough reflection through twilight, scrub and cut.",
+      "quality_bar": "The reviewed redraw parent with the governor off, captured at matching Sun and camera poses using WP12.4 on Mac and WP12.5 on hardware Chrome, sets the reference for the sky, shaded ground and rough reflection through twilight, scrub and cut.",
       "items": [
         {
           "id": "WP16.1",
-          "statement": "The chart producer amortises eligible work and reduces repeated GPU work on the governed routes. Every readable stage including reflection level 6 meets WP12\u2019s submission-age and input-step bounds. Required spread-1 updates, cut recovery, per-level encoding and retry on an unsubmitted frame follow WP12.",
+          "statement": "The producer retains WP12\u2019s change-dependent spread, submission-age and input-step bounds, per-level decoding and retry on a skipped submission. At cadence 1 a camera cut with valid keys and no overlay update due runs zero stages. At governed cadence the first cut submission publishes all nine stages from the cut snapshot even with identical keys. Each records the cut submission as its source, and reflection level 6 and its encoding are current before the first reader.",
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
-          "ask": "Trace the schedule and production work on a slow clock, irregular submission, fast scrub, skipped submission and cut. Do the WP12 schedule and GPU probes still cover diffuse, mixed reflection encodings and the oldest mip on the first frame readers consume?",
+          "ask": "Trace the WP12 schedule and GPU reader probes through the slow clock, irregular submissions, fast scrub and skipped submission. On a cut at unchanged inputs, do the cadence-1 and governed paths publish the stated stages, and can the first reader decode the governed cut\u2019s diffuse light and reflection levels, including level 6?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1105,8 +1105,8 @@
         },
         {
           "id": "WP16.2",
-          "statement": "Matched 67% complete-route pairs report chart and reflection execution counts by spread and cause, producer and reader costs per submission, GPU-span p50/p95 and ordinary misses. They identify amortised or eliminated GPU work on the shipping frame and the measured remainder on each route.",
-          "ask": "Compare both orders against the redraw parent. Which of the frequent single-submission refreshes were mandatory? Where did production get cheaper at unchanged currency? On the long-span submissions themselves, how much moved elsewhere, and what remains of the 0.382 and 1.685 ms p95 deficits?",
+          "statement": "On the complete governed valley and exit routes at 67%, matched redraw-parent and WP16 runs in both orders show cheaper mandatory chart and reflection refreshes at WP12 currency under comparable load. Both builds use the same host admission policy. Per-submission timings include shifted reads, writes and all affected readers at matched inputs and workload. Each route reports execution counts by spread and cause, whole-route GPU span p50/p95 and ordinary misses.",
+          "ask": "For each route, compare mandatory refreshes at the same inputs, due stages, tier and drawn extent. What GPU work was removed and what net saving survives reader costs and repeat variation? On the submissions that determine the route\u2019s tail, which stages ran and what whole-frame cost did the pair actually measure?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

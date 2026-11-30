@@ -1420,3 +1420,12 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   [WP14.8 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v7/exact.md)
 
 - 2026-11-30 WP16 reduces governed chart and reflection production under the existing WP12 currency rules. Its per-submission return feeds V1-FRAME-COST WP7 on both routes.
+
+- 2026-11-30 WP16 design review, Must Fix 1. WP16.1 now distinguishes a cadence-1 cut with valid
+  keys from a governed cut. The latter publishes all nine stages and their source submission before use,
+  including the coarsest reflection level and its encoding.
+- 2026-11-30 WP16 design review, Must Fix 2. WP16.2 closes on matched redraw-parent and producer runs
+  under load on valley and exit, with host policy held fixed and reader costs included. WP7 rechecks
+  spread-1 frequency and whole-frame headroom on both integrated routes. WP17 owns the quiet sitting.
+  Adopted the visual-control suggestion so both inspections can recover their governor-off comparison
+  from the reviewed redraw parent using the approved WP12 setups.

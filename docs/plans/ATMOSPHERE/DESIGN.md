@@ -2826,16 +2826,32 @@ The loaded valley spent 1.055 ms median on charts and reflection, with 150 of 19
 single-submission refresh. Exit chart and reflection time in that take was 0.198 ms median. The lighter
 whole-span p95 excess was 0.382 ms on valley and 1.685 ms on exit. Join pass timings to the actual long
 submissions on each route. Count stages, refresh starts, spread, input change, cut, tier and generation.
-A slow submission can itself force spread 1 on the next one. Recheck that distribution on the combined
-CPU and admission repair before crediting any reduction to the chart producer.
+A slow submission can itself force spread 1 on the next one.
 [Governed route account](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md#reconciliation-with-the-failed-sitting)
 
-Use WP12's schedule to amortise work over eligible submitted frames. Reuse chart inputs and intermediate
-results common to due stages. For a required single-submission refresh, remove redundant producer work
-within the refresh so the due levels and their tags are readable together before shading. Keep WP12's
-change-dependent spread, tolerances, submission-age bound, per-level overlay decoding and retry after
-a skipped frame. Honour immediate refresh on discontinuity and reuse valid keys on a cut. Run WP12’s
-CPU schedule and GPU reader probes, compare sky, shade and level 6 at the actual scrub and cut, and check
-the protected references. On shared paths cover both Mac recipes and Chrome. Charge all shifted reads,
-writes and consumer costs to the same submission. WP7 owns the remaining whole-frame GPU budget on exit.
+Use WP12's schedule to amortise work over eligible submissions. Within a mandatory spread-1 refresh,
+reuse inputs and intermediate results common to due stages. Keep WP12's change-dependent spread,
+tolerances, submission-age bound, per-level overlay decoding, immediate refresh on governed discontinuities
+and retry after a skipped submission.
+At cadence 1, a camera cut alone schedules zero stages when all keys are valid and there is no overlay
+update due. At governed cadence (4, 6 or 8), the first submitted frame of a camera cut publishes sky view,
+diffuse and reflection levels 0–6 from the cut snapshot, even at the same altitude with unchanged Sun
+and air. Each stage records that submission as its source. Valid intermediate work can be reused within
+the update. All nine outputs and the encoding for each reflection level are current before the first reader.
 [WP12 currency and cues](#the-chart-cadence-wp12)
+
+WP16 closes on its own comparison under load. Run the reviewed redraw parent and the producer fix in both
+orders on the complete governed valley and exit routes at 67%, with the same host admission policy and
+comparable load. Where the governor selects different workloads, compare at equal tier and drawn extent.
+For mandatory refreshes with matched inputs and due stages, measure the producer saving after charging
+shifted reads, writes and affected reader costs to their submissions. Report the whole-route GPU span
+p50/p95 and ordinary misses alongside that saving. At integration V1-FRAME-COST WP7 rechecks spread-1
+frequency with the CPU and admission repairs and owns the remaining whole-frame budget on both routes.
+APPLE-PRESENTATION WP17 decides quiet 120 Hz cadence and output scale.
+[Combined frame repair](../V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
+
+Run WP12’s CPU schedule and GPU reader probes and check the protected references. On shared paths cover
+both Mac recipes and hardware Chrome. When WP16.3 or WP16.4 needs a fresh governor-off control, capture
+a T2 realtime take from the reviewed WP3 redraw (`293d0a458`) using the Mac window or hardware Chrome
+setup in WP12.4 or WP12.5 respectively (WP12 passed at `8add43301`). Match Sun and camera poses through twilight, scrub and
+cut, with the same material in view, including the roughness-1 surface that reads level 6 on Chrome.
