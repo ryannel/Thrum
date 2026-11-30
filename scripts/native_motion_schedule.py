@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Run the lead's quiet native-motion batch or check the records for a release."""
+import argparse
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import subprocess
+import sys
+from uuid import uuid4
+
+from exact_images_dispatch import CHECK, WORKER_LOCK, git, orchestrate, put, read
+
+
+def busy_work(loop, root, profile):
+    busy = loop.agents_working(root, profile)
+    for name in profile['main_checks']:
+        flight = loop.main_check_flight(loop.main_check_dir(root, name))
+        if flight and flight['state'] in ('retrying', 'starting'):
+            busy.append(f"main-branch check {name} ({flight['state']})")
+    common = Path(loop.git_common_dir(root)) / 'orchestrate' / 'locks'
+    for name in (WORKER_LOCK, 'gpu', 'chrome'):
+        if loop.lock_tickets(common / name):
+            busy.append(f'{name} has competing work')
+    return busy
+
+
+def report_code(record):
+    return {'pass': 0, 'unjudged': 75, 'fail': 1}[record['result']]
+
+
+def motion_child(loop, root, revision, token, folder):
+    tree = loop.main_check_tree(root, 'native-motion', revision)
+    git(tree, 'clean', '-ffdq')
+    pattern = 'tmp/baseline-guard/motion-*/record.json'
+    before = set(tree.glob(pattern))
+    command = [sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token]
+    log = folder / 'motion.log'
+    with log.open('w') as stream:
+        code = subprocess.run(command, cwd=tree, stdout=stream, stderr=subprocess.STDOUT).returncode
+    records = set(tree.glob(pattern)) - before
+    if len(records) != 1:
+        return {'result': 'fail', 'reason': f'motion exited {code} without one run record; see {log}'}
+    path = records.pop()
+    try:
+        record = read(path)
+        if record.get('revision') != revision or record.get('selection') != 'realtime' or 'seconds' not in record:
+            raise ValueError('wrong revision, selection or incomplete record')
+        for captured in path.parent.iterdir():
+            if captured.is_file() and captured.suffix in ('.gz', '.log', '.json'):
+                (folder / captured.name).write_bytes(captured.read_bytes())
+        if code == 0 and record.get('passed') is True:
+            return {'result': 'pass', 'reason': 'both realtime matrices passed'}
+        if code == 75 and record.get('passed') is False and record.get('could_not_judge') is True:
+            condition = record.get('incomplete_capture')
+            if isinstance(condition, str) and condition.strip():
+                return {'result': 'unjudged', 'reason': condition}
+        return {'result': 'fail', 'reason': record.get('error') or f'inconsistent motion verdict (exit {code})'}
+    except (OSError, ValueError, AttributeError) as error:
+        return {'result': 'fail', 'reason': f'unreadable motion record: {error}'}
+
+
+def batch(loop, root, profile, release=None):
+    state = loop.loop_dir(root) / 'native-motion'
+    state.mkdir(parents=True, exist_ok=True)
+    revision = git(root, 'rev-parse', '--verify', f'{release}^{{commit}}') if release else loop.tip(root, profile)
+    if not revision:
+        raise ValueError('no main revision')
+    day = datetime.now(timezone.utc).date().isoformat()
+    quiet = state.parent / loop.QUIET_FILE
+    pending = state / ('pending.json' if not release else f'release-{revision}-pending.json')
+    passes = state / 'passes'
+    passes.mkdir(exist_ok=True)
+    passed = passes / f'{revision}.json'
+    if passed.is_file():
+        pending.unlink(missing_ok=True)
+        return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
+    token = uuid4().hex
+    claim = {'pid': os.getpid(), 'work_package': 'native motion', 'revision': revision,
+             'motion_token': token, 'at': loop.now()}
+
+    def defer(reason):
+        record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now()}
+        put(pending, record)
+        return record
+
+    with loop.file_lock(quiet.with_suffix('.json.lock')):
+        if loop.quiet_claim(root):
+            return defer('another quiet reservation is active')
+        if not release and (state / f'admitted-{day}.json').exists():
+            admitted = read(state / f'admitted-{day}.json')
+            if admitted.get('result') != 'unjudged':
+                return defer('today’s quiet batch already admitted a run')
+        put(quiet, claim)
+    try:
+        if busy := busy_work(loop, root, profile):
+            return defer('busy quiet window: ' + ', '.join(busy))
+        folder = state / 'runs' / token
+        folder.mkdir(parents=True)
+        with loop.held('gpu.alone', root, what=f'native motion {revision}') as capacity:
+            current = read(quiet) if quiet.is_file() else {}
+            if current != claim:
+                return defer('quiet reservation lost before motion')
+            # A competing scheduled check might have passed its admission gate just
+            # before the claim. Recheck after device admission, before running a child.
+            busy = [job for job in busy_work(loop, root, profile) if job != 'gpu has competing work']
+            if busy:
+                return defer('busy quiet window: ' + ', '.join(busy))
+            if not release:
+                put(state / f'admitted-{day}.json', {'revision': revision, 'result': 'running', 'run': token})
+            result = motion_child(loop, root, revision, token, folder)
+            current = read(quiet) if quiet.is_file() else {}
+            if current != claim and result['result'] != 'fail':
+                result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
+            record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
+            capacity['exit'] = report_code(record)
+            put(folder / 'dispatch.json', record)
+            if not release:
+                put(state / f'admitted-{day}.json', record)
+            if record['result'] == 'pass':
+                put(passed, record)
+                pending.unlink(missing_ok=True)
+            elif record['result'] == 'unjudged':
+                put(pending, record)
+            else:
+                pending.unlink(missing_ok=True)
+            return record
+    finally:
+        with loop.file_lock(quiet.with_suffix('.json.lock')):
+            if quiet.is_file() and read(quiet) == claim:
+                quiet.unlink()
+
+
+def release_check(loop, root, revision):
+    revision = git(root, 'rev-parse', '--verify', f'{revision}^{{commit}}')
+    exact = any(row['result'] == 'pass' and row['commit'] == revision
+                for row in loop.main_check_runs(loop.main_check_dir(root, CHECK)))
+    path = loop.loop_dir(root) / 'native-motion' / 'passes' / f'{revision}.json'
+    motion = read(path) if path.is_file() else {}
+    passed = exact and motion.get('revision') == revision and motion.get('result') == 'pass'
+    return {'result': 'pass' if passed else 'unjudged', 'revision': revision,
+            'exact_pass': exact, 'motion_pass': motion.get('revision') == revision and motion.get('result') == 'pass'}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=['due', 'release-run', 'release-check'])
+    parser.add_argument('--revision')
+    args = parser.parse_args()
+    if (args.command == 'due') == bool(args.revision):
+        parser.error('release commands require --revision; due selects main')
+    try:
+        import json
+
+        loop = orchestrate()
+        root = Path(__file__).resolve().parents[1]
+        if args.command == 'release-check':
+            record = release_check(loop, root, args.revision)
+        else:
+            record = batch(loop, root, loop.profile(root), release=args.revision)
+        print(json.dumps(record))
+        return report_code(record)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f'native motion schedule: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

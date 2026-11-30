@@ -14,7 +14,7 @@ from exact_baselines import archive_completed_runs
 MATRICES = ['apple_tile_m1', 'apple_tile_m2']
 
 
-def run_matrix(matrix, binary, store, output, records):
+def run_matrix(matrix, binary, store, output, records, selection='all'):
     owner = importlib.import_module(matrix)
     original_save = owner.save
     manifest = output.resolve() / 'manifest.json'
@@ -24,7 +24,7 @@ def run_matrix(matrix, binary, store, output, records):
         if path.resolve() == manifest:
             archive_completed_runs(output, records)
 
-    args = argparse.Namespace(binary=binary, store=store, output=output)
+    args = argparse.Namespace(binary=binary, store=store, output=output, selection=selection)
     owner.save = publish
     try:
         return owner.run(args)
@@ -39,8 +39,9 @@ def main():
     parser.add_argument('--store', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--records', type=Path, required=True)
+    parser.add_argument('--selection', choices=['all', 'fixed', 'realtime'], default='all')
     args = parser.parse_args()
-    return run_matrix(args.matrix, args.binary, args.store, args.output, args.records)
+    return run_matrix(args.matrix, args.binary, args.store, args.output, args.records, args.selection)
 
 
 if __name__ == '__main__':
