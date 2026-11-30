@@ -2819,3 +2819,23 @@ does not depend on when an image was submitted.
 - **Coloured or bounced occlusion**: the multi-bounce tint, bent normals and screen-space indirect light.
 - **Occlusion as the default of every scene.** A scene asks. Whether the starter scene and a game made with
   the SDK ask by default is `CREATOR`'s and `GAME-SDK`'s to plan.
+
+## Chart and reflection cost on the governed routes (WP16)
+
+The loaded valley spent 1.055 ms median on charts and reflection, with 150 of 196 timed batches selecting a
+single-submission refresh. Exit chart and reflection time in that take was 0.198 ms median. The lighter
+whole-span p95 excess was 0.382 ms on valley and 1.685 ms on exit. Join pass timings to the actual long
+submissions on each route. Count stages, refresh starts, spread, input change, cut, tier and generation.
+A slow submission can itself force spread 1 on the next one. Recheck that distribution on the combined
+CPU and admission repair before crediting any reduction to the chart producer.
+[Governed route account](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md#reconciliation-with-the-failed-sitting)
+
+Use WP12's schedule to amortise work over eligible submitted frames. Reuse chart inputs and intermediate
+results common to due stages. For a required single-submission refresh, remove redundant producer work
+within the refresh so the due levels and their tags are readable together before shading. Keep WP12's
+change-dependent spread, tolerances, submission-age bound, per-level overlay decoding and retry after
+a skipped frame. Honour immediate refresh on discontinuity and reuse valid keys on a cut. Run WP12’s
+CPU schedule and GPU reader probes, compare sky, shade and level 6 at the actual scrub and cut, and check
+the protected references. On shared paths cover both Mac recipes and Chrome. Charge all shifted reads,
+writes and consumer costs to the same submission. WP7 owns the remaining whole-frame GPU budget on exit.
+[WP12 currency and cues](#the-chart-cadence-wp12)

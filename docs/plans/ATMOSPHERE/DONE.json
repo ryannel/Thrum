@@ -1082,6 +1082,58 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP16",
+      "name": "Updating the sky and reflection charts costs less on the governed valley and exit",
+      "status": "not_started",
+      "depends_on": [
+        "V1-FRAME-COST:WP3"
+      ],
+      "quality_bar": "The redraw parent and WP12’s governor-off comparison at matched Sun and camera poses set the reference for the sky, ground light and rough reflection through twilight, scrub and cut.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "The chart producer amortises eligible work and reduces repeated GPU work on the governed routes. Every readable stage including reflection level 6 meets WP12’s submission-age and input-step bounds. Required spread-1 updates, cut recovery, per-level encoding and retry on an unsubmitted frame follow WP12.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
+          "ask": "Trace the schedule and production work on a slow clock, irregular submission, fast scrub, skipped submission and cut. Do the WP12 schedule and GPU probes still cover diffuse, mixed reflection encodings and the oldest mip on the first frame readers consume?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.2",
+          "statement": "Matched 67% complete-route pairs report chart and reflection execution counts by spread and cause, producer and reader costs per submission, GPU-span p50/p95 and ordinary misses. They identify amortised or eliminated GPU work on the shipping frame and the measured remainder on each route.",
+          "ask": "Compare both orders against the redraw parent. Which of the frequent single-submission refreshes were mandatory? Where did production get cheaper at unchanged currency? On the long-span submissions themselves, how much moved elsewhere, and what remains of the 0.382 and 1.685 ms p95 deficits?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.3",
+          "statement": "The governed Mac retains the approved moving sky, ground lighting and rough reflection through twilight and camera cuts.",
+          "inspect": "1. Beside the WP12 governor-off reference, does the whole sequence at 1x show the same continuous change of light? 2. At scrub entry and release and the valley camera cut, do matched sky, shaded ground and reflection frames track the new pose without a step, flash or stale level?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.4",
+          "statement": "The governed hardware Chrome path retains WP12’s twilight and rapid-scrub cues.",
+          "inspect": "1. At 1x does the sequence track the WP12 governor-off sky and light? 2. Through the 1.5-degree-per-submission scrub, the first cut frame and return to the game clock, do the sky patch, shaded ground and level-6 surface track the matched pose without a lag or flash? A Mac-only implementation may carry the approved Chrome inspection forward with identical release inputs.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

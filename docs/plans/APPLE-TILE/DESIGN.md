@@ -547,3 +547,28 @@ thermal records (at least ten minutes per recipe after warmup, a measurement met
 Physical replay counters may remain unmeasured, and physical iPhone/cadence qualifications remain separate.
 
 <a id="m0-proof-route-counters-and-capture-probe-pending"></a>
+
+## Render-worker command encoding (WP16)
+
+On the governed exit the worker was still encoding at an ordinary missed deadline after 4.350 ms in the
+encoder. Its lighter detailed p95 was 5.193 ms. Stock thread stacks include wgpu pass finalization and
+indirect validation in `CommandEncoder::finish`, then deferred Metal work in submit. Measure scheduled worker
+CPU and elapsed time for preparation, recording, each finish, join and queue submit. Include helper CPU, driver
+waits and any added GPU commands. Compare per-submission counts, bytes and pass order with the shipping redraw
+path on the same host policy. [Worker stacks and intervals](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md#render-worker-diagnosis)
+
+Prepare static draw descriptions, bindings and compatible command sequences once per generation, layout and
+resource identity. Update only the dynamic ranges that changed. Keep view, pose, history, per-slot resources,
+indirect arguments and their validation current on every submission that consumes them. Move immutable
+preparation off the render worker. For graph segments with independent inputs, evaluate recording on bounded
+workers with distinct encoders against serial recording of the same commands. Preserve graph order, resource
+lifetimes, attachment load/store and the native MetalFX boundary when the frame host assembles command buffers
+on its existing queue. Never share a mutable encoder between threads. Charge synchronization, validation,
+extra command buffers and traffic to the candidate. Retain parallel recording where the measured critical
+path improves. If dependencies force serial execution, identify the boundary and reduce preparation or finish
+work there. The portable serial path and prepared fallback remain executable. Commit history only for the
+frame actually submitted, including after a refusal, camera cut or replaced generation.
+
+Scope the edits to the renderer's command preparation, scene execution, native segment and submission. The
+Mac policy/admission code and frame-timing drain belong to APPLE-PRESENTATION WP20. ATMOSPHERE WP16 owns chart
+decisions and shaders. Use the same request and submission identifiers in all receipts.

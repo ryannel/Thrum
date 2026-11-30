@@ -1225,6 +1225,32 @@ and keeps everything it asserts: that the worker created a texture, a view and a
 render thread created nothing but its control, in both directions of the switch. Nothing under
 `crates/thrum-render/src` changes. A test WP18's rework adds to this file meets the rule too.
 
+### Mac frame policy and slot admission (WP20)
+
+The exit worker spent 4.027 ms in policy and extent coordination before 4.350 ms of encoding at tick 69.
+Policy elapsed time includes the bounded slot wait and deliberate pacing. First split scheduled thread CPU,
+pacing, preemption and time awaiting retirement. Tag requests with the target and both occupied submission IDs.
+For each occupying submission record GPU completion (or its observation with its uncertainty), slot retirement
+and the next admission on comparable clocks. Keep queue submit and the actual present call separate. The
+3 ms encode reserve and 250 µs poll ceiling are starting values. Size the reserve and bounded wake-up from
+observed encoding and retirement. Preserve progress for tick-only work while the slots are occupied.
+
+Reuse invariant policy preparation across requests according to its actual inputs. Compute immutable extent
+or policy preparation away from the critical thread when it can overlap the previous submission. Apply prepared
+results only at a matching generation and revision. Continue sampling edits, display headroom, governor state,
+target, latest drawable and world time at the points their consumers require. Count reused, rebuilt and
+discarded decisions and time the remaining worker work.
+
+Take the fixed-rate admission and reply changes from `build/apple-presentation` at `21e95720d` as a
+separate comparison arm on the same redraw renderer. An expired or already served target advances the world
+without acquiring a slot or drawable. Its reply retires only that target. A frame admitted on time may present
+late into an empty interval. Drain already published completion reports in order. Preserve the bounded slots
+and the refresh account's original interval causes, including holes and shared calls. Compare parent,
+admission alone and admission with policy reuse in reversed orders on both governed routes. Keep the rate
+and scale forced identically for this comparison. WP17 owns the change to the unforced rate, registry and sitting.
+[WP17 admission evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/optimization/README.md) ·
+[WP7 diagnosis](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md#render-worker-diagnosis)
+
 ### Reaching the full refresh at full screen (WP17)
 
 Added 26 November 2026 as the work package that owes the full refresh, and rewritten on 27 November after

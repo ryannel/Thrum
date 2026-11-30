@@ -828,3 +828,5 @@
 - WP15 gates the CPU fixture's readiness on the parent and waits for the driver to exit after cancellation.
   The Mac suite verified route/SIGTERM, still/SIGTERM, still/SIGINT and the diagnostic from a worker failure before readiness.
   [WP15.1 proof](../../../.orchestrate/evidence/APPLE-TILE/WP15/README.md).
+
+- 2026-11-30 WP16 reduces preparation and command finalization on the Mac render worker, with a measured serial/parallel disposition. Its under-load owner comparison feeds V1-FRAME-COST WP7.

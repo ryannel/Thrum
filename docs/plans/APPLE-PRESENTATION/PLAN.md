@@ -101,11 +101,19 @@ sitting. `ATMOSPHERE` WP12 is built beside this work package and changes the kno
 files, so merge one after the other. D18.5's 75% comes through the game's proof options, never the launch
 setting.
 
+## WP20 The Mac render worker spends its deadline on work the current display interval needs
+
+Build the [policy and admission repair](DESIGN.md#mac-frame-policy-and-slot-admission-wp20) before WP17.
+Extract the host changes from the saved WP17 branch onto the current redraw parent. WP20 owns the Mac actor,
+display request/reply and refresh ledger, plus completion observations and the ordered report drain in the
+frame timing module. APPLE-TILE WP16 owns encoder finalization and queue submission. Exchange traces by
+request, slot and submission ID. Keep each package's measurements beside its own evidence.
+
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.
 Resume from the [second sitting's handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
-after `V1-FRAME-COST:WP4`. Integrate its measured candidate with WP17's frame-rate change, verify D17.1 and
+after `V1-FRAME-COST:WP4`. Carry WP20’s integrated admission forward once. Apply WP17’s remaining frame-rate change, verify D17.1 and
 retain fresh D17.5 under-load witnesses on both routes at each eligible step. Keep both earlier sittings intact.
 Use a new directory for the full-refresh sitting. Record the revision and binary hash for each selection and
 closing take. Apply the design's largest-step rule and 67% floor, then capture D17.3's cue windows on the

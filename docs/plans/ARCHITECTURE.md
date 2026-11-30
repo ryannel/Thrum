@@ -6,10 +6,10 @@
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
@@ -41,7 +41,7 @@
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 joins track 1 immediately before the new full-refresh sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -205,7 +205,7 @@ reasoning behind those entries. The project settings allow one Codex builder, so
    `SHOWCASE` WP7. `APPLE-PRESENTATION` WP18 (the output scale) and `ATMOSPHERE` WP12 (the chart cadence) follow
    WP11 and are built side by side. `APPLE-PRESENTATION` WP17 (the display's full 120 Hz at full screen)
    waits for both and `SHOWCASE` WP7. Next on this path is `V1-FRAME-COST`, from the shipped-frame account
-   through its integrated WP4 comparison. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
+   through the three parallel repairs feeding WP7 and its integrated WP4 comparison. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
 8. **Track 2.** `SEA`, `WATERS` and `CLOUDS` each start with a CPU work package that needs nothing from the renderer:
    `SEA` WP1 (the wave model), `WATERS` WP1 (where water lies, after `SEA:WP1`) and `CLOUDS` WP1 (the weather). `SEA`
    WP2 (the wave field on the GPU, on `EFFECT-GRAPH:WP2`) and `CLOUDS` WP2 (shade with no cloud drawn, on
@@ -1735,6 +1735,22 @@ owning seam below. The module adds no runtime subsystem.
 The builder lands scoped internal changes in those owners' files. An active edit to the same seam is integrated
 in sequence. Shared contract and baseline changes follow their existing rulings. WP17 depends on
 `V1-FRAME-COST:WP4` and `SHOWCASE` WP8 inherits that wait through WP17.
+
+**Build order for the 67% repair.** Three owners start after the reviewed V1-FRAME-COST WP3 redraw
+and feed WP7 directly. The WP7 checkpoint is their common measurement reference.
+
+| Owner | Files and handoff to WP7 |
+|---|---|
+| APPLE-PRESENTATION WP20 | Mac request/reply, frame policy, slot admission and actual present ledger in `crates/thrum-app/src/app`, with completion/report-drain logic in `crates/thrum-render/src/runtime/frame_timing.rs`. Extract the admission part of the unmerged WP17 branch. WP17 keeps its rate, scale selection and quiet sitting. |
+| APPLE-TILE WP16 | Renderer command preparation, scene graph execution, Metal segment and ordered submission in `thrum-render`. Own the finalization and queue-submit measurement. Keep atmosphere producer and host admission files with their owners. |
+| ATMOSPHERE WP16 | Chart scheduling, GPU production and reflection levels in `crates/thrum-render/src/atmosphere`, with the existing WP12 governor interface. Report work saved and currency on the same submissions. |
+
+Use request and submission IDs already shared by the worker, frame host and refresh account. Each owner
+writes its own tests and receipts. Keep the common launcher, residual fixture and combined evaluator with
+V1-FRAME-COST WP7. If both host and encoder need a hook in `runtime.rs`, land the small shared edit once in
+sequence at integration, or move the host-side implementation to the existing frame timing module. WP7
+then measures the cumulative return, closes any remaining GPU or CPU shortfall at its owning seam, and
+feeds WP4 before the WP17 sitting. [WP7 budget and gates](V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
 
 ### CULLING (G3c)
 

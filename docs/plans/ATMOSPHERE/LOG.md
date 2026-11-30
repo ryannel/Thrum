@@ -1418,3 +1418,5 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   at native pixel size. The registered off samples, Sun still hashes and signed counts agree with the
   reviewed build. All ten target evidence links are recorded.
   [WP14.8 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP14/review-fix/v7/exact.md)
+
+- 2026-11-30 WP16 reduces governed chart and reflection production under the existing WP12 currency rules. Its per-submission return feeds V1-FRAME-COST WP7 on both routes.

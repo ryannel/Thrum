@@ -64,3 +64,9 @@ comparisons with occlusion off before you regenerate a reference, while the tree
 [the hand-off to WP17](DESIGN.md#wp14-hand-off-to-wp17). Its full-screen takes force the 67% output scale
 and 120 Hz by launch setting, and only they hold the display awake. If `GAME-SPLIT` WP4 has moved the game,
 the game's request for occlusion is made where the game lives.
+
+## WP16 Updating the sky and reflection charts costs less on the governed valley and exit
+
+Work in the atmosphere producer, chart scheduler, reflection shaders and their tests. Use WP12’s existing
+governor knob and prove currency under both even and uneven submissions. Compare both complete governed 67%
+routes and keep the group of passes for each long submission together. [Producer design](DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)

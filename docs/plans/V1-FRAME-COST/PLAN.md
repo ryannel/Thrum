@@ -27,7 +27,15 @@ For the one retention attempt, compare repaired reuse with pre-trial redraw on t
 
 ## WP7 Both routes cover the remaining frame cost at 67% output
 
-Use receipts for the horizon path WP3 selected, taking a fresh whole-route account wherever coverage is missing. Trace ordinary missed intervals and tails even if the medians fit. Repair a reproduced deficit in its owner and reconcile the result against the failed sitting's 2.08 ms valley and 4.30 ms exit median deficits.
+Resume the checkpoint `c3363b762ee8` on `build/v1-frame-cost-wp5` with its residual evaluator, fixture,
+four builder passes and open WP7.3. Carry the redraw control forward and apply the current plan when
+reconciling the branch. APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 build in parallel.
+Integrate their landed changes once, then compare the combined release to the control in both orders.
+Keep the original residual check and add its candidate headroom check over the new matched receipts. Preserve WP12's chart currency, WP3 redraw and both frame slots. Recheck the
+candidate's affected Mac and Chrome views. WP7 owns further work on the measured GPU or worker remainder
+until both complete governed routes meet WP7.3. WP4 then hands the six-row comparison to WP17.
+[Combined repair and measurement rules](DESIGN.md#combined-frame-repair-at-67-wp7) ·
+[Builder's handoff](../../../.orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md)
 
 ## WP4 WP17 receives the integrated frame and its measured cost on both routes
 

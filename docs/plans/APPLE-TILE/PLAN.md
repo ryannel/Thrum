@@ -86,6 +86,12 @@ own after thirty seconds. The first attempt at `17eb0a5b0165` failed before it s
 Exercise delayed readiness and an exit before readiness through the fixture, using controlled events.
 [Cancellation protocol](DESIGN.md#cancellation-of-a-ready-fixed-capture-wp15).
 
+## WP16 The Apple renderer prepares and records recurring commands within less render-worker time
+
+Start at the scene encoder, the preceding encoder's finish in `apple_tile/segment.rs`, and the frame host’s
+ordered submit. Measure both routes on one admission path. Record the serial comparison and the selected
+recipe's fallback, including work shifted to helpers, submit or the GPU. [Encoding design](DESIGN.md#render-worker-command-encoding-wp16)
+
 Stop rules, for every work package:
 - D2.5, D10.5 and D12.3 need attended setup: an unlocked active Mac session and Screen Recording permission for the
   OS capture process. Missing setup leaves those rows open while unblocked work proceeds; never automate a grant.

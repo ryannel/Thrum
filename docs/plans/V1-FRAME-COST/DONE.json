@@ -271,6 +271,11 @@
       "id": "WP7",
       "name": "Both routes cover the remaining frame cost at 67% output",
       "status": "blocked",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP20",
+        "APPLE-TILE:WP16",
+        "ATMOSPHERE:WP16"
+      ],
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -295,8 +300,9 @@
         },
         {
           "id": "WP7.3",
-          "statement": "The WP3-selected horizon path, including any WP7 repair, has measured headroom against 8.33 ms on both complete governed Apple routes at 67%. The route accounts explain the tails and ordinary misses. A reproducible frame-side deficit keeps WP7 open.",
-          "ask": "Do the release identities and horizon draw/skip counts on both complete Apple routes match the shipping choice? Trace the tails and ordinary missed intervals through submission, slot occupancy, encode/submit and present. With shipping settings and owner guards intact, do the selected-path receipts show headroom on each route and resolve the frame-side misses, including the return from any residual repair? Reconcile the result against 2.08 ms valley and 4.30 ms exit, repeat spread and overlapping gains.",
+          "statement": "On each complete governed Apple tile route at 67% the combined shipping repair shows positive GPU-span headroom at p50 and p95 against 8.33 ms and resolves reproducible ordinary frame-side misses. Capture-off interval accounts and paired detailed accounts cover both orders and the retained repairs at the same release. Contended witnesses retain their host samples and unexplained misses.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost frame-headroom",
+          "ask": "From candidate receipts, recompute the headroom on each route, the parent/fix spread and ordinary misses by cause. For occupied-slot misses join the occupying submission’s completion to retirement and next admission. For encode/submit misses join scheduled CPU and elapsed policy, finish, submit and actual present to the request deadline. Do comparable repeats resolve each reproduced frame-side cause with the two slots, governor, redraw and approved cues intact? Reconcile the combined result with the 2.08/4.30 ms original median deficits and 0.382/1.685 ms lighter p95 deficits. Does any reproduced frame-side deficit remain, or is the original ordinary miss pattern still unexplained?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

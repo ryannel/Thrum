@@ -104,7 +104,7 @@ WP6 targets the mapped Sun visibility lookup. WP7 targets the remaining critical
 **at least 1.08 ms more on the exit** even with full forward recovery in that planning case. Reconcile
 the failed sitting's median GPU deficits of **2.08 ms valley and 4.30 ms exit** with measured code
 recovery and any reproduced difference in conditions. Credit each to its observed cause.
-Rebudget from measured spans after each change. The optional 0.163 ms is median exit *producer* work,
+Rebudget from measured spans after each change. The historical 0.163 ms is median exit *producer* work,
 with zero valley skips. Give it frame credit only if the integrated comparison resolves that gain.
 Tails and frame-side misses have their own account. Adding median pass savings cannot predict either.
 [Failed interval audit](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/sitting-retry/scale-decision-audit.txt) ·
@@ -172,19 +172,80 @@ a broken contract or further repair means ship redraw and credit zero. A drop ne
 restored shipping path and contracts. The rejected candidate needs no further timing campaign.
 [WP3 review](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 
-**WP7 closes the measured remainder.** Start with both complete governed Apple tile routes at 67% on
-the shipping path WP3 selected. Reuse WP6 or WP3 receipts only where their release inputs and executed
-horizon path match that integration. Take a fresh whole-route account for missing coverage, including
-restored redraw on the exit if the earlier take skipped draws. Apply the same identity rule to Portable
-comparisons. Fresh measurements after a drop cover the shipping redraw build alone.
-Join ordinary missed intervals and tail submissions to the limiting CPU or GPU stage. On the failed exit, 996 ordinary intervals missed with
-both slots occupied and 248 at encode/submit. Trace whether the latter did CPU work or waited on the GPU.
-Choose the largest independently recoverable contribution on the limiting route. Show its measured ceiling
-against the residual before changing its owner. Compare one change at a time under the same landing rules
-as WP6. If both routes already have headroom, the account explains the tails and neither has a reproducible frame-side miss, retain that evidence and
-make no further change. If a material frame-side deficit survives a repair, return the measured residual to the lead to schedule the next
-owner fix ahead of the open recovery gate, with its expected return. The WP1 ranking is evidence for this choice
-only where the remaining critical path supports it.
+## Combined frame repair at 67% (WP7)
+
+Resume from the unmerged `build/v1-frame-cost-wp5` checkpoint `c3363b762ee8`. It holds the residual
+evaluator and compact fixture for the reviewed WP3 redraw parent. WP7.1, .2, .4 and .5 have builder passes
+on that release. Keep those receipts as the control. The Sun blocker-read trial earns zero. Extending the
+offline residual check must retain the original control and verify the *candidate* release, shaders, actual
+horizon redraw, cooked roots, workload and matched arms separately. Reuse visual or Portable evidence only
+where the release inputs and submitted views still match. The candidate gets fresh comparisons everywhere
+its execution changed. [WP7 handoff](../../../.orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md)
+
+| Complete governed Apple tile route | Lighter repeat GPU p50 / p95 | GPU reduction to reach 8.33 ms at p95 | Ordinary capture-off slot / encode-submit misses |
+|---|---:|---:|---:|
+| Valley | 7.345 / 8.712 ms | 0.382 ms | 29 / 0 |
+| Exit | 7.380 / 10.015 ms | 1.685 ms | 103 / 46 |
+
+The first repeats overlapped heavy builder load. The lighter repeat also had other work running. At exit tick
+69 a request arrived 7.60 ms before its deadline. Policy and extent coordination took 4.027 ms and encoding
+4.350 ms, or 8.377 ms elapsed before submission. The adjacent GPU spans were 9.726 and 7.749 ms. A worker
+stage includes preemption, deliberate pacing and driver waits. Its wall time sizes the deadline problem.
+Scheduled CPU and the wait breakdown determine what to move or remove. GPU and CPU clocks overlap.
+
+**Build the owners together.** APPLE-PRESENTATION WP20 reduces repeat policy work and isolates the saved
+WP17 host admission change. APPLE-TILE WP16 reuses stable command preparation and moves independent recording
+off the critical thread where the Metal path wins. ATMOSPHERE WP16 amortises chart and reflection work at
+WP12 currency. They build against the reviewed redraw path in separate files, with no dependency on the
+unmerged evaluator. Each compares an unchanged parent with its repair on both full routes under comparable
+load and records work removed, waits, spread, downstream costs and any unresolved return. Shared observation
+points retain the same clocks on parent and fix. [Ownership and integration order](../ARCHITECTURE.md#v1-frame-cost)
+
+**Budget the GPU remainder by submission.** The loaded valley spent 1.055 ms at the median on charts and reflection.
+In the lighter exit account, forward opaque, temporal exposure and surface present took 2.839, 1.579 and 1.146 ms respectively at their individual p95s. At integration, rank those producers,
+their consumers and uncovered GPU intervals on the *same submissions* that put span over budget. If the chart
+and encoding work leaves either route short, WP7 builds the remaining repair under the module's existing
+cross-owner ruling. For example, reuse shared forward preparation or coalesce redundant exposure/output
+traffic when the timed graph and its last readers permit. Choose the set that covers the measured remainder
+on both routes, account for work moved across passes, keep luminance history and MetalFX/EDR output intact,
+then repeat the combined comparison. A component saving alone cannot close WP7.
+[Per-take pass accounts](../../../.orchestrate/evidence/V1-FRAME-COST/WP7/governed-account.json)
+
+**Under builder load**, keep load, thermal and scheduler samples with each pair. Judge invalidation and
+currency tests, execution counts, GPU work removed, scheduled CPU, slot ownership, present accounting and
+matched deltas outside repeat spread. On the integrated release repeat complete governed capture-off and
+detailed parent/fix takes in both orders at 67%, 2316×1497, with the shipped governor, MetalFX and EDR.
+Pin admission on both sides when measuring renderer-only return. Compare the original redraw host against
+the complete candidate for the combined return. Follow actual tier and drawn extent, and repeat comparisons
+at fixed equal workload where they differ. Include the affected Portable rows under the existing landing
+rules. Use the capture-off arm for ordinary interval counts and the detailed arm for stage attribution.
+
+For each route report signed headroom (8.33 ms less the whole-route GPU p50 and p95), CADisplayLink
+target-to-present timing, worst hitch, misses by cause and repeat spread. Link the occupying submission's
+GPU completion, observed retirement and next slot admission, and link the requesting worker's policy,
+command finish, submit, drawable and actual present to its deadline. Keep clock uncertainty, unmatched
+events and loaded outliers visible. Replace a drifted comparison block with its control. Close WP7.3 only
+when comparable repeated routes show positive frame-side headroom at both percentiles and resolve the
+reproduced ordinary slot and encode/submit misses. Identify independent host delays from their timestamps.
+If a frame-side loss repeats or the evidence cannot resolve the original miss pattern, WP7 stays open. Give no recovery
+credit to a load change, addition of per-pass percentiles, or the sum of overlapping CPU and GPU savings.
+
+**In the lead-run quiet sitting**, APPLE-PRESENTATION WP17 establishes the absolute full-refresh cadence,
+served/missed interval counts and present timing used for scale selection. The lead pauses builders and
+checks for competing Metal jobs in the measurement window. WP4 supplies the integrated release and its
+under-load headroom and tail account first. WP17 tests eligible steps down to 67% and takes two unforced
+closing runs per route at the selected step. Keep loaded headroom, miss counts and observed tail spans
+labelled by host conditions. Use the sitting’s own receipts for quiet-machine figures.
+[WP17 sitting and selection rule](../APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
+
+Keep the saved parent verifiable with `--check-cost residual`. Extend its Mac and Chrome receipt checks
+to verify the candidate pairs for each affected recipe, or the release identity and selection that
+exclude it. Add `--check-cost frame-headroom` to the same offline evaluator for WP7.3. Recompute route
+coverage, GPU distributions and signed headroom from completed candidate submissions, and ordinary miss counts
+from capture-off refresh rows. Require both comparison
+orders and join every claimed resolution to its submission and deadline. Exercise the saved parent alone,
+an omitted exit order and a falsely relabelled slot miss as failing inputs. The reviewer checks the
+attribution of contention and the actual code path against the raw account.
 
 ## What earns a landing
 

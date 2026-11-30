@@ -841,3 +841,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
 - 2026-11-29 Design review, Must Fix 2. D17.5 and the cost record now anchor both witnesses to the revision
   and executable SHA-256 recorded when the pre-sitting release was built. The offline check must reject an
   older witness on either route even when its scale and measurements qualify.
+
+- 2026-11-30 WP20 brings the saved WP17 admission changes and render-worker policy preparation forward for a measured host repair. WP17 takes the lead-run quiet sitting after the WP4 handoff.
