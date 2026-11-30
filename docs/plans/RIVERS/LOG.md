@@ -690,3 +690,7 @@
   The builder can correct the shelf and both edge citations in the findings, Chrome target account and
   approach witness from that archive while preserving the original pretrial predictions.
   [Review and archived sample comparison](../../../.orchestrate/evidence/RIVERS/WP13-review.md)
+- WP13.3 now cites archived Chrome submission 115 for the shelf and both edges. At the right edge,
+  solid coverage is 0.783 at (942,293) and the sheet raster ends before (943,293). The corrected
+  samples support the original diagnosis and the trial's negative stop.
+  [Corrected findings](../../../.orchestrate/evidence/RIVERS/WP13/findings-before-trial.md)
