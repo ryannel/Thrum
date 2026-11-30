@@ -290,7 +290,7 @@
     {
       "id": "WP5",
       "name": "Capture verdicts remain reliable when builders load the Mac",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "The merge-tier test reaches the real exit or refusal on the smallest CPU input that distinguishes it. A delayed valid child and a corrupt frame have distinguishable results under the same simulated delay.",
       "items": [
         {
@@ -315,8 +315,8 @@
           "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md"
         }
       ],
-      "failed_reviews": 6,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "A matrix hash mismatch is lost from the retained capture",
@@ -325,11 +325,7 @@
           "repeat": false
         }
       ],
-      "diagnoses": 1,
-      "blocked": {
-        "reason": "too_many_failed_reviews",
-        "what": "the same items or findings kept failing after its diagnosis"
-      }
+      "diagnoses": 0
     }
   ]
 }

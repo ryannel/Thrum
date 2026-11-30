@@ -739,13 +739,8 @@
           "at": "2026-11-29T18:50:20Z"
         }
       ],
-      "counted_from": "2026-11-29T18:50:20Z",
-      "counted_after": 4,
-      "too_many_failed_reviews": {
-        "why": "the same items or findings kept failing after its diagnosis",
-        "after": 4,
-        "at": "2026-11-29T23:16:08Z"
-      }
+      "counted_from": "2026-11-30T15:19:30Z",
+      "counted_after": 10
     }
   },
   "tasks": [
@@ -862,6 +857,14 @@
       "items_owed": [
         "WP5"
       ]
+    }
+  ],
+  "decisions": [
+    {
+      "action": "reopen",
+      "work_package": "WP5",
+      "words": "3 - go with recomendation (the lead recommended one more fix round, then accept)",
+      "at": "2026-11-30T15:19:30Z"
     }
   ]
 }
