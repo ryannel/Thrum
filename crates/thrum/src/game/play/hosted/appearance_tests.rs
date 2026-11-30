@@ -61,8 +61,10 @@ fn proof_scene(scene: &mut Scene) {
 }
 
 #[cfg(target_os = "macos")]
-fn move_sprite(at: &mut Transform2d) {
-    at.position.x += num(0.4);
+fn move_sprite(mut actors: Query<'_, (&Sprite, &mut Transform2d)>) {
+    for (_, at) in &mut actors {
+        at.position.x += num(0.4);
+    }
 }
 
 #[cfg(target_os = "macos")]
