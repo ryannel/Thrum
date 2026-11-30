@@ -2235,6 +2235,7 @@ try {
     const depthTour=dive&&Number.isFinite(Number(process.env.THRUM_WATER_DIVE_TRAVEL));
     const shoreWalk=routeParams.has('channel')&&process.env.THRUM_WATER_ROUTE==='shore-walk';
     const fleetPan=routeParams.has('foam')&&process.env.THRUM_WATER_ROUTE==='optics-pan';
+    const seaVista=routeParams.has('optics')&&process.env.THRUM_WATER_ROUTE==='sea-vista';
     const craftPass=routeParams.has('foam')&&process.env.THRUM_WATER_ROUTE==='craft-pass';
     const lensCrossing=dive&&process.env.THRUM_WATER_ROUTE==='lens-crossing';
     const waterMotion=shoreWalk||fleetPan||craftPass;
@@ -2247,6 +2248,7 @@ try {
       result.channel_camera=view;
     }
     if(fleetPan)await evaluate("game.apply_params('{\"camera.optics_height\":6,\"sun.elevation\":6}')");
+    if(seaVista) await evaluate("game.apply_params('{\"camera.height\":40,\"camera.bearing\":75,\"camera.pitch\":-5,\"sun.elevation\":6}')");
     if(quarterTurn){
       await evaluate(`game.apply_params('{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}')`);
       now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
@@ -2347,6 +2349,7 @@ try {
         else if(${causticWindow})game.edit_control('camera.setback',${diveSetback}+5*(1-Math.cos(2*Math.PI*elapsed/${duration})));
         else if(${shoreWalk})game.edit_control('camera.channel_walk',Math.min(1,elapsed/${duration}));
         else if(${fleetPan})game.edit_control('camera.optics_pan',48*Math.min(1,elapsed/${duration})-24);
+        else if(${seaVista})game.edit_control('camera.bearing',75+30*Math.min(1,elapsed/${duration}));
         else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${quarterTurn}&&!${craftPass}&&!${historyTransitions})game.edit_control('camera.bearing',90+elapsed*0.012);
         if(${historyTransitions}&&elapsed>=300&&__cameraCut===null){
           game.edit_control('camera.bearing',155);
