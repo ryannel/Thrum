@@ -290,7 +290,7 @@
     {
       "id": "WP5",
       "name": "Capture verdicts remain reliable when builders load the Mac",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The merge-tier test reaches the real exit or refusal on the smallest CPU input that distinguishes it. A delayed valid child and a corrupt frame have distinguishable results under the same simulated delay.",
       "items": [
         {
