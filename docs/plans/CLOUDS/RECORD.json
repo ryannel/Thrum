@@ -3312,12 +3312,12 @@
       ]
     },
     "WP27": {
-      "definitions": "f2c3fbcbd1b91d2cb388adc70b81b15c7625b0cbcff21d03fa53467e593098f0",
+      "definitions": "f79975a94dd1bf7953103c0a7b0f12f584d9ddde58ff5ba28a486c23f5ec4826",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
-        "at": "2026-11-30T21:49:48Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-11-30T21:58:35Z"
       }
     }
   },
@@ -3569,11 +3569,15 @@
     {
       "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). Asked whether to accept fair weather and replan the sunset, they said: \"I accept fair weather, let's keep working on the sunset. We want gorgeous sunsets\" (recorded as WP26.2 feedback in docs/plans/CLOUDS/RECORD.json).\n\n1. Close WP26 on the fair-weather look. Restate WP26.2 so the owner's acceptance covers both fair-weather pans on Metal and Chrome. The builder then merges that checkpoint, and WP17's cost qualification proceeds on it.\n\n2. Plan the sunset as its own work package, aimed at a gorgeous sunset, not merely an acceptable one. The lead's whole-look read of the held sunset clip (.claude/worktrees/clouds-wp26/.orchestrate/evidence/CLOUDS/WP26/replacement/metal-sunset/preview-1x.mp4) is that the clouds are a flat, even mauve with no glowing rims, no warm lit undersides and no depth between the sunlit and shadowed sides, and that the lower layer still reads as a horizontal stripe. Research how shipped high-end games and current real-time cloud renderers light clouds at low Sun:\n   - the silver lining and forward scattering toward the Sun;\n   - multiple scattering, which gives soft bright interiors;\n   - the warm-to-cool colour shift across a cloud and its underside lit by the horizon;\n   - the Sun shining through thin edges, and coloured light from the sky and ground.\n   Choose the approach from that research, not from the current code. Write the inspection list into the design, keep the 67% floor and WP17's cloud budget, and bound the attempts. The owner judges the result, and the lead judges the whole look first.\n\nChange nothing outside CLOUDS's plan and design.",
       "at": "2026-11-30T21:49:48Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-11-30T21:58:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T21:49:48Z"
+    "at": "2026-11-30T21:58:35Z"
   },
   "design_history": [
     {
