@@ -451,7 +451,7 @@
     {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Skylark's rules read like worked example D. A game author gives the move the hero's own collider and the level from the file. Each contact answers where and when the hero met something. WP2's published 2D contact tolerance applies. A rewind restores the actual level, contacts and hero state at the chosen tick.",
       "items": [
         {
@@ -462,8 +462,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.1-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.2",
@@ -472,8 +472,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.3",
@@ -482,8 +482,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.4",
@@ -492,8 +492,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.4-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.5",
@@ -502,18 +502,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.5-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.6",
           "statement": "A unit box and a radius-0.5 circle use their own colliders, land on a floor and stop at a wall. moved.slide removes inward velocity and preserves the tangent. Floor, wall and ceiling normals point toward the mover, and a resting move beside the wall reports wall(). On the four one-way cells at x = 32..36 with top y = 1, each shape passes up from below. From (34,22) a step (0,-37) lands with an upward normal and zero depth. on_floor() is true at the returned position, and the next downward step (0,-0.1) from that position stays supported there within the initial contact tolerance. A short downward step from (34,1.49999) also begins touching and stays supported. A Space2d ray and motion_of sweep report the nearer of a level face and an entity as their order is reversed, with no entity on the level hit. On its own layer a move hits itself at zero and except(me) selects the other collider. Teleport marks the tick and cuts the sweep between the old and new places. Guard the fixed and mixed queries and the two successive moves through the public SDK.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=one_way_platform::landing_supports_the_next_step)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-revised.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.7",
@@ -522,8 +522,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.7-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.8",
@@ -532,8 +532,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.8-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.9",
@@ -542,8 +542,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.9-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.10",
@@ -552,8 +552,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.10-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.11",
@@ -561,10 +561,10 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=tiled_geometry::queries_match_the_exterior)' --no-tests=fail",
           "ask": "Trace one shared row edge and one exposed face from recipe compilation to a ray and a character move. Where is their exposure decided and reused by both queries, and how does a tile overlap still identify the authored cells?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.11-revised.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
           "id": "WP12.12",
@@ -573,13 +573,31 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.12-revised.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         }
       ],
-      "failed_reviews": 0,
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
-      "diagnoses": 1
+      "diagnoses": 1,
+      "findings": [
+        {
+          "name": "A sweep can skip an exposed face that it crosses after starting beside its end",
+          "item": "WP12.11",
+          "repeat": false
+        },
+        {
+          "name": "A circle loses its tangential travel at a tiled convex corner",
+          "item": "WP12.11",
+          "repeat": false
+        },
+        {
+          "name": "A solid-floor landing can report the character airborne",
+          "item": "WP12.6",
+          "different": "The earlier one-way landing and both subsequent starts now retain support. On a solid floor the incoming hit instead leaves both collider shapes above the resting tolerance and on_floor() is false.",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP3",
