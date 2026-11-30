@@ -480,7 +480,33 @@
         "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
         "at": "2026-11-30T05:24:46Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "33782e2c9e8225f43929736ba4fa095daad14414",
+        "checked": "cfe22176b4e376d54c90ffe4020a769922ec6cca",
+        "at": "2026-11-30T07:25:48Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 197570,
+          "cached": 35569920,
+          "output": 38630,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 197570,
+          "cached": 35569920,
+          "output": 38630,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

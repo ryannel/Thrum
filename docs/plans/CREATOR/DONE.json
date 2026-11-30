@@ -247,7 +247,7 @@
     {
       "id": "WP5",
       "name": "A burst of material edits draws the newest hook regardless of compiler scheduling",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Queue coalescing has a known outstanding compile, and both draw paths promote the newest hook under either worker schedule.",
       "items": [
         {
