@@ -975,7 +975,34 @@
     },
     "WP16": {
       "definitions": "c41ad3fbcda134a765543c0b3c8a01fdfd6dbdbb714338f1a2cf6e89e4d28bae",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "f7418889fb7fc8ec8fc836130602fb90584956bf",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass"
+          },
+          "summary": "WP16 passes both items. On both governed Mac routes, two prepared draw executions replace seven recurring sky and tone recording calls while preserving the submitted output and history. The helper showed no consistent elapsed-time advantage, so serial finish is justified and whole-frame speed remains open for the integrated frame-cost work.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 424624,
+            "cached": 15989376,
+            "output": 33666,
+            "turns": 1
+          },
+          "at": "2026-11-30T05:30:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
@@ -1007,6 +1034,13 @@
           "output": 83619,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f7418889fb7fc8ec8fc836130602fb90584956bf",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP16-review.md",
+        "checked": "7ccc0c6ddc44e4e85af37d6d3a657e1a49d67e90",
+        "at": "2026-11-30T05:30:58Z"
       }
     }
   },

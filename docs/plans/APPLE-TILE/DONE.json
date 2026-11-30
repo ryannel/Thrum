@@ -540,7 +540,7 @@
     {
       "id": "WP16",
       "name": "The Apple renderer prepares and records recurring commands within less render-worker time",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -555,8 +555,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP16/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP16-review.md"
         },
         {
           "id": "WP16.2",
@@ -565,8 +565,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP16/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP16-review.md"
         }
       ],
       "failed_reviews": 0,
