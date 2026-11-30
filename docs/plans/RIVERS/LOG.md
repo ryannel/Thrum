@@ -678,3 +678,15 @@
   presentation timestamp as satisfying the whole-take requirement for these files. The negative result
   closes the spike, with the trial retained on `park/rivers-wp13-trial` and WP6 parked.
   [Whole-look verdicts and stop evidence](../../../.orchestrate/evidence/RIVERS/WP13/README.md#whole-look-and-stop)
+
+- 2026-11-30 WP13 review 1 diagnosis. WP13.4 required the lead to watch at 1×, which the lead cannot
+  perceive. The revised proof uses every submitted frame in presentation timestamp order before crops
+  and records the method and its limits. The parked addendum covers 36 Metal and 22 Chrome frames.
+  The trial verdict covers 29 and 20 respectively. All four verdicts were no. The hard lip, straight sides
+  and foam shelf persisted into the flank view. The single trial closes negative and WP6 stays parked.
+  [Parked verdict and addendum](../../../.orchestrate/evidence/RIVERS/WP13/lead-parked-verdict.md) · [Trial verdict](../../../.orchestrate/evidence/RIVERS/WP13/lead-trial-verdict.md)
+- WP13.3 remains a builder evidence correction. The cited Chrome right-edge values reproduce on submission
+  166. Archived submission 115 shows core coverage 0.783 at (942,293) and no sheet at (943,293).
+  The builder can correct the shelf and both edge citations in the findings, Chrome target account and
+  approach witness from that archive while preserving the original pretrial predictions.
+  [Review and archived sample comparison](../../../.orchestrate/evidence/RIVERS/WP13-review.md)

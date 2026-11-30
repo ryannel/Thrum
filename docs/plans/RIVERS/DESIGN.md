@@ -633,12 +633,14 @@ pixels. [Last two takes and receipts](../../../.orchestrate/evidence/RIVERS/WP6/
 4. **Bound the trial and keep the stop.** Allow one paired diagnostic pass and at most one unmerged
    representation trial addressing the supported findings together, with zero tuning rounds. Stop before a
    trial if either cause is unresolved or its correction exceeds that scope. Otherwise replay the transects
-   on the trial and compare the predicted changes. Give the lead the ordinary five-second T2 realtime
-   bank-to-flank takes of that exact trial on both hosts. If there is no trial, use the parked takes.
-   The lead watches each whole take at 1× before crops and judges whether the approach, fall and impact
-   together would pass in *Horizon Forbidden West* at this scale. Can the eye follow moving water over the
-   rock? Do the sides break up naturally as the view turns? Does the accelerating water disappear into the
-   moving boil even as spray thins? Record the decision for each host with take, revision, view and time.
+   on the trial and compare the predicted changes. Give the lead both hosts' ordinary five-second T2 realtime
+   bank-to-flank takes for the parked revision and for the exact trial revision if one ran.
+   Before examining crops, the lead reviews every submitted frame of each take in order at its own
+   presentation timestamp. Across the whole move, would the approach, fall and impact together pass in
+   *Horizon Forbidden West* at this scale? Can the eye follow water over the rock, past sides that break up
+   as the view turns, and into the boil as spray thins? Record the decision for each host with the take,
+   revision, deciding view and time. Describe how the frames were reviewed and what that permits the lead
+   to judge. The sequence shows shape and continuity across views. Real-time motion cadence remains unjudged.
 5. Retain raw captures, annotated transects, findings, source comparison, any trial checkpoint and its
    before/after, both whole takes and the lead's verdict under `.orchestrate/evidence/RIVERS/WP13/` or by
    durable reference from there. A negative result records the failed prediction or whole-look rejection.

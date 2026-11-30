@@ -71,9 +71,14 @@ neighbours at the same pixels on Metal and hardware Chrome. Write the finding fo
 the look. The [diagnostic procedure](DESIGN.md#parked-waterfall-diagnostic) gives the channels, production
 references and stop rule. [Parked takes and failing times](../../../.orchestrate/evidence/RIVERS/WP6/overlap/EVALUATOR.md)
 
-If both causes support a small correction, try it once on an unmerged derivative. The lead watches both
-whole takes at 1× and records a decision for each host. A negative or inconclusive finding closes the spike
-with its evidence and leaves WP6 parked.
+If both causes support a small correction, try it once on an unmerged derivative. For each host and revision,
+the lead judges the whole take by reviewing every submitted frame in order at its own presentation timestamp.
+Record the method, its limits and the view and time that decided each verdict. A negative or inconclusive
+finding closes the spike on its stopping evidence and leaves WP6 parked.
+
+The parked fall and the single trial each received a no on Metal and hardware Chrome. The trial restored
+water depth at the lip, but its overhanging ledge and straight sides remained visible from the flank.
+The spike closes negative. WP6 stays parked. [Parked verdict and full-sequence addendum](../../../.orchestrate/evidence/RIVERS/WP13/lead-parked-verdict.md) · [Trial verdict](../../../.orchestrate/evidence/RIVERS/WP13/lead-trial-verdict.md)
 
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 

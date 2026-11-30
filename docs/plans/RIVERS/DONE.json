@@ -637,7 +637,7 @@
       "id": "WP13",
       "name": "Explain the dry lip and boxy sides of the parked waterfall",
       "status": "in_progress",
-      "quality_bar": "A pixel-level explanation on each host for the olive shelf and straight sides, or a reproducible account of what the captures cannot distinguish. Check each proposed mechanism against shipped waterfall production such as The Last of Us Part II's museum fall and Hogwarts Legacy's generated meshes. The lead judges the entire fall at player speed against Horizon Forbidden West.",
+      "quality_bar": "A pixel-level explanation on each host for the olive shelf and straight sides, or a reproducible account of what the captures cannot distinguish. Check each proposed mechanism against shipped waterfall production such as The Last of Us Part II's museum fall and Hogwarts Legacy's generated meshes. The lead judges the entire fall against Horizon Forbidden West at this scale across the full bank-to-flank move.",
       "items": [
         {
           "id": "WP13.1",
@@ -671,8 +671,8 @@
         },
         {
           "id": "WP13.4",
-          "statement": "The lead records the whole-look decision on Metal and hardware Chrome. The spike ends after the paired diagnosis and at most one unmerged trial, with its stopping evidence retained. Record: revision, captures, findings, trial comparison if attempted, both whole takes, lead verdicts and WP6 disposition.",
-          "inspect": "1. At 1\u00d7 on each five-second T2 realtime bank-to-flank take, would the entire middle fall pass in Horizon Forbidden West at this scale? Record the lead's answer for each take and revision. 2. Can moving water be followed over the lip, past irregular sides and into the boil as spray clears? Cite the view and time that decided each verdict. 3. If a trial ran, compare its matched transects with both predicted changes. Advance only a confirmed trial with two lead passes to WP6.14. For a negative or inconclusive result, verify the retained evidence explains the stop and WP6 remains parked. Either disposition completes this record.",
+          "statement": "The lead judges the whole parked take and any trial take on Metal and hardware Chrome by reviewing every submitted frame in presentation timestamp order. Each verdict identifies the take, revision, viewing method and its limits, and the deciding view and time. Record: captures, findings, whole takes, lead verdicts, any trial comparison and the WP6 disposition.",
+          "inspect": "1. Across each complete five-second T2 realtime bank-to-flank take, would the entire middle fall pass in Horizon Forbidden West at this scale? Verify that the lead reviewed every submitted frame at its own presentation timestamp, in order, before examining crops. Check the recorded method and its limits for judging real-time cadence. 2. Can the water be followed over the lip, past irregular sides and into the boil as spray clears? Check the lead's verdict and decisive view and time for each host and revision. 3. If the single unmerged trial ran, compare its matched transects with both predictions. Only a trial confirming both corrections with two lead passes advances to WP6.14. A negative or inconclusive result closes the spike on its retained stopping evidence with WP6 parked.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
