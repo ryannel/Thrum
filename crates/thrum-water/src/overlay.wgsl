@@ -1,3 +1,10 @@
+@vertex fn water_overlay_vertex(@location(0) vertex: vec4<f32>,
+    @builtin(vertex_index) index: u32) -> VertexOut {
+    var output = displaced_water_vertex(vertex, index);
+    output.clip = vec4(output.current.xy, max(output.current.z, 0.0000001), output.current.w);
+    return output;
+}
+
 fn field_signed(value: f32) -> vec3<f32> {
     let cold = vec3(0.05, 0.30, 0.96);
     let warm = vec3(1.0, 0.26, 0.04);
@@ -32,7 +39,8 @@ fn field_signed(value: f32) -> vec3<f32> {
         }
         case 7u, 8u, 9u, 10u: {
             let stock = overlay_stocks(input.world.xz, row.current)[water.overlay.x - 7u];
-            colour = mix(vec3(0.035, 0.11, 0.19), vec3(0.92, 0.96, 1.0), sqrt(clamp(stock, 0.0, 1.0)));
+            let strength = log2(1.0 + 31.0 * clamp(stock, 0.0, 1.0)) / 5.0;
+            colour = mix(vec3(0.015, 0.045, 0.09), vec3(0.58, 0.97, 1.0), strength);
         }
         case 11u: {
             colour = field_signed(input.breaking_face_weight);
@@ -48,5 +56,9 @@ fn field_signed(value: f32) -> vec3<f32> {
         default: { discard; }
     }
     if !row.owned { discard; }
-    return vec4(colour, 0.78);
+    let view_y = normalize(view.camera_xyz_time.xyz - input.world).y;
+    let depth = input.world.y - reflection_bed(input.world.xz);
+    let wet = smoothstep(0.0, 0.08, depth);
+    let coverage = wet * surface_opacity(row, input.world, view_y);
+    return vec4(colour * (environment_exposure.x * environment_exposure.y), 0.72 * coverage);
 }

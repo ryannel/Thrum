@@ -172,6 +172,8 @@ pub struct WaterReport {
     pub submitted_wind_bands: Option<[bool; 3]>,
     /// Whether that view evaluated the display's long-wave cache.
     pub submitted_long_cache: Option<bool>,
+    /// Whether the last history-advancing surface used its submitted predecessor.
+    pub submitted_surface_history_valid: Option<bool>,
     /// Revision and target band variances drawn by the last submitted live-forcing view.
     pub submitted_forcing: Option<(u64, [f64; 4])>,
     /// Identifies the wave and shelter targets selected by the last submitted view.
@@ -907,6 +909,7 @@ impl SceneContribution for Water {
             flow_query_evaluations: 0,
             submitted_wind_bands: None,
             submitted_long_cache: None,
+            submitted_surface_history_valid: None,
             submitted_forcing: None,
             submitted_forcing_witness: None,
             submitted_surface_indices: None,
@@ -1555,7 +1558,12 @@ impl SceneContribution for Water {
             if p.overlay_index() == Some(index) {
                 if self.recorded_overlay == FieldOverlay::Queries as u32 {
                     if let Some(markers) = &p.query_markers {
-                        markers.draw(pass);
+                        markers.draw(
+                            pass,
+                            p.environment
+                                .group(frame.exposure_side)
+                                .expect("exposure side"),
+                        );
                     }
                 } else {
                     p.draw_overlay(
@@ -1752,6 +1760,7 @@ impl SceneContribution for Water {
                 });
                 report.submitted_long_cache =
                     p.ambient.as_ref().map(|_| self.cache_cadence.evaluates());
+                report.submitted_surface_history_valid = Some(!self.invalid);
                 report.submitted_surface_indices =
                     Some(p.surface_indices[usize::from(self.cache_quality.knobs()[3].value == 1)]);
                 report.foam_pattern = pattern;

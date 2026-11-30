@@ -198,6 +198,10 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .step(1.0)
         .default(0.0)
         .add()?;
+    let walk = controls
+        .slider("camera.channel_walk", "Shore walk progress", 0.0..=1.0)
+        .default(0.0)
+        .add()?;
     let lake = controls
         .slider("lake.stage", "Lake stage (m)", 0.0..=1.0)
         .step(0.01)
@@ -225,6 +229,23 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         )]
         let index = c.get(camera).round() as usize;
         sky.camera = VIEWS[index];
+        let progress = c.get(walk);
+        let travel = if index >= 6 {
+            [7.0, 0.0, -5.0]
+        } else {
+            [8.0, -0.45, 0.0]
+        };
+        for ((eye, aim), distance) in sky
+            .camera
+            .position
+            .iter_mut()
+            .zip(&mut sky.camera.target)
+            .zip(travel)
+        {
+            let offset = progress * distance;
+            *eye += offset;
+            *aim += offset;
+        }
         let offset = c.get(vertical);
         sky.camera.position[1] += offset;
         sky.camera.target[1] += offset;

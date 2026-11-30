@@ -573,12 +573,11 @@ pub(super) fn new(
             map_gpu.as_ref().is_some_and(MapGpu::has_rivers) && map_gpu::varying_river_current(map),
         )
     });
-    let query_markers = mailbox
+    let marker_capacity = mailbox
         .as_ref()
         .filter(|_| field_overlay.is_some())
         .map(QueryMailbox::marker_capacity)
-        .filter(|&count| count > 0)
-        .map(|count| super::overlay::QueryMarkers::new(surface, count));
+        .filter(|&count| count > 0);
     let query = if let Some(mailbox) = mailbox {
         mailbox.set_rain_tracks(map_gpu.as_ref());
         let rivers = map_gpu.as_ref().is_some_and(MapGpu::has_rivers);
@@ -612,6 +611,8 @@ pub(super) fn new(
     let environment = surface
         .environment_products_with_cloud()
         .ok_or("water needs the scene's physical environment")?;
+    let query_markers = marker_capacity
+        .map(|count| super::overlay::QueryMarkers::new(surface, &environment, count));
     let library = environment.shader_source.replace("@group(0)", "@group(2)");
     let plunge_capacity = falls.map(|config| {
         config
@@ -1702,9 +1703,11 @@ fn create_pipeline(
             "film_vertex",
             "film_fragment",
         ),
-        SurfaceDraw::Overlay { .. } => {
-            (overlay_declaration(), "water_vertex", "water_field_overlay")
-        }
+        SurfaceDraw::Overlay { .. } => (
+            overlay_declaration(),
+            "water_overlay_vertex",
+            "water_field_overlay",
+        ),
         SurfaceDraw::Spray => (spray_declaration(), "spray_vertex", "spray_fragment"),
         SurfaceDraw::Lens => (
             declaration(true),

@@ -19,6 +19,7 @@ enum Measurement {
         bed: Option<f64>,
     },
     CrestSection(Vec<[f32; 3]>),
+    Vista(Vec<Value>),
 }
 
 impl Placement {
@@ -41,13 +42,23 @@ impl Placement {
             bed,
         } = &self.measurement
         else {
-            if let Measurement::CrestSection(points) = &self.measurement {
-                record["crest_section"] = json!({
-                    "source": "water depth after displaced triangles, before reconstruction",
-                    "points_xyz_m": points,
-                    "probe_submission": self.probe.submission_order,
-                    "presentation_seconds": presentation_seconds
-                });
+            match &self.measurement {
+                Measurement::CrestSection(points) => {
+                    record["crest_section"] = json!({
+                        "source": "water depth after displaced triangles, before reconstruction",
+                        "points_xyz_m": points,
+                        "probe_submission": self.probe.submission_order,
+                        "presentation_seconds": presentation_seconds
+                    });
+                }
+                Measurement::Vista(bands) => {
+                    record["vista_depth"] = json!({
+                        "bands": bands,
+                        "probe_submission": self.probe.submission_order,
+                        "presentation_seconds": presentation_seconds
+                    });
+                }
+                Measurement::LowEye { .. } => unreachable!(),
             }
             return;
         };
@@ -75,12 +86,14 @@ pub(super) fn place(
     time: f64,
 ) -> Option<Placement> {
     let mut controls: Value = serde_json::from_str(params).expect("checkpoint parameters");
+    let eye_height = controls["camera.height"].as_f64().map(f64::to_bits);
+    let vista = eye_height == Some(40.0_f64.to_bits());
     let requested = if controls["camera.channel"].as_u64() == Some(8) {
         Some(2.0)
     } else {
-        match controls["camera.height"].as_f64()?.to_bits() {
+        match eye_height? {
             height if height == 1.0_f64.to_bits() => Some(1.0),
-            height if height == 10.0_f64.to_bits() => None,
+            height if height == 10.0_f64.to_bits() || vista => None,
             _ => return None,
         }
     };
@@ -156,6 +169,24 @@ pub(super) fn place(
             requested,
             bed,
         }
+    } else if vista {
+        let mut bands = Vec::new();
+        for expected in [1_000.0_f32, 5_000.0, 20_000.0] {
+            let mut columns = Vec::new();
+            for fraction in 1..10 {
+                let column = width * fraction / 10;
+                let nearest = (0..height)
+                    .filter_map(|row| {
+                        let sample = hit([column, row])?;
+                        Some((row, (sample.x - x).hypot(sample.z - z)))
+                    })
+                    .min_by(|a, b| (a.1 - expected).abs().total_cmp(&(b.1 - expected).abs()))
+                    .expect("vista lane crosses the sea");
+                columns.push(json!({"pixel": [column, nearest.0], "distance_m": nearest.1}));
+            }
+            bands.push(json!({"nominal_distance_m": expected, "samples": columns}));
+        }
+        Measurement::Vista(bands)
     } else {
         // Keep the shot's camera so its section follows visible wave faces all
         // the way out from the foot of the frame instead of crossing the trough

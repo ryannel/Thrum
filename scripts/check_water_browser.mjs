@@ -13,6 +13,7 @@ if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wa
 const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-quarter-turn';
 const opticsRoute = mode === 'fixed' || quarterTurn ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
+const warmFixed = surfaceRelative || (mode === 'fixed' && process.env.THRUM_WATER_ROUTE === 'overlay-witness');
 const diveRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_DIVE : undefined;
 const surfInspection = process.env.THRUM_WATER_INSPECT_SURF === '1' && ['fixed','realtime'].includes(mode);
 const handoffCut = surfInspection && mode === 'realtime' && process.env.THRUM_WATER_ROUTE === 'handoff-cut';
@@ -2111,7 +2112,7 @@ try {
     const stepSeconds = 0.016666667;
     const displaySeconds = frame => (frame.tick - 1 + frame.alpha) * stepSeconds;
     let clockOffset = 0;
-    if(surfaceRelative){
+    if(warmFixed){
       await until(()=>evaluate('game.frame_ready()'),'free fixed clock calibration slot');
       await drive(2000);
       const anchor = frameInfo(await evaluate('game.frame_info()'));
@@ -2124,7 +2125,7 @@ try {
       };
       if(surfaceRelative) await set({'camera.vertical_offset':0});
       await set(params);
-      if(surfaceRelative){
+      if(warmFixed){
         for(let step=24;step>=1;step--){
           const time=(seconds + clockOffset - step * stepSeconds)*1000;
           assert(time>=now,`${name}: warm-up precedes the browser clock`);

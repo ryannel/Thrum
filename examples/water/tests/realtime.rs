@@ -126,6 +126,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         route == "wind-sweep" && matches!(super::settings(), super::Settings::OpticsSea(_));
     let quarter_turn =
         route == "wind-quarter-turn" && matches!(super::settings(), super::Settings::OpticsSea(_));
+    let sea_vista =
+        route == "sea-vista" && matches!(super::settings(), super::Settings::OpticsSea(_));
+    let history_transitions =
+        route == "history-transitions" && matches!(super::settings(), super::Settings::OpenSea);
     let fall_dry = fall && route == "plunge-dry";
     let plunge_inspection = fall && route == "plunge-inspection";
     let wet_yard = yard && matches!(route.as_str(), "wet-shower" | "wet-dry");
@@ -224,7 +228,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     }
     let mut fleet = None;
     let mut yard_map = None;
-    let (game, report) = if let Some(floating) = floating {
+    let (game, mut report) = if let Some(floating) = floating {
         let scene = super::floating_game(floating, true, true, whitewater);
         fleet = Some((scene.observer(), scene.mailbox.clone()));
         (scene.game, scene.report)
@@ -244,15 +248,21 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_pan = temporal && route == "optics-pan" && floating.is_some();
     let temporal_craft = temporal && route == "craft-pass" && floating.is_some();
     let temporal_crossing = temporal && dive && route == "lens-crossing";
+    let temporal_walk = temporal && channel && route == "shore-walk";
+    let temporal_beach = temporal && surf && route == "beach-stability";
     let (extent, interval, opportunities, max_submissions) = if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)
     } else if quarter_turn {
         ([2560, 1440], 9.0, 30.0, 270)
+    } else if sea_vista {
+        ([2560, 1440], 7.0, 45.0, 315)
+    } else if history_transitions {
+        ([2560, 1440], 7.0, 120.0, DIVE_SUBMISSIONS)
     } else if temporal_pan || temporal_craft {
         // Offer a submission on each display opportunity. The portable recipe
         // invalidates water history across gaps of more than one world tick.
         ([2560, 1440], 4.0, 120.0, DIVE_SUBMISSIONS)
-    } else if temporal && dive && route == "under-light" {
+    } else if temporal_walk || temporal_beach || temporal && dive && route == "under-light" {
         ([2560, 1440], 5.0, 120.0, DIVE_SUBMISSIONS)
     } else if temporal_crossing {
         ([2560, 1440], 5.0, 120.0, 360)
@@ -438,6 +448,21 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             )
             .expect("fixed gale camera and sun");
     }
+    if sea_vista {
+        runtime
+            .parameters(
+                r#"{"camera.height":40,"camera.bearing":65,"camera.pitch":-5,"sun.elevation":6}"#,
+            )
+            .expect("vista camera");
+    }
+    let mut replacement = history_transitions.then(|| {
+        let (_, map) = water_scene::water().expect("open sea map");
+        let spectrum =
+            thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("trade spectrum");
+        let mut profile = water_scene::profile(&spectrum);
+        profile.optics = Some(thrum_water::Optics::default());
+        thrum_water::Water::new(map, 0, spectrum, profile).expect("open sea with scene optics")
+    });
     for _ in 0..8 {
         if let Some(shot) = &river_inspection {
             runtime
@@ -521,6 +546,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         .expect("tap");
     let (file, encoding) = if wind_sweep
         || quarter_turn
+        || sea_vista
+        || history_transitions
         || floating.is_some()
         || whitewater
         || channel
@@ -541,8 +568,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut completed = BTreeMap::new();
     let mut poses = Vec::new();
     let mut dive_positions = BTreeMap::new();
+    let mut water_history = BTreeMap::new();
     let mut applied = "";
     let mut cut = None;
+    let mut profile_change = None;
     let mut weather_edits = Vec::new();
     let mut sweep_checkpoint = 0.0_f64;
     let mut sweep_revisions = Vec::new();
@@ -556,6 +585,32 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut shut_plunge = false;
     while begin.elapsed() < Duration::from_secs_f64(deadline) && submitted < max_submissions {
         let elapsed = begin.elapsed().as_secs_f64();
+        if history_transitions && elapsed >= 1.5 && cut.is_none() {
+            runtime
+                .parameters(r#"{"camera.bearing":155}"#)
+                .expect("hard camera cut");
+            runtime.invalidate_history();
+            cut = Some(json!({"driver_elapsed": elapsed, "next_capture_index": submitted}));
+        }
+        if elapsed >= 3.0 && replacement.is_some() {
+            if runtime.pending_frames() != 0 {
+                device
+                    .poll(wgpu::PollType::Poll)
+                    .expect("drain scene before profile replacement");
+                drain(&mut runtime, &writer, &mut frames, &mut completed).expect("capture drain");
+                std::thread::sleep(Duration::from_millis(1));
+                continue;
+            }
+            let water = replacement.take().expect("prepared profile input");
+            report = water.report();
+            runtime
+                .host_mut()
+                .set_scene_contribution(Box::new(water))
+                .expect("replace open-water profile");
+            profile_change = Some(json!({"driver_elapsed": begin.elapsed().as_secs_f64(),
+                "next_capture_index": submitted, "enabled": "scene optics"}));
+            deadline = deadline.max(begin.elapsed().as_secs_f64() + 1.5);
+        }
         if let Some(start) = footfall_start {
             let target_tick =
                 Duration::from_secs_f64(start + elapsed).as_nanos() / yard_tick.as_nanos();
@@ -762,6 +817,18 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 ))
                 .expect("channel stages");
         }
+        if temporal_walk {
+            let progress = (elapsed / interval).clamp(0.0, 1.0);
+            runtime
+                .parameters(&format!(r#"{{"camera.channel_walk":{progress:.5}}}"#))
+                .expect("shore walk");
+        }
+        if sea_vista {
+            let bearing = 65.0 + 60.0 * (elapsed / interval).clamp(0.0, 1.0);
+            runtime
+                .parameters(&format!(r#"{{"camera.bearing":{bearing:.5}}}"#))
+                .expect("slow sea pan");
+        }
         if route == "optics-pan" {
             if floating.is_some() {
                 let span = if temporal_pan { 48.0_f64 } else { 112.0 };
@@ -829,6 +896,20 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             runtime.step()
         };
         if submitted_frame.expect("ordinary submit").submitted {
+            if temporal {
+                let clock = runtime
+                    .host()
+                    .last_submitted_clock()
+                    .expect("submitted temporal clock");
+                let witness = report.lock().expect("water report");
+                water_history.insert(
+                    clock.submission_order,
+                    (
+                        witness.submitted_surface_history_valid,
+                        witness.underwater_admitted,
+                    ),
+                );
+            }
             if dive {
                 let host = runtime.host();
                 let source = host.world().source();
@@ -914,6 +995,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         frame["sample"]["history_identity"] = json!(sample.history_identity);
         frame["sample"]["jitter_phase"] = json!(sample.jitter_phase);
         frame["sample"]["render_extent"] = json!(sample.render_extent);
+        if let Some((valid, underwater)) = water_history.remove(&serial) {
+            frame["sample"]["water_history_valid"] = json!(valid);
+            frame["sample"]["underwater_composition"] = json!(underwater);
+        }
         if let Some(camera) = dive_positions.remove(&serial) {
             frame["camera"] = json!(camera);
         }
@@ -1012,7 +1097,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         record["fov"] = json!(dive_fov);
         record
     });
-    json!({"schema":1,"target":"mac-metal","mode":"realtime","reconstruction":format!("{reconstruction:?}"),"commit":std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_|"working tree diagnostic".into()),"extent":extent,"vertices":prepared.vertices,"resources":prepared.resources,"wind":island.or(floating.map(|f| f.wind)).or(dive_site.map(|(wind,_)| wind)).map(|w| format!("{w:?}")),"dive_site":dive_site.map(|(_,site)|site.name()),"dive_camera":dive_camera,"island_view":(yard || island.is_some()).then_some(&island_view),"weather_edits":weather_edits,"sweep_revisions":sweep_revisions,"ground_route":(wet_yard || shore_ebb).then_some(&route),"footfall_route":footfall.then_some(&route),"footfall_sun":footfall_sun,"footfall_steps":footfall_steps,"yard_levels":yard_levels,"camera_cut":cut,"channel_view":channel.then_some(channel_view),"channel_route":channel.then_some(&route),"river_view":river.then_some(river_view),"river_inspection":river_inspection.map(|shot| json!({"name":shot.name,"start":river_start.unwrap_or(shot.start),"continuous":river_warmup.is_some(),"preroll_submissions":river_preroll_submissions,"position":shot.camera.position,"target":shot.camera.target})),"river_route":river.then_some(&route),"floating_view":floating.map(|f| f.wake.map_or_else(|| if f.chase {"chase".into()} else {String::new()}, |wake| format!("{:?}", wake.view).to_lowercase())),"craft_speed":floating.map(|f| f.speed),"clock":if late_channel {"ordinary submits at 60 seconds plus actual elapsed time"} else if footfall {"ordinary submits on monotonic elapsed time after the dry yard preroll"} else {"ordinary Offscreen::step on actual monotonic world time; asynchronous in-flight frames"},"opportunities_hz":opportunities,"frames":frames,"hashes":written.frame_hashes,"encoding":format!("{encoding:?}"),"omissions":runtime.omissions(),"capture_limits":{"interval_seconds":interval,"max_submissions":max_submissions,"gpu_staging_slots":6,"cpu_image_leases":cpu_leases,"pixel_byte_allowance":PIXEL_ALLOWANCE,"writer_queue":writer_queue,"raw_spool_allowance":6_u64*1024*1024*1024},"writer_seconds":written.write_time.as_secs_f64(),"body_tick_poses":poses,"query":fleet.map(|(_,mailbox)|format!("{:?}",mailbox.stats())), "wake_route": (wake || whitewater).then_some(route), "interaction":prepared.interaction.map(|wake| format!("{wake:?}")), "foam":prepared.foam.map(|foam| format!("{foam:?}")), "foam_pattern":prepared.foam_pattern})
+    let mut receipt = json!({"schema":1,"target":"mac-metal","mode":"realtime","reconstruction":format!("{reconstruction:?}"),"commit":std::env::var("THRUM_WATER_COMMIT").unwrap_or_else(|_|"working tree diagnostic".into()),"extent":extent,"vertices":prepared.vertices,"resources":prepared.resources,"wind":island.or(floating.map(|f| f.wind)).or(dive_site.map(|(wind,_)| wind)).map(|w| format!("{w:?}")),"dive_site":dive_site.map(|(_,site)|site.name()),"dive_camera":dive_camera,"island_view":(yard || island.is_some()).then_some(&island_view),"weather_edits":weather_edits,"sweep_revisions":sweep_revisions,"ground_route":(wet_yard || shore_ebb).then_some(&route),"footfall_route":footfall.then_some(&route),"footfall_sun":footfall_sun,"footfall_steps":footfall_steps,"yard_levels":yard_levels,"camera_cut":cut,"channel_view":channel.then_some(channel_view),"channel_route":channel.then_some(&route),"river_view":river.then_some(river_view),"river_inspection":river_inspection.map(|shot| json!({"name":shot.name,"start":river_start.unwrap_or(shot.start),"continuous":river_warmup.is_some(),"preroll_submissions":river_preroll_submissions,"position":shot.camera.position,"target":shot.camera.target})),"river_route":river.then_some(&route),"floating_view":floating.map(|f| f.wake.map_or_else(|| if f.chase {"chase".into()} else {String::new()}, |wake| format!("{:?}", wake.view).to_lowercase())),"craft_speed":floating.map(|f| f.speed),"clock":if late_channel {"ordinary submits at 60 seconds plus actual elapsed time"} else if footfall {"ordinary submits on monotonic elapsed time after the dry yard preroll"} else {"ordinary Offscreen::step on actual monotonic world time; asynchronous in-flight frames"},"opportunities_hz":opportunities,"frames":frames,"hashes":written.frame_hashes,"encoding":format!("{encoding:?}"),"omissions":runtime.omissions(),"capture_limits":{"interval_seconds":interval,"max_submissions":max_submissions,"gpu_staging_slots":6,"cpu_image_leases":cpu_leases,"pixel_byte_allowance":PIXEL_ALLOWANCE,"writer_queue":writer_queue,"raw_spool_allowance":6_u64*1024*1024*1024},"writer_seconds":written.write_time.as_secs_f64(),"body_tick_poses":poses,"query":fleet.map(|(_,mailbox)|format!("{:?}",mailbox.stats())), "wake_route": (wake || whitewater).then_some(route), "interaction":prepared.interaction.map(|wake| format!("{wake:?}")), "foam":prepared.foam.map(|foam| format!("{foam:?}")), "foam_pattern":prepared.foam_pattern});
+    receipt["profile_change"] = json!(profile_change);
+    receipt
 }
 fn drain(
     runtime: &mut Offscreen<SkyGame>,

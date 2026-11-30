@@ -57,6 +57,7 @@ pub(super) struct QueryMarkers {
 impl QueryMarkers {
     pub(super) fn new(
         surface: &thrum_render::contribution::SceneSurface<'_>,
+        environment: &thrum_render::atmosphere::EnvironmentProducts,
         capacity: u32,
     ) -> Self {
         let device = surface.device;
@@ -73,9 +74,17 @@ impl QueryMarkers {
                 (super::VIEW_RECORDS.to_owned() + include_str!("overlay_queries.wgsl")).into(),
             ),
         });
+        let inputs = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label,
+            entries: &[],
+        });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label,
-            bind_group_layouts: &[Some(surface.view_layout)],
+            bind_group_layouts: &[
+                Some(surface.view_layout),
+                Some(&inputs),
+                Some(&environment.layout),
+            ],
             immediate_size: 0,
         });
         let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
@@ -121,9 +130,10 @@ impl QueryMarkers {
         }
     }
 
-    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, environment: &wgpu::BindGroup) {
         if self.count != 0 {
             pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(2, environment, &[]);
             pass.set_vertex_buffer(0, self.buffer.slice(..));
             pass.draw(0..6, 0..self.count);
         }
