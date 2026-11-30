@@ -160,8 +160,8 @@ fn changed_pixels(a: &[u8], b: &[u8]) -> usize {
         .count()
 }
 
-fn is_blue([r, g, b, _]: &[u8; 4]) -> bool {
-    *b > r.max(g).saturating_add(12)
+fn is_blue([r, g, b, _]: [u8; 4]) -> bool {
+    b > r.max(g).saturating_add(12)
 }
 
 #[track_caller]
@@ -205,7 +205,7 @@ fn early_request(path: CookedDrawPath) {
         .as_chunks::<4>()
         .0
         .iter()
-        .filter(|pixel| is_blue(pixel))
+        .filter(|&&pixel| is_blue(pixel))
         .count();
     assert!(blue > early.len() / 4 / 100, "only {blue} blue pixels");
 }
@@ -275,7 +275,7 @@ fn burst(path: CookedDrawPath) {
         .0
         .iter()
         .zip(promoted_pixels.as_chunks::<4>().0)
-        .filter(|(before, after)| !is_blue(before) && is_blue(after))
+        .filter(|&(before, after)| !is_blue(*before) && is_blue(*after))
         .count();
     assert!(
         turned_blue > placement.len() / 4 / 100,
