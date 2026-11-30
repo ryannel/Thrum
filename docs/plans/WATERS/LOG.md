@@ -2559,3 +2559,15 @@
   pass-through. The former cross-run comparison could differ by one colour
   step even with the overlay off.
   [Clean-checkout failure and hardware Chrome retake](../../../.orchestrate/evidence/WATERS/WP10/current/controls-clean-fix/review.md)
+
+- 2026-11-30 The Mac and Chrome panels draw wind choices from their shared declarations. AppKit
+  menu actions and Chrome pointer clicks submit the same high-lake forcing as startup and files.
+  The sea inspection eye follows the local drawn surface below world Y = 0 while atmospheric
+  lighting samples sea level. The 16 s and 25 s Strong troughs clear by one metre on both hosts.
+  Both portable Metal Gale chase runs at 12 m/s completed at 1 m and 6 m.
+  [Controls, clearance and chase receipts](../../../.orchestrate/evidence/WATERS/WP10/review-fixes/deck-metal.md).
+- 2026-11-30 The held-split Trade lake arms preserve the other surface work and isolate
+  underside lighting and partial lens colour composition. Their matched samples put the
+  added cost at 1.61–2.10 ms in the shared surface draw. The full lens frame's median GPU
+  span is 21.26 ms at 1440p output, 12.93 ms over the tripwire.
+  [Paired Metal timing and Gale baseline](../../../.orchestrate/evidence/WATERS/WP10/review-fixes/lens-cost-metal.md).
