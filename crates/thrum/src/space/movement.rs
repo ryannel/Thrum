@@ -228,18 +228,22 @@ fn clip(velocity: Vec2, normals: &[Vec2]) -> Vec2 {
         return velocity;
     }
     let mut best = Vec2::ZERO;
-    let mut distance = velocity.length_squared();
+    let mut speed = Num::ZERO;
     for &normal in normals {
         let tangent = vec2(-normal.y, normal.x);
-        let projected = tangent * (velocity.dot(tangent) / tangent.length_squared());
+        let component = velocity.dot(tangent);
+        let length_squared = tangent.length_squared();
+        let projected = tangent * (component / length_squared);
         if normals
             .iter()
             .all(|&other| other == normal || !approaches(projected, other))
         {
-            let deviation = (velocity - projected).length_squared();
-            if deviation < distance {
+            // The closest feasible projection retains the most speed. Compare
+            // it directly so a small tangent cannot round to the cost of stopping.
+            let retained = component.abs() / length_squared.sqrt();
+            if retained > speed {
                 best = projected;
-                distance = deviation;
+                speed = retained;
             }
         }
     }

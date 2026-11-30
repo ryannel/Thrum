@@ -488,3 +488,33 @@ fn fixed_segment_and_tile_span_preserve_query_geometry() -> Result {
     assert!(moved.position.x < 6);
     Ok(())
 }
+
+#[test]
+fn segment_rays_report_the_entered_face_in_either_endpoint_order() -> Result {
+    let game = Game::new("Two-sided segment")
+        .tick_rate(1)
+        .scene(|scene: &mut Scene| {
+            scene.on_enter(|mut level: LevelMut2d<'_>| {
+                level.add_segment(vec2(0, 3), vec2(3, 3), FLOOR);
+                level.add_segment(vec2(3, 3), vec2(0, 3), LEDGE);
+            });
+        })
+        .test()?;
+    let level = game.level2d();
+    for (from_y, to_y, normal) in [(5, 1, vec2(0, 1)), (1, 5, vec2(0, -1))] {
+        for (from_x, to_x, hit_x) in [(1, 1, 1), (0, 2, 1), (0, 0, 0)] {
+            for layer in [FLOOR, LEDGE] {
+                let hit = level
+                    .ray(vec2(from_x, from_y), vec2(to_x, to_y))
+                    .on(layer)
+                    .first_hit()
+                    .expect("ray crosses the segment");
+                assert_eq!(hit.point, vec2(hit_x, 3));
+                assert_eq!((hit.fraction, hit.depth), (num(0.5), Num::ZERO));
+                assert_eq!(hit.normal, normal, "segment on {layer:?} from y={from_y}");
+                assert_eq!(hit.approach_speed, 4);
+            }
+        }
+    }
+    Ok(())
+}

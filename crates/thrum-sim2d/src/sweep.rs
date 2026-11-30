@@ -241,34 +241,45 @@ pub fn sweep_circle_shape(
 
     let radius = mover.radius + round;
     let mut first = None;
-    let mut consider = |candidate: Option<N>| {
-        if let Some(candidate) = candidate
-            && first.is_none_or(|prior| prior > candidate)
-        {
-            first = Some(candidate);
+    let mut consider = |fraction: N, face: Option<Vector>| {
+        if first.is_none_or(|(prior, _)| prior > fraction) {
+            first = Some((fraction, face));
         }
     };
     match shape {
         crate::Shape::Box { minimum, maximum } => {
             let vertices = crate::shape::corners(minimum, maximum);
             for (a, b) in crate::shape::edges(vertices) {
-                consider(face_fraction(mover.from, relative, a, b, radius));
+                if let Some((fraction, _)) = face_impact(mover.from, relative, a, b, radius) {
+                    consider(fraction, None);
+                }
             }
             for point in vertices {
-                consider(point_fraction(mover.from, relative, point, radius));
+                if let Some(fraction) = point_fraction(mover.from, relative, point, radius) {
+                    consider(fraction, None);
+                }
             }
         }
         crate::Shape::Capsule { start, end, .. } => {
-            consider(face_fraction(mover.from, relative, start, end, radius));
-            consider(face_fraction(mover.from, relative, end, start, radius));
-            consider(point_fraction(mover.from, relative, start, radius));
-            consider(point_fraction(mover.from, relative, end, radius));
+            for (a, b) in [(start, end), (end, start)] {
+                if let Some((fraction, normal)) = face_impact(mover.from, relative, a, b, radius) {
+                    // At a point-ray impact on a zero-width segment, the
+                    // contact position cannot distinguish its two faces.
+                    consider(fraction, (radius == N::ZERO).then_some(normal));
+                }
+            }
+            for point in [start, end] {
+                if let Some(fraction) = point_fraction(mover.from, relative, point, radius) {
+                    consider(fraction, None);
+                }
+            }
         }
         crate::Shape::Circle { .. } => unreachable!("circles use both centre paths"),
     }
-    Ok(first.map(|fraction| {
+    Ok(first.map(|(fraction, face)| {
         let relative_position = add_scaled(mover.from, relative, fraction);
         let (anchor, normal, _) = surface(relative_position, shape);
+        let normal = face.unwrap_or(normal);
         let hit = pack_contact(
             mover,
             relative,
@@ -527,7 +538,13 @@ fn perpendicular(direction: Vector) -> Vector {
     }
 }
 
-fn face_fraction(point: Vector, motion: Vector, a: Vector, b: Vector, radius: N) -> Option<N> {
+fn face_impact(
+    point: Vector,
+    motion: Vector,
+    a: Vector,
+    b: Vector,
+    radius: N,
+) -> Option<(N, Vector)> {
     let edge = sub(b, a);
     let width = length(edge);
     if width == N::ZERO {
@@ -545,7 +562,7 @@ fn face_fraction(point: Vector, motion: Vector, a: Vector, b: Vector, radius: N)
         return None;
     }
     let projection = dot(add_scaled(offset, motion, fraction), direction);
-    (projection >= N::ZERO && projection <= width).then_some(fraction)
+    (projection >= N::ZERO && projection <= width).then_some((fraction, normal))
 }
 
 fn point_fraction(point: Vector, motion: Vector, centre: Vector, radius: N) -> Option<N> {
@@ -733,7 +750,7 @@ fn sweep_convex(mover: CircleMotion, hull: &[Vector]) -> Option<CircleContact> {
     let vertices = hull.iter().copied();
     let edges = vertices.clone().zip(vertices.clone().cycle().skip(1));
     let fraction = edges
-        .filter_map(|(a, b)| face_fraction(mover.from, travel, a, b, mover.radius))
+        .filter_map(|(a, b)| face_impact(mover.from, travel, a, b, mover.radius).map(|hit| hit.0))
         .chain(vertices.filter_map(|point| point_fraction(mover.from, travel, point, mover.radius)))
         .min_by(|a, b| a.partial_cmp(b).expect("finite fraction"))?;
     let (anchor, normal, _) = convex_surface(add_scaled(mover.from, travel, fraction), hull);

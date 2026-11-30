@@ -268,7 +268,7 @@ fn check_corner_arrivals() -> Result {
                 let wall = walls.get(test_id("wall"));
                 level.load(&wall.whole);
                 level.add_tiles(&wall.first, Vec2::ZERO);
-                level.add_tiles(&wall.second, vec2(0, 1));
+                level.add_tiles(&wall.second, vec2(1, 0));
                 level.add_rect(Rect::new(Vec2::ZERO, vec2(3, 3)), RECTANGLE);
             });
         })
@@ -277,8 +277,8 @@ fn check_corner_arrivals() -> Result {
             "wall",
             Wall {
                 whole: map(3, 3, '#'),
-                first: map(3, 1, '%'),
-                second: map(3, 2, '%'),
+                first: map(1, 3, '%'),
+                second: map(2, 3, '%'),
             },
         )
         .start()?;
@@ -294,6 +294,26 @@ fn check_corner_arrivals() -> Result {
         assert_eq!((hit.normal, hit.depth), (vec2(0, 1), Num::ZERO));
         assert!((hit.fraction - num(0.000_038_15)).abs() <= 0.000_001);
         assert!((hit.approach_speed - num(0.05)).abs() <= 0.000_004);
+
+        // A nearly perpendicular landing meets the top at the map join.
+        let from = vec2(0.9998, 5.5);
+        let step = vec2(0.001, -10);
+        let endpoint = vec2(from.x + step.x, 3.5);
+        let slid = vec2(step.x, 0);
+        let tolerance = num(5.5 / 1_048_576.0) + step.length() * num(f32::EPSILON);
+        for body in [Collider2d::rect(1, 1), Collider2d::circle(0.5)] {
+            let moved = level.move_shape(from, &body, step).on(layer);
+            let hit = moved.contacts().first().expect("body lands on the top");
+            assert_eq!(hit.normal, vec2(0, 1));
+            assert!((hit.mover_position - vec2(1, 3.5)).length() <= tolerance);
+            assert!(moved.on_floor());
+            assert!(
+                (moved.position - endpoint).length() <= tolerance,
+                "lost flat-face travel on {layer:?}: {:?} vs {endpoint:?}",
+                moved.position
+            );
+            assert_eq!(moved.slide(step), slid);
+        }
 
         for (corner, outward) in [
             (vec2(3, 3), vec2(1, 1)),
