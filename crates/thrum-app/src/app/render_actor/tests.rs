@@ -135,19 +135,95 @@ fn frame_admission_refuses_expired_and_served_fixed_rate_targets() {
 
 #[test]
 fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
-    use super::{SurfaceProfile, advance_retired_target};
-    use crate::{
-        Game, Gpu,
-        sky::{Camera, ContentStatus, Controls, SkyGame},
-    };
+    use super::{FrameHost, FrameWorld, SceneSource, SurfaceProfile, advance_retired_target};
+    use crate::sky::StillWorld;
     use std::{sync::Arc, time::Duration};
+    use thrum_core::sim::{WorldAdvance, WorldPublication};
     use thrum_render::{
-        capabilities::{DeviceProfile, DeviceRecipe},
         contribution::{
             ContributionFrame, ContributionPasses, EffectGraph, SceneContribution, SceneDrawStage,
             SceneSurface, TickPass,
         },
+        extract::{ExtractReport, RenderExtractor, SourceTick},
+        runtime::{FrameConfig, SceneFrame},
+        synthetic::{FrameLighting, SyntheticLight, SyntheticScene, SyntheticView},
     };
+
+    struct TickWorld {
+        world: StillWorld,
+        pending: Arc<AtomicBool>,
+    }
+
+    impl FrameWorld for TickWorld {
+        type Page = SourceTick;
+
+        fn source(&self) -> SourceTick {
+            self.world.source()
+        }
+
+        fn tick_duration(&self) -> Duration {
+            self.world.tick_duration()
+        }
+
+        fn has_current_page(&self) -> bool {
+            true
+        }
+
+        fn is_threaded(&self) -> bool {
+            false
+        }
+
+        fn advance(&mut self, now: Duration) -> Result<WorldAdvance, FrameError> {
+            let update = self.world.advance(now)?;
+            if update.completed_ticks != 0 {
+                self.pending.store(true, Ordering::Relaxed);
+            }
+            Ok(update)
+        }
+
+        fn publication(&mut self) -> Result<WorldPublication<Self::Page>, FrameError> {
+            self.world.publication()
+        }
+
+        fn presentation_alpha_at(&self, _: Duration) -> f32 {
+            1.0
+        }
+
+        fn display_phase_at(&self, _: Duration) -> f32 {
+            1.0
+        }
+
+        fn is_interpolating(&self) -> bool {
+            false
+        }
+
+        fn tick_due_time(&self) -> Option<Duration> {
+            None
+        }
+    }
+
+    struct NoView;
+
+    impl SceneSource<SourceTick> for NoView {
+        fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
+            assert_eq!(page.tick, 0, "retired target extracted a view");
+            into.extract(*page, [0.0; 3], |_| {})
+        }
+
+        fn frame(
+            &self,
+            source: SourceTick,
+            _: f32,
+            _: [u32; 2],
+            _: Option<FrameLighting>,
+        ) -> Result<SceneFrame, FrameError> {
+            assert_eq!(source.tick, 0, "retired target sampled a view");
+            Ok(SceneFrame {
+                view: SyntheticView::default(),
+                lighting: FrameLighting::Diagnostic(SyntheticLight::default()),
+            })
+        }
+    }
 
     struct TickQuery(Arc<AtomicBool>);
 
@@ -186,50 +262,42 @@ fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
         }
     }
 
-    let Some(gpu) =
-        thrum_test_support::gpu("Mac retired target tick query", Some(wgpu::Backend::Metal))
-    else {
+    let Some(opened) = thrum_test_support::open(
+        "Mac retired target tick query",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else {
         return;
     };
+    assert_eq!(opened.gpu.adapter.get_info().backend, wgpu::Backend::Metal);
     pollster::block_on(async {
-        let opened = DeviceRecipe {
-            profile: DeviceProfile::Portable,
-            ..DeviceRecipe::default()
-        }
-        .open(&gpu.instance, None)
-        .await
-        .unwrap();
-        assert_eq!(gpu.adapter.get_info().backend, wgpu::Backend::Metal);
         let step = Duration::from_millis(20);
         let pending = Arc::new(AtomicBool::new(false));
-        let posted = Arc::clone(&pending);
-        let mut game = SkyGame::new(
-            Controls::new(),
-            Camera::look_at([0.0, 1.7, 6.0], [0.0, 1.0, 0.0], 40.0),
-            |_, _| {},
+        let mut scene = SyntheticScene::grid(1).unwrap();
+        scene.sun_shadows = false;
+        let mut host = FrameHost::new(
+            &opened.capabilities,
+            &opened.queue,
+            FrameConfig {
+                render_extent: [32, 32],
+                surface: Some(SurfaceProfile {
+                    extent: [32, 32],
+                    format: wgpu::TextureFormat::Rgba8Unorm,
+                }),
+            },
+            TickWorld {
+                world: StillWorld::with_tick_duration(step).unwrap(),
+                pending: Arc::clone(&pending),
+            },
+            NoView,
+            scene,
+            1.0,
         )
-        .with_tick_duration(step)
-        .unwrap()
-        .with_fixed_update(move |tick, _| posted.store(tick == 1, Ordering::Relaxed))
-        .with_contribution(Box::new(TickQuery(Arc::clone(&pending))), || {
-            ContentStatus::Loading
-        });
-        let mut host = game
-            .prepare(
-                Gpu {
-                    device: &opened.device,
-                    queue: &opened.queue,
-                    capabilities: &opened.capabilities,
-                    surface: SurfaceProfile {
-                        extent: [32, 32],
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                    },
-                },
-                Box::new(|| {}),
-            )
-            .await
-            .unwrap()
-            .host;
+        .await
+        .unwrap();
+        host.attach_scene_contribution(Box::new(TickQuery(Arc::clone(&pending))))
+            .unwrap();
         assert!(!pending.load(Ordering::Relaxed));
         let report = advance_retired_target(&mut host, step).unwrap();
         assert_eq!((report.tick, report.completed_ticks), (1, 1));
