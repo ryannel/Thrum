@@ -18,14 +18,14 @@ fn foam_settings_match_the_shader_layout() {
             Settings as "FoamSettings",
             origins,
             banks,
-            window,
-            hold,
             time_wind,
             camera,
             jacobian_variance,
             long_bounds,
             hulls,
             components,
+            window,
+            hold,
         )],
     );
 }

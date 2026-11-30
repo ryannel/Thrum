@@ -6,14 +6,14 @@ struct FoamHull {
 struct FoamSettings {
     origins: array<vec4<i32>, 4>,
     banks: vec4<u32>,
-    window: vec4<u32>,
-    hold: vec4<f32>,
     time_wind: vec4<f32>,
     camera: vec4<f32>,
     jacobian_variance: vec4<f32>,
     long_bounds: vec4<f32>,
     hulls: array<FoamHull, HULL_LIMIT>,
     components: array<Component, COMPONENT_LIMIT>,
+    window: vec4<u32>,
+    hold: vec4<f32>,
 }
 struct FoamEndpoints {
     stocks: array<vec4<f32>, FOAM_STOCK_RECORDS>,

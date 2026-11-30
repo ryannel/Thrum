@@ -1078,7 +1078,7 @@ impl SceneContribution for Water {
             self.profile.deep_scatter,
             records::carriage(now, self.profile.carriage_period),
         );
-        parameters.cache_budget[1..].copy_from_slice(&self.full_long_covariance);
+        parameters.set_cache_budget(cache_levels, self.full_long_covariance);
         if let Some(flow) = &mut self.flow {
             let age = flow.record(frame, now, self.invalid);
             #[expect(

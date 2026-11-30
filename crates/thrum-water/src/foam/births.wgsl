@@ -19,7 +19,7 @@ fn foam_wave(point: vec2<f32>, gains: vec4<f32>, spacing: f32) -> FilteredWave {
         if band == 0u {
             let radius = length(point - foam_settings.camera.xy);
             let level = u32(clamp(ceil(log2(max(1.0, radius / 62.0))),
-                0.0, water.cache_budget.x - 1.0));
+                0.0, water.cache[1].w - 1.0));
             let uv = (point - water.cache[level].xy) / (128.0 * water.cache[level].z);
             let layer = i32(5u * level);
             surface = textureSampleLevel(long_field, bounded, uv, layer, 0.0);

@@ -15,7 +15,6 @@ pub(super) struct Parameters {
     pub(super) scatter: [f32; 4],
     pub(super) heights: [f32; 4],
     pub(super) carriage: [f32; 4],
-    pub(super) cache_budget: [f32; 4],
 }
 pub(super) fn long_variances(spectrum: &Spectrum) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
@@ -89,12 +88,14 @@ impl Parameters {
             ],
             heights,
             carriage,
-            cache_budget: [
-                f32::from(u8::try_from(ambient.active_cache_levels()).expect("cache levels")),
-                0.0,
-                0.0,
-                0.0,
-            ],
+        }
+    }
+
+    pub(super) fn set_cache_budget(&mut self, levels: u32, covariance: [f32; 3]) {
+        // Keep the shared record's size and the flow age in cache[0].w.
+        self.cache[1][3] = f32::from(u8::try_from(levels).expect("cache level count"));
+        for (level, moment) in self.cache[2..5].iter_mut().zip(covariance) {
+            level[3] = moment;
         }
     }
 }

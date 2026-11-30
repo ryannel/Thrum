@@ -20,7 +20,7 @@
     let fade=long_fade(input.rest);
     var long_mean=vec2(0.0);var long_second=vec3(0.0);var long_differential=vec3(0.0);
     if !use_sheet_normal {
-        let shortened = water.cache_budget.x < 8.0;
+        let shortened = long_max_level() < 7u;
         if !shortened || fade > 0.0 {
             for(var side=0u;side<2u;side++) {
                 let level=min(low_cache+side,long_max_level());let scale=128.0*water.cache[level].z;
@@ -33,7 +33,8 @@
             }
         }
         if shortened {
-            long_second = mix(water.cache_budget.yzw, long_second, fade);
+            let full_covariance = vec3(water.cache[2].w, water.cache[3].w, water.cache[4].w);
+            long_second = mix(full_covariance, long_second, fade);
         }
         slope=row.gains.x*fade*long_mean;
         covariance+=row.gains.x*row.gains.x*(long_second-fade*fade*vec3(long_mean.x*long_mean.x,long_mean.x*long_mean.y,long_mean.y*long_mean.y));

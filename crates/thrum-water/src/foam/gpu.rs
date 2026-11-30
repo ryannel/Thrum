@@ -53,14 +53,14 @@ impl From<&Hull> for HullRecord {
 struct Settings {
     origins: [[i32; 4]; 4],
     banks: [u32; 4],
-    window: [u32; 4],
-    hold: [f32; 4],
     time_wind: [f32; 4],
     camera: [f32; 4],
     jacobian_variance: [f32; 4],
     long_bounds: [f32; 4],
     hulls: [HullRecord; HULL_LIMIT],
     components: [Component; COMPONENT_LIMIT],
+    window: [u32; 4],
+    hold: [f32; 4],
 }
 
 #[derive(Clone, Copy)]

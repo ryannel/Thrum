@@ -23,7 +23,7 @@ fn cascade_at(point:vec2<f32>,band:u32)->Field {
     return Field(displacement_at(cascades,uv,layer,256,true,WIND_BASE_MIP),textureSampleLevel(cascades,periodic,uv,layer+1,0.0),textureSampleLevel(cascades,periodic,uv,layer+2,0.0));
 }
 fn long_max_level() -> u32 {
-    return u32(water.cache_budget.x) - 1u;
+    return u32(water.cache[1].w) - 1u;
 }
 fn long_fade(point: vec2<f32>) -> f32 {
     let reach = 62.5 * water.cache[long_max_level()].z;

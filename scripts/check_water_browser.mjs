@@ -476,25 +476,28 @@ const observer = `
       return bytes;
     }));
     const bank=new Uint32Array(settings,64,4)[1];
+    const stride=256;
+    const side=new Uint32Array(settings,settings.byteLength-32,1)[0];
     const cells=new Float32Array(state);
-    const count=cells.length/16;
     let cover=0,peak=0,filmCells=0;
-    for(let i=0;i<count;i++){
-      const at=4*(2*bank*count+i);
-      const film=cells[at+1]+cells[at+2];
-      cover+=film;
-      peak=Math.max(peak,film);
-      filmCells+=Number(film>0.01);
+    for(let z=0;z<side;z++){
+      for(let x=0;x<side;x++){
+        const at=4*(2*bank*stride*stride+z*stride+x);
+        const film=cells[at+1]+cells[at+2];
+        cover+=film;
+        peak=Math.max(peak,film);
+        filmCells+=Number(film>0.01);
+      }
     }
     const dt=new Float32Array(settings,80,1)[0];
     const parcels = dt>0 ? points.map(([x,z]) => {
       const [ox,oz] = new Int32Array(settings,0,2);
       const ix=Math.floor(x/0.25)-ox, iz=Math.floor(z/0.25)-oz;
-      if(ix<0||ix>=256||iz<0||iz>=256)throw Error('point outside submitted fine foam window');
-      const state=new Float32Array(transport,(iz*256+ix)*32,8);
+      if(ix<0||ix>=side||iz<0||iz>=side)throw Error('point outside submitted fine foam window');
+      const state=new Float32Array(transport,(iz*stride+ix)*32,8);
       return {point:[x,z],speed:[state[4]*0.25/dt,state[5]*0.25/dt],film:state[1]+state[2]};
     }) : [];
-    return {mean:cover/count,peak,filmCells,parcels};
+    return {mean:side>0 ? cover/(side*side) : 0,peak,filmCells,parcels};
   };
   const wakeWitnesses=new Map();
   globalThis.__readWake=async(tick,points=[],hull=null,footfall=null)=>{
