@@ -31,6 +31,7 @@ struct Scene {
     transformable: bool,
     neighbour: SpriteRow,
     changes: Vec<SpriteAppearanceChange>,
+    flash_from_alpha: bool,
     samples: RefCell<Samples>,
 }
 
@@ -82,15 +83,27 @@ impl SceneSource<SourceTick> for Scene {
     }
 
     fn sprite_picture(
-        &self,
+        &mut self,
         source: SourceTick,
         alpha: f32,
         extent: [u32; 2],
     ) -> Result<SpritePicture<'_>, FrameError> {
         self.samples
-            .borrow_mut()
+            .get_mut()
             .pictures
             .push((source, alpha, extent));
+        if self.flash_from_alpha {
+            let (generation, identity, _) = self.marked;
+            self.changes.clear();
+            self.changes.push(SpriteAppearanceChange {
+                generation,
+                identity,
+                frame: Some(SpriteFrameSelection { sheet: 0, frame: 2 }),
+                tint: Some([0.0, 0.0, 0.0, 1.0]),
+                flash: Some([1.0, 0.0, 0.0, alpha]),
+                ..base_change()
+            });
+        }
         Ok(SpritePicture {
             frame: SpriteFrame {
                 view: view(),
@@ -202,6 +215,7 @@ pub(crate) fn check() {
                 ..SpriteRow::new(1, [3.0, 8.0])
             },
             changes: Vec::new(),
+            flash_from_alpha: false,
             samples: RefCell::default(),
         };
         let mut host = pollster::block_on(FrameHost::new_2d(
@@ -325,6 +339,7 @@ pub(crate) fn check() {
         );
 
         check_order_and_reuse(&mut host, &device, recipe);
+        check_picture_production(&mut host, &device, recipe);
         check_view_lifecycle(&mut host, &gpu, recipe);
     }
 }
@@ -423,6 +438,43 @@ fn check_order_and_reuse(host: &mut Host, device: &wgpu::Device, recipe: &str) {
     assert_eq!(pixel(&reused.rgba, [-30, -4], EXTENT), RED);
     host.continuous_source_mut().changes.clear();
     println!("{recipe}: stale address rejected after slot reuse");
+}
+
+#[expect(clippy::print_stdout, reason = "report the picture samples by recipe")]
+fn check_picture_production(host: &mut Host, device: &wgpu::Device, recipe: &str) {
+    host.continuous_source_mut().flash_from_alpha = true;
+    let source = host.world_mut().source();
+    let before = host.source().samples.borrow().pictures.len();
+    let pivot = [-30, -4];
+
+    let first = submit(host, device, source.tick, 0.25);
+    let endpoint = host
+        .capture_pixels()
+        .expect("capture the same committed tick");
+    assert_eq!(pixel(&first.rgba, pivot, EXTENT), [137, 0, 0, 255]);
+    assert_eq!(pixel(&endpoint, pivot, EXTENT), [255, 0, 0, 255]);
+
+    let last = host.last_submission();
+    host.world_mut().alpha = 0.5;
+    host.advance(Duration::ZERO)
+        .expect("advance held world")
+        .encode_scene()
+        .expect("encode a half-strength flash")
+        .skip();
+    assert_eq!(host.last_submission(), last);
+
+    let next = submit(host, device, source.tick, 0.75);
+    assert_eq!(pixel(&next.rgba, pivot, EXTENT), [225, 0, 0, 255]);
+    assert_eq!(
+        host.source().samples.borrow().pictures[before..],
+        [0.25, 1.0, 0.5, 0.75].map(|alpha| (source, alpha, EXTENT))
+    );
+    println!(
+        "{recipe}: the callback rebuilt the same row for a submission at 0.25, endpoint at 1, discarded encoding at 0.5 and submission at 0.75, with no source edits between pictures"
+    );
+    let scene = host.continuous_source_mut();
+    scene.flash_from_alpha = false;
+    scene.changes.clear();
 }
 
 #[expect(clippy::print_stdout, reason = "report the lifecycle proof by recipe")]

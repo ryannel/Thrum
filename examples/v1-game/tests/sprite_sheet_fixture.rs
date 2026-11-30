@@ -421,7 +421,7 @@ impl SceneSource<SourceTick> for Scene {
     }
 
     fn sprite_picture(
-        &self,
+        &mut self,
         source: SourceTick,
         alpha: f32,
         extent: [u32; 2],

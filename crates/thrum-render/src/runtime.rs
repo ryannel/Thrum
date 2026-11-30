@@ -174,11 +174,12 @@ pub trait SceneSource<P> {
     }
 
     /// Sample one encoded 2D picture at the draw's publication and alpha.
+    /// The source can refill its frame rows and appearance changes before lending them to the host.
     /// Submission and discard reuse that encoding.
     /// # Errors
     /// Refuses a missing or invalid game presentation policy.
     fn sprite_picture(
-        &self,
+        &mut self,
         source: SourceTick,
         alpha: f32,
         extent: [u32; 2],
