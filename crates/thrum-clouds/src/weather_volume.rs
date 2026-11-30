@@ -19,8 +19,14 @@ const MAX_LEVELS: usize = 4;
 const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
 const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 
-pub(crate) fn key_shader(source: String, local_volumes: bool) -> String {
-    format!("{source}\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\n")
+pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
+    use std::fmt::Write as _;
+    writeln!(
+        source,
+        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};"
+    )
+    .expect("write to a string");
+    source
 }
 
 /// Dimensions and fixed tick cadence of the weather volume.

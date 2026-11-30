@@ -9,6 +9,7 @@ use std::f64::consts::{PI, TAU};
 /// Voxel count along each axis of an authored plume.
 pub const HEAPED_PLUME_SIDE: usize = 17;
 const PROFILE_COUNT: usize = 4;
+const COLUMN_SUBINTERVALS: u32 = 16;
 // Each half-width is bounded by this fraction of the air-frame pitch.
 const BANK_HALF_WIDTH: f64 = 1.12;
 
@@ -275,10 +276,9 @@ impl Field {
                     let clipped = lower + (upper - lower) * ((lo - start) / stride);
                     // Subdivide the upper sum so shallow grazing columns
                     // still bound the point integral tightly.
-                    const SUBINTERVALS: u32 = 16;
-                    for j in 0..SUBINTERVALS {
-                        let a = f64::from(j) / f64::from(SUBINTERVALS);
-                        let b = f64::from(j + 1) / f64::from(SUBINTERVALS);
+                    for j in 0..COLUMN_SUBINTERVALS {
+                        let a = f64::from(j) / f64::from(COLUMN_SUBINTERVALS);
+                        let b = f64::from(j + 1) / f64::from(COLUMN_SUBINTERVALS);
                         let bottom = lo + a * (end - lo);
                         let high = lo + b * (end - lo);
                         let max =
