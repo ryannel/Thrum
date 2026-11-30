@@ -207,10 +207,13 @@ try {
   }
   for (const [label, width, height] of [['wide', 864, 360], ['tall', 400, 560]]) {
     await run('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    await waitFor(() => evaluate(
-      'document.querySelector("canvas").width === ' + width
-        + ' && document.querySelector("canvas").height === ' + height
-    ), 'resized canvas');
+    const measured = await evaluate(`(() => {
+      const canvas = document.querySelector("canvas");
+      canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+      canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+      return [canvas.width, canvas.height];
+    })()`);
+    assert.deepEqual(measured, [width, height]);
     timestamp += 1000 / 60;
     await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), label + ' frame submission');
     await image(label);

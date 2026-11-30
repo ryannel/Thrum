@@ -342,11 +342,14 @@ def browser(log, name, game, output, profile):
             else:
                 raise RuntimeError(f"cargo play --web did not serve {name}, see {launch_log}")
             command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
+            staging = Path(profile) / "submitted"
+            staging.mkdir()
             command(log, ["caffeinate", "-d", "-i", "node", ROOT / "scripts/game_sdk_chrome.mjs",
-                          urls[-1], output, name, profile, *browser_args], ROOT)
+                          urls[-1], staging, name, profile, *browser_args], ROOT)
+            shutil.copytree(staging, output, dirs_exist_ok=True)
         finally:
             if server.poll() is None:
-                os.killpg(server.pid, signal.SIGTERM)
+                os.killpg(server.pid, signal.SIGINT)
                 server.wait(timeout=15)
 
 
