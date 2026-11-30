@@ -68,6 +68,9 @@ if (!['off', 'control', 'detailed', 'fixed'].includes(frameCost) ||
       !['day', 'exit'].includes(args.scene) || args.control !== 'off' || !args['route-file']))) {
   throw new Error('Frame cost requires a capture-off authored route');
 }
+if (frameCost === 'fixed' && !args['web-root']) {
+  throw new Error('Fixed profiling requires an explicit historical --web-root with the fixed observer');
+}
 if (!['default', 'direct', 'frustum', 'occlusion'].includes(args.culling)) throw new Error('Invalid camera culling mode');
 if (!['off', 'on'].includes(args.governor) || (governed && (args.mode !== 'realtime' || args.reconstruction !== 'taau'))) {
   throw new Error('Governor capture requires realtime TAAU');
@@ -364,6 +367,22 @@ try {
   }
   await fs.writeFile(path.join(output, 'runtime.json'), JSON.stringify(record, null, 2));
   if ((exitRecord !== 'off' || frameCost !== 'off' || chartTake !== 'off') && record.error) throw new Error(record.error);
+  if (frameCost === 'fixed') {
+    const route = record.effective_route;
+    const first = route.origin_tick;
+    const last = first + route.keys.at(-1).tick;
+    const drawn = record.opportunities.filter((row, i, rows) =>
+      i > 0 && row.presented > rows[i - 1].presented && first <= row.tick && row.tick <= last);
+    const isFixed = sample => sample?.render_extent?.[0] === 1158 &&
+      sample.render_extent[1] === 749 && sample.tier === 2;
+    const submissions = new Set(drawn.map(row => row.cost?.submission));
+    const detailed = record.exit_frames?.filter(sample =>
+      sample.presented && submissions.has(sample.submission));
+    if (!drawn.length || !drawn.every(row => isFixed(row.cost)) ||
+        !detailed?.every(isFixed) || !detailed.some(sample => Number.isFinite(sample.gpu_span_ns))) {
+      throw new Error('Fixed profiling requires actual timed submissions at 1158 × 749, tier 2');
+    }
+  }
   const admittedGovernor = chartTake !== 'off'
     ? record.chart_frames?.some(sample => sample.chart_cadence === Number(chartCadence))
     : exitRecord === 'off' && frameCost === 'off'

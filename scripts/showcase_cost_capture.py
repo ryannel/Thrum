@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+from statistics import median
 import subprocess
 import sys
 import threading
@@ -56,12 +57,59 @@ def sample_load(stop, path):
         while not stop.is_set():
             snapshot = command_text(['/bin/ps', '-axro', 'pid,ppid,pcpu,comm'])
             rows = snapshot.splitlines()[1:]
-            interesting = ('cargo', 'rustc', 'sccache', 'Chrome', 'v1-game', 'workspace-tests',
+            interesting = ('cargo', 'rustc', 'clang', 'sccache', 'Chrome', 'v1-game', 'workspace-tests',
                            'agent_loop', 'xtask', 'thrum-render', 'water-scene', 'Metal')
-            tasks = [row for row in rows if any(name in row for name in interesting)]
+            tasks = [row for row in rows if any(name in row for name in interesting) or
+                     ('/target/' in row and ('/deps/' in row or '/out/' in row))]
             stream.write(json.dumps({'at': utc(), 'load': os.getloadavg(),
                                      'leaders': rows[:12], 'builds_and_device_jobs': tasks[:80]}) + '\n')
             stop.wait(1)
+
+
+def paired_host_samples(folder):
+    """Keep the one-second idle and unrelated build/device activity seen by a take."""
+    idle = []
+    for line in (folder / 'system-iostat.txt').read_text().splitlines()[3:]:
+        fields = line.split()
+        if len(fields) >= 6 and all(value.isdigit() for value in fields[-6:-3]):
+            idle.append(int(fields[-4]))
+    jobs = []
+    launch = json.loads((folder / 'launch.json').read_text())
+    native = launch['command'][0] if launch['row'] != 'chrome' else None
+    for line in (folder / 'process-load.jsonl').read_text().splitlines():
+        sample = json.loads(line)
+        compiler = device = 0.0
+        rows = {row.split(maxsplit=3)[0]: row.split(maxsplit=3)
+                for row in sample['leaders'] + sample['builds_and_device_jobs']}
+        for _, _, cpu, command in rows.values():
+            path = Path(command)
+            if path.name in ('rustc', 'clang', 'clang++', 'cc1', 'ld'):
+                compiler += float(cpu)
+            elif command != native and ('v1-game' == path.name or
+                    ('/target/' in command and ('/deps/' in command or '/out/' in command))):
+                device += float(cpu)
+        jobs.append([round(compiler, 1), round(device, 1)])
+    return {'idle': idle, 'jobs': jobs}
+
+
+def verify_paired_host(left, right):
+    """Reject a sustained load change while allowing a shared loaded host."""
+    for take in (left, right):
+        if (len(take['idle']) < 4 or len(take['jobs']) < 4 or
+                not all(0 <= idle <= 100 for idle in take['idle']) or
+                not all(len(row) == 2 and all(value >= 0 for value in row) for row in take['jobs'])):
+            raise ValueError('Missing one-second host samples for a route comparison')
+    idle_medians = [median(take['idle']) for take in (left, right)]
+    lower_idle = [sorted(take['idle'])[len(take['idle']) // 4] for take in (left, right)]
+    # The lower quartile catches a sustained busy portion even if the median was quiet.
+    if abs(idle_medians[0] - idle_medians[1]) > 15 or abs(lower_idle[0] - lower_idle[1]) > 20:
+        raise ValueError(f'Host idle drift: medians {idle_medians}, lower quartiles {lower_idle}')
+    for index, name, limit in ((0, 'compiler', 150), (1, 'other device/test', 75)):
+        sustained = [max(min(rows[i][index] for i in range(start, start + 3))
+                         for start in range(len(rows) - 2))
+                     for rows in (left['jobs'], right['jobs'])]
+        if abs(sustained[0] - sustained[1]) > limit:
+            raise ValueError(f'Host {name} drift: sustained CPU {sustained}')
 
 
 def load_run(output, command, switches=None):
@@ -113,9 +161,13 @@ def check_route_coverage(recipe, presents, first, last):
 
 
 def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None,
-            pair_attempt=None, locks_held=False):
+            pair_attempt=None, locks_held=False, cooker=None):
     from apple_governor_proof import awake_display
 
+    if arm not in ('control', 'detailed', 'fixed'):
+        raise ValueError(f'Unknown frame cost arm: {arm}')
+    if arm == 'fixed' and (not web_root if recipe == 'chrome' else not binary):
+        raise ValueError('Fixed profiling requires an explicit historical build with the fixed observer')
     row = showcase.exit_rows()[recipe]
     route = json.loads(ROUTES[scene].read_text())
     if held:
@@ -134,7 +186,7 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         command = ['node', 'scripts/capture_v1_browser.mjs', '--control', 'off',
                    '--frame-cost', arm, '--scene', 'day' if scene == 'valley' else 'exit',
                    '--route-file', str(route_file), '--web-root', str(web_root),
-                   '--cook', str(showcase.COOK), '--assets-source', str(stores / scene / 'source'),
+                   '--cook', str(cooker or showcase.COOK), '--assets-source', str(stores / scene / 'source'),
                    '--wasm-receipt', 'on', '--output', str(output / 'browser')]
         for key, value in row['select'].items():
             command.extend((f'--{key}', value))
@@ -194,10 +246,25 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         if locks_held:
             check_route_coverage(recipe, [(row['present_media'] * 1000, row['world_tick']) for row in presentations],
                                  route['origin_tick'], end)
+    if arm == 'fixed':
+        check_fixed_receipt(output, recipe, route['origin_tick'], end)
     print(f'{utc()} {name} complete', flush=True)
 
 
-def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, held, locks_held):
+def check_fixed_receipt(output, recipe, first, last):
+    # These readers join detailed records to presented submissions on the route.
+    from showcase_cost import chrome_inputs, mac_inputs
+
+    meta, workload, samples, *_ = (chrome_inputs(output, first, last) if recipe == 'chrome'
+                                  else mac_inputs(output, recipe, first, last))
+    if (set(workload) != {((1158, 749), 2)} or not meta['shell_timing_requested'] or
+            not meta['effective_scene_timing'] or meta['timing_batches'] <= 0 or
+            not any(sample['gpu_span_ns'] is not None for sample in samples)):
+        raise ValueError(f'{output.name}: the historical build did not submit timed frames at 1158 × 749, tier 2')
+
+
+def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, held, locks_held,
+             match_host=False, cooker=None):
     names = [f'{prefix}-{label}-{arm}' for label, _ in builds]
     route = json.loads(ROUTES[scene].read_text())
     first = route['origin_tick']
@@ -207,13 +274,16 @@ def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, h
         try:
             for name, (label, folder) in zip(names, builds):
                 run_arm(session, name, recipe, scene, arm, stores, held=held, binary=folder / 'v1-game',
-                        web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held)
+                        web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held,
+                        cooker=cooker)
             if locks_held and recipe != 'chrome':
                 thermal = [{row['governor']['platform_thermal']
                             for row in read_flushed_rows(session / name / 'frames.jsonl')
                             if first <= row['world_tick'] <= last} for name in names]
                 if not thermal[0] or thermal[0] != thermal[1]:
                     raise ValueError(f'Mac thermal state differs across the matched pair: {thermal}')
+            if match_host:
+                verify_paired_host(*(paired_host_samples(session / name) for name in names))
             return
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as error:
             for name in names:
@@ -295,8 +365,8 @@ def main():
     parser.add_argument('name', help='new scratch session directory name')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--one', nargs=3, metavar=('ROW', 'ROUTE', 'ARM'), help='one smoke take')
-    mode.add_argument('--fixed', action='store_true', help='all rows at fixed half-scale and tier two')
-    mode.add_argument('--lookup-binary', type=Path, help='paired held Mac takes with a lookup-only comparison build')
+    mode.add_argument('--fixed', action='store_true', help=argparse.SUPPRESS)
+    mode.add_argument('--lookup-binary', type=Path, help=argparse.SUPPRESS)
     mode.add_argument('--stage-build', action='store_true', help='copy the current release aside as NAME')
     mode.add_argument('--pair', nargs=2, type=Path, metavar=('PARENT', 'CANDIDATE'),
                       help='alternating complete-route parent and candidate takes on all six rows')
@@ -315,6 +385,10 @@ def main():
         parser.error('retakes require a row admitted by the complete-route comparison')
     if args.locks_held and not (args.row and args.round):
         parser.error('caller-held locks cover one complete comparison row and order')
+    if args.fixed or (args.one and args.one[-1] == 'fixed'):
+        parser.error('Fixed profiling requires --fixed-pair or --held-pair with historical builds')
+    if args.lookup_binary:
+        parser.error('The held lookup comparison requires a historical checkout with the fixed observer')
     os.chdir(ROOT)
     if args.stage_build:
         stage_build(SCRATCH / args.name)
@@ -362,23 +436,12 @@ def main():
         raise ValueError('Commit the release and evaluator inputs before the six-row sitting')
     identity['host_before'] = host_state()
     showcase.write_json(session / 'session.json', identity)
-    if args.fixed:
-        for recipe, scene in ROWS:
-            run_arm(session, f'{recipe}-{scene}-fixed', recipe, scene, 'fixed', stores)
-    elif args.lookup_binary:
-        for scene in ROUTES:
-            binaries = (('shipping', None), ('single-lookup', args.lookup_binary.resolve()))
-            for round_number, pair in ((1, binaries), (2, reversed(binaries))):
-                for label, binary in pair:
-                    name = f'{round_number}-mac-apple-{scene}-held-{label}'
-                    run_arm(session, name, 'mac-apple', scene, 'fixed', stores, held=True, binary=binary)
-    else:
-        for round_number, order, arms in (
-                (1, ROWS, ('control', 'detailed')),
-                (2, reversed(ROWS), ('detailed', 'control'))):
-            for recipe, scene in order:
-                for arm in arms:
-                    run_arm(session, f'{round_number}-{recipe}-{scene}-{arm}', recipe, scene, arm, stores)
+    for round_number, order, arms in (
+            (1, ROWS, ('control', 'detailed')),
+            (2, reversed(ROWS), ('detailed', 'control'))):
+        for recipe, scene in order:
+            for arm in arms:
+                run_arm(session, f'{round_number}-{recipe}-{scene}-{arm}', recipe, scene, arm, stores)
     identity['host_after'] = host_state()
     showcase.write_json(session / 'session.json', identity)
 

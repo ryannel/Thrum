@@ -11,7 +11,7 @@ import re
 
 import run_v1_showcase as showcase
 from showcase_cost import BUILDS, PAIR_ARMS, UNMEASURED_VALLEY, check_arm, distribution, read, require
-from showcase_cost_capture import ROOT, ROWS
+from showcase_cost_capture import ROOT, ROWS, paired_host_samples, verify_paired_host
 from showcase_cost_headroom import present_call_account, refresh_sources, verify_refresh_sources
 from showcase_cost_repair import BUDGET_MS, FIXED_ARMS, arm_key, verify_order, workload_distance
 from showcase_cost_residual import build_take, verify_run
@@ -141,6 +141,7 @@ def verify_row(row, builds, recipe, scene):
             require(re.fullmatch('[0-9a-f]{32}', attempt or '') and attempt == paired['pair_attempt'] and
                     run['meta'].get('thermal') == paired['meta'].get('thermal'),
                     'Separate or thermally unmatched pair attempts')
+            verify_paired_host(run['host_samples'], paired['host_samples'])
     verify_order(row, (('detailed', 'control'), ('control', 'detailed')))
     if needs_fixed:
         verify_order(row, (('fixed',), ('fixed',)))
@@ -192,6 +193,7 @@ def account(session, fixture, output):
             if not (folder / 'host-load.json').is_file():
                 continue
             receipt, evidence = build_take(folder, recipe, scene, arm, legacy_atmosphere=label == 'parent')
+            receipt['host_samples'] = evidence['host_samples'] = paired_host_samples(folder)
             if recipe == 'chrome':
                 first, last = receipt['meta']['route_ticks']
                 runtime = read(folder / 'browser/runtime.json')
@@ -225,7 +227,7 @@ def check_integrated(target):
         for arm, comparison in row['comparison'].items():
             print(f'{recipe}/{scene} {arm}: {json.dumps(comparison, sort_keys=True)}')
     negative_controls(data, target)
-    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, three rejection controls')
+    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, four rejection controls')
 
 
 def rejected(verify):
@@ -246,6 +248,12 @@ def negative_controls(data, target):
     run = row[key]
     falsely_matched = {**row, key: {**run, 'pair_attempt': '0' * 32}}
     rejected(lambda: verify_row(falsely_matched, builds, recipe, 'valley'))
+    idle_left, idle_right = ({**take['host_samples'], 'idle': [idle] * 8}
+                            for take, idle in ((row[arm_key(2, 'parent', 'detailed')], 50), (run, 0)))
+    drift = {**row, arm_key(2, 'parent', 'detailed'): {
+        **row[arm_key(2, 'parent', 'detailed')], 'host_samples': idle_left},
+        key: {**run, 'host_samples': idle_right}}
+    rejected(lambda: verify_row(drift, builds, recipe, 'valley'))
     fabricated_span = {**row, key: {**run, 'gpu_span_ms': {**run['gpu_span_ms'], 'p50': 0}}}
     rejected(lambda: verify_row(fabricated_span, builds, recipe, 'valley'))
 
