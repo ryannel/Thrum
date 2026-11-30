@@ -554,7 +554,36 @@
     },
     "WP7": {
       "definitions": "6090610f25a13841746396707aa6c24e6b71f0a229a4f398e3f8ab17e36d211e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ccbb036e666b2768988abb4f0721392d6dcab7f0",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.4": "pass",
+            "WP7.5": "pass"
+          },
+          "summary": "WP7 passes all four items. The 24 shipping-redraw takes and 28 qualified parent/candidate pairs agree with the raw submissions, but the Apple tile results depend on run order and earn zero whole-frame recovery. The matched captures preserve the approved route cues, while all six Apple tile exit stills differ in pixels, so landing only the evaluators and fixtures is the supported decision.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 152403,
+            "cached": 6685056,
+            "output": 22104,
+            "turns": 1
+          },
+          "at": "2026-11-30T19:23:07Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
@@ -591,6 +620,13 @@
           "turns": 8,
           "incomplete_turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ccbb036e666b2768988abb4f0721392d6dcab7f0",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md",
+        "checked": "ea076754f21083b18982d056859b79e223e28f37",
+        "at": "2026-11-30T19:23:07Z"
       }
     },
     "WP8": {

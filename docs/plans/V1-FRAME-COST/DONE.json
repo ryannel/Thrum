@@ -270,7 +270,7 @@
     {
       "id": "WP7",
       "name": "The residual comparison records what can land at 67% output",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "APPLE-PRESENTATION:WP20",
         "APPLE-TILE:WP16",
@@ -285,8 +285,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/closeout/README.md#wp71-mac-metal-residual",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -295,8 +295,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/closeout/README.md#wp72-hardware-chrome-residual",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -305,8 +305,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/closeout/README.md#wp74-mac-metal-visual-comparison",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md"
         },
         {
           "id": "WP7.5",
@@ -315,8 +315,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/closeout/README.md#wp75-hardware-chrome-visual-comparison",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
