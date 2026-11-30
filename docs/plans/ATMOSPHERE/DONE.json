@@ -1086,7 +1086,7 @@
     {
       "id": "WP16",
       "name": "Updating the sky and reflection charts costs less on the governed valley and exit",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -1100,8 +1100,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/review-fix/metal-currency.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.2",
@@ -1110,8 +1110,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/full-exit-repeats/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.3",
@@ -1120,8 +1120,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-mac.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.4",
@@ -1130,8 +1130,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-chrome.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         }
       ],
       "failed_reviews": 0,

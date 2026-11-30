@@ -1648,7 +1648,7 @@
         {
           "verdict": "fail",
           "commit": "a03377d311f63f940f33b93c502ef06a744a0782",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review-2.md",
           "items": {
             "WP16.1": "pass",
             "WP16.2": "fail",
@@ -1680,6 +1680,34 @@
             "turns": 1
           },
           "at": "2026-11-30T10:16:08Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "70948b5db0e657eb4c50c8920f1d073e75494b5a",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+          "items": {
+            "WP16.1": "pass",
+            "WP16.2": "pass",
+            "WP16.3": "pass",
+            "WP16.4": "pass"
+          },
+          "summary": "WP16 passes all four items. On the M3 Max, mandatory chart refreshes cost less in both run orders on both complete governed routes, and the valley still saves time after charging the readers. The sky, ground light and reflection follow the governor-off redraw through twilight, scrub and cut on both Mac recipes and hardware Chrome.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 170902,
+            "cached": 7717376,
+            "output": 21066,
+            "turns": 1
+          },
+          "at": "2026-11-30T11:10:17Z"
         }
       ],
       "authorised": {
@@ -1713,6 +1741,13 @@
           "output": 327809,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "70948b5db0e657eb4c50c8920f1d073e75494b5a",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+        "checked": "d6eab6fbcd9182ec4ca5480f3be6f9fa321c0d68",
+        "at": "2026-11-30T11:10:17Z"
       }
     }
   },
