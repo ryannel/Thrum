@@ -2,13 +2,15 @@
 """Run the lead's quiet native-motion batch or check the records for a release."""
 import argparse
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 from uuid import uuid4
 
-from exact_images_dispatch import CHECK, WORKER_LOCK, git, orchestrate, put, read
+from exact_baselines import NATIVE_MATRICES, matrix_arms
+from exact_images_dispatch import CHECK, WORKER_LOCK, device_command, git, orchestrate, put, read
 
 
 def busy_work(loop, root, profile):
@@ -24,6 +26,14 @@ def busy_work(loop, root, profile):
     return busy
 
 
+def reservation(path):
+    try:
+        claim = read(path)
+        return claim if isinstance(claim, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def report_code(record):
     return {'pass': 0, 'unjudged': 75, 'fail': 1}[record['result']]
 
@@ -36,7 +46,7 @@ def motion_child(loop, root, revision, token, folder):
     command = [sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token]
     log = folder / 'motion.log'
     with log.open('w') as stream:
-        code = subprocess.run(command, cwd=tree, stdout=stream, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(device_command(command), cwd=tree, stdout=stream, stderr=subprocess.STDOUT).returncode
     records = set(tree.glob(pattern)) - before
     if len(records) != 1:
         return {'result': 'fail', 'reason': f'motion exited {code} without one run record; see {log}'}
@@ -86,10 +96,12 @@ def batch(loop, root, profile, release=None):
     with loop.file_lock(quiet.with_suffix('.json.lock')):
         if loop.quiet_claim(root):
             return defer('another quiet reservation is active')
-        if not release and (state / f'admitted-{day}.json').exists():
-            admitted = read(state / f'admitted-{day}.json')
-            if admitted.get('result') != 'unjudged':
-                return defer('today’s quiet batch already admitted a run')
+        daily = state / f'admitted-{day}.json'
+        if not release and daily.exists():
+            existing = reservation(pending)
+            if existing.get('revision') == revision:
+                return existing
+            return defer('today’s quiet batch already admitted a run')
         put(quiet, claim)
     try:
         if busy := busy_work(loop, root, profile):
@@ -97,7 +109,7 @@ def batch(loop, root, profile, release=None):
         folder = state / 'runs' / token
         folder.mkdir(parents=True)
         with loop.held('gpu.alone', root, what=f'native motion {revision}') as capacity:
-            current = read(quiet) if quiet.is_file() else {}
+            current = reservation(quiet)
             if current != claim:
                 return defer('quiet reservation lost before motion')
             # A competing scheduled check might have passed its admission gate just
@@ -105,17 +117,21 @@ def batch(loop, root, profile, release=None):
             busy = [job for job in busy_work(loop, root, profile) if job != 'gpu has competing work']
             if busy:
                 return defer('busy quiet window: ' + ', '.join(busy))
+            defer('motion started; a terminal record is pending')
             if not release:
-                put(state / f'admitted-{day}.json', {'revision': revision, 'result': 'running', 'run': token})
-            result = motion_child(loop, root, revision, token, folder)
-            current = read(quiet) if quiet.is_file() else {}
+                put(daily, {'revision': revision, 'result': 'running', 'run': token})
+            try:
+                result = motion_child(loop, root, revision, token, folder)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                result = {'result': 'fail', 'reason': f'motion child: {error}'}
+            current = reservation(quiet)
             if current != claim and result['result'] != 'fail':
                 result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
             record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
             capacity['exit'] = report_code(record)
             put(folder / 'dispatch.json', record)
             if not release:
-                put(state / f'admitted-{day}.json', record)
+                put(daily, record)
             if record['result'] == 'pass':
                 put(passed, record)
                 pending.unlink(missing_ok=True)
@@ -126,14 +142,35 @@ def batch(loop, root, profile, release=None):
             return record
     finally:
         with loop.file_lock(quiet.with_suffix('.json.lock')):
-            if quiet.is_file() and read(quiet) == claim:
+            if reservation(quiet) == claim:
                 quiet.unlink()
 
 
-def release_check(loop, root, revision):
+def exact_record_passes(root, path, revision):
+    record = read(path)
+    if record.get('revision') != revision or record.get('passed') is not True or record.get('selection') != 'fixed':
+        return False
+    entries = json.loads(git(root, 'show', f'{revision}:.config/exact-baselines.json'))['baselines']
+    if record.get('baselines') != [entry['id'] for entry in entries]:
+        return False
+    receipts = record.get('comparisons', {})
+    for name in NATIVE_MATRICES:
+        row = receipts.get(name, {})
+        if row.get('passed') is not True or set(row.get('arms', [])) != matrix_arms(name, 'fixed'):
+            return False
+    wasm = record.get('wasm_artifact_hashes', {}).get('v1_game_bg.wasm')
+    return bool(wasm) and all(receipts.get(entry['id'], {}).get('passed') is True
+                              and receipts[entry['id']].get('records') == entry['records']
+                              and receipts[entry['id']].get('instantiated_wasm_sha256') == wasm
+                              for entry in entries[1:])
+
+
+def release_check(loop, root, revision, exact_record=None):
     revision = git(root, 'rev-parse', '--verify', f'{revision}^{{commit}}')
     exact = any(row['result'] == 'pass' and row['commit'] == revision
                 for row in loop.main_check_runs(loop.main_check_dir(root, CHECK)))
+    if exact_record is not None:
+        exact = exact_record_passes(root, exact_record, revision)
     path = loop.loop_dir(root) / 'native-motion' / 'passes' / f'{revision}.json'
     motion = read(path) if path.is_file() else {}
     passed = exact and motion.get('revision') == revision and motion.get('result') == 'pass'
@@ -145,16 +182,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['due', 'release-run', 'release-check'])
     parser.add_argument('--revision')
+    parser.add_argument('--exact-record', type=Path, help='direct verify --full record for release-check')
     args = parser.parse_args()
     if (args.command == 'due') == bool(args.revision):
         parser.error('release commands require --revision; due selects main')
+    if args.exact_record and args.command != 'release-check':
+        parser.error('--exact-record is for release-check')
     try:
-        import json
-
         loop = orchestrate()
         root = Path(__file__).resolve().parents[1]
         if args.command == 'release-check':
-            record = release_check(loop, root, args.revision)
+            record = release_check(loop, root, args.revision, args.exact_record)
         else:
             record = batch(loop, root, loop.profile(root), release=args.revision)
         print(json.dumps(record))

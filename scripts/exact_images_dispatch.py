@@ -145,7 +145,15 @@ def collect(loop, root, source):
         second = start_worker(directory, identity, 2, True)
         if not wait_for_ticket(loop, second):
             print(f"exact confirmation {second}: FIFO ticket could not be acknowledged", file=sys.stderr)
+            return 75
+        print(f"exact confirmation {second}: live FIFO ticket acknowledged", flush=True)
     return result['exit']
+
+
+def device_command(command):
+    if sys.platform == 'darwin':
+        return ['caffeinate', '-d', '-i', '-u', *command]
+    return command
 
 
 def run_verifier(tree, worker, loop, identity):
@@ -154,8 +162,9 @@ def run_verifier(tree, worker, loop, identity):
     scratch = tree / 'tmp/baseline-guard'
     before = set(scratch.glob('verify-*/record.json'))
     with log.open('w') as stream:
-        with subprocess.Popen([sys.executable, 'scripts/exact_baselines.py', 'verify', '--full'], cwd=tree,
-                              start_new_session=True, stdout=stream, stderr=subprocess.STDOUT) as child:
+        command = device_command([sys.executable, 'scripts/exact_baselines.py', 'verify', '--full'])
+        with subprocess.Popen(command, cwd=tree, start_new_session=True,
+                              stdout=stream, stderr=subprocess.STDOUT) as child:
             try:
                 while child.poll() is None:
                     if not loop.pid_alive(identity['scheduler_pid']):

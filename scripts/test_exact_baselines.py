@@ -9,7 +9,10 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+import time
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -347,6 +350,23 @@ class NativePublicationTests(unittest.TestCase):
             self.assertIs(owner.save, guard.save)
 
 
+def fixture_route(root):
+    route = root / 'examples/v1-game/routes/moving-v1.json'
+    route.parent.mkdir(parents=True, exist_ok=True)
+    guard.save(route, {'checkpoints': [{'name': 'mirror-light'}]})
+
+
+def matrix_fixture(verifier, matrix, selection):
+    runs = {arm: {'complete': True} for arm in verifier.matrix_arms(matrix, selection)}
+    comparisons = {}
+    if selection == 'fixed':
+        comparisons = {arm if '-sun-' in arm or '-night-' in arm else f'{arm}-mirror-light': {'equal': True}
+                       for arm in runs}
+    return {'passed': True, 'runs': runs, 'comparisons': comparisons, 'revision': 'revision',
+            'binary_sha256': hashlib.sha256(b'native game').hexdigest(),
+            'diff_sha256': hashlib.sha256(b'').hexdigest()}
+
+
 class WasmIdentityTests(unittest.TestCase):
     def test_every_capture_reports_the_proving_bundle(self):
         self.verify_receipts('equal')
@@ -361,6 +381,7 @@ class WasmIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'reference').write_text('pixels')
+            fixture_route(root)
             (root / 'target/release').mkdir(parents=True)
             (root / 'target/release/v1-game').write_text('native game')
             baselines = [dict(entry, reference='reference') for entry in guard.registry()['baselines']]
@@ -389,7 +410,7 @@ class WasmIdentityTests(unittest.TestCase):
                 elif 'scripts/exact_baselines_native.py' in command:
                     directory = Path(option('--output'))
                     directory.mkdir()
-                    (directory / 'manifest.json').write_text('{"passed": true, "comparisons": {}}')
+                    guard.save(directory / 'manifest.json', matrix_fixture(guard, directory.name, 'fixed'))
                 elif 'scripts/capture_v1_browser.mjs' in command:
                     self.assertEqual([Path(option('--web-root'))], builds)
                     self.assertEqual(option('--wasm-receipt'), 'on')
@@ -408,7 +429,8 @@ class WasmIdentityTests(unittest.TestCase):
                     patch.object(guard, 'content_key', return_value='test key'), \
                     patch.object(guard, 'git_version_command', return_value='fixture'), \
                     patch('run_v1_showcase.store_root', return_value='test root'), \
-                    patch.object(guard.subprocess, 'run', side_effect=child), \
+                    patch.object(guard.subprocess, 'check_output', return_value=b''), \
+                    patch.object(guard, 'run_stage', side_effect=lambda *a, **k: child(*a, **k).returncode), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as stderr:
                 code = guard.verify(root)
             record = json.loads(next(root.glob('tmp/baseline-guard/verify-*/record.json')).read_text())
@@ -429,6 +451,238 @@ class WasmIdentityTests(unittest.TestCase):
                 self.assertIn('missing instantiated Wasm' if reported is None else 'differs from proving bundle', error)
                 self.assertIn(error, stderr.getvalue())
                 self.assertFalse(record.get('could_not_judge'))
+
+
+class CaptureTiers(RepositoryCase):
+    def load_scheduler(self):
+        from exact_images_dispatch import orchestrate
+
+        path = os.environ.get('ORCHESTRATE_SCRIPT')
+        if not path:
+            candidates = [
+                Path.home() / f'.{host}/plugins/cache/ryannel-skills/orchestrate/3.4.0/skills/orchestration/lead/scripts/agent_loop.py'
+                for host in ('claude', 'codex')
+            ]
+            path = next((str(path) for path in candidates if path.is_file()), None)
+        if not path:
+            self.skipTest('the orchestrate integration needs ORCHESTRATE_SCRIPT')
+        env = patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': path})
+        env.start()
+        self.addCleanup(env.stop)
+        return orchestrate()
+
+    def set_fixture_file(self, name, data):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data)
+
+    def test_exact_dispatch_and_verdict(self):
+        WasmIdentityTests().test_every_capture_reports_the_proving_bundle()
+        WasmIdentityTests().test_different_receipt_fails()
+        WasmIdentityTests().test_missing_receipt_fails()
+        from test_capture_unjudged import VerifierExit
+        VerifierExit().test_full_verifier_exit_and_record()
+        route = self.root / 'examples/v1-game/routes/moving-v1.json'
+        fixture_route(self.root)
+        self.assertTrue(route.is_file())
+        for matrix in guard.NATIVE_MATRICES:
+            fixed = matrix_fixture(guard, matrix, 'fixed')
+            report = dict(revision='revision', native_binary_sha256=fixed['binary_sha256'],
+                          diff_sha256=fixed['diff_sha256'])
+            self.assertTrue(guard.validate_matrix(self.root, matrix, 'fixed', fixed, report)['passed'])
+            missing = dict(fixed, runs=dict(fixed['runs']))
+            missing['runs'].pop(next(iter(missing['runs'])))
+            with self.assertRaisesRegex(ValueError, rf'{matrix} fixed arms: missing'):
+                guard.validate_matrix(self.root, matrix, 'fixed', missing, report)
+            with self.assertRaisesRegex(ValueError, rf'{matrix}: matrix revision identity differs'):
+                guard.validate_matrix(self.root, matrix, 'fixed', fixed, dict(report, revision='other'))
+            corrupted = dict(fixed, comparisons=dict(fixed['comparisons']))
+            corrupted['comparisons'][next(iter(corrupted['comparisons']))] = {'equal': False}
+            with self.assertRaisesRegex(ValueError, rf'{matrix}: matrix contains a failed byte comparison'):
+                guard.validate_matrix(self.root, matrix, 'fixed', corrupted, report)
+
+    def test_scheduled_exact_verdict(self):
+        loop = self.load_scheduler()
+        project = guard.ROOT
+        spec = loop.main_check_lines((project / 'ORCHESTRATE.md').read_text(), [])['exact-images']
+        self.assertEqual((spec['every_s'], spec['timeout_s'], spec['locks']),
+                         (4 * 3600, 45 * 60, ['exact-images-result']))
+        fixture = (project / 'tests/fixtures/baseline-guard/scheduled-verifier.py').read_text()
+        self.set_fixture_file('ORCHESTRATE.md', (project / 'ORCHESTRATE.md').read_text())
+        self.set_fixture_file('scripts/exact_baselines.py', fixture)
+        self.set_fixture_file('fresh-image', 'pixels')
+        self.set_fixture_file('legacy-only', 'combined matrix entry')
+        self.commit('earlier passing revision')
+        good = self.git('rev-parse', 'HEAD')
+        self.set_fixture_file('legacy-only', 'combined matrix midpoint')
+        self.commit('good legacy midpoint')
+        midpoint = self.git('rev-parse', 'HEAD')
+        self.set_fixture_file('scripts/exact_images_dispatch.py', (project / 'scripts/exact_images_dispatch.py').read_text())
+        oid = self.git('hash-object', '-w', 'scripts/exact_images_dispatch.py')
+        self.assertIn(f'git cat-file blob {oid}', spec['command'])
+        scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=1.0, POLL=0.025); '
+        spec = {**spec, 'timeout_s': 4.0, 'command': spec['command'].replace(
+            'sys.exit(scope["main"](source))', scale + 'sys.exit(scope["main"](source))')}
+        self.commit('activate exact schedule')
+        pass_tip = self.git('rev-parse', 'HEAD')
+        # Make the failure case activate from the same legacy midpoint.
+        self.git('reset', '--hard', midpoint)
+        self.set_fixture_file('scripts/exact_images_dispatch.py', (project / 'scripts/exact_images_dispatch.py').read_text())
+        self.set_fixture_file('fresh-image', 'different last byte')
+        self.commit('activate and change the last image')
+        fail_tip = self.git('rev-parse', 'HEAD')
+        self.commit('advance main while the pinned verifier runs')
+        later = self.git('rev-parse', 'HEAD')
+        self.git('checkout', '--detach', later)
+        profile = loop.profile(self.root)
+        profile.update(merge='local', branch='main', setup_command='')
+        folder = loop.main_check_dir(self.root, 'exact-images')
+        control = loop.loop_dir(self.root) / 'fixture'
+        control.mkdir()
+        events = control / 'runs.jsonl'
+
+        def wait_until(predicate):
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline:
+                if result := predicate():
+                    return result
+                time.sleep(0.02)
+            logs = {str(path.relative_to(folder)): path.read_text(errors='replace')
+                    for path in folder.glob('**/*.log')}
+            self.fail(f'fixture did not reach expected scheduler state: {logs}')
+
+        def flight_in_retry(loop, folder):
+            current = loop.main_check_flight(folder)
+            return current if current and current.get('state') == 'retrying' else None
+
+        def event_rows():
+            if not events.exists():
+                return []
+            return [json.loads(line) for line in events.read_text().splitlines() if line.endswith('}')]
+
+        def run(req, advances, fail):
+            self.git('update-ref', 'refs/heads/main', req)
+            (control / 'finish').unlink(missing_ok=True)
+            events.unlink(missing_ok=True)
+            with ThreadPoolExecutor(1) as pool, patch.multiple(loop, RUN_POLL_S=0.03, LOCK_POLL_S=(0.03, 0.08)):
+                flight = pool.submit(loop.main_check_runner, self.root, profile, 'exact-images', spec, True)
+                try:
+                    wait_until(lambda: any(row.get('minute') == 44 for row in event_rows()))
+                    retry = wait_until(lambda: flight_in_retry(loop, folder))
+                    self.assertFalse(any(row['commit'] == req for row in loop.main_check_runs(folder, unjudged=True)))
+                    self.assertEqual(loop.main_check_cover(self.root, loop.main_check_runs(folder), req), (None, None))
+                    self.git('update-ref', 'refs/heads/main', advances)
+                    # Keep checkpoint 51 beyond the original attempt's watchdog.
+                    wait_until(lambda: time.time() >= retry['started_s'] + spec['timeout_s'] + 0.25)
+                    self.assertFalse(any(row['commit'] == req for row in loop.main_check_runs(folder, unjudged=True)))
+                finally:
+                    (control / 'finish').touch()
+                result = flight.result(timeout=12)
+            self.assertEqual((result['commit'], result['result']), (req, 'fail' if fail else 'pass'))
+            rows = loop.main_check_runs(folder, unjudged=True)
+            tip = next(row for row in rows if row['commit'] == req and row['kind'] == 'tip')
+            self.assertEqual([attempt['exit'] for attempt in tip['attempts']], [75, 1, 1] if fail else [75, 0],
+                             {attempt['exit']: [Path(attempt[k]).read_text() for k in ('stdout', 'stderr')]
+                              for attempt in tip['attempts']})
+            self.assertIn('live FIFO ticket acknowledged', Path(tip['attempts'][0]['stdout']).read_text())
+            terminals = [row for row in event_rows() if row['phase'] == 'terminal' and row['revision'] == req]
+            self.assertEqual(len(terminals), 2 if fail else 1)
+            self.assertEqual(len({row['run'] for row in terminals}), len(terminals))
+            self.assertEqual(len({row['worker'] for row in terminals}), len(terminals))
+            self.assertEqual(self.git('rev-parse', 'main'), advances)
+            if fail:
+                self.assertIn('live FIFO ticket acknowledged', Path(tip['attempts'][1]['stdout']).read_text())
+                self.assertEqual((tip['bisect'], tip['culprit']['commit']), ('done', req))
+                self.assertIn('fresh-image', tip['culprit']['files'])
+                bisected = next(row for row in rows if row['kind'] == 'bisect')
+                self.assertEqual((bisected['commit'], bisected['result']), (midpoint, 'pass'))
+                self.assertTrue(any(row['revision'] == midpoint and row['route'] == 'legacy'
+                                    for row in event_rows()))
+            print(json.dumps({'requested': req, 'advanced_main': advances, 'attempts': [
+                attempt['exit'] for attempt in tip['attempts']], 'captures': terminals,
+                'bisect': tip.get('bisect'), 'culprit': tip.get('culprit'),
+                'legacy_midpoint': midpoint if fail else None}))
+
+        run(pass_tip, later, False)
+        loop.write_atomic(folder / 'runs' / 'seed.json',
+                          {'check': 'exact-images', 'kind': 'tip', 'commit': good,
+                           'finished_s': 1, 'result': 'pass'})
+        run(fail_tip, later, True)
+
+
+    def test_quiet_dispatch_and_verdict(self):
+        import native_motion_schedule as motion
+
+        loop = self.load_scheduler()
+        project = guard.ROOT
+        settings = (project / 'ORCHESTRATE.md').read_text()
+        self.assertIn('python3 scripts/native_motion_schedule.py due', settings)
+        self.assertNotIn('native-motion', loop.main_check_lines(settings, []))
+        self.set_fixture_file('ORCHESTRATE.md', settings)
+        self.set_fixture_file('.gitignore', '/tmp/\n/target/\n')
+        child = project / 'tests/fixtures/baseline-guard/quiet-motion.py'
+        self.set_fixture_file('scripts/exact_baselines.py', child.read_text())
+        self.commit('fixture motion runner')
+        first = self.git('rev-parse', 'HEAD')
+        profile = loop.profile(self.root)
+        profile.update(merge='local', branch='main')
+        store = loop.loop_dir(self.root)
+        quiet = store / loop.QUIET_FILE
+        state = store / 'native-motion'
+        mode = store / 'fixture-mode'
+        env = patch.dict(os.environ, {'PYTHONPATH': str(project / 'scripts')})
+        env.start()
+        self.addCleanup(env.stop)
+        with patch.object(loop, 'agents_working', return_value=['builder on the Mac']):
+            busy = motion.batch(loop, self.root, profile)
+        self.assertEqual((busy['result'], busy['revision']), ('unjudged', first))
+        self.assertIn('builder on the Mac', busy['reason'])
+        self.assertEqual(json.loads((state / 'pending.json').read_text()), busy)
+        self.assertFalse((state / 'runs').exists())
+        self.assertFalse(quiet.exists())
+
+        # Drain the fixture and let the production child dispatch both selections.
+        mode.write_text('complete')
+        admitted = motion.batch(loop, self.root, profile)
+        self.assertEqual((admitted['result'], admitted['revision']), ('pass', first),
+                         (admitted, (state / 'runs' / admitted['run'] / 'motion.log').read_text()))
+        self.assertFalse(quiet.exists())
+        self.assertFalse((state / 'pending.json').exists())
+        again = motion.batch(loop, self.root, profile)
+        self.assertEqual(again['reason'], 'revision already passed')
+        self.assertEqual(len(list((state / 'runs').iterdir())), 1)
+        record = json.loads((state / 'runs' / admitted['run'] / 'record.json').read_text())
+        expected = ['native-build', 'cooker-build', 'cook', *guard.NATIVE_MATRICES]
+        self.assertEqual([command['name'] for command in record['commands']], expected)
+        for command in record['commands'][-2:]:
+            argv = command['command']
+            self.assertEqual(argv[argv.index('--selection') + 1], 'realtime')
+        print('admitted quiet fixture ' + json.dumps({'dispatch': admitted, 'capture': record}))
+
+        cases = [('interrupted', 'unjudged', 'quiet reservation lost'),
+                 ('incomplete', 'unjudged', 'writer deadline'),
+                 ('corrupt', 'fail', 'producer frame digest differs'),
+                 ('interrupted-corrupt', 'fail', 'producer frame digest differs'),
+                 ('wrong-revision', 'fail', 'matrix revision identity differs')]
+        for case, verdict, reason in cases:
+            with self.subTest(case=case):
+                self.commit(case)
+                revision = self.git('rev-parse', 'HEAD')
+                mode.write_text(case)
+                row = motion.batch(loop, self.root, profile, release=revision)
+                self.assertEqual((row['result'], row['revision']), (verdict, revision), row)
+                self.assertIn(reason, row['reason'])
+                self.assertFalse((state / 'passes' / (revision + '.json')).exists())
+                self.assertFalse(quiet.exists())
+                self.assertFalse(loop.lock_tickets(store / 'locks/gpu'))
+
+        folder = loop.main_check_dir(self.root, 'exact-images')
+        other = self.git('rev-parse', 'HEAD')
+        loop.write_atomic(folder / 'runs/wrong-revision.json', {'result': 'pass', 'commit': other})
+        self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'unjudged')
+        self.assertEqual(motion.release_check(loop, self.root, other)['result'], 'unjudged')
+        loop.write_atomic(folder / 'runs/matching-revision.json', {'result': 'pass', 'commit': first})
+        self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'pass')
 
 
 class ChromeTests(unittest.TestCase):

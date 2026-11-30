@@ -893,31 +893,35 @@ class VerifierExit(unittest.TestCase):
                 (root / 'reference').write_text('pixels')
                 (root / 'target/release').mkdir(parents=True)
                 (root / 'target/release/v1-game').write_text('binary')
+                from test_exact_baselines import fixture_route, matrix_fixture
+                fixture_route(root)
                 entry = {'id': 'native', 'owner': 'APPLE-TILE', 'reference': 'reference',
-                         'comparisons': ['scripts/apple_tile_m1.py']}
+                         'comparisons': ['scripts/apple_tile_m1.py', 'scripts/apple_tile_m2.py']}
                 real_run = subprocess.run
-                def child(command, *, timeout, **kwargs):
-                    self.assertEqual(timeout, 3000)
+                def child(command, **kwargs):
                     if command[0] == 'env' and command[1].startswith('THRUM_V1_WEB_OUTPUT='):
                         web = Path(command[1].split('=', 1)[1])
                         web.mkdir()
                         (web / 'v1_game_bg.wasm').write_bytes(b'wasm')
                     if 'scripts/exact_baselines_native.py' not in command:
-                        return subprocess.CompletedProcess(command, 0)
+                        return 0
                     if outcome == 'timeout':
-                        raise subprocess.TimeoutExpired(command, timeout)
+                        raise subprocess.TimeoutExpired(command, 3000)
                     directory = Path(command[command.index('--output') + 1])
                     directory.mkdir()
                     if outcome != 'missing':
-                        manifest = {'passed': outcome == 'complete', 'comparisons': {},
-                                    'could_not_judge': child_exit == 75 and outcome != 'unexpected75'}
+                        manifest = matrix_fixture(verifier, directory.name, 'fixed')
+                        manifest.update(passed=outcome == 'complete',
+                                        binary_sha256=verifier.sha(root / 'target/release/v1-game'),
+                                        could_not_judge=child_exit == 75 and outcome != 'unexpected75')
                         if outcome != 'missing-condition':
                             manifest['incomplete_capture'] = {
                                 'empty-condition': '', 'blank-condition': ' \t', 'non-text-condition': 3,
                             }.get(outcome, 'portable-route-motion: writer deadline')
                         (directory / 'manifest.json').write_text(json.dumps(manifest))
                     return real_run([sys.executable, '-c',
-                                     f'print("matrix {outcome}"); raise SystemExit({child_exit})'], **kwargs)
+                                     f'print("matrix {outcome}"); raise SystemExit({child_exit})'],
+                                    stdout=kwargs['stream']).returncode
 
                 with patch.object(verifier, 'registry', return_value={'baselines': [entry]}), \
                         patch.object(verifier, 'git', side_effect=lambda *a, **k: '' if a[0] == 'status' else 'revision'), \
@@ -927,7 +931,7 @@ class VerifierExit(unittest.TestCase):
                         patch.object(verifier.os, 'getloadavg', return_value=(0, 0, 0)), \
                         patch.object(verifier.subprocess, 'check_output', side_effect=fixture_commands), \
                         patch('run_v1_showcase.store_root', return_value='root'), \
-                        patch.object(verifier.subprocess, 'run', side_effect=child), \
+                        patch.object(verifier, 'run_stage', side_effect=child), \
                         redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
                     code = verifier.verify(root)
                 record = json.loads(next(root.glob('tmp/baseline-guard/verify-*/record.json')).read_text())

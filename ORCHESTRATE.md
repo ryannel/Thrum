@@ -315,7 +315,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Exclusive resources:** simulator (the one booted iPhone simulator; an `ios-sim` check takes it), exact-images-result (the scheduled verifier’s FIFO handoff)
 - **Shared resources:** gpu: 4, chrome: 2  *(lead, 23 Nov 2026, trial for throughput: GPU held 100% and Chrome 82% with 12.7 h and 5.6 h queued over 24 h; owner delegated lock tuning to the lead)*
 - **Lock hold limit:** 30 minutes
-- **Main-branch check exact-images:** `git cat-file blob 83efc69a3e5408996b8b8d473f78c8df244b7bf3 | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"<exact-images dispatcher>","exec"),scope) if source else sys.exit(75); sys.exit(scope["main"](source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
+- **Main-branch check exact-images:** `git cat-file blob 892c21913e1e2e0af19d02dc6ea63ab370adbca5 | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"exact-images dispatcher","exec"),scope) if source else sys.exit(75); sys.exit(scope["main"](source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
 - **Main-branch check long-tests:** `./dev long-tests`; every 4h; lock gpu; timeout 90m  *(owner, 20 Nov 2026: long tests stay off every merge check; every 4h from 21 Nov, owner, for the same GPU starvation and accepted risk as exact-images)*
 - **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 1h; timeout 15m  *(planner, 20 Nov 2026: the Linux and Windows type-check of the tests runs on main, not in a merge's check)*
 - **Main-branch check workspace-tests:** `./dev check-all`; every 1h; timeout 60m  *(owner, 20 Nov 2026: a merge runs the tests its change touches, and the full workspace runs on main. Planner, 21 Nov 2026: it takes no GPU slot, like a merge's check, whose load it is once an hour; held for the whole command, a slot would be kept through the build and the CPU tests, and builders would wait for it)*
@@ -335,7 +335,9 @@ An admitted batch runs the two realtime matrices on one pinned main revision und
 reservation. The ordinary hourly main-check trigger and merge checks run independently of this batch.
 
 For a release, run `python3 scripts/native_motion_schedule.py release-run --revision "$REVISION"` in the
-reserved quiet batch. Qualify exact images on that revision through the scheduled exact-image check.
+reserved quiet batch. Qualify exact images on that revision through the scheduled exact-image check. For a release
+revision away from the scheduled tip, run the revision's own `verify --full` with GPU and Chrome capacity,
+then supply its record with `--exact-record` to the release check.
 `python3 scripts/native_motion_schedule.py release-check --revision "$REVISION"` requires passing exact-image
 and motion records on the same release revision.
 
