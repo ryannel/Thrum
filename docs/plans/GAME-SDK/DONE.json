@@ -451,7 +451,7 @@
     {
       "id": "WP21",
       "name": "Linked game fixtures run within the fast test budget",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The fifteen windowless game cases keep their original assertions and run within the default test limit under builder load.",
       "items": [
         {
@@ -460,8 +460,8 @@
           "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum --test it -E 'test(=arrivals::arriving_players_and_bots_land_with_their_children_and_events) | test(/^prefabs::(defaults_variants_required_inputs_and_definition_children|family_parameters_share_the_live_directory_without_allocating)$/) | test(=family::prefab_under_lands_at_the_next_rule) | test(=ownership::choosing_children_and_querying_their_owner) | test(=ownership::spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch) | test(=placed_glyphs::typed_glyph_spawns_keep_placement_order_through_replay_and_check_the_rules_module) | test(/^mistakes_prefabs::(a_missing_named_part_refuses_the_prefab_tick|prefab_components_are_checked_against_rule_parameters_at_startup|tuple_part_overlap_names_the_owning_prefab|startup_overlap_includes_disabled_ancestors|linked_declaration_(with_a_defined_sibling|from_an_unused_block|used_as_a_base|used_as_a_part)_is_refused_at_startup)$/)' --no-tests=fail",
           "ask": "Do all fifteen cases run their original game assertions with compilation and linking outside the timed tests, preserving fixture isolation, allocation counts, rules-module and replay checks, next-rule child visibility and the startup and tick diagnostics?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP21/index.md",
           "verdict": "",
           "review": ""
         }
