@@ -482,7 +482,7 @@
           "ask": "Where do exceptional legs live? Trace an ordinary mover and a sliding one from follow to motion_of and the next tick. Does the common path use the existing tick-start and end poses without reserving leg storage per transform or adding the scratch path to the committed digest?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.1-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.1-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -492,7 +492,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^placed_glyphs::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -502,7 +502,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -512,7 +512,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_pieces::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.4-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.4-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -522,7 +522,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_identity::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.5-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.5-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -531,8 +531,8 @@
           "statement": "A unit box and a radius-0.5 circle use their own colliders, land on a floor and stop at a wall. moved.slide removes inward velocity and preserves the tangent. Floor, wall and ceiling normals point toward the mover, and a resting move beside the wall reports wall(). On the four one-way cells at x = 32..36 with top y = 1, each shape passes up from below. From (34,22) a step (0,-37) lands with an upward normal and zero depth. on_floor() is true at the returned position, and the next downward step (0,-0.1) from that position stays supported there within the initial contact tolerance. A short downward step from (34,1.49999) also begins touching and stays supported. A Space2d ray and motion_of sweep report the nearer of a level face and an entity as their order is reversed, with no entity on the level hit. On its own layer a move hits itself at zero and except(me) selects the other collider. Teleport marks the tick and cuts the sweep between the old and new places. Guard the fixed and mixed queries and the two successive moves through the public SDK.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=one_way_platform::landing_supports_the_next_step)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-simultaneous.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -542,7 +542,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_depth::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.7-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.7-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -552,7 +552,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^followed_moves::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.8-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.8-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -562,7 +562,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^carried_rider::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.9-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.9-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -572,7 +572,7 @@
           "check": "cargo nextest run --locked --offline -p skylark --no-default-features --test it -E 'test(/^skylark_rules::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.10-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.10-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -583,7 +583,7 @@
           "ask": "Trace one shared row edge and one exposed face from recipe compilation to a ray and a character move. Where is their exposure decided and reused by both queries, and how does a tile overlap still identify the authored cells?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.11-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.11-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -593,7 +593,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=content_fields::authored_world_values_reach_a_rule)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.12-segment-tangent.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.12-simultaneous.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         }

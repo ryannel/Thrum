@@ -1079,3 +1079,10 @@
   segment endpoint orders and the analytic landing endpoint and velocity on the rectangle,
   whole map and split maps. All twelve item checks passed on the Mac.
   [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#entered-segment-faces-and-near-perpendicular-landings)
+
+- 2026-11-30 WP12 resolves every approaching contact at the first impact fraction using the
+  same incoming leg. At a simultaneous floor and wall arrival, the move reports both contacts
+  and removes both inward velocity components, including at tick end. The public SDK guard and
+  the reviewer's standalone probe passed for both shapes and both recipe orders. All twelve
+  item commands passed on the Mac.
+  [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#simultaneous-floor-and-wall-impacts)
