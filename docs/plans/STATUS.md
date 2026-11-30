@@ -376,7 +376,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - A burst of material edits draws the newest hook regardless of compiler scheduling (CREATOR WP5): Not Started · [plan](CREATOR/PLAN.md)
 - The Mac render worker spends its deadline on work the current display interval needs (APPLE-PRESENTATION WP20): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md)
-- Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16): Ready for Review · [plan](ATMOSPHERE/PLAN.md)
+- Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16): In Progress · [plan](ATMOSPHERE/PLAN.md) · [latest review](../../.orchestrate/evidence/ATMOSPHERE/WP16-review.md)
 - Submitted resume frames stay reproducible when the world worker runs late (EFFECT-GRAPH WP8): Not Started · [plan](EFFECT-GRAPH/PLAN.md)
 - The ten-minute fleet checks run in the long tier on main (WATERS WP29): Not Started · [plan](WATERS/PLAN.md)
 - A small solved valley keeps the three wetting checks fast (RIVERS WP12): Not Started · [plan](RIVERS/PLAN.md)
@@ -527,7 +527,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | WP5 of 5 · Not Started |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 | WP20 of 23 · In Progress |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | WP16 of 14 · Ready for Review |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | WP16 of 14 · In Progress |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | WP4 of 4 · Invalid |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | WP8 of 8 · Not Started |
