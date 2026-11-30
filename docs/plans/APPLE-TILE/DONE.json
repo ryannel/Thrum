@@ -553,8 +553,8 @@
           "lock": "gpu",
           "ask": "Trace reused and invalidated work in the executable Apple path and its serial fallback. Do tests cover the changed inputs, cut, refused drawable and replacement? Follow parallel work, if retained, to its join and ordered queue submission. Can either an abandoned frame or an in-flight slot expose stale bindings or commit history?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP16/README.md",
           "verdict": "",
           "review": ""
         },
@@ -563,8 +563,8 @@
           "statement": "Both complete governed 67% routes show less repeated encoding work or a resolved reduction in scheduled render-worker CPU. Matched same-renderer arms record command counts, worker and helper CPU, wall time through joins, encoder finish, queue submit, end-to-end span, tails and misses. Metal parallel recording has a measured disposition against serial recording.",
           "ask": "Compare both orders with the same host admission and observer. What validation, draw preparation or finalization work was removed or overlapped, and what did joining cost? For a serial selection, identify the dependent segments or the measured loss. Do the receipts expose work shifted into driver submit and the GPU, and preserve the same executed passes and draws?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP16/README.md",
           "verdict": "",
           "review": ""
         }

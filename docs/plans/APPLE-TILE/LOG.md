@@ -830,3 +830,10 @@
   [WP15.1 proof](../../../.orchestrate/evidence/APPLE-TILE/WP15/README.md).
 
 - 2026-11-30 WP16 reduces preparation and command finalization on the Mac render worker, with a measured serial/parallel disposition. Its under-load owner comparison feeds V1-FRAME-COST WP7.
+
+- 2026-11-30 WP16 prepares the Mac Apple tile sky and tone draw bodies for both exposure sides. Metal lifecycle
+  checks covered both slots, changing output inputs, cuts, refusal and replacement. Fixed valley and exit
+  comparisons matched 22 SDR and drawable images exactly. All twelve governed takes used the same compiled
+  pass order on each route and showed fewer recurring draw-recording calls with the prepared path. The helper reduced scheduled
+  render-worker CPU while adding elapsed time through its join. The live recipe keeps serial recording.
+  [Metal lifecycle and governed receipts](../../../.orchestrate/evidence/APPLE-TILE/WP16/README.md)

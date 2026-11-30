@@ -1134,6 +1134,15 @@
           "ios": "simulator portable Direct/AppleAstc cooked surface/background/device-generation-2 recovery and rotation function; no submitted runtime motion, speed, physical-device loss or indirect-path qualification"
         },
         "evidence": "../../.orchestrate/evidence/APPLE-TILE/M12/README.md"
+      },
+      "WP16": {
+        "implementation": "Mac Apple tile reuses prepared sky and output draw bodies. The live recipe uses serial encoder finish and ordered submission. Portable keeps its direct recording and the prepared provider twin.",
+        "functional_validation": "Mac Metal checks cover slot-specific output, crop and exposure, cut, refusal, rejection and generation replacement. The fixed valley and exit checkpoints compared prepared and direct SDR bytes and sample identities.",
+        "experienced_quality": "The inspected checkpoints preserve the valley sphere and cube shadows through the cut and the exit balloon shadows into the floor sequence.",
+        "platform_performance": {
+          "mac": "Twelve complete governed 67% takes recorded fewer repeated draw recording and validation operations on both routes. The helper reduced scheduled render-worker CPU but increased matched elapsed time through submit. Whole-frame speed remains unresolved under the measured load."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-TILE/WP16/README.md"
       }
     },
     "G4_apple_presentation": {
