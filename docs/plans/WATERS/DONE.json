@@ -2202,8 +2202,8 @@
           "statement": "The Mac panel exposes the wind preset, wind speed and direction, swell height, period and direction, tide, lake level, time of day and field overlay through typed controls. A multi-key parameter file and each of the five named presets apply without refusals. On the high-lake dive with the craft, startup, a preset click and a file each select the authored target at the same five physical values. Trade has the three strengthened short-mode powers and unit lake gain in their band. Strong has the ordinary Strong powers and fetch-derived gain.",
           "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/live-typed-controls.md",
           "verdict": "",
           "review": ""
         },
@@ -2213,8 +2213,8 @@
           "check": "node scripts/check_water_browser.mjs --case controls",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/live-typed-controls.md",
           "verdict": "",
           "review": ""
         },

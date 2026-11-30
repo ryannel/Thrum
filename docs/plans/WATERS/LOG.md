@@ -2479,3 +2479,10 @@
   resolved wind cascades contribute up to 0.48 m over the section. WP10.3
   still needs the revised crest, whitewater and spray treatment.
   [Drawn and sampled section](../../../.orchestrate/evidence/WATERS/WP10/gale-surface-relative/continuous-section.json).
+
+- 2026-11-30 WP10.1 and WP10.2 passed on portable Metal and hardware Chrome.
+  Startup, typed preset edits and files submitted the authored high-lake
+  endpoints at the same five control values. The display overlay draws after
+  reconstruction. Held height toggles restored the same pixels on both hosts.
+  The full field and route inspection in WP10.9 remains open.
+  [Typed controls and overlay receipts](../../../.orchestrate/evidence/WATERS/WP10/live-typed-controls.md).
