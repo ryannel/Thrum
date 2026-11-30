@@ -322,6 +322,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Human decides:** changing purpose or the V1 exit; spending; publishing, licensing or deploying; irreversible
   actions. Milestone order within the V1 exit is the agents' call.
 - **Licences and paths not to touch:** no GPL or share-alike code or data (restrictive-licence code may inform ideas
+- **Codex planner:** gpt-6.2-astra high
   only); never modify Broadsides (ported module by module under [the port decision](docs/design/decisions/SEA-AND-CLOUD-PORT.md));
   preserve the owner's uncommitted files.
 
