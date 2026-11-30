@@ -20,6 +20,10 @@ struct Witness {
     transforms: u32,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are supplied by the SDK"
+)]
 fn dress(
     frame: Frame,
     players: Players<'_>,
@@ -48,12 +52,12 @@ fn proof_scene(scene: &mut Scene) {
     scene
         .players()
         .spawn(|| (Transform2d::at(0, 0), Sprite::named("mark/marked")));
-    scene.rules(|mut actors: Query<(&Sprite, &mut Transform2d)>| {
-        for (_, mut at) in &mut actors {
-            at.position.x += num(0.4);
-        }
-    });
+    scene.rules(move_sprite);
     scene.each_frame(dress);
+}
+
+fn move_sprite(at: &mut Transform2d) {
+    at.position.x += num(0.4);
 }
 
 fn observed(host: &Offscreen<Hosted>) -> Witness {
@@ -169,7 +173,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         (None, None, "sprite-appearance-proof", None),
     );
     let assets = Assets::load(module)?;
-    let game = crate::Game::new("Sprite appearance")
+    let game = Game::new("Sprite appearance")
         .max_entities(8)
         .tick_rate(10)
         .scene(proof_scene)
@@ -217,6 +221,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         host.step_at(drop_time + Duration::from_millis(100))?
             .submitted
     );
+    assert!((observed(&host).screen_seconds - witness.screen_seconds - 0.1).abs() < 0.0001);
     let lit = readback(&mut host)?;
     assert_eq!(lit.sample.submission_order, prior + 1);
     verify_picture(
@@ -233,6 +238,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         host.step_at(drop_time + Duration::from_millis(310))?
             .submitted
     );
+    assert!((observed(&host).screen_seconds - witness.screen_seconds - 0.31).abs() < 0.0001);
     let expired = readback(&mut host)?;
     assert_eq!(expired.sample.submission_order, prior + 2);
     verify_picture(

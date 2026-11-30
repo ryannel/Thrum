@@ -12,7 +12,7 @@ import tempfile
 import time
 import uuid
 
-from play_catalog import cargo_environment
+from play_catalog import asset_cooker, cargo_environment
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -286,7 +286,6 @@ def sprite_appearance():
     package.mkdir(parents=True, exist_ok=True)
     with log.open("a") as stream:
         stream.write("\n$ cargo build --locked --offline -p thrum-cook\n")
-    from play_catalog import asset_cooker
     cooker = asset_cooker()
     inventory = command(log, [cooker, "sdk-catalog", fixture], ROOT)
     (package / "catalog.json").write_text(json.dumps(json.loads(inventory)))
