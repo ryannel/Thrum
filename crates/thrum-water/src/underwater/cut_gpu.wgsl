@@ -1,8 +1,3 @@
-const LENS_BIN_SIDE: u32 = 16u;
-const LENS_BINS: u32 = 256u;
-const LENS_BIN_FACES: u32 = 128u;
-const LENS_BIN_ENTRIES: u32 = 32768u;
-
 struct LensFace {
     a: vec4<f32>,
     b: vec4<f32>,
@@ -22,16 +17,12 @@ struct LensWrite {
     count: atomic<u32>,
     may_be_wet: atomic<u32>,
     padding: vec2<u32>,
-    bin_counts: array<atomic<u32>, LENS_BINS>,
-    bin_faces: array<u32, LENS_BIN_ENTRIES>,
     faces: array<LensFace>,
 }
 struct LensRead {
     count: u32,
     may_be_wet: u32,
     padding: vec2<u32>,
-    bin_counts: array<u32, LENS_BINS>,
-    bin_faces: array<u32, LENS_BIN_ENTRIES>,
     faces: array<LensFace>,
 }
 @group(2) @binding(25) var<storage, read_write> lens_write: LensWrite;
@@ -55,26 +46,6 @@ fn lens_vertices(cell: u32) -> array<VertexOut, 4> {
         displaced_water_vertex(lens_mesh[nodes.w], nodes.w, false));
 }
 
-fn lens_bin(point: vec2<f32>) -> vec2<u32> {
-    let span = max(lens_work.bounds.zw - lens_work.bounds.xy, vec2(1e-8));
-    let unit = clamp((point - lens_work.bounds.xy) / span, vec2(0.0), vec2(1.0));
-    return min(vec2<u32>(unit * f32(LENS_BIN_SIDE)), vec2(LENS_BIN_SIDE - 1u));
-}
-
-fn bin_lens_face(index: u32, low: vec2<f32>, high: vec2<f32>) {
-    let first = lens_bin(low);
-    let last = lens_bin(high);
-    for (var y = first.y; y <= last.y; y++) {
-        for (var x = first.x; x <= last.x; x++) {
-            let bin = y * LENS_BIN_SIDE + x;
-            let slot = atomicAdd(&lens_write.bin_counts[bin], 1u);
-            if slot < LENS_BIN_FACES {
-                lens_write.bin_faces[bin * LENS_BIN_FACES + slot] = index;
-            }
-        }
-    }
-}
-
 fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {
     let lo = min(a.world.xz, min(b.world.xz, c.world.xz));
     let hi = max(a.world.xz, max(b.world.xz, c.world.xz));
@@ -87,8 +58,6 @@ fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {
     let index = atomicAdd(&lens_write.count, 1u);
     if index < arrayLength(&lens_write.faces) {
         lens_write.faces[index] = lens_face(a, b, c);
-        // Include the tolerance of the exact face test in every touched bin.
-        bin_lens_face(index, lo - pad, hi + pad);
     }
 }
 
@@ -126,18 +95,6 @@ fn lens_face_height(face: LensFace, point: vec2<f32>, current: f32) -> f32 {
 fn highest_lens_face(point: vec2<f32>) -> f32 {
     var highest = -1e30;
     if lens_faces.count <= arrayLength(&lens_faces.faces) {
-        if lens_faces.count == 0u { return highest; }
-        let at = lens_bin(point);
-        let bin = at.y * LENS_BIN_SIDE + at.x;
-        let count = lens_faces.bin_counts[bin];
-        if count <= LENS_BIN_FACES {
-            for (var i = 0u; i < count; i++) {
-                let face = lens_faces.bin_faces[bin * LENS_BIN_FACES + i];
-                highest = lens_face_height(lens_faces.faces[face], point, highest);
-            }
-            return highest;
-        }
-        // A full bin retains the unbinned exact path.
         for (var i = 0u; i < lens_faces.count; i++) {
             highest = lens_face_height(lens_faces.faces[i], point, highest);
         }

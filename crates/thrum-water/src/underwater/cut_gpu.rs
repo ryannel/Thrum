@@ -11,9 +11,6 @@ const COVER: u32 = 64;
 const FACES: u64 = 32_768;
 const CELL_BYTES: u64 = 16;
 const FACE_BYTES: u64 = 80;
-const BINS: usize = 16 * 16;
-const BIN_FACES: usize = 128;
-const OUTPUT_HEADER_WORDS: usize = 4 + BINS;
 pub(crate) const OUTPUT: u32 = 22;
 const MESH: u32 = 23;
 const INPUT: u32 = 24;
@@ -39,8 +36,7 @@ impl Buffers {
             })
         };
         let input_bytes = 32 + rest.cell_capacity() * CELL_BYTES;
-        let output_bytes = ((OUTPUT_HEADER_WORDS + BINS * BIN_FACES) * size_of::<u32>()) as u64
-            + FACES * FACE_BYTES;
+        let output_bytes = 16 + FACES * FACE_BYTES;
         if input_bytes.max(output_bytes).max(vertex_bytes)
             > device.limits().max_storage_buffer_binding_size
         {
@@ -258,11 +254,7 @@ impl Cut {
         let expanded = [lo.map(|v| v - horizontal), hi.map(|v| v + horizontal)];
         self.cells.extend(mesh.cells(expanded, anchor, hollows));
         let count = u32::try_from(self.cells.len()).expect("bounded lens cells");
-        queue.write_buffer(
-            &self.buffers.output,
-            0,
-            bytemuck::bytes_of(&[0u32; OUTPUT_HEADER_WORDS]),
-        );
+        queue.write_buffer(&self.buffers.output, 0, bytemuck::bytes_of(&[0u32; 2]));
         if count > 0 {
             // Leave room for rounding in the GPU's near-plane unprojection.
             let lowest = plane.lowest as f32;
