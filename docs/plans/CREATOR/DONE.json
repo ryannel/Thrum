@@ -256,7 +256,9 @@
           "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum-asset-gpu --lib -E 'test(/::(a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile|one_compile_runs_and_only_the_newest_request_waits)$/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP5.2",
