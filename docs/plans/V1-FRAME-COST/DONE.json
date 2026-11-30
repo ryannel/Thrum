@@ -270,7 +270,7 @@
     {
       "id": "WP7",
       "name": "Both routes cover the remaining frame cost at 67% output",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "APPLE-PRESENTATION:WP20",
         "APPLE-TILE:WP16",
@@ -331,7 +331,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP7.3 needs both routes below 8.33 ms at p50 and p95 in both orders. WP7 remains unmerged.",
+        "work": {
+          "commit": "3ae249583426edb2c2338cffd383998fa221587b",
+          "branch": "build/v1-frame-cost-wp5",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md"
+      }
     },
     {
       "id": "WP4",
