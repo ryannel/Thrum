@@ -8,6 +8,7 @@ import {createServer} from 'node:http';
 import zlib from 'node:zlib';
 import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
+import {waterOverlayWitness} from './water_overlay_witness.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds');
@@ -989,6 +990,10 @@ const result={mode,command:'./dev scene examples/water --web',commit:execFileSyn
 result.dirty_diff_sha256=hash(execFileSync('git',['diff','HEAD']));
 result.source_sha256={};
 for(const file of ['crates/thrum-app/src/sky.rs','crates/thrum-app/src/sky/browser.rs','crates/thrum-app/web/scene.js','crates/thrum-render/src/runtime.rs','crates/thrum-render/src/runtime/device.rs','examples/water/src/lib.rs','examples/water/src/main.rs','examples/water/examples/field_oracle.rs','scripts/check_water_browser.mjs'])result.source_sha256[file]=hash(await fs.readFile(file));
+if(mode==='controls'){
+  const witness='scripts/water_overlay_witness.mjs';
+  result.source_sha256[witness]=hash(await fs.readFile(witness));
+}
 if(mode==='under'){
   for(const file of ['crates/thrum-water-model/src/cut.rs','crates/thrum-water/src/underwater.rs','crates/thrum-water/src/underwater.wgsl','crates/thrum-water/src/underwater/cut_gpu.wgsl','crates/thrum-water/src/surface_vertex_geometry.wgsl','examples/water/src/lens_probe.rs','examples/water/examples/lens_oracle.rs','examples/water/assets/meshes/lens-panel.gltf']){
     result.source_sha256[file]=hash(await fs.readFile(file));
@@ -1036,7 +1041,7 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
   const route=historyTransitions?'?history=transitions':cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   const navigate=async search=>{
@@ -1152,27 +1157,37 @@ try {
     assert(await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='wind.preset').value")==='custom',
       'a changed physical slider should select custom');
     await capture('live-open-sea');
-    const overlayArm=async(enabled)=>{
-      await navigate('?optics=trade');
-      now=0;
-      for(let i=0;i<8;i++){
-        await until(()=>evaluate('game.frame_ready()'),'held overlay frame slot');
-        await drive(0);
-        await delay(30);
-      }
-      const mode=enabled?'toggle':'ordinary';
-      const before=await capture(`field-${mode}-before`,0,false,true);
-      if(enabled)await evaluate("game.edit_control('water.overlay','height')");
-      const middle=await capture(`field-${mode}-middle`,0,false,true);
-      if(enabled)await evaluate("game.edit_control('water.overlay','off')");
-      const after=await capture(`field-${mode}-after`,0,false,true);
-      return [before,middle,after];
+    await navigate('?optics=trade');
+    now=0;
+    for(let i=0;i<8;i++){
+      await until(()=>evaluate('game.frame_ready()'),'held overlay frame slot');
+      await drive(0);
+    }
+    const overlayShot=async(name,field)=>{
+      const edited=field===null||await evaluate(`game.edit_control('water.overlay',${JSON.stringify(field)})`);
+      assert(edited,`could not select the ${field} overlay`);
+      await evaluate('__armWaterOverlay()');
+      const frame=await capture(`field-${name}`,0,false,true);
+      const witness=await evaluate('__readWaterOverlay()');
+      frame.overlay=witness;
+      const enabled=field==='height';
+      assert(witness.draws===Number(enabled),`${name}: unexpected field overlay pass count`);
+      const [reconstructed,...history]=witness.reconstructed;
+      const [display,...afterHistory]=witness.display;
+      assert((reconstructed!==display)===enabled,`${name}: field overlay display input did not match its enabled state`);
+      assert(history.every((digest,i)=>digest===afterHistory[i]),`${name}: the overlay changed TAAU history`);
+      return frame;
     };
-    const ordinary=await overlayArm(false);
-    const toggled=await overlayArm(true);
-    const matches=(a,b)=>a.tick===b.tick && a.alpha===b.alpha && a.sha256_rgba===b.sha256_rgba;
-    assert(matches(ordinary[0],toggled[0]) && ordinary[1].sha256_rgba!==toggled[1].sha256_rgba
-      && matches(ordinary[2],toggled[2]), 'the overlay must change only the enabled frame');
+    const before=await overlayShot('before',null);
+    const middle=await overlayShot('enabled','height');
+    const after=await overlayShot('restored','off');
+    for(const [prior,frame] of [[before,middle],[middle,after]]){
+      assert(frame.tick===prior.tick && frame.alpha===prior.alpha &&
+        frame.submission===prior.submission+1 && frame.history_previous===prior.history_current,
+        'field overlay edits must preserve the held view and its submitted history');
+    }
+    assert(before.sha256_rgba!==middle.sha256_rgba && middle.sha256_rgba!==after.sha256_rgba,
+      'the overlay must visibly reach the submitted frame');
     const lakeWitness=()=>evaluate("game.report();globalThis.waterLakeForcing??null");
     const lakeControls=()=>evaluate("JSON.parse(game.controls_json()).controls");
     const windKeys=keys.slice(1,6);

@@ -2552,3 +2552,10 @@
   the 8.33 ms frame budget. The quiet timings price the caustic preparation, lens work, the
   surface draw and the matched water-absent controls. Face bins were removed after the comparison.
   [GPU timings and Gale tripwires](../../../.orchestrate/evidence/WATERS/WP10/current/timing-review.md)
+
+- 2026-11-30 WP10.2 compares the reconstructed colour and both written
+  history attachments within each held Chrome submission. The height overlay
+  changes only the enabled display input, and disabling it restores exact
+  pass-through. The former cross-run comparison could differ by one colour
+  step even with the overlay off.
+  [Clean-checkout failure and hardware Chrome retake](../../../.orchestrate/evidence/WATERS/WP10/current/controls-clean-fix/review.md)
