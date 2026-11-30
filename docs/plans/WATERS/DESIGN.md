@@ -831,10 +831,11 @@ Water holds three kinds of thing, and time reaches them differently. **The map i
 a body's stage, which is set with the tick and interpolated to the display's time as any game value is.
 The shore transform's lags and exposures are content too, and its breaker section is a function of the wave
 field that holds no state.
-**The wave field is a function of time**, evaluated every presented frame at the display's time `t = C − 1 + α`
-in ticks, where `C` is the frame's committed tick and `α` its interpolation alpha (C02); that is
+**The wave field is a function of time.** At full cadence it is evaluated every presented frame at the
+display's time `t = C − 1 + α` in ticks, where `C` is the frame's committed tick and `α` its interpolation alpha (C02); that is
 [`SEA`'s](../SEA/DESIGN.md#time-the-field-is-evaluated-at-the-displays-time). Gains and carriage are applied as
-the field is read, so they add no state.
+the field is read, so they add no state. The [cadence knobs](#capabilities-recipes-limits-and-knobs) let
+the display carry a field-cache sample or a visual-only wind cascade between evaluations.
 
 **Interaction waves and foam are state.** The text below calls the interaction waves the wake, after their first source. Each is the integral of what bodies and breaking waves did, and advances on the
 committed tick through `EFFECT-GRAPH`'s
@@ -975,9 +976,17 @@ the answer will be used at, and the body's ID and generation. One batch a tick a
 - the map: the body of water at the point, its level, bed, depth and current;
 - long waves, evaluated analytically at each point for the tick it will be used at, at the body's gain, through
   the shore transform and the breaker section where the profile has surf;
-- cascades, read from the frame's evaluation at the mip that matches the point's footprint, so a 6 m hull does
-  not shake on ripples, at the body's gains;
+- the wind cascades admitted by the [physical profile](#capabilities-recipes-limits-and-knobs), read at the
+  body's gains from the last submitted view's full-cadence evaluation. Radius zero reads the base mip of every
+  admitted band. A positive radius selects the footprint mip in each of those same bands;
 - the wake, read from its windows, with **the body's own static dent added back** (below).
+
+The same admission applies to the GPU sample and to a pending answer recomposed after a stage change.
+A visual-only band contributes zero height, slope, velocity and height rate and reports no source time or
+support, at every display cadence. Admitted bands keep their source times and the carry bound below.
+This reuses the submitted cascade textures and skips the visual-only reads at every query point. Evaluating
+a second short-wave field for the tick would pay for transforms and mip storage for waves this profile
+omits from body forces.
 
 The wake's share of an answer is the height the wake's own state holds at that place and tick, which is the
 height the surface draws there, with no gain between them. A float lifted by half a crest would still rise when
@@ -1998,6 +2007,15 @@ net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a 
 - **One physical profile on every recipe.** The map and its joins, the gains, the swash ratio and margin height, component count, cascade layout and loop, the shore transform's wavelengths, stage spacing and floor, the breaker ratio and the breaker section, the interaction levels, their depth ladders and their count of solves, and query
   semantics are the profile's, never a quality setting (C04). Chrome and the Mac float the same body on the same
   sea.
+- **Smallest force wavelength (WP10.10).** The scene declares `smallest_force_wavelength_m` on
+  `thrum_water::Profile` at preparation. Omission admits all three ambient wind cascades to body queries,
+  preserving the existing profile. An explicit value must be finite and positive. Compare it once with
+  each cascade's longest wavelength in the prepared spectral partition. A whole band strictly below the
+  cutoff is visual-only. Equality or a band spanning the cutoff admits the whole band. Admission stays
+  fixed as wind power and query radius vary.
+  The WP10 example declares **0.30 m** on both hosts across all wind presets. The finest band's upper
+  wavelength is about 0.289 m, so only that band qualifies. The two coarser bands keep their full cadence.
+  This rule applies to the ambient wind cascades alone. The cutoff is fixed for the prepared profile.
 - **Limits are inputs.** Transform length, workgroup memory, storage formats and counts, and sampled textures per
   stage are read from the capability record and refused at preparation when exceeded. Levels and endpoints are
   array layers so the surface pass stays inside sixteen sampled textures.
@@ -2009,6 +2027,11 @@ net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a 
   wavelength; foam cadence and level size; reflection steps, reach, slope allowance and mirror limit; the count of mirror views and their extent; the gather's resolution and the sight depth; the caustic window's size and cell, its count of rungs and its cadence; the shafts' steps and resolution. A layer evaluated less
   often than every frame is carried between evaluations by its rate of change, with its slopes held. None changes
   what a query returns.
+  For wind cascades, cadence one evaluates every band for display. Cadence two evaluates visual-only
+  bands every other submitted view, skipping their transform and mip generation on the intervening view.
+  A cadence edit refreshes their display samples at the next submitted view and invalidates their display
+  history. Body queries use the same admitted bands
+  at both settings, including on a frame where the display holds the finest band.
 
 ### What the later modules build on
 
@@ -2158,8 +2181,9 @@ need. A cue of theirs that a seam cannot carry is settled in the module list, wi
 | The shell, typed controls, parameter files | `CREATOR` |
 
 **A frame, in order.** `upload` takes the page's body records, impulses, stages and wind, and the
-long-wave phases and loop time for the frame's `t`. `simulate`, every frame: the cascades and the field cache at
-`t`, then the caustic field's rungs. `simulate`, only on a frame that advances the tick: the interaction step with its sources, region by region; foam births and
+long-wave phases and loop time for the frame's `t`. At `simulate`, the force cascades are evaluated at
+`t` every frame. The visual-only cascades, field cache and caustic rungs run at their selected cadences.
+`simulate`, only on a frame that advances the tick: the interaction step with its sources, region by region; foam births and
 transport. `SCENE-VIEWS` draws
 the mirror views the water asked for. Forward, sky and stars draw, and what lies under water takes the
 Sun-path factor. `after-opaque`: the gather, where a reader needs it; the shafts' march and the composition of

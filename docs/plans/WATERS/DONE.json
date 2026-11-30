@@ -2271,7 +2271,7 @@
           "id": "WP10.10",
           "statement": "The following water controls are named runtime knobs with a range and a declared invalidation: surface mesh density, field-cache reach and cadence, cadence of cascades below the profile's smallest force wavelength, foam cadence and level size, screen-space reflection steps, reach, slope allowance and mirror roughness limit, gather resolution and sight depth, caustic window size and cell size, caustic rung count and cadence, and shaft steps and resolution. At both ends of each range the running scene uses the selected value and applies its declared invalidation. Water query answers at the same positions and tick stay identical, and changing the knobs creates no pipeline. WP14.7 covers mirror-view count and extent.",
           "check": "cargo test --locked --offline -p water-scene --features thrum-render/creation-counters --test knobs_gpu",
-          "ask": "Can a caller list and set these knobs through the shared interface without knowing about water? Do thrum-water and thrum-sea use the listed cadence values for the work each controls?",
+          "ask": "Can a caller list and set these knobs through the shared interface without knowing about water? Do thrum-water and thrum-sea use each cadence for its declared work, with only whole visual-only wind cascades skipping transforms and mip generation and the same physical bands admitted to body queries at both settings?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",

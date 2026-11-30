@@ -2290,3 +2290,6 @@
   exits. Low-Sun shaft and keel comparisons leave no single portable mechanism to take through
   the field and shaft budgets. The spike ends before a prototype. Submitted Chrome frames cover
   the stated browser views. [Diagnosis and target receipts](../../../.orchestrate/evidence/WATERS/WP27/diagnosis.md).
+- 2026-11-30 WP10.10 places wind-cascade force admission on the prepared water profile. The default
+  admits every band. The example's 0.30 m cutoff leaves the finest band to the display, so its cadence
+  can change without a second evaluation for body queries.

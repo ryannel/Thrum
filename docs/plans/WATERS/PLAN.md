@@ -113,7 +113,11 @@ follows if the evidence and cost justify it. [Decision and stopping conditions](
 
 A defect in `APPLE-PRESENTATION`'s reconstructor, not the water's inputs, goes to that module's log.
 Resume from the [WP10 handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) and the builder's
-checkpoint `879dee3247a3` on `build/waters-wp28`. WP10.10 includes the screen-space reflection controls.
+checkpoint `33c45f199faa` on `build/waters-wp28`. For WP10.10, apply the
+[physical profile's cascade admission](DESIGN.md#capabilities-recipes-limits-and-knobs) first. In the
+running example, compare complete same-tick body answers at zero and positive radius across both cadence
+settings, including a held view with power in the finest band. Check the omitted-cutoff default with
+that band active as well. WP10.10 includes the screen-space reflection controls.
 WP14.7 exercises mirror-view count and extent once water requests views from the scene.
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
