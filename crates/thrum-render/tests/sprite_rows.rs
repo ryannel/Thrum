@@ -6,15 +6,13 @@
 )]
 mod support {
     pub(crate) mod sprite_fixture;
+    pub(super) mod sprite_row_appearance;
 }
 use support::sprite_fixture as fixture;
 
-#[path = "support/sprite_row_appearance.rs"]
-mod appearance;
-
 #[test]
 fn appearance_on_retained_world_row() {
-    appearance::check();
+    support::sprite_row_appearance::check();
 }
 
 use thrum_render::{

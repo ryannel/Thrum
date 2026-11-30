@@ -25,16 +25,16 @@ struct PictureRow {
 pub(super) struct WorldArt {
     pub(super) input: Result<FrameInput, Missing>,
     row: SpriteRow,
-    flip_x: bool,
+    scale: [f32; 2],
+    offset: [f32; 2],
 }
 
 impl WorldArt {
-    pub(super) fn pack(mut self, mut previous: SpritePose) -> Option<GpuRow> {
-        if self.flip_x {
-            self.row.scale[0] = -self.row.scale[0];
-            previous.scale[0] = -previous.scale[0];
-        }
-        Some(pack(self.input.ok()?, self.row, previous))
+    pub(super) fn pack(self, previous: SpritePose) -> Option<GpuRow> {
+        let mut gpu = pack(self.input.ok()?, self.row, previous);
+        gpu.picture_scale = self.scale;
+        gpu.picture_offset = self.offset;
+        Some(gpu)
     }
 }
 
@@ -51,7 +51,8 @@ impl SpritePass {
         Some(WorldArt {
             input: self.resolve(scene, row.current),
             row: row.current,
-            flip_x: false,
+            scale: [1.0; 2],
+            offset: [0.0; 2],
         })
     }
 
@@ -73,6 +74,17 @@ impl SpritePass {
             let slot = change.slot as usize;
             let Some(base) = world.appearance_target(change).filter(|_| {
                 change.tint.is_none_or(valid_colour)
+                    && change.flash.is_none_or(valid_colour)
+                    && change
+                        .scale_multiplier
+                        .into_iter()
+                        .flatten()
+                        .all(f32::is_finite)
+                    && change
+                        .pivot_offset
+                        .into_iter()
+                        .flatten()
+                        .all(f32::is_finite)
                     && !self
                         .picture
                         .rows
@@ -98,10 +110,18 @@ impl SpritePass {
                 if let Some(tint) = change.tint {
                     row.tint = tint;
                 }
+                if let Some(flash) = change.flash {
+                    row.flash = flash;
+                }
+                let mut scale = change.scale_multiplier.unwrap_or([1.0; 2]);
+                if change.flip_x {
+                    scale[0] = -scale[0];
+                }
                 WorldArt {
                     input: self.resolve(scene, row),
                     row,
-                    flip_x: change.flip_x,
+                    scale,
+                    offset: change.pivot_offset.unwrap_or([0.0; 2]),
                 }
             });
             self.picture.rows[slot] = Some(PictureRow { serial, art });

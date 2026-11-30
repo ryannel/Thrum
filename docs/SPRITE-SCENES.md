@@ -85,7 +85,9 @@ device replacement. Implement `SceneSource::sprite_picture` to return the view, 
 list of `SpriteAppearanceChange` values. The host calls it once per encoded picture, including a picture
 it later discards, with the publication and alpha used to draw. Each change identifies its row by physical
 slot, generation and stable identity. To select cooked art, pass the sheet slot and the stable handle from
-`CookedSpriteSheet::frame`. You can also replace the tint, mirror the art about its pivot or hide the row.
+`CookedSpriteSheet::frame`. You can also replace the tint or flash, mirror the art about its pivot or hide
+the row. Call `SpriteSink::allow_picture_transform` in place of the art-only mark when a frame function can
+multiply scale about the interpolated pivot or offset that pivot in world axes.
 The GPU still interpolates both world poses. The next picture starts from the extracted appearance, so
 supply a change again for as long as it should apply.
 
@@ -110,8 +112,9 @@ The default value is minus Y. A body lower on the screen therefore draws later i
 value for a different anchor, such as the base of a tall sprite. A positive `order_band` in world units retains
 the previous order of nearby bodies until one has passed the other by more than the band. Start at zero. Measure
 swaps where bodies overlap before choosing a band for your game.
-For a world row marked for picture appearance, the order band uses a circle about the committed pivot that
-covers every selectable frame. Hiding the row keeps its place in the retained order.
+For a world row marked for art changes, the order band uses a circle about the committed pivot that covers
+every selectable frame. A row marked for picture transforms counts as near every row on its layer. Hiding
+the row keeps its place in the retained order.
 
 Frame rows sort by value within their layer, with input list order breaking ties. Each goes immediately before
 the first world row on that layer with a strictly greater value, or at the end of the layer. With a zero band,

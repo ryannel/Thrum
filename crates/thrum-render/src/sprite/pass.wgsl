@@ -18,6 +18,8 @@ struct SpriteRow {
     additive: f32,
     padding0: u32,
     trim_from_pivot: vec2<f32>,
+    picture_scale: vec2<f32>,
+    picture_offset: vec2<f32>,
 }
 struct SpriteFrameRecord {
     origin: vec2<u32>,
@@ -63,9 +65,9 @@ fn sprite_pivot(row: SpriteRow) -> vec2<f32> {
     let row = rows[row_index];
     let frame = frames[row.frame];
     let size = vec2<f32>(frame.size);
-    let pivot = sprite_pivot(row);
+    let pivot = sprite_pivot(row) + row.picture_offset;
     let angle = row.rotation + row.rotation_delta * view.alpha;
-    let scale = mix(row.scales.xy, row.scales.zw, view.alpha);
+    let scale = mix(row.scales.xy, row.scales.zw, view.alpha) * row.picture_scale;
     let footprint = 1.0 / max(vec2(0.000001), abs(scale * view.pixels_per_unit));
     // A standalone sprite can reach across its outline. Tiles must retain
     // their original vertices so the rasterizer assigns their shared edge once.

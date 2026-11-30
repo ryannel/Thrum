@@ -865,6 +865,8 @@ fn pack(input: FrameInput, row: SpriteRow, previous: SpritePose) -> GpuRow {
         additive: row.additive,
         padding0: 0,
         trim_from_pivot: input.offset,
+        picture_scale: [1.0; 2],
+        picture_offset: [0.0; 2],
     }
 }
 

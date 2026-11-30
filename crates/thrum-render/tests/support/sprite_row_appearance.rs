@@ -1,4 +1,5 @@
-use super::{BLUE, CLEAR, EXTENT, GREEN, RED, fixture};
+use super::sprite_fixture as fixture;
+use crate::{BLUE, CLEAR, EXTENT, GREEN, RED};
 use std::{cell::RefCell, time::Duration};
 use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
@@ -16,6 +17,9 @@ use thrum_render::{
 const WHITE: [u8; 4] = [255; 4];
 const CYAN: [u8; 4] = [0, 255, 255, 255];
 const PURE_BLUE: [u8; 4] = [0, 0, 255, 255];
+const FLASHED_BLACK: [u8; 4] = [188, 0, 0, 255];
+const FLASHED_CYAN: [u8; 4] = [188, 188, 188, 255];
+const FLASHED_BLUE: [u8; 4] = [188, 0, 188, 255];
 const A: u128 = 10;
 
 type Host = FrameHost<fixture::World, Scene>;
@@ -23,6 +27,7 @@ type Sample = (SourceTick, f32, [u32; 2]);
 
 struct Scene {
     marked: (u64, u128, SpriteRow),
+    transformable: bool,
     neighbour: SpriteRow,
     changes: Vec<SpriteAppearanceChange>,
     samples: RefCell<Samples>,
@@ -54,7 +59,11 @@ impl SceneSource<SourceTick> for Scene {
         self.samples.borrow_mut().extractions.push(*page);
         let (generation, identity, row) = self.marked;
         into.push(0, generation, identity, row);
-        into.allow_picture_appearance(0);
+        if self.transformable {
+            into.allow_picture_transform(0);
+        } else {
+            into.allow_picture_appearance(0);
+        }
         into.push(1, 1, 20, self.neighbour);
     }
 
@@ -101,16 +110,23 @@ fn view() -> SpriteView {
 fn scene_config() -> SpriteScene {
     let mut pixels = Vec::new();
     for _ in 0..2 {
-        for (colour, width) in [(RED, 2), (GREEN, 2), (WHITE, 2), (PURE_BLUE, 2), (BLUE, 16)] {
+        for (colour, width) in [
+            (RED, 2),
+            (GREEN, 2),
+            (WHITE, 2),
+            (CLEAR, 2),
+            (PURE_BLUE, 2),
+            (BLUE, 16),
+        ] {
             for _ in 0..width {
                 pixels.extend(colour);
             }
         }
     }
     let art = fixture::sheet(
-        [24, 2],
+        [26, 2],
         &pixels,
-        &[(0, 2), (2, 2), (4, 4), (8, 16)].map(|(x, width)| SpriteRect {
+        &[(0, 2), (2, 2), (4, 6), (10, 16)].map(|(x, width)| SpriteRect {
             origin: [x, 0],
             size: [width, 2],
         }),
@@ -128,6 +144,9 @@ fn base_change() -> SpriteAppearanceChange {
         identity: A,
         frame: None,
         tint: None,
+        flash: None,
+        scale_multiplier: None,
+        pivot_offset: None,
         flip_x: false,
         hidden: false,
     }
@@ -157,7 +176,11 @@ fn pixel(bytes: &[u8], point: [i32; 2], extent: [u32; 2]) -> [u8; 4] {
     bytes.as_chunks::<4>().0[at]
 }
 
-pub(super) fn check() {
+#[expect(
+    clippy::print_stdout,
+    reason = "report the submitted appearance proof by recipe"
+)]
+pub(crate) fn check() {
     for recipe in fixture::RECIPES {
         let Some(thrum_test_support::Opened {
             gpu,
@@ -170,6 +193,7 @@ pub(super) fn check() {
         };
         let scene = Scene {
             marked: (1, A, SpriteRow::new(0, [-18.0, 8.0])),
+            transformable: false,
             neighbour: SpriteRow {
                 sort: Some(-2.0),
                 ..SpriteRow::new(1, [3.0, 8.0])
@@ -200,7 +224,7 @@ pub(super) fn check() {
             ),
             (0, 0.0, EXTENT)
         );
-        assert!(samples.pictures.is_empty());
+        assert_eq!(samples.pictures, [] as [Sample; 0]);
         let base = submit(&mut host, &device, 0, 1.0);
         assert_eq!(pixel(&base.rgba, [-18, 8], EXTENT), RED);
         let scene = host.continuous_source_mut();
@@ -211,10 +235,25 @@ pub(super) fn check() {
             flip_x: true,
             ..base_change()
         });
-        for (alpha, pivot, expected_uploads) in [(0.25, -10, (1, 8)), (0.75, 6, (0, 0))] {
+        for (alpha, pivot, flash, colours, order_bytes) in [
+            (
+                0.25,
+                -10,
+                Some([1.0, 0.0, 0.0, 0.5]),
+                [FLASHED_CYAN, FLASHED_BLACK, FLASHED_BLUE],
+                8,
+            ),
+            (0.75, 6, None, [CYAN, CLEAR, PURE_BLUE], 0),
+        ] {
+            host.continuous_source_mut().changes[0].flash = flash;
             let image = submit(&mut host, &device, 1, alpha);
-            assert_eq!(pixel(&image.rgba, [pivot - 1, 8], EXTENT), CYAN);
-            assert_eq!(pixel(&image.rgba, [pivot - 4, 8], EXTENT), PURE_BLUE);
+            for (dx, colour) in [-1, -3, -6].into_iter().zip(colours) {
+                assert_eq!(
+                    pixel(&image.rgba, [pivot + dx, 8], EXTENT),
+                    colour,
+                    "alpha {alpha}, offset {dx}"
+                );
+            }
             assert_eq!(pixel(&image.rgba, [pivot, 8], EXTENT), CLEAR);
             assert_eq!(
                 pixel(&image.rgba, [if pivot < 0 { 5 } else { -11 }, 8], EXTENT),
@@ -223,12 +262,15 @@ pub(super) fn check() {
             let stats = image.sample.sprites.expect("sprite stats");
             assert_eq!(
                 (stats.world_upload_rows, stats.order_upload_bytes),
-                expected_uploads
+                (1, order_bytes)
             );
             if pivot == 6 {
                 assert_eq!(pixel(&image.rgba, [4, 8], EXTENT), CYAN);
             }
         }
+        let repeated = submit(&mut host, &device, 1, 0.75);
+        let stats = repeated.sample.sprites.expect("sprite stats");
+        assert_eq!((stats.world_upload_rows, stats.order_upload_bytes), (0, 0));
         let kept = host.sprite_world_order().expect("retained order").to_vec();
         assert_eq!(kept, [1, 0]);
         host.continuous_source_mut().changes[0].hidden = true;
@@ -274,7 +316,7 @@ pub(super) fn check() {
             2
         );
         println!(
-            "{recipe}: selected, tinted, flipped pixels at alphas 0.25 and 0.75, hide and restore, and discarded tint isolation"
+            "{recipe}: selected, tinted, flipped pixels at alphas 0.25 and 0.75, flash on black and expiry, hide and restore, and discarded tint isolation"
         );
 
         check_order_and_reuse(&mut host, &device, recipe);
@@ -282,39 +324,80 @@ pub(super) fn check() {
     }
 }
 
+#[expect(
+    clippy::print_stdout,
+    reason = "report the submitted overlap proof by recipe"
+)]
 fn check_order_and_reuse(host: &mut Host, device: &wgpu::Device, recipe: &str) {
-    host.world_mut().timeline = 1;
-    let scene = host.continuous_source_mut();
-    scene.marked.2.position = [-7.0, -4.0];
-    scene.neighbour.position = [7.0, -4.0];
-    scene.neighbour.sort = Some(0.0);
-    scene.changes.push(SpriteAppearanceChange {
+    let clip = SpriteAppearanceChange {
         frame: Some(SpriteFrameSelection { sheet: 0, frame: 3 }),
         ..base_change()
-    });
-    for (index, (sort, expected)) in [(-0.25, GREEN), (0.25, GREEN), (-0.25, GREEN), (1.25, BLUE)]
-        .into_iter()
-        .enumerate()
+    };
+    for (timeline, first_tick, ax, bx, transformable) in
+        [(1, 2, -7, 7, false), (2, 6, -30, 22, true)]
     {
-        host.continuous_source_mut().marked.2.sort = Some(sort);
-        let image = submit(host, device, index as u64 + 2, 1.0);
-        assert_eq!(pixel(&image.rgba, [8, -4], EXTENT), expected, "sort {sort}");
+        host.world_mut().timeline = timeline;
+        let scene = host.continuous_source_mut();
+        scene.marked.2.position = [f64::from(ax), -4.0];
+        scene.transformable = transformable;
+        scene.neighbour.position = [f64::from(bx), -4.0];
+        scene.neighbour.sort = Some(0.0);
+        let change = if transformable {
+            SpriteAppearanceChange {
+                scale_multiplier: Some([2.0; 2]),
+                pivot_offset: Some([24.0, 0.0]),
+                ..clip
+            }
+        } else {
+            clip
+        };
+        scene.changes.clear();
+        scene.changes.push(change);
+        for (index, (sort, expected)) in
+            [(-0.25, GREEN), (0.25, GREEN), (-0.25, GREEN), (1.25, BLUE)]
+                .into_iter()
+                .enumerate()
+        {
+            let tick = first_tick + index as u64;
+            host.continuous_source_mut().marked.2.sort = Some(sort);
+            if transformable && index == 1 {
+                // Settle this tick in a picture that omits the transform.
+                host.world_mut().tick = tick;
+                host.continuous_source_mut().changes[0] = clip;
+                host.advance(Duration::ZERO)
+                    .expect("advance held world")
+                    .encode_scene()
+                    .expect("encode without transform")
+                    .skip();
+                host.continuous_source_mut().changes[0] = change;
+            }
+            let image = submit(host, device, tick, 1.0);
+            assert_eq!(
+                pixel(&image.rgba, [bx + 1, -4], EXTENT),
+                expected,
+                "sort {sort}, pivot separation {}",
+                bx - ax
+            );
+        }
+        assert_eq!(host.sprite_world_order(), Some([1, 0].as_slice()));
+        println!(
+            "{recipe}: fixed overlap pixel B, B, B, A at {} units separation",
+            bx - ax
+        );
     }
-    assert_eq!(host.sprite_world_order(), Some([1, 0].as_slice()));
     let scene = host.continuous_source_mut();
     scene.marked.0 = 2;
     scene.marked.1 = 30;
-    let reused = submit(host, device, 6, 1.0);
+    let reused = submit(host, device, 10, 1.0);
     let stats = reused.sample.sprites.expect("sprite stats");
     assert_eq!(stats.dropped_appearance_changes, 1);
-    assert_eq!(pixel(&reused.rgba, [8, -4], EXTENT), GREEN);
-    assert_eq!(pixel(&reused.rgba, [-7, -4], EXTENT), RED);
+    assert_eq!(pixel(&reused.rgba, [23, -4], EXTENT), GREEN);
+    assert_eq!(pixel(&reused.rgba, [-30, -4], EXTENT), RED);
     host.continuous_source_mut().changes.clear();
-    println!(
-        "{recipe}: fixed overlap pixel B, B, B, A and stale address rejected after slot reuse"
-    );
+    println!("{recipe}: stale address rejected after slot reuse");
 }
 
+#[expect(clippy::print_stdout, reason = "report the lifecycle proof by recipe")]
 fn check_view_lifecycle(host: &mut Host, gpu: &thrum_test_support::Gpu, recipe: &str) {
     let resized = [98, 68];
     let before = host
@@ -355,9 +438,9 @@ fn check_view_lifecycle(host: &mut Host, gpu: &thrum_test_support::Gpu, recipe: 
     let (source, alpha, extent) = samples.pictures[before];
     assert_eq!(
         (source.timeline, source.tick, alpha, extent),
-        (1, 6, 1.0, resized)
+        (2, 10, 1.0, resized)
     );
-    assert_eq!(pixel(&pixels, [-7, -4], resized), RED);
+    assert_eq!(pixel(&pixels, [-30, -4], resized), RED);
     println!(
         "{recipe}: view-only creation, resize and device replacement, one endpoint picture at alpha 1"
     );

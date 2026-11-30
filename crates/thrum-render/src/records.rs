@@ -257,6 +257,8 @@ records! {
         additive: f32,
         padding0: u32,
         trim_from_pivot: [f32; 2],
+        picture_scale: [f32; 2],
+        picture_offset: [f32; 2],
     }
     SpriteFrameRecord {
         origin: [u32; 2], size: [u32; 2], page: u32, kind: u32, tile: u32, padding: u32,

@@ -286,7 +286,7 @@ pub struct SpriteFrame<'a> {
     pub rows: &'a [SpriteRow],
 }
 
-/// A frame selected by a picture. Cooked sheets use a stable name handle.
+/// A frame selected by a picture. Named cooked sheets use a stable handle.
 #[derive(Clone, Copy, Debug)]
 pub struct SpriteFrameSelection {
     /// Embedded or cooked sheet slot.
@@ -308,6 +308,14 @@ pub struct SpriteAppearanceChange {
     pub frame: Option<SpriteFrameSelection>,
     /// Replacement straight linear RGBA multiplier. `None` uses the extracted tint.
     pub tint: Option<[f32; 4]>,
+    /// Replacement straight linear flash RGB and mix amount. `None` uses the extracted flash.
+    pub flash: Option<[f32; 4]>,
+    /// Local X and Y scale multipliers about the interpolated pivot. Defaults to one.
+    /// Requires the row to allow picture transforms.
+    pub scale_multiplier: Option<[f32; 2]>,
+    /// World-axis displacement of the interpolated pivot. Defaults to zero.
+    /// Requires the row to allow picture transforms.
+    pub pivot_offset: Option<[f32; 2]>,
     /// Mirror the extracted art orientation horizontally about the pivot.
     pub flip_x: bool,
     /// Omit the draw while keeping the row's retained place.

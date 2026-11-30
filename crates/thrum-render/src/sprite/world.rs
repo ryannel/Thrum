@@ -9,6 +9,14 @@ pub(super) struct OrderedRow {
     pub(super) key: OrderKey,
     centre: [f64; 2],
     radius: f64,
+    picture: PictureAllowance,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PictureAllowance {
+    None,
+    Art,
+    Transform,
 }
 
 #[derive(Clone, Copy)]
@@ -112,6 +120,7 @@ pub(super) fn describe(
         },
         centre,
         radius,
+        picture: PictureAllowance::None,
     })
 }
 
@@ -145,7 +154,6 @@ pub(super) struct WorldRow {
     pub(super) ordered: OrderedRow,
     pub(super) moving: bool,
     has_history: bool,
-    picture_appearance: bool,
 }
 
 impl WorldRow {
@@ -202,6 +210,17 @@ impl SpriteSink<'_> {
     /// Allow picture-local appearance changes on a row pushed in this extraction.
     /// A slot without an admitted row in this publication is skipped and counted.
     pub fn allow_picture_appearance(&mut self, slot: u32) {
+        self.allow_picture(slot, PictureAllowance::Art);
+    }
+
+    /// Allow picture-local appearance, scale and offset on a row pushed in this extraction.
+    /// The retained order treats the row as near every world row on its layer.
+    /// A slot without an admitted row in this publication is skipped and counted.
+    pub fn allow_picture_transform(&mut self, slot: u32) {
+        self.allow_picture(slot, PictureAllowance::Transform);
+    }
+
+    fn allow_picture(&mut self, slot: u32, allowance: PictureAllowance) {
         let row = self
             .world
             .slots
@@ -209,8 +228,12 @@ impl SpriteSink<'_> {
             .and_then(Option::as_mut)
             .filter(|row| row.source == self.source);
         if let Some(row) = row {
-            row.picture_appearance = true;
-            row.bound_picture_appearance(self.picture_extents);
+            if row.ordered.picture != PictureAllowance::Transform {
+                row.ordered.picture = allowance;
+                if allowance == PictureAllowance::Art {
+                    row.bound_picture_appearance(self.picture_extents);
+                }
+            }
         } else {
             self.world.dropped = self.world.dropped.saturating_add(1);
         }
@@ -275,7 +298,6 @@ impl SpriteSink<'_> {
             ordered,
             moving: previous.differs_from(row),
             has_history: old.is_some(),
-            picture_appearance: false,
         });
         self.world.visited.push(slot);
         true
@@ -346,9 +368,11 @@ impl SpriteWorld {
             .as_ref()
             .filter(|row| {
                 Some(row.source) == self.source
-                    && row.picture_appearance
+                    && row.ordered.picture != PictureAllowance::None
                     && row.generation == change.generation
                     && row.ordered.key.identity == change.identity
+                    && (row.ordered.picture == PictureAllowance::Transform
+                        || (change.scale_multiplier.is_none() && change.pivot_offset.is_none()))
             })
     }
 
@@ -364,9 +388,13 @@ impl SpriteWorld {
                 .as_mut()
                 .expect("visited sprite row");
             row.has_history |= same_tick;
-            if row.picture_appearance {
-                row.bound_picture_appearance(picture_extents);
-                continue;
+            match row.ordered.picture {
+                PictureAllowance::Art => {
+                    row.bound_picture_appearance(picture_extents);
+                    continue;
+                }
+                PictureAllowance::Transform => continue,
+                PictureAllowance::None => {}
             }
             if (row.current.sheet as usize) < scene.sheets.len() {
                 continue;
@@ -443,6 +471,9 @@ fn exchanges(left: OrderedRow, right: OrderedRow, band: f64) -> bool {
     }
     if left.key.layer != right.key.layer || left.key.sort - right.key.sort > band {
         return true;
+    }
+    if left.picture == PictureAllowance::Transform || right.picture == PictureAllowance::Transform {
+        return false;
     }
     let reach = left.radius + right.radius + 2.0 * band;
     let dx = left.centre[0] - right.centre[0];

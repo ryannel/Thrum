@@ -238,6 +238,9 @@ fn a_picture_selected_name_uses_the_repacked_frame_and_trim() {
             frame: rig.handles[1],
         }),
         tint: None,
+        flash: None,
+        scale_multiplier: None,
+        pivot_offset: None,
         flip_x: true,
         hidden: false,
     });

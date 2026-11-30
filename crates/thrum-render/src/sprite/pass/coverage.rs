@@ -17,7 +17,9 @@ pub(super) fn coverage_at(
     let position = [0, 1].map(|axis| {
         let before = project(row.previous[axis], row.previous[axis + 2], axis);
         let after = project(row.current[axis], row.current[axis + 2], axis);
-        before + (after - before) * f64::from(alpha)
+        before
+            + (after - before) * f64::from(alpha)
+            + f64::from(row.picture_offset[axis]) * f64::from(view.pixels_per_unit)
     });
     let limit = f64::from(f32::MAX) / 8.0;
     if position
@@ -82,7 +84,9 @@ fn axis_aligned_pixels(start: f64, length: f64, extent: u32) -> f64 {
 fn dimensions(size: [u32; 2], row: &GpuRow, pixels_per_unit: f32, alpha: f32) -> [f64; 2] {
     [0, 1].map(|axis| {
         let scale = row.scales[axis] + (row.scales[axis + 2] - row.scales[axis]) * alpha;
-        f64::from(scale) * f64::from(size[axis]) * f64::from(pixels_per_unit)
+        f64::from(scale * row.picture_scale[axis])
+            * f64::from(size[axis])
+            * f64::from(pixels_per_unit)
     })
 }
 
