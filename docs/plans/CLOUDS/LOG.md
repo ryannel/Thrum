@@ -1532,3 +1532,14 @@ The cost record calls for an isolated ground pass with matching slice values.
 - 2026-11-30 Resolved Must Fix 1 from the design review at `bffae7602dcc`.
   [WP17.7](DESIGN.md#gameplay-cost-wp177) keeps both GPU budgets and judges recurring cloud refresh peaks by presented cadence at the affected height.
   The smooth case passed and the recurring stall failed. [Calculated schedules and verdicts](../../../.orchestrate/evidence/CLOUDS/WP17/refresh-peak-cadence.md).
+
+## WP26 Local density volume trial
+
+- 2026-11-30. Checkpoint `3fab013c8` uses the connected profiles at the near weather keys and in
+  distant local volumes. The view and Sun path skip empty intervals. WorldLight uses the cached
+  light-space path with local refinement at grazing Sun. The unmarked 2 m and 40 m pans and held
+  sunset all have verified elapsed playback on Metal and Chrome. Metal ran at the 67% gameplay
+  floor with TAAU. [Candidate, digest and receipts](../../../.orchestrate/evidence/CLOUDS/WP26/README.md)
+- The builder would hold the whole look at the shipped-game bar. Distant heaps still read as
+  detached forms and the held sunset shows bands in lower clouds. The owner judges this checkpoint
+  for WP26.2 before WP17's capture-off cost and cadence qualification.

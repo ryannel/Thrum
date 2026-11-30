@@ -2098,8 +2098,8 @@
           "statement": "The one local-volume candidate has unmarked 1\u00d7 fair-weather gameplay pans at 2 m and 40 m and a held cloudy sunset on both Metal and Chrome.",
           "inspect": "For each target, do the two pans carry the player from the near crown across the middle heaps to the far bank, and does the held sunset show the ordinary player framing? Do the clips play at normal speed with the gameplay reconstruction, with the checkpoint, form digest and resolved settings recorded alongside, including the 67% Metal floor?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP26/README.md",
           "verdict": "",
           "review": ""
         },
