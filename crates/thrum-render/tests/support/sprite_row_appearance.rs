@@ -195,7 +195,7 @@ pub(crate) fn check() {
             marked: (1, A, SpriteRow::new(0, [-18.0, 8.0])),
             transformable: false,
             neighbour: SpriteRow {
-                sort: Some(-2.0),
+                sort: Some(-10.0),
                 ..SpriteRow::new(1, [3.0, 8.0])
             },
             changes: Vec::new(),
