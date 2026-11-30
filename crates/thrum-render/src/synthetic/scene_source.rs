@@ -31,6 +31,7 @@ pub(super) fn prepare(
     sun_path: Option<&'static str>,
     shadowed: SunShadows,
     selection: ShadowSelection,
+    backend: wgpu::Backend,
     (soft_sun, occlusion): (bool, Option<AmbientOcclusionMethod>),
     fail_pipeline: bool,
     lighting: Option<&crate::atmosphere::AtmospherePrepared>,
@@ -49,6 +50,7 @@ pub(super) fn prepare(
         wetness,
         sun_path,
         shadows: shadowed,
+        scalar_mapped_sun: backend == wgpu::Backend::BrowserWebGpu,
         sun: selection.sun,
         traced_lamps: selection.lamps,
         soft_sun,
@@ -317,6 +319,23 @@ pub(super) fn secondary_with_lighting(
     }
 }
 
+/// Browser WebGPU needs the scalar lookup and accumulation for exact mapped Sun coverage.
+/// Each opaque draw consumes the same prepared source.
+pub(super) fn select_mapped_sun(mut source: String, scalar: bool) -> String {
+    if scalar {
+        let start = source.find("fn receiver_gap(").expect("mapped Sun filter");
+        let end = start
+            + source[start..]
+                .find("\n// The first layer owns the projection")
+                .expect("mapped Sun filter end");
+        source.replace_range(
+            start..end,
+            wgsl!(@bytes "synthetic/forward/scalar_mapped_sun.wgsl"),
+        );
+    }
+    source
+}
+
 pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let atmosphere = variant.atmosphere.present();
     let air_shadow = variant.atmosphere.air_shadow();
@@ -342,6 +361,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             variant.lighting,
         )
     };
+    let source = select_mapped_sun(source, variant.scalar_mapped_sun);
     let source = apply_providers(source, variant.cloud.present(), variant.shadows);
     let source = if ambient {
         let (closure, transmission) = if atmosphere {
@@ -585,6 +605,7 @@ mod ambient_occlusion_selection {
                 wetness: None,
                 sun_path: None,
                 shadows: SunShadows::Disabled,
+                scalar_mapped_sun: false,
                 sun: SunShadowMethod::Maps,
                 traced_lamps: false,
                 soft_sun: false,
