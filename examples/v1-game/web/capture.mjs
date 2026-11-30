@@ -28,6 +28,7 @@ const heldSetup = witness !== 'off' || atmosphere !== 'off' || chartProof;
 const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
+const cloudSpool = cloudView && clouds === 'world-light-local-volumes' && mode === 'realtime';
 const configuredExportSlots = Number(query.get('export-slots'));
 const allowedExportSlots = atmosphereMotion || chartProof || cloudView ? [24, 32, 64, 128] : [24, 32, 64];
 const exportSlots = (governed || spriteField || scene === 'exit' || heldSetup || clouds !== 'off') && allowedExportSlots.includes(configuredExportSlots) ? configuredExportSlots : 8;
@@ -73,7 +74,7 @@ function drain() {
       reusablePixels.push(reply.pixels);
       if (reply.retries.length) (record.export_retries ??= []).push(...reply.retries);
       if (reply.error) throw new Error(reply.error);
-      if (spriteField) metadata.rgba_sha256 = reply.rgba_sha256;
+      if (spriteField || cloudSpool) metadata.rgba_sha256 = reply.rgba_sha256;
     }) : uploadCapture(ordinal, image, retry => (record.export_retries ??= []).push(retry));
     const task = upload
       .catch(error => { exportError = String(error); }).finally(() => inflight.delete(task));
@@ -103,7 +104,7 @@ async function runCapture() {
   record.effective_route = route;
   record.scene = scene;
   if (useUploadWorker) {
-    uploadWorker = await startCaptureUploadWorker();
+    uploadWorker = await startCaptureUploadWorker({ spool: cloudSpool });
     const bytes = route.render_extent[0] * route.render_extent[1] * (source === 'scene-linear' ? 8 : 4);
     for (let index = 0; index < exportSlots; index++) reusablePixels.push(new Uint8Array(bytes));
   }
@@ -550,6 +551,11 @@ async function captureSpriteField() {
     fail(`incomplete sprite capture: renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
   }
   if (record.images.at(-1).submit_ms - record.images[0].submit_ms < (spriteStatus ? 4200 : spriteSheets || spriteScroll ? 3500 : 20000)) fail('sprite capture interval was too short');
+  await downloadSubmittedSpool(extent, 'sprites-field.rgba');
+  record.complete = true;
+}
+
+async function downloadSubmittedSpool(extent, name) {
   record.spool_bytes = await uploadWorker.seal();
   const directory = await navigator.storage.getDirectory();
   const entry = await directory.getFileHandle('sprite-capture.rgba');
@@ -561,9 +567,8 @@ async function captureSpriteField() {
   // or an HTTP request per frame. The runner owns the download directory.
   const download = document.createElement('a');
   download.href = URL.createObjectURL(file);
-  download.download = 'sprites-field.rgba';
+  download.download = name;
   download.click();
-  record.complete = true;
 }
 
 async function captureCloudView(view, extent) {
@@ -725,17 +730,10 @@ async function captureCloudView(view, extent) {
         }
         if (['lapse', 'preset'].includes(motion.kind)) applyCaptureParameters(JSON.stringify(cloudEdit), heldTime + timestamp);
       }
-      // Keep enough export slots for all in-flight GPU readbacks. An
-      // opportunity refused here has no submission, while the camera and
-      // preview still run on the elapsed wall clock.
-      const boundedExport = clouds === 'world-light-local-volumes';
-      if (boundedExport) drain();
-      const exportBackpressure = boundedExport && inflight.size >= exportSlots - 8;
       const before = game.presented();
-      if (!exportBackpressure) game.frame(heldTime + timestamp);
+      game.frame(heldTime + timestamp);
       const opportunity = { ordinal: ordinal++, requested_ms: requested, frame_ms: timestamp,
         returned_ms: performance.now(), tick: game.committed_tick(), raf_ms: rafMs };
-      if (exportBackpressure) opportunity.skipped = 'capture export backpressure';
       if (motion) {
         opportunity.cloud_edit = cloudEdit;
         if (game.presented() !== before) {
@@ -761,6 +759,7 @@ async function captureCloudView(view, extent) {
       || record.renderer_omissions || record.export_omissions || exportError) {
     fail(`incomplete cloud view: ${record.images.length} images, renderer=${record.renderer_omissions}, export=${record.export_omissions ?? 0}, error=${exportError}`);
   }
+  if (cloudSpool) await downloadSubmittedSpool(extent, 'cloud-view.rgba');
   record.complete = true;
 }
 
