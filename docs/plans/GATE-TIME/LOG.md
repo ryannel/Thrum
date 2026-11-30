@@ -299,3 +299,9 @@
   the detached cache on both the singleton builder and batch merge routes after a legacy-only fallback.
   The proof traces each ordinary caller through cutover and checks file preservation and the caller-local
   verdict with an additional ignored file under `examples/water/target`.
+- 2026-11-30 WP22 moved the default water test products to the workspace target. The configured
+  launcher preserves the two recognized legacy products under the caller's workspace target as a
+  unit and admits a legacy-only caller to the detached cache. Additional caller inputs keep the
+  configured invocation local. The Mac fixture checks both caller paths and the local verdict.
+  The window collector retains independent activation markers and Git evidence for exclusions
+  while routine records expire. [Mac fixtures](../../../.orchestrate/evidence/GATE-TIME/WP22/item-checks.json)

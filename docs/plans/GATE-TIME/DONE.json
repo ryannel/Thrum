@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP22.1",
