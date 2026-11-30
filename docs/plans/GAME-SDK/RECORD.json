@@ -1008,7 +1008,7 @@
       }
     },
     "WP12": {
-      "definitions": "27c92b536bace93b5aa6dc28887088c5959928deeb330922f405a3321490ed1b",
+      "definitions": "d344e76a8069740bc695d74128b026b3d55ffe1b448662be8135aaedc188e71b",
       "reviews": [
         {
           "verdict": "fail",
@@ -1241,46 +1241,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
-        "at": "2026-11-28T17:04:25Z"
-      },
-      "ready_for_review": {
-        "commit": "7396882c4594e5f12c4c1f50011587452bae3433",
-        "checked": "7396882c4594e5f12c4c1f50011587452bae3433",
-        "at": "2026-11-30T01:51:36Z",
-        "reused": [
-          "WP12.1",
-          "WP12.2",
-          "WP12.3",
-          "WP12.4",
-          "WP12.5",
-          "WP12.6",
-          "WP12.7",
-          "WP12.8",
-          "WP12.9",
-          "WP12.10"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 252508,
-          "cached": 45461504,
-          "output": 50793,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 252508,
-          "cached": 45461504,
-          "output": 50793,
-          "turns": 2
-        }
+        "task": "Diagnose GAME-SDK WP12. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so",
+        "at": "2026-11-30T02:25:44Z"
       }
     },
     "WP3": {
@@ -1435,11 +1397,15 @@
     {
       "task": "The main-branch check workspace-tests keeps failing, and the bisect can't name a commit because the same failures appear on the commit it marked good (b2fbc38ac). The failures are all time limits hit while up to ten builders and their merge checks load the Mac: the Apple-tile native baseline comparison (apple_tile_m1 \"portable-route-motion: writer deadline\", and the whole stage timing out after 3000 s), script-suite captures that time out after 180 s, the 2D profile guard, and a game-rules `rules-entry` subprocess timeout. Logs: .git/orchestrate/main-checks/workspace-tests/logs/ (newest first).\n\nOwner direction (20-21 Nov): the fastest test suite possible, long tests on main rather than in merge checks, small worlds and CPU first. So the fix is not longer timeouts. Find which of these tests are real-time or capture-bound, and plan the fix in the owning modules: make them independent of machine load where they can be (fixed-step or offscreen timing instead of wall-clock deadlines), and move the ones that must measure real time out of workspace-tests into a separately scheduled tier that runs only on a quiet machine. Keep every check that guards correctness. Name the owning module and work package for each change.\n",
       "at": "2026-11-29T10:44:08Z"
+    },
+    {
+      "task": "Diagnose GAME-SDK WP12. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/GAME-SDK/WP12-review-1.md, .orchestrate/evidence/GAME-SDK/WP12-review-2.md, .orchestrate/evidence/GAME-SDK/WP12-review-3.md, .orchestrate/evidence/GAME-SDK/WP12-review.md. What failed in each review: review 1 (2026-11-29): A box stops at an internal seam in a tiled wall (WP12.6), new; Initial penetration resolves against an interior tile edge (WP12.7), new; A misspelled RON field omits its nearest name (WP12.3), new; A scaled child loses part of its post-teleport sweep (outside the items), new; A glyph spawn silently drops its sole action map (outside the items), new; A missing fixture ID survives startup (outside the items), new; Nested content skips its declared validator (outside the items), new; Content rejects documented world-data field types (outside the items), new; A level mark cannot be stored in world data (outside the items), new | review 2 (2026-11-29): A ray passes through a solid wall at a tile-row boundary (WP12.6), new; A missing fixture ID survives startup (outside the items), repeated; Content rejects documented world-data field types (outside the items), repeated; A misspelled RON enum value omits its nearest name (WP12.3), new | review 3 (2026-11-30): A ray passes through a solid wall at a tile-row boundary (WP12.6), repeated; A diagonal ray reports an internal tile edge as the wall normal (WP12.6), new; Content rejects documented world-data field types (outside the items), repeated | review 4 (2026-11-30): A one-way platform loses support at its own landing position (WP12.6), new; Content rejects documented world-data field types (outside the items), repeated. A plan you keep ends with `KEEP GAME-SDK WP12: ...`. The lead's view: the tile-collision findings (seams, internal edges, row joins, one-way landing) share one cause: tiles are tested as separate cells or rows rather than as merged solid geometry. Consider whether the fix is to build merged collision shapes (merged runs or edge chains with internal edges removed) or a grid traversal that handles seams by construction, with a property test over random rays and moves on tiled levels, instead of patching per case. Also decide whether the repeated content field-type finding becomes an item or a later work package.",
+      "at": "2026-11-30T02:25:44Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-29T10:44:08Z"
+    "host": "codex",
+    "at": "2026-11-30T02:25:44Z"
   },
   "design_history": [
     {

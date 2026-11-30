@@ -451,7 +451,7 @@
     {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
-      "status": "in_progress",
+      "status": "not_started",
       "quality_bar": "Skylark's rules read like worked example D. A game author gives the move the hero's own collider and the level from the file. Each contact answers where and when the hero met something. WP2's published 2D contact tolerance applies. A rewind restores the actual level, contacts and hero state at the chosen tick.",
       "items": [
         {
@@ -460,50 +460,50 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP12/follow_cost.py",
           "ask": "Where do exceptional legs live? Trace an ordinary mover and a sliding one from follow to motion_of and the next tick. Does the common path use the existing tick-start and end poses without reserving leg storage per transform or adding the scratch path to the committed digest?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.1.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.2",
           "statement": "Skylark enters a scene with a typed level ID and loads its RON tile map in the enter function. A glyph's spawn function reads Placed and a content record, supplies the required component of a Prefab<N>, and places one entity at each cell centre in row order. The next rule reads the positions, authored turn and scale, and supplied values. Giving the required component before or after point placement gives the same result, including after rewind and replay. Startup refuses a spawn function defined outside the game's rules module and identifies the function and module. Guard: a windowless game with repeated glyphs and the two placement orders.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^placed_glyphs::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.2-launch-fix.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.3",
           "statement": "A typed RON record and its cross-record validator run through game().test() before the first tick. A valid record reads a decimal as Num, resolves an optional ID and lets its validator count a map's glyphs. Reject a bad field type, an unknown glyph, a missing ID declared only for an untaken rule branch, an unresolved prefab, a record the glyph-count validator rejects and a level whose validator asks for Content of an enemy type with no matching enemy. Report the stable code, offending file or declaration, field where applicable, cause and fix, with the nearest existing name for a misspelling. A raw float in a Content field fails to compile. A fixture added with with_content is read through test_id and content and its value reaches a game.run closure. Guard: valid and refused content through the public SDK.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-startup-timeout.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.4",
           "statement": "Loading a map, adding a second map at an offset and adding a rectangle build the collision described by those pieces. A ray and a move find each wall at its own origin. A LevelPiece kept in a resource removes its rectangle once, frees one recipe slot and lets the move through. Rewind restores the wall and replay removes it again. Adding a piece beyond the configured limit or asking for a mark that occurs zero or twice refuses the tick. Read back the recipe's count, its ray and move answers, the spawned entities and the digest as they stood before the refused tick. Guard: small levels read after the editing rule, rollback, rewind and replay.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_pieces::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.4.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.5",
           "statement": "Two tile maps in different fields of one content record and maps in a list give their own wall positions when loaded, including after rewinding across a different load. Loading the same map at the same origin with either of two drawn_with sheets, with no other world value recording the choice, gives different world digests. Rewind restores the earlier digest. Rays and moves agree for both sheets and a build count shows one fixed collision for the shared solid recipe across the loads and rewind. Guard: map identities, collision answers and rebuild count.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_identity::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.5.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.6",
@@ -512,48 +512,48 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.7",
           "statement": "A swept circle reaching a flat wall reports first contact on the face, zero depth and remaining motion ending at the path's end. Starting in contact reports fraction zero, the starting place, an outward nonzero normal, zero depth and the whole motion. For radius 1 with the centre half a unit inside the face, the same fields report depth 1.5 and applying normal \u00d7 depth puts the circle exactly touching, clear of the interior. Both initial contacts are also reported on a path leading away. A move that starts inside reports that hit first, removes inward motion, travels the tangential or outward part and applies no automatic push. Guard: the three level contacts under WP2's 2D tolerance.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_depth::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.7-review-fix.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.8",
           "statement": "A followed slide, a move stopped early and a carried rider meet other movers at the times in the WP12 worked cases in DESIGN.md under The work packages. With summed radii 0.20, the (3,3) step hits the still circle on the wall leg after one third of the tick, at three units per tick of approach speed. It misses an early crossing and hits one on time. The straight chord misses the still circle. An explicit position write after follow restores straight travel, and an unobstructed follow agrees with a position write. For the (4,0) step stopped at (1,0), the first hit is at one eighth, versus one half for the written endpoint. The late crossing at x = 0.75 misses only the followed path. A last-quarter hit at rest has the endpoint, zero remaining motion and the incoming circle's approach speed. For both moves check hit position plus remaining motion against the endpoint. Guard: timed sweeps before and after rewind and replay.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^followed_moves::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.8.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.9",
           "statement": "Following a carry of (2,0) then a zero step retains the hit at fraction 0.4. Adding a (0,1) step from the rider's place reports the circle at (1,0.5) between 0.4 and 0.5 and misses the one at (2,0.5). Writing the carry by hand before following the second move gives the same two answers. Following the second move from another place starts the path there and misses the first circle. Read the same hits and fractions after rewind and replay. Guard: example D's rider cases with summed radii 0.20.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^carried_rider::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.9.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.10",
           "statement": "Skylark's own windowless game tests take the hero from its start mark across a level read from a file. At 60 Hz, pressing jump two ticks after leaving the ledge gives upward velocity. Pressing after eight leaves the hero airborne and falling. A press buffered just before landing produces one jump. Touching spikes starts that hero's dying timer and its expiry teleports the hero to the last flag. A rule reads Feel's registered defaults and the value the test sets. A rule group restricted to two of three phases runs only in those two. The entered scene reads a List from its fields and a rule reads a Side from a component. Guard: ordinary tests of the game's rules against thrum with default features off.",
           "check": "cargo nextest run --locked --offline -p skylark --no-default-features --test it -E 'test(/^skylark_rules::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.10.log",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.11",
@@ -562,7 +562,9 @@
           "ask": "Trace one shared row edge and one exposed face from recipe compilation to a ray and a character move. Where is their exposure decided and reused by both queries, and how does a tile overlap still identify the authored cells?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.12",
@@ -570,23 +572,14 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=content_fields::authored_world_values_reach_a_rule)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
-      "findings": [
-        {
-          "name": "A one-way platform loses support at its own landing position",
-          "item": "WP12.6",
-          "different": "Both earlier ray cases now return the exterior wall contact. This failure occurs after a box or circle lands from above on a one-way tile. Its own rounded endpoint is classified as below the platform.",
-          "repeat": false
-        },
-        {
-          "name": "Content rejects documented world-data field types",
-          "repeat": true
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
+      "diagnoses": 1
     },
     {
       "id": "WP3",
