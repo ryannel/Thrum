@@ -823,12 +823,14 @@
       "items": [
         {
           "id": "WP7.1",
-          "statement": "Submitted pixels show one moving world sprite at the two interior poses predicted by the host fractions for the same published endpoints. Its selected frame, tint and horizontal flip appear there. Hiding it reveals its neighbour, omitting the change restores the base art and retained order, and a tint confined to a discarded picture is absent from the next submission. For two stationary rows A and B with disjoint 2×2 base frames six world units apart at unit density and scale, A's selected opaque 16×2 frame reaches B. With band 1 and B's sort value zero, the same overlap pixel shows B, B, B, then A as A's value takes −0.25, +0.25, −0.25, then +1.25 on successive ticks.",
+          "statement": "Submitted pixels show one moving world sprite at the two interior poses predicted by the host fractions for the same published endpoints. Its selected frame, tint and horizontal flip appear there. Hiding it reveals its neighbour, omitting the change restores the base art and retained order, and a tint confined to a discarded picture is absent from the next submission. For two stationary rows A and B with disjoint 2\u00d72 base frames six world units apart at unit density and scale, A's selected opaque 16\u00d72 frame reaches B. With band 1 and B's sort value zero, the same overlap pixel shows B, B, B, then A as A's value takes \u22120.25, +0.25, \u22120.25, then +1.25 on successive ticks.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=appearance_on_retained_world_row)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.2",
