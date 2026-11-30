@@ -75,16 +75,34 @@ def sample_load(stop, path):
 
 def paired_host_samples(folder):
     """Keep the one-second idle and unrelated build/device activity seen by a take."""
+    host = json.loads((folder / 'host-load.json').read_text())
+    launch = json.loads((folder / 'launch.json').read_text())
+    scope = launch.get('host_sample_scope', 'whole take')
+    start = end = None
+    if scope == 'authored Chrome route':
+        manifest = json.loads((folder / 'browser/manifest.json').read_text())
+        runtime = json.loads((folder / 'browser/runtime.json').read_text())
+        first, last = launch['requested_ticks']
+        clock = manifest.get('page_time_origin_ms')
+        raf = [row['raf_ms'] for row in runtime['opportunities'] if first <= row['tick'] <= last]
+        if not isinstance(clock, (int, float)) or not raf:
+            raise ValueError(f'{folder.name}: no browser clock for the host-load window')
+        start, end = ((clock + bound) / 1000 for bound in (raf[0], raf[-1]))
+    observed_start = datetime.fromisoformat(host['start']).timestamp()
     idle = []
-    for line in (folder / 'system-iostat.txt').read_text().splitlines()[3:]:
+    # After the since-boot row, iostat reports consecutive one-second intervals.
+    for index, line in enumerate((folder / 'system-iostat.txt').read_text().splitlines()[3:]):
         fields = line.split()
-        if len(fields) >= 6 and all(value.isdigit() for value in fields[-6:-3]):
+        if ((start is None or start <= observed_start + index + 0.5 <= end) and
+                len(fields) >= 6 and all(value.isdigit() for value in fields[-6:-3])):
             idle.append(int(fields[-4]))
     jobs = []
-    launch = json.loads((folder / 'launch.json').read_text())
     native = launch['command'][0] if launch['row'] != 'chrome' else None
-    for line in (folder / 'process-load.jsonl').read_text().splitlines():
+    process_rows = (folder / 'process-load.jsonl').read_text().splitlines()
+    for line in process_rows:
         sample = json.loads(line)
+        if start is not None and not start <= datetime.fromisoformat(sample['at']).timestamp() <= end:
+            continue
         compiler = device = 0.0
         rows = {row.split(maxsplit=3)[0]: row.split(maxsplit=3)
                 for row in sample['leaders'] + sample['builds_and_device_jobs']}
@@ -96,12 +114,14 @@ def paired_host_samples(folder):
                     ('/target/' in command and ('/deps/' in command or '/out/' in command))):
                 device += float(cpu)
         jobs.append([round(compiler, 1), round(device, 1)])
-    host = json.loads((folder / 'host-load.json').read_text())
-    return {'idle': idle, 'jobs': jobs, 'power_profiles': host['power_profiles']}
+    return {'idle': idle, 'jobs': jobs, 'process_samples': len(process_rows),
+            'scope': scope, 'power_profiles': host['power_profiles']}
 
 
 def verify_paired_host(left, right):
     """Reject a sustained load change while allowing a shared loaded host."""
+    if left['scope'] != right['scope']:
+        raise ValueError('Host traces cover different portions of the paired takes')
     for take in (left, right):
         if (len(take['idle']) < 4 or len(take['jobs']) < 4 or
                 not all(0 <= idle <= 100 for idle in take['idle']) or
@@ -172,7 +192,7 @@ def check_route_coverage(recipe, presents, first, last):
 
 
 def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None,
-            pair_attempt=None, locks_held=False, cooker=None, capture_source=None):
+            pair_attempt=None, locks_held=False, cooker=None, capture_source=None, match_host=False):
     from apple_governor_proof import awake_display
 
     if arm not in ('control', 'detailed', 'fixed'):
@@ -227,6 +247,7 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         'artifact_sha256': showcase.sha256(wasm if recipe == 'chrome' else Path(command[0])),
         'held_pose': held, 'build': build,
         'pair_attempt': pair_attempt, 'locks_held': locks_held,
+        'host_sample_scope': 'authored Chrome route' if match_host and recipe == 'chrome' else 'whole take',
         'authored_route_sha256': showcase.sha256(ROUTES[scene]),
         'selections': row['expect'], 'requested_ticks': [route['origin_tick'], end],
         'switches': {key: value for key, value in (switches or {}).items() if key.startswith('THRUM_')},
@@ -289,7 +310,7 @@ def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, h
                 power = power_profile() if match_host else None
                 run_arm(session, name, recipe, scene, arm, stores, held=held, binary=folder / 'v1-game',
                         web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held,
-                        cooker=cooker, capture_source=(capture_sources or {}).get(label))
+                        cooker=cooker, capture_source=(capture_sources or {}).get(label), match_host=match_host)
                 if power is not None:
                     host_path = session / name / 'host-load.json'
                     host = json.loads(host_path.read_text())

@@ -133,7 +133,7 @@ def verify_row(row, builds, recipe, scene):
                     'The valley has no source sample with the executed unmeasured work')
         artifact = build['wasm_sha256' if recipe == 'chrome' else 'v1_game_sha256']
         verify_run(run, key, recipe, arm, artifact, label)
-        require(len(run['host_samples']['jobs']) == run['process_samples'],
+        require(len(run['host_samples']['jobs']) <= run['host_samples']['process_samples'] == run['process_samples'],
                 f'{key}: process sample count differs from the host trace')
         if recipe != 'chrome':
             verify_refresh_sources(run)

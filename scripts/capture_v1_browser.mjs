@@ -361,6 +361,13 @@ try {
     return r.result.value ? JSON.parse(r.result.value) : undefined;
   }, 180000, 'submitted-output route');
   manifest.load_after = loadavg();
+  if (frameCost !== 'off') {
+    const clock = await cdp.call('Runtime.evaluate', {
+      expression: 'performance.timeOrigin',
+      returnByValue: true,
+    }, sessionId);
+    manifest.page_time_origin_ms = clock.result.value;
+  }
   if (args['wasm-receipt'] === 'on') {
     const receipt = await cdp.call('Runtime.evaluate', {
       // The capture page instantiates one module. An absent or ambiguous receipt cannot prove its identity.
