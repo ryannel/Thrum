@@ -2045,7 +2045,7 @@
         {
           "verdict": "fail",
           "commit": "8d4c1fe7227508d017dad922454611cf5e668b71",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review-3.md",
           "items": {
             "WP21.1": "pass",
             "WP21.2": "fail",
@@ -2075,6 +2075,33 @@
             "turns": 1
           },
           "at": "2026-11-30T13:03:36Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "3586b19e0456f6182a6ca6f26d92b66470e61e03",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass",
+            "WP21.3": "pass"
+          },
+          "summary": "WP21 passes all three items. Two interleaved comparisons on the M3 Max completed the same 398 cases with fewer timeouts and shorter retry time, and the first comparison retained a 4.931 s gain after allowing for the observed difference in load near final exit. A fresh run confirmed the 14-slot limit and execution deadline, and the three qualification commands had a median of 296.052 s.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 101334,
+            "cached": 2268288,
+            "output": 8435,
+            "turns": 1
+          },
+          "at": "2026-11-30T19:20:09Z"
         }
       ],
       "authorised": {
@@ -2107,6 +2134,13 @@
           "output": 711403,
           "turns": 9
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3586b19e0456f6182a6ca6f26d92b66470e61e03",
+        "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+        "checked": "91b8f8f8e2026c8b33edc772e5ed38e76a7c65e6",
+        "at": "2026-11-30T19:20:09Z"
       }
     }
   },

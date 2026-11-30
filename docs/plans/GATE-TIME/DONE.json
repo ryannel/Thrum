@@ -1023,7 +1023,7 @@
     {
       "id": "WP21",
       "name": "Overlapping Rust checks finish sooner under builder load",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP21.1",
@@ -1043,7 +1043,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP21/configured-repeat/interleaved-sdk/record.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         },
         {
@@ -1060,14 +1060,7 @@
       "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
-      "diagnosed_for_planner_finding": true,
-      "findings": [
-        {
-          "name": "The paired commands finish under materially different outside load",
-          "item": "WP21.2",
-          "repeat": false
-        }
-      ]
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP5",
