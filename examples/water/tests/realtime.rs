@@ -19,6 +19,7 @@ const MAX_SUBMISSIONS: usize = 120;
 const CHANNEL_SUBMISSIONS: usize = 180;
 const DIVE_SUBMISSIONS: usize = 190;
 const DIVE_CROSSING_SECONDS: f64 = 4.0;
+const LENS_DRY_CLEARANCE: f64 = 2.0;
 const DIVE_CROSSING_HZ: f64 = 17.0;
 const CAUSTIC_WINDOW_CAMERA_TRAVEL: f64 = 10.0;
 const RIVER_SUBMISSIONS: usize = 240;
@@ -363,7 +364,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         );
     }
     if let Some((_, site)) = dive_site {
-        let (depth, pitch) = held_dive.unwrap_or((-site.crossing_depth(), 0.0));
+        let (depth, pitch) = held_dive.unwrap_or((
+            if temporal_crossing {
+                -LENS_DRY_CLEARANCE
+            } else {
+                -site.crossing_depth()
+            },
+            0.0,
+        ));
         let follow = u8::from(
             dive_travel.is_some()
                 || (route == "under-light" && held_dive.is_some_and(|(depth, _)| depth == 0.0)),
@@ -714,7 +722,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             if temporal_crossing {
                 let progress = (elapsed / interval).clamp(0.0, 1.0);
                 let submerge = 0.5 - 0.5 * (progress * std::f64::consts::TAU).cos();
-                let depth = (crossing + 1.25).mul_add(submerge, -crossing);
+                let depth = (LENS_DRY_CLEARANCE + 1.25).mul_add(submerge, -LENS_DRY_CLEARANCE);
                 let pitch = 45.0 * submerge;
                 runtime.parameters(&format!(
                     r#"{{"camera.depth":{depth:.4},"camera.pitch":{pitch:.4}}}"#,
@@ -1085,6 +1093,11 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             },
             |(depth, pitch)| json!({"depth":depth,"pitch":pitch}),
         );
+        if temporal_crossing {
+            record["maximum_depth"] = json!(1.25);
+            record["dry_clearance"] = json!(LENS_DRY_CLEARANCE);
+            record["maximum_pitch"] = json!(45.0);
+        }
         record["sun_elevation"] = json!(dive_light);
         record["surface_follow"] = json!(
             dive_travel.is_some()

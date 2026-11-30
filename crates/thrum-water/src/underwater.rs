@@ -1,7 +1,7 @@
 use glam::{Mat4, Vec3, Vec3Swizzles, Vec4};
 use thrum_render::contribution::ContributionFrame;
 use thrum_sea_model::{LongWaves, Spectrum};
-use thrum_water_model::Map;
+use thrum_water_model::{BodyKind, Map};
 
 pub(crate) mod cut_gpu;
 pub(crate) mod history;
@@ -97,6 +97,14 @@ impl Underwater {
                 .transformed_ceiling
                 .is_some_and(|upper| upper < plane.lowest);
         }
+        // Each still body owns its own gain and level. Combining the sea's
+        // wave envelope with the lake's level can keep a dry lens admitted.
+        if map.surf_profile().is_none()
+            && matches!(admission.domain, ShortWaveDomain::Mapped)
+            && self.still_bodies_below(map, plane.lowest)
+        {
+            return true;
+        }
         let Some(gains) = admission
             .domain
             .gain_ranges(map, centre, radius, self.heights)
@@ -157,6 +165,34 @@ impl Underwater {
         let roof = level + long + short;
         let rounding = f64::from(f32::EPSILON) * 16.0 * roof.abs().max(plane.lowest.abs()).max(1.0);
         roof + rounding < plane.lowest
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "include the rounded GPU body level and wave gains in each bound"
+    )]
+    fn still_bodies_below(&self, map: &Map, lowest: f64) -> bool {
+        let envelopes = [
+            self.long_amplitude,
+            self.short[0].amplitude * self.short[0].geometry_weight(0.25),
+            self.short[1].amplitude * self.short[1].geometry_weight(0.25),
+            self.short[2].amplitude * self.short[2].geometry_weight(0.25),
+        ];
+        (0..).map_while(|index| map.body(index)).all(|body| {
+            if !matches!(body.kind, BodyKind::Sea | BodyKind::Basin { .. }) {
+                return false;
+            }
+            let level = f64::from(body.level as f32 + body.stage.value as f32);
+            let amplitude = body
+                .gains
+                .iter()
+                .zip(envelopes)
+                .map(|(&gain, upper)| f64::from(gain as f32) * upper)
+                .sum::<f64>();
+            let roof = 1.001_f64.mul_add(amplitude, level);
+            let rounding = f64::from(f32::EPSILON) * 16.0 * roof.abs().max(lowest.abs()).max(1.0);
+            roof + rounding < lowest
+        })
     }
 }
 

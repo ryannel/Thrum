@@ -50,7 +50,15 @@ await fs.mkdir(output,{recursive:true});
 const waterHistoryObserver = `
   const writeWaterBuffer=GPUQueue.prototype.writeBuffer;
   globalThis.__waterParameters=null;
+  globalThis.__lensHistory=null;
   GPUQueue.prototype.writeBuffer=function(buffer,offset,data,start,size){
+    if(buffer.label==='water lens history inputs'&&offset===0){
+      const byteStart=(start??0)*(data.BYTES_PER_ELEMENT??1);
+      const source=new DataView(data.buffer??data,(data.byteOffset??0)+byteStart,96);
+      __lensHistory={lens_admitted:source.getUint32(84,true)!==0,
+        lens_previous_admitted:source.getUint32(88,true)!==0,
+        lens_medium_compared:source.getUint32(92,true)!==0};
+    }
     if(buffer.label==='water parameters'&&offset===0){
       const byteStart=(start??0)*(data.BYTES_PER_ELEMENT??1);
       const source=new DataView(data.buffer??data,(data.byteOffset??0)+byteStart,16);
@@ -975,7 +983,7 @@ try {
   const evaluate=async expression=>{const r=await cdp.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sid);if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const pixels=async expression=>{
     const size=await evaluate(`${expression}.length`),chunks=[];
-    const chunkSize=1024*1024;
+    const chunkSize=(mode==='realtime'?8:1)*1024*1024;
     for(let offset=0;offset<size;offset+=chunkSize){
       const data=await evaluate(`(()=>{
         const bytes=${expression}.subarray(${offset},${offset+chunkSize});
@@ -2240,8 +2248,14 @@ try {
     const craftPass=routeParams.has('foam')&&process.env.THRUM_WATER_ROUTE==='craft-pass';
     const lensCrossing=dive&&process.env.THRUM_WATER_ROUTE==='lens-crossing';
     const waterMotion=shoreWalk||fleetPan||craftPass;
+    const timedBeach=surfInspection&&view<=1;
+    const timedUnderLight=dive&&process.env.THRUM_WATER_ROUTE==='under-light';
+    const routeDuration=lensCrossing||shoreWalk||timedBeach||timedUnderLight ? 5000
+      : seaVista ? 2200 : fleetPan||craftPass ? 4000 : 1800;
+    const exportFrames=captureScale!==null&&routeDuration>1800?240:120;
     const duration=quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
-      captureScale!==null?1800:surfInspection?12000:dive?5000:waterMotion?4000:1000;
+      captureScale!==null?routeDuration:surfInspection?12000:dive?5000:waterMotion?4000:1000;
+    const lensDryClearance=2.0;
     const spacing=captureScale!==null?0:quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
     if(shoreWalk){
       const view=Number(process.env.THRUM_WATER_CHANNEL_CAMERA??6);
@@ -2255,10 +2269,11 @@ try {
       now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
     }
     if(dive){
-      const [depth,pitch]=diveView??[-diveDepth,0];
+      const [depth,pitch]=diveView??[lensCrossing?-lensDryClearance:-diveDepth,0];
       result.dive_camera=diveView?{depth,pitch,bearing:diveBearing,sun:diveSun}:
         {sweep_depth:diveDepth,maximum_depth:diveTravel,pitch,bearing:diveBearing,sun:diveSun};
       const surfaceFollow=depthTour||(process.env.THRUM_WATER_ROUTE==='under-light'&&diveView?.[0]===0);
+      if(lensCrossing)Object.assign(result.dive_camera,{dry_clearance:lensDryClearance, maximum_depth:1.25, maximum_pitch:45});
       result.dive_camera.surface_follow=surfaceFollow;
       result.dive_camera.setback=diveSetback;
       result.dive_camera.lateral=diveLateral;
@@ -2311,7 +2326,7 @@ try {
       globalThis.__opportunities=0;const presented=()=>Number(/presented=(\\d+)/.exec(game.frame_info())[1]);
       globalThis.__firstPresented=presented();globalThis.__expected=0;
       globalThis.__waterHistoryBySubmission={};
-      const collect=()=>{let image;while((image=game.capture())){if(__motion.length>=120)throw Error('motion export reached its 120-image allowance');__motion.push(image);}};
+      const collect=()=>{let image;while((image=game.capture())){if(__motion.length>=${exportFrames})throw Error('motion export reached its ${exportFrames}-image allowance');__motion.push(image);}};
       const drain=()=>{
         collect();
         if(__motion.length===__expected){
@@ -2343,7 +2358,7 @@ try {
           }
           if(${lensCrossing}){
             const submerge=0.5-0.5*Math.cos(2*Math.PI*elapsed/${duration});
-            game.edit_control('camera.depth',(${diveDepth}+1.25)*submerge-${diveDepth});
+            game.edit_control('camera.depth',(${lensDryClearance}+1.25)*submerge-${lensDryClearance});
             game.edit_control('camera.pitch',45*submerge);
           }else game.edit_control('camera.depth',depth);
         }
@@ -2375,11 +2390,11 @@ try {
         }
         const wait=${depthTour}&&Math.min(elapsed,${duration}-elapsed)<4000?115:${spacing};
         if(elapsed-lastOpportunity>=wait){
-          if(${captureScale!==null})__waterParameters=null;
+          if(${captureScale!==null}){__waterParameters=null;__lensHistory=null;}
           game.frame(${surfInspection||dive||quarterTurn||captureScale!==null?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
           if(${captureScale!==null}&&__waterParameters){
             const serial=Number(/submission=(\\d+)/.exec(game.frame_info())[1]);
-            __waterHistoryBySubmission[serial]=__waterParameters;
+            __waterHistoryBySubmission[serial]={...__waterParameters,...__lensHistory};
           }
         }
         if(game.capture_omissions())throw Error('submitted motion observer omitted an image');
@@ -2409,6 +2424,7 @@ try {
     let clockOrigin=dive?undefined:now/1000;
     for(let i=0;i<count;i++){
       const image=await evaluate(`({identity:__motion[${i}].identity,frame:__motion[${i}].frame})`),rgba=await pixels(`__motion[${i}].rgba`);
+      await evaluate(`__motion[${i}].rgba=null`);
       image.observation_seconds=Number(/observation=([0-9.]+)/.exec(image.frame)[1]);
       const submitted=frameInfo(image.frame);
       image.history_identity=[submitted.history_current,submitted.history_previous];
@@ -2440,7 +2456,7 @@ try {
     const ids=result.frames.map(f=>Number(/submission=([0-9]+)/.exec(f.frame)[1]));
     assert(ids.length>1&&ids.every((v,i)=>i===0||v===ids[i-1]+1),'submitted motion IDs are not contiguous');
     assert(result.frames.every(f=>f.identity.includes('presented=true')),'motion contains an unpresented source');
-    result.export_allowance_bytes=120*width*height*4;
+    result.export_allowance_bytes=exportFrames*width*height*4;
     result.extent=[width,height];
     result.clock_scope='Page requestAnimationFrame timestamps; observer ON, export after the interval. Neither display swaps nor physical cadence.';
   }
