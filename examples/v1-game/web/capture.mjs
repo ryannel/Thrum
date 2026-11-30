@@ -84,6 +84,9 @@ function drain() {
 }
 async function runCapture() {
   if (!['fixed', 'realtime'].includes(mode)) fail('mode must be fixed or realtime');
+  if (frameCost !== null && !['control', 'detailed'].includes(frameCost)) {
+    fail('This build supports only control and detailed frame cost arms');
+  }
   if (hidden) fail('capture page started hidden');
   await init();
   if (spriteField) return captureSpriteField();
