@@ -1940,8 +1940,8 @@ reflected.
 
 ### Under water
 
-The view from under water is a capability. Each frame the CPU admits it or not, by a bound (below), and
-while it is not admitted none of its work is done.
+The view from under water is a capability. Each frame the CPU bounds the current lens to schedule
+underwater shading. Lens history also depends on the last accepted submission.
 
 - **The lens, pixel by pixel.** A pixel is under water when its own point on the near plane lies below the
   water's surface in that column, and the surface in a column is the one drawn there. A lens half under is
@@ -1974,8 +1974,8 @@ while it is not admitted none of its work is done.
   ([WP15's reading](../../../.orchestrate/evidence/WATERS/WP15/residual-line/README.md#whole-crossings-and-the-trade-sea-gap)).
   A millimetre of surface is several rows at the near plane, so the lens agrees with the drawn sheet by
   being cut from it, never by a second function tuned to match.
-- **Admission.** The capability's passes run unless the CPU can place the whole lens above the water. It
-  does so by a bound: a height that no surface shown over the lens's footprint can pass.
+- **Admission.** The current lens cut and underwater composition run unless the CPU can place the whole
+  lens above a height that no surface shown over its footprint can pass.
 
   The bound is taken where the sheet is summed, at rest places, and not in the world columns under the
   lens. A vertex shown over the footprint stands at what every layer gives at its own rest place, and that
@@ -2033,10 +2033,27 @@ while it is not admitted none of its work is done.
   afterwards, so no pixel takes the water twice, which [WP15 tests](#optics) on a panel seen through two
   lengths of water.
 - **The frame contract.** The underside writes depth, motion and reactive coverage as the upper side does,
-  so a cloud march still stops at the water. On a crossing, compare the current lens medium with the
-  reprojected sample's medium using coverage from the drawn sheet. Reject history at pixels that switched
-  sides in either direction. The meniscus writes reactive coverage. The conservative lens admission bound
-  schedules work only. It can admit a dry lens and cannot identify a crossing.
+  so a cloud march still stops at the water. WATERS retains the per-pixel lens coverage from the last
+  accepted history sample for this view. A lens the CPU proves wholly dry has implicit zero coverage.
+  Otherwise the lens cut supplies coverage even where the water sheet is occluded. Advance coverage with
+  the [submitted water sample](#the-surface-and-the-frame-contract), including when the new sample is dry.
+
+  On Metal and Chrome, when either sample admits the lens and history is valid, WATERS draws a
+  fullscreen triangle over the opaque scene before the sheet, independently of the underwater colour
+  draw. It samples scene depth to locate the visible point and projects its corresponding point into
+  the accepted lens raster, accounting for both rasters' jitter and extents. Use the same world point
+  for stationary geometry and the view direction for sky. For a point on the rigid hull, carry its
+  hull-local position between the two poses the opaque draw supplies with its registered bounds.
+  Compare the medium there with the medium at the current pixel. Where it switched in either direction,
+  max-blend 1 into the frame's reactive attachment. Elsewhere discard. Colour and motion writes are
+  masked off and depth writes are disabled. Thus the first wholly dry submission can reject the old
+  underwater hull colour with the underwater composition skipped. When the CPU proves both lenses dry,
+  WATERS skips the comparison draw.
+
+  Where the sheet subsequently wins depth, its fragment makes the comparison at the sheet's own
+  reprojected material point and includes it in the surface's reactive output. The meniscus keeps its
+  reactive coverage. Reconstruction reads the resulting attachment with the visible surface's colour,
+  depth and motion.
 
 Declared approximations: in a profile without [caustics](#light-under-water-caustics-shafts-and-the-meter)
 the bed is lit evenly through the surface, and without shafts the water's light is even. The exposure scale

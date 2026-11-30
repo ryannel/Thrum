@@ -2348,3 +2348,6 @@
   retains cut and profile resets, and rejects changed-medium pixels at the lens. WP10.11 compares
   surface, lens and shared caustic work against the 120 Hz whole-frame interval.
   [History decision](DESIGN.md#the-surface-and-the-frame-contract) · [Cost comparison](DESIGN.md#wp10-surface-lens-and-caustic-cost-at-1440p)
+- 2026-11-30 WP10 design review, Must Fix 1. WATERS writes lens crossings to the reactive attachment
+  on Metal and Chrome even on the first wholly dry submission. WP10.14 checks the exposed hull colour,
+  depth and motion, full rejection at the newly dry pixel and continuing history at its dry neighbour.

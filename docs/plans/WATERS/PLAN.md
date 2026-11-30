@@ -119,8 +119,9 @@ the motion, reset and cost claims affected by the renderer change on the landing
    Compute the expected vector from the material point at the two **submitted sample times**.
    Choose a crest reversal where zero motion, a one-tick vector and current velocity extrapolated
    across the gap all give the wrong answer. Include an unsubmitted attempt between endpoints.
-   Keep the first-use, rebuild, absent-water and pipeline assertions. In `under_frame_gpu`,
-   distinguish the changed-medium pixels from the continuing surface and view in both directions.
+   Keep the first-use, rebuild, absent-water and pipeline assertions. In `under_frame_gpu`, exercise
+   both crossings. Ascend from a split lens to a lens the CPU proves dry. Read the newly exposed hull
+   pixel and its continuously dry neighbour outside the drawn sheet at the input to reconstruction.
 2. Work the [surface, lens and caustic cost comparison](DESIGN.md#wp10-surface-lens-and-caustic-cost-at-1440p).
    Build the timing arms and proceed with shader and motion work while the GPU is shared. Reserve
    it for the matched, capture-off pass timings. Keep WP10.11's Gale sea/lake pairs comparable.
