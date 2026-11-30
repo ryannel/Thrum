@@ -279,12 +279,16 @@ impl Body {
             // The speed governor acts along the shaft. Feed forward the
             // resistance at the currently wetted stations, which varies
             // considerably between the crest and trough of a head sea.
-            let (thrust, steering) = if let Some(shaft) = self.propulsion.try_normalize() {
+            let (thrust, yaw_torque) = if let Some(shaft) = self.propulsion.try_normalize() {
                 let error = (self.propulsion - self.velocity).dot(shaft);
-                // Hold the commanded course even when its offset is zero.
+                // A powered launch holds course against the sideways drag of
+                // an oblique wave. Damp the heading correction through the
+                // turn so that the launch does not overshoot into broadside.
+                let course_error = forward.cross(shaft).y;
+                let yaw_acceleration = 8.0 * course_error - 4.0 * self.angular.y;
                 (
                     shaft * (3.5 * error - force.dot(shaft)).clamp(-16.0, 16.0),
-                    inertia.y * 2.5 * forward.cross(shaft).y,
+                    inertia.y * yaw_acceleration,
                 )
             } else {
                 // The zero-speed inspection uses a moored craft, with heave,
@@ -293,13 +297,13 @@ impl Body {
                     -(force + 3.5 * self.velocity)
                         .with_y(0.0)
                         .clamp_length_max(16.0),
-                    0.0,
+                    -2.2 * self.angular.y,
                 )
             };
             force += thrust;
-            work.motor = (thrust.dot(self.velocity) + steering * self.angular.y).max(0.0) * dt;
-            // Damp yaw while leaving pitch and roll to the hull and the water.
-            torque.y += steering - self.angular.y * 2.2;
+            work.motor =
+                (thrust.dot(self.velocity) + (yaw_torque * self.angular.y).max(0.0)).max(0.0) * dt;
+            torque.y += yaw_torque;
         }
         let inverse = self.rotation.conjugate();
         let omega = inverse * self.angular;
