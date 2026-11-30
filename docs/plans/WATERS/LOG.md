@@ -2313,3 +2313,6 @@
   from the drawn surface. The revised look has the same independent judgement and a three-look stop.
   [Builder's matrix](../../../.orchestrate/evidence/WATERS/WP10/live-sea-matrix/review.md) ·
   [Design](DESIGN.md#gale-crests-and-whitewater-wp10).
+- 2026-11-30 WP10 design review, Must Fix 1. WP10.3 on portable Metal and WP10.8 on Chrome now use
+  the same live wind turn from 0° to 90° with a fixed camera and swell. Once the wind settles, the
+  inspection follows fresh spray from new breaks and the streaks their foam leaves along the new heading.

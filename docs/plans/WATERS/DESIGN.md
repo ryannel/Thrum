@@ -786,9 +786,12 @@ Use this placement for low above-water inspection views, including the lake's 2 
 intentional lens-crossing route and paired cost cameras on their prescribed paths.
 
 **Judge the sea as a whole.** Compare unmarked, native-size noon 10 m and twilight 1 m frames and the
-40 m Trade/Gale pair first, including water outside the glitter. Watch a short consecutive gale sequence
-at 1× to follow a break, the streak it leaves and spray peeling away. Warm through repeated breaking
-and decay at successive ticks, and record the warm-up for the matched takes. A fresh reader judges the
+40 m Trade/Gale pair first, including water outside the glitter. Warm through repeated breaking and decay
+at successive ticks and record the warm-up for the matched takes. On Metal and Chrome use the same short
+1× gale sequence. Hold the camera and swell fixed and follow a breaking crest at the initial 0° wind heading.
+Turn only the wind heading to 90° with the live control. Once the wind settles, fresh spray must drift from
+subsequent breaking lips in the new downwind direction, and the foam they leave must stretch into streaks
+along that heading as it ages. A fresh reader judges the
 shipped-game gale before seeing cuts, masks or counts. Then apply WP10.3's full matrix, WP10.8's Chrome
 noon views and the lake and vista inspections. Keep the first passing whole look. After at most three
 fresh looks at this revised approach, stop if the whole gale still fails on either required target.

@@ -2199,8 +2199,8 @@
         },
         {
           "id": "WP10.3",
-          "statement": "Across all five presets the sea progresses from mirror calm through wind waves over swell in Trade to a breaking gale. In Gale, tall faces end in narrow peaks, broad whitecaps break across the near and middle distance, ageing foam trails downwind and spray lifts off nearby lips. The gale is distinct from Trade at 40 m and legible outside the glitter path. The 1 m eye clears the local drawn surface by one metre.",
-          "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked fixed 2560\u00d71440 stills on portable Metal for all five presets at 1, 10 and 40 m, at noon, low Sun and twilight. Compare matched Trade and Gale views, near water through horizon. Verify the 1 m clearance in each receipt, including twilight Gale. In a short realtime gale sequence at 1\u00d7, follow a crest into a whitecap, its lingering wind-aligned streak and the spray leaving its lip. Use the fresh whole-look judgement and three-look stop in the design.",
+          "statement": "Across all five presets the sea progresses from mirror calm through wind waves over swell in Trade to a breaking Gale. Tall gale faces end in narrow peaks, and broad whitecaps break across the near and middle distance. After a quarter turn of the wind with the swell held fixed, fresh crest spray drifts downwind and foam from subsequent breaks ages into streaks along the new heading. Gale is distinct from Trade at 40 m and legible outside the glitter path. The 1 m eye clears the local drawn surface by one metre.",
+          "inspect": "Does the whole sea read as the reference gale from deck and masthead? Inspect the unmarked fixed 2560\u00d71440 stills on portable Metal for all five presets at 1, 10 and 40 m, at noon, low Sun and twilight. Compare matched Trade and Gale views, near water through horizon. Verify the 1 m clearance in each receipt, including twilight Gale. In the short realtime Gale sequence at 1\u00d7, hold the camera and swell fixed. Follow a crest into a whitecap at 0\u00b0 and turn only the wind heading to 90\u00b0. Once it settles, does fresh spray peel off nearby breaking lips toward 90\u00b0, and does the foam those breaks leave stretch into streaks along that heading? Use the fresh whole-look judgement and three-look stop in the design.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2249,8 +2249,8 @@
         },
         {
           "id": "WP10.8",
-          "statement": "In Chrome under TAAU the sea passes WP10.7's list, the surf and the lens pass WP10.14's, and the five presets pass WP10.3's list at noon.",
-          "inspect": "Does the whole Chrome gale read as the shipped reference? Judge WP10.3's noon matrix on hardware Chrome at the same heights, with the 1 m clearance receipts. Follow the caps, streaks and crest spray in a consecutive gale sequence. Inspect WP10.7's and WP10.14's realtime sequences against their motion and reset criteria.",
+          "statement": "In Chrome under TAAU the five presets pass WP10.3's noon matrix, and the Gale sequence shows fresh spray and ageing foam streaks following the quarter turn of the wind. The sea passes WP10.7's stability and reset criteria, and the surf and lens pass WP10.14's.",
+          "inspect": "Does the whole Chrome gale read as the shipped reference? Judge WP10.3's noon matrix on hardware Chrome at the same heights, with the 1 m clearance receipts. Repeat WP10.3's realtime Gale sequence at 1\u00d7 with the same fixed camera and swell. After the wind settles at 90\u00b0, does spray from new breaks drift downwind, and do the streaks those breaks leave lengthen along the new heading? Inspect WP10.7's and WP10.14's realtime sequences against their motion and reset criteria.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
