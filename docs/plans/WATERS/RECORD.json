@@ -2109,7 +2109,7 @@
         {
           "verdict": "fail",
           "commit": "62a72efe66e0c3c4de3e25d9f78a357e11ede6c0",
-          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP10-review-1.md",
           "items": {
             "WP10.1": "fail",
             "WP10.2": "fail",
@@ -2174,6 +2174,50 @@
             "turns": 1
           },
           "at": "2026-11-30T12:00:20Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "20c139f0e2816af43f5b92a5469c16a61e5d1bba",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "findings": [
+            {
+              "name": "Gale chase exposes the background below the water surface",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails on the low Gale chase camera. All fourteen listed items pass, and the six previous Must Fix findings are resolved. On both portable Metal and hardware Chrome, a visitor following the craft at 1 m can see a wave from underneath with the lower half of the frame filled by flat grey background.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 213291,
+            "cached": 13884160,
+            "output": 31067,
+            "turns": 1
+          },
+          "at": "2026-11-30T13:54:23Z"
         }
       ],
       "authorised": {

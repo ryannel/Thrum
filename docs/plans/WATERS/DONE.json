@@ -2188,8 +2188,8 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 1,
+      "status": "in_progress",
+      "failed_reviews": 2,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [
@@ -2202,9 +2202,9 @@
           "statement": "The Mac panel exposes the wind preset, wind speed and direction, swell height, period and direction, tide, lake level, time of day and field overlay through typed controls. A multi-key parameter file and each of the five named presets apply without refusals. On the high-lake dive with the craft, startup, a preset click and a file each select the authored target at the same five physical values. Trade has the three strengthened short-mode powers and unit lake gain in their band. Strong has the ordinary Strong powers and fetch-derived gain.",
           "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/review-fixes/controls-metal.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2213,9 +2213,9 @@
           "check": "node scripts/check_water_browser.mjs --case controls",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/review-fixes/controls-chrome.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2223,9 +2223,9 @@
           "statement": "Calm, Breeze, Trade and Strong give a readable progression on the exposed sea. Calm is mirror-like, Breeze ruffles the surface, Trade carries wind waves over swell, and the wind sea strengthens in Strong. At the low eye the camera clears the local drawn surface by one metre.",
           "inspect": "Does the sea read as each wind state from deck to masthead? Inspect unmarked fixed 2560\u00d71440 frames for the four presets at 1, 10 and 40 m on portable Metal, at noon, low Sun and twilight. Compare the settled live endpoints with their startup presets, judge the progression from near water to the horizon, and verify the clearance in each 1 m receipt.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/review-fixes/deck-metal.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2233,8 +2233,8 @@
           "statement": "At each of the five presets at noon and low Sun the lake reads as a lake in that wind: a mirror in a calm, ruffled in a breeze, short steep waves in a gale and never the sea's swell. Raising and lowering it with the control moves its shore smoothly, and with the tide control moved too, no step opens where the channel leaves the lake or meets the sea.",
           "inspect": "`fixed` stills of the lake for each preset and hour from 2 m and 40 m, and `realtime` sequences of the level and tide controls moved through their ranges, at the lake's shore and at each end of the channel.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/lake/local-crown/review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2243,8 +2243,8 @@
           "statement": "From 40 m above, a vista of 1 km to 20 km holds: no tile or repeat, a clean horizon, whitecaps and haze that thin with distance, and no line where a level of detail ends.",
           "inspect": "`fixed` stills from 40 m in a trade wind and a gale at noon and low Sun, and a `realtime` slow pan: the sea at about 1, 5 and 20 km.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/vista/review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2253,8 +2253,8 @@
           "statement": "As the wind slider moves from calm to gale over 30 seconds in motion, the sea builds with no pop, step or restart, and whitecaps appear as the wind passes a fresh breeze.",
           "inspect": "A `realtime` sequence of the whole change from 10 m above.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/open-sea-wind-sweep/review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2263,8 +2263,8 @@
           "statement": "Under TAAU on the Mac's portable recipe the water is stable in motion: no shimmer in the distance, no ghost behind the craft or its foam, no smear on the glitter, no crawl along a waterline or in the channel's carried detail. A camera cut and a rebuild of the water each reset in one frame.",
           "inspect": "`realtime` sequences with temporal sampling selected, of a pan across a gale at low Sun, the craft passing at 12 m/s, a walk along the lake's shore and the channel, a cut, and a profile change: the far sea, the craft's edge, the glitter and the waterlines.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/resume/motion-metal/above-water-review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2273,9 +2273,9 @@
           "statement": "On hardware Chrome the four WP10.3 presets show the same noon progression and low-eye clearance under portable TAAU. The sea, craft, shores and channel meet WP10.7's motion and reset criteria, and the surf, lens and underwater light meet WP10.14's.",
           "inspect": "Does the water read as the selected wind and stay stable in motion on hardware Chrome? Inspect the four noon presets and low-eye clearance receipts at WP10.3's heights. At 2560\u00d71440 output inspect the low-Sun Gale pan, passing craft, shore and channel walks, both Trade beach heights, lake crossing both ways, and Breeze bed and shafts. Follow each moving cue at 1\u00d7 across consecutive submitted images with usable history, including forward tick gaps. Verify first-frame cut and profile invalidation and next-compatible-frame recovery. On ascent to a wholly dry lens beside the craft, follow the newly exposed hull for a lingering underwater tint and its continuously dry neighbour for uninterrupted history.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/review-fixes/deck-chrome.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2283,8 +2283,8 @@
           "statement": "The field overlay shows the map (body, depth and current), the shore transform (lag, exposure and a crest's breaking index), height, slope variance, the interaction waves, each foam stock and the query points with their support, on the Mac and in Chrome, and turning it off restores the water exactly.",
           "inspect": "`fixed` stills of each overlay over the craft in a trade wind, over the beach, and over the lake and the channel, on both targets: each shows the field it names, where the water shows its effect.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/overlay-matrix/review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2295,8 +2295,8 @@
           "ask": "Can a caller list and set these knobs through the shared interface without knowing about water? Do thrum-water and thrum-sea use each cadence for its declared work, with only whole visual-only wind cascades skipping transforms and mip generation and the same physical bands admitted to body queries at both settings?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/runtime-knobs.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2307,9 +2307,9 @@
           "ask": "Do the matched checkpoint and candidate GPU timestamps include each cut's preparation and downstream passes, the water-absent control and the whole-frame span? Do the retained routes on both hosts preserve the glitter, split waterline, moving bed net and shafts for the cuts credited with a saving?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/review-fixes/lens-cost-metal.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2319,8 +2319,8 @@
           "ask": "Is each capability left out of the compiled graph, or is its work still done and its output hidden?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/prepared-capabilities.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2330,8 +2330,8 @@
           "inspect": "Does the water hold together in motion at 1\u00d7? Inspect consecutive 2560\u00d71440 realtime submissions at both Trade beach heights (2 and 40 m), descending through the lake, looking up and rising, then 3 m under the Breeze sea at noon looking down at the bed and up toward the Sun. Follow a breaking front, the split waterline in each direction and the motion of each light pattern. Match each interval to the submission chronology and the water and view history receipts.",
           "ask": "Does the moving-wave attachment test read the projected displacement between the actual submitted endpoints across a forward gap and an intervening discarded attempt? In under_frame_gpu, does descent reject newly wet history while continuing pixels keep correspondence? On ascent from a split lens to a CPU-proven dry lens, do the reconstruction inputs show reactive 1 at a newly dry hull pixel outside the drawn sheet and the original usable reactive value at its continuously dry neighbour? Do both match the opaque draw in colour, depth and motion with view history still valid?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/current/metal-motion-review.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
@@ -2340,40 +2340,15 @@
           "statement": "For a three-edit wind drag A, B, C with a lake-stage change at C, one live preparation schedule admits A, B, C and another admits A, C. Replaying each recording with the opposite preparation delays reproduces its admitted revisions, targets, stages and effective ticks. At a fixed sheltered float station, the CPU fallback reads the live run's long-wave height, four shelter gains and lake level at the same use ticks during B's possible response and during C's response.",
           "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/high-lake-replay.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         }
       ],
       "findings": [
         {
-          "name": "Gale chase can reject an ordinary frame",
-          "repeat": false
-        },
-        {
-          "name": "Strong trough clamps the Metal low eye",
-          "item": "WP10.3",
-          "repeat": false
-        },
-        {
-          "name": "Strong trough clamps the Chrome low eye",
-          "item": "WP10.8",
-          "repeat": false
-        },
-        {
-          "name": "Mac panel offers no clickable wind preset",
-          "item": "WP10.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome panel offers no clickable wind preset",
-          "item": "WP10.2",
-          "repeat": false
-        },
-        {
-          "name": "Shared lens composition cost is unmeasured",
-          "item": "WP10.11",
+          "name": "Gale chase exposes the background below the water surface",
           "repeat": false
         }
       ]
