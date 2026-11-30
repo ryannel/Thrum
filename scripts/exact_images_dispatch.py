@@ -207,8 +207,9 @@ def verify_in_checkout(loop, root, worker, identity):
         tree = loop.main_check_tree(root, 'exact-images-worker', identity['revision'])
         git(tree, 'clean', '-ffdq')
         with ExitStack() as stack:
+            # Match orchestrate's historical order for the two device locks.
             locks = [stack.enter_context(loop.held(name, tree, what=command, settings=settings))
-                     for name in ('gpu', 'chrome')]
+                     for name in ('chrome', 'gpu')]
             if not loop.pid_alive(identity['scheduler_pid']):
                 raise ValueError('orchestrate flight ended while waiting for device capacity')
             try:
