@@ -1581,3 +1581,7 @@ The cost record calls for an isolated ground pass with matching slice values.
   cost and cadence qualification. WP27 uses the two held sunset clips as its
   baseline. [Acceptance and verification](../../../.orchestrate/evidence/CLOUDS/WP26/fair-weather-acceptance.md) ·
   [WP26.2 owner feedback](RECORD.json)
+- The workspace check exposed a missing weather-key prelude in the Sun-path
+  shader layout test. The test now uses the runtime prelude generator to
+  validate both weather-key modes for the plain, placed and ground-reference
+  shaders.

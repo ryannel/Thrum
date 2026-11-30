@@ -1,15 +1,18 @@
 use super::Uniform;
+use crate::weather_volume::key_shader;
 
 #[test]
 fn sun_shader_and_uniform_layout_validate() {
     let plain = format!("{}\n{}", super::SHADER, include_str!("without_placed.wgsl"));
     let shaped = super::shaped_shader();
-    for source in [
-        plain.as_str(),
-        shaped.as_str(),
-        super::GROUND_REFERENCE_SHADER,
-    ] {
-        validate_uniform_layout(source);
+    for local_volumes in [false, true] {
+        for source in [
+            plain.as_str(),
+            shaped.as_str(),
+            super::GROUND_REFERENCE_SHADER,
+        ] {
+            validate_uniform_layout(&key_shader(source.to_owned(), local_volumes));
+        }
     }
 }
 
