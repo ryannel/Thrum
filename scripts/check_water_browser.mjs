@@ -14,6 +14,7 @@ const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-q
 const opticsRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const captureScale = process.env.THRUM_WATER_RENDER_SCALE === undefined ? null : Number(process.env.THRUM_WATER_RENDER_SCALE);
 const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
+const fixedLivePreset = mode === 'fixed' && surfaceRelative ? process.env.THRUM_WATER_FIXED_LIVE_PRESET : undefined;
 const warmFixed = surfaceRelative || (mode === 'fixed' && process.env.THRUM_WATER_ROUTE === 'overlay-witness');
 const diveRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_DIVE : undefined;
 const surfInspection = process.env.THRUM_WATER_INSPECT_SURF === '1' && ['fixed','realtime'].includes(mode);
@@ -987,7 +988,7 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
   const route=cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   const navigate=async search=>{
@@ -2131,6 +2132,19 @@ try {
       await drive(2000);
       const anchor = frameInfo(await evaluate('game.frame_info()'));
       clockOffset = now / 1000 - displaySeconds(anchor) - stepSeconds;
+    }
+    if(fixedLivePreset){
+      const before=await evaluate('__forcingUploads.length');
+      await evaluate(`game.edit_control('wind.preset',${JSON.stringify(fixedLivePreset)})`);
+      await until(async()=>{
+        if(await evaluate('game.frame_ready()'))await drive(1000/60);
+        return await evaluate('__forcingUploads.length')>before;
+      },`submitted live preset ${fixedLivePreset}`,5000);
+      const publication=frameInfo(await evaluate('game.frame_info()'));
+      const settledBy=displaySeconds(publication)+7;
+      assert(checkpoints.every(([, , seconds])=>seconds>=settledBy),
+        'fixed live views need seven seconds for the published response to settle');
+      result.live_preset={name:fixedLivePreset,publication,settled_by: settledBy};
     }
     for(const [index,[name,params,seconds]] of checkpoints.entries()){
       const set = async values => {

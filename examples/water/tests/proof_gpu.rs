@@ -775,6 +775,29 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     let route = std::fs::read(path).expect("read fixed checkpoint route");
                     serde_json::from_slice(&route).expect("parse fixed checkpoint route")
                 });
+            let live_preset = std::env::var("THRUM_WATER_FIXED_LIVE_PRESET").ok();
+            if let Some(preset) = &live_preset {
+                assert!(matches!(settings(), Settings::OpticsSea(_)));
+                fixture.frame_without_timings(fixture.last_elapsed.as_secs_f64());
+                fixture.parameters(&json!({"wind.preset": preset}).to_string());
+                let mut time = fixture.last_elapsed.as_secs_f64();
+                thrum_test_support::wait::until(
+                    "live preset publication",
+                    std::time::Duration::from_secs(5),
+                    || {
+                        time += 1.0 / 60.0;
+                        fixture.frame_without_timings(time);
+                        fixture
+                            .report
+                            .lock()
+                            .unwrap()
+                            .submitted_forcing_witness
+                            .as_ref()
+                            .filter(|witness| witness.publication.revision() > 0)
+                            .map(|_| ())
+                    },
+                );
+            }
             for (session, (name, params, time)) in (2_u64..).zip(checkpoints) {
                 if surface_eye.is_some() {
                     fixture.parameters(r#"{"camera.vertical_offset":0}"#);
@@ -828,6 +851,29 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     "exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
                 if let Some(placement) = placement {
                     placement.record(&mut record, eye, &sample);
+                }
+                if let Some(preset) = &live_preset {
+                    let report = fixture.report.lock().expect("water report");
+                    let witness = report
+                        .submitted_forcing_witness
+                        .as_ref()
+                        .expect("submitted forcing");
+                    let publication = &witness.publication;
+                    let seconds =
+                        (sample.tick.saturating_sub(1) as f64 + sample.presentation_alpha) / 60.0;
+                    let weight = publication
+                        .transition()
+                        .weight_at(seconds)
+                        .expect("forcing weight");
+                    assert!(
+                        weight >= 0.999,
+                        "{name}: forcing response is still settling"
+                    );
+                    record["live_forcing"] = json!({
+                        "preset": preset, "revision": publication.revision(),
+                        "effective_tick": publication.source().tick, "weight": weight,
+                        "target_band_variances": publication.target_band_variances(),
+                    });
                 }
                 if let Some(map) = &yard_map {
                     let levels = rain_cost::levels(&map.lock().expect("yard map"));
