@@ -1098,8 +1098,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
           "ask": "Trace the WP12 schedule and GPU reader probes through the slow clock, irregular submissions, fast scrub and skipped submission. On a cut at unchanged inputs, do the cadence-1 and governed paths publish the stated stages, and can the first reader decode the governed cut\u2019s diffuse light and reflection levels, including level 6?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/review-fix/metal-currency.md",
           "verdict": "",
           "review": ""
         },
@@ -1108,8 +1108,8 @@
           "statement": "On each complete governed route (valley and exit) at 67%, matched mandatory chart and reflection refreshes at WP12 currency show a median producer saving in both run orders. The redraw parent and WP16 use the same host admission policy under comparable load. Per-submission timings charge shifted reads, writes and all affected readers at matched inputs and workload. The valley shows a median reader-inclusive net saving in both orders. On both routes, the affected readers have identical inputs and dispatches across builds, or their pass costs show no regression beyond measured repeat variation. Each route reports execution counts by spread and cause, whole-route GPU span p50/p95 and ordinary misses. The quiet-machine, reader-inclusive exit figure belongs to APPLE-PRESENTATION WP17's quiet 120 Hz sitting.",
           "ask": "At matched inputs, due stages, tier and drawn extent, what producer work was removed and how much producer time did each complete route save in each order? What net saving remains on the valley after charging the affected readers in each order? Which records establish identical reader inputs and dispatches or show reader-pass costs within the measured noise band? On the submissions that determine each route's tail, which stages ran and what whole-frame cost did the pair actually measure?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/full-exit-repeats/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1118,8 +1118,8 @@
           "statement": "The governed Mac retains the approved moving sky, ground lighting and rough reflection through twilight and camera cuts.",
           "inspect": "1. Beside the WP12 governor-off reference, does the whole sequence at 1x show the same continuous change of light? 2. At scrub entry and release and the valley camera cut, do matched sky, shaded ground and reflection frames track the new pose without a step, flash or stale level?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-mac.md",
           "verdict": "",
           "review": ""
         },
@@ -1128,8 +1128,8 @@
           "statement": "The governed hardware Chrome path retains WP12\u2019s twilight and rapid-scrub cues.",
           "inspect": "1. At 1x does the sequence track the WP12 governor-off sky and light? 2. Through the 1.5-degree-per-submission scrub, the first cut frame and return to the game clock, do the sky patch, shaded ground and level-6 surface track the matched pose without a lag or flash? A Mac-only implementation may carry the approved Chrome inspection forward with identical release inputs.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-chrome.md",
           "verdict": "",
           "review": ""
         }

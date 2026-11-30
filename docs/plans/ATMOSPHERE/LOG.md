@@ -1456,3 +1456,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   2.744 and 4.755 ms. The largest paired reader slowdown was 1.336 ms, within that observed spread.
   [Review 2](../../../.orchestrate/evidence/ATMOSPHERE/WP16-review.md) ·
   [Matched submissions and reader times](../../../.orchestrate/evidence/ATMOSPHERE/WP16/review-fix/primary-matches.json)
+
+- 2026-11-30 WP16 revalidated the complete-route evidence against the revised criterion. The existing
+  valley and exit pairs show producer savings in both orders. The valley retains its net saving.
+  The supplementary complete exit runs reproduce the producer saving and supply additional same-workload
+  reader timings. Restored the Metal currency and device visual proofs for the identical release inputs.
+  [WP16.2 complete route evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/full-exit-repeats/README.md)
