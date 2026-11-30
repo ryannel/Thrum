@@ -224,7 +224,8 @@ pub(crate) fn check() {
             ),
             (0, 0.0, EXTENT)
         );
-        assert_eq!(samples.pictures, [] as [Sample; 0]);
+        let no_pictures: [Sample; 0] = [];
+        assert_eq!(samples.pictures, no_pictures);
         let base = submit(&mut host, &device, 0, 1.0);
         assert_eq!(pixel(&base.rgba, [-18, 8], EXTENT), RED);
         let scene = host.continuous_source_mut();
