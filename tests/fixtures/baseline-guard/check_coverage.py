@@ -10,8 +10,7 @@ sys.path.insert(0, str(Path.cwd() / 'scripts'))
 import exact_baselines as guard
 from test_apple_tile_matrix_selection import expected_m1, expected_m2
 
-APPLE_TILE_BEFORE = '21f336482^'
-APPLE_TILE_AFTER = '94f641213'
+APPLE_TILE_LANDINGS = (('21f336482^', '94afe6a8d'), ('9632237a9^', '94f641213'))
 CLEAN = hashlib.sha256(b'').hexdigest()
 
 
@@ -89,7 +88,8 @@ def check(folder):
         assert len(comparison['records']) == receipt['records'] == entry['records'] == 481
         assert f'RUN {name}\n' in log and f'RUN {name}-compare\n' in log
         print(f'{name}: 481 exact Chrome samples, Wasm {wasm}')
-    verify_pins(APPLE_TILE_BEFORE, APPLE_TILE_AFTER)
+    for before, after in APPLE_TILE_LANDINGS:
+        verify_pins(before, after)
     # The candidate's second commit records the refreshed verifier pins.
     before = guard.git('rev-parse', f'{revision}^^')
     refs = verify_pins(before, revision)
