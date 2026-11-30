@@ -1549,7 +1549,49 @@
     },
     "WP13": {
       "definitions": "cac4539ad79f9478f5fcf55be6916af07100586dd8bb3345d13ebf9bde4dc278",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "428cfbb8c7d42fa938556068c992f3f6d4225a4a",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "fail",
+            "WP13.4": "fail"
+          },
+          "findings": [
+            {
+              "name": "Lead whole-look verdicts used frame sheets instead of 1\u00d7 playback",
+              "item": "WP13.4",
+              "planner": "The named lead records that it can only perceive still images and has already judged every frame of the supplied movies. If that lead cannot view timed motion, only a planner can change the designated judge or authorize a different proof.",
+              "repeat": false
+            },
+            {
+              "name": "Cited Chrome boundary pixels disagree with the retained fragment capture",
+              "item": "WP13.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP13 fails two of its four items. Both hosts expose the dry shelf and the ends of the sheet, but the written Chrome diagnosis assigns solid water to a pixel outside the sheet raster, and the lead judged frame sheets without the required 1\u00d7 playback. The measurements support ending the single trial and keeping WP6 parked.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 205501,
+            "cached": 17831936,
+            "output": 32241,
+            "turns": 1
+          },
+          "at": "2026-11-30T22:05:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked",
