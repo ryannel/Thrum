@@ -155,7 +155,7 @@ fn draw<const N: usize>(
     use std::fmt::Write as _;
     let mut shader = [
         include_str!("../src/erosion.wgsl"),
-        include_str!("../src/weather_volume/read.wgsl"),
+        thrum_clouds::WeatherVolume::read_shader(),
         include_str!("../src/weather_volume/density.wgsl"),
     ]
     .join("\n");

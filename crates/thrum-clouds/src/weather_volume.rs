@@ -20,15 +20,7 @@ const VIEW_HEADER_WORDS: usize = 1 + 2 * MAX_LEVELS;
 const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 
 pub(crate) fn key_shader(source: String, local_volumes: bool) -> String {
-    if local_volumes {
-        return source;
-    }
-    // The common view reserves its tail for the far index. The column
-    // recipe uses that tail for the independently scheduled part keys.
-    source.replace(
-        "let material = weather_volume.keys;",
-        "let material = bitcast<vec4<f32>>(weather_volume.far_words[part.x + part.y * divisions.x]);",
-    )
+    format!("{source}\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\n")
 }
 
 /// Dimensions and fixed tick cadence of the weather volume.

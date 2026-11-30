@@ -58,7 +58,12 @@ fn weather_heaped(point: vec3<f32>, threshold: f32) -> vec2<f32> {
         if weight <= 0.0 { continue; }
         let column = (vec2<u32>(floor(uv)) + level.atlas.xy) % size;
         let part = ((column + 1u) * divisions - 1u) / size;
-        let material = weather_volume.keys;
+        // Local volumes share keys with the far index. The column recipe
+        // stores the independently published keys after the fixed header.
+        var material = weather_volume.keys;
+        if !WEATHER_SHARED_KEYS {
+            material = bitcast<vec4<f32>>(weather_volume.far_words[part.x + part.y * divisions.x]);
+        }
         let first_column = part * size / divisions;
         let local = vec2<i32>(column - first_column) + vec2<i32>(floor(fract(uv) - 0.5));
         let atlas = vec2<i32>(first_column + 2u * part + 1u) + local;
