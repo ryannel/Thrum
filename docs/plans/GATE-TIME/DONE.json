@@ -1069,9 +1069,9 @@
       "items": [
         {
           "id": "WP22.1",
-          "statement": "A default water test in a clean caller writes two keyed river products under the workspace target, reads the same products warm and leaves the next eligible candidate able to use the detached cache. A caller with another ignored input still takes the ordinary fallback. Explicit river and cooked-store locations retain their precedence.",
+          "statement": "A default water test writes its two keyed river products under the workspace target, reads them warm and leaves the next eligible check cacheable. Explicit river and cooked-store locations retain their precedence. At production cutover, both the singleton builder route and the batch route run their next otherwise eligible configured check in the detached cache when the previous caller fell back solely for the two legacy products. A caller with an additional ignored file under examples/water/target keeps its files and its caller-local verdict.",
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_caller_inputs_take_fallback",
-          "ask": "From a package-directory test run, trace the cold writes and warm reads to the two keys and the immediately following cache admission. Do the explicit river and cooked-store cases still resolve correctly? How does the rollout restore a caller containing the previous generated products while preserving unrelated files and their fallback verdict?",
+          "ask": "Does the package-directory run show both cold writes, warm reads of the same keys and the following cache admission? Do the explicit river and cooked-store cases resolve as before? For one singleton builder worktree and the _MERGE-BATCH verifier, trace the legacy-only fallback to the checkout used by subsequent ordinary merges. Does each route's next otherwise eligible configured invocation show the candidate running cold or warm in the detached cache? In the additional-file case, do the before and after contents match and does the configured invocation report the ordinary check's caller-local verdict?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""

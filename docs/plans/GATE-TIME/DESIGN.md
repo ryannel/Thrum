@@ -1102,10 +1102,16 @@ builds from 299.50 s to 92.645 s. WP22 must measure what this change saves on th
 Route the water tests' default keyed river products to the checkout's workspace-owned target. Cargo can
 start a test in the package directory. Preserve the explicit river-store override, the cooked-store sibling
 directory, native preparation and the existing product keys. Exercise a real default test consumer from an
-empty store and again warm. Check the two products and verify that the next eligible candidate enters the
-detached cache. For a reused caller containing the old products, qualify the rollout on a fresh verifier
-checkout or relocate only verified generated products. Other ignored inputs still require caller-local
-verification. Keep the existing disk limits, lease and fallback verdict.
+empty store and again warm. Check the two products and the following eligible candidate's cache admission.
+
+At cutover, cover both ordinary callers: a singleton merge in a builder worktree and a batch merge in
+`_MERGE-BATCH`. When the two legacy products under `examples/water/target` were the caller's only reason
+for fallback, its next otherwise eligible configured check must run in the detached cache. Relocate verified
+products before admission or switch subsequent merges on that route to a replacement checkout. For each
+route, record the previous caller and its fallback reason, the checkout the ordinary route uses after
+cutover, and the next configured invocation's candidate and cache mode. With an additional ignored file
+under `examples/water/target`, preserve the caller's files and run its check locally with the ordinary
+verdict. Keep the existing disk limits and lease.
 
 Predeclare two distinct, ordinary candidate transitions from the audit, one package selection and one
 whole workspace. Compare stock WP21 with the proposed change on the same Mac while builders work, using
@@ -1184,7 +1190,7 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP19 | Merge cache helper and its tests, verification build profile and cache guidance in the contributor guide | WP18 | Shares the WP15 lease, measured retention cap and disk floor across singleton and batch checks |
 | WP20 | Check-step scheduling and its tests in xtask, plus verification-owned build/scratch setup | WP19 | Script suites and profile/lint guards retain their owners and candidate inputs |
 | WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
-| WP22 | Water test support and its existing test targets in `examples/water/tests/`, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
+| WP22 | Water test support and its existing test targets in `examples/water/tests/`, the configured merge launcher for caller cutover, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP22 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here

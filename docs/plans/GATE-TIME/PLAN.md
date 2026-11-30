@@ -92,7 +92,9 @@ Compare WP20 and WP21 at similar outside load and keep WP17’s timeout verdicts
 
 Start with the [river-store fallback](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md).
 Qualify the [matched transitions](DESIGN.md#wp22-restore-merge-cache-reuse-after-water-tests-generate-river-products)
-before enabling the change on main. Record that push and confirm the live collector protects the new window.
+before enabling the change on main. At cutover, verify cache admission on the singleton builder and batch
+merge routes that held the legacy products. Record the enabling push and confirm the live collector protects
+the new window.
 
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 

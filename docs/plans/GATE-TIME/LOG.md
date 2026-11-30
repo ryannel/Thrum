@@ -295,3 +295,7 @@
   Mac checks and prepares retention for a second window. Its first enabled main push sets the new
   WP5.1 boundary. The original miss and the guide work at `ee1a0e1110dd` remain available to WP5.
   [Builder’s handoff](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md)
+- 2026-11-30 Design review, Must Fix 1. WP22.1 now requires the next eligible configured check to enter
+  the detached cache on both the singleton builder and batch merge routes after a legacy-only fallback.
+  The proof traces each ordinary caller through cutover and checks file preservation and the caller-local
+  verdict with an additional ignored file under `examples/water/target`.
