@@ -1125,3 +1125,12 @@
   picture-local appearance to retained sprite rows. The SDK can then supply the poses
   through the existing extraction path and apply the picture's appearance after frame
   callbacks. Keep the stable sort and submitted-output contract.
+- RENDER-2D WP7 now carries Skylark's cooked hero in a retained row with both published poses.
+  The SDK submits each picture's clip, tint, flip, visibility, flash, scale and offset at the
+  alpha the frame function read. Adjacent publications reuse unchanged row conversions, and
+  unchanged level recipes reuse tile rows.
+- The Apple M3 Max Metal fixture discarded the picture that started the flash. Its next
+  T2 submission showed a white marking on an 80 × 80 px silhouette with a shifted pivot.
+  At 0.31 s the following submission showed the black marking and the base 40 × 40 px
+  geometry at the newly interpolated pivot.
+  [WP3.10 proof](../../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md)

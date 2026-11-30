@@ -718,8 +718,8 @@
           "statement": "Rockfall and Skylark use the public SDK and the existing game contract. A moving cooked sprite receives flash(0.3) once in a picture the host drops. At 0.1 seconds the next submitted picture shows its opaque black marking lit inside the silhouette. At 0.31 seconds the marking is black again. In the first submission a one-picture 2x scale and horizontal offset enlarge the sprite about its pivot and shift it from its interpolated position. The second submission shows the base size and pivot at the new interpolated position. Record both T2 views, the screen times, published poses and host fractions.",
           "ask": "Compare the controls, hero clip, jump dust and following camera with examples A and D. Trace the marked sprite in the two submitted views. Where does the SDK retain the flash deadline through discard? How do flash colour and amount, scale and offset reach the same retained draw as the two GPU-interpolated poses? Follow the frame function to the draw's pair and fraction, one changed tile layer to extraction, and a dropped picture to the host's readback. What skips extraction for unchanged rows and a loaded, unchanged tile layer?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md",
           "verdict": "",
           "review": ""
         }

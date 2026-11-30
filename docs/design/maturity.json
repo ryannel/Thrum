@@ -12,6 +12,14 @@
     "device": "The M3 Max proof uses CPU-only rules. A spawn-call allocation counter covers the first customized spawn, a burst with disabled children up to world capacity, and reuse after cancelling a reserved spawn.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP11/index.md"
   },
+  "game_sdk_2d_play": {
+    "scope": "GAME-SDK WP3 checked play, screen state and retained 2D sprites",
+    "implementation": "The SDK resolves checked game entry points, typed cooked assets, solo pause and input contexts. Screen functions dress retained cooked sprite rows in the same picture that interpolates the published pose pair on the GPU. The host can capture its submitted output offscreen.",
+    "correctness": "Mac guards exercise checked-rule startup, asset catalog validation, active input contexts, pause and event delivery through discard. The retained sprite proof measures the rendered pivot against the published pair and checks flash persistence and expiry across two consecutive submissions.",
+    "visuals": "The T2 Metal images resolve the opaque black marking as white 0.10 seconds after the discarded flash start, then black at 0.31 seconds. The silhouette grows to twice its base size with a shifted pivot in the first image and returns to base size in the next.",
+    "device": "Apple M3 Max Metal, 320 by 160 pixels for the retained sprite proof. Submitted host fractions were 0.50 and 0.60.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md"
+  },
   "game_sdk_levels": {
     "scope": "GAME-SDK WP12 typed content, fixed collision, followed 2D moves and Skylark's windowless rules",
     "implementation": "The SDK admits typed RON records at startup and loads a scene's level recipe at rule boundaries. A fixed collision index is reused across sheet changes and rewind. Timed move legs live in tick scratch. Skylark uses registered shared settings and publicly documented SDK queries.",
