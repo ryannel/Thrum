@@ -2860,3 +2860,24 @@ both Mac recipes and hardware Chrome. When WP16.3 or WP16.4 needs a fresh govern
 a T2 realtime take from the reviewed WP3 redraw (`293d0a458`) using the Mac window or hardware Chrome
 setup in WP12.4 or WP12.5 respectively (WP12 passed at `8add43301`). Match Sun and camera poses through twilight, scrub and
 cut, with the same material in view, including the roughness-1 surface that reads level 6 on Chrome.
+
+## The portable mapped Sun filter (WP17)
+
+The ordinary, compacted and cooked opaque draws share the mapped Sun visibility lookup.
+`V1-FRAME-COST` WP6 grouped four depth reads per interior cell and changed the filter arithmetic.
+The exact-image [ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter) identifies this
+shader interval as sufficient to recover both affected pixels. The experiment does not distinguish
+depth gathering from the arithmetic surrounding it.
+
+Use the scalar lookup and accumulation from `41d68846b:crates/thrum-render/src/synthetic.wgsl`
+as the byte-exact portable implementation. A smaller correction that keeps the gather is acceptable
+if the registered comparison passes. Select the implementation when preparing the renderer so normal
+and proving WebGPU draws use the same code. Preserve the native WP6 gather path and its measured work.
+The depth convention, cascade choice, filter footprint, weights and map-edge clamping follow WP13.
+
+Prove the source build on hardware Chrome with the existing fixed day scene-linear route at its registered
+extent, the proving Wasm receipt enabled, and APPLE-TILE's reference-by-digest comparator with `--linear`.
+Keep the clean revision, bundle hash, capture manifest and comparison report together. The
+[planning comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md)
+gives the failing coordinates and a controlled scalar result. BASELINE-GUARD WP4 owns the subsequent
+full integrated Metal and Chrome run.

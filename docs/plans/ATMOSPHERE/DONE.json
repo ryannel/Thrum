@@ -1136,6 +1136,28 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP17",
+      "name": "The portable Sun filter reproduces Chrome\u2019s retained day scene-linear frames",
+      "status": "not_started",
+      "depends_on": [
+        "V1-FRAME-COST:WP6"
+      ],
+      "quality_bar": "APPLE-TILE\u2019s registered chrome-day-scene-linear manifest supplies all 481 sample identities and decoded frame digests.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "The shipping portable mapped Sun filter on hardware Chrome reproduces all 481 registered day scene-linear frames and sample identities, including ordinals 107 and 312. The clean source build\u2019s proving Wasm hash matches the capture receipt. The native WP6 gather path and all five registered references and comparisons retain their behavior.",
+          "check": "python3 scripts/exact_baselines.py guard",
+          "ask": "Does the source diff select the corrected shared filter for ordinary WebGPU rendering and preserve the native gather path? Trace the clean proving bundle hash through the instantiated receipt and the registered comparator\u2019s report. Do all 481 decoded digests and linear identities match the retained manifest, including both formerly failing ordinals, with the original references and equality rules?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

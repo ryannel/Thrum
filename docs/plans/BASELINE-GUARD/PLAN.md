@@ -58,3 +58,11 @@ APPLE-TILE WP14, together with the exit tests delivered by T2-CAPTURE WP5. Keep 
 by refreshes and GAME-SPLIT WP4.7. Register the quiet entry and its release invocation before separating the live routes. Test admission, dispatch and record
 handling without waiting for a scheduled run. The [ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion)
 covers the affected pins and the dispatch fixture.
+
+Resume the implementation at `build/baseline-guard-wp4` (`3a0632fe94d6`) after ATMOSPHERE WP17 lands.
+Rebase it onto the repair and reconcile its existing verifier pins under the WP4 ruling. From that clean
+candidate run `python3 scripts/exact_baselines.py verify --full` on Metal and hardware Chrome. Use one
+passing record with both native fixed matrices, four complete 481-sample Chrome comparisons and their
+matching proving Wasm receipts for WP4.3. The [builder's handoff](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md)
+locates the passing dispatch fixtures and the failed run. The lead owns the stale scheduled checkout.
+[Chrome day ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter)

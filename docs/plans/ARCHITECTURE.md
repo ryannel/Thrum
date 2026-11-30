@@ -9,8 +9,8 @@
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17 |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 |
@@ -1376,6 +1376,24 @@ identity field equal. The builder asked for `APPLE-TILE` to resolve it; no plan 
   ends `BLOCKED` with the record, and a planner settles it here. The same goes for a module's own exact
   comparison of two draws of the same content, when it differs only along such edges (16 November 2026): the
   verifier draws Direct, so a loss on a culled or bucket pipeline can show nowhere else.
+
+<a id="ruling-on-the-chrome-day-sun-filter"></a>
+
+**Chrome day scene-linear after the mapped Sun lookup changed (30 November 2026).** On clean
+`BASELINE-GUARD` candidate `3507cd2ec`, the full verifier and a separate fixed capture produced the same
+two changed frames with every sample identity equal. Restoring the scalar mapped Sun filter from
+`41d68846b` in a diagnostic copy of the candidate's proving Wasm recovered the retained digests at
+ordinals 107 and 312. A fresh capture from that diagnostic bundle passed all 481 registered comparisons.
+The difference at each was one half-float step in one channel of one pixel. This identifies the
+receiver shader changed by `V1-FRAME-COST` WP6 at [ATMOSPHERE's Sun visibility seam](#v1-frame-cost).
+[Builder's failure](../../.orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md) ·
+[Controlled shader comparison](../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md)
+
+[ATMOSPHERE WP17](ATMOSPHERE/PLAN.md#wp17-the-portable-sun-filter-reproduces-chromes-retained-day-scene-linear-frames)
+restores the registered output in the shipping browser renderer. APPLE-TILE's five definitions,
+retained bytes, sample identities and comparisons remain binding. The renderer repair authorizes no refresh.
+After that landing, BASELINE-GUARD WP4 qualifies its own verifier under the
+[existing schedule ruling](#ruling-on-exact-images-and-realtime-motion) on one clean integrated candidate.
 
 <a id="a-fixed-capture-that-stalls"></a>
 

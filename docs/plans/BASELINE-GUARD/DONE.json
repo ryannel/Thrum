@@ -200,7 +200,8 @@
       "status": "blocked",
       "depends_on": [
         "APPLE-TILE:WP14",
-        "T2-CAPTURE:WP5"
+        "T2-CAPTURE:WP5",
+        "ATMOSPHERE:WP17"
       ],
       "quality_bar": "The normal exact-image verdict depends on all registered samples and identities. The separately scheduled elapsed-time verdict requires a complete run on the reserved Mac.",
       "items": [

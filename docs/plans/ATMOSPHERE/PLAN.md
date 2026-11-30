@@ -70,3 +70,9 @@ the game's request for occlusion is made where the game lives.
 Work in the atmosphere producer, chart scheduler, reflection shaders and their tests. Use WP12’s existing
 governor knob and prove currency under both even and uneven submissions. Compare both complete governed 67%
 routes and keep the group of passes for each long submission together. [Producer design](DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
+
+## WP17 The portable Sun filter reproduces Chrome’s retained day scene-linear frames
+
+Start from the [controlled Sun filter comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md).
+Build the correction in the [shared mapped Sun lookup](DESIGN.md#the-portable-mapped-sun-filter-wp17).
+Hand BASELINE-GUARD the landed revision and the 481-record hardware Chrome comparison.

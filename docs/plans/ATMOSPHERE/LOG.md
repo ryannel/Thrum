@@ -1468,3 +1468,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   subtraction order (redraw parent minus WP16). The quiet 120 Hz sitting reports the median paired GPU-time
   difference at 67%, including the producer and all affected readers. WP16.2 closes on its loaded evidence,
   and D17.2 decides cadence and output scale for either sign of the quiet result.
+
+- 2026-11-30 Planned WP17 after the scalar mapped Sun lookup recovered BASELINE-GUARD WP4's two repeated
+  Chrome day scene-linear mismatches. WP17 repairs the shipping portable shader against APPLE-TILE's
+  registered manifest. [Exact-image ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter)

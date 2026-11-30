@@ -296,3 +296,7 @@
   detached fixture workers. Main advanced in both cases. The requested SHA passed with exits `75, 0`
   or failed with `75, 1, 1`. The bisect passed the legacy midpoint under both device locks and named
   the activation commit that changed the fixture bytes.
+
+- 2026-11-30 WP4 now waits for ATMOSPHERE WP17 to restore the portable mapped Sun output. The original
+  failure remains recorded. WP4.3 takes its complete fixed-only run on the rebased verifier candidate.
+  [Controlled comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md)
