@@ -65,7 +65,11 @@ impl Placement {
             return;
         };
         let clearance = eye[1] - top;
-        assert!((clearance - requested).abs() < 0.001);
+        assert!(
+            (clearance - requested).abs() < 0.001,
+            "eye clearance {clearance} m at tick {} (surface {top} m, requested {requested} m)",
+            sample.tick,
+        );
         record["surface_relative"] = json!({
             "top_surface_m": top,
             "ground_below_eye_m": bed,

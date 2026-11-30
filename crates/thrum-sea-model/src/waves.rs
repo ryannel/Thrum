@@ -44,8 +44,11 @@ impl Component {
 
     /// Phase at an anchor, reduced in f64 before a GPU adds local coordinates.
     pub fn anchored_phase(self, anchor: [f64; 2], time: f64) -> f64 {
-        (self.wave_vector[0].mul_add(anchor[0], self.wave_vector[1] * anchor[1])
-            - self.frequency() * time
+        self.phase_at_frequency(anchor, time, self.frequency())
+    }
+
+    fn phase_at_frequency(self, anchor: [f64; 2], time: f64, frequency: f64) -> f64 {
+        (self.wave_vector[0].mul_add(anchor[0], self.wave_vector[1] * anchor[1]) - frequency * time
             + self.phase)
             .rem_euclid(TAU)
     }
@@ -150,6 +153,13 @@ impl LongWaves {
         for c in &mut components {
             c.amplitude *= gain;
         }
+        if self.choppiness == 0.0 {
+            // Scaling valid amplitudes by a unit gain cannot change a flat horizontal map.
+            return Ok(Self {
+                components,
+                choppiness: self.choppiness,
+            });
+        }
         Self::new(components, self.choppiness)
     }
 
@@ -191,6 +201,24 @@ impl LongWaves {
     pub fn evaluate(&self, point: [f64; 2], time: f64) -> Result<Sample, SeaError> {
         if !time.is_finite() || point.iter().any(|v| !v.is_finite()) {
             return Err(SeaError::InvalidInput);
+        }
+        if self.choppiness == 0.0 {
+            let mut sample = Sample::default();
+            for component in &self.components {
+                let frequency = component.frequency();
+                let phase = component.phase_at_frequency(point, time, frequency);
+                if !phase.is_finite() {
+                    return Err(SeaError::NonConvergent);
+                }
+                let (sin, cos) = phase.sin_cos();
+                sample.height += component.amplitude * cos;
+                sample.velocity[1] += component.amplitude * frequency * sin;
+                for (slope, wave_number) in sample.slope.iter_mut().zip(component.wave_vector) {
+                    *slope -= component.amplitude * wave_number * sin;
+                }
+            }
+            sample.height_dt = sample.velocity[1];
+            return Ok(sample);
         }
         // Anchor at the query: even far from the origin the iteration handles
         // local offsets, rather than losing convergence to world-coordinate ulps.

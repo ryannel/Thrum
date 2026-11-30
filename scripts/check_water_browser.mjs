@@ -44,6 +44,7 @@ const [width,height] = mode === 'under-light' ? [320,180] : ['under','controls']
   : ['fall','rain-rings','rain-footfall','rain-ground'].includes(mode) ? [960,540]
   : [2560,1440];
 const output = path.resolve(process.env.THRUM_WATER_OUTPUT ?? `tmp/waters-M3/${mode}-${Date.now()}`);
+const sceneOutput = path.resolve(process.env.THRUM_SCENE_OUTPUT ?? output);
 await fs.mkdir(output,{recursive:true});
 const waterHistoryObserver = `
   const writeWaterBuffer=GPUQueue.prototype.writeBuffer;
@@ -936,7 +937,7 @@ async function inspectSurf(evaluate,result,frame) {
 }
 
 const log=await fs.open(path.join(output,'command.log'),'w');
-const command=spawn('./dev',['scene','examples/water','--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:output,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
+const command=spawn('./dev',['scene','examples/water','--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:sceneOutput,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
 let chrome,keepAwake,cdp,sid,failure;
 const result={mode,command:'./dev scene examples/water --web',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),target:'chrome-webgpu',extent:[width,height],output,frames:[]};
 result.dirty_diff_sha256=hash(execFileSync('git',['diff','HEAD']));
@@ -955,7 +956,7 @@ try {
     if(command.exitCode!==null)throw Error(`scene command exited ${command.exitCode}: ${transcript.slice(-2500)}`);
     return /SCENE_URL=(\S+)/.exec(transcript)?.[1];
   },'scene URL',600000);
-  const wasm=await fs.readFile(path.join(output,'web/scene_bg.wasm'));result.wasm=hash(wasm);
+  const wasm=await fs.readFile(path.join(sceneOutput,'web/scene_bg.wasm'));result.wasm=hash(wasm);
   const profile=path.join(output,'chrome-profile');await fs.mkdir(profile);
   const chromeLog=await fs.open(path.join(output,'chrome.log'),'w');
   if(mode==='under-light'){
