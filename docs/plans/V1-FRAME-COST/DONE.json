@@ -270,7 +270,7 @@
     {
       "id": "WP7",
       "name": "Both routes cover the remaining frame cost at 67% output",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -278,8 +278,8 @@
           "statement": "Both complete governed Apple tile routes at 67% have capture-off and detailed receipts for the WP3-selected shipping path. Release and workload identities and horizon execution counts tie reused receipts to that path. Fresh whole-route measurements cover either missing row. The account gives CPU stages, GPU span and cadence p50/p95, worst hitch, repeat spread and causes of tails and ordinary misses. Headroom on both routes with no reproducible frame-side miss closes the residual without a repair. For a residual repair, both routes on each affected Mac recipe have matched capture-off and detailed parent/fix pairs in both orders, including release and workload identities, host samples, pass and consumer deltas, CPU stages, GPU span and cadence p50/p95, misses, repeat spread and fixed-workload comparisons where governors diverge. An excluded recipe has a verified selection boundary. Record: Mac residual cost and headroom on the selected path.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost residual",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/README.md#governed-target-receipts",
           "verdict": "",
           "review": ""
         },
@@ -288,8 +288,8 @@
           "statement": "On hardware Chrome Portable, the residual account for both routes identifies the shipping Wasm, shader inputs, workload and WP3-selected horizon execution. It uses matching governed receipts or a fresh whole-route account where coverage is missing. For a residual repair affecting Chrome, both routes have capture-off and detailed parent/fix pairs in both orders with host samples, pass and consumer costs, CPU stages, whole GPU span and cadence p50/p95, callback spacing, GPU timestamp resolution and repeat spread. Divergent governed workloads have a fixed-workload comparison. A repair outside Chrome identifies its selection boundary. Record: Chrome residual comparison or applicable shipping receipts.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost residual",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/README.md#governed-target-receipts",
           "verdict": "",
           "review": ""
         },
@@ -308,8 +308,8 @@
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on Apple tile and Mac Portable.",
           "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/README.md#visual-reference-on-mac-metal",
           "verdict": "",
           "review": ""
         },
@@ -318,8 +318,8 @@
           "statement": "The integrated change preserves the approved look and motion on both routes for affected recipes on hardware Chrome Portable.",
           "inspect": "1. At 1x in matched parent and candidate T2 realtime takes, does each whole route still read as the approved showcase? 2. In the affected owner's cue windows, do shading, silhouettes and fine edges hold through motion and transitions in matched fixed frames? Identify the cues. For identical submitted output, trace the matching views to the parent's review. For a recipe outside the change, identify the selection that excludes it.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP7/README.md#visual-reference-on-chrome-webgpu",
           "verdict": "",
           "review": ""
         }

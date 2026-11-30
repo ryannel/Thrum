@@ -427,9 +427,10 @@
         "implementation": "The scene graph redraws the Sun horizon height layer on every eligible submission. The frame slot's graph allocation backs the producer, air heights and forward readers. The WP6 mapped Sun filter remains in the ordinary, compacted and cooked opaque paths.",
         "correctness": "The submitted witness returns a distinct readable Depth32Float array for each of two in-flight slots. The corresponding storage report and FrameExtent each count the actual array once on Apple tile and Mac Portable.",
         "visuals": "Matched fixed views and elapsed-time T2 takes cover the valley and exit on Metal and Chrome WebGPU.",
-        "device": "Both routes redraw on M3 Max Metal with Apple tile and Portable and in hardware Chrome WebGPU. The dropped reuse trial contributes zero to the V1 recovery account.",
+        "device": "Both routes redraw on M3 Max Metal with Apple tile and Portable and in hardware Chrome WebGPU. The dropped reuse trial contributes zero to the V1 recovery account. WP7 governed takes under shared load show the 8.33 ms Apple tile recovery gate remains open on both routes.",
         "evidence": [
-          "../../.orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md"
+          "../../.orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md",
+          "../../.orchestrate/evidence/V1-FRAME-COST/WP7/README.md"
         ]
       },
       "aerial_ground_transport": {
