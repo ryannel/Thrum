@@ -1295,7 +1295,7 @@
         {
           "verdict": "fail",
           "commit": "add85a83d3d73b8ff0d6128e53e4154052307121",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review-6.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "pass",
@@ -1341,6 +1341,50 @@
             "turns": 1
           },
           "at": "2026-11-30T06:48:47Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "1fe1c450fe2a7fc51a51b3c763ea8ceb196e0cae",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "fail",
+            "WP12.7": "pass",
+            "WP12.8": "pass",
+            "WP12.9": "pass",
+            "WP12.10": "pass",
+            "WP12.11": "pass",
+            "WP12.12": "pass"
+          },
+          "findings": [
+            {
+              "name": "A move that reaches the floor and wall together at tick end keeps velocity into one surface",
+              "item": "WP12.6",
+              "different": "The earlier segment ray now returns the entered face and positive approach speed in either endpoint order. Here two rectangles supply distinct inward constraints at the same final fraction, and the move records just one of them.",
+              "repeat": false
+            }
+          ],
+          "summary": "Eleven of twelve items pass. Both findings from the latest review are fixed, and Skylark reproduced the hero\u2019s jump and digest after rewind on the Mac. WP12.6 still fails because a character landing against a wall at the end of a tick keeps velocity into one of the two surfaces.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 130432,
+            "cached": 2608512,
+            "output": 10201,
+            "turns": 1
+          },
+          "at": "2026-11-30T09:47:34Z"
         }
       ],
       "authorised": {
