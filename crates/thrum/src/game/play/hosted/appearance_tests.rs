@@ -95,10 +95,6 @@ fn readback(
 
 #[cfg(target_os = "macos")]
 #[expect(clippy::cast_precision_loss, reason = "proof coordinates fit a float")]
-#[expect(
-    clippy::print_stdout,
-    reason = "retain each submitted picture's witness"
-)]
 fn verify_picture(
     host: &Offscreen<Hosted>,
     image: &SubmittedImage,
@@ -106,7 +102,7 @@ fn verify_picture(
     offset: f64,
     width: usize,
     mark: [u8; 4],
-) -> std::result::Result<(), Box<dyn std::error::Error>> {
+) -> std::result::Result<String, Box<dyn std::error::Error>> {
     assert_eq!(image.pixel_source, CaptureSource::Sdr);
     let alpha = image.sample.presentation_alpha;
     assert!((0.05..0.95).contains(&alpha), "{alpha}");
@@ -162,7 +158,7 @@ fn verify_picture(
     assert_eq!(pixels[bounds[1] * 320 + bounds[0]], pixels[0]);
 
     image::save_buffer(path, &image.rgba, 320, 160, image::ColorType::Rgba8)?;
-    println!(
+    Ok(format!(
         "{} screen_seconds={:.2} pair={}-{} from={from:?} to={to:?} alpha={alpha:.6} submission={} bounds={bounds:?} pivot={centre:?} marking={mark:?} T2={}",
         path.display(),
         witness.screen_seconds,
@@ -170,8 +166,7 @@ fn verify_picture(
         tick,
         image.sample.submission_order,
         thrum_asset::ContentHash::of(&image.rgba),
-    );
-    Ok(())
+    ))
 }
 
 #[cfg(target_os = "macos")]
@@ -238,7 +233,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     assert!((observed(&host).screen_seconds - witness.screen_seconds - 0.1).abs() < 0.0001);
     let lit = readback(&mut host)?;
     assert_eq!(lit.sample.submission_order, prior + 1);
-    verify_picture(
+    let lit_witness = verify_picture(
         &host,
         &lit,
         &output.join("flash-at-0.10.png"),
@@ -246,6 +241,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         80,
         [255; 4],
     )?;
+    println!("{lit_witness}");
     host.recycle(lit);
 
     assert!(
@@ -255,7 +251,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     assert!((observed(&host).screen_seconds - witness.screen_seconds - 0.31).abs() < 0.0001);
     let expired = readback(&mut host)?;
     assert_eq!(expired.sample.submission_order, prior + 2);
-    verify_picture(
+    let expired_witness = verify_picture(
         &host,
         &expired,
         &output.join("flash-at-0.31.png"),
@@ -263,5 +259,6 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         40,
         [0, 0, 0, 255],
     )?;
+    println!("{expired_witness}");
     Ok(())
 }
