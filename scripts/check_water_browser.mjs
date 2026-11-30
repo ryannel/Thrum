@@ -2395,7 +2395,7 @@ try {
       const first=result.frames[0]?.observation_seconds;
       assert(result.frames.every((frame,index)=>index===0||frame.observation_seconds>
         result.frames[index-1].observation_seconds),'surf presentation clock stalled');
-      const minimumCoverage=offshore||cloudMotion?20:10;
+      const minimumCoverage=captureScale!==null?duration/1000-0.25:offshore||cloudMotion?20:10;
       assert(result.frames.at(-1)?.observation_seconds-first>=minimumCoverage,'surf motion has incomplete engine time coverage');
       for(const frame of result.frames)frame.elapsed=frame.observation_seconds-first;
     }
