@@ -2178,7 +2178,7 @@
         {
           "verdict": "fail",
           "commit": "20c139f0e2816af43f5b92a5469c16a61e5d1bba",
-          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP10-review-2.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -2218,6 +2218,50 @@
             "turns": 1
           },
           "at": "2026-11-30T13:54:23Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "988aa1e46370451aca1e03ca60e8f844a78749ad",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "findings": [
+            {
+              "name": "Gale chase exposes the background below the water surface",
+              "repeat": true
+            }
+          ],
+          "summary": "All fourteen WP10 items pass. The previous Must Fix remains on the documented floating-bodies chase camera on both portable Metal and hardware Chrome. The whitewater chase now shows a crest passing overhead, but switching to the floating-bodies scene with the same Gale, speed and eye-height settings exposes the grey background beneath the hull and buoys.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 180463,
+            "cached": 7802240,
+            "output": 21098,
+            "turns": 1
+          },
+          "at": "2026-11-30T14:44:35Z"
         }
       ],
       "authorised": {
