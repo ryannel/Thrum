@@ -2539,3 +2539,16 @@
   budgets weakened the bed light, and the lens bounds trial still left
   consecutive valid images unavailable.
   [Motion retakes and diagnostics](../../../.orchestrate/evidence/WATERS/WP10/resume-next/review.md).
+
+- 2026-11-30 WP10.8 and WP10.14 passed the portable TAAU motion inspections on hardware Chrome
+  and Metal. Submitted displacement spans forward tick gaps and ignores discarded attempts.
+  Lake lens rejection preserves the history of opaque pixels that stay dry. The Calm retake
+  proves the first wholly dry return beside the hull. The cut and profile change each recover
+  on the next compatible submission. [Metal motion and attachment proof](../../../.orchestrate/evidence/WATERS/WP10/current/metal-motion-review.md) ·
+  [Chrome motion and chronology](../../../.orchestrate/evidence/WATERS/WP10/current/chrome-motion-review.md)
+- 2026-11-30 WP10.11 passed the capture-off comparison. Reusing the caustic rays across rungs
+  takes the median Metal span from 36.06 to 18.66 ms at the lake split, 33.95 to 15.12 ms at
+  the Breeze bed, and 39.94 to 21.36 ms in the Breeze shaft view. All retained routes exceed
+  the 8.33 ms frame budget. The quiet timings price the caustic preparation, lens work, the
+  surface draw and the matched water-absent controls. Face bins were removed after the comparison.
+  [GPU timings and Gale tripwires](../../../.orchestrate/evidence/WATERS/WP10/current/timing-review.md)
