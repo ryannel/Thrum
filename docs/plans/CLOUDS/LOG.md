@@ -1559,3 +1559,18 @@ The cost record calls for an isolated ground pass with matching slice values.
 - The builder would hold the whole look at the shipped-game bar. Distant heaps still read as
   detached forms and the held sunset shows bands in lower clouds. The owner judges this checkpoint
   for WP26.2 before WP17's capture-off cost and cadence qualification.
+
+## WP26 Regional bank replacement
+
+- 2026-11-30. Checkpoint `628b0d2d3` uses regional growth to group wider, uneven
+  crowns and leave clearings. A lobe-scale Sun integral carries the local shaded
+  core and joins the direct path to the existing light-space cache. The same
+  form digest appears in all six matched Metal and Chrome player clips, with
+  Metal at the 67% floor and TAAU active. The 36 retained frames match their
+  submitted RGBA hashes and the movies retain elapsed submission times.
+  [Replacement clips and verification](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md)
+- The builder would advance this sky for owner judgment. The independent visual
+  opinion would hold for remaining flat interior light and a sunset shelf. The
+  first reply, “2 - replan”, is recorded against the earlier look.
+  [WP26.2 feedback](RECORD.json) ·
+  [Independent visual opinion](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/independent-visual-review.md)
