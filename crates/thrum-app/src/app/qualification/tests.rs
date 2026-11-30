@@ -81,6 +81,7 @@ fn reply(report: DriveReport, lost: bool) -> RenderReply<()> {
             profile_minimum: 0,
             counters: FrameCounters::default(),
             worker_wall: Duration::ZERO,
+            retire_target: false,
             surface_status: SurfaceStatus::Presented,
             transition_error: None,
             surface_format: wgpu::TextureFormat::Bgra8Unorm,

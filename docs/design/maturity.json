@@ -1301,6 +1301,16 @@
         },
         "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP18/README.md",
         "scope": "Mac output grid, launch override and animated window-mode transitions."
+      },
+      "WP20": {
+        "implementation": "The Mac actor reuses settled extent policy, retires expired and served fixed-rate targets and drains published frame reports in submission order.",
+        "functional_validation": "The 17 Mac host checks passed. AppKit mode changes took two new extent generations and discarded the two stale policy decisions. Both final Apple tile routes witnessed full-slot retirement, ordered replies and a timely request calling present into a later empty interval.",
+        "experienced_quality": "Capture-off replays exercised presentation of both complete authored routes.",
+        "platform_performance": {
+          "mac": "At forced 120 Hz and 67% output under load, the four parent takes recorded 253 intervals with shared present calls. The admission and policy reuse takes recorded zero. Policy reuse reduced median scheduled policy CPU by 0.83–1.21 microseconds. The whole-frame account credits 0 ms of recovered budget."
+        },
+        "evidence": "../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/README.md",
+        "scope": "Mac frame admission and present-call measurements. WP17 owns full-refresh qualification."
       }
     }
   },

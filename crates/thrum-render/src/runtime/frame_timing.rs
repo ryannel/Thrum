@@ -2,7 +2,7 @@
 
 use super::{
     FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld, PreparedRenderer,
-    SceneSource, SlotState, retain_sample,
+    SceneSource, SlotState, pop_report_before_pending, retain_sample,
 };
 use crate::{
     sprite::graph::validate_sprite_timings,
@@ -11,6 +11,19 @@ use crate::{
 };
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Take the oldest published report without polling. Both active and retired
+    /// slots can still own an earlier submission whose report is unavailable.
+    pub fn take_completed(&mut self) -> Option<FrameSample> {
+        let oldest_pending = self
+            .slots
+            .iter()
+            .chain(&self.retired_slots)
+            .flat_map(FrameSlot::samples)
+            .map(|sample| sample.submission_order)
+            .min();
+        pop_report_before_pending(&mut self.completed, oldest_pending)
+    }
+
     /// Request timestamps for subsequently encoded frames. In-flight frames finish as
     /// encoded; prepared query resources are retained. Survives device replacement.
     pub fn set_timing_requested(&mut self, requested: bool) {
@@ -345,5 +358,79 @@ impl FrameTimingBatch {
             self.reject_sample(sample, stats, TimingRefusal::ReportsHeld);
         }
         Ok(true)
+    }
+}
+
+/// The current occupant of a reusable presentation slot on the Mac.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrameSlotObservation {
+    /// Queue submission occupying this slot.
+    pub submission: u64,
+    /// The queue completion callback has been observed. Its delivery can lag
+    /// the GPU and must not be read as a device timestamp.
+    pub completion_observed: bool,
+}
+
+/// A poll that observed a completion or retired an occupied Mac frame slot.
+#[cfg(target_os = "macos")]
+pub struct FrameSlotPoll {
+    /// Start of the host observation.
+    pub start: std::time::Instant,
+    /// End of the host observation.
+    pub end: std::time::Instant,
+    /// Slots inspected before polling.
+    pub before: [Option<FrameSlotObservation>; super::IN_FLIGHT],
+    /// Slots inspected after retirement and timing readback processing.
+    pub after: [Option<FrameSlotObservation>; super::IN_FLIGHT],
+}
+
+#[cfg(target_os = "macos")]
+impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Enable bounded, opt-in host slot diagnostics for the active device.
+    pub fn observe_slot_polls(&mut self) {
+        self.slot_polls = Some(Vec::with_capacity(8));
+    }
+
+    /// Current drawable slot occupants, excluding timing reports and old generations.
+    #[must_use]
+    pub fn frame_slot_observations(&self) -> [Option<FrameSlotObservation>; super::IN_FLIGHT] {
+        std::array::from_fn(|index| {
+            let slot = self.slots.get(index)?;
+            let sample = slot.active_sample()?;
+            Some(FrameSlotObservation {
+                submission: sample.submission_order,
+                completion_observed: slot.render_done.load(std::sync::atomic::Ordering::Acquire),
+            })
+        })
+    }
+
+    /// Drain the slot changes observed since the previous request's receipt.
+    pub fn slot_polls(&mut self) -> impl Iterator<Item = FrameSlotPoll> + '_ {
+        self.slot_polls.iter_mut().flat_map(|polls| polls.drain(..))
+    }
+
+    pub(super) fn slot_poll_start(&self) -> Option<FrameSlotPoll> {
+        self.slot_polls.as_ref()?;
+        let start = std::time::Instant::now();
+        let before = self.frame_slot_observations();
+        Some(FrameSlotPoll {
+            start,
+            end: start,
+            before,
+            after: before,
+        })
+    }
+
+    pub(super) fn record_slot_poll(&mut self, before: Option<FrameSlotPoll>) {
+        let Some(mut observation) = before else {
+            return;
+        };
+        observation.after = self.frame_slot_observations();
+        observation.end = std::time::Instant::now();
+        let polls = self.slot_polls.as_mut().expect("active slot observation");
+        if observation.before != observation.after && polls.len() < polls.capacity() {
+            polls.push(observation);
+        }
     }
 }

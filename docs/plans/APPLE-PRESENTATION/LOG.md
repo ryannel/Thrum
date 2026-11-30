@@ -843,3 +843,11 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   older witness on either route even when its scale and measurements qualify.
 
 - 2026-11-30 WP20 brings the saved WP17 admission changes and render-worker policy preparation forward for a measured host repair. WP17 takes the lead-run quiet sitting after the WP4 handoff.
+
+
+- 2026-11-30 WP20 adds settled extent policy reuse and fixed-rate target retirement to the Mac render owner.
+  The 17 scoped Mac checks passed, and both AppKit generation switches discarded stale policy. Across both
+  orders on the governed Apple tile routes at 67%, the parent recorded 253 shared present intervals and the
+  admission and integrated arms recorded zero. Policy reuse reduced median scheduled policy CPU by
+  0.83–1.21 µs. The loaded comparison credits 0 ms of recovered whole-frame budget.
+  [Mac Metal evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/README.md)

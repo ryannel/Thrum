@@ -6,7 +6,7 @@ use super::{
     qualification::TransitionProof,
     refresh_account::{Account, Place},
 };
-use crate::{Config, Game, frame::SAMPLE_SLOTS, inline_lifecycle::InlineLifecycle};
+use crate::{Config, Edits, Game, frame::SAMPLE_SLOTS, inline_lifecycle::InlineLifecycle};
 use objc2_quartz_core::CACurrentMediaTime;
 use std::{
     sync::{
@@ -34,9 +34,10 @@ pub(super) type FrameRequest<E> = crate::frame::FrameRequest<FrameEdits<E>>;
 pub(super) struct FrameEdits<E> {
     pub(super) profile_revision: u64,
     pub(super) timing_requested: bool,
-    pub(super) backing_scale: u64,
-    pub(super) output: OutputRequest,
+    pub(super) extent: ExtentRequest,
+    pub(super) edits_revision: u64,
     pub(super) mode_held: bool,
+    pub(super) fixed_rate: bool,
     pub(super) governor_display: thrum_render::governor::DisplayRecord,
     pub(super) display_tick: u64,
     pub(super) edits: E,
@@ -78,6 +79,8 @@ pub(super) enum SurfaceStatus {
     #[default]
     NotAttempted,
     Presented,
+    DisplayTargetExpired,
+    DisplayIntervalServed,
     FrameSlotsOccupied,
     WorldOverloaded,
     WorldPageUnavailable,
@@ -135,6 +138,7 @@ pub(super) struct FrameReadback<R> {
     pub(super) profile_minimum: u64,
     pub(super) counters: FrameCounters,
     pub(super) worker_wall: Duration,
+    pub(super) retire_target: bool,
     pub(super) surface_status: SurfaceStatus,
     pub(super) transition_error: Option<String>,
     pub(super) surface_format: wgpu::TextureFormat,
@@ -161,6 +165,19 @@ pub(super) fn collect_observer<R, W: FrameWorld, V: SceneSource<W::Page>>(
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ExtentPolicy {
+    extent: ExtentRequest,
+    surface: u64,
+    edits: u64,
+}
+
+impl ExtentPolicy {
+    fn reuses(self, prepared: Option<Self>, edits_pending: bool, lease_pending: bool) -> bool {
+        prepared == Some(self) && !edits_pending && !lease_pending
+    }
+}
+
 struct Actor<G: Game> {
     host: FrameHost<G::World, G::Scene>,
     inline_lifecycle: InlineLifecycle,
@@ -170,6 +187,7 @@ struct Actor<G: Game> {
     surface_lease: SurfaceLease,
     stopped: Arc<AtomicBool>,
     current_extent: ExtentRequest,
+    extent_policy: Option<ExtentPolicy>,
     transition: ExtentTransition,
     transition_proof: Option<TransitionProof>,
     display_proof: Option<super::display::proof::DisplayProof>,
@@ -221,12 +239,19 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
         .map(|output| super::qualification::ExtentCapture::start(&mut host, output))
         .transpose()?;
     let transition_proof = proof.map(TransitionProof::start).transpose()?;
+    if transition_proof
+        .as_ref()
+        .is_some_and(|proof| proof.trace_policy)
+    {
+        host.observe_slot_polls();
+    }
     let display_proof = super::display::proof::DisplayProof::start(&mut host, display)?;
     let mut actor = Actor::<G> {
         transition: ExtentTransition::new(current_extent),
         transition_proof,
         display_proof,
         current_extent,
+        extent_policy: None,
         observer,
         extent_capture,
         profile_minimum: 0,
@@ -255,13 +280,15 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
 impl<G: Game> Actor<G> {
     fn work(&mut self, job: RenderJob<G::Edits>) -> RenderReply<G::Readback> {
         let start = Instant::now();
-        if let RenderJob::Frame(request) = &job {
+        let interval_served = if let RenderJob::Frame(request) = &job {
             let arrived = CACurrentMediaTime();
             self.refresh_account
                 .lock()
                 .expect("refresh account lock")
-                .begin(request.target_media_seconds, arrived);
-        }
+                .begin(request.target_media_seconds, arrived)
+        } else {
+            false
+        };
         let mut reply = RenderReply {
             sequence: 0,
             device_generation: self.gpu.watch.generation,
@@ -275,6 +302,7 @@ impl<G: Game> Actor<G> {
                 profile_minimum: self.profile_minimum,
                 counters: FrameCounters::read(&self.host),
                 worker_wall: Duration::ZERO,
+                retire_target: false,
                 surface_status: SurfaceStatus::NotAttempted,
                 transition_error: None,
                 surface_format: self.gpu.config.format,
@@ -287,17 +315,19 @@ impl<G: Game> Actor<G> {
             RenderJob::Frame(request) => {
                 reply.sequence = request.sequence;
                 if let Some(proof) = &mut self.transition_proof {
-                    proof.begin_frame(request.sequence);
+                    proof.begin_frame(request.sequence, request.target_media_seconds);
                 }
-                backing = Some((
-                    request.platform.output,
-                    request.platform.backing_scale,
-                    request.platform.governor_display,
-                ));
+                backing = Some((request.platform.extent, request.platform.governor_display));
                 let mut drawable_late = false;
                 let mut present_call = None;
                 let frame = self
-                    .frame(&request, &mut reply, &mut drawable_late, &mut present_call)
+                    .frame(
+                        &request,
+                        &mut reply,
+                        interval_served,
+                        &mut drawable_late,
+                        &mut present_call,
+                    )
                     .and_then(|report| {
                         if let Some(world) = G::inline_world(self.host.world_mut()) {
                             self.inline_lifecycle
@@ -329,25 +359,10 @@ impl<G: Game> Actor<G> {
                 }
                 match frame {
                     Ok(report) => {
-                        let mut failure = None;
                         if !self.gpu.watch.is_lost() {
-                            for sample in reply.samples.iter_mut().filter(|sample| sample.is_none())
-                            {
-                                match self.host.poll_completed() {
-                                    Ok(next) => *sample = next,
-                                    Err(error) => {
-                                        failure = Some(error);
-                                        break;
-                                    }
-                                }
-                                if sample.is_none() {
-                                    break;
-                                }
-                            }
+                            drain_frame_reports(&mut reply.samples, || self.host.take_completed());
                         }
-                        if let Some(error) = failure {
-                            frame_failure(error, self.gpu.watch.is_lost())
-                        } else if self.gpu.watch.is_lost() {
+                        if self.gpu.watch.is_lost() {
                             RenderOutcome::DeviceLost
                         } else {
                             RenderOutcome::Frame(Ok(report))
@@ -393,6 +408,7 @@ impl<G: Game> Actor<G> {
         }
         if matches!(reply.outcome, RenderOutcome::DeviceLost) {
             self.transition.cancel();
+            self.extent_policy = None;
         }
         if matches!(reply.outcome, RenderOutcome::Frame(Ok(_)))
             && let Some(capture) = &mut self.extent_capture
@@ -413,8 +429,8 @@ impl<G: Game> Actor<G> {
         reply.platform.counters.inline_overloads = self.inline_lifecycle.counts();
         reply.platform.readback = G::readback(&self.host);
         reply.platform.worker_wall = start.elapsed();
-        if let (Some(proof), Some((extent, scale, display))) = (&mut self.transition_proof, backing)
-            && let Err(error) = proof.frame(&reply, extent, scale, display, &self.host)
+        if let (Some(proof), Some((extent, display))) = (&mut self.transition_proof, backing)
+            && let Err(error) = proof.frame(&reply, extent, display, &mut self.host)
         {
             reply.outcome = RenderOutcome::Frame(Err(error.to_string()));
         }
@@ -431,7 +447,15 @@ impl<G: Game> Actor<G> {
             if lead.status == TargetLeadStatus::Future && !delay.is_zero() {
                 // Reserve time to encode and observe the world closer to the
                 // deadline. The AppKit target still determines sampling.
-                std::thread::sleep(delay);
+                if let Some(proof) = &mut self.transition_proof
+                    && proof.trace_policy
+                {
+                    let start = CACurrentMediaTime();
+                    std::thread::sleep(delay);
+                    proof.observed_target(CACurrentMediaTime() - start);
+                } else {
+                    std::thread::sleep(delay);
+                }
             }
         }
         let observation = self.origin.elapsed();
@@ -447,13 +471,61 @@ impl<G: Game> Actor<G> {
         (observation, lead.status)
     }
 
+    fn unready_surface_status(
+        &self,
+        current: bool,
+        request: &FrameRequest<G::Edits>,
+    ) -> SurfaceStatus {
+        if !current {
+            SurfaceStatus::SurfaceEpochChanged
+        } else if request.extent.contains(&0) {
+            SurfaceStatus::WindowExtentEmpty
+        } else if self.surface_lease.refused(request.surface_generation)
+            || !self.transition.surface.usable()
+        {
+            SurfaceStatus::SurfaceConfigurationBlocked
+        } else if self.transition.busy() {
+            SurfaceStatus::SurfacePreparationBusy
+        } else if self.host.pending_frames() != 0 {
+            SurfaceStatus::FrameSlotsOccupied
+        } else {
+            SurfaceStatus::SurfaceConfigurationPending
+        }
+    }
+
+    fn advance_retired_target(
+        &mut self,
+        observation: Duration,
+        samples: &mut [Option<FrameSample>],
+    ) -> Result<DriveReport, FrameError> {
+        let report = self.host.advance_without_rendering(observation)?;
+        // Keep both the results drained during a wait and the governor's
+        // completion observations while fixed-rate requests are retired.
+        if self.host.pending_frames() != 0
+            && let Some(sample) = samples.iter_mut().find(|sample| sample.is_none())
+        {
+            *sample = self.host.poll_completed()?;
+        }
+        Ok(report)
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the policy, slot, encode and late drawable gates are one ordered frame operation"
+    )]
     fn frame(
         &mut self,
         request: &FrameRequest<G::Edits>,
         reply: &mut RenderReply<G::Readback>,
+        interval_served: bool,
         drawable_late: &mut bool,
         present_call: &mut Option<(f64, u64)>,
     ) -> Result<DriveReport, FrameError> {
+        let policy_clock = self
+            .transition_proof
+            .as_ref()
+            .filter(|proof| proof.trace_policy)
+            .and_then(|_| crate::offscreen::thread_policy::WorkClock::start().ok());
         if request.device_generation != self.gpu.watch.generation {
             return Err(FrameError::InvalidState("stale frame device generation"));
         }
@@ -479,12 +551,13 @@ impl<G: Game> Actor<G> {
             .as_ref()
             .map_or((1.0, 1.0), |record| record.load());
         let current = self.surface_generation.load(Ordering::Acquire) == request.surface_generation;
-        if current {
+        let (reused, discarded) = if current {
             self.surface_lease.observe(request.surface_generation);
-            self.advance_extent(request, reply, headroom.1)?;
+            self.prepare_extent_policy(request, reply, headroom.1)?
         } else {
             self.surface_lease.invalidate();
-        }
+            (false, self.extent_policy.take().is_some())
+        };
         self.host.set_display_headroom(headroom.0);
         // A sprite scene has one output pixel per backing pixel. A pending
         // generation can leave the old surface usable while the window grows.
@@ -497,7 +570,14 @@ impl<G: Game> Actor<G> {
             && !self.surface_lease.refused(request.surface_generation)
             && !self.surface_lease.pending();
         self.observe_governor_display(request)?;
-        if ready && !self.host.has_free_slot() {
+        if let Some(proof) = &mut self.transition_proof
+            && proof.trace_policy
+        {
+            proof.begin_slot_admission(self.host.frame_slot_observations(), policy_clock);
+            proof.extent_policy(current, reused, discarded);
+        }
+        let interval_served = request.platform.fixed_rate && interval_served;
+        if ready && !interval_served && !self.host.has_free_slot() {
             // A callback can arrive while an older packet is retiring. Give
             // it the part of this opportunity that encoding can spare.
             let lead = display_target_lead(request.target_media_seconds, CACurrentMediaTime());
@@ -510,31 +590,37 @@ impl<G: Game> Actor<G> {
                 std::thread::sleep,
             )?;
         }
-        let (observation, status) =
-            self.observe_display_target(request.target_media_seconds, ready);
-        reply.target_status = Some(status);
-        if !ready {
-            if matches!(reply.platform.surface_status, SurfaceStatus::NotAttempted) {
-                reply.platform.surface_status = if !current {
-                    SurfaceStatus::SurfaceEpochChanged
-                } else if request.extent.contains(&0) {
-                    SurfaceStatus::WindowExtentEmpty
-                } else if self.surface_lease.refused(request.surface_generation)
-                    || !self.transition.surface.usable()
-                {
-                    SurfaceStatus::SurfaceConfigurationBlocked
-                } else if self.transition.busy() {
-                    SurfaceStatus::SurfacePreparationBusy
-                } else if self.host.pending_frames() != 0 {
-                    SurfaceStatus::FrameSlotsOccupied
-                } else {
-                    SurfaceStatus::SurfaceConfigurationPending
-                };
-            }
-            return self.host.drive(observation, None);
+        if let Some(proof) = &mut self.transition_proof {
+            proof.end_slot_wait();
         }
+        let (observation, status) =
+            self.observe_display_target(request.target_media_seconds, ready && !interval_served);
+        reply.target_status = Some(status);
+        let refusal = frame_admission(request.platform.fixed_rate, interval_served, status);
+        reply.platform.retire_target = refusal.is_some();
         if let Some(proof) = &mut self.transition_proof {
             proof.stage("advancing the world and polling GPU completions");
+        }
+        if !ready {
+            if matches!(reply.platform.surface_status, SurfaceStatus::NotAttempted) {
+                reply.platform.surface_status = self.unready_surface_status(current, request);
+            }
+            if refusal.is_none() {
+                return self.host.drive(observation, None);
+            }
+        }
+        if let Some(refusal) = refusal {
+            if ready {
+                reply.platform.surface_status =
+                    if matches!(refusal, SurfaceStatus::DisplayTargetExpired)
+                        && !self.host.has_free_slot()
+                    {
+                        SurfaceStatus::FrameSlotsOccupied
+                    } else {
+                        refusal
+                    };
+            }
+            return self.advance_retired_target(observation, &mut reply.samples);
         }
         let mut advanced = self.host.advance(observation)?;
         if !advanced.can_acquire_serial() {
@@ -549,6 +635,7 @@ impl<G: Game> Actor<G> {
             return Ok(report);
         }
         if let Some(proof) = &mut self.transition_proof {
+            proof.admitted();
             proof.stage("encoding the scene");
         }
         if let Some(observer) = &mut self.observer {
@@ -646,7 +733,7 @@ impl<G: Game> Actor<G> {
                 output: self.host.frame_output(),
             });
             if let Some(proof) = &mut self.transition_proof {
-                proof.presented(frame_extent.as_ref());
+                proof.presented(frame_extent.as_ref(), present);
             }
             reply.platform.surface_status = SurfaceStatus::Presented;
             if let Some(extent) = frame_extent
@@ -726,23 +813,62 @@ impl<G: Game> Actor<G> {
         }
         Ok(())
     }
-    fn advance_extent(
+    fn prepare_extent_policy(
         &mut self,
         frame: &FrameRequest<G::Edits>,
         reply: &mut RenderReply<G::Readback>,
         potential: f32,
+    ) -> Result<(bool, bool), FrameError> {
+        let format = if self.gpu.edr.is_some() && potential > 1.0 {
+            wgpu::TextureFormat::Rgba16Float
+        } else {
+            self.gpu.config.format
+        };
+        let extent = ExtentRequest {
+            format,
+            ..frame.platform.extent
+        };
+        let policy = ExtentPolicy {
+            extent,
+            surface: frame.surface_generation,
+            edits: frame.platform.edits_revision,
+        };
+        let reusable = !frame.platform.mode_held
+            && !self
+                .transition_proof
+                .as_ref()
+                .is_some_and(TransitionProof::synchronous);
+        let lease_blocked =
+            self.surface_lease.pending() || self.surface_lease.refused(policy.surface);
+        if reusable
+            && policy.reuses(
+                self.extent_policy,
+                !frame.platform.edits.is_empty(),
+                lease_blocked,
+            )
+        {
+            return Ok((true, false));
+        }
+
+        let discarded = self.extent_policy.take().is_some();
+        self.advance_extent(extent, frame.platform.mode_held, reply)?;
+        if reusable
+            && !self.surface_lease.pending()
+            && !self.surface_lease.refused(policy.surface)
+            && self.transition.settled(extent, self.current_extent)
+        {
+            self.extent_policy = Some(policy);
+        }
+        Ok((false, discarded))
+    }
+
+    fn advance_extent(
+        &mut self,
+        request: ExtentRequest,
+        mode_held: bool,
+        reply: &mut RenderReply<G::Readback>,
     ) -> Result<(), FrameError> {
-        let promote = self.gpu.edr.is_some() && potential > 1.0;
-        let request = frame.platform.output.generation(
-            frame.platform.backing_scale,
-            if promote {
-                wgpu::TextureFormat::Rgba16Float
-            } else {
-                self.gpu.config.format
-            },
-            self.gpu.watch.generation,
-        );
-        if frame.platform.mode_held
+        if mode_held
             && request.format == self.current_extent.format
             && request.device == self.current_extent.device
             && request.backing_scale == self.current_extent.backing_scale
@@ -1150,6 +1276,31 @@ fn wait_for_frame_slot(
         }
     }
     Ok(())
+}
+
+fn frame_admission(
+    fixed_rate: bool,
+    interval_served: bool,
+    status: TargetLeadStatus,
+) -> Option<SurfaceStatus> {
+    if !fixed_rate {
+        None
+    } else if interval_served {
+        Some(SurfaceStatus::DisplayIntervalServed)
+    } else if status == TargetLeadStatus::Late {
+        Some(SurfaceStatus::DisplayTargetExpired)
+    } else {
+        None
+    }
+}
+
+fn drain_frame_reports<T>(samples: &mut [Option<T>], mut take: impl FnMut() -> Option<T>) {
+    for sample in samples.iter_mut().filter(|sample| sample.is_none()) {
+        *sample = take();
+        if sample.is_none() {
+            break;
+        }
+    }
 }
 
 fn ensure_running(stopped: &AtomicBool) -> Result<(), FrameError> {

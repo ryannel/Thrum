@@ -41,6 +41,8 @@ mod extent;
 #[cfg(not(target_arch = "wasm32"))]
 mod extent_transition;
 mod frame_timing;
+#[cfg(target_os = "macos")]
+pub use frame_timing::{FrameSlotObservation, FrameSlotPoll};
 mod governor;
 mod interface;
 mod preparation_inputs;
@@ -746,6 +748,8 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     surface_output_policy: Option<FrameOutput>,
     slots: Vec<FrameSlot>,
     retired_slots: Vec<FrameSlot>,
+    #[cfg(target_os = "macos")]
+    slot_polls: Option<Vec<FrameSlotPoll>>,
     completed: VecDeque<FrameSample>,
     next_submission_order: u64,
     timing_stats: TimingStats,
@@ -1456,6 +1460,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             surface_output_policy: None,
             slots: gpu.slots,
             retired_slots: Vec::with_capacity(IN_FLIGHT),
+            #[cfg(target_os = "macos")]
+            slot_polls: None,
             completed: VecDeque::with_capacity(COMPLETED_REPORTS),
             next_submission_order: 0,
             timing_stats: TimingStats::default(),
@@ -2007,17 +2013,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// on the completed frame and do not stop the simulation.
     pub fn poll_completed(&mut self) -> Result<Option<FrameSample>, FrameError> {
         self.poll_gpu()?;
-        let oldest_pending = self
-            .slots
-            .iter()
-            .chain(&self.retired_slots)
-            .flat_map(FrameSlot::samples)
-            .map(|sample| sample.submission_order)
-            .min();
-        Ok(pop_report_before_pending(
-            &mut self.completed,
-            oldest_pending,
-        ))
+        Ok(self.take_completed())
     }
 
     /// Admit monotonic host time through the shared fixed-step clock. Every due
@@ -2895,6 +2891,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     }
 
     fn poll_gpu(&mut self) -> Result<(), FrameError> {
+        #[cfg(target_os = "macos")]
+        let before = self.slot_poll_start();
         self.check_native_completion()?;
         self.device
             .poll(wgpu::PollType::Poll)
@@ -2959,6 +2957,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 SlotState::Resolving(_) => slot.state = state,
             }
         }
+        #[cfg(target_os = "macos")]
+        self.record_slot_poll(before);
         self.retired_slots.retain(FrameSlot::is_pending);
         self.sync_sprite_capture_stage();
         Ok(())

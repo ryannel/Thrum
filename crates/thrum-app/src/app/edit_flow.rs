@@ -61,6 +61,11 @@ impl<E: Edits> EditFlow<E> {
         self.requested != self.submitted
     }
 
+    /// Revision of the latest edits dispatched with, or waiting for, a frame.
+    pub(super) fn revision(&self) -> u64 {
+        self.edits_queued_at
+    }
+
     /// The edits the next frame request carries.
     pub(super) fn pending(&self) -> E {
         self.pending

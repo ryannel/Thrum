@@ -165,7 +165,9 @@ impl Account {
         self.current = Some(current);
     }
 
-    pub(super) fn begin(&mut self, target: f64, arrived: f64) {
+    /// Start accounting for the request and report whether its interval already
+    /// contains a present from an earlier render request.
+    pub(super) fn begin(&mut self, target: f64, arrived: f64) -> bool {
         let closed = self
             .latest_closed
             .filter(|closed| closed.row.target.to_bits() == target.to_bits())
@@ -186,6 +188,10 @@ impl Account {
             late: arrived >= target,
             closed,
         });
+        self.current
+            .filter(|row| row.target.to_bits() == target.to_bits())
+            .or_else(|| closed.map(|closed| closed.row))
+            .is_some_and(|row| row.interval_present.is_some())
     }
 
     pub(super) fn present(&mut self, time: f64, submission: u64) {
@@ -469,6 +475,28 @@ mod tests {
         assert!(rows[0].interval_present.is_none());
         assert_eq!(rows[1].interval_present.unwrap().submission, 7);
         assert!(rows[1].unserved().is_none());
+    }
+
+    #[test]
+    fn the_next_fixed_rate_request_can_reuse_a_present_already_in_its_interval() {
+        let mut account = Account::default();
+        account.set_fixed_rate(true);
+        account.callback(PERIOD, PERIOD);
+        assert!(!account.begin(PERIOD, 0.04));
+        account.present(0.15, 7);
+        account.complete(Place::EncodeSubmit, Some((0.15, 7)));
+
+        account.callback(2.0 * PERIOD, PERIOD);
+        assert!(account.begin(2.0 * PERIOD, 0.17));
+        account.complete(Place::EncodeSubmit, None);
+
+        account.callback(3.0 * PERIOD, PERIOD);
+        assert!(!account.begin(3.0 * PERIOD, 0.3));
+        account.present(0.34, 8);
+        account.complete(Place::EncodeSubmit, Some((0.34, 8)));
+        account.finish();
+        assert_eq!((account.opportunities, account.served), (3, 2));
+        assert_eq!(account.unserved[Place::EncodeSubmit as usize], 1);
     }
 
     #[test]

@@ -412,6 +412,8 @@ fn window_transition_proof() -> Result<Option<thrum_app::WindowTransitionProof>,
         output: output.into(),
         arm,
         tap: std::env::var_os("THRUM_MAC_TRANSITION_TAP").is_some(),
+        trace_policy: std::env::var_os("THRUM_MAC_FRAME_POLICY_TRACE")
+            .is_some_and(|value| value == "1"),
         capture_cue: window_capture_cue(arm)?,
         scale_replay,
         fullscreen_output_scale: output_scale_setting("THRUM_MAC_OUTPUT_SCALE_PROOF_REGISTRY")?,

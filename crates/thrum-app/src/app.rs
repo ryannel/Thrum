@@ -286,6 +286,14 @@ impl<G: WindowGame + 'static> App<G> {
         Ok(())
     }
 
+    fn retire_target(&mut self, sequence: u64) {
+        retire_display_target(
+            &mut self.pending_display_target,
+            self.target_sequence,
+            sequence,
+        );
+    }
+
     fn sample_output(&mut self) -> Result<OutputRequest, String> {
         use objc2_quartz_core::CACurrentMediaTime;
         use thrum_render::capabilities::DeviceCapabilities;
@@ -1155,6 +1163,9 @@ impl<G: WindowGame + 'static> App<G> {
             self.acquire_walls.push(acquire_wall);
             self.drawable_acquire_attempts += 1;
         }
+        if reply.platform.retire_target {
+            self.retire_target(reply.sequence);
+        }
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
@@ -1174,12 +1185,12 @@ impl<G: WindowGame + 'static> App<G> {
                 if self.surface_configuration_error.take().is_some() {
                     self.refresh_title();
                 }
-                if reply.sequence == self.target_sequence {
-                    self.pending_display_target = false;
-                }
+                self.retire_target(reply.sequence);
             }
             SurfaceStatus::NotAttempted => {}
-            SurfaceStatus::FrameSlotsOccupied
+            SurfaceStatus::DisplayTargetExpired
+            | SurfaceStatus::DisplayIntervalServed
+            | SurfaceStatus::FrameSlotsOccupied
             | SurfaceStatus::WorldOverloaded
             | SurfaceStatus::WorldPageUnavailable
             | SurfaceStatus::SceneFrameUnavailable
@@ -1358,9 +1369,14 @@ impl<G: WindowGame + 'static> App<G> {
             platform: FrameEdits {
                 profile_revision: crate::profile::revision(self.game.controls()),
                 timing_requested: self.timing_requested(),
-                backing_scale,
-                output,
+                extent: output.generation(
+                    backing_scale,
+                    self.surface_format.ok_or("surface format missing")?,
+                    self.recovery.active,
+                ),
+                edits_revision: self.edits.revision(),
                 mode_held: self.output_mode.held(),
+                fixed_rate: self.frame_rate.is_some_and(|rate| rate.fixed),
                 governor_display: self.governor_display,
                 display_tick: self.display_tick,
                 edits: self.edits.pending(),
@@ -2438,12 +2454,27 @@ fn never_drawn_hint(presented: usize, display_link_callbacks: usize) -> &'static
     }
 }
 
+fn retire_display_target(pending: &mut bool, latest: u64, replied: u64) {
+    if replied == latest {
+        *pending = false;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         RunMode, closed_without_frames, frame_limit, never_drawn_hint, percentile, prints_report,
         run_frames,
     };
+
+    #[test]
+    fn frame_admission_reply_only_retires_its_own_target() {
+        let mut pending = true;
+        super::retire_display_target(&mut pending, 8, 7);
+        assert!(pending);
+        super::retire_display_target(&mut pending, 8, 8);
+        assert!(!pending);
+    }
 
     #[test]
     fn percentiles_of_no_samples_are_nan_not_a_panic() {

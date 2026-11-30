@@ -1,15 +1,14 @@
 //! Opt-in observations of the ordinary Mac render owner's surface changes.
 
-use super::super::{
-    output_scale::OutputRequest,
-    render_actor::{RenderOutcome, RenderReply},
-};
+use super::super::render_actor::{RenderOutcome, RenderReply};
+use crate::offscreen::thread_policy::WorkClock;
 use objc2_quartz_core::CACurrentMediaTime;
 use serde_json::{Value, json};
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
     path::PathBuf,
+    time::Instant,
 };
 use thrum_render::{
     capabilities::{configure_surface_once, drawable_extent},
@@ -83,6 +82,8 @@ pub struct WindowTransitionProof {
     pub arm: TransitionArm,
     /// Retain the ordinary submitted T2 images with their extents.
     pub tap: bool,
+    /// Record the worker policy clock and slot transitions.
+    pub trace_policy: bool,
     /// Close a full-screen take after this world tick has presented.
     pub finish_after_tick: Option<u64>,
     /// Optional inclusive world-tick cue and its preallocated capture limits.
@@ -171,6 +172,64 @@ impl TransitionTicks {
     }
 }
 
+type Slots = [Option<thrum_render::runtime::FrameSlotObservation>; crate::frame::SAMPLE_SLOTS];
+
+#[derive(Default)]
+struct AdmissionTrace {
+    target: f64,
+    policy: Option<crate::offscreen::thread_policy::WorkCost>,
+    extent_policy: Option<(bool, bool, bool)>,
+    slots: Slots,
+    wait_start: f64,
+    wait_end: f64,
+    pacing: f64,
+    admitted: Option<f64>,
+    present: Option<(f64, u64)>,
+}
+
+fn slots_record(slots: Slots) -> Value {
+    json!(slots.map(|slot| slot.map(|slot| (slot.submission, slot.completion_observed))))
+}
+
+// Correlate the two monotonic clocks once. Keep the tightest bracket so a
+// preemption between clock reads cannot move a retirement past admission.
+struct MediaClock {
+    instant: Instant,
+    media: f64,
+    uncertainty: f64,
+}
+
+impl MediaClock {
+    fn observe() -> Self {
+        let sample = || {
+            let before = CACurrentMediaTime();
+            let instant = Instant::now();
+            let after = CACurrentMediaTime();
+            Self {
+                instant,
+                media: f64::midpoint(before, after),
+                uncertainty: (after - before) * 0.5,
+            }
+        };
+        let mut best = sample();
+        for _ in 0..4 {
+            let next = sample();
+            if next.uncertainty < best.uncertainty {
+                best = next;
+            }
+        }
+        best
+    }
+
+    fn media_at(&self, instant: Instant) -> f64 {
+        if instant >= self.instant {
+            self.media + (instant - self.instant).as_secs_f64()
+        } else {
+            self.media - (self.instant - instant).as_secs_f64()
+        }
+    }
+}
+
 pub(in crate::app) struct TransitionProof {
     output: BufWriter<File>,
     configure_log: BufWriter<File>,
@@ -180,6 +239,9 @@ pub(in crate::app) struct TransitionProof {
     work: Vec<(&'static str, f64, f64)>,
     stage: (&'static str, f64),
     present_media: Option<f64>,
+    pub(in crate::app) trace_policy: bool,
+    admission: Option<AdmissionTrace>,
+    media_clock: Option<MediaClock>,
     arm: TransitionArm,
     faulted: bool,
     governor: Option<GovernorProof>,
@@ -224,6 +286,9 @@ impl TransitionProof {
             work: Vec::new(),
             stage: ("idle", 0.0),
             present_media: None,
+            trace_policy: options.trace_policy,
+            admission: None,
+            media_clock: options.trace_policy.then(MediaClock::observe),
             arm: options.arm,
             faulted: false,
             governor: options.governor,
@@ -247,9 +312,47 @@ impl TransitionProof {
         Ok(())
     }
 
-    pub(in crate::app) fn begin_frame(&mut self, sequence: u64) {
+    pub(in crate::app) fn begin_frame(&mut self, sequence: u64, target: f64) {
         self.sequence = Some(sequence);
         self.stage = ("frame policy and extent coordination", CACurrentMediaTime());
+        if self.trace_policy {
+            self.admission = Some(AdmissionTrace {
+                target,
+                ..AdmissionTrace::default()
+            });
+        }
+    }
+
+    pub(in crate::app) fn begin_slot_admission(&mut self, slots: Slots, clock: Option<WorkClock>) {
+        if let Some(trace) = &mut self.admission {
+            trace.policy = clock.and_then(|clock| clock.finish().ok());
+            trace.slots = slots;
+            trace.wait_start = CACurrentMediaTime();
+        }
+    }
+
+    pub(in crate::app) fn extent_policy(&mut self, current: bool, reused: bool, discarded: bool) {
+        if let Some(trace) = &mut self.admission {
+            trace.extent_policy = Some((current && !reused, reused, discarded));
+        }
+    }
+
+    pub(in crate::app) fn end_slot_wait(&mut self) {
+        if let Some(trace) = &mut self.admission {
+            trace.wait_end = CACurrentMediaTime();
+        }
+    }
+
+    pub(in crate::app) fn observed_target(&mut self, pacing: f64) {
+        if let Some(trace) = &mut self.admission {
+            trace.pacing = pacing;
+        }
+    }
+
+    pub(in crate::app) fn admitted(&mut self) {
+        if let Some(trace) = &mut self.admission {
+            trace.admitted = Some(CACurrentMediaTime());
+        }
     }
 
     pub(in crate::app) fn stage(&mut self, next: &'static str) {
@@ -258,7 +361,10 @@ impl TransitionProof {
         self.stage = (next, now);
     }
 
-    pub(in crate::app) fn presented(&mut self, extent: Option<&FrameExtent>) {
+    pub(in crate::app) fn presented(&mut self, extent: Option<&FrameExtent>, call: (f64, u64)) {
+        if let Some(trace) = &mut self.admission {
+            trace.present = Some(call);
+        }
         self.present_media = Some(CACurrentMediaTime());
         self.frame_extent = extent.copied();
     }
@@ -375,10 +481,9 @@ impl TransitionProof {
     >(
         &mut self,
         reply: &RenderReply<R>,
-        request: OutputRequest,
-        scale: u64,
+        request: ExtentRequest,
         display: thrum_render::governor::DisplayRecord,
-        host: &thrum_render::runtime::FrameHost<W, V>,
+        host: &mut thrum_render::runtime::FrameHost<W, V>,
     ) -> io::Result<()> {
         if let Some(error) = self.configure_error.take() {
             return Err(error);
@@ -436,23 +541,55 @@ impl TransitionProof {
                 "pipelines": pipelines,
             })
         });
+        let admission = self.admission.take().zip(self.media_clock.as_ref()).map(
+            |(trace, clock)| {
+                let polls = host
+                    .slot_polls()
+                    .map(|poll| {
+                        json!({
+                            "start": clock.media_at(poll.start),
+                            "end": clock.media_at(poll.end),
+                            "before": slots_record(poll.before),
+                            "after": slots_record(poll.after),
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                json!({
+                    "target": trace.target,
+                    "poll_clock_uncertainty_seconds": clock.uncertainty,
+                    "retired_target": reply.platform.retire_target,
+                    "policy_cpu_ns": trace.policy.as_ref().map(|cost| cost.cpu.as_nanos()),
+                    "policy_wall_ns": trace.policy.as_ref().map(|cost| cost.wall.as_nanos()),
+                    "extent_policy": trace.extent_policy.map(|(rebuilt, reused, discarded)| json!({
+                        "rebuilt": rebuilt, "reused": reused, "discarded": discarded,
+                    })),
+                    "slots": slots_record(trace.slots),
+                    "wait_start": trace.wait_start,
+                    "wait_end": trace.wait_end,
+                    "pacing_seconds": trace.pacing,
+                    "polls": polls,
+                    "admitted": trace.admitted,
+                    "present_call": trace.present,
+                })
+            },
+        );
         let output = reply.platform.presented.map(|record| record.output);
         writeln!(
             self.output,
             "{}",
             json!({
                 "sequence": reply.sequence,
-                "window": request.backing,
+                "window": request.extent,
                 "requested_output": {
-                    "extent": request.extent(),
-                    "scale": request.scale.step.percent(),
-                    "forced": request.scale.forced,
+                    "extent": request.output_extent(),
+                    "scale": request.output_scale.percent(),
+                    "forced": request.output_scale_forced,
                 },
                 "backing_extent": output.map(|output| output.backing_extent),
                 "output_extent": output.map(|output| output.output_extent),
                 "output_scale": output.map(|output| output.output_scale.percent()),
                 "output_scale_forced": output.map(|output| output.output_scale_forced),
-                "scale": f64::from_bits(scale),
+                "scale": f64::from_bits(request.backing_scale),
                 "surface": reply.surface_extent,
                 "presented": presented,
                 "present_media": self.present_media.take(),
@@ -463,6 +600,7 @@ impl TransitionProof {
                 "governor": governor,
                 "wall_ms": reply.platform.worker_wall.as_secs_f64() * 1000.0,
                 "work": std::mem::take(&mut self.work),
+                "admission": admission,
                 "drawable": self.drawable.take(),
                 "frame_extent": self.frame_extent.take().map(|frame| json!({
                     "submission": frame.submission,

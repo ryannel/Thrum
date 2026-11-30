@@ -112,6 +112,18 @@ impl ExtentTransition {
         self.surface = SurfaceSwitch::with_eligibility(configured);
     }
 
+    /// Whether this request is fully installed and no transition work remains.
+    #[must_use]
+    pub fn settled(&self, request: ExtentRequest, current: ExtentRequest) -> bool {
+        request == self.latest
+            && request == current
+            && self.attempted
+            && self.build.is_none()
+            && self.ready.is_none()
+            && self.discarded.is_empty()
+            && self.surface.usable()
+    }
+
     /// Whether a preparation job still owns its inputs.
     #[must_use]
     pub fn busy(&self) -> bool {

@@ -105,3 +105,95 @@ fn tick_work_before_slot_wait_with_and_without_a_free_slot_before_deadline() {
         assert_eq!(host.free, free_on_poll);
     }
 }
+
+#[test]
+fn frame_admission_refuses_expired_and_served_fixed_rate_targets() {
+    use super::{SurfaceStatus, TargetLeadStatus, frame_admission};
+    use crate::app::refresh_account::{Account, Place};
+
+    let mut account = Account::default();
+    account.set_fixed_rate(true);
+    account.callback(0.125, 0.125);
+    assert!(matches!(
+        frame_admission(true, account.begin(0.125, 0.125), TargetLeadStatus::Late),
+        Some(SurfaceStatus::DisplayTargetExpired)
+    ));
+    account.complete(Place::EncodeSubmit, None);
+
+    account.callback(0.25, 0.125);
+    assert!(frame_admission(true, account.begin(0.25, 0.20), TargetLeadStatus::Future).is_none());
+    // A timely admission can still serve the next interval after encoding.
+    account.present(0.26, 4);
+    account.complete(Place::EncodeSubmit, Some((0.26, 4)));
+    account.callback(0.375, 0.125);
+    assert!(matches!(
+        frame_admission(true, account.begin(0.375, 0.27), TargetLeadStatus::Future),
+        Some(SurfaceStatus::DisplayIntervalServed)
+    ));
+    assert!(frame_admission(false, true, TargetLeadStatus::Late).is_none());
+}
+
+#[test]
+fn frame_admission_reply_keeps_the_sample_already_taken_during_a_slot_wait() {
+    use super::drain_frame_reports;
+
+    let mut published = [8, 9].into_iter();
+    let mut reply = [Some(7), None];
+    drain_frame_reports(&mut reply, || published.next());
+    assert_eq!(reply, [Some(7), Some(8)]);
+    assert_eq!(published.next(), Some(9));
+}
+
+#[test]
+fn frame_admission_policy_rejects_old_extent_edits_and_leases() {
+    use super::{ExtentPolicy, ExtentRequest};
+
+    let initial = ExtentPolicy {
+        extent: ExtentRequest {
+            extent: [640, 480],
+            output_scale: thrum_render::synthetic::RenderScale::Native,
+            output_scale_forced: false,
+            backing_scale: 2.0_f64.to_bits(),
+            format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            device: 3,
+        },
+        surface: 5,
+        edits: 9,
+    };
+    assert!(initial.reuses(Some(initial), false, false));
+    assert!(!initial.reuses(Some(initial), true, false));
+    assert!(!initial.reuses(Some(initial), false, true));
+    for changed in [
+        ExtentPolicy {
+            edits: 10,
+            ..initial
+        },
+        ExtentPolicy {
+            surface: 6,
+            ..initial
+        },
+        ExtentPolicy {
+            extent: ExtentRequest {
+                device: 4,
+                ..initial.extent
+            },
+            ..initial
+        },
+        ExtentPolicy {
+            extent: ExtentRequest {
+                extent: [800, 480],
+                ..initial.extent
+            },
+            ..initial
+        },
+        ExtentPolicy {
+            extent: ExtentRequest {
+                format: wgpu::TextureFormat::Rgba16Float,
+                ..initial.extent
+            },
+            ..initial
+        },
+    ] {
+        assert!(!changed.reuses(Some(initial), false, false));
+    }
+}
