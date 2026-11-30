@@ -261,6 +261,7 @@ pub(crate) fn check() {
                 CLEAR
             );
             let stats = image.sample.sprites.expect("sprite stats");
+            assert_eq!(stats.world_upload_bytes, 128);
             assert_eq!(
                 (stats.world_upload_rows, stats.order_upload_bytes),
                 (1, order_bytes)

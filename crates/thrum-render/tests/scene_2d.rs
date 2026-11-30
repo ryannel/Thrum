@@ -117,7 +117,7 @@ fn generation_prepares_only_the_sprite_and_output_resources() {
         );
         let storage = host.storage_report();
         let slot = "sprite colour Rgba16Float bytes=24576\nSDR output Rgba8Unorm bytes=12288\n\
-            sprite view bytes=32\nsprite rows bytes=3584\nsprite order bytes=128\nunique textures/nominal bytes=(2, 36864)";
+            sprite view bytes=32\nsprite rows bytes=4096\nsprite order bytes=128\nunique textures/nominal bytes=(2, 36864)";
         assert_eq!(
             storage,
             format!(
