@@ -1045,7 +1045,7 @@
       }
     },
     "WP6": {
-      "definitions": "eca2eb45f8cb6e2da90d8fdb15c4417784d4b60befdcfcf0a5f83cd077c4f545",
+      "definitions": "baf7959a6d3e7579d4091e26da375ae64c9c3abd2c7db877605d46424a83f853",
       "reviews": [
         {
           "verdict": "fail",
@@ -1190,8 +1190,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-11-30T00:33:24Z"
+        "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs a new visual direction that connects the wet approach to the lip and",
+        "at": "2026-11-30T01:28:26Z"
       },
       "human_feedback": [
         {
@@ -1591,11 +1591,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-30T00:33:24Z"
+    },
+    {
+      "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs a new visual direction that connects the wet approach to the lip and carries the visible descent into the boil. Handoff: .orchestrate/evidence/RIVERS/WP6-handoff.md; unmerged work on build/rivers at aca8306933bf.\n\nThe lead judged the Metal take too: the fall reads as a boxy white curtain, a rectangular sheet with a sharp straight bottom edge and visible vertical joins, a hard-edged gap between the approach water and the lip, and no mist or spray volume at the base. The previous revision kept refining the sheet geometry instead of changing representation; that has failed every round. Change direction, as shipped games do (The Last of Us Part II, Uncharted 4, Horizon Forbidden West, Red Dead Redemption 2): a lip that curves over continuously from the approach surface (one mesh, no shelf); a thinner, translucent upper sheet whose flow-mapped streaks accelerate and break into white water lower down; soft, noisy, alpha-eroded edges so no straight silhouette or bottom edge shows; and a dense, layered base of GPU spray particles and soft mist cards that hides where the fall meets the pool, with a churning foam boil spreading outward. Plan that as the single candidate, with the same whole-look gate first and the same stop if it fails. Owner's feedback stands: \"keep trying, pass it to a planner and see if they can help\". A plan you keep ends with `KEEP RIVERS WP6: builder: <where the plan provides it>`.\n",
+      "at": "2026-11-30T01:28:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T00:33:24Z"
+    "at": "2026-11-30T01:28:26Z"
   },
   "design_history": [
     {
