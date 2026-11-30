@@ -2347,7 +2347,7 @@
         {
           "verdict": "fail",
           "commit": "9b342e4ca7346bcd50d77779f0f6b0e53f9cb516",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review-1.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "fail",
@@ -2387,6 +2387,39 @@
             "turns": 1
           },
           "at": "2026-11-30T04:35:43Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "d891752b28262b8db3fa7eb30a98a15b3d0e7ce7",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Sustained late display-target delivery can stop all presentation with both slots free",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails on a presentation regression outside its three numbered items. On the M3 Max exit flythrough, the game advanced from tick 908 to 2193 without a present call for 21.424 seconds, although display callbacks continued and both frame slots were free for 2,546 requests. All three items pass, and all three Must Fix findings from the previous review are resolved.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 140617,
+            "cached": 5439104,
+            "output": 21295,
+            "turns": 1
+          },
+          "at": "2026-11-30T07:42:03Z"
         }
       ],
       "authorised": {
