@@ -329,9 +329,23 @@ impl<T: WorldTask> WorldLane<T> {
     /// # Errors
     /// Returns a setup, initial-publication or OS thread failure.
     pub fn start(
-        mut task: T,
+        task: T,
         initial_control: T::Control,
         origin: Instant,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<(Self, WorldLaneControls<T>), WorldLaneFault> {
+        Self::start_with_clock(task, initial_control, move || origin.elapsed(), wake)
+    }
+
+    /// Start the same owner with a caller-supplied monotonic clock for qualification.
+    /// Render observations must use that clock's time domain.
+    /// # Errors
+    /// Returns a setup, initial-publication or OS thread failure.
+    #[doc(hidden)]
+    pub fn start_with_clock(
+        mut task: T,
+        initial_control: T::Control,
+        now: impl Fn() -> Duration + Send + 'static,
         wake: impl Fn() + Send + 'static,
     ) -> Result<(Self, WorldLaneControls<T>), WorldLaneFault> {
         T::validate_control(initial_control)
@@ -386,7 +400,7 @@ impl<T: WorldTask> WorldLane<T> {
                     wake: &wake,
                     wake_in_progress: Cell::new(false),
                 };
-                if let Err(error) = run_world(&mut task, origin, &worker_shared, &notify)
+                if let Err(error) = run_world(&mut task, now, &worker_shared, &notify)
                     && let Ok(mut state) = worker_shared.state.lock()
                 {
                     state.fault = Some(error);
@@ -573,7 +587,7 @@ impl<T: WorldTask> Drop for WorldLane<T> {
 
 fn run_world<T: WorldTask>(
     task: &mut T,
-    origin: Instant,
+    now: impl Fn() -> Duration,
     shared: &Arc<Shared<T::Page, T::Control>>,
     notify: &ExitNotify<'_, T::Page, T::Control, impl Fn()>,
 ) -> Result<(), WorldLaneFault> {
@@ -597,7 +611,7 @@ fn run_world<T: WorldTask>(
                 .map_err(|error| WorldLaneFault::Task(Arc::new(error)))?;
             applied_controls = sequence;
         }
-        let sampled_now = origin.elapsed();
+        let sampled_now = now();
         let refusal = match request {
             Some(WorldLifecycle::Pause) => {
                 task.pause();
@@ -671,7 +685,7 @@ fn run_world<T: WorldTask>(
         if completed != 0 || overloaded || published || acknowledged {
             notify.notify();
         }
-        let delay = deadline.saturating_sub(origin.elapsed());
+        let delay = deadline.saturating_sub(now());
         let state = shared.state.lock().map_err(|_| WorldLaneFault::Poisoned)?;
         drop(
             shared

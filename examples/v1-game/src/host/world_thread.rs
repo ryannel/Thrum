@@ -61,10 +61,19 @@ impl WorldClient {
         origin: Instant,
         wake: impl Fn() + Send + 'static,
     ) -> Result<(Self, WorldControls), String> {
+        Self::start_with_clock(driver, move || origin.elapsed(), wake)
+    }
+
+    pub(super) fn start_with_clock(
+        driver: WorldDriver,
+        now: impl Fn() -> Duration + Send + 'static,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<(Self, WorldControls), String> {
         let initial_controls = driver.held_controls();
         let controlled = driver.controlled_id();
-        let (lane, controls) = WorldLane::start(driver.world, initial_controls, origin, wake)
-            .map_err(|error| error.to_string())?;
+        let (lane, controls) =
+            WorldLane::start_with_clock(driver.world, initial_controls, now, wake)
+                .map_err(|error| error.to_string())?;
         Ok((Self(lane, controlled), WorldControls(controls)))
     }
 

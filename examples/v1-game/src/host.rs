@@ -1071,6 +1071,17 @@ pub trait GameHost {
         origin: Instant,
         wake: impl Fn() + Send + 'static,
     ) -> Result<(Runtime, WorldControls), String>;
+
+    /// Move the game to its resident lane with a monotonic qualification clock.
+    /// # Errors
+    /// Returns world-lane startup or initial-publication failure.
+    #[doc(hidden)]
+    #[cfg(all(target_os = "macos", feature = "proving"))]
+    fn into_threaded_with_clock(
+        self,
+        now: impl Fn() -> Duration + Send + 'static,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<(Runtime, WorldControls), runtime::FrameError>;
 }
 
 impl GameHost for Runtime {
@@ -1206,19 +1217,38 @@ impl GameHost for Runtime {
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn into_threaded(
-        mut self,
+        self,
         origin: Instant,
         wake: impl Fn() + Send + 'static,
     ) -> Result<(Runtime, WorldControls), String> {
-        let WorldPort::Inline(driver) =
-            std::mem::replace(&mut self.world_mut().0, WorldPort::Starting)
-        else {
-            return Err("world is already threaded".to_owned());
-        };
-        let (client, controls) = WorldClient::start(*driver, origin, wake)?;
-        self.world_mut().0 = WorldPort::Threaded(Box::new(client));
-        Ok((self, controls))
+        thread_world(self, |driver| WorldClient::start(driver, origin, wake))
     }
+
+    #[cfg(all(target_os = "macos", feature = "proving"))]
+    fn into_threaded_with_clock(
+        self,
+        now: impl Fn() -> Duration + Send + 'static,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<(Runtime, WorldControls), runtime::FrameError> {
+        thread_world(self, |driver| {
+            WorldClient::start_with_clock(driver, now, wake)
+        })
+        .map_err(runtime::FrameError::World)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn thread_world(
+    mut host: Runtime,
+    start: impl FnOnce(WorldDriver) -> Result<(WorldClient, WorldControls), String>,
+) -> Result<(Runtime, WorldControls), String> {
+    let WorldPort::Inline(driver) = std::mem::replace(&mut host.world_mut().0, WorldPort::Starting)
+    else {
+        return Err("world is already threaded".to_owned());
+    };
+    let (client, controls) = start(*driver)?;
+    host.world_mut().0 = WorldPort::Threaded(Box::new(client));
+    Ok((host, controls))
 }
 
 impl GameWorld {

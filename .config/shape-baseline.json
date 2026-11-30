@@ -208,7 +208,6 @@
         "examples/v1-game/tests/cooked_material_gpu.rs": 5,
         "examples/v1-game/tests/cooked_rows_gpu.rs": 7,
         "examples/v1-game/tests/effect_display_phase_gpu.rs": 3,
-        "examples/v1-game/tests/effect_resume_gpu.rs": 2,
         "examples/v1-game/tests/exit_scene_gpu.rs": 1,
         "examples/v1-game/tests/host_gpu.rs": 5,
         "examples/v1-game/tests/lent_products_gpu.rs": 4,
