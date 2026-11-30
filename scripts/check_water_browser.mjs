@@ -2283,6 +2283,7 @@ try {
       assert(Number.isInteger(captureScale),'render scale must be a supported integer percent');
       await until(()=>evaluate('game.frame_ready()'),'free render scale slot');
       await evaluate(`game.set_capture_render_scale(${captureScale})`);
+      now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
       result.requested_scale_percent=captureScale;
     }
     await evaluate(`globalThis.__motion=[];globalThis.__intervals=[];globalThis.__motionDone=false;globalThis.__start=null;globalThis.__cameraCut=null;globalThis.__windEdit=null;globalThis.__motionOmissions=null;
@@ -2334,7 +2335,7 @@ try {
           game.edit_control('wind.direction',90,timestamp);
           __windEdit={from:0,to:90,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
         }
-        if(${handoffCut}&&elapsed>=5000&&__cameraCut===null){
+        if(${handoffCut}&&elapsed>=${captureScale===null?5000:duration*0.45}&&__cameraCut===null){
           game.edit_control('camera.island',8);
           game.mark_capture_camera_cut();
           __cameraCut={from:7,to:8,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
@@ -2342,7 +2343,7 @@ try {
         const wait=${depthTour}&&Math.min(elapsed,${duration}-elapsed)<4000?115:${spacing};
         if(elapsed-lastOpportunity>=wait){
           if(${captureScale!==null})__waterParameters=null;
-          game.frame(${surfInspection||dive||quarterTurn?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
+          game.frame(${surfInspection||dive||quarterTurn||captureScale!==null?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
           if(${captureScale!==null}&&__waterParameters){
             const serial=Number(/submission=(\\d+)/.exec(game.frame_info())[1]);
             __waterHistoryBySubmission[serial]=__waterParameters;
