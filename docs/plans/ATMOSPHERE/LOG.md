@@ -1443,3 +1443,16 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   produce the same live chart workload in both run orders. The records include matched reader
   costs, repeat variation and the ordinary whole-route tails.
   [Metal currency and route evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/review-fix/authored-route-timing.md)
+
+- 2026-11-30 WP16.2 acceptance change. The lead decided, “A significant reader-inclusive net saving on a
+  loaded Mac is not a resolvable proof.” WP16.2 requires producer savings on both complete routes in both
+  orders, net savings on the valley in both orders, and identical reader inputs and dispatches or reader
+  costs within measured repeat variation. The quiet reader-inclusive exit figure goes to
+  APPLE-PRESENTATION WP17’s quiet 120 Hz sitting.
+- Review 2 and the builder’s receipts support closure under that criterion. In redraw-first and WP16-first
+  order respectively, median producer savings were 0.073 and 0.066 ms on the valley and 0.218 and
+  0.358 ms on the complete exit replays. The valley saved 0.106 and 0.155 ms including readers. At exit
+  tick 309 the two complete WP16-first repeats matched the workload, yet WP16’s reader passes took
+  2.744 and 4.755 ms. The largest paired reader slowdown was 1.336 ms, within that observed spread.
+  [Review 2](../../../.orchestrate/evidence/ATMOSPHERE/WP16-review.md) ·
+  [Matched submissions and reader times](../../../.orchestrate/evidence/ATMOSPHERE/WP16/review-fix/primary-matches.json)
