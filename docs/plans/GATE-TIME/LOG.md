@@ -278,3 +278,9 @@
   an unchanged candidate replay after 40 exact serial retries. The three complete clocks had a 296.052 s
   median. The original WP5 activation still governs its observation window.
   [Mac qualification on the supervisor build](../../../.orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/qualification.md)
+- 2026-11-30 WP21 recovered the outside-load comparison by interleaving stock and supervisor replays of
+  the 176 renderer GPU/Metal cases and 72 engine-water cases. In the compared load ranges the supervisor
+  finished in 24.959 s versus 33.553 s, with zero versus one first-pass timeout and zero versus 3.272 s of
+  exact serial retry. Both selections passed with the same inventories. The lone control retained peak
+  weight 12. The full V1/SDK comparison and every replay remain in the evidence.
+  [Loaded Mac pair](../../../.orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/pair.md)
