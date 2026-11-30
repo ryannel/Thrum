@@ -1544,3 +1544,8 @@ The cost record calls for an isolated ground pass with matching slice values.
 
 - 2026-11-30 WP26.2, owner on the replacement: "I accept fair weather, let's keep working on the sunset. We want gorgeous sunsets". [Recorded question and reply](RECORD.json).
   Both fair pans on Metal and Chrome at `trial/clouds-wp26-replacement@628b0d2d3` go to the builder for merge and then to WP17 for cost qualification. The held sunset is the comparison for WP27. After WP25, WP27 has two attempts at most, the existing gameplay floor and budgets, a lead whole-look verdict and a separate owner decision. [Sunset design and inspection](DESIGN.md#sunset-lighting-wp27).
+
+- 2026-11-30 Revised WP27 for the three findings in the [design review at `66ddfce49a28`](../../../.orchestrate/evidence/CLOUDS/design-review.md).
+  1. WP27.2 times the full +3° to −6° descent at 2 m and 40 m. Matching the solar trajectory in both clouds-off controls isolates the cloud work. Each descent has its own budget verdict and cadence trigger, so cheaper held frames cannot hide lighting refreshes.
+  2. WP27.1 replays the fair 10° views toward, across and away from the Sun on Metal and Chrome, including the procedural and placed overlap. A stripe repair that changes density or its reconstruction also carries the affected WP17.7 player-view and Sun-path comparisons onto the candidate digest.
+  3. WP27 now declares `"alone": true`, the same quiet-machine reservation used by WP17 and WP25.

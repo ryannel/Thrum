@@ -133,8 +133,11 @@ If a cloud run does not hold, end `BLOCKED` with the series and build no repair.
 
 After WP17 qualifies the fair-weather form and WP25 measures its cadence, start from that renderer.
 Use the [sunset lighting design and inspection](DESIGN.md#sunset-lighting-wp27) for one candidate
-and at most one targeted revision. The lead watches the matched player clips first. Show the owner
-a candidate that passes the whole look and the 67% gameplay cost screen. Record the owner’s sunset
+and at most one targeted revision. The lead watches the matched player clips first. Preserve the
+fair 10° views on both targets and repeat the affected WP17.7 field comparisons if the stripe
+repair changes density or its reconstruction. WP27 runs alone to qualify the held sunset, the
+twilight descent and the original fair workload at both eye heights. Show the owner a candidate
+that passes the visual inspection and the 67% gameplay cost screen. Record the owner’s sunset
 decision against the checkpoint and form digest before merging it.
 
 ## WP12 On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed

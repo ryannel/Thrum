@@ -1608,16 +1608,31 @@ time, weather, exposure policy and camera on Metal and portable Chrome, with WP2
 WorldLight and cloud shadows. Also replay the accepted fair pans at 2 m and 40 m on both targets
 to check the daylight crowns, connected shoulders, banks and openings.
 
+On the sunset candidate, replay WP17.3’s fair 10° views toward, across and away from the Sun
+on Metal and portable Chrome, matched as in WP17.2. Use the same placed share and overlap.
+Apply the [Low Sun row](#cloudscape-inspection) to the rim and dark core toward the Sun, the lit
+and shaded flanks across it, and the lit faces looking away. The overlapping procedural and placed
+clouds must agree on light direction. If the stripe repair changes density or its reconstruction,
+repeat the affected WP17.7 comparisons on this digest at both heights. Locate the far shoulder
+and clear opening from its seeded field, check them in the player view, and compare the affected
+view and Sun optical depths at the near heap, far shoulder, handover shoulder and clear neighbour
+under [WP17’s qualification rules](#form-selected-from-shipped-skies).
+
 Keep phase evaluation per ray, reuse occupied light tiles for local depth and cache directional
 environment colours across rays. The extra order adds arithmetic on the same depth. Charge all
 new work, including any tile and environment updates, under the [WP17.7 protocol](#gameplay-cost-wp177).
-At each eye height run its warmed capture-off off/on/off bracket looking **toward** the held
-low Sun so the new path runs. Metal uses 1920×1080 output, 1286×724 draw at 67% and a 643×362
-cloud layer. Chrome keeps its portable 960×540 layer at the same output. On Metal the combined
-cloud cycle mean must be ≤1.00 ms and the whole-frame GPU median ≤8.33 ms at each height,
-including WP17.7’s cadence witness when triggered. Qualify the new digest in the original fair
-brackets too and refresh WP17.5’s first-frame fixture on that digest. Keep the original fair
-receipts alongside the sunset candidate’s evidence.
+WP27 runs alone for its warmed capture-off measurements. On Metal use 1920×1080 output,
+1286×724 draw at 67% and a 643×362 cloud layer. Chrome keeps its portable 960×540 layer at the
+same output. At 2 m and 40 m, bracket each of three workloads with clouds off before and after:
+the held view toward the low Sun, the original WP17 fair view, and the fair showcase descent.
+For the descent, warm each arm before +3°, then replay WP27.1’s solar trajectory from +3° through
+0° to −6° at the same rate on the same scene ticks in all three arms. Record solar elevation and
+lighting refreshes by submission alongside GPU intervals. Charge the updates the descent triggers,
+including directional tile and environment work, at their observed frequency over the full descent.
+For each workload and height separately, require the combined cloud mean ≤1.00 ms and whole-frame
+GPU median ≤8.33 ms. Apply WP17.7’s refresh-peak and cadence rules to that same workload, replaying
+the descent for a moving-Sun witness. Refresh WP17.5’s first-frame fixture on the qualified digest.
+Keep the original fair receipts alongside the sunset candidate’s evidence.
 
 **Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
 failure. Keep each checkpoint, digest, clips, cost receipts and verdict. Count a changed production
