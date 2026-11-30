@@ -4,7 +4,7 @@ use std::{
 };
 
 use smallvec::SmallVec;
-use thrum_sim2d::{CircleContact, FixedCollision, Shape};
+use thrum_sim2d::{FixedCollision, Shape};
 
 use crate::{
     Collider2d, Data, Error, Hit, Layer, Layers, Move2d, Num, Rect, Result, Swept, Vec2,
@@ -180,6 +180,7 @@ struct TileSpan {
     first: Cell,
     count: u32,
     size: Num,
+    origin_x: Num,
 }
 
 #[derive(Default)]
@@ -187,6 +188,7 @@ pub(crate) struct Built {
     index: FixedCollision,
     solids: Vec<Fixed>,
     tile_bounds: BTreeMap<Layer, Rect>,
+    boundary: tile_collision::Boundary,
     marks: BTreeMap<Mark, Vec<Vec2>>,
     bounds: Rect,
 }
@@ -235,15 +237,17 @@ impl Built {
             }
         }
         out.bounds = bounds.unwrap_or_default();
-        out.index =
-            FixedCollision::new(out.solids.iter().map(|fixed| fixed.shape)).map_err(|error| {
-                Error::refused(
-                    "T0609",
-                    "level collision",
-                    error.to_string(),
-                    "Use finite fixed shapes within the 2D query domain.",
-                )
-            })?;
+        let invalid_collision = |error: thrum_sim2d::QueryError| {
+            Error::refused(
+                "T0609",
+                "level collision",
+                error.to_string(),
+                "Use finite fixed shapes within the 2D query domain.",
+            )
+        };
+        out.index = FixedCollision::new(out.solids.iter().map(|fixed| fixed.shape))
+            .map_err(invalid_collision)?;
+        out.boundary = tile_collision::Boundary::compile(&out).map_err(invalid_collision)?;
         Ok(out)
     }
 
@@ -276,18 +280,19 @@ impl Built {
         // Coalesce a contiguous horizontal face for the solver. Exact tile
         // overlap results can still map the span back to its original cells.
         let mut run: Option<(Cell, Cell, Layer, bool)> = None;
-        let finish = |out: &mut Self, (first, last, layer, one_way)| {
-            let half = vec2(tiles.size, tiles.size) / 2;
-            let left = origin + map.centre(first) * tiles.size;
-            let right = origin + map.centre(last) * tiles.size;
+        let finish = |out: &mut Self, (first, last, layer, one_way): (Cell, Cell, Layer, bool)| {
+            let top = map.size().1 - first.1;
+            let lower = origin + vec2(first.0, top - 1) * tiles.size;
+            let upper = origin + vec2(last.0 + 1, top) * tiles.size;
             out.rectangle(
-                Rect::new(left - half, right + half),
+                Rect::new(lower, upper),
                 layer,
                 one_way,
                 Some(TileSpan {
                     first,
                     count: last.0 - first.0 + 1,
                     size: tiles.size,
+                    origin_x: origin.x,
                 }),
             );
         };
@@ -491,31 +496,12 @@ impl<'t> Level2d<'t> {
             return Hits::new();
         }
         let mut hits = SmallVec::<[(usize, Hit); 4]>::new();
-        let mut tile_hits = SmallVec::<[(usize, CircleContact); 4]>::new();
-        let (lower, upper) = path.bounds();
-        self.built
-            .index
-            .visit(planar(lower), planar(upper), |index| {
-                let fixed = self.built.solids[index];
-                if !filter.includes_layer(fixed.layer) {
-                    return;
-                }
-                match path.fixed_contact(fixed.shape, fixed.one_way) {
-                    Ok(Some(contact)) if fixed.is_solid_tile() => {
-                        tile_hits.push((index, contact));
-                    }
-                    Ok(Some(contact)) => {
-                        hits.push((index, Hit::at(contact, None, fixed.layer, self.dt)));
-                    }
-                    Ok(None) => {}
-                    Err(error) => self.refuse(crate::space::spatial_error(error)),
-                }
-            });
-        tile_collision::contacts(self.built, path, &mut tile_hits, |index, contact| {
-            hits.push((
+        tile_collision::contacts(self.built, path, filter, |index, contact| match contact {
+            Ok(hit) => hits.push((
                 index,
-                Hit::at(contact, None, self.built.solids[index].layer, self.dt),
-            ));
+                Hit::at(hit, None, self.built.solids[index].layer, self.dt),
+            )),
+            Err(error) => self.refuse(crate::space::spatial_error(error)),
         });
         hits.sort_unstable_by_key(|&(index, _)| index);
         hits.into_iter().map(|(_, hit)| hit).collect()
@@ -643,12 +629,9 @@ impl FoundTiles<'_> {
                     for offset in first..end {
                         let mut cell_min = minimum;
                         let mut cell_max = maximum;
-                        cell_min.x = minimum.x + Num::from(offset).0 * size;
-                        cell_max.x = if offset + 1 == span.count {
-                            maximum.x
-                        } else {
-                            minimum.x + Num::from(offset + 1).0 * size
-                        };
+                        let column = span.first.0 + offset;
+                        cell_min.x = span.origin_x.0 + Num::from(column).0 * size;
+                        cell_max.x = span.origin_x.0 + Num::from(column + 1).0 * size;
                         if shape.intersects_shape(Shape::Box {
                             minimum: cell_min,
                             maximum: cell_max,

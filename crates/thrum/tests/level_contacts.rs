@@ -265,7 +265,7 @@ fn rays_enter_the_solid_union_at_tile_and_map_joins() -> Result {
 }
 
 #[test]
-fn tiled_face_rays_match_the_same_rect_at_a_row_join() -> Result {
+pub(super) fn tiled_face_rays_match_the_same_rect_at_a_row_join() -> Result {
     const RECTANGLE: Layer = Layer::new("rectangle");
     let mut game = Game::new("Tiled wall face")
         .tick_rate(1)

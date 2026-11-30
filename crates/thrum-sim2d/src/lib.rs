@@ -6,8 +6,8 @@ mod shape;
 mod sweep;
 pub use shape::Shape;
 pub use sweep::{
-    CONTACT_TOLERANCE, CircleContact, CircleMotion, sweep_box_segment, sweep_circle_shape,
-    sweep_circles,
+    CONTACT_TOLERANCE, CircleContact, CircleMotion, sweep_axis_face, sweep_box_segment,
+    sweep_circle_shape, sweep_circles,
 };
 
 /// An indexed circle with a game-selected logical slot.

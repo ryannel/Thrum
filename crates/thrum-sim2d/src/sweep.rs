@@ -286,6 +286,102 @@ fn pack_contact(
     }
 }
 
+/// Sweep a rounded box against the outward side of one axis-aligned face.
+///
+/// The contact covers the flat span. A curved corner is a separate feature.
+///
+/// # Errors
+/// The motion, half extents or face are invalid, or the normal is not an axis unit vector.
+pub fn sweep_axis_face(
+    mover: CircleMotion,
+    half: Vector,
+    start: Vector,
+    end: Vector,
+    normal: Vector,
+) -> Result<Option<CircleContact>, QueryError> {
+    let vertical = normal.x != N::ZERO;
+    let coordinates = |point: Vector| {
+        if vertical {
+            (point.x, point.y)
+        } else {
+            (point.y, point.x)
+        }
+    };
+    let (direction, across) = coordinates(normal);
+    let (plane, low) = coordinates(start);
+    let (end_plane, high) = coordinates(end);
+    let (outset, extend) = coordinates(half);
+    if !mover.valid()
+        || ![start.x, start.y, end.x, end.y, outset, extend]
+            .into_iter()
+            .all(valid)
+        || direction.abs() != N::ONE
+        || across != N::ZERO
+        || plane != end_plane
+        || low > high
+        || outset < N::ZERO
+        || extend < N::ZERO
+    {
+        return Err(QueryError::Query);
+    }
+
+    let (start_axis, start_along) = coordinates(mover.from);
+    let motion = sub(mover.to, mover.from);
+    let (step_axis, step_along) = coordinates(motion);
+    let support = outset + mover.radius;
+    let gap = (start_axis - plane) * direction - support;
+    let normal_step = step_axis * direction;
+    let lower = low - extend;
+    let upper = high + extend;
+    let tolerance = CONTACT_TOLERANCE
+        * mover
+            .scale()
+            .max(plane.abs())
+            .max(low.abs())
+            .max(high.abs())
+            .max(support)
+            .max(extend + mover.radius);
+    let fraction = if gap.abs() <= tolerance {
+        let along_gap = start_along - start_along.clamp(lower, upper);
+        if along_gap != N::ZERO
+            && length(Vector {
+                x: gap,
+                y: along_gap,
+            }) > tolerance
+        {
+            return Ok(None);
+        }
+        N::ZERO
+    } else {
+        if gap < N::ZERO || normal_step >= N::ZERO {
+            return Ok(None);
+        }
+        let fraction = -gap / normal_step;
+        if fraction > N::ONE {
+            return Ok(None);
+        }
+        let along = start_along + step_along * fraction;
+        if along < lower || along > upper {
+            return Ok(None);
+        }
+        fraction
+    };
+    let along = (start_along + step_along * fraction).clamp(low, high);
+    let point = if vertical {
+        Vector { x: plane, y: along }
+    } else {
+        Vector { x: along, y: plane }
+    };
+    Ok(Some(pack_contact(
+        mover,
+        motion,
+        fraction,
+        normal,
+        point,
+        N::ZERO,
+    )))
+}
+
 // The closest surface point, its outward normal and signed distance.
 fn surface(point: Vector, shape: crate::Shape) -> (Vector, Vector, N) {
     match shape {

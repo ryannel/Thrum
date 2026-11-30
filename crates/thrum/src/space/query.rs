@@ -886,20 +886,14 @@ impl BodyPath {
     }
 
     pub(crate) fn opening_step(&self) -> (Vec2, Num) {
-        self.leg_at(Num::ZERO)
-    }
-
-    pub(crate) fn leg_at(&self, fraction: Num) -> (Vec2, Num) {
-        let mut previous = self.path.start;
-        let mut start = Num::ZERO;
-        for point in &self.path.bends {
-            if fraction <= point.time {
-                return (point.position - previous, point.time - start);
-            }
-            previous = point.position;
-            start = point.time;
-        }
-        (self.path.end - previous, Num::ONE - start)
+        let (position, time) = self
+            .path
+            .bends
+            .first()
+            .map_or((self.path.end, Num::ONE), |point| {
+                (point.position, point.time)
+            });
+        (position - self.path.start, time)
     }
 
     pub(crate) fn straight(from: Vec2, to: Vec2, geometry: Geometry) -> Self {
@@ -924,10 +918,33 @@ impl BodyPath {
         (low - extent, high + extent)
     }
 
-    pub(crate) fn fixed_contact(
+    pub(crate) fn fixed_contact(&self, shape: Shape) -> Result<Option<CircleContact>, QueryError> {
+        self.fixed_contact_with(|from, to| {
+            Segment {
+                from,
+                to,
+                geometry: self.geometry,
+            }
+            .fixed_contact(shape)
+        })
+    }
+
+    pub(crate) fn initial_fixed_contact(
         &self,
         shape: Shape,
-        one_way: bool,
+    ) -> Result<Option<CircleContact>, QueryError> {
+        let at = self.path.start;
+        Segment {
+            from: at,
+            to: at,
+            geometry: self.geometry,
+        }
+        .fixed_contact(shape)
+    }
+
+    pub(crate) fn fixed_contact_with(
+        &self,
+        mut solve: impl FnMut(Vec2, Vec2) -> Result<Option<CircleContact>, QueryError>,
     ) -> Result<Option<CircleContact>, QueryError> {
         let mut start = Num::ZERO;
         for end in self
@@ -937,8 +954,7 @@ impl BodyPath {
             .map(|point| point.time)
             .chain(std::iter::once(Num::ONE))
         {
-            let leg = Segment::new(self, start, end);
-            if let Some(mut hit) = leg.fixed_contact(shape, one_way)? {
+            if let Some(mut hit) = solve(self.path.at(start), self.path.at(end))? {
                 if start != 0 || end != 1 {
                     let duration = end - start;
                     let time = if hit.fraction == Num::ONE.0 {
@@ -1007,32 +1023,11 @@ impl Segment {
         }
     }
 
-    fn fixed_contact(
-        self,
-        shape: Shape,
-        one_way: bool,
-    ) -> Result<Option<CircleContact>, QueryError> {
+    fn fixed_contact(self, shape: Shape) -> Result<Option<CircleContact>, QueryError> {
         match shape {
             Shape::Box { minimum, maximum } => {
                 let min = from_planar(minimum);
                 let max = from_planar(maximum);
-                let half = (max - min) / 2;
-                if one_way {
-                    let (core, radius) = self.geometry.core();
-                    let bottom = self.from.y - core.y - radius;
-                    let scale = self
-                        .from
-                        .y
-                        .abs()
-                        .max(max.y.abs())
-                        .max(radius + core.y)
-                        .max(1);
-                    if self.to.y > self.from.y
-                        || bottom < max.y - (Num(thrum_sim2d::CONTACT_TOLERANCE) * scale)
-                    {
-                        return Ok(None);
-                    }
-                }
                 let (core, radius) = self.geometry.core();
                 // Use the recipe's exact faces rather than reconstructing
                 // them from a rounded centre and half-extent.
@@ -1041,30 +1036,28 @@ impl Segment {
                     maximum: planar(max + core),
                 };
                 let result = sweep_circle_shape(self.circle(radius), expanded, planar(Vec2::ZERO))?;
-                Ok(result
-                    .map(|mut hit| {
-                        let normal = from_planar(hit.normal);
-                        let at = from_planar(hit.mover_position);
-                        let nearest = at.clamp_to(Rect::new(min, max));
-                        hit.point = planar(vec2(
-                            if normal.x > 0 {
-                                max.x
-                            } else if normal.x < 0 {
-                                min.x
-                            } else {
-                                nearest.x
-                            },
-                            if normal.y > 0 {
-                                max.y
-                            } else if normal.y < 0 {
-                                min.y
-                            } else {
-                                nearest.y
-                            },
-                        ));
-                        hit
-                    })
-                    .filter(|hit| !one_way || hit.normal.y > Num::ZERO.0 || half.y > 0))
+                Ok(result.map(|mut hit| {
+                    let normal = from_planar(hit.normal);
+                    let at = from_planar(hit.mover_position);
+                    let nearest = at.clamp_to(Rect::new(min, max));
+                    hit.point = planar(vec2(
+                        if normal.x > 0 {
+                            max.x
+                        } else if normal.x < 0 {
+                            min.x
+                        } else {
+                            nearest.x
+                        },
+                        if normal.y > 0 {
+                            max.y
+                        } else if normal.y < 0 {
+                            min.y
+                        } else {
+                            nearest.y
+                        },
+                    ));
+                    hit
+                }))
             }
             Shape::Capsule { start, end, .. } => {
                 let (core, radius) = self.geometry.core();

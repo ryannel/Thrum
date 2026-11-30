@@ -1,8 +1,8 @@
 use std::{any::TypeId, collections::BTreeMap, marker::PhantomData};
 
 use crate::{
-    Angle, Error, Layer, Mark, Num, Part, Result, Rot3, Seconds, Side, Text, TickNumber, Tilemap,
-    Vec2, Vec3, num, seconds, vec2, vec3,
+    Angle, Cooldown, Error, Layer, Mark, Num, Part, PhaseClock, Result, Rot3, Seconds, Side, Text,
+    TickNumber, Tilemap, Timer, Vec2, Vec3, num, seconds, vec2, vec3,
 };
 
 use super::{Catalog, ContentInput, ContentShape, ContentType, Id};
@@ -304,6 +304,33 @@ impl ContentField for Rot3 {
 impl ContentField for TickNumber {
     fn decode(input: ContentInput<'_>) -> Result<Self> {
         input.parse().map(Self)
+    }
+}
+
+impl ContentField for PhaseClock {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        let shape = ContentShape::Named(&["elapsed", "remaining"]);
+        let fields = input.fields("PhaseClock", shape)?;
+        fields.check(shape)?;
+        let clock = Self::at(fields.named::<Seconds>("elapsed")?);
+        Ok(match fields.named::<Option<Seconds>>("remaining")? {
+            Some(left) => clock.ending_in(left),
+            None => clock,
+        })
+    }
+}
+
+impl ContentField for Timer {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        input.variant("Timer", &[("Idle", ContentShape::Unit)])?;
+        Ok(Self::IDLE)
+    }
+}
+
+impl ContentField for Cooldown {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        input.variant("Cooldown", &[("Ready", ContentShape::Unit)])?;
+        Ok(Self::READY)
     }
 }
 

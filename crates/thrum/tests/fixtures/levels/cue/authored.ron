@@ -1,0 +1,14 @@
+Cue(
+    notes: [3, 5, 8],
+    range: ((1, -2), 0.625),
+    side: Left,
+    marker: "gate",
+    layer: "trigger",
+    part: "handle",
+    label: "Signal",
+    when: 120,
+    facing: Turns(0.25),
+    clock: (elapsed: 2.5, remaining: Some(4.25)),
+    timer: Idle,
+    cooldown: Ready,
+)

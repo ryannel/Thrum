@@ -18,10 +18,13 @@ mod ownership;
 mod prefabs;
 
 mod carried_rider;
+mod content_fields;
 mod followed_moves;
 mod level_contacts;
 mod level_content;
 mod level_depth;
 mod level_identity;
 mod level_pieces;
+mod one_way_platform;
 mod placed_glyphs;
+mod tiled_geometry;

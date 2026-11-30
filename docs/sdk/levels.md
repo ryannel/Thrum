@@ -18,6 +18,9 @@ same value declared in Rust. Write `Text<N>` as a quoted string. It keeps up to 
 UTF-8 character boundary, as `Text::from` does.
 Write a `TickNumber` as a nonnegative whole tick count, such as `120`. A `Rot3` uses the angle
 syntax `Degrees(90)` or `Turns(0.25)` for a rotation about the Y axis.
+Write a `PhaseClock` as `(elapsed: 2.5, remaining: Some(4.25))` with durations in seconds.
+Use `None` for a clock with no scheduled end. Write an idle `Timer` as `Idle` and a ready
+`Cooldown` as `Ready`.
 
 A scene's `Tileset` gives each glyph its meaning. Use `LevelMut2d::load` in an enter function and
 `add_tiles` to place another map at an offset. Columns and rows in `Placed::cell` start at the upper
