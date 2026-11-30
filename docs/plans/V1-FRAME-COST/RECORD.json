@@ -348,7 +348,69 @@
     },
     "WP4": {
       "definitions": "2ecc19e93ad443941f055aa19d8521f7ce6ab01ae0c30eec1e875d1e7e097843",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "aaa9936450caa881654befaa7078262d6dab5ef4",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "The measured native WP1 baseline contains later controls code",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "The measured browser WP1 baseline contains later controls code",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome exit comparison crosses a sustained host-load change",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "The Mac exit controls retain unmatched host conditions",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "The current capture launcher reports a governed run as fixed",
+              "item": "WP4.5",
+              "repeat": false
+            },
+            {
+              "name": "The WP17 rebuild recipe exits in a clean checkout",
+              "item": "WP4.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because both measured WP1 baseline artifacts contain code introduced after WP1 that neither declared backport supplies. The Apple headroom arithmetic and both visual inspections pass, but the six-row comparison needs correctly built controls and matched host conditions. The current launcher can also accept a fixed run after its runtime selector has been retired.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 179189,
+            "cached": 11247744,
+            "output": 28789,
+            "turns": 1
+          },
+          "at": "2026-11-30T21:25:35Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
