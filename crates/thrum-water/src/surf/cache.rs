@@ -68,6 +68,7 @@ pub(super) struct CacheSettings {
     pub(super) camera_planes: [[f32; 4]; 4],
     pub(super) vertical_bounds: [f32; 4],
     pub(super) component_ends: [u32; 4],
+    pub(super) shore_features: [u32; 4],
 }
 
 #[repr(C)]
@@ -89,6 +90,7 @@ pub(crate) struct Cache {
     count: u32,
     dispatch_count: u32,
     shore_size: [u32; 2],
+    distant_foam: bool,
     recorded_anchor: [f32; 2],
 }
 
@@ -99,7 +101,7 @@ impl Cache {
         surf: &SurfGpu,
         mesh: &wgpu::Buffer,
         count: u32,
-        shore_lattice: Option<[usize; 2]>,
+        shore_lattice: Option<([usize; 2], bool)>,
         measure_work: bool,
     ) -> Result<Self, WaterError> {
         use wgpu::BufferUsages as Usage;
@@ -111,8 +113,9 @@ impl Cache {
                 "surf field cache exceeds storage binding limits",
             ));
         }
+        let distant_foam = shore_lattice.is_some_and(|(_, foam)| foam);
         let shore_size = shore_lattice
-            .map(|size| {
+            .map(|(size, _)| {
                 size.map(|side| {
                     u32::try_from(side)
                         .unwrap_or(u32::MAX)
@@ -218,6 +221,7 @@ impl Cache {
             count,
             dispatch_count,
             shore_size,
+            distant_foam,
             recorded_anchor: [0.0; 2],
         })
     }
@@ -259,7 +263,7 @@ impl Cache {
         spectrum: &Spectrum,
         heights: [f32; 4],
         frame: &ContributionFrame,
-        bounds: Option<[f32; 3]>,
+        (bounds, show_breaking_index): (Option<[f32; 3]>, bool),
         [time, dt, chop]: [f64; 3],
     ) {
         let anchor = [frame.camera[0], frame.camera[2]];
@@ -305,6 +309,12 @@ impl Cache {
                 camera_planes,
                 vertical_bounds,
                 component_ends,
+                shore_features: [
+                    u32::from(self.distant_foam),
+                    u32::from(show_breaking_index),
+                    0,
+                    0,
+                ],
             }),
         );
         if active != 0 {
@@ -389,7 +399,8 @@ impl Cache {
                 "fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_short_weights(_index: u32) -> vec2<f32> { return vec2(1.0); }
-                 fn surf_shore_face(_point: vec2<f32>) -> f32 { return 0.0; }"
+                 fn surf_shore_face(_point: vec2<f32>) -> f32 { return 0.0; }
+                 fn surf_breaking_index(_point: vec2<f32>) -> f32 { return 0.0; }"
             }
     }
 

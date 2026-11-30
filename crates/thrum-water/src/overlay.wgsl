@@ -12,6 +12,7 @@ fn field_signed(value: f32) -> vec3<f32> {
 }
 
 @fragment fn water_field_overlay(input: VertexOut) -> @location(0) vec4<f32> {
+    let visibility = overlay_visibility(input.world);
     let row = surface_pixel(input.rest, input.body);
     var colour: vec3<f32>;
     switch water.overlay.x {
@@ -43,7 +44,9 @@ fn field_signed(value: f32) -> vec3<f32> {
             colour = mix(vec3(0.015, 0.045, 0.09), vec3(0.58, 0.97, 1.0), strength);
         }
         case 11u: {
-            colour = field_signed(input.breaking_face_weight);
+            let index = surf_breaking_index(input.rest);
+            if index <= 0.0 { discard; }
+            colour = field_signed(2.0 * (index - 1.0));
         }
         case 12u, 13u: {
             let shore = overlay_shore(input);
@@ -59,6 +62,6 @@ fn field_signed(value: f32) -> vec3<f32> {
     let view_y = normalize(view.camera_xyz_time.xyz - input.world).y;
     let depth = input.world.y - reflection_bed(input.world.xz);
     let wet = smoothstep(0.0, 0.08, depth);
-    let coverage = wet * surface_opacity(row, input.world, view_y) * overlay_visibility(input.world);
+    let coverage = wet * surface_opacity(row, input.world, view_y) * visibility;
     return vec4(colour * (environment_exposure.x * environment_exposure.y), 0.72 * coverage);
 }

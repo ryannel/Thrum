@@ -17,6 +17,7 @@ struct CacheSettings {
     camera_planes: array<vec4<f32>, 4>,
     vertical_bounds: vec4<f32>,
     component_ends: vec4<u32>,
+    shore_features: vec4<u32>,
 }
 struct CacheSample {
     current: vec4<f32>,
@@ -131,14 +132,16 @@ fn cache_shore_face(i: u32) {
         let distance = abs(point - cache_settings.anchor);
         // Four cells to reach the crest, seven along it, one for bilinear interpolation.
         let halo = 12.0 * span / vec2<f32>(size - 1u);
-        if max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y)) &&
-            visible_shore_face(point, halo) {
+        let foam = cache_settings.shore_features.x != 0u &&
+            max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y));
+        let show_index = cache_settings.shore_features.y != 0u;
+        if (foam || show_index) && visible_shore_face(point, halo) {
             let answer = map_sample(point);
             if answer.body != NO_BODY && answer.has_bed {
                 cache_observe(CACHE_LATTICE_NODE, 1u);
                 let sample = cache_sample(point, answer.body, false, CACHE_LATTICE).now;
                 let strength = breaking_strength(sample);
-                if strength > 0.0 {
+                if foam && strength > 0.0 {
                     let displaced_bed = map_cell(point + sample.displacement.xz);
                     if displaced_bed.inside && answer.row.water.x + sample.displacement.y > displaced_bed.bed {
                         result.current = strength * vec4(cos(sample.phase), sin(sample.phase), 1.0, 0.0);
@@ -146,6 +149,9 @@ fn cache_shore_face(i: u32) {
                         // carry the strength-weighted phase gradient in radians per metre.
                         result.previous = vec4(strength * sample.phase_step * sample.direction, 0.0, 0.0);
                     }
+                }
+                if show_index {
+                    result.current.w = sample.index;
                 }
             }
         }

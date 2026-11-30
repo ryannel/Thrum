@@ -1275,7 +1275,10 @@ impl SceneContribution for Water {
                 &self.spectrum,
                 self.layer_heights,
                 frame,
-                self.surf_cache_bounds,
+                (
+                    self.surf_cache_bounds,
+                    self.recorded_overlay == FieldOverlay::Breaking as u32,
+                ),
                 [now, now - previous, self.profile.waves.choppiness],
             );
         }

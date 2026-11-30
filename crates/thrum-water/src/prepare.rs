@@ -528,7 +528,8 @@ pub(super) fn new(
                 surf,
                 &mesh,
                 count,
-                whitewater.as_ref().map(|_| map.bed().lattice().2),
+                (whitewater.is_some() || field_overlay.is_some())
+                    .then(|| (map.bed().lattice().2, whitewater.is_some())),
                 measure_surf_work,
             )
         })

@@ -30,7 +30,7 @@ pub enum FieldOverlay {
     FoamAged,
     /// Film deposited by a hull.
     FoamHull,
-    /// Active breaking face of the transformed shore crest.
+    /// Breaking index of the transformed shore crest.
     Breaking,
     /// Lag of the strongest resolved incident component at the shore.
     ShoreLag,
