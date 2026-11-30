@@ -7,7 +7,8 @@ use std::{
     io::{self, Write},
     os::{fd::AsRawFd, unix::process::CommandExt},
     path::PathBuf,
-    process::Command,
+    process::{Child, Command},
+    sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -18,6 +19,7 @@ const CAPACITY: usize = 14;
 const ADMISSION_POLL: Duration = Duration::from_millis(10);
 const EXECUTION_POLL: Duration = Duration::from_millis(2);
 const WEIGHT_ARG: &str = "--thrum-merge-weight=";
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone)]
 struct Ticket {
@@ -135,7 +137,7 @@ impl Queue {
     }
 
     fn try_admit(&self, ticket: &mut Ticket, parent: libc::pid_t) -> io::Result<bool> {
-        if parent_pid() != parent {
+        if interrupted(parent) {
             return Err(io::Error::other(
                 "Nextest exited while waiting for test capacity",
             ));
@@ -160,6 +162,34 @@ fn parent_pid() -> libc::pid_t {
     unsafe { libc::getppid() }
 }
 
+extern "C" fn mark_interrupted(_: libc::c_int) {
+    INTERRUPTED.store(true, Ordering::Relaxed);
+}
+
+#[expect(
+    unsafe_code,
+    reason = "the wrapper traps cancellation so it can stop the separate test process group"
+)]
+fn trap_cancellation() -> io::Result<()> {
+    // SAFETY: sigaction is initialized before use. The handler only writes a
+    // lock-free atomic, and exec resets it to the default in the test process.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = mark_interrupted as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut action.sa_mask);
+        for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGQUIT] {
+            if libc::sigaction(signal, &raw const action, std::ptr::null_mut()) == -1 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn interrupted(parent: libc::pid_t) -> bool {
+    INTERRUPTED.load(Ordering::Relaxed) || parent_pid() != parent
+}
+
 #[expect(
     unsafe_code,
     reason = "the test must retain the capacity lease if the wrapper dies"
@@ -176,6 +206,23 @@ fn inherit_lease(command: &mut Command, lease: &File) {
     };
     // SAFETY: the closure calls only async-signal-safe operations.
     unsafe { command.pre_exec(inherit) };
+}
+
+#[expect(
+    unsafe_code,
+    reason = "killpg stops the test and its subprocesses before the lease is released"
+)]
+fn stop_case(child: &mut Child) -> io::Result<()> {
+    let group = libc::pid_t::try_from(child.id()).map_err(io::Error::other)?;
+    // SAFETY: the unreaped child is the leader of its own process group.
+    if unsafe { libc::killpg(group, libc::SIGKILL) } == -1 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() != Some(libc::ESRCH) {
+            return Err(error);
+        }
+    }
+    child.wait()?;
+    Ok(())
 }
 
 fn timestamp() -> io::Result<u128> {
@@ -199,6 +246,7 @@ fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
 
 pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let parent = parent_pid();
+    trap_cancellation()?;
     let (program, args) = command
         .split_first()
         .ok_or("missing first-pass test command")?;
@@ -217,7 +265,7 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let queued = timestamp()?;
     let lease = Queue::open(PathBuf::from(directory))?.admit(run, weight, parent)?;
     let mut command = Command::new(program);
-    command.args(args);
+    command.args(args).process_group(0);
     // The system shell may strip the loader settings that Nextest supplies.
     for (key, value) in std::env::vars_os() {
         if let Some(key) = key.to_str().and_then(|key| key.strip_prefix("NEXTEST_"))
@@ -243,9 +291,8 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
             };
             break (outcome, elapsed);
         }
-        if elapsed >= FAST_TEST_LIMIT || parent_pid() != parent {
-            child.kill()?;
-            child.wait()?;
+        if elapsed >= FAST_TEST_LIMIT || interrupted(parent) {
+            stop_case(&mut child)?;
             let outcome = if elapsed >= FAST_TEST_LIMIT {
                 "timeout"
             } else {

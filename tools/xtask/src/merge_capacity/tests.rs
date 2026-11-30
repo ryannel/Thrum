@@ -1,4 +1,8 @@
 use super::*;
+use std::{
+    io::{BufRead, BufReader},
+    process::Stdio,
+};
 
 fn ticket(id: u128, run: &str, weight: usize, active: bool) -> Ticket {
     Ticket {
@@ -43,24 +47,25 @@ fn merge_test_capacity_lease_survives_the_wrapper_until_the_worker_stops() {
     ));
     let queue = Queue::open(path.clone()).expect("queue");
     let lease = queue.admit("a".into(), 8, parent_pid()).expect("admit A");
-    let mut command = Command::new("/bin/sleep");
-    command.arg("5");
+    let mut command = Command::new("/bin/sh");
+    command
+        .args(["-c", "/bin/sleep 30 & echo ready; wait"])
+        .stdout(Stdio::piped())
+        .process_group(0);
     inherit_lease(&mut command, &lease);
     let mut worker = command.spawn().expect("launch worker");
+    let mut stdout = BufReader::new(worker.stdout.take().expect("worker stdout"));
+    let mut ready = String::new();
+    stdout.read_line(&mut ready).expect("descendant started");
+    assert_eq!(ready, "ready\n");
     drop(lease);
     queue.lock.lock().expect("lock");
     let active = queue.live_tickets().expect("active worker");
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].weight, 8);
     assert!(active[0].active);
-    worker.kill().expect("kill worker");
-    worker.wait().expect("reap worker");
-    assert!(
-        queue
-            .live_tickets()
-            .expect("stale ticket reaped")
-            .is_empty()
-    );
+    stop_case(&mut worker).expect("stop worker and descendant");
+    assert_eq!(stdout.read_line(&mut ready).expect("descendant stopped"), 0);
     queue.lock.unlock().expect("unlock");
     let restored = queue.admit("b".into(), 14, parent_pid()).expect("admit B");
     drop(restored);
