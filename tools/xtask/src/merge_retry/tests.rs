@@ -261,14 +261,16 @@ fn merge_timeout_policy_observes_only_other_runs_executing_a_test() {
         201 200 R rustc --crate-name sim\n\
         202 200 S /target/bin --list --format terse\n\
         203 200 T /target/bin --exact suspended --nocapture\n\
-        204 200 Z /target/bin --exact zombie --nocapture";
+        204 200 Z /target/bin --exact zombie --nocapture\n\
+        205 200 S /checkout/xtask __merge-first /target/bin --exact waiting --nocapture\n\
+        206 205 S /checkout/xtask __merge-first --supervise 205 /target/bin --exact waiting --nocapture";
     assert!(other_worker(snapshot, 100).is_none());
     assert!(other_worker("", 100).is_none());
     assert_eq!(
         other_worker(
-            &format!("{snapshot}\n205 200 S /target/bin --exact live --nocapture"),
+            &format!("{snapshot}\n207 206 S /target/bin --exact live --nocapture"),
             100
         ),
-        Some((200, 205))
+        Some((200, 207))
     );
 }
