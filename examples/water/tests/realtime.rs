@@ -859,14 +859,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         if mirror_pan || mirror_select {
             let progress = (elapsed / interval).clamp(0.0, 1.0);
             let yaw = if mirror_select {
-                (-52.0_f64).mul_add(1.0 - progress, 52.0 * progress)
+                (-108.0_f64).mul_add(1.0 - progress, 16.0 * progress)
             } else {
                 (-46.0_f64).mul_add(1.0 - progress, 46.0 * progress)
             };
             let tilt = if mirror_select {
                 -16.0
             } else {
-                -34.0 * (std::f64::consts::PI * progress).sin()
+                -27.8 * (std::f64::consts::PI * progress).sin()
             };
             runtime
                 .parameters(&format!(r#"{{"camera.pan":{yaw},"camera.tilt":{tilt}}}"#))

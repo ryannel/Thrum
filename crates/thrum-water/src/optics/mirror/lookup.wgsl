@@ -16,11 +16,20 @@ fn mirror_inside(uv: vec2<f32>) -> bool {
 }
 
 fn mirror_light(
-    slot: i32, world: vec3<f32>, ray: vec3<f32>, n: vec3<f32>, covariance: vec3<f32>,
+    slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, covariance: vec3<f32>,
 ) -> vec4<f32> {
     let record = mirrors.records[u32(slot)];
     let level = mirrors.levels[u32(slot)];
-    let flat = vec3(world.x, level, world.z);
+    let flat = vec3(surface.x, level, surface.z);
+    let slope = sqrt(max(0.0, covariance.x + covariance.z));
+    // Once the footprint spans many wave normals, centre its broad lobe
+    // close to the level reflection. Keep the resolved ray in the breeze.
+    let broad = smoothstep(0.045, 0.24, slope);
+    let n = normalize(mix(surface_normal, vec3(0.0, 1.0, 0.0), 0.78 * broad));
+    let world = mix(surface, flat, 0.72 * broad);
+    let incident = normalize(world - view.camera_xyz_time.xyz);
+    let ray = reflect(incident, n);
+    if ray.y <= 0.0 { return vec4(0.0); }
     var uv = mirror_uv(record, flat);
     if !mirror_inside(uv) { return vec4(0.0); }
     var along = length(world - view.camera_xyz_time.xyz);
@@ -39,7 +48,6 @@ fn mirror_light(
     }
 
     let pixel = uv * record.extent.xy;
-    let slope = sqrt(max(0.0, covariance.x + covariance.z));
     if slope <= 0.00001 {
         let exact = textureLoad(mirror_colour, mirror_texel(uv, record.extent.xy), slot, 0);
         return vec4(exact.rgb / environment_storage_scale(), exact.a);
@@ -47,7 +55,6 @@ fn mirror_light(
     // Project the reflected ray's local slope derivatives into the mirror.
     // The projected covariance supplies a minor-axis mip and a major-axis
     // spread. It naturally grows with the length of the reflected path.
-    let incident = -normalize(view.camera_xyz_time.xyz - world);
     let tangent_x = vec3(-n.y, n.x, 0.0) * n.y;
     let tangent_z = vec3(0.0, n.z, -n.y) * n.y;
     let ray_x = -2.0 * (dot(incident, tangent_x) * n + dot(incident, n) * tangent_x);
@@ -79,7 +86,7 @@ fn mirror_light(
     let lod = log2(footprint);
     let border = min(pixel, record.extent.xy - pixel);
     let fade = smoothstep(0.0, footprint + length(offset), min(border.x, border.y))
-        * (1.0 - smoothstep(0.075, 0.19, slope));
+        * (1.0 - smoothstep(0.15, 0.44, slope));
     let center = clamp(pixel, vec2(0.5), record.extent.xy - 0.5);
     let size = record.extent.zw;
     let filtered = (

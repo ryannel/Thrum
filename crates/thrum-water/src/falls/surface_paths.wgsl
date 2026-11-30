@@ -48,8 +48,8 @@ fn water_optical_paths(
         outgoing = resolve_level_fall(outgoing, world, v, n, reach, mask, fresnel, reflected);
     }
     var mirror_coverage = 0.0;
-    if mirror >= 0 && reflected_ray.y > 0.0 {
-        let light = mirror_light(mirror, world, reflected_ray, n, covariance);
+    if mirror >= 0 {
+        let light = mirror_light(mirror, world, n, covariance);
         outgoing = sky * (1.0 - light.a) + fresnel * light.rgb;
         mirror_coverage = light.a;
     }

@@ -1247,7 +1247,7 @@ fn surface_pipelines(
         } else {
             source
                 + "\nfn mirror_slot(_level: f32) -> i32 { return -1; }\n\
-                fn mirror_light(_slot: i32, _world: vec3<f32>, _ray: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>) -> vec4<f32> { return vec4(0.0); }\n"
+                fn mirror_light(_slot: i32, _world: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>) -> vec4<f32> { return vec4(0.0); }\n"
         }
     };
     let mut suffix = Cache::source(cache, tidal_grid);

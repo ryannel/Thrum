@@ -56,21 +56,27 @@ fn fresnel(cosine: f64) -> f64 {
 }
 
 #[cfg(target_os = "macos")]
-fn colour(gpu: &thrum_test_support::Gpu, distance: f32, scale: f32, radiant: bool) -> (f32, f32) {
+fn colour(gpu: &thrum_test_support::Gpu, distance: f32, scale: f32) -> (f32, f32) {
     use support::optics::{Panel, Rig, attach, camera, sun, water_configured};
     use thrum_water::{Optics, Profile};
     const SIZE: [u32; 2] = [96, 54];
     let height = distance * 0.08;
     let point = [0.0, 0.0, distance];
-    let view = camera([0.0, height, 0.0], point, 0.09, scale);
-    // The matte face adds known emission only. Subtracting the same
-    // unlit face cancels base reflection, air scatter and shared sky terms.
-    let panel = Panel {
-        centre: [0.0, height, 2.0 * distance + 0.1],
-        half_size: [0.035 * distance, 0.025 * distance, 0.1],
+    let view = camera([0.0, height, 0.0], point, 0.09, 1.0 / 2048.0)
+        .with_storage_scale_probe(Some(scale))
+        .expect("storage exposure");
+    // Match two matte panels across the view axis. The radiant one adds
+    // known emission. Their difference cancels air scatter and shared sky terms.
+    let panels = [false, true].map(|radiant| Panel {
+        centre: [
+            if radiant { 0.06 } else { -0.06 } * distance,
+            height,
+            2.0 * distance + 0.1,
+        ],
+        half_size: [0.021 * distance, 0.025 * distance, 0.1],
         radiant,
-    };
-    let mut rig = Rig::with_extent(gpu, &view, sun(height, AEROSOL), &[panel], None, SIZE);
+    });
+    let mut rig = Rig::with_extent(gpu, &view, sun(height, AEROSOL), &panels, None, SIZE);
     attach(
         &mut rig,
         water_configured(
@@ -84,36 +90,65 @@ fn colour(gpu: &thrum_test_support::Gpu, distance: f32, scale: f32, radiant: boo
         ),
     );
     let (storage, pixels) = rig.scene_colour();
-    let centre_pixel = pixels[(SIZE[0] * (SIZE[1] / 2) + SIZE[0] / 2) as usize];
-    (storage, centre_pixel[1])
+    let projection = glam::Mat4::from_cols_array_2d(&view.view_proj_columns());
+    let [off, on] = panels.map(|panel| {
+        let water = glam::Vec3::new(panel.centre[0] * 0.5, 0.0, distance);
+        let ndc = projection.project_point3(water);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "both panels project inside the fixture"
+        )]
+        let x = (ndc.x.midpoint(1.0) * SIZE[0] as f32).floor() as usize;
+        pixels[(SIZE[0] * (SIZE[1] / 2)) as usize + x][1]
+    });
+    (storage, on - off)
 }
 
-thrum_test_support::macos_gpu_test! {
-fn reflection_composes_both_stretches_at_both_exposures() {
-    let Some(gpu) = thrum_test_support::gpu("water mirror units", Some(wgpu::Backend::Metal)) else { return };
-    for meters in [20.0_f32, 3000.0] {
-        let height = 0.08 * f64::from(meters);
-        let length = f64::from(meters).hypot(height);
-        let camera_air = green_transmission(height, 0.0, length);
-        let mirror_air = green_transmission(0.0, height, length);
-        let reflected_emission = fresnel(height / length) * EMISSION;
-        let expected = reflected_emission * camera_air * mirror_air;
-        for scale in [1.0 / 32768.0, 1.0 / 2048.0] {
-            let (on_scale, on) = colour(&gpu, meters, scale, true);
-            let (off_scale, off) = colour(&gpu, meters, scale, false);
-            assert_eq!(on_scale.to_bits(), scale.to_bits());
-            assert_eq!(off_scale.to_bits(), scale.to_bits());
-            let actual = f64::from(on - off);
-            let stored = expected * f64::from(scale);
-            let tolerance = 0.13 * stored;
-            eprintln!("Metal {meters} m per stretch, exposure {scale}: stored {actual:.6} expected {stored:.6}, camera T={camera_air:.4} mirror T={mirror_air:.4}");
-            assert!((actual - stored).abs() <= tolerance, "{actual} versus {stored}");
-            if meters > 1000.0 {
-                for wrong in [stored / camera_air, stored * camera_air] {
-                    assert!((actual - wrong).abs() > tolerance, "one-sided or repeated camera air fits {actual}");
-                }
-            }
+#[cfg(target_os = "macos")]
+fn prove(meters: f32, scale: f32) {
+    let Some(gpu) = thrum_test_support::gpu("water mirror units", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    let height = 0.08 * f64::from(meters);
+    let length = f64::from(meters)
+        .hypot(height)
+        .hypot(0.03 * f64::from(meters));
+    let camera_air = green_transmission(height, 0.0, length);
+    let mirror_air = green_transmission(0.0, height, length);
+    let reflected_emission = fresnel(height / length) * EMISSION;
+    let stored = reflected_emission * camera_air * mirror_air * f64::from(scale);
+    let (storage, value) = colour(&gpu, meters, scale);
+    assert_eq!(storage.to_bits(), scale.to_bits());
+    let actual = f64::from(value);
+    let tolerance = 0.13 * stored;
+    eprintln!(
+        "Metal {meters} m per stretch, exposure {scale}: stored {actual:.6} expected {stored:.6}, camera T={camera_air:.4} mirror T={mirror_air:.4}"
+    );
+    assert!(
+        (actual - stored).abs() <= tolerance,
+        "{actual} versus {stored}"
+    );
+    if meters > 1000.0 {
+        for wrong in [stored / camera_air, stored * camera_air] {
+            assert!(
+                (actual - wrong).abs() > tolerance,
+                "one-sided or repeated camera air fits {actual}"
+            );
         }
     }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn low_exposure_near_panel() { prove(20.0, 1.0 / 1024.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn high_exposure_near_panel() { prove(20.0, 1.0 / 64.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn low_exposure_far_panel() { prove(3000.0, 1.0 / 1024.0); }
+}
+thrum_test_support::macos_gpu_test! {
+fn high_exposure_far_panel() { prove(3000.0, 1.0 / 64.0); }
 }

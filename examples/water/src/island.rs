@@ -1000,7 +1000,7 @@ fn build_island(
                 7 => LAKE_HIGH,
                 12 if mirror => crate::channel::VIEWS[0],
                 13 if mirror => Camera::look_at([-165.0, 2.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
-                14 if mirror => Camera::look_at([-165.0, 40.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
+                14 if mirror => Camera::look_at([-238.0, 40.0, 29.0], [-85.0, 3.0, 20.0], 60.0),
                 11 => Camera::look_at([170.0, 14.0, 18.0], [195.0, 12.0, -8.0], 65.0),
                 8..=10 => SHALLOWS[index - 8],
                 _ => CAMERAS.get(index).copied().unwrap_or(BEACH_OVERHEAD),

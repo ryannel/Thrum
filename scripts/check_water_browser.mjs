@@ -2323,7 +2323,7 @@ try {
     },'cooked island fixed checkpoints');
     const cases=mirrorRoute.includes('trade')
       ? [['breeze',1,0,0.2],['trade',1,0,1],['sea-2m',13,0,1],['sea-40m',14,0,1]]
-      : [['lake-2m',1,-34,0],['lake-10m',7,-31,0],['waterline',1,0,0],
+      : [['lake-2m',1,-27.8,0],['lake-10m',7,-26,0],['waterline',1,0,0],
          ['sea-2m',13,0,0],['sea-40m',14,0,0]];
     for(const [name,view,tilt,waves] of cases){
       const params={'camera.island':view,'camera.tilt':tilt,'sun.elevation':60,'lake.waves':waves};
@@ -2513,7 +2513,7 @@ try {
           const progress=Math.min(1,elapsed/${duration});
           if(${mirrorPan}){
             game.edit_control('camera.pan',-46+92*progress);
-            game.edit_control('camera.tilt',-34*Math.sin(Math.PI*progress));
+            game.edit_control('camera.tilt',-27.8*Math.sin(Math.PI*progress));
           }else{
             game.edit_control('lake.waves',Math.max(0,Math.min(1,(elapsed-750)/4250)));
           }
