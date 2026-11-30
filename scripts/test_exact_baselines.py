@@ -523,7 +523,7 @@ class CaptureTiers(RepositoryCase):
         self.assertIn(f'git cat-file blob {oid}', spec['command'])
         scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=1.0, POLL=0.025); '
         spec = {**spec, 'timeout_s': 4.0, 'command': spec['command'].replace(
-            'sys.exit(scope["main"](source))', scale + 'sys.exit(scope["main"](source))')}
+            'sys.exit(scope.get("main")(source))', scale + 'sys.exit(scope.get("main")(source))')}
         self.commit('activate exact schedule')
         pass_tip = self.git('rev-parse', 'HEAD')
         # Make the failure case activate from the same legacy midpoint.
@@ -620,6 +620,7 @@ class CaptureTiers(RepositoryCase):
         self.assertIn('python3 scripts/native_motion_schedule.py due', settings)
         self.assertNotIn('native-motion', loop.main_check_lines(settings, []))
         self.set_fixture_file('ORCHESTRATE.md', settings)
+        self.set_fixture_file(guard.REGISTRY, json.dumps(guard.registry()))
         self.set_fixture_file('.gitignore', '/tmp/\n/target/\n')
         child = project / 'tests/fixtures/baseline-guard/quiet-motion.py'
         self.set_fixture_file('scripts/exact_baselines.py', child.read_text())
@@ -682,6 +683,20 @@ class CaptureTiers(RepositoryCase):
         loop.write_atomic(folder / 'runs/wrong-revision.json', {'result': 'pass', 'commit': other})
         self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'unjudged')
         self.assertEqual(motion.release_check(loop, self.root, other)['result'], 'unjudged')
+        direct = store / 'direct-exact.json'
+        entries = guard.registry()['baselines']
+        wasm = 'a' * 64
+        receipts = {name: {'passed': True, 'arms': sorted(guard.matrix_arms(name, 'fixed'))}
+                    for name in guard.NATIVE_MATRICES}
+        receipts.update({entry['id']: {'passed': True, 'records': entry['records'], 'instantiated_wasm_sha256': wasm}
+                         for entry in entries[1:]})
+        artifact = {'passed': True, 'selection': 'fixed', 'revision': other, 'comparisons': receipts,
+                    'baselines': [entry['id'] for entry in entries],
+                    'wasm_artifact_hashes': {'v1_game_bg.wasm': wasm}}
+        guard.save(direct, artifact)
+        self.assertEqual(motion.release_check(loop, self.root, first, direct)['result'], 'unjudged')
+        guard.save(direct, dict(artifact, revision=first))
+        self.assertEqual(motion.release_check(loop, self.root, first, direct)['result'], 'pass')
         loop.write_atomic(folder / 'runs/matching-revision.json', {'result': 'pass', 'commit': first})
         self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'pass')
 
