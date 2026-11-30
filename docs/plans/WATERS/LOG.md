@@ -2571,3 +2571,10 @@
   added cost at 1.61–2.10 ms in the shared surface draw. The full lens frame's median GPU
   span is 21.26 ms at 1440p output, 12.93 ms over the tripwire.
   [Paired Metal timing and Gale baseline](../../../.orchestrate/evidence/WATERS/WP10/review-fixes/lens-cost-metal.md).
+
+- 2026-11-30 The whitewater chase view prepares underwater composition at the
+  actual camera. Lens history uses a read-only storage binding so the combined
+  wake, foam and lens fit the portable fragment uniform limit. At 1 m and 12 m/s
+  in Gale, 140 Metal and 121 Chrome submissions show the crest pass overhead
+  and the surface return. Both takes had zero capture omissions.
+  [Submitted crossing and target evidence](../../../.orchestrate/evidence/WATERS/WP10/chase-fix/README.md).
