@@ -57,6 +57,7 @@ impl Overlay {
         trace: &wgpu::BindGroupLayout,
         shapes: Option<&crate::shapes::Shapes>,
         ground: bool,
+        local_volumes: bool,
     ) -> Self {
         let device = surface.device;
         let visibility = wgpu::ShaderStages::COMPUTE;
@@ -107,7 +108,11 @@ impl Overlay {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(
-                super::prepare::overlay_source(environment, shapes.is_some(), ground).into(),
+                crate::weather_volume::key_shader(
+                    super::prepare::overlay_source(environment, shapes.is_some(), ground),
+                    local_volumes,
+                )
+                .into(),
             ),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {

@@ -16,7 +16,13 @@ impl GroundReference {
         let device = DeviceSite::untracked(raw.clone());
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud ground reference"),
-            source: wgpu::ShaderSource::Wgsl(super::GROUND_REFERENCE_SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(
+                crate::weather_volume::key_shader(
+                    super::GROUND_REFERENCE_SHADER.to_owned(),
+                    weather.volume.local_volumes(),
+                )
+                .into(),
+            ),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some("cloud ground reference"),

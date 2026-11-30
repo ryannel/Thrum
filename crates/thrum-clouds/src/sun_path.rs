@@ -186,18 +186,15 @@ impl SunPath {
             )
         };
         let shader = shapes.map_or_else(
-            || {
-                std::borrow::Cow::Owned(format!(
-                    "{SHADER}\n{}",
-                    include_str!("sun_path/without_placed.wgsl")
-                ))
-            },
-            |_| std::borrow::Cow::Owned(shaped_shader()),
+            || format!("{SHADER}\n{}", include_str!("sun_path/without_placed.wgsl")),
+            |_| shaped_shader(),
         );
         let layout = shapes.map(|shapes| shaped_path_layout(device, &shapes.layout));
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud Sun path"),
-            source: wgpu::ShaderSource::Wgsl(shader),
+            source: wgpu::ShaderSource::Wgsl(
+                crate::weather_volume::key_shader(shader, weather.volume.local_volumes()).into(),
+            ),
         });
         let shape_noise = Noise::new(device, SHAPE_SIZE, "cloud shape noise");
         let noise_preparation = Some(shape_noise.prepare(device, weather.seed(), "shape"));

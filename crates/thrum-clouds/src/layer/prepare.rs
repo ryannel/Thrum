@@ -254,7 +254,11 @@ impl Layer {
             bind_group_layouts: &layouts,
             immediate_size: 0,
         });
-        let source = trace_shader(&environment, shapes.is_some(), stops);
+        let local_volumes = weather.volume.local_volumes();
+        let source = crate::weather_volume::key_shader(
+            trace_shader(&environment, shapes.is_some(), stops),
+            local_volumes,
+        );
         let overlay = surface.sky_overlay_target().map(|target| {
             super::overlay::Overlay::new(
                 surface,
@@ -263,6 +267,7 @@ impl Layer {
                 &trace_layout,
                 shapes,
                 ground.is_some(),
+                local_volumes,
             )
         });
         let trace = trace_pipeline(device, &source, &pipeline_layout);
