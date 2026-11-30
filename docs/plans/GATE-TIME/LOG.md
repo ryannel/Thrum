@@ -234,3 +234,7 @@
   full scan instead of 40. The external game rules suite runs beside the other check steps using its
   private build directory. Scheduler tests verified that each lane starts and propagates its failure.
   [Cache verification](../../../.orchestrate/evidence/GATE-TIME/WP21/cache-trim.md)
+- 2026-11-30 WP21's three configured Mac transitions passed the same cases and guards as the first
+  integrated trial. The warm shared-cache narrow selection took 209.452 s, the caller-local medium
+  selection took 197.543 s and whole-workspace fallback took 564.786 s. The median was 209.452 s.
+  [Mac transition coverage and timing](../../../.orchestrate/evidence/GATE-TIME/WP21/integrated-qualification.md)
