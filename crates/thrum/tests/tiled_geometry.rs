@@ -283,7 +283,7 @@ fn check_corner_arrivals() -> Result {
         )
         .start()?;
     let level = game.level2d();
-    let ray_from = vec2(-0.00001, 3.000002);
+    let ray_from = vec2(-0.00001, 3.000_002);
     let ray_to = vec2(1, 2.95);
     for layer in [RECTANGLE, WHOLE, SPLIT] {
         let hit = level
@@ -311,13 +311,13 @@ fn check_corner_arrivals() -> Result {
                 .contacts()
                 .first()
                 .expect("circle meets convex corner");
-            let normal = orient(num(0.9162617), num(0.4005802));
-            let endpoint = corner + orient(num(0.3959925), num(0.342421));
-            let slid = orient(num(-0.0930144), num(0.2127557));
+            let normal = orient(num(0.916_261_7), num(0.400_580_2));
+            let endpoint = corner + orient(num(0.395_992_5), num(0.342_421));
+            let slid = orient(num(-0.093_014_4), num(0.212_755_7));
             assert!((hit.fraction - num(0.331_951_98)).abs() <= 0.000_004);
             assert_eq!(hit.point, corner);
             assert!((hit.normal - normal).length() <= 0.000_004);
-            assert!((hit.approach_speed - num(1.0553594)).abs() <= 0.000_004);
+            assert!((hit.approach_speed - num(1.055_359_4)).abs() <= 0.000_004);
             assert!(
                 (moved.position - endpoint).length() <= 0.000_004,
                 "lost corner slide on {layer:?} at {corner:?}: {:?} from {:?}",

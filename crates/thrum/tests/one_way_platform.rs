@@ -68,7 +68,7 @@ fn landing_supports_the_next_step() -> Result {
 
         let from = vec2(left - num(0.001), 1.50002);
         let missed = level.move_shape(from, &body, step).on(LEDGE);
-        assert!(missed.contacts().is_empty());
+        assert_eq!(missed.contacts(), []);
         assert_eq!(missed.position, from + step);
     }
     Ok(())
