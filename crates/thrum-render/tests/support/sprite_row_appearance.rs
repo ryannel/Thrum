@@ -3,7 +3,8 @@ use std::{cell::RefCell, time::Duration};
 use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{
-        FrameError, FrameHost, SceneFrame, SceneSource, SpriteSceneRequests, SubmittedImage,
+        FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests,
+        SubmittedImage,
     },
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteFrameSelection, SpritePicture, SpriteRect,
@@ -136,16 +137,13 @@ fn submit(host: &mut Host, device: &wgpu::Device, tick: u64, alpha: f32) -> Subm
     let world = host.world_mut();
     world.tick = tick;
     world.alpha = alpha;
-    let before = host
-        .continuous_source_mut()
-        .samples
-        .get_mut()
-        .pictures
-        .len();
+    let expected_source = world.source();
+    let before = host.source().samples.borrow().pictures.len();
     let image = fixture::capture(host, device, EXTENT, CaptureSource::Sdr);
-    let samples = &host.continuous_source_mut().samples.get_mut().pictures;
-    assert_eq!(samples.len(), before + 1);
-    let (source, sampled_alpha, extent) = samples[before];
+    let samples = host.source().samples.borrow();
+    assert_eq!(samples.pictures.len(), before + 1);
+    let (source, sampled_alpha, extent) = samples.pictures[before];
+    assert_eq!(source, expected_source);
     assert_eq!(source.tick, image.sample.tick);
     assert_eq!(sampled_alpha, image.sample.presentation_alpha);
     assert_eq!(extent, image.extent);
@@ -213,7 +211,7 @@ pub(super) fn check() {
             flip_x: true,
             ..base_change()
         });
-        for (alpha, pivot) in [(0.25, -10), (0.75, 6)] {
+        for (alpha, pivot, expected_uploads) in [(0.25, -10, (1, 8)), (0.75, 6, (0, 0))] {
             let image = submit(&mut host, &device, 1, alpha);
             assert_eq!(pixel(&image.rgba, [pivot - 1, 8], EXTENT), CYAN);
             assert_eq!(pixel(&image.rgba, [pivot - 4, 8], EXTENT), PURE_BLUE);
@@ -223,8 +221,13 @@ pub(super) fn check() {
                 CLEAR
             );
             let stats = image.sample.sprites.expect("sprite stats");
-            assert_eq!(stats.world_upload_rows, u32::from(alpha == 0.25));
-            assert_eq!(stats.order_upload_bytes, if alpha == 0.25 { 8 } else { 0 });
+            assert_eq!(
+                (stats.world_upload_rows, stats.order_upload_bytes),
+                expected_uploads
+            );
+            if pivot == 6 {
+                assert_eq!(pixel(&image.rgba, [4, 8], EXTENT), CYAN);
+            }
         }
         let kept = host.sprite_world_order().expect("retained order").to_vec();
         assert_eq!(kept, [1, 0]);
