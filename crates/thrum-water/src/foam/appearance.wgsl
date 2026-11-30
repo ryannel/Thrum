@@ -81,7 +81,21 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32
     let cross_crest = abs(dot(dx, heading)) + abs(dot(dy, heading));
     let crest_filter = smoothstep(6.0, 44.0, cross_crest);
     let phase = mix(jacobian, 1.0, max(crest_filter, smoothstep(32.0, 96.0, footprint)));
-    let caps = wind * gaussian_lower_tail((0.82 - phase) / sqrt(variance));
+    var caps = wind * gaussian_lower_tail((0.82 - phase) / sqrt(variance));
+    let offshore = length(point.xz - view.camera_xyz_time.xz);
+    let resolved_groups = smoothstep(240.0, 480.0, offshore) *
+        (1.0 - smoothstep(28.0, 120.0, footprint));
+    if resolved_groups > 0.0 && wind > 0.0 {
+        // Unresolved caps concentrate into travelling groups until the
+        // footprint covers a whole group. Symmetric rank weights have
+        // unit mean, so the held age-stock match still drives the haze.
+        let advected = point.xz - 0.23 * wind_velocity * view.camera_xyz_time.w;
+        let axis = vec2(-heading.y, heading.x);
+        let chart = vec2(dot(advected, heading) / 36.0, dot(advected, axis) / 64.0);
+        let bent = chart + 0.28 * vec2(sin(chart.y * 2.31), cos(chart.x * 1.87));
+        let occupancy = 2.0 * smoothstep(0.38, 0.62, foam_noise(bent));
+        caps *= mix(1.0, occupancy, resolved_groups);
+    }
     let shore = 1.0 - exp(-1.65 * row.loss);
     // Past the coarse level the caps continue with the mean the level held,
     // placed on crests by the estimator divided by its own expected mean.
