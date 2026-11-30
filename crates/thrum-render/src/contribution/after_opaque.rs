@@ -58,6 +58,20 @@ pub struct AfterOpaquePass {
 }
 
 impl AfterOpaquePass {
+    pub(super) fn skippable_composite(&self) -> bool {
+        use crate::graph::AccessKind;
+
+        self.kind == AfterOpaqueKind::Render
+            && self.cadence == super::EffectCadence::Skippable
+            && !self.write_depth
+            && self.accesses.iter().all(|access| {
+                !matches!(
+                    access.kind,
+                    AccessKind::StorageWrite | AccessKind::StorageReadWrite
+                )
+            })
+    }
+
     /// Explicit group 1 layout used by this pass. Group 0 is the scene view layout.
     /// Create the pipeline in `rebuild`; the renderer prepares matching target bindings.
     #[must_use]

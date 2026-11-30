@@ -314,18 +314,9 @@ impl EffectGraph {
             {
                 return Err(Error::AfterOpaqueUsesSceneAttachments(pass.name.clone()));
             }
-            let optional_composite = pass.kind == AfterOpaqueKind::Render
-                && pass.cadence == EffectCadence::Skippable
-                && !pass.write_depth
-                && pass.accesses.iter().all(|access| {
-                    !matches!(
-                        access.kind,
-                        AccessKind::StorageWrite | AccessKind::StorageReadWrite
-                    )
-                });
             if pass.kind != AfterOpaqueKind::Compute
                 && pass.cadence != EffectCadence::EveryFrame
-                && !optional_composite
+                && !pass.skippable_composite()
             {
                 return Err(Error::CadenceRequiresRetainedOutput(pass.name.clone()));
             }
