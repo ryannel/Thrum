@@ -3,7 +3,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn, execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
+import {createServer} from 'node:http';
 import zlib from 'node:zlib';
 import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
@@ -479,6 +480,42 @@ function png(rgba,width,height) {
   const rows=Buffer.concat(Array.from({length:height},(_,y)=>Buffer.concat([Buffer.from([0]),rgba.subarray(y*width*4,(y+1)*width*4)])));
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(rows,{level:1})),chunk('IEND',Buffer.alloc(0))]);
 }
+// Export captured bytes after the last ordinary submission. The browser sends
+// one image at a time to a loopback endpoint instead of base64 through CDP.
+async function openMotionExport(origin, byteLength) {
+  const route=`/${randomUUID()}`;
+  let received=null;
+  const server=createServer(async(req,res)=>{
+    if(req.method!=='POST'||req.url!==route||req.headers.origin!==origin||received!==null){
+      res.writeHead(404).end();return;
+    }
+    res.setHeader('Access-Control-Allow-Origin',origin);
+    const chunks=[];
+    let size=0;
+    try{
+      for await(const chunk of req){
+        size+=chunk.length;
+        if(size>byteLength){res.writeHead(413).end();return;}
+        chunks.push(chunk);
+      }
+    }catch{
+      res.writeHead(400).end();return;
+    }
+    if(size!==byteLength){res.writeHead(400).end();return;}
+    received=Buffer.concat(chunks,byteLength);
+    res.writeHead(204).end();
+  });
+  await new Promise((resolve,reject)=>{
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',resolve);
+  });
+  return {
+    url:`http://127.0.0.1:${server.address().port}${route}`,
+    take(){const rgba=received;received=null;return rgba;},
+    close(){return new Promise(resolve=>server.close(resolve));},
+  };
+}
+
 // This observer only appends copies to the ordinary frame encoder. No field shader is replaced.
 const observer = `
   globalThis.__devices=[];globalThis.__buffers={};globalThis.__faults=[];
@@ -947,7 +984,7 @@ async function inspectSurf(evaluate,result,frame) {
 
 const log=await fs.open(path.join(output,'command.log'),'w');
 const command=spawn('./dev',['scene','examples/water','--web'],{env:{...process.env,THRUM_SCENE_OUTPUT:sceneOutput,THRUM_SCENE_WEB_CAPTURE:'1'},stdio:['ignore',log.fd,log.fd],detached:true});
-let chrome,keepAwake,cdp,sid,failure;
+let chrome,keepAwake,cdp,sid,failure,motionExport;
 const result={mode,command:'./dev scene examples/water --web',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),target:'chrome-webgpu',extent:[width,height],output,frames:[]};
 result.dirty_diff_sha256=hash(execFileSync('git',['diff','HEAD']));
 result.source_sha256={};
@@ -983,7 +1020,7 @@ try {
   const evaluate=async expression=>{const r=await cdp.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sid);if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const pixels=async expression=>{
     const size=await evaluate(`${expression}.length`),chunks=[];
-    const chunkSize=(mode==='realtime'?8:1)*1024*1024;
+    const chunkSize=1024*1024;
     for(let offset=0;offset<size;offset+=chunkSize){
       const data=await evaluate(`(()=>{
         const bytes=${expression}.subarray(${offset},${offset+chunkSize});
@@ -2421,10 +2458,18 @@ try {
       assert(result.wind_edit!==null,'capture did not reach the wind change');
     }
     const count=await evaluate('__motion.length');
+    motionExport=await openMotionExport(new URL(url).origin,width*height*4);
     let clockOrigin=dive?undefined:now/1000;
     for(let i=0;i<count;i++){
-      const image=await evaluate(`({identity:__motion[${i}].identity,frame:__motion[${i}].frame})`),rgba=await pixels(`__motion[${i}].rgba`);
-      await evaluate(`__motion[${i}].rgba=null`);
+      const image=await evaluate(`(async()=>{
+        const image=__motion[${i}];
+        const sent=await fetch(${JSON.stringify(motionExport.url)},{method:'POST',body:image.rgba});
+        if(!sent.ok)throw Error('motion export refused the captured frame');
+        image.rgba=null;
+        return {identity:image.identity,frame:image.frame};
+      })()`);
+      const rgba=motionExport.take();
+      assert(rgba?.length===width*height*4,'motion export returned an incomplete frame');
       image.observation_seconds=Number(/observation=([0-9.]+)/.exec(image.frame)[1]);
       const submitted=frameInfo(image.frame);
       image.history_identity=[submitted.history_current,submitted.history_previous];
@@ -2441,6 +2486,8 @@ try {
       assert(rgba.length===width*height*4,'motion extent differs');
       const file=`motion-${String(i).padStart(4,'0')}.png`;await fs.writeFile(path.join(output,file),png(rgba,width,height));result.frames.push({...image,file,sha256_rgba:hash(rgba)});
     }
+    await motionExport.close();
+    motionExport=null;
     const timestamps=await evaluate('__intervals');result.callback_intervals_ms=timestamps.slice(1).map((v,i)=>v-timestamps[i]);
     result.omissions=await evaluate('__motionOmissions');
     assert(result.omissions===0,'motion contains omissions');
@@ -2466,6 +2513,7 @@ try {
 }catch(error){failure=error;result.passed=false;result.error=String(error);}
 finally{
   if(cdp){try{await cdp.call('Browser.close');}catch{}cdp.socket.close();}chrome?.kill();
+  if(motionExport)await motionExport.close();
   keepAwake?.kill();
   try{process.kill(-command.pid,'SIGTERM');}catch{}await log.close();
   await fs.writeFile(path.join(output,'run.json'),JSON.stringify(result,null,2)+'\n');
