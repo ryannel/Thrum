@@ -1428,7 +1428,33 @@
     },
     "WP21": {
       "definitions": "5af4fb7265e643db1917633a38f15e0d265c08be18b1453c76f32d343a13536f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "5089f6d4bc2891f4d9e6ae33e42dda38d548881e",
+          "review": ".orchestrate/evidence/GAME-SDK/WP21-review.md",
+          "items": {
+            "WP21.1": "pass"
+          },
+          "summary": "WP21 passed. All fifteen windowless SDK cases kept their game assertions and passed on their first attempt under builder load on the M3 Max. The slowest was the player and bot arrivals case at 3.507 seconds against the ten-second limit.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 80979,
+            "cached": 1173632,
+            "output": 5494,
+            "turns": 1
+          },
+          "at": "2026-11-30T08:58:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its Must Fix fi",
@@ -1459,6 +1485,13 @@
           "output": 46761,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5089f6d4bc2891f4d9e6ae33e42dda38d548881e",
+        "review": ".orchestrate/evidence/GAME-SDK/WP21-review.md",
+        "checked": "c0b9de2e1fb7900de11f069713b76ce8adca6e97",
+        "at": "2026-11-30T08:58:28Z"
       }
     }
   },

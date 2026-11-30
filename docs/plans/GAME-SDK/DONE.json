@@ -451,7 +451,7 @@
     {
       "id": "WP21",
       "name": "Linked game fixtures run within the fast test budget",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The fifteen windowless game cases keep their original assertions and run within the default test limit under builder load.",
       "items": [
         {
@@ -462,8 +462,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP21/index.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP21-review.md"
         }
       ],
       "failed_reviews": 0,
