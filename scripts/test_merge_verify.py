@@ -93,6 +93,10 @@ if test "$(cat input)" = fail; then
   echo 'local or committed assertion failed'
   exit 37
 fi
+if test -f examples/water/target/local-input; then
+  echo 'caller-local water input failed'
+  exit 38
+fi
 """)
         dev.chmod(0o755)
         self.git("add", ".")
@@ -285,6 +289,53 @@ fi
         input_path.write_text("pass\n")
         self.assert_check(self.run_check(), 0, "warm", f"check cwd={self.checkout}")
         self.assert_check(self.run_check(THRUM_MERGE_CACHE="0"), 0, "disabled", f"check cwd={self.root}")
+        self.check_legacy_water_cutover()
+
+    def check_legacy_water_cutover(self):
+        ignores = self.root / ".gitignore"
+        ignores.write_text(ignores.read_text() + "**/target/\n")
+        self.git("commit", "--quiet", "-am", "Ignore generated package targets")
+        candidate = self.git("rev-parse", "HEAD")
+        for route in ("builder", "_MERGE-BATCH"):
+            caller = self.root.parent / route
+            self.git("worktree", "add", "--quiet", "--detach", str(caller), candidate)
+            legacy = caller / verify.LEGACY_WATER_TARGET
+            rivers = legacy / "scenes/water-scene/rivers"
+            rivers.mkdir(parents=True)
+            products = {f"{key}.river": b"THRUMRIV\x03\x00\x00\x00" + bytes.fromhex(key) + b"fixture"
+                        for key in verify.LEGACY_RIVER_KEYS}
+            for name, payload in products.items():
+                (rivers / name).write_bytes(payload)
+
+            def contents(directory):
+                return {path.relative_to(directory): path.read_bytes()
+                        for path in directory.rglob("*") if path.is_file()}
+
+            extra = legacy / "local-input"
+            extra.write_bytes(b"caller input")
+            before = contents(legacy)
+            ordinary = subprocess.run(["./dev", "check"], cwd=caller, env=self.env,
+                                      capture_output=True, text=True, timeout=FIXTURE_TIMEOUT)
+            self.assert_check(ordinary, 38, "caller-local water input failed")
+            self.assert_check(self.run_check(root=caller), ordinary.returncode,
+                              f"ordinary check in {caller}", f"ignored path {verify.LEGACY_WATER_TARGET}",
+                              "caller-local water input failed")
+            self.assertEqual(before, contents(legacy))
+            extra.unlink()
+            one_product = rivers / next(iter(products))
+            intact = one_product.read_bytes()
+            one_product.write_bytes(b"not a product")
+            self.assert_check(self.run_check(root=caller), 0, f"ordinary check in {caller}",
+                              f"ignored path {verify.LEGACY_WATER_TARGET}")
+            self.assertEqual(b"not a product", one_product.read_bytes())
+            one_product.write_bytes(intact)
+            before = contents(legacy)
+            self.assert_check(self.run_check(root=caller), 0, "relocated verified legacy water test products",
+                              f"warm candidate={candidate}", f"check cwd={self.checkout}")
+            self.assertFalse(legacy.exists())
+            relocated, = (caller / "target").glob("legacy-water-test-*/target")
+            self.assertEqual(before, contents(relocated))
+            self.assert_check(self.run_check(root=caller), 0, f"warm candidate={candidate}")
 
     def test_busy_cache_and_interrupted_run(self):
         self.assert_check(self.run_check(), 0, "cold")

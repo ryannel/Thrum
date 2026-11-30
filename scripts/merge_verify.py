@@ -26,6 +26,12 @@ PROFILE_CONTROLS = "/tmp/sim2d/profile-controls/*/target/"
 CARGO_CONFIG = (".cargo/config", ".cargo/config.toml")
 RUSTFMT_CONFIG = (".rustfmt.toml", "rustfmt.toml")
 CLIPPY_CONFIG = (".clippy.toml", "clippy.toml")
+LEGACY_WATER_TARGET = Path("examples/water/target")
+# The two version-3 products left by the former default test consumer.
+LEGACY_RIVER_KEYS = (
+    "95a68a3fa777733a01348f61ccce8794382c29f96e9766148fcda52b13a734b6",
+    "aadd02bf424c73474838c3c1a74b901e522da08540f4df26cd6114d0f008d2fc",
+)
 
 
 class Unavailable(Exception):
@@ -78,10 +84,44 @@ def check_environment(root, env):
             raise Unavailable(f"checkout-relative {key}")
 
 
-def revision(root, common):
+def relocate_legacy_rivers(root):
+    """Move the legacy-only tree as a unit, without replacing workspace products."""
+    source = root / LEGACY_WATER_TARGET
+    directory = source
+    for name in ("scenes", "water-scene", "rivers"):
+        real_directory(directory)
+        if {path.name for path in directory.iterdir()} != {name}:
+            return False
+        directory /= name
+    real_directory(directory)
+    if {path.name for path in directory.iterdir()} != {f"{key}.river" for key in LEGACY_RIVER_KEYS}:
+        return False
+    for key in LEGACY_RIVER_KEYS:
+        path = directory / f"{key}.river"
+        if path.is_symlink() or not path.is_file():
+            return False
+        header = b"THRUMRIV\x03\x00\x00\x00" + bytes.fromhex(key)
+        with path.open("rb") as stream:
+            if stream.read(len(header)) != header or not stream.read(1):
+                return False
+    target = root / "target"
+    real_directory(target)
+    target.mkdir(exist_ok=True)
+    retained = Path(tempfile.mkdtemp(prefix="legacy-water-test-", dir=target))
+    try:
+        source.rename(retained / "target")
+    except OSError:
+        retained.rmdir()
+        raise
+    say(f"relocated verified legacy water test products to {retained.relative_to(root)}")
+    return True
+
+
+def revision(root, common, *, relocate_water=False):
     entries = git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z",
                   "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none")
     evidence = root / ".orchestrate/evidence"
+    legacy = False
     for entry in filter(None, entries.split(b"\0")):
         if not entry.startswith(b"!! "):
             raise Unavailable("staged, unstaged or untracked caller changes")
@@ -91,6 +131,9 @@ def revision(root, common):
         if "__pycache__" in path.parts and not (root / path).is_symlink():
             continue
         if path == Path(".orchestrate/evidence") and evidence.is_symlink() and evidence.resolve() == common / "orchestrate/evidence":
+            continue
+        if relocate_water and path == LEGACY_WATER_TARGET:
+            legacy = True
             continue
         raise Unavailable(f"checkout-local ignored path {path}")
 
@@ -104,6 +147,8 @@ def revision(root, common):
             path = Path(os.fsdecode(entry.partition(b"\t")[2]))
             if path.name in (*RUSTFMT_CONFIG, *CLIPPY_CONFIG):
                 raise Unavailable(f"checkout-local tool configuration symlink {path}")
+    if legacy and not relocate_legacy_rivers(root):
+        raise Unavailable(f"checkout-local ignored path {LEGACY_WATER_TARGET}")
     return git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
 
 
@@ -426,7 +471,7 @@ def finish(cache, checkout, incomplete, lease):
 def cached_check(root, env, common):
     check_environment(root, env)
     env = capacity_environment(common, env)
-    commit = revision(root, common)
+    commit = revision(root, common, relocate_water=True)
     state = common / "orchestrate"
     cache = state / "merge-cargo"
     for directory in (state, cache):

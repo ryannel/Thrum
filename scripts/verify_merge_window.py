@@ -170,6 +170,12 @@ def activation_order(record, activation_push):
     return None
 
 
+def proved_exclusion(proof, old, new, reason):
+    return (proof and proof.get("from") == old and proof.get("through") == new
+            and proof.get("exclusion") == reason and proof.get("commits")
+            and isinstance(proof.get("diff"), str))
+
+
 def window(window_dir, archive, *, reserve_gap_slots=True):
     start = read_json(window_dir / "activation.json")
     if not start or start.get("command") != COMMAND:
@@ -190,12 +196,20 @@ def window(window_dir, archive, *, reserve_gap_slots=True):
     uncertain_slots = 0
     for push in pushes[activation_index + 1:]:
         row = dict(push)
+        if row.get("settings_range") is None:
+            row.pop("settings_range", None)
         audited.append(row)
-        if push["previous"] != prior["commit"] or push["pushed_s"] < prior["pushed_s"]:
+        discontinuous = push["previous"] != prior["commit"]
+        explained = (prior["checkout_key"] == push["previous_key"]
+                     and proved_exclusion(push.get("preceding_range"), prior["commit"],
+                                          push["previous"], "plan-only fetch advancement"))
+        if (discontinuous and not explained) or push["pushed_s"] < prior["pushed_s"]:
             gaps.append({"commit": push["commit"], "reason": "retained push order is discontinuous"})
             uncertain_slots += int(reserve_gap_slots)
             if len(walls) + uncertain_slots >= LIMIT:
                 break
+        elif discontinuous:
+            row["preceding_disposition"] = "plan-only fetch advancement"
         prior = push
         if push["checkout_key"] == push["previous_key"]:
             row["disposition"] = "plan-only push"
@@ -206,6 +220,11 @@ def window(window_dir, archive, *, reserve_gap_slots=True):
             row["disposition"] = "gap: configured check command differs from activation"
         else:
             row.update(resolve(push, timed, bindings, memos, locks, archive, start["command"], unbound))
+            if (not any(row.get(field) for field in ("pre_push_successes", "unkeyed_successes",
+                                                     "untimed_successes", "failed_attempts"))
+                    and proved_exclusion(push.get("settings_range"), push["previous"], push["commit"],
+                                         "planner settings push")):
+                row["disposition"] = "untimed planner settings push"
         if record := row.get("record"):
             selected = record["selection"] or ""
             if selected.startswith("no Rust test binary"):
@@ -232,7 +251,8 @@ def window(window_dir, archive, *, reserve_gap_slots=True):
     verdict = "incomplete" if remaining or gaps else "pass" if median <= BOUND and over <= 5 else "miss"
     return {"activation": start, "verdict": verdict, "count": len(walls), "remaining": remaining,
             "median_seconds": median, "over_300": over, "gaps": gaps, "pushes": audited,
-            "failed_invocations": [row for row in timed if row["exit"] != 0]}
+            "failed_invocations": [row for row in timed if row["exit"] != 0
+                                   and start["pushed_s"] <= row["started_s"] <= push_bounds(prior)[1]]}
 
 
 def retention_boundary(window_dir, archive):
