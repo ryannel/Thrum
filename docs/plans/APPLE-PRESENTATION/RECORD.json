@@ -2343,7 +2343,52 @@
     },
     "WP20": {
       "definitions": "825219f5eb315af72742d35695e40e71f721b7c0d447f4c2324d71d915c3d30f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "9b342e4ca7346bcd50d77779f0f6b0e53f9cb516",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "fail",
+            "WP20.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "A target can expire during world advance or GPU polling and still start encoding",
+              "item": "WP20.2",
+              "repeat": false
+            },
+            {
+              "name": "Retiring a healthy display target skips newly posted tick work",
+              "item": "WP20.2",
+              "repeat": false
+            },
+            {
+              "name": "Clock-shifted slot retirements are attributed to the following admission",
+              "item": "WP20.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails. The Mac worker reuses settled extent decisions, but it can start encoding after a target has expired, and retiring a healthy target skips view-independent tick work. The comparison separates admission from policy reuse, but three clock-shifted slot retirements were assigned to the wrong request.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 172503,
+            "cached": 12240512,
+            "output": 25373,
+            "turns": 1
+          },
+          "at": "2026-11-30T04:35:43Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
