@@ -9,6 +9,7 @@ use thrum_app::sky::{
 };
 use thrum_sea::{ForcingField, PreparedForcing};
 use thrum_sea_model::{Forcing, GRAVITY, SeaError, Spectrum, Swell};
+use thrum_water_model::{ShelterEnergies, WaterError};
 
 #[cfg(target_arch = "wasm32")]
 mod web_worker;
@@ -98,6 +99,29 @@ impl Route {
             }
         }
         Ok(spectrum)
+    }
+
+    pub(super) fn shelter(
+        self,
+        target: Target,
+        forcing: &Forcing,
+        spectrum: &Spectrum,
+    ) -> Result<Option<[ShelterEnergies; 2]>, WaterError> {
+        if self == Self::OpenSea {
+            return Ok(None);
+        }
+        let [lake, pond] = crate::island::ISLAND_BASIN_FETCH;
+        let mut lake = ShelterEnergies::prepare(forcing, lake)?;
+        if target == Target::Named(Wind::Trade) {
+            // The authored outer cascade belongs to the lake itself. Use the
+            // represented power on both sides of its unit-gain ratio.
+            let [mut local, mut exposed] = lake.variances();
+            let power = spectrum.cascades[0].variance();
+            local[1] = power;
+            exposed[1] = power;
+            lake = ShelterEnergies::from_variances([local, exposed])?;
+        }
+        Ok(Some([lake, ShelterEnergies::prepare(forcing, pond)?]))
     }
 }
 
@@ -234,14 +258,23 @@ struct Request {
     sea_stage: f32,
 }
 
-type Prepared = Result<PreparedForcing, String>;
+struct PreparedTarget {
+    sea: PreparedForcing,
+    shelter: Option<[ShelterEnergies; 2]>,
+}
+
+type Prepared = Result<PreparedTarget, String>;
 
 fn prepare(route: Route, target: Target) -> Prepared {
     let forcing = target.forcing(route);
     let spectrum = route
         .spectrum(target, &forcing)
         .map_err(|error| error.to_string())?;
-    prepare_spectrum(spectrum, &forcing).map_err(|error| error.to_string())
+    let shelter = route
+        .shelter(target, &forcing, &spectrum)
+        .map_err(|error| format!("{error:?}"))?;
+    let sea = prepare_spectrum(spectrum, &forcing).map_err(|error| error.to_string())?;
+    Ok(PreparedTarget { sea, shelter })
 }
 
 pub(super) fn prepare_spectrum(
@@ -407,8 +440,9 @@ pub(super) fn install(
                 && request.revision > committed_revision
             {
                 match result.and_then(|target| {
+                    debug_assert!(target.shelter.is_none(), "only the exposed sea runs live");
                     field
-                        .commit(endpoint, request.revision, target, RESPONSE_SECONDS)
+                        .commit(endpoint, request.revision, target.sea, RESPONSE_SECONDS)
                         .map_err(|error| error.to_string())
                 }) {
                     Ok(_) => {

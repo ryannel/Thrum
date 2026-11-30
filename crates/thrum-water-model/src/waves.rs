@@ -38,6 +38,26 @@ impl ShelterEnergies {
         }
     }
 
+    /// Local and exposed variances, respectively, in ambient band order.
+    #[must_use]
+    pub const fn variances(self) -> [[f64; 4]; 2] {
+        [self.local, self.exposed]
+    }
+
+    /// Reconstruct the two energy arrays prepared off the simulation thread.
+    /// # Errors
+    /// Refuses negative or nonfinite energy.
+    pub fn from_variances([local, exposed]: [[f64; 4]; 2]) -> Result<Self, WaterError> {
+        if local
+            .into_iter()
+            .chain(exposed)
+            .any(|power| !power.is_finite() || power < 0.0)
+        {
+            return Err(WaterError::new("waves", "invalid shelter energy"));
+        }
+        Ok(Self { local, exposed })
+    }
+
     /// Apply an authored unit-gain endpoint by sharing the band's exposed power.
     /// Returns false for a band outside the physical profile.
     pub fn use_exposed_band(&mut self, band: usize) -> bool {

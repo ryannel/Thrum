@@ -4,7 +4,9 @@ use js_sys::{Array, Float32Array, Float64Array};
 use wasm_bindgen::{JsCast as _, prelude::*};
 use web_sys::{ErrorEvent, MessageEvent, Worker, WorkerOptions, WorkerType};
 
-use super::{PRESETS, Prepared, PreparedForcing, Route, Target, prepare};
+use super::{
+    PRESETS, Prepared, PreparedForcing, PreparedTarget, Route, ShelterEnergies, Target, prepare,
+};
 
 struct BrowserWorker {
     worker: Worker,
@@ -39,7 +41,7 @@ impl Transport {
         let response = ready.clone();
         let basis = basis.clone();
         let message = Closure::new(move |event: MessageEvent| {
-            let prepared = decode(&basis, event.data());
+            let prepared = decode(route, &basis, event.data());
             drop(response.send(prepared));
         });
         let error = Closure::new(move |event: ErrorEvent| {
@@ -106,21 +108,41 @@ impl Drop for Transport {
     }
 }
 
-fn decode(basis: &PreparedForcing, data: JsValue) -> Prepared {
+fn decode(route: Route, basis: &PreparedForcing, data: JsValue) -> Prepared {
     let values = data
         .dyn_into::<Float64Array>()
         .map_err(|error| js_error(&error))?
         .to_vec();
-    let (amplitudes, &[wind_x, wind_z, tail]) = values
+    let (waves, shelter) = match route {
+        Route::OpenSea => (values.as_slice(), None),
+        Route::HighLakeCraft => {
+            let (waves, powers) = values
+                .split_last_chunk::<16>()
+                .ok_or("missing shelter energies")?;
+            let [lake, pond] = powers.as_chunks::<8>().0 else {
+                unreachable!("two shelter endpoints");
+            };
+            let decode_shelter = |powers: &[f64; 8]| {
+                let [local, exposed] = powers.as_chunks::<4>().0 else {
+                    unreachable!("local and exposed bands");
+                };
+                ShelterEnergies::from_variances([*local, *exposed])
+                    .map_err(|error| format!("{error:?}"))
+            };
+            (waves, Some([decode_shelter(lake)?, decode_shelter(pond)?]))
+        }
+    };
+    let (amplitudes, &[wind_x, wind_z, tail]) = waves
         .split_last_chunk::<3>()
         .ok_or("empty forcing response")?;
     let spectrum = basis
         .spectrum()
         .with_amplitudes(amplitudes, tail)
         .map_err(|error| error.to_string())?;
-    PreparedForcing::new(spectrum)
+    let sea = PreparedForcing::new(spectrum)
         .and_then(|prepared| prepared.with_wind([wind_x, wind_z]))
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    Ok(PreparedTarget { sea, shelter })
 }
 
 fn js_error(error: &JsValue) -> String {
@@ -128,7 +150,7 @@ fn js_error(error: &JsValue) -> String {
 }
 
 #[wasm_bindgen]
-/// Prepare only the route's amplitudes, tail variance and wind in the browser worker.
+/// Prepare the route's amplitudes, tail variance, wind and shelter energies in the browser worker.
 #[doc(hidden)]
 pub fn prepare_water_forcing(
     route_index: usize,
@@ -159,16 +181,23 @@ pub fn prepare_water_forcing(
 
 fn encode(route: Route, target: Target) -> Result<Vec<f64>, JsValue> {
     let prepared = prepare(route, target).map_err(|error| JsValue::from_str(&error))?;
-    let spectrum = prepared.spectrum();
+    let spectrum = prepared.sea.spectrum();
     let components = spectrum.long.iter().chain(
         spectrum
             .cascades
             .iter()
             .flat_map(thrum_sea_model::Cascade::components),
     );
-    let [wind_x, wind_z] = prepared.wind();
+    let [wind_x, wind_z] = prepared.sea.wind();
     Ok(components
         .map(|wave| wave.amplitude)
         .chain([wind_x, wind_z, spectrum.tail_slope_variance])
+        .chain(
+            prepared
+                .shelter
+                .into_iter()
+                .flatten()
+                .flat_map(|energy| energy.variances().into_iter().flatten()),
+        )
         .collect())
 }

@@ -50,8 +50,10 @@ fn high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers() {
 fn high_lake_startup_shelters_every_band_except_the_authored_trade_short_modes() {
     let site = DiveSite::HighLake;
     let forcing = dive_forcing(Wind::Strong, site, true);
-    let strong = dive_map(Wind::Strong, site, true, &forcing, 0.0).unwrap();
-    let trade = dive_map(Wind::Trade, site, true, &forcing, 0.0).unwrap();
+    let strong_waves = dive_spectrum(Wind::Strong, site, true, &forcing).unwrap();
+    let trade_waves = dive_spectrum(Wind::Trade, site, true, &forcing).unwrap();
+    let strong = dive_map(Wind::Strong, site, true, &forcing, &strong_waves, 0.0).unwrap();
+    let trade = dive_map(Wind::Trade, site, true, &forcing, &trade_waves, 0.0).unwrap();
     let lake = strong.body(1).unwrap();
     let ordinary = thrum_water_model::shelter(&forcing, lake.fetch).unwrap();
     assert!(ordinary[1] < 1.0);

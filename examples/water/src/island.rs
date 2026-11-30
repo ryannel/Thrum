@@ -273,6 +273,8 @@ fn mesh_triangles(mesh: &[u8], positions_bytes: usize, index_bytes: usize) -> Ve
         .collect()
 }
 
+pub(super) const ISLAND_BASIN_FETCH: [f64; 2] = [1_000.0, 65.0];
+
 pub(crate) fn bodies(forcing: &Forcing, tide: f64) -> Vec<Body> {
     vec![
         Body {
@@ -296,7 +298,7 @@ pub(crate) fn bodies(forcing: &Forcing, tide: f64) -> Vec<Body> {
                 max: 1.0,
                 value: 0.0,
             },
-            fetch: 1_000.0,
+            fetch: ISLAND_BASIN_FETCH[0],
             gains: [0.0; 4],
         },
         Body {
@@ -310,7 +312,7 @@ pub(crate) fn bodies(forcing: &Forcing, tide: f64) -> Vec<Body> {
                 max: 0.0,
                 value: 0.0,
             },
-            fetch: 65.0,
+            fetch: ISLAND_BASIN_FETCH[1],
             gains: [0.0; 4],
         },
     ]

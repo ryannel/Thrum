@@ -129,6 +129,7 @@ fn dive_map(
     site: DiveSite,
     craft: bool,
     forcing: &Forcing,
+    spectrum: &Spectrum,
     vertical_offset: f32,
 ) -> Result<thrum_water_model::Map, Box<dyn Error>> {
     let lake_stage = if site == DiveSite::HighLake {
@@ -143,13 +144,14 @@ fn dive_map(
         f64::from(vertical_offset),
         f64::from(lake_stage),
     )?;
-    if dive_route(site, craft) == Route::HighLakeCraft && wind == Wind::Trade {
-        // The authored short crest group is local to this basin. Keep the
-        // fetch-derived protection of the other bands, including the swell.
-        let mut gains = map.body(1).ok_or("the dive lake is missing")?.gains;
-        gains[1] = 1.0;
-        map.set_wave_gains(1, gains)
-            .map_err(|error| format!("{error:?}"))?;
+    if let Some(shelter) = dive_route(site, craft)
+        .shelter(Target::Named(wind), forcing, spectrum)
+        .map_err(|error| format!("{error:?}"))?
+    {
+        for (body, energies) in (1..).zip(shelter) {
+            map.set_wave_gains(body, energies.gains())
+                .map_err(|error| format!("{error:?}"))?;
+        }
     }
     Ok(map)
 }
@@ -232,7 +234,8 @@ fn build(
     let surf = site == DiveSite::Swash;
     let lake = matches!(site, DiveSite::Lake | DiveSite::HighLake);
     let forcing = dive_forcing(wind, site, draw_craft);
-    let map = dive_map(wind, site, draw_craft, &forcing, vertical_offset)?;
+    let spectrum = dive_spectrum(wind, site, draw_craft, &forcing)?;
+    let map = dive_map(wind, site, draw_craft, &forcing, &spectrum, vertical_offset)?;
     if matches!(site, DiveSite::HighLake | DiveSite::DeepSea) {
         let [x, level, z] = eye_at_surface.map(f64::from);
         let sample = map
@@ -246,7 +249,6 @@ fn build(
         }
     }
     let map = Arc::new(Mutex::new(map));
-    let spectrum = dive_spectrum(wind, site, draw_craft, &forcing)?;
     let mut profile = if surf {
         surf_water_profile(&spectrum)
     } else {
