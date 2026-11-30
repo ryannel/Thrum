@@ -403,3 +403,8 @@
   final picture pivot and signed scale in the design. WP7.1 requires a submitted pixel on an opaque yellow
   marking in the existing aligned 2× picture. The displaced pivot selects column 1 there. The extracted
   pivot selects blue column 13. The same picture still supplies the overlap read at B.
+- 2026-11-30 The 2× shader now uses the final picture pivot and signed scale to choose the
+  texel and reconstruct its phase. The old shader read blue at the revised WP7.1 sample.
+  Both Metal recipes now read the displaced yellow marking, including both pixels in its
+  column and the mirrored case, and still give B, B, B, A at both overlap distances.
+  [Metal results and code trace](../../../.orchestrate/evidence/RENDER-2D/WP7/revised-proof.md)
