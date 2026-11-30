@@ -452,15 +452,9 @@ impl NativeFrame {
         }
     }
 
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub(crate) fn take_recording(&self) -> Option<crate::command_recording::NativeRecording> {
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
-        {
-            self.recording.take()
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
-        {
-            None
-        }
+        self.recording.take()
     }
 
     pub(crate) fn submitted(

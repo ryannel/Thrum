@@ -4,9 +4,40 @@
 use crate::runtime::Instant;
 #[cfg(target_os = "macos")]
 use std::cell::Cell;
+#[cfg(all(target_os = "macos", any(test, feature = "creation-counters")))]
+use std::sync::OnceLock;
 
 #[cfg(target_os = "macos")]
 const DIAGNOSTIC_BUILD: bool = cfg!(any(test, feature = "creation-counters"));
+
+/// Explicit arm of a Mac command-recording diagnostic.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg(target_os = "macos")]
+pub enum RecordingDiagnostic {
+    /// Record the fullscreen draw bodies directly, with serial encoder finish.
+    Direct,
+    /// Use prepared draw bodies and finish the encoders serially.
+    Serial,
+    /// Use prepared draw bodies and finish the preceding encoder on a helper.
+    Parallel,
+}
+
+#[cfg(all(target_os = "macos", any(test, feature = "creation-counters")))]
+static DIAGNOSTIC: OnceLock<Option<RecordingDiagnostic>> = OnceLock::new();
+
+/// Set the process-wide diagnostic arm before preparing any renderer.
+/// Returns the rejected arm if the process already selected a different mode.
+///
+/// # Errors
+/// The first renderer use fixes the mode if the process did not select an arm.
+#[cfg(all(target_os = "macos", any(test, feature = "creation-counters")))]
+pub fn set_recording_diagnostic(arm: RecordingDiagnostic) -> Result<(), RecordingDiagnostic> {
+    if *DIAGNOSTIC.get_or_init(|| Some(arm)) == Some(arm) {
+        Ok(())
+    } else {
+        Err(arm)
+    }
+}
 
 /// Optional encoding measurements from a submitted frame.
 #[derive(Clone, Debug, Default)]
@@ -102,16 +133,21 @@ fn thread_time() -> Option<u64> {
 }
 
 #[cfg(target_os = "macos")]
-fn mode() -> Option<&'static str> {
-    static MODE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    MODE.get_or_init(|| std::env::var("THRUM_COMMAND_RECORDING").ok())
-        .as_deref()
+fn mode() -> Option<RecordingDiagnostic> {
+    #[cfg(any(test, feature = "creation-counters"))]
+    {
+        *DIAGNOSTIC.get_or_init(|| None)
+    }
+    #[cfg(not(any(test, feature = "creation-counters")))]
+    {
+        None
+    }
 }
 
 pub(crate) fn observed() -> bool {
     #[cfg(target_os = "macos")]
     {
-        DIAGNOSTIC_BUILD && matches!(mode(), Some("direct" | "serial" | "parallel"))
+        mode().is_some()
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -123,7 +159,7 @@ pub(crate) fn observed() -> bool {
 pub(crate) fn parallel() -> bool {
     // The paired experiment removed worker CPU but added wall time through
     // the join. Keep it available to the observer and lifecycle tests.
-    DIAGNOSTIC_BUILD && mode() == Some("parallel")
+    matches!(mode(), Some(RecordingDiagnostic::Parallel))
 }
 
 pub(crate) fn prepares_draws(recipe: crate::capabilities::Recipe) -> bool {
@@ -132,7 +168,7 @@ pub(crate) fn prepares_draws(recipe: crate::capabilities::Recipe) -> bool {
 
 #[cfg(target_os = "macos")]
 fn draw_bundles_enabled() -> bool {
-    !DIAGNOSTIC_BUILD || mode() != Some("direct")
+    !matches!(mode(), Some(RecordingDiagnostic::Direct))
 }
 
 #[cfg(not(target_os = "macos"))]

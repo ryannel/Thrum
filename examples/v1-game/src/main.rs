@@ -5,6 +5,8 @@ mod metal_preparation;
 
 #[cfg(target_os = "macos")]
 fn main() {
+    #[cfg(feature = "creation-counters")]
+    configure_command_recording();
     let names = match std::env::var("THRUM_HARDWARE") {
         Ok(names) => names,
         Err(std::env::VarError::NotPresent) => String::new(),
@@ -140,6 +142,22 @@ fn main() {
         governor,
         metal_preparation,
     );
+}
+
+#[cfg(all(target_os = "macos", feature = "creation-counters"))]
+fn configure_command_recording() {
+    use thrum_render::runtime::{RecordingDiagnostic, set_recording_diagnostic};
+    const VARIABLE: &str = "THRUM_COMMAND_RECORDING";
+    let arm = match std::env::var(VARIABLE).as_deref() {
+        Ok("direct") => RecordingDiagnostic::Direct,
+        Ok("serial") => RecordingDiagnostic::Serial,
+        Ok("parallel") => RecordingDiagnostic::Parallel,
+        Err(std::env::VarError::NotPresent) => return,
+        _ => report_capture_failure("THRUM_COMMAND_RECORDING must be direct, serial or parallel"),
+    };
+    if set_recording_diagnostic(arm).is_err() {
+        report_capture_failure("command recording diagnostic was already configured");
+    }
 }
 
 #[cfg(target_os = "macos")]

@@ -258,6 +258,11 @@ pub(super) async fn gpu(
     test_gpu: &thrum_test_support::Gpu,
     generation: u64,
 ) -> (DeviceCapabilities, wgpu::Queue) {
+    #[cfg(target_os = "macos")]
+    if std::env::var("THRUM_COMMAND_RECORDING").as_deref() == Ok("parallel") {
+        crate::runtime::set_recording_diagnostic(crate::runtime::RecordingDiagnostic::Parallel)
+            .expect("parallel command recording test arm");
+    }
     crate::timestamp_permit::hold();
     let adapter = test_gpu.adapter.clone();
     #[cfg(target_os = "macos")]
