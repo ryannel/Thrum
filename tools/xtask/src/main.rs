@@ -65,7 +65,14 @@ const EXCLUDED_SCRIPT_SUITES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Runs every script suite under `scripts/` that is not excluded by name above.
+const GAME_RULES_SUITE: &str = "test_game_rules.py";
+
+fn python_suite(name: &str) -> TaskResult {
+    // Discovery includes cases after a `__main__` guard and suites without one.
+    python(&["-m", "unittest", "discover", "-s", "scripts", "-p", name])
+}
+
+/// Runs the script suites that share the guards' lane.
 fn script_suites() -> TaskResult {
     let mut suites = Vec::new();
     for entry in std::fs::read_dir("scripts")? {
@@ -97,6 +104,9 @@ fn script_suites() -> TaskResult {
         .output()
         .is_ok_and(|output| output.status.success());
     for name in &suites {
+        if name == GAME_RULES_SUITE {
+            continue;
+        }
         if let Some((_, reason)) = EXCLUDED_SCRIPT_SUITES
             .iter()
             .find(|(excluded, _)| stem(name).as_deref() == Some(*excluded))
@@ -109,9 +119,7 @@ fn script_suites() -> TaskResult {
         }
         let path = format!("scripts/{name}");
         if Path::new(name).extension().and_then(|e| e.to_str()) == Some("py") {
-            // Discovery imports the module and collects every test case in it, so a test
-            // defined after a `__main__` guard, or a suite with no guard, still runs.
-            python(&["-m", "unittest", "discover", "-s", "scripts", "-p", name])?;
+            python_suite(name)?;
         } else if node {
             run("node", &["--test", &path])?;
         } else {
@@ -848,6 +856,7 @@ fn run_check_step(
         Step::ExactBaseline => python(&["scripts/exact_baselines.py", "guard"]),
         Step::RepoGuards => python(&["scripts/repo_check.py"]),
         Step::ScriptSuites => script_suites(),
+        Step::GameRulesSuite => python_suite(GAME_RULES_SUITE),
         Step::Format => cargo(&["fmt", "--all", "--", "--check"]),
         Step::ClippyWorkspace => cargo(&[
             "clippy",

@@ -1,4 +1,4 @@
-//! The two serial lanes of the contributor check.
+//! The contributor check's workspace, guard and external game-rules lanes.
 
 use std::{io::Write, thread};
 
@@ -11,6 +11,7 @@ pub(crate) enum Step {
     ExactBaseline,
     RepoGuards,
     ScriptSuites,
+    GameRulesSuite,
     Format,
     ClippyWorkspace,
     ClippyWasm,
@@ -28,6 +29,7 @@ impl Step {
             Self::ExactBaseline => "exact-baseline reference guard",
             Self::RepoGuards => "repository guards",
             Self::ScriptSuites => "script suites",
+            Self::GameRulesSuite => "external game rules suite",
             Self::Format => "rustfmt",
             Self::ClippyWorkspace => "Clippy, workspace",
             Self::ClippyWasm => "Clippy, wasm",
@@ -40,10 +42,12 @@ impl Step {
 }
 
 // The guards only read the candidate (including Cargo metadata and dependency trees).
-// Suites run serially with each other, using fixture roots and temporary outputs. The
-// external rules suite reuses intermediates in target/game-rules-tests, its own Cargo
-// build directory, and links into a temporary target directory.
+// The remaining suites run serially with each other and use isolated fixtures.
 const INDEPENDENT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::ScriptSuites];
+
+// The external rules suite reuses intermediates in its own Cargo build directory
+// (target/game-rules-tests) under its own lease and links into a private temporary target.
+const GAME_RULES: &[Step] = &[Step::GameRulesSuite];
 
 // Keep workspace Cargo writers ordered, including the profile and SDK guards. The profile
 // controls reuse their private workspaces. SDK rustdoc JSON and the Nextest JUnit store
@@ -73,13 +77,17 @@ pub(crate) fn run(
         Ok(())
     };
     thread::scope(|scope| {
-        let worker = thread::Builder::new()
-            .name("check-guards-and-suites".into())
-            .spawn_scoped(scope, || {
-                let mut record = CheckRecord::default();
-                let result = lane(&mut record, INDEPENDENT);
-                (record.steps, result)
-            })?;
+        let background = |name: &str, steps: &'static [Step]| {
+            thread::Builder::new()
+                .name(name.into())
+                .spawn_scoped(scope, move || {
+                    let mut record = CheckRecord::default();
+                    let result = lane(&mut record, steps);
+                    (record.steps, result)
+                })
+        };
+        let guards = background("check-guards-and-suites", INDEPENDENT)?;
+        let rules = background("check-external-game-rules", GAME_RULES)?;
         let rust = lane(record, RUST).and_then(|()| {
             if draw_probe {
                 lane(record, &[Step::DrawProbe])
@@ -91,14 +99,20 @@ pub(crate) fn run(
                 .map_err(|error| error.to_string())
             }
         });
-        let (steps, independent) = worker
-            .join()
-            .map_err(|_| "check guard and suite worker panicked")?;
-        record.steps.extend(steps);
-        match (rust, independent) {
-            (Ok(()), Ok(())) => Ok(()),
-            (Err(error), Ok(())) | (Ok(()), Err(error)) => Err(error.into()),
-            (Err(rust), Err(independent)) => Err(format!("{rust}\n{independent}").into()),
+        let mut errors: Vec<_> = rust.err().into_iter().collect();
+        for (worker, name) in [(guards, "guard and suite"), (rules, "external game rules")] {
+            match worker.join() {
+                Ok((steps, result)) => {
+                    record.steps.extend(steps);
+                    errors.extend(result.err());
+                }
+                Err(_) => errors.push(format!("check {name} worker panicked")),
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n").into())
         }
     })
 }
@@ -118,6 +132,7 @@ mod tests {
         "repository guards",
         "script suites",
     ];
+    const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
     const RUST_NAMES: &[&str] = &[
         "2D profile guard",
         "game SDK surface guard",
@@ -154,22 +169,34 @@ mod tests {
             &RUST_NAMES[..5],
             INDEPENDENT_NAMES,
         );
+        exercise(
+            true,
+            Some(Step::GameRulesSuite),
+            &[RUST_NAMES, &["draw-probe tests"]].concat(),
+            INDEPENDENT_NAMES,
+        );
     }
 
     fn exercise(draw_probe: bool, failure: Option<Step>, rust: &[&str], independent: &[&str]) {
         let dispatched = Mutex::new(HashMap::<_, Vec<_>>::new());
         let (rust_started, on_rust_start) = mpsc::channel();
         let (independent_started, on_independent_start) = mpsc::channel();
+        let (rules_started, on_rules_start) = mpsc::channel();
         let on_rust_start = Mutex::new(on_rust_start);
         let on_independent_start = Mutex::new(on_independent_start);
+        let on_rules_start = Mutex::new(on_rules_start);
         let mut record = CheckRecord::default();
         let result = run(&mut record, draw_probe, |step, _| {
-            // Each lane's first command needs the other to have started. A serial
-            // scheduler fails the bounded wait, even if it later runs both lanes.
+            // The workspace lane waits for both workers to start. A serial
+            // scheduler fails a bounded wait even if it later runs every lane.
             match step {
                 Step::Profile2d => {
                     rust_started.send(())?;
                     on_independent_start
+                        .lock()
+                        .unwrap()
+                        .recv_timeout(Duration::from_secs(1))?;
+                    on_rules_start
                         .lock()
                         .unwrap()
                         .recv_timeout(Duration::from_secs(1))?;
@@ -181,6 +208,7 @@ mod tests {
                         .unwrap()
                         .recv_timeout(Duration::from_secs(1))?;
                 }
+                Step::GameRulesSuite => rules_started.send(())?,
                 _ => {}
             }
             dispatched
@@ -198,14 +226,18 @@ mod tests {
         let rust_thread = thread::current().id();
         let mut dispatched = dispatched.into_inner().unwrap();
         assert_eq!(dispatched.remove(&rust_thread).unwrap(), rust);
-        assert_eq!(dispatched.into_values().collect::<Vec<_>>(), [independent]);
+        let mut workers: Vec<_> = dispatched.into_values().collect();
+        workers.sort_unstable();
+        let mut expected = [independent, GAME_RULES_NAMES];
+        expected.sort_unstable();
+        assert_eq!(workers, expected);
         assert_eq!(
             record
                 .steps
                 .iter()
                 .map(|(name, _, _)| name.as_str())
                 .collect::<Vec<_>>(),
-            [rust, independent].concat()
+            [rust, independent, GAME_RULES_NAMES].concat()
         );
         if let Some(step) = failure {
             assert_eq!(
