@@ -986,3 +986,9 @@
   defaults and nested parts before any consuming rule. RON accepts quoted marks, layers, parts and
   bounded text. Misspelled enum values now suggest the nearest declared variant. WP12.3 and WP12.6
   passed their original commands on the Mac. [Second review evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/second-review.md)
+
+- 2026-11-30 WP12's third review fixes select an exposed tile face for rays that start at a row join
+  or enter it diagonally. The Mac guard compares both ray APIs with an equivalent rectangle, including
+  contact fraction, normal, approach speed and an actor behind the wall. A RON checkpoint also supplies a
+  `TickNumber` and a `Rot3` to a rule. All ten windowless item checks passed on the Mac.
+  [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#third-review)

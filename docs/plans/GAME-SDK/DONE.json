@@ -481,7 +481,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-second-review.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-third-review.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -510,8 +510,8 @@
           "statement": "A box and a circle use their own collider in a character move. They land on the floor, stop at a wall and pass up through a one-way tile before landing on it. moved.slide removes the velocity into the surface and preserves the tangent. A shape at rest beside the wall reports wall(). Floor, wall and ceiling normals point toward the mover. A Space2d ray and motion_of sweep over the level and a collider report the earliest contact as their order is reversed. The level hit has no entity. A move on its own layer hits itself at zero unless except(me) selects the other collider. A teleport marks the tick and skips a collider between its old and new places. Guard: small fixed and mixed-layer queries.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-third-review.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
