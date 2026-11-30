@@ -65,6 +65,17 @@ fn main() {
         return;
     }
     let settings = settings();
+    #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+    if matches!(settings, Settings::OpenSea)
+        && page_query()
+            .trim_start_matches('?')
+            .split('&')
+            .any(|part| part == "history=transitions")
+    {
+        thrum_app::sky::stage_capture_replacement(Box::new(
+            water_scene::water_with_scene_optics().expect("open sea with scene optics"),
+        ));
+    }
     let weather = weather();
     let clouds_enabled = clouds_enabled();
     let draw_float =

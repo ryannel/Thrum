@@ -460,14 +460,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             )
             .expect("vista camera");
     }
-    let mut replacement = history_transitions.then(|| {
-        let (_, map) = water_scene::water().expect("open sea map");
-        let spectrum =
-            thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("trade spectrum");
-        let mut profile = water_scene::profile(&spectrum);
-        profile.optics = Some(thrum_water::Optics::default());
-        thrum_water::Water::new(map, 0, spectrum, profile).expect("open sea with scene optics")
-    });
+    let mut replacement = history_transitions
+        .then(|| water_scene::water_with_scene_optics().expect("open sea with scene optics"));
     for _ in 0..8 {
         if let Some(shot) = &river_inspection {
             runtime

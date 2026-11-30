@@ -13,6 +13,7 @@ if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wa
 const quarterTurn = mode==='realtime' && process.env.THRUM_WATER_ROUTE==='wind-quarter-turn';
 const opticsRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const captureScale = process.env.THRUM_WATER_RENDER_SCALE === undefined ? null : Number(process.env.THRUM_WATER_RENDER_SCALE);
+const historyTransitions = mode === 'realtime' && process.env.THRUM_WATER_ROUTE === 'history-transitions';
 const surfaceRelative = Boolean(opticsRoute) && process.env.THRUM_WATER_ROUTE === 'surface-relative';
 const fixedLivePreset = mode === 'fixed' && surfaceRelative ? process.env.THRUM_WATER_FIXED_LIVE_PRESET : undefined;
 const warmFixed = surfaceRelative || (mode === 'fixed' && process.env.THRUM_WATER_ROUTE === 'overlay-witness');
@@ -990,7 +991,7 @@ try {
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
-  const route=cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
+  const route=historyTransitions?'?history=transitions':cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   const navigate=async search=>{
     await cdp.call('Page.navigate',{url:url+search},sid);
@@ -2302,6 +2303,7 @@ try {
       result.requested_scale_percent=captureScale;
     }
     await evaluate(`globalThis.__motion=[];globalThis.__intervals=[];globalThis.__motionDone=false;globalThis.__start=null;globalThis.__cameraCut=null;globalThis.__windEdit=null;globalThis.__motionOmissions=null;
+      globalThis.__profileChange=null;
       let lastOpportunity=-Infinity;
       globalThis.__opportunities=0;const presented=()=>Number(/presented=(\\d+)/.exec(game.frame_info())[1]);
       globalThis.__firstPresented=presented();globalThis.__expected=0;
@@ -2345,7 +2347,19 @@ try {
         else if(${causticWindow})game.edit_control('camera.setback',${diveSetback}+5*(1-Math.cos(2*Math.PI*elapsed/${duration})));
         else if(${shoreWalk})game.edit_control('camera.channel_walk',Math.min(1,elapsed/${duration}));
         else if(${fleetPan})game.edit_control('camera.optics_pan',48*Math.min(1,elapsed/${duration})-24);
-        else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${quarterTurn}&&!${craftPass})game.edit_control('camera.bearing',90+elapsed*0.012);
+        else if(!${dive}&&!${surfInspection}&&!${cloudMotion}&&!${quarterTurn}&&!${craftPass}&&!${historyTransitions})game.edit_control('camera.bearing',90+elapsed*0.012);
+        if(${historyTransitions}&&elapsed>=300&&__cameraCut===null){
+          game.edit_control('camera.bearing',155);
+          game.mark_capture_camera_cut();
+          __cameraCut={driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
+        }
+        if(${historyTransitions}&&elapsed>=750&&__profileChange===null){
+          if(!game.replace_capture_contribution()){
+            __requestCaptureFrame(loop);
+            return;
+          }
+          __profileChange={driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented,enabled:'scene optics'};
+        }
         if(${quarterTurn}&&elapsed>=3000&&__windEdit===null){
           game.edit_control('wind.direction',90,timestamp);
           __windEdit={from:0,to:90,driver_elapsed:elapsed/1000,next_capture_index:presented()-__firstPresented};
@@ -2375,9 +2389,13 @@ try {
     },'realtime pan');
     const motionFaults=[...cdp.faults,...await evaluate('__faults')];
     assert(motionFaults.length===0,JSON.stringify(motionFaults));
-    if(handoffCut){
+    if(handoffCut||historyTransitions){
       result.camera_cut=await evaluate('__cameraCut');
       assert(result.camera_cut!==null,'capture did not reach the camera change');
+    }
+    if(historyTransitions){
+      result.profile_change=await evaluate('__profileChange');
+      assert(result.profile_change!==null,'capture did not reach the water profile change');
     }
     if(quarterTurn){
       result.wind_edit=await evaluate('__windEdit');

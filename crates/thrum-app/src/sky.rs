@@ -1683,6 +1683,8 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
 #[cfg(test)]
 mod tests;
 
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+pub use browser::stage_capture_replacement;
 #[cfg(target_arch = "wasm32")]
 pub use browser::{BrowserScene, create_scene, run};
 

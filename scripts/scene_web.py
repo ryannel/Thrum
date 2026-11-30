@@ -27,6 +27,8 @@ def main(folder):
     wasm_target = target / 'scene-web-capture' if capture else target
     features = ['--features', 'thrum-app/browser-capture'] if capture else []
     if package == 'water-scene':
+        if capture:
+            features = ['--features', 'water-scene/browser-capture']
         subprocess.run(cargo + ['build', '--locked', '--offline', '--release', '-p', package,
                                '--bin', binary], check=True)
         rivers = web.parent / 'rivers'

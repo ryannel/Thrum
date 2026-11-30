@@ -81,6 +81,15 @@ pub fn water() -> Result<(Water, SharedMap), Box<dyn Error>> {
     open_water(&forcing(), false)
 }
 
+/// The paired open-sea contribution with scene optics enabled for a capture rebuild.
+///
+/// # Errors
+/// Reports invalid sea forcing or water preparation data.
+#[cfg(any(not(target_arch = "wasm32"), feature = "browser-capture"))]
+pub fn water_with_scene_optics() -> Result<Water, Box<dyn Error>> {
+    open_water(&forcing(), true).map(|(water, _)| water)
+}
+
 fn open_water(forcing: &Forcing, optics: bool) -> Result<(Water, SharedMap), Box<dyn Error>> {
     let spectrum = Spectrum::build(forcing)?;
     open_water_with_spectrum(forcing, spectrum, optics, false)

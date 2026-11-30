@@ -14,9 +14,22 @@ use crate::{
 use thrum_render::capabilities::FIRST_DEVICE_GENERATION;
 
 type Builder = Box<dyn FnOnce() -> Result<SkyGame, SkyBuildError>>;
+#[cfg(feature = "browser-capture")]
+type CaptureContribution = Box<dyn thrum_render::contribution::SceneContribution>;
 thread_local! {
     static BUILDER: RefCell<Option<(Config, Builder)>> = RefCell::new(None);
     static FEED: RefCell<Option<RemoteFeed>> = const { RefCell::new(None) };
+}
+
+#[cfg(feature = "browser-capture")]
+thread_local! {
+    static CAPTURE_REPLACEMENT: RefCell<Option<CaptureContribution>> = const { RefCell::new(None) };
+}
+
+/// Stage an example-owned contribution for the browser capture's rebuild event.
+#[cfg(feature = "browser-capture")]
+pub fn stage_capture_replacement(contribution: CaptureContribution) {
+    CAPTURE_REPLACEMENT.with(|slot| slot.replace(Some(contribution)));
 }
 
 /// Register the scene's builder. The page fetches assets before invoking it.
@@ -210,6 +223,23 @@ impl BrowserScene {
     /// Mark a discontinuous camera edit made by the capture driver.
     pub fn mark_capture_camera_cut(&mut self) {
         let _ = self.page.shell.source_mut();
+    }
+    /// Install the example's staged replacement after pending frames drain.
+    /// # Errors
+    /// Reports a polling fault, missing replacement or contribution preparation failure.
+    pub fn replace_capture_contribution(&mut self) -> Result<bool, JsValue> {
+        self.page.shell.poll_completed().map_err(js)?;
+        if self.page.shell.host().pending_frames() != 0 {
+            return Ok(false);
+        }
+        let contribution = CAPTURE_REPLACEMENT
+            .with(RefCell::take)
+            .ok_or_else(|| js("the scene did not stage a capture replacement"))?;
+        self.page
+            .shell
+            .set_scene_contribution(contribution)
+            .map_err(js)?;
+        Ok(true)
     }
     /// Enable the qualified submitted-output tap for a fixed capture.
     /// # Errors

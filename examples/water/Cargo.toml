@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Open water under Thrum's sky"
 autotests = false
 
+[features]
+browser-capture = ["thrum-app/browser-capture"]
+
 # A target of its own: run by name from scripts/capture_water.py; run by name from
 # scripts/water_cost.py.
 [[test]]
