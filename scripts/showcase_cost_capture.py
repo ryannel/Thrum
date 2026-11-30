@@ -161,7 +161,7 @@ def check_route_coverage(recipe, presents, first, last):
 
 
 def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=None, web_root=None, build=None,
-            pair_attempt=None, locks_held=False, cooker=None):
+            pair_attempt=None, locks_held=False, cooker=None, capture_source=None):
     from apple_governor_proof import awake_display
 
     if arm not in ('control', 'detailed', 'fixed'):
@@ -188,6 +188,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
                    '--route-file', str(route_file), '--web-root', str(web_root),
                    '--cook', str(cooker or showcase.COOK), '--assets-source', str(stores / scene / 'source'),
                    '--wasm-receipt', 'on', '--output', str(output / 'browser')]
+        if capture_source:
+            command.extend(('--capture-source', str(capture_source)))
         for key, value in row['select'].items():
             command.extend((f'--{key}', value))
         switches = None
@@ -264,7 +266,7 @@ def check_fixed_receipt(output, recipe, first, last):
 
 
 def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, held, locks_held,
-             match_host=False, cooker=None):
+             match_host=False, cooker=None, capture_sources=None):
     names = [f'{prefix}-{label}-{arm}' for label, _ in builds]
     route = json.loads(ROUTES[scene].read_text())
     first = route['origin_tick']
@@ -275,7 +277,7 @@ def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, h
             for name, (label, folder) in zip(names, builds):
                 run_arm(session, name, recipe, scene, arm, stores, held=held, binary=folder / 'v1-game',
                         web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held,
-                        cooker=cooker)
+                        cooker=cooker, capture_source=(capture_sources or {}).get(label))
             if locks_held and recipe != 'chrome':
                 thermal = [{row['governor']['platform_thermal']
                             for row in read_flushed_rows(session / name / 'frames.jsonl')

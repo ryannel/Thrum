@@ -36,6 +36,7 @@ args.dpr = '1';
 args['wasm-receipt'] = 'off';
 args['exit-record'] = 'off';
 args['frame-cost'] = 'off';
+args['capture-source'] = '';
 args.culling = 'default';
 for (let i = 2; i < process.argv.length; i += 2) {
   const key = process.argv[i].slice(2);
@@ -70,6 +71,9 @@ if (!['off', 'control', 'detailed', 'fixed'].includes(frameCost) ||
 }
 if (frameCost === 'fixed' && !args['web-root']) {
   throw new Error('Fixed profiling requires an explicit historical --web-root with the fixed observer');
+}
+if (args['capture-source'] && (!args['web-root'] || frameCost === 'off')) {
+  throw new Error('A historical capture source requires a staged web root and a frame cost arm');
 }
 if (!['default', 'direct', 'frustum', 'occlusion'].includes(args.culling)) throw new Error('Invalid camera culling mode');
 if (!['off', 'on'].includes(args.governor) || (governed && (args.mode !== 'realtime' || args.reconstruction !== 'taau'))) {
@@ -156,7 +160,7 @@ if (args['cloud-store']) {
 if (cloudView) files.set('/capture-view.json', { bytes: cloudView, type: 'application/json', sha256: sha(cloudView) });
 for (const [name, type] of [['capture.html', 'text/html'], ['capture.mjs', 'text/javascript'], ['capture_upload.mjs', 'text/javascript']]) {
   const bytes = await fs.readFile(path.join(args['web-root'], name));
-  const source = await fs.readFile(path.join('examples/v1-game/web', name));
+  const source = await fs.readFile(path.join(args['capture-source'] || 'examples/v1-game/web', name));
   if (!bytes.equals(source)) throw new Error(`Stale capture driver ${name}`);
   files.set(`/${name}`, { bytes, type, sha256: sha(bytes) });
 }
