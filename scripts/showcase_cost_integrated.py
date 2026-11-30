@@ -106,6 +106,10 @@ def verify_identity(data):
             before['power'].splitlines()[0] == after['power'].splitlines()[0] and
             modes[0] and modes[0] == modes[1],
             'Host configuration changed during the comparison')
+    expected_power = [before['power'].splitlines()[0], modes[0][0]]
+    require(all(run['host_samples']['power_profiles'] == [expected_power, expected_power]
+                for row in data['rows'].values() for name, run in row.items() if name != 'comparison'),
+            'A take used a different power profile from the comparison')
 
 
 def verify_row(row, builds, recipe, scene):
