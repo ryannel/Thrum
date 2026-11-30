@@ -171,16 +171,16 @@ extern "C" fn mark_interrupted(_: libc::c_int) {
     reason = "the wrapper traps cancellation so it can stop the separate test process group"
 )]
 fn trap_cancellation() -> io::Result<()> {
-    // SAFETY: sigaction is initialized before use. The handler only writes a
-    // lock-free atomic, and exec resets it to the default in the test process.
-    unsafe {
-        let mut action: libc::sigaction = std::mem::zeroed();
-        action.sa_sigaction = mark_interrupted as *const () as libc::sighandler_t;
-        libc::sigemptyset(&mut action.sa_mask);
-        for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGQUIT] {
-            if libc::sigaction(signal, &raw const action, std::ptr::null_mut()) == -1 {
-                return Err(io::Error::last_os_error());
-            }
+    let action = libc::sigaction {
+        sa_sigaction: mark_interrupted as *const () as libc::sighandler_t,
+        sa_mask: 0,
+        sa_flags: 0,
+    };
+    for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGQUIT] {
+        // SAFETY: action is initialized. The handler writes only a lock-free
+        // atomic, and exec resets it to the default in the test process.
+        if unsafe { libc::sigaction(signal, &raw const action, std::ptr::null_mut()) } == -1 {
+            return Err(io::Error::last_os_error());
         }
     }
     Ok(())
