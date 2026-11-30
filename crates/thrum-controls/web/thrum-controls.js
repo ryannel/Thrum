@@ -25,7 +25,8 @@ const STYLE = `
 .tc-row { display: grid; grid-template-columns: 7rem minmax(8rem, 12rem) 4rem; align-items: center; gap: .5rem; min-height: 1.75rem; }
 .tc-row output { display: inline; margin: 0; font-variant-numeric: tabular-nums; }
 .tc-row input[type=checkbox] { justify-self: start; width: 1.1rem; height: 1.1rem; }
-.tc-row input[type=text] { font: inherit; }
+.tc-row input[type=text], .tc-row select { font: inherit; }
+.tc-row select, .tc-row select::picker(select) { appearance: base-select; }
 .tc-row.tc-readout output { grid-column: 2 / span 2; }
 .tc-row.tc-table { display: block; max-width: 100%; }
 .tc-table table { width: 100%; font-size: .8rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
@@ -120,8 +121,14 @@ export function mountControls(container, described, { edit, changes, ids = {}, o
       row.append(input);
       widget.input = input;
     } else if (control.kind === "text") {
-      const input = document.createElement("input");
-      Object.assign(input, { type: "text", id, value: control.value });
+      const input = document.createElement(control.choices ? "select" : "input");
+      input.id = id;
+      if (control.choices) {
+        for (const choice of control.choices) input.add(new Option(choice, choice));
+      } else {
+        input.type = "text";
+      }
+      input.value = control.value;
       input.addEventListener("change", () => send(control.key, input.value));
       row.append(input);
       widget.input = input;
@@ -151,7 +158,7 @@ export function mountControls(container, described, { edit, changes, ids = {}, o
       const { control, input, output } = widget;
       if (control.kind === "slider" && input.valueAsNumber !== value) input.value = value;
       if (control.kind === "toggle") input.checked = value;
-      if (control.kind === "text" && document.activeElement !== input) input.value = value;
+      if (control.kind === "text" && (control.choices || document.activeElement !== input)) input.value = value;
       if (control.kind === "table") drawRows(output, value);
       else if (output && output.textContent !== text) output.textContent = text;
     }

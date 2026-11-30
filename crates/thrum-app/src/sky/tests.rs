@@ -185,15 +185,27 @@ fn undrawable_skies_are_refused_by_field() {
             .unwrap_err()
             .contains("azimuth")
     );
-    let mut buried = sky(10.0, 0.0);
-    buried.camera.position[1] = -1.0;
-    assert!(buried.check().unwrap_err().contains("sea level"));
+    let mut high = sky(10.0, 0.0);
+    high.camera.position[1] = 100_001.0;
+    assert!(high.check().unwrap_err().contains("100 km"));
     let mut vertical = sky(10.0, 0.0);
     vertical.camera.target = [0.0, 0.0, 6.0];
     assert!(vertical.check().unwrap_err().contains("vertically"));
     let mut fisheye = sky(10.0, 0.0);
     fisheye.camera.vertical_fov_degrees = 179.0;
     assert!(fisheye.check().is_err());
+}
+
+#[test]
+fn below_sea_level_view_preserves_eye_position_and_samples_valid_air() {
+    let mut trough = sky(10.0, 0.0);
+    trough.camera.position[1] = -0.25;
+    assert_eq!(
+        trough.camera.view([16, 9]).unwrap().camera_position()[1],
+        -0.25
+    );
+    trough.check().unwrap();
+    assert!(trough.lighting(false).is_ok());
 }
 
 #[test]

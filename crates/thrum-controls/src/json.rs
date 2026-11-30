@@ -12,7 +12,8 @@ impl Controls {
     /// `readout` or `table`), the current `value` and `text`, and for numbers a `display` object with
     /// `scale`, `decimals`, `unit` and `clock`. Slider `min`, `max` and `step` are in display
     /// units, so a view never converts anything except through `display.scale`. A table's
-    /// value is an ordered array of `[label, text]` pairs, replaced as a whole.
+    /// value is an ordered array of `[label, text]` pairs, replaced as a whole. A text
+    /// selection includes its ordered `choices`.
     #[must_use]
     pub fn describe_json(&self) -> String {
         let entries: Vec<Json> = self
@@ -42,6 +43,9 @@ impl Controls {
                     }
                     Kind::Text => {
                         fields.insert("kind".into(), "text".into());
+                        if let Some(choices) = spec.choices() {
+                            fields.insert("choices".into(), json!(choices));
+                        }
                     }
                     Kind::Table => {
                         fields.insert("kind".into(), "table".into());

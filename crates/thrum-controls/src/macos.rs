@@ -13,16 +13,16 @@ use objc2::{
     DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::AnyObject, sel,
 };
 use objc2_app_kit::{
-    NSBackingStoreType, NSBitmapImageFileType, NSButton, NSColor, NSControl, NSControlStateValueOn,
-    NSFont, NSLayoutAttribute, NSPanel, NSScreen, NSSlider, NSStackView, NSTextField,
-    NSUserInterfaceLayoutOrientation, NSView, NSWindowStyleMask,
+    NSAccessibility, NSBackingStoreType, NSBitmapImageFileType, NSButton, NSColor, NSControl,
+    NSControlStateValueOn, NSFont, NSLayoutAttribute, NSPanel, NSPopUpButton, NSScreen, NSSlider,
+    NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView, NSWindowStyleMask,
 };
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSDictionary, NSEdgeInsets, NSObject, NSObjectProtocol, NSPoint,
     NSRect, NSSize, NSString,
 };
 
-use crate::{ControlId, Controls, Kind, Value};
+use crate::{ControlId, Controls, Kind, Spec, Value};
 
 const LABEL_WIDTH: f64 = 116.0;
 const SLIDER_WIDTH: f64 = 190.0;
@@ -62,7 +62,17 @@ define_class!(
             let edit = match ivars.kinds.get(id.index()) {
                 Some(Kind::Slider { .. }) => Edit::Number(id, sender.doubleValue()),
                 Some(Kind::Toggle) => Edit::Value(id, Value::Flag(sender.integerValue() != 0)),
-                Some(Kind::Text) => Edit::Value(id, Value::Text(sender.stringValue().to_string())),
+                Some(Kind::Text) => {
+                    let text = if let Some(popup) = sender.downcast_ref::<NSPopUpButton>() {
+                        let Some(title) = popup.titleOfSelectedItem() else {
+                            return;
+                        };
+                        title
+                    } else {
+                        sender.stringValue()
+                    };
+                    Edit::Value(id, Value::Text(text.to_string()))
+                }
                 Some(Kind::Readout { .. } | Kind::Table) | None => return,
             };
             ivars.edits.borrow_mut().push(edit);
@@ -93,6 +103,7 @@ enum Widget {
     },
     Toggle(Retained<NSButton>),
     Text(Retained<NSTextField>),
+    Choice(Retained<NSPopUpButton>),
     Readout(Retained<NSTextField>),
 }
 
@@ -153,15 +164,7 @@ impl MacPanel {
             for id in ids {
                 let spec = &controls.specs()[id.index()];
                 let text = controls.formatted(id);
-                let (row, widget) = build_row(
-                    spec.label(),
-                    spec.kind(),
-                    controls.value(id),
-                    &text,
-                    id,
-                    &target,
-                    mtm,
-                );
+                let (row, widget) = build_row(spec, controls.value(id), &text, id, &target, mtm);
                 column.addArrangedSubview(&row);
                 widgets[id.index()] = Some(widget);
             }
@@ -297,10 +300,11 @@ impl MacPanel {
         true
     }
 
-    /// The text a text field or readout currently shows, or `None` for another widget.
+    /// The text a text field, choice or readout currently shows, or `None` for another widget.
     pub fn shown_text(&self, id: ControlId) -> Option<String> {
         match self.widgets.get(id.index())? {
             Widget::Text(field) | Widget::Readout(field) => Some(field.stringValue().to_string()),
+            Widget::Choice(popup) => popup.titleOfSelectedItem().map(|item| item.to_string()),
             _ => None,
         }
     }
@@ -366,6 +370,7 @@ impl MacPanel {
                 value.setStringValue(&text);
             }
             (Widget::Toggle(button), Value::Flag(on)) => button.setState(isize::from(*on)),
+            (Widget::Choice(popup), Value::Text(_)) => popup.selectItemWithTitle(&text),
             (Widget::Text(field), Value::Text(_)) | (Widget::Readout(field), _) => {
                 field.setStringValue(&text);
             }
@@ -396,21 +401,21 @@ fn heading(group: &str) -> String {
     reason = "AppKit target/action wiring is the narrow Objective-C bridge for platform controls"
 )]
 fn build_row(
-    label: &str,
-    kind: &Kind,
+    spec: &Spec,
     value: &Value,
     text: &str,
     id: ControlId,
     target: &PanelTarget,
     mtm: MainThreadMarker,
 ) -> (Retained<NSView>, Widget) {
-    let name = NSTextField::labelWithString(&NSString::from_str(label), mtm);
+    let label = NSString::from_str(spec.label());
+    let name = NSTextField::labelWithString(&label, mtm);
     fixed_width(&name, LABEL_WIDTH);
     let tag = isize::try_from(id.index()).unwrap_or(isize::MAX);
     let target: &AnyObject = target;
     let action = Some(sel!(controlChanged:));
     let shown = NSString::from_str(text);
-    let (views, widget): (Vec<Retained<NSView>>, Widget) = match (kind, value) {
+    let (views, widget): (Vec<Retained<NSView>>, Widget) = match (spec.kind(), value) {
         (
             Kind::Slider {
                 min, max, display, ..
@@ -469,6 +474,32 @@ fn build_row(
                     button.clone().into_super().into_super(),
                 ],
                 Widget::Toggle(button),
+            )
+        }
+        (Kind::Text, _) if let Some(choices) = spec.choices() => {
+            let popup = NSPopUpButton::initWithFrame_pullsDown(
+                NSPopUpButton::alloc(mtm),
+                NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0)),
+                false,
+            );
+            for choice in choices {
+                popup.addItemWithTitle(&NSString::from_str(choice));
+            }
+            popup.selectItemWithTitle(&shown);
+            popup.setTag(tag);
+            popup.setAccessibilityLabel(Some(&label));
+            // SAFETY: the retained PanelTarget implements the action for any NSControl.
+            unsafe {
+                popup.setTarget(Some(target));
+                popup.setAction(action);
+            }
+            fixed_width(&popup, SLIDER_WIDTH + VALUE_WIDTH);
+            (
+                vec![
+                    name.into_super().into_super(),
+                    popup.clone().into_super().into_super().into_super(),
+                ],
+                Widget::Choice(popup),
             )
         }
         (Kind::Text, _) => {

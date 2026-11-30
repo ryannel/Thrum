@@ -1236,10 +1236,47 @@ try {
       game.set_paused(false,time);
       return time;
     })()`);
+    const selectPreset=async name=>{
+      const click=async({x,y})=>{
+        for(const [type,buttons] of [['mousePressed',1],['mouseReleased',0]]){
+          await cdp.call('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:1},sid);
+        }
+      };
+      const control=await evaluate(`(()=>{
+        const select=document.querySelector('#wind-preset');
+        select.scrollIntoView({block:'center'});
+        window.__presetInteraction=[];
+        for(const event of ['mousedown','change'])select.addEventListener(event, e=>{
+          window.__presetInteraction.push({event,trusted:e.isTrusted,value:select.value});
+        },{once:true});
+        const rect=select.getBoundingClientRect();
+        return {
+          options:Array.from(select.options,option=>option.value),
+          x:rect.x+rect.width/2,y:rect.y+rect.height/2,
+        };
+      })()`);
+      assert(JSON.stringify(control.options)===JSON.stringify(['calm','breeze','trade','strong','gale','custom']),
+        'the shown wind menu must offer all five presets');
+      await click(control);
+      const option=await until(()=>evaluate(`(()=>{
+        const select=document.querySelector('#wind-preset');
+        if(!select.matches(':open'))return null;
+        const option=select.options[${control.options.indexOf(name)}];
+        const rect=option.getBoundingClientRect();
+        return rect.width>0&&rect.height>0 ? {x:rect.x+rect.width/2,y:rect.y+rect.height/2} : null;
+      })()`),'open wind menu option');
+      await click(option);
+      const events=await evaluate('window.__presetInteraction');
+      assert(events.some(event=>event.event==='mousedown'&&event.trusted)
+        && events.some(event=>event.event==='change'&&event.trusted&&event.value===name),
+      JSON.stringify({name,events}));
+      return events;
+    };
     let revision=0;
     for(const [name,action] of [['trade','click'],['strong','click'],['trade','file'],['strong','file']]){
+      let interaction;
       if(action==='click'){
-        await evaluate(`game.edit_control('wind.preset',${JSON.stringify(name)})`);
+        interaction=await selectPreset(name);
       }else{
         const parameters=JSON.stringify({'wind.preset':name,'wind.speed':13,'lake.stage':2.7,'sea.stage':0.25});
         await evaluate(`(()=>{const refusal=game.apply_params(${JSON.stringify(parameters)});if(refusal)throw Error(refusal)})()`);
@@ -1249,7 +1286,7 @@ try {
         JSON.stringify({name,action,witness,startup:lakeStartup[name]}));
       assert(JSON.stringify(physical(await lakeControls()))===JSON.stringify(lakeStartup[name].physical),
         `${name} ${action} changed a high-lake physical value`);
-      result.high_lake.push({name,action,witness});
+      result.high_lake.push({name,action,witness,interaction});
       revision=witness[0];
     }
     await capture('live-high-lake');

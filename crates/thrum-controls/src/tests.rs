@@ -291,3 +291,25 @@ fn table_rows_replace_together_are_shared_with_views_and_refuse_all_edits() {
     );
     assert_eq!(controls.revision(), revision);
 }
+
+#[test]
+fn views_get_ordered_choices_only_for_selection_controls() {
+    let mut controls = Controls::new();
+    controls.text("demo.caption", "Caption", "").unwrap();
+    controls
+        .text_choices(
+            "wind.preset",
+            "Wind preset",
+            "trade",
+            &["calm", "trade", "strong"],
+        )
+        .unwrap();
+    let described: serde_json::Value = serde_json::from_str(&controls.describe_json()).unwrap();
+    let entries = described["controls"].as_array().unwrap();
+    assert!(entries[0].get("choices").is_none());
+    assert_eq!(
+        entries[1]["choices"],
+        serde_json::json!(["calm", "trade", "strong"])
+    );
+    assert_eq!(entries[1]["value"], "trade");
+}

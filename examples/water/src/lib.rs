@@ -343,7 +343,7 @@ pub(crate) fn build_open_sea(
             let angle = c.get(bearing).to_radians();
             let h = c.get(height);
             let mut eye = sea_camera_position(h, c.get(bearing));
-            let lift = vertical_offset.map_or(0.0, |offset| c.get(offset).max(-eye[1]));
+            let lift = vertical_offset.map_or(0.0, |offset| c.get(offset));
             eye[1] += lift;
             let look_drop = pitch.map_or(CAMERA_LOOK_DROP, |pitch| {
                 -100.0 * c.get(pitch).to_radians().tan()

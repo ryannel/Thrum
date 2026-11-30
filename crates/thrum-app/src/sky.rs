@@ -203,7 +203,8 @@ const STILL: SourceTick = SourceTick {
 /// A perspective camera at `position` looking at `target`, with +Y up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
-    /// Eye position in metres; its height must be within 0–100 km for the atmosphere.
+    /// Eye position in metres, up to 100 km above sea level. Below sea level,
+    /// atmospheric lighting is sampled at sea level while the view keeps its height.
     pub position: [f32; 3],
     /// Point the camera looks at, in metres; not straight above or below the eye.
     pub target: [f32; 3],
@@ -223,9 +224,9 @@ impl Camera {
     }
 
     fn view(&self, extent: [u32; 2]) -> Result<SyntheticView, FrameError> {
-        if !(0.0..=100_000.0).contains(&self.position[1]) {
+        if !self.position[1].is_finite() || self.position[1] > 100_000.0 {
             return Err(FrameError::Scene(format!(
-                "camera height {} m is outside 0–100 km; move Camera::position above sea level",
+                "camera height {} m must be finite and at most 100 km above sea level",
                 self.position[1]
             )));
         }
@@ -313,7 +314,7 @@ impl Sky {
             self.toward_sun(),
             SOLAR_LUX,
             [1.0; 3],
-            self.camera.position[1],
+            self.camera.position[1].max(0.0),
             1,
         )
         .map(|light| {

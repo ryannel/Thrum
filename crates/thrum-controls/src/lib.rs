@@ -133,6 +133,7 @@ pub struct Spec {
     key: String,
     label: String,
     kind: Kind,
+    choices: Option<&'static [&'static str]>,
 }
 
 impl Spec {
@@ -150,6 +151,11 @@ impl Spec {
     #[must_use]
     pub fn label(&self) -> &str {
         &self.label
+    }
+    /// Authored values for a text control presented as a selection menu.
+    #[must_use]
+    pub fn choices(&self) -> Option<&'static [&'static str]> {
+        self.choices
     }
     /// Kind and static shape.
     #[must_use]
@@ -311,7 +317,6 @@ pub struct Controls {
     revision: u64,
     clamped_edits: u64,
     resolver: Option<Resolver>,
-    text_choices: Vec<(ControlId, &'static [&'static str])>,
 }
 
 /// Declares one slider; finish with [`SliderBuilder::add`].
@@ -417,7 +422,7 @@ impl Controls {
 
     /// Declare a text control whose value must match one of the authored choices.
     /// # Errors
-    /// Refuses an invalid declaration or a default outside the choices.
+    /// Refuses an invalid declaration, invalid choice text or a default outside the choices.
     pub fn text_choices(
         &mut self,
         key: &str,
@@ -426,8 +431,11 @@ impl Controls {
         choices: &'static [&'static str],
     ) -> Result<Text, ControlError> {
         check_choice(key, default, choices)?;
+        for choice in choices {
+            check_text(key, choice)?;
+        }
         let handle = self.text(key, label, default)?;
-        self.text_choices.push((handle.id(), choices));
+        self.specs[handle.id().index()].choices = Some(choices);
         Ok(handle)
     }
 
@@ -438,10 +446,10 @@ impl Controls {
     }
 
     fn check_text_value(&self, id: ControlId, value: &str) -> Result<(), ControlError> {
-        let key = &self.spec(id)?.key;
-        check_text(key, value)?;
-        if let Some((_, choices)) = self.text_choices.iter().find(|(choice, _)| *choice == id) {
-            check_choice(key, value, choices)?;
+        let spec = self.spec(id)?;
+        check_text(spec.key(), value)?;
+        if let Some(choices) = spec.choices() {
+            check_choice(spec.key(), value, choices)?;
         }
         Ok(())
     }
@@ -531,7 +539,12 @@ impl Controls {
             return Err(ControlError::DuplicateKey(key));
         }
         let id = ControlId(u16::try_from(self.specs.len()).map_err(|_| ControlError::TooMany)?);
-        self.specs.push(Spec { key, label, kind });
+        self.specs.push(Spec {
+            key,
+            label,
+            kind,
+            choices: None,
+        });
         self.values.push(value);
         self.revisions.push(0);
         Ok(id)
