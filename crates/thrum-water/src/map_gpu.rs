@@ -935,9 +935,15 @@ impl MapGpu {
         queue: &wgpu::Queue,
         map: &'a Map,
         time: EffectTime,
+        stages_sampled: bool,
     ) -> (&'a Map, &'a [[u32; 2]]) {
         let authored = stages(map);
-        let recorded = StageEndpoints::record(time, &authored, self.submitted.as_ref());
+        let previous = if stages_sampled {
+            None
+        } else {
+            self.submitted.as_ref()
+        };
+        let recorded = StageEndpoints::record(time, &authored, previous);
         self.upload(queue, map, &authored, &recorded.stages());
         if let Some(hollows) = &mut self.hollows {
             hollows.record(queue, map, Some(time));
@@ -974,7 +980,16 @@ impl MapGpu {
     )]
     fn upload(&mut self, queue: &wgpu::Queue, map: &Map, authored: &Stages, displayed: &Stages) {
         let revision = map.spatial_revision();
-        let changed = self.revision != Some(revision) || !self.uploaded_stages.same(displayed);
+        let gains_changed = (0..self.record.size_count_sea[2] as usize).any(|id| {
+            let record = &self.record.bodies[id];
+            record.layers[0] != 3
+                && map.body(id).is_some_and(|body| {
+                    body.gains.map(|gain| (gain as f32).to_bits()) != record.gains.map(f32::to_bits)
+                })
+        });
+        let changed = gains_changed
+            || self.revision != Some(revision)
+            || !self.uploaded_stages.same(displayed);
         if changed {
             self.sampled_map = (!authored.same(displayed)).then(|| {
                 let count = self.record.size_count_sea[2] as usize;

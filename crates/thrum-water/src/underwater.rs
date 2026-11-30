@@ -23,6 +23,7 @@ pub(super) struct Admission<'a> {
     pub(super) mesh: &'a RestMesh,
     pub(super) horizontal: f64,
     pub(super) transformed_ceiling: Option<f64>,
+    pub(super) live_ceiling: Option<f64>,
     pub(super) wake: Option<&'a super::interaction::Interaction>,
     pub(super) rain: bool,
     pub(super) domain: ShortWaveDomain,
@@ -84,6 +85,12 @@ impl Underwater {
         }
         let centre = std::array::from_fn(|i| lo[i].midpoint(hi[i]));
         let radius = std::array::from_fn(|i| (hi[i] - lo[i]) * 0.5);
+        if let Some(ceiling) = admission.live_ceiling {
+            let (level, _) = admission
+                .domain
+                .still_level_and_spacing(map, admission.level);
+            return level + ceiling < plane.lowest;
+        }
         if map.surf_profile().is_some() && !ShortWaveDomain::offshore(map, centre, radius) {
             return admission
                 .transformed_ceiling

@@ -26,6 +26,7 @@ pub mod wet_ground;
 mod caustics;
 
 pub use caustics::{CausticTap, shafts::ShaftTap};
+pub use live_waves::{ForcingWitness, LiveForcing};
 pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies, OpticsPaths};
 use std::sync::{Arc, Mutex};
 pub use surf::cache::{SurfTap, SurfWitness};
@@ -170,6 +171,8 @@ pub struct WaterReport {
     pub submitted_long_cache: Option<bool>,
     /// Revision and target band variances drawn by the last submitted live-forcing view.
     pub submitted_forcing: Option<(u64, [f64; 4])>,
+    /// Identifies the wave and shelter targets selected by the last submitted view.
+    pub submitted_forcing_witness: Option<ForcingWitness>,
     /// Index count of the selected surface topology, before per-view culling.
     pub submitted_surface_indices: Option<usize>,
 }
@@ -182,7 +185,7 @@ pub struct Water {
     body: usize,
     spectrum: Spectrum,
     live_waves: Option<live_waves::LiveWaves>,
-    recorded_forcing: Option<(u64, [f64; 4])>,
+    recorded_forcing: Option<ForcingWitness>,
     long_variances: [[f32; 4]; 8],
     full_long_covariance: [f32; 3],
     height_rms: f32,
@@ -262,27 +265,25 @@ impl Water {
         Self::configure(map, 0, spectrum, profile, true)
     }
 
-    /// Read a tick-published sea field for an open sea with optional optics.
+    /// Read a tick-published sea field and its paired shelter for a still-water map.
     /// The game seeds the field at tick zero, before the first rendered view.
     ///
     /// # Errors
-    /// Requires ambient waves in a single exposed sea and no body-query or lens consumer.
+    /// Requires ambient waves and excludes prepared surf, flow and body-query consumers.
     pub fn with_live_waves(
         mut self,
-        field: Arc<Mutex<Option<thrum_sea::ForcingField>>>,
+        field: Arc<Mutex<Option<LiveForcing>>>,
     ) -> Result<Self, WaterError> {
         let map = self.map.lock().map_err(|_| WaterError::UnavailableMap)?;
         if self.profile.omit_waves
-            || (self.mapped && (map.body(1).is_some() || map.surf_profile().is_some()))
+            || map.surf_profile().is_some()
             || self.query.is_some()
-            || self.underwater.is_some()
             || self.interaction.is_some()
-            || self.profile.caustics
             || self.rain_quality.is_some()
             || self.flow.is_some()
         {
             return Err(WaterError::InvalidSpectrum(
-                "live forcing requires the open-sea profile".into(),
+                "live forcing requires still water without prepared surf or body queries".into(),
             ));
         }
         drop(map);
@@ -861,6 +862,7 @@ impl SceneContribution for Water {
             submitted_wind_bands: None,
             submitted_long_cache: None,
             submitted_forcing: None,
+            submitted_forcing_witness: None,
             submitted_surface_indices: None,
         };
         self.previous = None;
@@ -999,12 +1001,7 @@ impl SceneContribution for Water {
             .live_waves
             .as_mut()
             .and_then(|field| field.sample(frame.time, now));
-        self.recorded_forcing = live.as_ref().map(|frame| {
-            (
-                frame.publication.revision(),
-                frame.publication.target_band_variances(),
-            )
-        });
+        self.recorded_forcing = live.as_ref().map(|frame| frame.witness.clone());
         if let Some(live) = &live {
             self.offshore_displacement = live.displacement;
         }
@@ -1035,11 +1032,14 @@ impl SceneContribution for Water {
         }
         let previous = self.previous.map_or(now, |(time, _, _)| time);
         let map = self.map.lock().expect("water map lock");
-        let row = reference_row(&map, self.body);
+        let live_map = live.as_ref().and_then(|sample| sample.map.as_ref());
+        let surface_map = live_map.unwrap_or(&map);
+        let row = reference_row(surface_map, self.body);
         let film = p.film_reader();
         let displayed_map = match &mut p.map {
             Some(gpu) => {
-                let (displayed, hollow_levels) = gpu.record(&p.queue, &map, frame.time);
+                let (displayed, hollow_levels) =
+                    gpu.record(&p.queue, surface_map, frame.time, live_map.is_some());
                 if let Some(tiles) = &mut p.hollow_tiles {
                     tiles.record(&p.queue, hollow_levels);
                     self.report
@@ -1049,7 +1049,7 @@ impl SceneContribution for Water {
                 }
                 displayed
             }
-            None => &map,
+            None => surface_map,
         };
         let light_quality = self
             .light_quality
@@ -1061,7 +1061,10 @@ impl SceneContribution for Water {
                 frame,
                 self.mapped.then_some(displayed_map),
                 row.level,
-                self.spectrum.tail_slope_variance,
+                live.as_ref()
+                    .map_or(self.spectrum.tail_slope_variance, |sample| {
+                        f64::from(sample.tail)
+                    }),
                 quality,
             );
         }
@@ -1109,7 +1112,9 @@ impl SceneContribution for Water {
                 .as_mut()
                 .zip(p.rest_mesh.as_ref())
                 .is_some_and(|(water, mesh)| {
-                    let horizontal = if displayed_map.surf_profile().is_some() {
+                    let horizontal = if let Some(sample) = &live {
+                        f64::from(sample.displacement[0])
+                    } else if displayed_map.surf_profile().is_some() {
                         self.lens_horizontal
                     } else {
                         water.ambient_reach(now)
@@ -1124,6 +1129,9 @@ impl SceneContribution for Water {
                             transformed_ceiling: self
                                 .surf_cache_bounds
                                 .map(|limits| f64::from(limits[1])),
+                            live_ceiling: live
+                                .as_ref()
+                                .map(|sample| f64::from(sample.displacement[1])),
                             wake: p.interaction.as_ref(),
                             rain: p.rain.as_ref().is_some_and(rain::Rain::active),
                             domain: if self.mapped {
@@ -1568,7 +1576,14 @@ impl SceneContribution for Water {
             ambient.display_submitted();
         }
         if self.live_waves.is_some() {
-            self.report.lock().expect("water report").submitted_forcing = self.recorded_forcing;
+            let mut report = self.report.lock().expect("water report");
+            report.submitted_forcing = self.recorded_forcing.as_ref().map(|witness| {
+                (
+                    witness.publication.revision(),
+                    witness.publication.target_band_variances(),
+                )
+            });
+            report.submitted_forcing_witness = self.recorded_forcing.take();
         }
         self.cache_cadence.submit(self.recorded.0, history_advanced);
         self.cascade_cadence

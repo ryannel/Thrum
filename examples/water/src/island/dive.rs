@@ -2,8 +2,10 @@ use super::{
     Wind, island_material, placements, prepare_island_map_at, surf_spectrum, surf_water_profile,
 };
 use crate::{
-    SharedReport,
-    live_wind::{HIGH_LAKE_STATION, Route, Target},
+    SharedMap, SharedReport,
+    live_wind::{
+        self, HIGH_LAKE_STATION, PreparedTarget, Route, SharedField, Target, WindControls,
+    },
 };
 use std::{
     error::Error,
@@ -16,7 +18,7 @@ use std::{
 use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
 use thrum_sea_model::{Forcing, LongWaves, Spectrum};
 use thrum_water::{Optics, Water};
-use thrum_water_model::Field;
+use thrum_water_model::{Field, Stage};
 
 // Keep the inspection camera in the sky shell's altitude range while retaining
 // the island's relative sea, seabed and camera elevations.
@@ -132,17 +134,21 @@ fn dive_map(
     spectrum: &Spectrum,
     vertical_offset: f32,
 ) -> Result<thrum_water_model::Map, Box<dyn Error>> {
-    let lake_stage = if site == DiveSite::HighLake {
-        HIGH_LAKE_STAGE
-    } else {
-        0.0
-    };
+    let lake_stage = (site == DiveSite::HighLake).then_some(Stage {
+        min: if craft {
+            0.0
+        } else {
+            f64::from(HIGH_LAKE_STAGE)
+        },
+        max: f64::from(HIGH_LAKE_STAGE),
+        value: f64::from(HIGH_LAKE_STAGE),
+    });
     let mut map = prepare_island_map_at(
         forcing,
         (site == DiveSite::Swash).then_some(true),
         None,
         f64::from(vertical_offset),
-        f64::from(lake_stage),
+        lake_stage,
     )?;
     if let Some(shelter) = dive_route(site, craft)
         .shelter(Target::Named(wind), forcing, spectrum)
@@ -164,7 +170,22 @@ pub fn build_dive(
     site: DiveSite,
     draw_water: bool,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
-    build(wind, site, draw_water, true, true)
+    build(wind, site, draw_water, true, true, DiveGeometry::Cooked)
+}
+
+/// Run the high-lake controls and craft without the cooked terrain draw.
+/// # Errors
+/// Returns invalid map, spectrum, or control declarations.
+#[doc(hidden)]
+pub fn build_dive_controls(wind: Wind) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
+    build(
+        wind,
+        DiveSite::HighLake,
+        true,
+        true,
+        false,
+        DiveGeometry::CraftOnly,
+    )
 }
 
 /// The unchanged opaque scene used by the paired above-water cost record.
@@ -174,7 +195,7 @@ pub fn build_dive_cost(
     wind: Wind,
     site: DiveSite,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
-    build(wind, site, true, false, false)
+    build(wind, site, true, false, false, DiveGeometry::Cooked)
 }
 
 /// Paired cost arm with the ordinary craft, optics and identical camera route.
@@ -185,7 +206,7 @@ pub fn build_dive_light_cost(
     site: DiveSite,
     under_light: bool,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
-    build(wind, site, true, true, under_light)
+    build(wind, site, true, true, under_light, DiveGeometry::Cooked)
 }
 
 /// The sea or lake under an authored opaque cloud-shade patch.
@@ -207,13 +228,21 @@ pub fn build_dive_shade(
     Ok((game.with_sun_optical_depth(shade), report))
 }
 
+#[derive(Clone, Copy)]
+enum DiveGeometry {
+    Cooked,
+    CraftOnly,
+}
+
 fn build(
     wind: Wind,
     site: DiveSite,
     draw_water: bool,
     draw_craft: bool,
     under_light: bool,
+    geometry: DiveGeometry,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
+    let terrain = matches!(geometry, DiveGeometry::Cooked);
     let (eye_at_surface, vertical_offset, initial_depth, max_depth) = match site {
         DiveSite::Lake => ([183.0, LAKE_LEVEL, 5.0], 0.0, 1.0, 3.4),
         DiveSite::HighLake => (
@@ -273,8 +302,8 @@ fn build(
         };
         profile.deep_scatter = [0.017, 0.049, 0.026];
     }
-    profile.optics = Some(optics);
-    profile.underwater = true;
+    profile.optics = terrain.then_some(optics);
+    profile.underwater = terrain;
     profile.caustics = under_light;
     profile.shafts = under_light;
     let meter_field = if draw_water && under_light {
@@ -290,11 +319,24 @@ fn build(
     } else {
         None
     };
+    let route = dive_route(site, draw_craft);
+    let live = (draw_water && route == Route::HighLakeCraft)
+        .then(|| {
+            let target =
+                PreparedTarget::new(route, Target::Named(wind), &forcing, spectrum.clone())?;
+            Ok::<_, Box<dyn Error>>((wind, target, Arc::new(Mutex::new(None))))
+        })
+        .transpose()?;
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
-    if wind != Wind::Calm && (!lake || draw_craft) {
+    if let Some((_, _, field)) = &live {
+        water = water.with_live_waves(Arc::clone(field))?;
+    }
+    if live.is_some() || (wind != Wind::Calm && (!lake || draw_craft)) {
         water.enable_foam(dive_wind(wind, site, draw_craft).velocity())?;
     }
     let report = water.report();
+    #[cfg(target_arch = "wasm32")]
+    let read_live = live.is_some();
     let game = dive_camera_game(
         eye_at_surface,
         initial_depth,
@@ -302,14 +344,24 @@ fn build(
         &map,
         meter_field,
         optics,
+        live,
     )?;
-    let meshes = dive_meshes(&map, site, eye_at_surface, vertical_offset, draw_craft);
+    #[cfg(target_arch = "wasm32")]
+    let game = if read_live {
+        live_wind::with_lake_readout(game, Arc::clone(&report))
+    } else {
+        game
+    };
     let [x, level, z] = eye_at_surface;
-    let (game, _) = game.with_meshes_and_texture_lease(
-        meshes,
-        Some(("water island", &island_material(vertical_offset))),
-        &[],
-    )?;
+    let game = if terrain {
+        let meshes = dive_meshes(&map, site, eye_at_surface, vertical_offset, draw_craft);
+        game.with_meshes_and_material(
+            meshes,
+            Some(("water island", &island_material(vertical_offset))),
+        )?
+    } else {
+        game
+    };
     let game = if draw_craft && !surf && site != DiveSite::Pond {
         crate::floating::install_moored_craft(
             game,
@@ -338,6 +390,7 @@ fn dive_camera_game(
     map: &Arc<Mutex<thrum_water_model::Map>>,
     meter_field: Option<Field>,
     optics: Optics,
+    live: Option<(Wind, PreparedTarget, SharedField)>,
 ) -> Result<SkyGame, Box<dyn Error>> {
     let mut controls = Controls::new();
     let depth = controls
@@ -382,6 +435,22 @@ fn dive_camera_game(
         .default(60.0)
         .add()?;
     let solar_time = crate::settings::solar_time(&mut controls)?;
+    let live = live
+        .map(|(wind, initial, field)| {
+            let wind_controls = WindControls::declare(&mut controls, wind, Route::HighLakeCraft)?;
+            let tide = controls
+                .slider("sea.stage", "Tide (m)", -0.5..=0.5)
+                .step(0.01)
+                .default(0.0)
+                .add()?;
+            let lake = controls
+                .slider("lake.stage", "Lake stage (m)", 0.0..=HIGH_LAKE_STAGE)
+                .step(0.01)
+                .default(HIGH_LAKE_STAGE)
+                .add()?;
+            Ok::<_, Box<dyn Error>>((wind, initial, field, wind_controls, tide, lake))
+        })
+        .transpose()?;
     let step = Duration::from_secs_f64(STEP_SECONDS);
     let initial_camera = camera(eye_at_surface, initial_depth, 45.0, 90.0, 105.0);
     let presentation_camera = Arc::new(Mutex::new((initial_camera, 0.0)));
@@ -412,6 +481,27 @@ fn dive_camera_game(
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(step)?;
+    let game = if let Some((wind, initial, field, controls, tide, lake)) = live {
+        let game = live_wind::install(
+            game,
+            controls,
+            (tide, Some(lake)),
+            wind,
+            initial,
+            SharedField::clone(&field),
+            SharedMap::clone(map),
+        )?;
+        return Ok(with_live_camera(
+            game,
+            field,
+            presentation_camera,
+            optics,
+            step,
+            eye_at_surface[1],
+        ));
+    } else {
+        game
+    };
     if let Some(field) = meter_field {
         let wave_tick = Arc::new(AtomicU64::new(1));
         let field = Arc::new(field);
@@ -451,6 +541,76 @@ fn dive_camera_game(
     } else {
         Ok(game)
     }
+}
+
+fn with_live_camera(
+    game: SkyGame,
+    field: SharedField,
+    camera: Arc<Mutex<(Camera, f32)>>,
+    optics: Optics,
+    step: Duration,
+    initial_level: f32,
+) -> SkyGame {
+    let camera_field = SharedField::clone(&field);
+    let downwelling = optics.downwelling.map(f64::from);
+    game.with_endpoint_camera(move |source, alpha| {
+        let (mut pose, follow) = *camera.lock().expect("dive camera");
+        let eye = glam::Vec3::from_array(pose.position);
+        let forward = (glam::Vec3::from_array(pose.target) - eye).normalize();
+        let [x, _, z] = (eye + forward * 0.1).to_array().map(f64::from);
+        let surface = camera_field
+            .lock()
+            .expect("dive field")
+            .as_ref()
+            .and_then(|field| {
+                field.analytic_surface(
+                    source,
+                    alpha,
+                    display_time(source.tick, alpha, step),
+                    [x, z],
+                )
+            });
+        if let Some((level, surface)) = surface {
+            let offset = (surface.sample.height - level)
+                .mul_add(f64::from(follow), level - f64::from(initial_level));
+            let offset = camera_height(offset);
+            pose.position[1] += offset;
+            pose.target[1] += offset;
+        }
+        pose
+    })
+    .with_meter_medium(move |pose, source, alpha| {
+        let [x, y, z] = pose.position.map(f64::from);
+        let surface = field
+            .lock()
+            .expect("dive field")
+            .as_ref()
+            .and_then(|field| {
+                field.analytic_surface(
+                    source,
+                    alpha,
+                    display_time(source.tick, alpha, step),
+                    [x, z],
+                )
+            });
+        let Some((_, surface)) = surface.filter(|(_, surface)| surface.wet) else {
+            return [1.0; 3];
+        };
+        thrum_water_model::meter_light_factor(
+            surface.sample.height - y,
+            downwelling,
+            SURFACE_TRANSMISSION,
+        )
+        .map(adapt_transmission)
+    })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "camera positions use GPU metres"
+)]
+fn camera_height(height: f64) -> f32 {
+    height as f32
 }
 
 #[expect(

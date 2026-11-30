@@ -1086,6 +1086,62 @@ try {
     assert(await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='wind.preset').value")==='custom',
       'a changed physical slider should select custom');
     await capture('live-open-sea');
+    const lakeWitness=()=>evaluate("game.report();globalThis.waterLakeForcing??null");
+    const lakeControls=()=>evaluate("JSON.parse(game.controls_json()).controls");
+    const windKeys=keys.slice(1,6);
+    const physical=controls=>windKeys.map(key=>controls.find(control=>control.key===key).value);
+    const lakeEndpoint=async(previous,name)=>{
+      let witness;
+      try{
+        await until(async()=>{
+          if(await evaluate('game.frame_ready()'))await drive(1000/60);
+          witness=await lakeWitness();
+          return witness?.[0]>previous;
+        },`submitted high-lake ${name}`,12000);
+      }catch(error){
+        result.lake_diagnostic=await evaluate("({frame:game.frame_info(),status:game.report(),witness:globalThis.waterLakeForcing??null,faults:__faults,uploads:__forcingUploads})");
+        result.lake_diagnostic.console=cdp.faults;
+        throw error;
+      }
+      return witness;
+    };
+    const lakeStartup={};
+    result.high_lake=[];
+    for(const name of ['trade','strong']){
+      const search=`?dive=${name}&location=lake-high-stage`;
+      await navigate(search);
+      now=0;
+      const witness=await lakeEndpoint(-1,`${name} startup`);
+      assert(witness[0]===0,JSON.stringify({name,witness}));
+      const controls=await lakeControls();
+      lakeStartup[name]={witness,physical:physical(controls)};
+      result.high_lake.push({name,action:'startup',witness});
+      result.high_lake_controls=controls.filter(control=>[...keys,'lake.stage'].includes(control.key));
+    }
+    assert(JSON.stringify(lakeStartup.trade.physical)===JSON.stringify(lakeStartup.strong.physical),
+      'Trade and Strong must have identical high-lake control values');
+    assert([0.006,0.0042,0.0031].every((power,i)=>Math.abs(power-lakeStartup.trade.witness[i+1])<1e-14)
+      && lakeStartup.trade.witness[5]===1,'Trade lost the authored short-mode powers or unit lake gain');
+    assert(lakeStartup.strong.witness[5]>0 && lakeStartup.strong.witness[5]<1
+      && lakeStartup.strong.witness.slice(1,4).every((power,i)=>power!==lakeStartup.trade.witness[i+1]),
+      'Strong lost the ordinary short-mode powers or fetch-derived lake gain');
+    let revision=0;
+    for(const [name,action] of [['trade','click'],['strong','click'],['trade','file'],['strong','file']]){
+      if(action==='click'){
+        await evaluate(`game.edit_control('wind.preset',${JSON.stringify(name)})`);
+      }else{
+        const parameters=JSON.stringify({'wind.preset':name,'wind.speed':13,'lake.stage':2.7,'sea.stage':0.25});
+        await evaluate(`(()=>{const refusal=game.apply_params(${JSON.stringify(parameters)});if(refusal)throw Error(refusal)})()`);
+      }
+      const witness=await lakeEndpoint(revision,`${name} ${action}`);
+      assert(JSON.stringify(witness.slice(1))===JSON.stringify(lakeStartup[name].witness.slice(1)),
+        JSON.stringify({name,action,witness,startup:lakeStartup[name]}));
+      assert(JSON.stringify(physical(await lakeControls()))===JSON.stringify(lakeStartup[name].physical),
+        `${name} ${action} changed a high-lake physical value`);
+      result.high_lake.push({name,action,witness});
+      revision=witness[0];
+    }
+    await capture('live-high-lake');
   } else if(mode==='clouds'){
     for(const [name,search] of cloudSelection==='matrix' ? cloudMatrix : [['clouds-fixed',route]]){
       if(search!==route){

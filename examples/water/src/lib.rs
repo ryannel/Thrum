@@ -251,7 +251,12 @@ pub(crate) fn build_open_sea(
     let (water, map, live) = if let Some(wind) = wind.filter(|_| draw_water && clouds.is_none()) {
         let forcing = wind.forcing();
         let spectrum = Spectrum::build(&forcing)?;
-        let initial = live_wind::prepare_spectrum(spectrum.clone(), &forcing)?;
+        let initial = live_wind::PreparedTarget::new(
+            live_wind::Route::OpenSea,
+            live_wind::Target::Named(wind),
+            &forcing,
+            spectrum.clone(),
+        )?;
         let (water, map) = open_water_with_spectrum(&forcing, spectrum, true, true)?;
         let controls =
             live_wind::WindControls::declare(&mut controls, wind, live_wind::Route::OpenSea)?;
@@ -348,7 +353,7 @@ pub(crate) fn build_open_sea(
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;
     let game = if let Some((controls, wind, initial, field)) = live {
-        live_wind::install(game, controls, stage, wind, initial, field, map)?
+        live_wind::install(game, controls, (stage, None), wind, initial, field, map)?
     } else {
         game
     };

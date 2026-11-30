@@ -531,7 +531,7 @@ pub struct SkyScene {
     overlay: DisplayOverlay,
 }
 
-struct PresentationCamera(Box<dyn Fn(f32) -> Camera + Send>);
+struct PresentationCamera(Box<dyn Fn(SourceTick, f32) -> Camera + Send>);
 
 impl std::fmt::Debug for PresentationCamera {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -583,7 +583,7 @@ impl SceneSource<SourceTick> for SkyScene {
         let camera = self
             .presentation_camera
             .as_ref()
-            .map_or(self.sky.camera, |sample| (sample.0)(alpha));
+            .map_or(self.sky.camera, |sample| (sample.0)(source, alpha));
         let view = camera
             .view(extent)?
             .with_temporal_inputs(self.sky.temporal_inputs || self.temporal_sampling);
@@ -1033,9 +1033,15 @@ impl SkyGame {
 
     /// Sample a game-owned camera from the same interpolation fraction used to draw the scene.
     #[must_use]
-    pub fn with_presentation_camera(
+    pub fn with_presentation_camera(self, camera: impl Fn(f32) -> Camera + Send + 'static) -> Self {
+        self.with_endpoint_camera(move |_, alpha| camera(alpha))
+    }
+
+    /// Sample a game-owned camera using the presented world endpoint and interpolation fraction.
+    #[must_use]
+    pub fn with_endpoint_camera(
         mut self,
-        camera: impl Fn(f32) -> Camera + Send + 'static,
+        camera: impl Fn(SourceTick, f32) -> Camera + Send + 'static,
     ) -> Self {
         self.presentation_camera = Some(PresentationCamera(Box::new(camera)));
         self

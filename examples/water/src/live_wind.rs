@@ -1,4 +1,5 @@
 use std::{
+    collections::VecDeque,
     error::Error,
     sync::{Arc, Mutex, mpsc},
     time::Duration,
@@ -7,8 +8,9 @@ use std::{
 use thrum_app::sky::{
     ControlId, Controls, Display, Edited, SceneControls, SkyGame, Slider, Text, Value,
 };
-use thrum_sea::{ForcingField, PreparedForcing};
+use thrum_sea::PreparedForcing;
 use thrum_sea_model::{Forcing, GRAVITY, SeaError, Spectrum, Swell};
+use thrum_water::LiveForcing;
 use thrum_water_model::{ShelterEnergies, WaterError};
 
 #[cfg(target_arch = "wasm32")]
@@ -28,7 +30,7 @@ const PRESETS: [Wind; 5] = [
     Wind::Gale,
 ];
 const NAMES: &[&str] = &["calm", "breeze", "trade", "strong", "gale", "custom"];
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "wind.preset",
     "wind.speed",
     "wind.direction",
@@ -36,8 +38,10 @@ const KEYS: [&str; 7] = [
     "swell.period",
     "swell.direction",
     "sea.stage",
+    "lake.stage",
 ];
 const RESPONSE_SECONDS: f64 = 0.85;
+const HISTORY_TICKS: u64 = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Target {
@@ -70,6 +74,8 @@ impl Target {
 }
 
 pub(super) const HIGH_LAKE_STATION: [f32; 2] = [190.0, 0.0];
+const LAKE_CREST_MODES: [([i32; 2], f64); 3] =
+    [([65, -9], 0.0060), ([68, 8], 0.0042), ([58, 22], 0.0031)];
 
 /// The route selects the authored preset interpretation and the fixed wave basis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +92,7 @@ impl Route {
             // Their phases put the crest group at the inspection station at 10 s.
             let band = &mut spectrum.cascades[0];
             let step = std::f64::consts::TAU / band.length();
-            for (lattice, power) in [([65, -9], 0.0060), ([68, 8], 0.0042), ([58, 22], 0.0031)] {
+            for (lattice, power) in LAKE_CREST_MODES {
                 let [kx, kz] = lattice.map(|axis| f64::from(axis) * step);
                 let omega = (9.81 * kx.hypot(kz)).sqrt();
                 let [x, z] = HIGH_LAKE_STATION.map(f64::from);
@@ -123,6 +129,43 @@ impl Route {
         }
         Ok(Some([lake, ShelterEnergies::prepare(forcing, pond)?]))
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn with_lake_readout(game: SkyGame, report: crate::SharedReport) -> SkyGame {
+    game.with_status_readouts(move |_| {
+        let report = report.lock().expect("water report");
+        let Some(witness) = &report.submitted_forcing_witness else {
+            return;
+        };
+        let Some(gains) = witness.target_gains(1) else {
+            return;
+        };
+        let publication = &witness.publication;
+        let band = &publication.transition().target().cascades[0];
+        let step = std::f64::consts::TAU / band.length();
+        let result = js_sys::Array::new();
+        result.push(&f64::from(u32::try_from(publication.revision()).unwrap_or(u32::MAX)).into());
+        for (lattice, _) in LAKE_CREST_MODES {
+            let vector = lattice.map(|axis| (f64::from(axis) * step).to_bits());
+            let Some(component) = band
+                .components()
+                .iter()
+                .find(|wave| wave.wave_vector.map(f64::to_bits) == vector)
+            else {
+                return;
+            };
+            result.push(&(0.5 * component.amplitude.powi(2)).into());
+        }
+        for gain in gains {
+            result.push(&gain.into());
+        }
+        drop(js_sys::Reflect::set(
+            &js_sys::global(),
+            &"waterLakeForcing".into(),
+            &result,
+        ));
+    })
 }
 
 #[expect(
@@ -255,10 +298,10 @@ impl WindControls {
 struct Request {
     revision: u64,
     target: Target,
-    sea_stage: f32,
+    stage: [f32; 2],
 }
 
-struct PreparedTarget {
+pub(super) struct PreparedTarget {
     sea: PreparedForcing,
     shelter: Option<[ShelterEnergies; 2]>,
 }
@@ -270,19 +313,29 @@ fn prepare(route: Route, target: Target) -> Prepared {
     let spectrum = route
         .spectrum(target, &forcing)
         .map_err(|error| error.to_string())?;
-    let shelter = route
-        .shelter(target, &forcing, &spectrum)
-        .map_err(|error| format!("{error:?}"))?;
-    let sea = prepare_spectrum(spectrum, &forcing).map_err(|error| error.to_string())?;
-    Ok(PreparedTarget { sea, shelter })
+    PreparedTarget::new(route, target, &forcing, spectrum).map_err(|error| error.to_string())
 }
 
-pub(super) fn prepare_spectrum(
-    spectrum: Spectrum,
-    forcing: &Forcing,
-) -> Result<PreparedForcing, thrum_sea::ForcingError> {
-    let (z, x) = forcing.wind_direction.sin_cos();
-    PreparedForcing::new(spectrum)?.with_wind([x, z].map(|axis| axis * forcing.wind_speed))
+impl PreparedTarget {
+    pub(super) fn new(
+        route: Route,
+        target: Target,
+        forcing: &Forcing,
+        spectrum: Spectrum,
+    ) -> Result<Self, Box<dyn Error>> {
+        let shelter = route
+            .shelter(target, forcing, &spectrum)
+            .map_err(|error| format!("{error:?}"))?;
+        let (z, x) = forcing.wind_direction.sin_cos();
+        let sea = PreparedForcing::new(spectrum)?
+            .with_wind([x, z].map(|axis| axis * forcing.wind_speed))?;
+        Ok(Self { sea, shelter })
+    }
+
+    fn into_parts(self) -> (PreparedForcing, Vec<(usize, ShelterEnergies)>) {
+        let shelter = (1..).zip(self.shelter.into_iter().flatten()).collect();
+        (self.sea, shelter)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -383,55 +436,81 @@ fn report(reason: &str) {
     eprintln!("water forcing: {reason}");
 }
 
-pub(super) type SharedField = Arc<Mutex<Option<ForcingField>>>;
+pub(super) type SharedField = Arc<Mutex<Option<LiveForcing>>>;
 
 pub(super) fn install(
     game: SkyGame,
     controls: WindControls,
-    sea_stage: Slider,
+    stages: (Slider, Option<Slider>),
     initial: Wind,
-    initial_spectrum: PreparedForcing,
+    initial_spectrum: PreparedTarget,
     field: SharedField,
     map: SharedMap,
 ) -> Result<SkyGame, Box<dyn Error>> {
     let pending = Arc::new(Mutex::new(None));
     let accepted = Arc::clone(&pending);
-    let mut worker = Worker::new(controls.route, &initial_spectrum)?;
+    let mut worker = Worker::new(controls.route, &initial_spectrum.sea)?;
     let mut current = Target::Named(initial);
+    let mut recent_targets = VecDeque::from([(0, current)]);
     let mut committed_revision = 0;
     let mut initial_spectrum = Some(initial_spectrum);
     let mut source = None;
-    let game = game.with_scene_controls(&KEYS, move |snapshot, _| {
+    let keys = if stages.1.is_some() {
+        &KEYS[..]
+    } else {
+        &KEYS[..7]
+    };
+    let game = game.with_scene_controls(keys, move |snapshot, _| {
         *accepted.lock().expect("water edits") = Some(Request {
             target: controls.target(snapshot),
             revision: snapshot.revision(),
-            sea_stage: snapshot.number(sea_stage).expect("registered sea stage"),
+            stage: [
+                snapshot.number(stages.0).expect("registered sea stage"),
+                stages
+                    .1
+                    .and_then(|stage| snapshot.number(stage))
+                    .unwrap_or_default(),
+            ],
         });
     })?;
     Ok(
-        game.with_fixed_update_endpoint(move |endpoint, step: Duration| {
+        game.and_fixed_update_endpoint(move |endpoint, step: Duration| {
             let mut field = field.lock().expect("committed sea field");
             let request = pending.lock().expect("water edits").take();
             if let Some(initial) = initial_spectrum.take() {
+                let (sea, shelter) = initial.into_parts();
                 *field = Some(
-                    ForcingField::new(endpoint, 0, initial, step, 12, RESPONSE_SECONDS)
-                        .expect("validated initial sea field"),
+                    LiveForcing::new(
+                        endpoint,
+                        sea,
+                        shelter,
+                        step,
+                        HISTORY_TICKS,
+                        RESPONSE_SECONDS,
+                    )
+                    .expect("validated initial sea field"),
                 );
             }
             let field = field.as_mut().expect("seeded sea field");
             if source.is_some_and(|old| old != (endpoint.epoch, endpoint.timeline)) {
                 worker.invalidate();
-                committed_revision = field.latest().revision().max(committed_revision);
                 if let Err(error) = field.restore(endpoint) {
                     report(&error.to_string());
+                } else {
+                    let revision = field.revision();
+                    recent_targets.retain(|(saved, _)| *saved <= revision);
+                    current = recent_targets.back().expect("restored target").1;
+                    if let Some(restored) = field.map_at(endpoint) {
+                        *map.lock().expect("restored water map") = restored.clone();
+                    }
                 }
             }
             source = Some((endpoint.epoch, endpoint.timeline));
-            if let Some(request) = request {
+            if let Some(request) = request.filter(|request| request.revision > committed_revision) {
                 if request.target == current {
                     committed_revision = request.revision;
                     worker.pending = None;
-                    publish_stage(&map, request.sea_stage);
+                    publish_stages(&map, request.stage, stages.1.is_some());
                 } else {
                     worker.request(request);
                 }
@@ -440,29 +519,54 @@ pub(super) fn install(
                 && request.revision > committed_revision
             {
                 match result.and_then(|target| {
-                    debug_assert!(target.shelter.is_none(), "only the exposed sea runs live");
+                    let (sea, shelter) = target.into_parts();
                     field
-                        .commit(endpoint, request.revision, target.sea, RESPONSE_SECONDS)
+                        .commit(endpoint, request.revision, sea, shelter, RESPONSE_SECONDS)
                         .map_err(|error| error.to_string())
                 }) {
-                    Ok(_) => {
+                    Ok(()) => {
                         current = request.target;
                         committed_revision = request.revision;
-                        publish_stage(&map, request.sea_stage);
+                        recent_targets.push_back((request.revision, current));
+                        if recent_targets.len()
+                            > usize::try_from(HISTORY_TICKS + 1).expect("bounded history")
+                        {
+                            recent_targets.pop_front();
+                        }
+                        publish_stages(&map, request.stage, stages.1.is_some());
                     }
                     Err(error) => report(&error),
                 }
             }
+            field.record_map(endpoint, &map.lock().expect("published water map"));
             worker.start_pending();
         }),
     )
 }
 
-fn publish_stage(map: &SharedMap, stage: f32) {
-    map.lock()
-        .expect("sea map")
-        .set_stage(0, f64::from(stage))
-        .expect("bounded sea stage");
+fn publish_stages(map: &SharedMap, stages: [f32; 2], lake: bool) {
+    let mut map = map.lock().expect("water map");
+    let stages = &stages[..=usize::from(lake)];
+    if stages.iter().enumerate().any(|(id, &stage)| {
+        map.body(id)
+            .expect("stage-controlled body")
+            .stage
+            .value
+            .to_bits()
+            != f64::from(stage).to_bits()
+    }) {
+        let values: Vec<_> = (0..)
+            .map_while(|id| {
+                let body = map.body(id)?;
+                Some(
+                    stages
+                        .get(id)
+                        .map_or(body.stage.value, |&stage| f64::from(stage)),
+                )
+            })
+            .collect();
+        *map = map.sample_stages(&values).expect("bounded water stages");
+    }
 }
 
 #[cfg(test)]

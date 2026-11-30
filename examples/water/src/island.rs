@@ -15,7 +15,10 @@ use crate::{SharedMap, SharedReport};
 
 mod dive;
 mod rain_yard;
-pub use dive::{DiveSite, build_dive, build_dive_cost, build_dive_light_cost, build_dive_shade};
+pub use dive::{
+    DiveSite, build_dive, build_dive_controls, build_dive_cost, build_dive_light_cost,
+    build_dive_shade,
+};
 
 pub(crate) fn island_material(vertical_offset: f32) -> String {
     format!(
@@ -193,7 +196,7 @@ fn prepare_island_map(
     surf: Option<bool>,
     yard: Option<&rain_yard::Yard>,
 ) -> Result<Map, Box<dyn Error>> {
-    prepare_island_map_at(forcing, surf, yard, 0.0, 0.0)
+    prepare_island_map_at(forcing, surf, yard, 0.0, None)
 }
 
 fn prepare_island_map_at(
@@ -201,23 +204,27 @@ fn prepare_island_map_at(
     surf: Option<bool>,
     yard: Option<&rain_yard::Yard>,
     vertical_offset: f64,
-    lake_stage: f64,
+    lake_stage: Option<Stage>,
 ) -> Result<Map, Box<dyn Error>> {
     let mut bed = terrain_bed(include_bytes!("../assets/meshes/island.bin"))?;
-    let mut declarations = bodies(forcing, if surf.is_some() { 0.5 } else { 0.0 });
+    let live_stage = lake_stage.is_some_and(|stage| stage.min < stage.max);
+    let mut declarations = bodies(
+        forcing,
+        if surf.is_some() || live_stage {
+            0.5
+        } else {
+            0.0
+        },
+    );
     if let Some(yard) = yard {
         declarations.push(yard.body()?);
     }
-    if lake_stage != 0.0 {
+    if let Some(lake_stage) = lake_stage {
         let lake = declarations
             .iter_mut()
             .find(|body| body.name == "Lake")
             .ok_or("island dive requires a lake")?;
-        lake.stage = Stage {
-            min: lake_stage,
-            max: lake_stage,
-            value: lake_stage,
-        };
+        lake.stage = lake_stage;
     }
     if vertical_offset != 0.0 {
         let (origin, spacing, size) = bed.lattice();

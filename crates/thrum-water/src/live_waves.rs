@@ -1,13 +1,344 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use thrum_render::contribution::EffectTime;
-use thrum_sea::{ForcingField, ForcingPublication};
-use thrum_sea_model::{Cascade, Component, Spectrum, Transition};
+use thrum_render::extract::SourceTick;
+use thrum_sea::{ForcingField, ForcingPublication, PreparedForcing};
+use thrum_sea_model::{Cascade, Component, LongWaves, Spectrum, Transition};
+use thrum_water_model::{Map, ShelterEnergies, Surface, limit};
 
-use crate::{offshore_displacement, optics::MirrorRoughness, records};
+use crate::{WaterError, offshore_displacement, optics::MirrorRoughness, records};
+
+type BasinEnergies = Vec<(usize, ShelterEnergies)>;
+
+#[derive(Debug)]
+struct ShelterResponse {
+    revision: u64,
+    tick: u64,
+    start: BasinEnergies,
+    target: BasinEnergies,
+}
+
+impl ShelterResponse {
+    fn at(&self, weight: f64) -> impl Iterator<Item = (usize, ShelterEnergies)> + '_ {
+        self.start
+            .iter()
+            .zip(&self.target)
+            .map(move |(&(body, start), &(_, target))| (body, start.blend(target, weight)))
+    }
+}
+
+/// Sea forcing and the basin energies paired with each sea revision.
+/// Fixed updates own writes. Readers use the sea field's clock for both.
+pub struct LiveForcing {
+    sea: ForcingField,
+    shelter: VecDeque<Arc<ShelterResponse>>,
+    maps: VecDeque<(u64, Arc<Map>)>,
+    history_ticks: u64,
+}
+
+impl LiveForcing {
+    /// Seed the field and basin energy endpoints at the world's first endpoint.
+    /// # Errors
+    /// Refuses invalid wave preparation, time values or duplicate basin indices.
+    pub fn new(
+        source: SourceTick,
+        initial: PreparedForcing,
+        shelter: BasinEnergies,
+        step: Duration,
+        history_ticks: u64,
+        response_seconds: f64,
+    ) -> Result<Self, WaterError> {
+        if !shelter.windows(2).all(|pair| pair[0].0 < pair[1].0) {
+            return Err(WaterError::InvalidSpectrum(
+                "basin indices must be in map order".into(),
+            ));
+        }
+        let sea = ForcingField::new(source, 0, initial, step, history_ticks, response_seconds)
+            .map_err(|error| WaterError::InvalidSpectrum(error.to_string()))?;
+        Ok(Self {
+            sea,
+            shelter: VecDeque::from([Arc::new(ShelterResponse {
+                revision: 0,
+                tick: source.tick,
+                start: shelter.clone(),
+                target: shelter,
+            })]),
+            maps: VecDeque::new(),
+            history_ticks,
+        })
+    }
+
+    /// Commit a prepared target and its basin energies together.
+    /// # Errors
+    /// Refuses edits outside the field's publication order or prepared basis.
+    /// # Panics
+    /// Panics if the retained shelter response was lost.
+    pub fn commit(
+        &mut self,
+        source: SourceTick,
+        revision: u64,
+        target: PreparedForcing,
+        shelter: BasinEnergies,
+        response_seconds: f64,
+    ) -> Result<(), WaterError> {
+        let previous = self.shelter.back().expect("current shelter revision");
+        if !previous
+            .target
+            .iter()
+            .map(|entry| entry.0)
+            .eq(shelter.iter().map(|entry| entry.0))
+        {
+            return Err(WaterError::InvalidSpectrum(
+                "live shelter changed the basin basis".into(),
+            ));
+        }
+        let previous_sea = Arc::clone(self.sea.latest());
+        let publication = self
+            .sea
+            .commit(source, revision, target, response_seconds)
+            .map_err(|error| WaterError::InvalidSpectrum(error.to_string()))?;
+        let weight = previous_sea
+            .transition()
+            .weight_at(publication.transition().effective_time())
+            .expect("validated effective time");
+        let start = previous.at(weight).collect();
+        self.shelter.push_back(Arc::new(ShelterResponse {
+            revision,
+            tick: source.tick,
+            start,
+            target: shelter,
+        }));
+        let earliest = source.tick.saturating_sub(self.history_ticks);
+        while self
+            .shelter
+            .get(1)
+            .is_some_and(|response| response.tick <= earliest)
+        {
+            self.shelter.pop_front();
+        }
+        Ok(())
+    }
+
+    /// Rebind the restored sea and shelter response to the new timeline.
+    /// # Errors
+    /// Refuses a restore outside the retained world history.
+    pub fn restore(&mut self, source: SourceTick) -> Result<(), WaterError> {
+        self.sea
+            .restore(source)
+            .map_err(|error| WaterError::InvalidSpectrum(error.to_string()))?;
+        let revision = self.sea.latest().revision();
+        self.shelter
+            .retain(|response| response.revision == revision);
+        self.maps.retain(|(tick, _)| *tick <= source.tick);
+        Ok(())
+    }
+
+    /// Retain the map after applying the tick's stage edits at the forcing boundary.
+    /// An unchanged spatial revision shares the last recorded map.
+    pub fn record_map(&mut self, source: SourceTick, map: &Map) {
+        let committed = self.sea.latest().source();
+        if committed.epoch != source.epoch
+            || committed.timeline != source.timeline
+            || self
+                .maps
+                .back()
+                .is_some_and(|(tick, _)| *tick > source.tick)
+        {
+            return;
+        }
+        if self
+            .maps
+            .back()
+            .is_some_and(|(_, old)| old.spatial_revision() == map.spatial_revision())
+        {
+            return;
+        }
+        if self
+            .maps
+            .back()
+            .is_some_and(|(tick, _)| *tick == source.tick)
+        {
+            self.maps.pop_back();
+        }
+        self.maps.push_back((source.tick, Arc::new(map.clone())));
+        let earliest = source.tick.saturating_sub(self.history_ticks);
+        while self.maps.get(1).is_some_and(|(tick, _)| *tick <= earliest) {
+            self.maps.pop_front();
+        }
+    }
+
+    /// The map published at or before this tick on the current timeline.
+    #[must_use]
+    pub fn map_at(&self, source: SourceTick) -> Option<&Map> {
+        self.map_snapshot(source).map(Arc::as_ref)
+    }
+
+    fn map_snapshot(&self, source: SourceTick) -> Option<&Arc<Map>> {
+        let committed = self.sea.latest().source();
+        if committed.epoch != source.epoch || committed.timeline != source.timeline {
+            return None;
+        }
+        self.maps
+            .iter()
+            .rev()
+            .find_map(|(tick, map)| (*tick <= source.tick).then_some(map))
+    }
+
+    /// Select the sea response paired with the basin energies at this time.
+    #[must_use]
+    pub fn at(&self, epoch: u128, timeline: u64, seconds: f64) -> Option<&Arc<ForcingPublication>> {
+        self.sea.at(epoch, timeline, seconds)
+    }
+
+    /// Revision of the current forcing response, excluding stage-only publications.
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.sea.latest().revision()
+    }
+
+    fn shelter(&self, publication: &ForcingPublication) -> Option<&Arc<ShelterResponse>> {
+        self.shelter
+            .iter()
+            .rev()
+            .find(|entry| entry.revision == publication.revision() && !entry.target.is_empty())
+    }
+
+    /// Evaluate the live still-water row and its analytic long waves at a point.
+    /// All four bands contribute to the depth limit and sheltered energy.
+    #[must_use]
+    pub fn analytic_surface(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        seconds: f64,
+        point: [f64; 2],
+    ) -> Option<(f64, Surface)> {
+        let publication = self.at(source.epoch, source.timeline, seconds)?;
+        let map = self
+            .display_data(source, alpha, seconds, publication)?
+            .sample()?;
+        let sample = map.sample(point)?;
+        let long = publication.transition().long_at(seconds).ok()?;
+        let chop = choppiness(&long);
+        let energies = publication.band_variances_at(seconds).ok()?;
+        let gain = limit(sample.row, sample.depth, energies, map.profile()).gains[0];
+        let mut wave = LongWaves::new(long, chop)
+            .ok()?
+            .scaled(gain)
+            .ok()?
+            .evaluate(point, seconds)
+            .ok()?;
+        let level = sample.row.level;
+        wave.height += level;
+        for (velocity, current) in [0, 2].into_iter().zip(sample.row.current) {
+            wave.velocity[velocity] += current;
+        }
+        for (slope, base) in wave
+            .slope
+            .iter_mut()
+            .zip(map.level_slope(sample.body, point))
+        {
+            *slope += base;
+        }
+        Some((
+            level,
+            Surface {
+                body: Some(sample.body),
+                sample: wave,
+                depth: sample.depth,
+                current: sample.row.current,
+                wet: sample.bed.is_none_or(|bed| wave.height > bed),
+            },
+        ))
+    }
+
+    fn display_data(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        seconds: f64,
+        publication: &ForcingPublication,
+    ) -> Option<DisplayMap> {
+        let current = self.map_snapshot(source)?;
+        let prior = (alpha < 1.0)
+            .then(|| {
+                self.map_snapshot(SourceTick {
+                    tick: source.tick.saturating_sub(1),
+                    ..source
+                })
+            })
+            .flatten()
+            .filter(|prior| !Arc::ptr_eq(prior, current))
+            .cloned();
+        Some(DisplayMap {
+            current: Arc::clone(current),
+            prior,
+            alpha: f64::from(alpha),
+            shelter: self.shelter(publication).cloned(),
+            weight: publication.transition().weight_at(seconds).ok()?,
+        })
+    }
+}
+
+struct DisplayMap {
+    current: Arc<Map>,
+    prior: Option<Arc<Map>>,
+    alpha: f64,
+    shelter: Option<Arc<ShelterResponse>>,
+    weight: f64,
+}
+
+/// CPU forcing inputs associated with a submitted water view.
+#[derive(Clone, Debug)]
+pub struct ForcingWitness {
+    /// The publication selected at presentation time.
+    pub publication: Arc<ForcingPublication>,
+    shelter: Option<Arc<ShelterResponse>>,
+}
+
+impl ForcingWitness {
+    /// The authored target gains for the basin, independent of response progress.
+    #[must_use]
+    pub fn target_gains(&self, body: usize) -> Option<[f64; 4]> {
+        self.shelter
+            .as_ref()?
+            .target
+            .iter()
+            .find_map(|&(candidate, energy)| (candidate == body).then(|| energy.gains()))
+    }
+}
+
+impl DisplayMap {
+    fn sample(self) -> Option<Map> {
+        let map = self.current.as_ref();
+        let mut sample = if let Some(prior) = self.prior {
+            let stages: Vec<_> = (0..)
+                .map_while(|id| match (prior.body(id), map.body(id)) {
+                    (Some(a), Some(b)) => {
+                        Some((b.stage.value - a.stage.value).mul_add(self.alpha, a.stage.value))
+                    }
+                    _ => None,
+                })
+                .collect();
+            map.sample_stages(&stages).ok()?
+        } else {
+            map.clone()
+        };
+        if let Some(response) = self.shelter {
+            for (body, energy) in response.at(self.weight) {
+                sample.set_wave_gains(body, energy.gains()).ok()?;
+            }
+        }
+        Some(sample)
+    }
+}
 
 pub(super) struct LiveWaves {
-    field: Arc<Mutex<Option<ForcingField>>>,
+    field: Arc<Mutex<Option<LiveForcing>>>,
     cached: Option<Revision>,
 }
 
@@ -31,10 +362,12 @@ pub(super) struct Sample {
     pub(super) full_covariance: [f32; 3],
     pub(super) displacement: [f32; 2],
     pub(super) mirror_roughness: MirrorRoughness,
+    pub(super) map: Option<Map>,
+    pub(super) witness: ForcingWitness,
 }
 
 impl LiveWaves {
-    pub(super) const fn new(field: Arc<Mutex<Option<ForcingField>>>) -> Self {
+    pub(super) const fn new(field: Arc<Mutex<Option<LiveForcing>>>) -> Self {
         Self {
             field,
             cached: None,
@@ -46,9 +379,19 @@ impl LiveWaves {
         reason = "surface settings use bounded GPU metres and variance"
     )]
     pub(super) fn sample(&mut self, time: EffectTime, seconds: f64) -> Option<Sample> {
-        let publication = {
+        let (publication, map) = {
             let field = self.field.lock().expect("water forcing");
-            Arc::clone(field.as_ref()?.at(time.epoch, time.timeline, seconds)?)
+            let field = field.as_ref()?;
+            let publication = field.at(time.epoch, time.timeline, seconds)?;
+            let source = SourceTick {
+                epoch: time.epoch,
+                timeline: time.timeline,
+                tick: time.tick,
+            };
+            (
+                Arc::clone(publication),
+                field.display_data(source, time.alpha, seconds, publication),
+            )
         };
         let transition = publication.transition();
         if self
@@ -63,7 +406,7 @@ impl LiveWaves {
         let long = transition.long_at(seconds).expect("finite display time");
         let unit_contraction =
             thrum_sea_model::contraction_bound(&long, 1.0).expect("prepared long waves");
-        let choppiness = (0.85 / unit_contraction).min(4.0);
+        let choppiness = bounded_choppiness(unit_contraction);
         let weight = transition.weight_at(seconds).expect("finite display time");
         let tail = transition.start().tail_slope_variance * (1.0 - weight)
             + transition.target().tail_slope_variance * weight;
@@ -74,7 +417,13 @@ impl LiveWaves {
         let covariance = records::long_variances(&long);
         let full_covariance = records::long_covariance(&long, 0.0);
         let [start, end] = cached.jacobian_variances;
+        let witness = ForcingWitness {
+            publication: Arc::clone(&publication),
+            shelter: map.as_ref().and_then(|data| data.shelter.clone()),
+        };
         Some(Sample {
+            witness,
+            map: map.and_then(DisplayMap::sample),
             wind: publication
                 .wind_at(seconds)
                 .expect("finite display time")
@@ -99,6 +448,14 @@ impl LiveWaves {
             ),
         })
     }
+}
+
+fn choppiness(long: &[Component]) -> f64 {
+    bounded_choppiness(thrum_sea_model::contraction_bound(long, 1.0).expect("prepared long waves"))
+}
+
+fn bounded_choppiness(contraction: f64) -> f64 {
+    (0.85 / contraction).min(4.0)
 }
 
 impl Revision {

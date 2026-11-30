@@ -449,6 +449,12 @@ impl Transition {
         self.response_seconds
     }
 
+    /// World time at which the start powers were sampled.
+    #[must_use]
+    pub fn effective_time(&self) -> f64 {
+        self.start_time
+    }
+
     /// Fraction of target power at an absolute world time.
     /// # Errors
     /// Rejects a nonfinite time.
