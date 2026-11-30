@@ -25,18 +25,24 @@ Repair ATMOSPHERE’s mapped Sun visibility lookup for the ordinary, compacted a
 
 For the one retention attempt, compare repaired reuse with pre-trial redraw on the same WP6 integration. The control bypasses reuse bookkeeping. Verify submitted readback and per-slot storage on the shipping choice. [WP3 findings](../../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 
-## WP7 Both routes cover the remaining frame cost at 67% output
+## WP7 The residual comparison records what can land at 67% output
 
-Resume the checkpoint `c3363b762ee8` on `build/v1-frame-cost-wp5` with its residual evaluator, fixture,
-four builder passes and open WP7.3. Carry the redraw control forward and apply the current plan when
-reconciling the branch. APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 build in parallel.
-Integrate their landed changes once, then compare the combined release to the control in both orders.
-Keep the original residual check and add its candidate headroom check over the new matched receipts. Preserve WP12's chart currency, WP3 redraw and both frame slots. Recheck the
-candidate's affected Mac and Chrome views. WP7 owns further work on the measured GPU or worker remainder
-until both complete governed routes meet WP7.3. WP4 then hands the six-row comparison to WP17.
-[Combined repair and measurement rules](DESIGN.md#combined-frame-repair-at-67-wp7) ·
-[Builder's handoff](../../../.orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md)
+Close on the existing WP7.1, .2, .4 and .5 passes at checkpoint `3ae249583`. The qualified replay
+earns zero whole-frame gain. Land runtime source only where the existing evidence shows
+non-regression against the parent and byte-identical matched stills. Otherwise land the tooling,
+fixtures and evidence and keep the source on `build/v1-frame-cost-wp5` for WP8.
+[WP7 closeout and replay](DESIGN.md#combined-frame-repair-at-67-wp7)
 
 ## WP4 WP17 receives the integrated frame and its measured cost on both routes
 
-Repeat the matched six-row comparison. A reproducible frame-side deficit on either Apple route requires another scoped repair before the handoff. WP17 retains the scale decision and its full-refresh sitting. [Integrated handoff](DESIGN.md#integrated-handoff)
+Hand WP17 the six-row comparison on the release that actually ships, including signed 67%
+headroom and remaining misses. WP17 owns the quiet full-refresh sitting and scale selection.
+[Integrated handoff](DESIGN.md#integrated-handoff)
+
+## WP8 Both routes have a measured outcome for the 8.33 ms tail at 67% output
+
+After WP4, diagnose the same-binary order effect, then join native buffer commits to GPU starts
+on the tail and trace the first-order exit deadlines. Allow three attempts in total, including
+those diagnostics and at most one supported repair. Close on both-order headroom and resolved exit
+misses, or on stopping evidence with the measured shortfall. WP17 can proceed from WP4.
+[Attempts and stopping rule](DESIGN.md#run-order-and-the-frame-time-tail-wp8)
