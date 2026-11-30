@@ -615,7 +615,7 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -769,17 +769,7 @@
           "review": ""
         }
       ],
-      "diagnosed_for_planner_finding": true,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP6.14 needs new visual direction from the planner for a candidate that connects the wet approach, descent and plunge pool on both targets.",
-        "work": {
-          "commit": "ab50acab3043f1b6a97cf2a306a472ade73a4bc5",
-          "branch": "build/rivers",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
-      }
+      "diagnosed_for_planner_finding": true
     },
     {
       "id": "WP11",

@@ -1058,7 +1058,7 @@
       }
     },
     "WP6": {
-      "definitions": "45c01809cc7a61071f594c1dcf0a8fca69085b7e8ca9fc57c1a2eeede4aee0c0",
+      "definitions": "62965ac5de10624701515f7cd2374eea77e78f6c6d92b3e5ce985879de305d63",
       "reviews": [
         {
           "verdict": "fail",
@@ -1203,8 +1203,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-30T02:14:30Z"
+        "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs new visual direction from the planner for a candidate that connects ",
+        "at": "2026-11-30T02:49:35Z"
       },
       "human_feedback": [
         {
@@ -1612,11 +1612,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-30T02:14:30Z"
+    },
+    {
+      "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs new visual direction from the planner for a candidate that connects the wet approach, descent and plunge pool on both targets. The builder's handoff, .orchestrate/evidence/RIVERS/WP6-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/rivers at ab50acab3043, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP RIVERS WP6: builder: <where the plan provides it>`. The lead judged the curved-mesh take: it is the closest yet and reads as a waterfall front-on, so keep its approach and fix three things rather than start over. (1) The approach is dry: olive ground shows at and behind the lip, so the river surface must run continuously into the lip, with the sheet's top edge sitting under, and blending into, the moving water, never on the bank. (2) The base is hard: the sheet ends in bulbous pillows with a solid outline over the pool. Fade the sheet's lower third into foam and alpha-eroded streaks hidden inside a dense white impact zone (foam, boil and mist cards that overlap the sheet's foot), so no edge meets the pool. (3) The fall is too uniform and opaque: break it into a few uneven tongues with thinner, translucent water near the lip and aerated white water lower down. Close the flank views with rock or bank geometry that hides the sheet's sides, rather than proving the sheet looks right edge-on. Keep the hydraulic bed and contracts as designed. Keep the whole-look gate, and allow one candidate before stopping.",
+      "at": "2026-11-30T02:49:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:14:30Z"
+    "at": "2026-11-30T02:49:35Z"
   },
   "design_history": [
     {
