@@ -52,7 +52,7 @@ impl WaveHistory {
         });
         let views = fields
             .each_ref()
-            .map(|(texture, _)| texture.create_view(&Default::default()));
+            .map(|(texture, _)| texture.create_view(&wgpu::TextureViewDescriptor::default()));
         let parameters = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("accepted water parameters"),
             size: size_of::<Sample>() as u64,
@@ -102,7 +102,7 @@ impl WaveHistory {
         encoder: &mut wgpu::CommandEncoder,
         queue: &wgpu::Queue,
         ambient: &thrum_sea::Ambient,
-        parameters: Parameters,
+        parameters: &Parameters,
         [x, y, z]: [f32; 3],
     ) {
         if let Some(accepted) = &self.accepted {
@@ -124,7 +124,7 @@ impl WaveHistory {
             }
         }
         self.recorded = Some(Sample {
-            parameters,
+            parameters: *parameters,
             camera: [x, y, z, 0.0],
         });
     }

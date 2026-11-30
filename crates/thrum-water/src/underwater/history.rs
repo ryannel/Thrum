@@ -71,7 +71,7 @@ impl History {
             usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
-        let image = texture.create_view(&Default::default());
+        let image = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water lens history inputs"),
             size: size_of::<Parameters>() as u64,

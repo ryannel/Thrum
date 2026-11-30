@@ -279,7 +279,7 @@ impl OpticsBodies {
         published.motion.clear();
         for &(bounds, before_from_world) in boxes {
             published.boxes.push(bounds);
-            if let Some(transform) = before_from_world.filter(|transform| transform.is_finite()) {
+            if let Some(transform) = before_from_world.filter(glam::Mat4::is_finite) {
                 published
                     .motion
                     .push(crate::underwater::history::HullHistory {

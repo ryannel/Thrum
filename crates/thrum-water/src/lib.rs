@@ -1408,7 +1408,7 @@ impl SceneContribution for Water {
             );
         }
         if let Some((history, ambient)) = p.wave_history.as_mut().zip(p.ambient.as_ref()) {
-            history.record(encoder, &p.queue, ambient, parameters, frame.camera);
+            history.record(encoder, &p.queue, ambient, &parameters, frame.camera);
         }
         p.queue
             .write_buffer(&p.parameters, 0, bytemuck::bytes_of(&parameters));
