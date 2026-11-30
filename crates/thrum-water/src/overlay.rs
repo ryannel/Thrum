@@ -174,3 +174,4 @@ impl OverlaySelection {
         self.0.load(Ordering::Relaxed)
     }
 }
+pub(super) mod depth;

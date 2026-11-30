@@ -676,6 +676,9 @@ impl Water {
                 size_of::<records::Parameters>() as u64,
             ));
             resources.push(("water mesh".into(), p.mesh.size()));
+            if let Some(depth) = &p.overlay_depth {
+                resources.push(("water overlay depth".into(), depth.bytes()));
+            }
             if let Some(indices) = &p.indices {
                 resources.push(("water surface triangle indices".into(), indices.size()));
             }
@@ -855,6 +858,13 @@ impl SceneContribution for Water {
             compute: false,
         }
     }
+    fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
+        self.prepared
+            .as_ref()
+            .and_then(|p| p.overlay_depth.as_ref())
+            .is_some_and(|depth| depth.needs_capacity(extent))
+    }
+
     fn rebuild(
         &mut self,
         surface: &SceneSurface<'_>,
@@ -1654,6 +1664,8 @@ impl SceneContribution for Water {
         self.prepared.as_ref().is_some_and(|p| {
             if p.overlay_index() == Some(index) {
                 self.recorded_overlay != 0
+            } else if p.overlay_depth_index() == Some(index) {
+                self.recorded_overlay != 0 && self.recorded_overlay != FieldOverlay::Queries as u32
             } else if index == p.gather_index() {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
             } else if p.shaft_index() == Some(index) {
@@ -1694,6 +1706,11 @@ impl SceneContribution for Water {
                         .expect("exposure side"),
                     quality.shaft_divisor,
                 );
+            } else if p.overlay_depth_index() == Some(index) {
+                p.overlay_depth
+                    .as_ref()
+                    .expect("overlay depth pass")
+                    .encode(pass, frame);
             } else if let Some(cut) = &p.lens_cut {
                 cut.encode(pass);
             }

@@ -8,6 +8,7 @@ use super::{
     interaction::{self, Interaction},
     map_gpu::{self, MapGpu},
     optics::{self, Gather},
+    overlay::depth::Depth,
     query::{self, QueryMailbox, Readback},
     rain::Rain,
     records::Parameters,
@@ -54,7 +55,8 @@ pub(super) struct Prepared {
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
     overlay: Option<wgpu::RenderPipeline>,
-    overlay_shore: Option<wgpu::BindGroup>,
+    overlay_inputs: Option<wgpu::BindGroup>,
+    pub(super) overlay_depth: Option<Depth>,
     pub(super) query_markers: Option<super::overlay::QueryMarkers>,
     spray: Option<wgpu::RenderPipeline>,
     pub(super) surface_sampled_textures: Option<usize>,
@@ -162,10 +164,20 @@ impl Prepared {
         self.spray.as_ref().map(|_| self.surface_index() + 1)
     }
 
+    pub(super) fn overlay_depth_index(&self) -> Option<usize> {
+        self.overlay_depth
+            .as_ref()
+            .map(|_| self.diagnostics_index())
+    }
+
     pub(super) fn overlay_index(&self) -> Option<usize> {
         self.overlay
             .as_ref()
-            .map(|_| self.surface_index() + usize::from(self.spray.is_some()) + 1)
+            .map(|_| self.diagnostics_index() + usize::from(self.overlay_depth.is_some()))
+    }
+
+    fn diagnostics_index(&self) -> usize {
+        self.surface_index() + usize::from(self.spray.is_some()) + 1
     }
 
     pub(super) fn draw_spray(
@@ -197,8 +209,8 @@ impl Prepared {
             return;
         };
         pass.set_pipeline(pipeline);
-        if let Some(shore) = &self.overlay_shore {
-            pass.set_bind_group(1, shore, &[]);
+        if let Some(inputs) = &self.overlay_inputs {
+            pass.set_bind_group(1, inputs, &[]);
         }
         pass.set_bind_group(
             2,
@@ -425,19 +437,21 @@ impl Prepared {
             let read = shafts.declare(&mut graph, field, &surface.accesses, gather_index);
             surface.accesses.push(read);
         }
-        let mut diagnostics = Vec::new();
+        let surface_accesses = surface.accesses.clone();
+        graph.after_opaque.push(surface);
         if self.spray.is_some() {
             let mut spray = spray_declaration();
-            spray.accesses.clone_from(&surface.accesses);
-            diagnostics.push(spray);
+            spray.accesses.clone_from(&surface_accesses);
+            graph.after_opaque.push(spray);
         }
         if self.overlay.is_some() {
             let mut overlay = overlay_declaration();
-            overlay.accesses.clone_from(&surface.accesses);
-            diagnostics.push(overlay);
+            overlay.accesses = surface_accesses;
+            if let Some(depth) = &self.overlay_depth {
+                overlay.accesses.push(depth.declare(&mut graph));
+            }
+            graph.after_opaque.push(overlay);
         }
-        graph.after_opaque.push(surface);
-        graph.after_opaque.extend(diagnostics);
         graph
     }
 }
@@ -473,21 +487,30 @@ pub(super) fn new(
         .transpose()
         .map_err(|error| error.to_string())?;
     let tidal_grid = mapped && map.surf_profile().is_none() && has_tidal_join(map);
-    let overlay_shore = surf
-        .as_ref()
-        .filter(|_| field_overlay.is_some())
-        .map(|surf| {
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("water overlay shore transform"),
-                entries: &SurfGpu::layout(0, wgpu::ShaderStages::FRAGMENT)[..3],
-            });
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("water overlay shore transform"),
-                layout: &layout,
-                entries: &surf.entries(0)[..3],
-            });
-            (layout, group)
+    let overlay_depth = field_overlay.and_then(|_| Depth::new(surface));
+    let overlay_surf = surf.as_ref().filter(|_| field_overlay.is_some());
+    let overlay_inputs = (overlay_surf.is_some() || overlay_depth.is_some()).then(|| {
+        let mut bindings = Vec::new();
+        let mut entries = Vec::new();
+        if let Some(surf) = overlay_surf {
+            bindings.extend_from_slice(&SurfGpu::layout(0, wgpu::ShaderStages::FRAGMENT)[..3]);
+            entries.extend_from_slice(&surf.entries(0)[..3]);
+        }
+        if let Some(depth) = &overlay_depth {
+            bindings.push(Depth::layout());
+            entries.push(depth.entry());
+        }
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("water overlay inputs"),
+            entries: &bindings,
         });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("water overlay inputs"),
+            layout: &layout,
+            entries: &entries,
+        });
+        (layout, group)
+    });
     let geometry = surface_mesh(
         mapped.then_some(map),
         tidal_grid,
@@ -824,7 +847,9 @@ pub(super) fn new(
         (profile.optics, shaft_image.is_some()),
         (
             field_overlay.is_some(),
-            overlay_shore.as_ref().map(|(layout, _)| &**layout),
+            overlay_inputs.as_ref().map(|(layout, _)| &**layout),
+            overlay_surf.is_some(),
+            overlay_depth.is_some(),
             (live_waves || static_crests) && foam.is_some(),
         ),
     )?;
@@ -881,7 +906,8 @@ pub(super) fn new(
         river_pipeline: pipelines.river,
         film: pipelines.film,
         overlay: pipelines.overlay,
-        overlay_shore: overlay_shore.map(|(_, group)| group),
+        overlay_inputs: overlay_inputs.map(|(_, group)| group),
+        overlay_depth,
         query_markers,
         spray: pipelines.spray,
         surface_sampled_textures: pipelines.sampled_textures,
@@ -1081,7 +1107,13 @@ fn surface_pipelines(
     (wet_ground, standing_film): (Option<&thrum_render::wetness::PreparedWetness>, bool),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
-    (field_overlay, overlay_shore, spray): (bool, Option<&wgpu::BindGroupLayout>, bool),
+    (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray): (
+        bool,
+        Option<&wgpu::BindGroupLayout>,
+        bool,
+        bool,
+        bool,
+    ),
 ) -> Result<SurfacePipelines, String> {
     use std::fmt::Write;
 
@@ -1204,10 +1236,15 @@ fn surface_pipelines(
         create_pipeline(surface, layout, environment, &shader, draw)
     };
     let overlay = field_overlay.then(|| {
+        let visibility = if overlay_depth {
+            include_str!("overlay/visibility.wgsl")
+        } else {
+            "fn overlay_visibility(_world: vec3<f32>) -> f32 { return 1.0; }"
+        };
         diagnostic(
-            &overlay_source(waves, foam.is_some(), has_rivers, overlay_shore.is_some()),
+            &overlay_source(waves, foam.is_some(), has_rivers, overlay_shore, visibility),
             SurfaceDraw::Overlay {
-                shore: overlay_shore,
+                inputs: overlay_inputs,
             },
         )
     });
@@ -1297,7 +1334,13 @@ enum ShaderOptics {
     Film,
 }
 
-fn overlay_source(waves: SurfaceWaves, foam: bool, rivers: bool, shore: bool) -> String {
+fn overlay_source(
+    waves: SurfaceWaves,
+    foam: bool,
+    rivers: bool,
+    shore: bool,
+    visibility: &str,
+) -> String {
     let variance = if matches!(waves, SurfaceWaves::Still) {
         "fn overlay_variance(_input: VertexOut) -> f32 { return 0.0; }".into()
     } else {
@@ -1329,7 +1372,7 @@ fn overlay_source(waves: SurfaceWaves, foam: bool, rivers: bool, shore: bool) ->
         "fn overlay_shore(_input: VertexOut) -> vec4<f32> { return vec4(0.0); }".into()
     };
     format!(
-        "{variance}\n{stocks}\n{shore}\n{}",
+        "{variance}\n{stocks}\n{shore}\n{visibility}\n{}",
         include_str!("overlay.wgsl")
     )
 }
@@ -1679,7 +1722,7 @@ enum SurfaceDraw<'a> {
         standing_water: bool,
     },
     Overlay {
-        shore: Option<&'a wgpu::BindGroupLayout>,
+        inputs: Option<&'a wgpu::BindGroupLayout>,
     },
     Spray,
     Lens,
@@ -1732,7 +1775,9 @@ fn create_pipeline(
     };
     let inputs = pass.input_layout(device);
     let inputs = match draw {
-        SurfaceDraw::Overlay { shore: Some(shore) } => shore,
+        SurfaceDraw::Overlay {
+            inputs: Some(overlay_inputs),
+        } => overlay_inputs,
         _ => &inputs,
     };
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

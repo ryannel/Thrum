@@ -59,6 +59,6 @@ fn field_signed(value: f32) -> vec3<f32> {
     let view_y = normalize(view.camera_xyz_time.xyz - input.world).y;
     let depth = input.world.y - reflection_bed(input.world.xz);
     let wet = smoothstep(0.0, 0.08, depth);
-    let coverage = wet * surface_opacity(row, input.world, view_y);
+    let coverage = wet * surface_opacity(row, input.world, view_y) * overlay_visibility(input.world);
     return vec4(colour * (environment_exposure.x * environment_exposure.y), 0.72 * coverage);
 }
