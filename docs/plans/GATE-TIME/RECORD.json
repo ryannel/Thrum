@@ -1955,6 +1955,32 @@
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
         "at": "2026-11-28T17:28:49Z"
+      },
+      "ready_for_review": {
+        "commit": "33782e2c9e8225f43929736ba4fa095daad14414",
+        "checked": "0d22e810e00d204f67b8a0cd707a6b08337e115a",
+        "at": "2026-11-30T07:27:17Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 1236147,
+          "cached": 257863296,
+          "output": 390510,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 1236147,
+          "cached": 257863296,
+          "output": 390510,
+          "turns": 4
+        }
       }
     }
   },
