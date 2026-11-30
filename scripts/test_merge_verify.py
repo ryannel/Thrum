@@ -691,6 +691,27 @@ runpy.run_path(str(script), run_name="__main__")
                     child.terminate()
                 child.communicate(timeout=FIXTURE_TIMEOUT)
 
+    def test_trim_verifies_recovery_when_a_test_shares_a_hard_link(self):
+        deps = self.target / "debug/deps"
+        deps.mkdir(parents=True)
+        older, middle, newer = (deps / name for name in ("older", "middle", "newer"))
+        for timestamp, path in enumerate((older, middle, newer), start=1):
+            path.write_bytes(bytes([timestamp]) * (512 * 1024))
+            path.chmod(0o755)
+            os.utime(path, (timestamp, timestamp))
+        retained_link = self.target / "debug/retained-link"
+        os.link(older, retained_link)
+        before = verify.retained_bytes(self.checkout)
+        cap = before - 256 * 1024
+        with patch.object(verify, "CAP", cap):
+            after = verify.trim(self.checkout, before)
+        self.assertLessEqual(after, cap)
+        self.assertEqual(after, verify.retained_bytes(self.checkout))
+        self.assertFalse(older.exists())
+        self.assertFalse(middle.exists())
+        self.assertTrue(newer.is_file())
+        self.assertTrue(retained_link.is_file())
+
     def test_retention_and_low_space_reclaim_only_cache_artifacts(self):
         self.assert_check(self.run_check(), 0, "cold")
         ordinary = self.root / "target"

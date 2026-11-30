@@ -321,6 +321,51 @@ def test_outputs(debug):
     yield from (path for path in deps.glob("*") if linked_binary(path))
 
 
+def eviction_group(path):
+    # A test under the older Cargo layout may have an adjacent symbol bundle.
+    bundle = path.with_suffix(".dSYM")
+    if (path.is_symlink() or path.is_file()) and (bundle.is_symlink() or bundle.is_dir()):
+        return path, bundle
+    return (path,)
+
+
+def evict(group):
+    for path in group:
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+
+
+def eviction_sizes(groups):
+    paths = [path for group in groups for path in group]
+    try:
+        output = subprocess.check_output(["du", "-skl", *paths])
+        rows = [line.split(b"\t", 1) for line in output.splitlines()]
+        if [name for _, name in rows] == [os.fsencode(path) for path in paths]:
+            return {path: int(blocks) * 1024 for path, (blocks, _) in zip(paths, rows)}
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        pass
+    return {}
+
+
+def trim_tests(checkout, tests, retained):
+    groups = [eviction_group(path) for path in tests]
+    if not groups or retained <= CAP:
+        return retained
+    sizes = eviction_sizes(groups)
+    for group in groups:
+        evict(group)
+        retained -= sum(sizes.get(path, 0) for path in group)
+        # du -l counts every hard link, so the estimate can overstate the
+        # recovery. Always check the real total before declaring the cap met.
+        if not sizes or retained <= CAP:
+            retained = retained_bytes(checkout)
+            if retained <= CAP:
+                return retained
+    return retained_bytes(checkout)
+
+
 def trim(checkout, retained):
     """Reclaim optional outputs before the common host build, under the lease."""
     target = checkout / "target"
@@ -330,23 +375,17 @@ def trim(checkout, retained):
     # libraries and standalone 2D build products to example and test links.
     real_directory(debug)
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
-    groups = [debug / "incremental", debug / "examples", *tests,
-              target / "wasm32-unknown-unknown", *controls, target]
-    for path in groups:
+    for path in (debug / "incremental", debug / "examples"):
+        if retained > CAP and (path.exists() or path.is_symlink()):
+            evict(eviction_group(path))
+            retained = retained_bytes(checkout)
+    retained = trim_tests(checkout, tests, retained)
+    for path in (target / "wasm32-unknown-unknown", *controls, target):
         if retained <= CAP:
             break
-        if path.is_symlink() or path.is_file():
-            path.unlink()
-            bundle = path.with_suffix(".dSYM")
-            if bundle.is_symlink():
-                bundle.unlink()
-            elif bundle.is_dir():
-                shutil.rmtree(bundle)
-        elif path.is_dir():
-            shutil.rmtree(path)
-        else:
-            continue
-        retained = retained_bytes(checkout)
+        if path.exists() or path.is_symlink():
+            evict(eviction_group(path))
+            retained = retained_bytes(checkout)
     return retained
 
 
