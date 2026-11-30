@@ -2348,6 +2348,32 @@
         "by": "plan",
         "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
         "at": "2026-11-30T02:35:28Z"
+      },
+      "ready_for_review": {
+        "commit": "f4096dc5fffe65b544e869b188452559fa9a1394",
+        "checked": "f4096dc5fffe65b544e869b188452559fa9a1394",
+        "at": "2026-11-30T04:21:34Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 487171,
+          "cached": 64906496,
+          "output": 98950,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 487171,
+          "cached": 64906496,
+          "output": 98950,
+          "turns": 1
+        }
       }
     }
   },
