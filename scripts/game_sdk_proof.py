@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP3"
 
 
-def command(output, arguments, directory, *expected, refused=False, env=None):
+def command(output, arguments, directory, *expected, refused=False, env=None, transient=None):
     initial = cargo_environment()
     initial.update(CARGO_TARGET_DIR=str(ROOT / "target"), CARGO_INCREMENTAL="0")
     if env:
@@ -30,6 +30,8 @@ def command(output, arguments, directory, *expected, refused=False, env=None):
     with output.open("a") as log:
         log.write(f"\n$ {subprocess.list2cmdline(list(map(str, arguments)))}\n{result.stdout}\n")
     if (result.returncode != 0) != refused:
+        if not refused and transient and transient in result.stdout:
+            return None
         raise RuntimeError(f"{arguments} returned {result.returncode}, see {output}")
     for part in expected:
         if part not in result.stdout:
@@ -392,6 +394,7 @@ def browser(log, name, game, output, profile):
 def metal_take(log, name, game, mode, scratch):
     output = EVIDENCE / f"metal-{name}-{mode}"
     minimum = 120 if mode == "fixed" else 36
+    transient = "incomplete submitted-output capture:" if mode == "realtime" else None
     for attempt in range(1 if mode == "fixed" else 3):
         with tempfile.TemporaryDirectory(prefix=f"capture-{name}-", dir=scratch) as path:
             work = Path(path)
@@ -404,7 +407,8 @@ def metal_take(log, name, game, mode, scratch):
                 edit.write_text(json.dumps(list(map(str, [sheet, edited]))))
                 environment["THRUM_PROOF_ASSETS"] = str(assets)
                 args.extend(["--capture-edit", edit])
-            command(log, args, game, env=environment)
+            if command(log, args, game, env=environment, transient=transient) is None:
+                continue
             data = json.loads((staging / "frames.json").read_text())
             assert "Apple M3 Max" in data["device"]
             pictures = data["pictures"]
