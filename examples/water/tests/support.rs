@@ -351,10 +351,14 @@ pub(crate) fn foam_buffer<T: bytemuck::Pod>(fixture: &Fixture, buffer: &wgpu::Bu
 }
 
 pub(crate) fn river_store() -> std::path::PathBuf {
-    water_scene::river::store_directory(
-        std::env::var_os("THRUM_WATER_RIVER_STORE").map(std::path::PathBuf::from),
-        std::env::var_os(thrum_app::sky::STORE_VARIABLE)
-            .as_deref()
-            .map(std::path::Path::new),
-    )
+    use std::path::{Path, PathBuf};
+
+    let directory = std::env::var_os("THRUM_WATER_RIVER_STORE").map(PathBuf::from);
+    let cooked = std::env::var_os(thrum_app::sky::STORE_VARIABLE);
+    match (directory, cooked.as_deref().map(Path::new)) {
+        (None, None) => Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(water_scene::river::store_directory(None, None)),
+        (directory, cooked) => water_scene::river::store_directory(directory, cooked),
+    }
 }
