@@ -605,7 +605,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -634,7 +634,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^solo_pause::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.3",
@@ -642,7 +644,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_input::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.4",
@@ -650,7 +654,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_state::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.5",
@@ -658,7 +664,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_events::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.6",
@@ -666,7 +674,9 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP3/check_catalog.py",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.7",
@@ -699,7 +709,9 @@
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP3.10",
@@ -713,17 +725,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "WP3.10 needs an approved RENDER-2D interface that lets frame functions style retained sprite rows while the GPU interpolates their poses.",
-        "work": {
-          "commit": "4d46734eea74dbb3781762e8486c7731e0e7482f",
-          "branch": "build/game-sdk",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/GAME-SDK/WP3-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

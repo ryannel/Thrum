@@ -1481,14 +1481,13 @@
       }
     },
     "WP3": {
-      "definitions": "28fdd998684f1fb762173b791a2585cb05b678168f404346f7875ab20f3bf8fe",
+      "definitions": "2350380a5ee182662215518fb51ab34cc88b388e693f26376c773fb583fcb0b1",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP3: write their items in its done-when file. Its plan names them ",
-        "at": "2026-11-28T17:04:25Z"
-      },
-      "ends_stretch": true
+        "task": "GAME-SDK WP3 needs something no plan provides yet. The builder wrote: WP3.10 needs an approved RENDER-2D interface that ",
+        "at": "2026-11-30T11:59:58Z"
+      }
     },
     "WP20": {
       "definitions": "22c213ab02ff9b9a6a4691fe46a08f9ad1624433f5df9efbb2adff65c4eb1a11",
@@ -1735,11 +1734,15 @@
     {
       "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it. Keep each item's proof proportional to risk and its tests fast (small fixtures, prebuilt games, no wall-clock waits), following WP21's fixture rules.",
       "at": "2026-11-30T10:29:29Z"
+    },
+    {
+      "task": "GAME-SDK WP3 needs something no plan provides yet. The builder wrote: WP3.10 needs an approved RENDER-2D interface that lets frame functions style retained sprite rows while the GPU interpolates their poses. The builder's handoff, .orchestrate/evidence/GAME-SDK/WP3-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/game-sdk at 4d46734eea74, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GAME-SDK WP3: builder: <where the plan provides it>`.",
+      "at": "2026-11-30T11:59:58Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T10:29:29Z"
+    "at": "2026-11-30T11:59:58Z"
   },
   "design_history": [
     {
