@@ -1069,5 +1069,6 @@
 
 - 2026-11-30 WP21 moves the linked game builds ahead of Nextest while keeping the fifteen
   `thrum::it` cases and process-wide declarations isolated. All fifteen passed on their first
-  attempt on the Mac under builder load. The slowest took 6.546 seconds against the ten-second cap.
+  attempt on the Mac under builder load. After moving the executable sources beside the integration
+  test directory, all fifteen still passed and the slowest took 3.507 seconds.
   [Mac evidence and assertion review](../../../.orchestrate/evidence/GAME-SDK/WP21/index.md)
