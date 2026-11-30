@@ -655,3 +655,7 @@
 - 2026-11-30 The three wetting cases took 16–24 s on the loaded serial retry. WP12 reduces their repeated solver setup before WP6 resumes.
   WP8 (`de11c53da`) compacted the adjacent fall-gauge tests. This planner's focused run of the three
   wetting cases reproduced all three ten-second timeouts.
+- 2026-11-30 WP12.1 uses three real flow samples on a shorter valley with one solver thread.
+  On the M3 Max, all three cases passed on their first attempt in 4.402–6.870 s during other builds.
+  The ridge and lip probes, independent flood, continuity, exact top sample and both counterexamples passed.
+  [Target evidence](../../../.orchestrate/evidence/RIVERS/WP12/README.md)

@@ -615,7 +615,7 @@
     {
       "id": "WP12",
       "name": "A small solved valley keeps the three wetting checks fast",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The compact valley exposes both incorrect wetting rules from WP3.8 within the default CPU test budget.",
       "items": [
         {
@@ -624,8 +624,8 @@
           "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum-river-model --test it -E 'test(/^wetting::/)' --no-tests=fail",
           "ask": "Do the three passing cases use a real compact solve and exercise both sides of the ridge and lip thresholds, including the nearest-wet-level and lower-seed-only counterexamples?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP12/README.md",
           "verdict": "",
           "review": ""
         }
