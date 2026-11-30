@@ -183,6 +183,7 @@ struct AdmissionTrace {
     wait_start: f64,
     wait_end: f64,
     pacing: f64,
+    slot_admission_checked: Option<f64>,
     admitted: Option<f64>,
     present: Option<(f64, u64)>,
 }
@@ -349,9 +350,10 @@ impl TransitionProof {
         }
     }
 
-    pub(in crate::app) fn admitted(&mut self) {
+    pub(in crate::app) fn slot_admission(&mut self, media_time: f64, accepted: bool) {
         if let Some(trace) = &mut self.admission {
-            trace.admitted = Some(CACurrentMediaTime());
+            trace.slot_admission_checked = Some(media_time);
+            trace.admitted = accepted.then_some(media_time);
         }
     }
 
@@ -568,6 +570,7 @@ impl TransitionProof {
                     "wait_end": trace.wait_end,
                     "pacing_seconds": trace.pacing,
                     "polls": polls,
+                    "slot_admission_checked": trace.slot_admission_checked,
                     "admitted": trace.admitted,
                     "present_call": trace.present,
                 })

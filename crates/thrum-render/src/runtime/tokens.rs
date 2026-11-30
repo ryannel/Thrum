@@ -48,6 +48,28 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
                 .any(|slot| matches!(slot.state, SlotState::Free))
     }
 
+    /// Skip the optional view after committing the world update and asking for
+    /// tick work. This never extracts a scene or claims a frame slot.
+    ///
+    /// # Errors
+    /// Returns an invalid-state error if the token has no world report.
+    pub fn skip(mut self) -> Result<DriveReport, FrameError> {
+        self.skip_view();
+        let mut report = self
+            .report
+            .take()
+            .ok_or(FrameError::InvalidState("advanced frame already consumed"))?;
+        report.wall = self.wall_start.elapsed();
+        Ok(report)
+    }
+
+    fn skip_view(&mut self) {
+        if let Some((host, report)) = self.host.as_deref_mut().zip(self.report.as_mut()) {
+            host.discard_tick_timing_without_view();
+            host.skip_advance(report, self.recovered_publication);
+        }
+    }
+
     /// Encode and submit the admitted frame once, with an optional acquired surface.
     /// # Errors
     /// Returns a presentation fault after simulation admission; committed ticks
@@ -151,11 +173,7 @@ impl<'a, W: FrameWorld, V: SceneSource<W::Page>> AdvancedFrame<'a, W, V> {
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> Drop for AdvancedFrame<'_, W, V> {
     fn drop(&mut self) {
-        let Some((host, report)) = self.host.as_deref_mut().zip(self.report.as_mut()) else {
-            return;
-        };
-        host.discard_tick_timing_without_view();
-        host.skip_advance(report, self.recovered_publication);
+        self.skip_view();
     }
 }
 

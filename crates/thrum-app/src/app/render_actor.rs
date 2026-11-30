@@ -493,22 +493,6 @@ impl<G: Game> Actor<G> {
         }
     }
 
-    fn advance_retired_target(
-        &mut self,
-        observation: Duration,
-        samples: &mut [Option<FrameSample>],
-    ) -> Result<DriveReport, FrameError> {
-        let report = self.host.advance_without_rendering(observation)?;
-        // Keep both the results drained during a wait and the governor's
-        // completion observations while fixed-rate requests are retired.
-        if self.host.pending_frames() != 0
-            && let Some(sample) = samples.iter_mut().find(|sample| sample.is_none())
-        {
-            *sample = self.host.poll_completed()?;
-        }
-        Ok(report)
-    }
-
     #[expect(
         clippy::too_many_lines,
         reason = "the policy, slot, encode and late drawable gates are one ordered frame operation"
@@ -620,11 +604,27 @@ impl<G: Game> Actor<G> {
                         refusal
                     };
             }
-            return self.advance_retired_target(observation, &mut reply.samples);
+            return advance_retired_target(&mut self.host, observation);
         }
         let mut advanced = self.host.advance(observation)?;
-        if !advanced.can_acquire_serial() {
-            let report = advanced.submit(None)?;
+        let can_acquire = advanced.can_acquire_serial();
+        // GPU polling and due tick work can consume the rest of the target's
+        // lead. Sample at admission while this token exclusively owns the host.
+        let admitted_at = CACurrentMediaTime();
+        let refusal = frame_admission(
+            request.platform.fixed_rate,
+            false,
+            display_target_lead(request.target_media_seconds, admitted_at).status,
+        );
+        if let Some(proof) = &mut self.transition_proof {
+            proof.slot_admission(admitted_at, can_acquire && refusal.is_none());
+        }
+        if refusal.is_some() {
+            reply.target_status = Some(TargetLeadStatus::Late);
+            reply.platform.retire_target = true;
+        }
+        if !can_acquire {
+            let report = advanced.skip()?;
             reply.platform.surface_status = if report.overload.is_some() {
                 SurfaceStatus::WorldOverloaded
             } else if !self.host.world().has_current_page() {
@@ -634,8 +634,11 @@ impl<G: Game> Actor<G> {
             };
             return Ok(report);
         }
+        if let Some(refusal) = refusal {
+            reply.platform.surface_status = refusal;
+            return advanced.skip();
+        }
         if let Some(proof) = &mut self.transition_proof {
-            proof.admitted();
             proof.stage("encoding the scene");
         }
         if let Some(observer) = &mut self.observer {
@@ -1292,6 +1295,15 @@ fn frame_admission(
     } else {
         None
     }
+}
+
+fn advance_retired_target<W: FrameWorld, V: SceneSource<W::Page>>(
+    host: &mut FrameHost<W, V>,
+    observation: Duration,
+) -> Result<DriveReport, FrameError> {
+    // A retired display target still owes the tick stage work posted by the
+    // world advance, even when both view slots are occupied.
+    host.advance(observation)?.skip()
 }
 
 fn drain_frame_reports<T>(samples: &mut [Option<T>], mut take: impl FnMut() -> Option<T>) {

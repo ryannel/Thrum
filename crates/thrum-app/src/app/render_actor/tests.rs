@@ -134,6 +134,113 @@ fn frame_admission_refuses_expired_and_served_fixed_rate_targets() {
 }
 
 #[test]
+fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
+    use super::{SurfaceProfile, advance_retired_target};
+    use crate::{
+        Game, Gpu,
+        sky::{Camera, ContentStatus, Controls, SkyGame},
+    };
+    use std::{sync::Arc, time::Duration};
+    use thrum_render::{
+        capabilities::{DeviceProfile, DeviceRecipe},
+        contribution::{
+            ContributionFrame, ContributionPasses, EffectGraph, SceneContribution, SceneDrawStage,
+            SceneSurface, TickPass,
+        },
+    };
+
+    struct TickQuery(Arc<AtomicBool>);
+
+    impl SceneContribution for TickQuery {
+        fn draw_stages(&self) -> Vec<SceneDrawStage> {
+            Vec::new()
+        }
+
+        fn passes(&self) -> ContributionPasses {
+            ContributionPasses::default()
+        }
+
+        fn rebuild(&mut self, _: &SceneSurface<'_>) -> Result<(), FrameError> {
+            Ok(())
+        }
+
+        fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {}
+
+        fn effect_graph(&self) -> EffectGraph {
+            EffectGraph {
+                tick_passes: vec![TickPass {
+                    name: "test retired target query".into(),
+                    reads: Vec::new(),
+                }],
+                ..EffectGraph::default()
+            }
+        }
+
+        fn tick_has_work(&self, _: usize) -> bool {
+            self.0.load(Ordering::Relaxed)
+        }
+
+        fn tick_submitted(&mut self, passes: &[usize]) {
+            assert_eq!(passes, [0]);
+            assert!(self.0.swap(false, Ordering::Relaxed));
+        }
+    }
+
+    let Some(gpu) =
+        thrum_test_support::gpu("Mac retired target tick query", Some(wgpu::Backend::Metal))
+    else {
+        return;
+    };
+    pollster::block_on(async {
+        let opened = DeviceRecipe {
+            profile: DeviceProfile::Portable,
+            ..DeviceRecipe::default()
+        }
+        .open(&gpu.instance, None)
+        .await
+        .unwrap();
+        assert_eq!(gpu.adapter.get_info().backend, wgpu::Backend::Metal);
+        let step = Duration::from_millis(20);
+        let pending = Arc::new(AtomicBool::new(false));
+        let posted = Arc::clone(&pending);
+        let mut game = SkyGame::new(
+            Controls::new(),
+            Camera::look_at([0.0, 1.7, 6.0], [0.0, 1.0, 0.0], 40.0),
+            |_, _| {},
+        )
+        .with_tick_duration(step)
+        .unwrap()
+        .with_fixed_update(move |tick, _| posted.store(tick == 1, Ordering::Relaxed))
+        .with_contribution(Box::new(TickQuery(Arc::clone(&pending))), || {
+            ContentStatus::Loading
+        });
+        let mut host = game
+            .prepare(
+                Gpu {
+                    device: &opened.device,
+                    queue: &opened.queue,
+                    capabilities: &opened.capabilities,
+                    surface: SurfaceProfile {
+                        extent: [32, 32],
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                    },
+                },
+                Box::new(|| {}),
+            )
+            .await
+            .unwrap()
+            .host;
+        assert!(!pending.load(Ordering::Relaxed));
+        let report = advance_retired_target(&mut host, step).unwrap();
+        assert_eq!((report.tick, report.completed_ticks), (1, 1));
+        assert!(report.dropped_view && !report.submitted && !report.surface_presented);
+        assert!(!pending.load(Ordering::Relaxed));
+        assert_eq!(host.tick_submission_stats().submitted, 1);
+        assert_eq!(host.last_submission(), None);
+    });
+}
+
+#[test]
 fn frame_admission_reply_keeps_the_sample_already_taken_during_a_slot_wait() {
     use super::drain_frame_reports;
 

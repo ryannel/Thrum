@@ -380,14 +380,18 @@ fn tick_stage_admission_answers_exactly_with_and_without_a_view() {
         );
 
         let post = f.schedule(&[1])[0];
-        let token = f.host.advance(Duration::ZERO).unwrap();
-        assert!(token.can_acquire_serial());
-        drop(token);
+        f.hold_view_slots();
+        let submissions = f.host.tick_submission_stats().submitted;
+        let skipped = f.host.advance(Duration::ZERO).unwrap().skip().unwrap();
+        assert_eq!(skipped.completed_ticks, 1);
+        assert!(skipped.dropped_view && !skipped.submitted);
+        assert_eq!(f.host.tick_submission_stats().submitted, submissions + 1);
         f.expect_answers(&[oracle.answer(post)]);
         assert_eq!(
             (view_count(&f.host), f.host.dropped_views()),
             (views, dropped + 3)
         );
+        f.release_view_slots();
 
         f.schedule(&[]);
         let token = f
