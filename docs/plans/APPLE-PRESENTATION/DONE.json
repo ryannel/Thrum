@@ -1340,7 +1340,7 @@
     {
       "id": "WP20",
       "name": "The Mac render worker spends its deadline on work the current display interval needs",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -1372,17 +1372,19 @@
           "statement": "On both complete governed Apple tile routes at 67%, a matched host-only parent/fix comparison accounts for the effect of WP17 admission separately from policy reuse. It reports both orders, host load, policy CPU and wall time, slot waits and retire-to-admit delay, actual present timing and miss counts by cause.",
           "ask": "On the same renderer, compare the original and WP17 admission in isolation, then the selected host changes together. Trace the occupying submission and the next admitted request on each route. Do the measurements distinguish observed completion, late retirement, deliberate pacing and actual worker computation, and give only the resolved return to the frame account?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP20/late-delivery/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Sustained late display-target delivery can stop all presentation with both slots free",
+          "name": "Frame-side misses on projected deadlines are counted as late requests",
+          "item": "WP20.3",
+          "different": "The earlier WP20.3 failure paired a slot retirement with the wrong admission. This failure assigns a missed projected deadline to late delivery even though the worker reached it in time.",
           "repeat": false
         }
       ]

@@ -2391,7 +2391,7 @@
         {
           "verdict": "fail",
           "commit": "d891752b28262b8db3fa7eb30a98a15b3d0e7ce7",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review-2.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "pass",
@@ -2420,6 +2420,41 @@
             "turns": 1
           },
           "at": "2026-11-30T07:42:03Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "f407995385b2a47c640370a8d3cb05b6b9b29f1d",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Frame-side misses on projected deadlines are counted as late requests",
+              "item": "WP20.3",
+              "different": "The earlier WP20.3 failure paired a slot retirement with the wrong admission. This failure assigns a missed projected deadline to late delivery even though the worker reached it in time.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP20 fails WP20.3. Late callbacks can now restart presentation, and the two-slot limit, world advancement and ordered replies held on both Mac routes. The refresh account counts the empty intervals correctly, but it can attribute a missed deadline to late delivery even when a frame was admitted for that deadline and crossed it during submission.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 151706,
+            "cached": 5909888,
+            "output": 16363,
+            "turns": 1
+          },
+          "at": "2026-11-30T09:13:29Z"
         }
       ],
       "authorised": {
