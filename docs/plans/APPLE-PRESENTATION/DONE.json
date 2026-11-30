@@ -1340,7 +1340,7 @@
     {
       "id": "WP20",
       "name": "The Mac render worker spends its deadline on work the current display interval needs",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -1374,20 +1374,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP20/projection-attribution/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md"
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Frame-side misses on projected deadlines are counted as late requests",
-          "item": "WP20.3",
-          "different": "The earlier WP20.3 failure paired a slot retirement with the wrong admission. This failure assigns a missed projected deadline to late delivery even though the worker reached it in time.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP17",

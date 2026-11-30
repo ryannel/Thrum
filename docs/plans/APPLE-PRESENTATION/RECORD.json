@@ -2424,7 +2424,7 @@
         {
           "verdict": "fail",
           "commit": "f407995385b2a47c640370a8d3cb05b6b9b29f1d",
-          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review-3.md",
           "items": {
             "WP20.1": "pass",
             "WP20.2": "pass",
@@ -2455,6 +2455,33 @@
             "turns": 1
           },
           "at": "2026-11-30T09:13:29Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "35dfac5e802a005a1a8f81e6e0826d406416e0cc",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+          "items": {
+            "WP20.1": "pass",
+            "WP20.2": "pass",
+            "WP20.3": "pass"
+          },
+          "summary": "WP20 passes all three items. The Mac worker reuses settled extent decisions, advances due world work through refused views, and now assigns projected misses to the interval the worker attempted. On the landed renderer, I counted 115 shared present intervals in the redraw parent and zero in the repaired arms across both routes and both orders.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 179660,
+            "cached": 10175744,
+            "output": 22198,
+            "turns": 1
+          },
+          "at": "2026-11-30T10:11:31Z"
         }
       ],
       "authorised": {
@@ -2487,6 +2514,13 @@
           "output": 46084,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "35dfac5e802a005a1a8f81e6e0826d406416e0cc",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md",
+        "checked": "6a73eab62ea1eb01fc6b7de66cc08d8725be4a93",
+        "at": "2026-11-30T10:11:31Z"
       }
     }
   },
