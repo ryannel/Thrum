@@ -180,7 +180,7 @@ fn fixed_endpoints_admit_or_coalesce_the_same_high_lake_drag() {
 thrum_test_support::macos_gpu_test! {
 fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
     use std::time::Duration;
-    use thrum_app::offscreen::Offscreen;
+    use thrum_app::{offscreen::Offscreen, sky::SkyGame};
     use thrum_render::capabilities::DeviceProfile;
     use water_scene::island::{Wind, record_dive_controls, replay_dive_controls};
 
@@ -190,6 +190,14 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         DeviceProfile::Portable,
         &thrum_test_support::Restriction::default(),
     ) else { return };
+    let submit = |host: &mut Offscreen<SkyGame>, observation| {
+        // Keep the observation fixed until its draw is admitted. Otherwise an
+        // occupied GPU slot can hide a short-lived publication during replay.
+        thrum_test_support::wait::until("high-lake submitted view", Duration::from_secs(6), || {
+            while host.completed().expect("high-lake GPU completion").is_some() {}
+            host.step_at(observation).expect("high-lake fixed observation").submitted.then_some(())
+        });
+    };
     let (game, report, capture) = record_dive_controls(Wind::Trade).expect("high-lake dive controls");
     let mut host = Offscreen::new(game, &gpu.device, &gpu.capabilities, &gpu.queue, [64, 36])
         .expect("portable Metal high lake");
@@ -223,7 +231,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         }
     };
     let mut observation = Duration::ZERO;
-    host.step_at(observation).expect("high lake tick zero");
+    submit(&mut host, observation);
     let witness = report.lock().unwrap().submitted_forcing_witness.clone().expect("startup publication");
     assert_eq!(witness.publication.revision(), 0);
     inspect(&witness, true);
@@ -244,7 +252,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         }
         let witness = thrum_test_support::wait::until(name, Duration::from_secs(6), || {
             observation += Duration::from_nanos(16_666_667);
-            host.step_at(observation).expect("submit the fixed tick");
+            submit(&mut host, observation);
             report.lock().unwrap().submitted_forcing_witness.clone()
                 .filter(|witness| witness.publication.revision() > revision)
         });
@@ -263,7 +271,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
     let (game, report, _) = replay_dive_controls(Wind::Trade, recording).expect("valid recorded causes");
     let mut host = Offscreen::new(game, &gpu.device, &gpu.capabilities, &gpu.queue, [64, 36])
         .expect("portable Metal high-lake replay");
-    host.step_at(Duration::ZERO).expect("replayed tick zero");
+    submit(&mut host, Duration::ZERO);
     host.parameters(r#"{"wind.preset":"gale","lake.stage":0.5}"#)
         .expect("the host can edit displayed parameters during replay");
     let mut observation = Duration::ZERO;
@@ -271,7 +279,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
     for (revision, committed_tick, trade, stage) in admitted {
         let witness = thrum_test_support::wait::until("recorded admission", Duration::from_secs(6), || {
             observation += Duration::from_nanos(16_666_667);
-            host.step_at(observation).expect("submit replay");
+            submit(&mut host, observation);
             report.lock().unwrap().submitted_forcing_witness.clone()
                 .filter(|witness| witness.publication.revision() > previous)
         });
@@ -291,7 +299,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         .expect("ordinary Strong startup");
     let mut host = Offscreen::new(game, &gpu.device, &gpu.capabilities, &gpu.queue, [64, 36])
         .expect("portable Metal Strong lake");
-    host.step_at(Duration::ZERO).expect("Strong startup submission");
+    submit(&mut host, Duration::ZERO);
     let witness = report.lock().unwrap().submitted_forcing_witness.clone()
         .expect("Strong startup publication");
     assert_eq!(witness.publication.revision(), 0);
