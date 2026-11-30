@@ -2167,7 +2167,7 @@
     {
       "id": "WP29",
       "name": "The ten-minute fleet checks run in the long tier on main",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The full fleet at each speed is checked over the same ten simulated minutes and to the same physical bounds as WP5.4.",
       "items": [
         {
@@ -2176,8 +2176,8 @@
           "check": "bash -o pipefail -c 'CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p water-scene --test floating_gpu -- ten_minutes_of_gale_stay_bounded_ --ignored | grep -F \"test result: ok. 3 passed; 0 failed;\"'",
           "ask": "Do the three whole runs retain WP5.4's fleet, duration and bounds, with the late fault documented at the existing floating_gpu release entry and both short controls still selected by default?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP29/verification.md",
           "verdict": "",
           "review": ""
         }

@@ -2338,3 +2338,8 @@
   0.2 m with the retained checkpoint at the same wet point and use tick while the integrated Gale draws.
 - 2026-11-30 WP30 design review, Must Fix 4. WP30.6 repeats the capture-off 1440p sea and lake cost
   pairs, compares them with the accepted WP10.11 run and requires an investigation for each tripped wire.
+
+- 2026-11-30 WP29 moved the complete rest, 5 m/s and 15 m/s CPU fleet cases to the existing
+  release long-tier target. All three passed with overflow checks on the M3 Max. The default
+  selection passed hydrostatic settling and the running Metal fleet and reported all four
+  long cases as ignored. [Verification](../../../.orchestrate/evidence/WATERS/WP29/verification.md)
