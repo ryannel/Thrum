@@ -348,12 +348,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             }
         } else {
             self.source
-                .sprites(
+                .sprite_view(
                     self.world.source(),
                     self.presentation_alpha(),
                     candidate.render_extent,
                 )?
-                .view
                 .clip_scale(candidate.render_extent)
                 .map_err(FrameError::Render)?;
             preparation::ScenePublication::Legacy(

@@ -159,6 +159,32 @@ pub trait SceneSource<P> {
     ) -> Result<crate::sprite::SpriteFrame<'_>, FrameError> {
         Err(FrameError::Render(RenderError::MissingSpriteSource))
     }
+
+    /// Supply the camera for 2D host creation, resize and device replacement.
+    /// Sources with picture callbacks can validate the view without running them.
+    /// # Errors
+    /// Refuses a missing or invalid 2D view.
+    fn sprite_view(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<crate::sprite::SpriteView, FrameError> {
+        Ok(self.sprites(source, alpha, extent)?.view)
+    }
+
+    /// Sample one encoded 2D picture at the draw's publication and alpha.
+    /// Submission and discard reuse that encoding.
+    /// # Errors
+    /// Refuses a missing or invalid game presentation policy.
+    fn sprite_picture(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<crate::sprite::SpritePicture<'_>, FrameError> {
+        Ok(self.sprites(source, alpha, extent)?.into())
+    }
     /// Declare embedded sheets and capacity for the post-display interface stage.
     fn interface_config(&self) -> Option<crate::sprite::InterfaceConfig> {
         None
@@ -1355,8 +1381,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             ));
         }
         source
-            .sprites(initial_source, 0.0, extent)?
-            .view
+            .sprite_view(initial_source, 0.0, extent)?
             .clip_scale(extent)
             .map_err(FrameError::Render)?;
         let creations = capabilities.site().ledger();

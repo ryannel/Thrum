@@ -1,6 +1,6 @@
 //! Slot-indexed tick endpoints and the retained back-to-front world order.
 
-use super::{SpriteRow, SpriteScene};
+use super::{SpriteAppearanceChange, SpriteRow, SpriteScene};
 use crate::extract::SourceTick;
 use std::cmp::Ordering;
 
@@ -97,13 +97,8 @@ pub(super) fn describe(
         row.position[1] + x * sin - y * cos,
     ];
     if !sort.is_finite()
-        || !row
-            .tint
-            .into_iter()
-            .chain(row.flash)
-            .all(|value| (0.0..=crate::shader_constants::MAX_FINITE_HALF).contains(&value))
-        || row.tint[3] > 1.0
-        || row.flash[3] > 1.0
+        || !valid_colour(row.tint)
+        || !valid_colour(row.flash)
         || !(0.0..=1.0).contains(&row.additive)
     {
         return None;
@@ -118,6 +113,13 @@ pub(super) fn describe(
         centre,
         radius,
     })
+}
+
+pub(super) fn valid_colour(colour: [f32; 4]) -> bool {
+    colour[3] <= 1.0
+        && colour
+            .into_iter()
+            .all(|value| (0.0..=crate::shader_constants::MAX_FINITE_HALF).contains(&value))
 }
 
 fn geometry_input(scene: &SpriteScene, row: SpriteRow) -> Option<(f32, [u32; 2])> {
@@ -143,6 +145,15 @@ pub(super) struct WorldRow {
     pub(super) ordered: OrderedRow,
     pub(super) moving: bool,
     has_history: bool,
+    picture_appearance: bool,
+}
+
+impl WorldRow {
+    fn bound_picture_appearance(&mut self, extents: [f64; 2]) {
+        self.ordered.centre = self.current.position;
+        let [x, y] = [0, 1].map(|axis| extents[axis] * f64::from(self.current.scale[axis]).abs());
+        self.ordered.radius = x.hypot(y);
+    }
 }
 
 /// Bounded world sprite writer for one immutable tick publication.
@@ -150,6 +161,7 @@ pub struct SpriteSink<'a> {
     world: &'a mut SpriteWorld,
     scene: &'a SpriteScene,
     source: SourceTick,
+    picture_extents: [f64; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -185,6 +197,23 @@ impl SpriteSink<'_> {
             row,
             PreviousPose::Published(previous),
         );
+    }
+
+    /// Allow picture-local appearance changes on a row pushed in this extraction.
+    /// A slot without an admitted row in this publication is skipped and counted.
+    pub fn allow_picture_appearance(&mut self, slot: u32) {
+        let row = self
+            .world
+            .slots
+            .get_mut(slot as usize)
+            .and_then(Option::as_mut)
+            .filter(|row| row.source == self.source);
+        if let Some(row) = row {
+            row.picture_appearance = true;
+            row.bound_picture_appearance(self.picture_extents);
+        } else {
+            self.world.dropped = self.world.dropped.saturating_add(1);
+        }
     }
 
     fn write(
@@ -246,6 +275,7 @@ impl SpriteSink<'_> {
             ordered,
             moving: previous.differs_from(row),
             has_history: old.is_some(),
+            picture_appearance: false,
         });
         self.world.visited.push(slot);
         true
@@ -280,6 +310,7 @@ impl SpriteWorld {
         &mut self,
         scene: &SpriteScene,
         source: SourceTick,
+        picture_extents: [f64; 2],
         visit: impl FnOnce(&mut SpriteSink<'_>),
     ) {
         self.dropped = 0;
@@ -288,6 +319,7 @@ impl SpriteWorld {
             world: self,
             scene,
             source,
+            picture_extents,
         });
         self.source = Some(source);
     }
@@ -308,10 +340,23 @@ impl SpriteWorld {
             .expect("only extracted slots enter the order")
     }
 
-    pub(super) fn refresh_cooked(
+    pub(super) fn appearance_target(&self, change: &SpriteAppearanceChange) -> Option<&WorldRow> {
+        self.slots
+            .get(change.slot as usize)?
+            .as_ref()
+            .filter(|row| {
+                Some(row.source) == self.source
+                    && row.picture_appearance
+                    && row.generation == change.generation
+                    && row.ordered.key.identity == change.identity
+            })
+    }
+
+    pub(super) fn refresh_bounds(
         &mut self,
         scene: &SpriteScene,
         same_tick: bool,
+        picture_extents: [f64; 2],
         resolve: impl Fn(SpriteRow) -> Option<super::pass::FrameInput>,
     ) {
         for &slot in &self.visited {
@@ -319,6 +364,10 @@ impl SpriteWorld {
                 .as_mut()
                 .expect("visited sprite row");
             row.has_history |= same_tick;
+            if row.picture_appearance {
+                row.bound_picture_appearance(picture_extents);
+                continue;
+            }
             if (row.current.sheet as usize) < scene.sheets.len() {
                 continue;
             }

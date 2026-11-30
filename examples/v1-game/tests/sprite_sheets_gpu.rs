@@ -8,6 +8,7 @@ use std::time::Duration;
 use fixture::{ACTOR, BLUE, GREEN, RED, Rig, WHITE, art, open, reference, row, save};
 use image::{Rgba, RgbaImage};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, MeshPlacement};
+use thrum_render::sprite::{SpriteAppearanceChange, SpriteFrameSelection};
 
 #[test]
 fn last_copy_must_submit_and_world_frames_anchor_through_trim() {
@@ -217,6 +218,80 @@ fn a_retained_handle_survives_repack_absence_and_restoration() {
     assert_eq!(
         restored.sample.sprites.expect("stats").missing_frame_rows,
         0
+    );
+}
+
+#[test]
+fn a_picture_selected_name_uses_the_repacked_frame_and_trim() {
+    let Some(opened) = open("picture-selected cooked frame") else {
+        return;
+    };
+    let mut rig = Rig::new(opened);
+    let base = reference(Some((&art(RED, false), false, false)), true);
+    assert_eq!(rig.ready(1).rgba, base);
+    rig.host.source_mut().appearance = Some(SpriteAppearanceChange {
+        slot: 0,
+        generation: 1,
+        identity: 1,
+        frame: Some(SpriteFrameSelection {
+            sheet: rig.slot,
+            frame: rig.handles[1],
+        }),
+        tint: None,
+        flip_x: true,
+        hidden: false,
+    });
+    assert_eq!(
+        rig.draw().rgba,
+        reference(Some((&art(RED, true), false, true)), true)
+    );
+    let placement = |product: &thrum_asset::SheetProduct| {
+        let (index, (_, frame)) = product
+            .frames()
+            .enumerate()
+            .find(|(_, (name, _))| *name == "b")
+            .expect("b frame");
+        (index, frame.origin, frame.trim)
+    };
+    let old = placement(&rig.product());
+    save(
+        &rig.folder.join("0.png"),
+        &RgbaImage::from_pixel(24, 6, Rgba(BLUE)),
+    );
+    save(&rig.folder.join("b.png"), &art(GREEN, false));
+    assert_eq!(rig.publish(), 2);
+    let new = placement(&rig.product());
+    assert_ne!(old.0, new.0);
+    assert_ne!(old.1, new.1);
+    assert_ne!(old.2, new.2);
+    assert_eq!(
+        rig.ready(2).rgba,
+        reference(Some((&art(GREEN, false), false, true)), true)
+    );
+    assert_eq!(rig.host.sprite_world_order(), Some([0].as_slice()));
+
+    std::fs::remove_file(rig.folder.join("b.png")).expect("remove selected frame");
+    std::fs::write(
+        rig.folder.join("sheet.json"),
+        r#"{"kind":"pixel","density":1,"pivots":{"a":[4,4]}}"#,
+    )
+    .expect("remove its pivot declaration");
+    assert_eq!(rig.publish(), 3);
+    let missing = rig.ready(3);
+    assert_eq!(missing.rgba, reference(None, true));
+    assert_eq!(
+        missing
+            .sample
+            .sprites
+            .expect("sprite stats")
+            .missing_frame_rows,
+        1
+    );
+    rig.host.source_mut().appearance = None;
+    assert_eq!(rig.draw().rgba, base);
+    assert_eq!(rig.host.sprite_world_order(), Some([0].as_slice()));
+    println!(
+        "Metal: same cooked name moved from placement {old:?} to {new:?}; flipped pixels, missing name and restored base matched"
     );
 }
 

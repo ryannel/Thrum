@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use thrum_asset::SheetKind;
 
-use super::{FrameInput, GpuRect, SpriteScene, frame_buffer};
+use super::{FrameInput, GpuRect, SpriteScene, frame_buffer, include_picture_frame};
 use crate::error::RenderError;
 use crate::sprite::SpriteSheetPublication;
 
@@ -15,13 +15,24 @@ pub(super) struct CookedFrames {
     slots: Vec<CookedSlot>,
     pub(super) buffer: Option<wgpu::Buffer>,
     pub(super) revision: u64,
+    pub(super) picture_extents: [f64; 2],
 }
 
 #[derive(Default)]
 struct CookedSlot {
-    names_seen: usize,
     view: Option<wgpu::TextureView>,
     frames: Vec<Option<FrameInput>>,
+    by_name: HashMap<String, FrameInput>,
+}
+
+impl CookedSlot {
+    fn register_names(&mut self, names: &[String]) {
+        self.frames.extend(
+            names[self.frames.len()..]
+                .iter()
+                .map(|name| self.by_name.get(name).copied()),
+        );
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -74,89 +85,82 @@ impl CookedFrames {
             (None, None) => true,
             _ => false,
         };
-        let names: Vec<_> = scene
-            .cooked
-            .iter()
-            .map(|sheet| {
-                sheet
-                    .names
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-            })
-            .collect();
-        if same_offer
-            && self.slots.len() == names.len()
-            && self
-                .slots
-                .iter()
-                .zip(&names)
-                .all(|(slot, names)| slot.names_seen == names.len())
-        {
+        if same_offer && self.slots.len() == scene.cooked.len() {
+            for (slot, sheet) in self.slots.iter_mut().zip(&scene.cooked) {
+                if !sheet.indexed && slot.view.is_some() {
+                    slot.register_names(
+                        &sheet
+                            .names
+                            .read()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner),
+                    );
+                }
+            }
             return Ok(false);
         }
         let mut table = embedded.to_vec();
+        let mut picture_extents = [0.0; 2];
         let slots = scene
             .cooked
             .iter()
-            .zip(names)
-            .map(|(sheet, names)| {
+            .map(|sheet| {
                 let page = offer
                     .as_ref()
                     .and_then(|offer| offer.sheets.iter().find(|page| page.name == sheet.name));
                 let Some(page) = page else {
-                    return Ok(CookedSlot {
-                        names_seen: names.len(),
-                        ..CookedSlot::default()
-                    });
+                    return Ok(CookedSlot::default());
                 };
                 let sampling = match page.product.kind() {
                     SheetKind::Pixel => crate::sprite::SpriteSampling::Pixel,
                     SheetKind::Smooth => crate::sprite::SpriteSampling::Smooth,
                 };
-                let by_name: HashMap<_, _>;
-                let frames: Vec<_> = if sheet.indexed {
-                    page.product
-                        .frames()
-                        .map(|(_, frame)| Some(frame))
-                        .collect()
-                } else {
-                    by_name = page.product.frames().collect();
-                    names
-                        .iter()
-                        .map(|name| by_name.get(name.as_str()).copied())
-                        .collect()
-                };
-                let frames = frames
-                    .into_iter()
-                    .map(|frame| {
-                        let Some(frame) = frame else {
-                            return Ok(None);
-                        };
-                        let index = u32::try_from(table.len())
-                            .map_err(|_| RenderError::SpriteFrameCapacity)?;
-                        table.push(GpuRect {
-                            origin: frame.origin,
-                            size: frame.size,
-                            page: frame.page,
-                            kind: sampling as u32,
-                            tile: frame.tile,
-                            padding: 0,
-                        });
-                        Ok(Some(FrameInput {
-                            index,
-                            size: frame.size,
-                            density: page.product.density(),
-                            offset: trim_offset(frame.trim, frame.pivot),
-                            sampling,
-                            tile: frame.tile != 0,
-                        }))
-                    })
-                    .collect::<Result<Vec<_>, RenderError>>()?;
-                Ok(CookedSlot {
-                    names_seen: names.len(),
+                let mut slot = CookedSlot {
                     view: Some(page.view.clone()),
-                    frames,
-                })
+                    ..CookedSlot::default()
+                };
+                // Use publication order so registering another name cannot move
+                // indices for rows already packed against this frame table.
+                for (name, frame) in page.product.frames() {
+                    let index =
+                        u32::try_from(table.len()).map_err(|_| RenderError::SpriteFrameCapacity)?;
+                    table.push(GpuRect {
+                        origin: frame.origin,
+                        size: frame.size,
+                        page: frame.page,
+                        kind: sampling as u32,
+                        tile: frame.tile,
+                        padding: 0,
+                    });
+                    let input = FrameInput {
+                        index,
+                        size: frame.size,
+                        density: page.product.density(),
+                        offset: trim_offset(frame.trim, frame.pivot),
+                        sampling,
+                        tile: frame.tile != 0,
+                    };
+                    include_picture_frame(
+                        &mut picture_extents,
+                        input.size,
+                        input.offset,
+                        input.density,
+                        input.tile,
+                    );
+                    if sheet.indexed {
+                        slot.frames.push(Some(input));
+                    } else {
+                        slot.by_name.insert(name.to_owned(), input);
+                    }
+                }
+                if !sheet.indexed {
+                    slot.register_names(
+                        &sheet
+                            .names
+                            .read()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner),
+                    );
+                }
+                Ok(slot)
             })
             .collect::<Result<Vec<_>, RenderError>>()?;
         let limits = device.limits();
@@ -169,6 +173,7 @@ impl CookedFrames {
         self.buffer = Some(frame_buffer(device, &mut table));
         self.slots = slots;
         self.offer = offer;
+        self.picture_extents = picture_extents;
         self.revision = self.revision.wrapping_add(1);
         Ok(true)
     }

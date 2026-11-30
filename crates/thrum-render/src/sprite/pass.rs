@@ -1,8 +1,8 @@
 //! Sprite sheet bindings, changed-row uploads and the single ordered sprite draw.
 
 use super::{
-    SpriteFrame, SpriteFrameStats, SpriteRow, SpriteSampling, SpriteScene,
-    world::{self, OrderedRow, SpritePose, SpriteWorld},
+    SHEET_GUTTER, SpriteFrameStats, SpritePicture, SpriteRow, SpriteSampling, SpriteScene,
+    world::{self, OrderedRow, SpritePose, SpriteWorld, WorldRow},
 };
 use crate::error::RenderError;
 use crate::{
@@ -18,7 +18,9 @@ use coverage::coverage_at;
 
 mod cooked;
 mod coverage;
+mod picture;
 use cooked::{CookedFrames, Missing};
+use picture::PictureRows;
 mod sheet;
 use wgpu::util::DeviceExt;
 
@@ -52,11 +54,13 @@ pub(super) struct SpritePass {
     sampler: wgpu::Sampler,
     frame_bases: Vec<u32>,
     embedded_frames: Vec<GpuRect>,
+    embedded_picture_extents: [f64; 2],
     cooked: CookedFrames,
     world_capacity: usize,
     row_capacity: usize,
     world_source: Option<SourceTick>,
     cpu_rows: Vec<GpuRow>,
+    picture: PictureRows,
     frame_keys: Vec<OrderedRow>,
     frame_order: Vec<u32>,
     current_order: Vec<u32>,
@@ -86,11 +90,13 @@ impl SpritePass {
             sampler: self.sampler.clone(),
             frame_bases: Vec::new(),
             embedded_frames: Vec::new(),
+            embedded_picture_extents: [0.0; 2],
             cooked: CookedFrames::default(),
             world_capacity: self.world_capacity,
             row_capacity: self.row_capacity,
             world_source: None,
             cpu_rows: Vec::new(),
+            picture: PictureRows::default(),
             frame_keys: Vec::new(),
             frame_order: Vec::new(),
             current_order: Vec::new(),
@@ -187,6 +193,19 @@ impl SpritePass {
             ..Default::default()
         });
         let frames = frame_buffer(device, &mut table);
+        let mut embedded_picture_extents = [0.0; 2];
+        for (slot, entry) in scene.sheets.iter().enumerate() {
+            let first = frame_bases[slot] as usize;
+            for frame in &table[first..first + entry.sheet.frames.len()] {
+                include_picture_frame(
+                    &mut embedded_picture_extents,
+                    frame.size,
+                    [0.0; 2],
+                    entry.sheet.texels_per_unit,
+                    frame.tile != 0,
+                );
+            }
+        }
         let rows = buffer(
             device,
             "sprite rows",
@@ -210,11 +229,13 @@ impl SpritePass {
             sampler,
             frame_bases,
             embedded_frames: table,
+            embedded_picture_extents,
             cooked: CookedFrames::default(),
             world_capacity: scene.world_capacity as usize,
             row_capacity: scene.row_capacity as usize,
             world_source: None,
             cpu_rows: vec![GpuRow::zeroed(); total as usize],
+            picture: PictureRows::default(),
             frame_keys: Vec::with_capacity(scene.row_capacity as usize),
             frame_order: Vec::with_capacity(scene.row_capacity as usize),
             current_order: Vec::with_capacity(total as usize),
@@ -357,7 +378,9 @@ impl SpritePass {
         }
         let same_tick = self.world_source == world.source();
         if changed || !same_tick {
-            world.refresh_cooked(scene, same_tick, |row| self.resolve(scene, row).ok());
+            world.refresh_bounds(scene, same_tick, self.picture_extents(), |row| {
+                self.resolve(scene, row).ok()
+            });
             let start = Instant::now();
             world.order_tick(scene.order_band);
             let ordering = start.elapsed();
@@ -366,6 +389,11 @@ impl SpritePass {
             return Ok(ordering);
         }
         Ok(std::time::Duration::ZERO)
+    }
+
+    pub(super) fn picture_extents(&self) -> [f64; 2] {
+        [0, 1]
+            .map(|axis| self.embedded_picture_extents[axis].max(self.cooked.picture_extents[axis]))
     }
 
     fn resolve(&self, scene: &SpriteScene, row: SpriteRow) -> Result<FrameInput, Missing> {
@@ -477,12 +505,13 @@ impl SpritePass {
         queue: &wgpu::Queue,
         scene: &SpriteScene,
         world: &SpriteWorld,
-        frame: SpriteFrame<'_>,
+        picture: SpritePicture<'_>,
         extent: [u32; 2],
         alpha: f32,
         measure_coverage: bool,
         bindings: &mut SpriteBindings,
     ) -> Result<crate::sprite::graph::SpriteUpload, RenderError> {
+        let frame = picture.frame;
         let clip_scale = frame.view.clip_scale(extent)?;
         let mut stats = SpriteFrameStats {
             sheet_generation: self.cooked.generation(),
@@ -492,6 +521,8 @@ impl SpritePass {
         let mut moving = 0;
         let mut dropped = world.dropped;
         let new_tick = self.world_source != world.source();
+        self.apply_appearance(queue, scene, world, picture.changes, new_tick, &mut stats);
+        dropped = dropped.saturating_add(stats.dropped_appearance_changes);
         if new_tick {
             self.upload_world(queue, scene, world, &mut stats);
             self.world_source = world.source();
@@ -503,8 +534,11 @@ impl SpritePass {
         self.visible_world.clear();
         for &slot in &world.order {
             let row = world.row(slot);
-            let Ok(input) = self
-                .resolve(scene, row.current)
+            let Some(art) = self.world_art(scene, slot, row) else {
+                continue;
+            };
+            let Ok(input) = art
+                .input
                 .inspect_err(|reason| count_missing(&mut stats, *reason))
             else {
                 dropped = dropped.saturating_add(1);
@@ -630,8 +664,8 @@ impl SpritePass {
             let updated = saved
                 .filter(|row| Some(row.source) == world.source())
                 .and_then(|row| {
-                    let input = self.resolve(scene, row.current).ok()?;
-                    Some(pack(input, row.current, row.previous))
+                    let slot = u32::try_from(index).expect("prepared world capacity");
+                    self.world_art(scene, slot, &row)?.pack(row.previous)
                 });
             let changed = updated
                 .filter(|row| bytemuck::bytes_of(row) != bytemuck::bytes_of(&self.cpu_rows[index]));
@@ -691,6 +725,22 @@ impl SpritePass {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, group, &[]);
         pass.draw(0..4, 0..count);
+    }
+}
+
+fn include_picture_frame(
+    extents: &mut [f64; 2],
+    size: [u32; 2],
+    offset: [f32; 2],
+    density: f32,
+    tile: bool,
+) {
+    let margin = if tile { 0.0 } else { f64::from(SHEET_GUTTER) };
+    for axis in 0..2 {
+        let first = f64::from(offset[axis]);
+        let last = first + f64::from(size[axis]);
+        let farthest = (first.abs().max(last.abs()) + margin) / f64::from(density);
+        extents[axis] = extents[axis].max(farthest);
     }
 }
 

@@ -204,6 +204,8 @@ pub struct SpriteFrameStats {
     pub pending_sheet_rows: u32,
     /// Rows whose registered frame name is absent from the resident sheet.
     pub missing_frame_rows: u32,
+    /// Picture changes skipped because the row address or appearance was invalid.
+    pub dropped_appearance_changes: u32,
     /// Store generation used by cooked sheets in this recording.
     pub sheet_generation: Option<u64>,
     /// World point at the centre of the submitted view.
@@ -282,4 +284,50 @@ pub struct SpriteFrame<'a> {
     /// then draws in order F, A, B. Put a mark that must cover a body on a
     /// higher layer.
     pub rows: &'a [SpriteRow],
+}
+
+/// A frame selected by a picture. Cooked sheets use a stable name handle.
+#[derive(Clone, Copy, Debug)]
+pub struct SpriteFrameSelection {
+    /// Embedded or cooked sheet slot.
+    pub sheet: u32,
+    /// Embedded rectangle index or cooked frame name handle.
+    pub frame: u32,
+}
+
+/// Appearance of one marked world row for this picture only.
+#[derive(Clone, Copy, Debug)]
+pub struct SpriteAppearanceChange {
+    /// Physical world slot.
+    pub slot: u32,
+    /// Generation of the addressed slot.
+    pub generation: u64,
+    /// Stable identity of the addressed world row.
+    pub identity: u128,
+    /// Replacement art. `None` uses the extracted frame and sheet.
+    pub frame: Option<SpriteFrameSelection>,
+    /// Replacement straight linear RGBA multiplier. `None` uses the extracted tint.
+    pub tint: Option<[f32; 4]>,
+    /// Mirror the extracted art orientation horizontally about the pivot.
+    pub flip_x: bool,
+    /// Omit the draw while keeping the row's retained place.
+    pub hidden: bool,
+}
+
+/// The view, frame rows, and world appearance for one encoded 2D picture.
+#[derive(Clone, Copy)]
+pub struct SpritePicture<'a> {
+    /// The view and frame rows sampled together.
+    pub frame: SpriteFrame<'a>,
+    /// At most one change per marked world row in the draw's publication.
+    pub changes: &'a [SpriteAppearanceChange],
+}
+
+impl<'a> From<SpriteFrame<'a>> for SpritePicture<'a> {
+    fn from(frame: SpriteFrame<'a>) -> Self {
+        Self {
+            frame,
+            changes: &[],
+        }
+    }
 }

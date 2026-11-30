@@ -20,7 +20,8 @@ use thrum_render::{
         SpriteSceneRequests, SubmittedImage, SurfaceOutput,
     },
     sprite::{
-        EmbeddedSheet, SpriteFrame, SpriteRect, SpriteRow, SpriteScene, SpriteSink, SpriteView,
+        EmbeddedSheet, SpriteAppearanceChange, SpriteFrame, SpritePicture, SpriteRect, SpriteRow,
+        SpriteScene, SpriteSink, SpriteView,
     },
     synthetic::FrameLighting,
 };
@@ -150,6 +151,7 @@ impl Rig {
             World(0),
             Scene {
                 actor: row(slot, handles[0], ACTOR),
+                appearance: None,
                 fixed: [
                     row(0, 0, EMBEDDED),
                     row(slot, actors.frame("centre"), CENTRE),
@@ -387,6 +389,7 @@ impl FrameWorld for World {
 
 pub(super) struct Scene {
     pub(super) actor: SpriteRow,
+    pub(super) appearance: Option<SpriteAppearanceChange>,
     fixed: [SpriteRow; 2],
 }
 
@@ -405,6 +408,7 @@ impl SceneSource<SourceTick> for Scene {
     }
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, _: &SourceTick) {
         sink.push(0, 1, 1, self.actor);
+        sink.allow_picture_appearance(0);
     }
     fn sprites(&self, _: SourceTick, _: f32, _: [u32; 2]) -> Result<SpriteFrame<'_>, FrameError> {
         Ok(SpriteFrame {
@@ -413,6 +417,18 @@ impl SceneSource<SourceTick> for Scene {
                 pixels_per_unit: 1.0,
             },
             rows: &self.fixed,
+        })
+    }
+
+    fn sprite_picture(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<SpritePicture<'_>, FrameError> {
+        Ok(SpritePicture {
+            frame: self.sprites(source, alpha, extent)?,
+            changes: self.appearance.as_slice(),
         })
     }
 }

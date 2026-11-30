@@ -79,6 +79,16 @@ frame rows for a cursor, damage numbers or other presentation marks. Frame rows 
 do not interpolate. The example follows a player by mixing its adjacent published positions at the frame alpha.
 [Tick-page mapping and camera](../examples/crowd-2d-view/src/scene.rs)
 
+For a frame function that styles a moving world sprite, call `SpriteSink::allow_picture_appearance` after
+pushing that row. Implement `SceneSource::sprite_view` to supply the camera during host creation, resize and
+device replacement. Implement `SceneSource::sprite_picture` to return the view, frame rows and a borrowed
+list of `SpriteAppearanceChange` values. The host calls it once per encoded picture, including a picture
+it later discards, with the publication and alpha used to draw. Each change identifies its row by physical
+slot, generation and stable identity. To select cooked art, pass the sheet slot and the stable handle from
+`CookedSpriteSheet::frame`. You can also replace the tint, mirror the art about its pivot or hide the row.
+The GPU still interpolates both world poses. The next picture starts from the extracted appearance, so
+supply a change again for as long as it should apply.
+
 To put a mark in the copied game's scene, edit `examples/my-crowd/src/scene.rs`. Change the final argument to
 `SpriteScene::new` from `0` to `1`. Add this constant using the existing glow frame and replace
 `rows: &[]` in `SpriteFrame` with `rows: &MARKS`.
@@ -100,6 +110,8 @@ The default value is minus Y. A body lower on the screen therefore draws later i
 value for a different anchor, such as the base of a tall sprite. A positive `order_band` in world units retains
 the previous order of nearby bodies until one has passed the other by more than the band. Start at zero. Measure
 swaps where bodies overlap before choosing a band for your game.
+For a world row marked for picture appearance, the order band uses a circle about the committed pivot that
+covers every selectable frame. Hiding the row keeps its place in the retained order.
 
 Frame rows sort by value within their layer, with input list order breaking ties. Each goes immediately before
 the first world row on that layer with a strictly greater value, or at the end of the layer. With a zero band,

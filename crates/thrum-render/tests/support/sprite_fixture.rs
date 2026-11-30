@@ -296,8 +296,8 @@ pub(crate) fn drawable_for_format(
         .create_view(&wgpu::TextureViewDescriptor::default())
 }
 
-pub(crate) fn capture(
-    host: &mut Host,
+pub(crate) fn capture<V: SceneSource<SourceTick>>(
+    host: &mut FrameHost<World, V>,
     device: &wgpu::Device,
     extent: [u32; 2],
     source: CaptureSource,
@@ -320,7 +320,11 @@ pub(crate) fn capture(
     image
 }
 
-pub(crate) fn submit(host: &mut Host, output: &wgpu::TextureView, extent: [u32; 2]) {
+pub(crate) fn submit<V: SceneSource<SourceTick>>(
+    host: &mut FrameHost<World, V>,
+    output: &wgpu::TextureView,
+    extent: [u32; 2],
+) {
     let encoded = host
         .advance(Duration::ZERO)
         .expect("advance the fixture world")
@@ -341,8 +345,8 @@ pub(crate) fn submit(host: &mut Host, output: &wgpu::TextureView, extent: [u32; 
     assert!(report.surface_presented && report.submitted);
 }
 
-pub(crate) fn submitted(
-    host: &mut Host,
+pub(crate) fn submitted<V: SceneSource<SourceTick>>(
+    host: &mut FrameHost<World, V>,
     extent: [u32; 2],
     source: CaptureSource,
 ) -> SubmittedImage {
@@ -359,7 +363,9 @@ pub(crate) fn submitted(
     image
 }
 
-pub(crate) fn drain(host: &mut Host) -> Vec<thrum_render::runtime::FrameSample> {
+pub(crate) fn drain<V: SceneSource<SourceTick>>(
+    host: &mut FrameHost<World, V>,
+) -> Vec<thrum_render::runtime::FrameSample> {
     let mut samples = Vec::new();
     thrum_test_support::wait::until("frame retirement", Duration::from_secs(10), || {
         while let Some(sample) = host.poll_completed().expect("GPU polling remains healthy") {

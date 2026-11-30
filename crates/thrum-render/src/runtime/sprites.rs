@@ -95,9 +95,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let FrameTarget::TwoD(target) = &mut self.slots[slot_index].target else {
             unreachable!()
         };
-        let sprites = self
-            .source
-            .sprites(frame.source, frame.presentation_alpha, target.extent)?;
+        let sprites =
+            self.source
+                .sprite_picture(frame.source, frame.presentation_alpha, target.extent)?;
         if let Some(entry) = self.contribution.as_mut() {
             entry.commit_quality_knobs();
         }
@@ -190,7 +190,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let mut target =
             SpriteTarget::prepare(prepared, self.render_extent, CaptureSource::Sdr, None)
                 .map_err(|error| FrameError::gpu("capture sprite target", error))?;
-        let frame = self.source.sprites(source, 1.0, target.extent)?;
+        let frame = self.source.sprite_picture(source, 1.0, target.extent)?;
         let upload = prepared
             .upload(&self.queue, &mut target, frame, 1.0, false)
             .map_err(|error| FrameError::gpu("capture sprite update", error))?;

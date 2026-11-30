@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use super::{
-    SpriteFrame, SpriteFrameStats, SpriteScene, SpriteSink,
+    SpriteFrameStats, SpritePicture, SpriteScene, SpriteSink,
     interface::{self, PreparedInterface, SpriteInputs},
     pass::{self, SpriteBindings, SpritePass},
     world::SpriteWorld,
@@ -189,7 +189,8 @@ impl PreparedSprites {
             return std::time::Duration::ZERO;
         }
         let start = crate::runtime::Instant::now();
-        self.world.extract(&self.scene, source, visit);
+        self.world
+            .extract(&self.scene, source, self.sprites.picture_extents(), visit);
         let extraction = start.elapsed();
         if self.scene.cooked.is_empty() {
             let order_start = crate::runtime::Instant::now();
@@ -203,7 +204,7 @@ impl PreparedSprites {
         &mut self,
         queue: &wgpu::Queue,
         target: &mut SpriteTarget,
-        frame: SpriteFrame<'_>,
+        picture: SpritePicture<'_>,
         alpha: f32,
         measure_coverage: bool,
     ) -> Result<SpriteUpload, RenderError> {
@@ -217,14 +218,14 @@ impl PreparedSprites {
             queue,
             &self.scene,
             &self.world,
-            frame,
+            picture,
             target.extent,
             alpha,
             measure_coverage,
             &mut target.sprites,
         )?;
         upload.stats.order_cpu += std::mem::take(&mut self.ordering) + cooked_ordering;
-        target.camera_centre = frame.view.centre;
+        target.camera_centre = picture.frame.view.centre;
         target.clip_scale = upload.clip_scale;
         Ok(upload)
     }

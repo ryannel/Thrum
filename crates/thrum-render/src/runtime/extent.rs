@@ -455,8 +455,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             )
         } else {
             self.source
-                .sprites(self.world.source(), self.presentation_alpha(), extent)?
-                .view
+                .sprite_view(self.world.source(), self.presentation_alpha(), extent)?
                 .clip_scale(extent)
                 .map_err(FrameError::Render)?;
             None

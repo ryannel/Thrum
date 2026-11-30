@@ -64,7 +64,7 @@ fn two_sprite_passes_record_independent_targets_in_one_submission() {
             rows: &[SpriteRow::new(u32::try_from(index).unwrap(), centre)],
         };
         let mut upload = prepared
-            .upload(&queue, &mut target, frame, 1.0, false)
+            .upload(&queue, &mut target, frame.into(), 1.0, false)
             .expect("own view and rows");
         let mut pixels = target.readback(&device);
         prepared

@@ -9,6 +9,14 @@ mod support {
 }
 use support::sprite_fixture as fixture;
 
+#[path = "support/sprite_row_appearance.rs"]
+mod appearance;
+
+#[test]
+fn appearance_on_retained_world_row() {
+    appearance::check();
+}
+
 use thrum_render::{
     runtime::{FrameHost, SpriteSceneRequests},
     sprite::{NamedSheet, SpriteRect, SpriteRow, SpriteScene},
