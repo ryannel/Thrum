@@ -199,6 +199,18 @@ impl IdDeclaration {
 /// #[derive(Content)] struct Enemy;
 /// ids! { const BAT: Id<Enemy> = "bat"; }
 /// assert_eq!(BAT, test_id::<Enemy>("bat"));
+/// fn later(tick: Tick, enemies: Content<'_, Enemy>) {
+///     if tick.seconds() > seconds(100) {
+///         let _ = enemies.get(BAT);
+///     }
+/// }
+/// let error = Game::new("Untaken ID")
+///     .scene(|scene: &mut Scene| scene.rules(later))
+///     .test()
+///     .err()
+///     .expect("the linked ID must resolve before the first tick");
+/// assert_eq!(error.code(), "T0602");
+/// assert!(error.to_string().contains("BAT"));
 /// ```
 #[macro_export]
 macro_rules! ids {

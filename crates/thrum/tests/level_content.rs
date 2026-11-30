@@ -1,6 +1,8 @@
-use std::path::PathBuf;
+use std::{env, path::PathBuf, process::Command};
 
 use thrum::prelude::*;
+
+mod startup;
 
 fn folder(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -114,13 +116,30 @@ fn validates_types_glyphs_records_and_cross_record_references() -> Result {
 }
 
 #[test]
-fn startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults() {
-    let output = crate::prefabs::rustc(include_str!("fixtures/level_content_startup.rs.in"), true);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+fn startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults() -> Result {
+    const CHILD: &str = "THRUM_TEST_LEVEL_CONTENT_STARTUP";
+    if env::var_os(CHILD).is_some_and(|value| value == "1") {
+        return startup::check();
+    }
+    // The declarations apply to every game in a process. Reuse the Cargo-built
+    // executable in a fresh process so the other SDK tests never see them.
+    let test = concat!(
+        module_path!(),
+        "::startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults"
     );
+    let (_, test) = test.split_once("::").expect("integration test module");
+    let output = Command::new(env::current_exe().expect("locate the integration test"))
+        .args(["--exact", test, "--nocapture"])
+        .env(CHILD, "1")
+        .output()
+        .expect("run the isolated content startup cases");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}\n{stderr}"
+    );
+    Ok(())
 }
 
 #[test]

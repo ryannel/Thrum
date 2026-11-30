@@ -1,47 +1,31 @@
-use std::path::PathBuf;
-
+use thrum::__derive::{Declaration, IdDeclaration};
 use thrum::prelude::*;
+
+use super::{Enemy, diagnostic, folder};
 
 #[derive(Content)]
 struct DeclaredRecord {
     speed: Num,
 }
 
-ids! { const FOUNDRY: Id<DeclaredRecord> = "fondry"; }
-prefabs! { const BAT: Prefab = "bat"; }
+static FOUNDRY_DECLARATION: IdDeclaration =
+    IdDeclaration::new::<DeclaredRecord>("fondry", concat!(file!(), ":", line!()), "FOUNDRY");
+const FOUNDRY: Id<DeclaredRecord> = Id::__declared(&FOUNDRY_DECLARATION);
+static BAT_DECLARATION: Declaration =
+    Declaration::new("bat", module_path!(), "BAT", Prefab::<()>::__requirement());
+const BAT: Prefab = Prefab::__declared(&BAT_DECLARATION);
 
 #[derive(Content)]
 struct SpawnRecord {
     enemy: Prefab,
 }
 
-#[derive(Content)]
-struct Enemy {
-    speed: Num,
-}
-
 #[derive(Component)]
 struct Species(Option<[Id<Enemy>; 1]>);
 
-fn use_only_later(tick: Tick, levels: Content<DeclaredRecord>) {
+fn use_only_later(tick: Tick, levels: Content<'_, DeclaredRecord>) {
     if tick.seconds() > seconds(100) {
         assert!(levels.get(FOUNDRY).speed > 0);
-    }
-}
-
-fn folder(name: &str) -> PathBuf {
-    std::env::current_dir()
-        .expect("fixture starts in the SDK package")
-        .join("tests/fixtures/levels")
-        .join(name)
-}
-
-fn diagnostic(result: Result<thrum::TestGame>, code: &str, parts: &[&str]) {
-    let error = result.err().expect("startup refused invalid content");
-    let text = error.to_string();
-    assert_eq!(error.code(), code, "{text}");
-    for part in parts {
-        assert!(text.contains(part), "{part:?} missing from {text}");
     }
 }
 
@@ -87,12 +71,14 @@ fn check_prefab_defaults() -> Result {
         Game::new("Prefab content ID")
             .prefab(BAT, definition)
             .scene(|scene: &mut Scene| {
-                scene.on_enter(|mut entities: Entities| {
+                scene.on_enter(|mut entities: Entities<'_>| {
                     entities.spawn(BAT.at_point(Vec2::ZERO));
                 });
-                scene.rules(|species: Single<&Species>, enemies: Content<Enemy>| {
-                    assert_eq!(enemies.get(species.0.unwrap()[0]).speed, 3);
-                });
+                scene.rules(
+                    |species: Single<'_, &Species>, enemies: Content<'_, Enemy>| {
+                        assert_eq!(enemies.get(species.0.unwrap()[0]).speed, 3);
+                    },
+                );
             })
             .test_setup()
             .with_content("bat", Enemy { speed: num(3.0) })
@@ -126,7 +112,11 @@ fn check_prefab_defaults() -> Result {
     Ok(())
 }
 
-fn main() -> Result {
+pub(super) fn check() -> Result {
+    // These are the same registration calls as the macros' linker constructors.
+    // Run them only in the child to keep the other games independent.
+    FOUNDRY_DECLARATION.register();
+    BAT_DECLARATION.__register();
     check_linked_names();
     check_prefab_defaults()
 }
