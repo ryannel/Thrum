@@ -229,7 +229,7 @@ fn a_picture_selected_name_uses_the_repacked_frame_and_trim() {
     let mut rig = Rig::new(opened);
     let base = reference(Some((&art(RED, false), false, false)), true);
     assert_eq!(rig.ready(1).rgba, base);
-    rig.host.source_mut().appearance = Some(SpriteAppearanceChange {
+    rig.host.continuous_source_mut().appearance = Some(SpriteAppearanceChange {
         slot: 0,
         generation: 1,
         identity: 1,
@@ -287,7 +287,7 @@ fn a_picture_selected_name_uses_the_repacked_frame_and_trim() {
             .missing_frame_rows,
         1
     );
-    rig.host.source_mut().appearance = None;
+    rig.host.continuous_source_mut().appearance = None;
     assert_eq!(rig.draw().rgba, base);
     assert_eq!(rig.host.sprite_world_order(), Some([0].as_slice()));
     println!(
