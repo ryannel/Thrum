@@ -2283,8 +2283,8 @@
           "statement": "The field overlay shows the map (body, depth and current), the shore transform (lag, exposure and a crest's breaking index), height, slope variance, the interaction waves, each foam stock and the query points with their support, on the Mac and in Chrome, and turning it off restores the water exactly.",
           "inspect": "`fixed` stills of each overlay over the craft in a trade wind, over the beach, and over the lake and the channel, on both targets: each shows the field it names, where the water shows its effect.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/overlay-matrix/review.md",
           "verdict": "",
           "review": ""
         },

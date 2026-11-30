@@ -2498,3 +2498,15 @@
   Whitecap contrast thins toward the clean horizon across the slow pan,
   with no observed repeat or level-of-detail edge. The close Gale cue
   remains open in WP10.3. [Vista proof](../../../.orchestrate/evidence/WATERS/WP10/continuation/vista/review.md).
+- 2026-11-30 WP10.4 passed the portable Metal lake matrix and stage sweep.
+  The Gale correction steepens the short resolved basin field. At the same
+  low Sun presentation the steepest sampled face near the 2 m eye rose from
+  0.187 to 0.311 m/m. Calm and Breeze retained their mirror and ruffles.
+  The shore and both channel joins remained continuous through the stage cycle.
+  [Lake proof](../../../.orchestrate/evidence/WATERS/WP10/continuation/lake/local-crown/review.md).
+- 2026-11-30 WP10.9 passed the field matrix on portable Metal and hardware
+  Chrome. The surf diagnostic shows the prepared breaking index. The scene
+  depth clips the field at banks and hulls, and off/on/off restores the
+  exact submitted pixels. The warmer craft route shows the four foam stocks
+  and the query close-ups show pending posts and reported band support.
+  [Overlay proof](../../../.orchestrate/evidence/WATERS/WP10/continuation/overlay-matrix/review.md).
