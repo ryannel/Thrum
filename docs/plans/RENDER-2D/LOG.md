@@ -408,3 +408,7 @@
   Both Metal recipes now read the displaced yellow marking, including both pixels in its
   column and the mirrored case, and still give B, B, B, A at both overlap distances.
   [Metal results and code trace](../../../.orchestrate/evidence/RENDER-2D/WP7/revised-proof.md)
+- 2026-11-30 Investigated the intermittent Water field-overlay comparison attributed to the first WP7 commit.
+  The parent reproduced the same pixel mismatch. Metal captures from both revisions followed the same 3D
+  submission clock and exposure, and the usual disabled frame was byte-identical across revisions.
+  [Water overlay investigation](../../../.orchestrate/evidence/RENDER-2D/WP7/water-overlay-investigation.md)
