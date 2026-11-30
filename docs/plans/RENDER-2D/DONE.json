@@ -818,7 +818,7 @@
     {
       "id": "WP7",
       "name": "A frame function can dress a moving world sprite while the GPU interpolates its pose",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The submitted sprite matches the existing sprite_rows pose and colour fixture. Its overlap follows the retained order defined in mechanism 4.",
       "items": [
         {
