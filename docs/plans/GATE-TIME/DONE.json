@@ -1023,7 +1023,7 @@
     {
       "id": "WP21",
       "name": "Overlapping Rust checks finish sooner under builder load",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP21.1",
@@ -1033,18 +1033,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/admission.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         },
         {
           "id": "WP21.2",
           "statement": "Under similar outside load on the Mac, WP21 completes the two overlapping checks in less time than WP20 from first dispatch to last exit, including waits. Both arms pass the same cases. If WP20 retries, WP21 has fewer first-pass timeouts and less combined serial retry wall time. If WP20 has zero timeouts and zero retry seconds, WP21 keeps both at zero. The lone warm control passes the same cases at its existing concurrency.",
           "ask": "Do the broad GPU-heavy and companion checks use equivalent warm inputs and pass the same cases in both arms? Using the outside load recorded per arm, does the improvement hold at similar load through the phases that determine timeouts and final exit? Use a comparable pair, compare repeats by load or interleave the arms (ABAB), or show an explicit conservative lower bound on the gain after allowing for the load difference. Do the pair wall time, timeout count, retry seconds and lone control meet their stated bounds?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/pair.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         },
         {
           "id": "WP21.3",
@@ -1053,14 +1053,21 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP21/deadline-supervisor/qualification.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md"
         }
       ],
-      "failed_reviews": 0,
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
-      "diagnosed_for_planner_finding": true
+      "diagnosed_for_planner_finding": true,
+      "findings": [
+        {
+          "name": "The paired commands finish under materially different outside load",
+          "item": "WP21.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",

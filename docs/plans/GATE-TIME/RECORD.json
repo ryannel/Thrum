@@ -1998,7 +1998,7 @@
         {
           "verdict": "fail",
           "commit": "67d79de25035b569935cf121966ca45a8ee3eca4",
-          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review-2.md",
           "items": {
             "WP21.1": "fail",
             "WP21.2": "fail",
@@ -2041,6 +2041,40 @@
             "turns": 1
           },
           "at": "2026-11-30T10:45:43Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "8d4c1fe7227508d017dad922454611cf5e668b71",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "fail",
+            "WP21.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The paired commands finish under materially different outside load",
+              "item": "WP21.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP21 passes admission and the three-transition qualification on the M3 Max. WP21.2 still fails because the 13.410 s gain in the passing configured pair was smaller than the head start on the script lane that determined final exit. The load-matched renderer and water replay demonstrated faster test execution, but omitted that lane.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 140920,
+            "cached": 2722816,
+            "output": 11898,
+            "turns": 1
+          },
+          "at": "2026-11-30T13:03:36Z"
         }
       ],
       "authorised": {
