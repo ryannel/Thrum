@@ -2530,3 +2530,12 @@
   [Metal motion](../../../.orchestrate/evidence/WATERS/WP10/resume/motion-metal/above-water-review.md) ·
   [Chrome](../../../.orchestrate/evidence/WATERS/WP10/resume/chrome-review.md) ·
   [Underwater receipts](../../../.orchestrate/evidence/WATERS/WP10/resume/underwater/review.md).
+
+- 2026-11-30 The dive's incident meter now evaluates wet height without computing
+  unused derivatives. Its focused checks passed. The reserved-GPU portable Metal
+  retakes kept global reconstruction through both lake crossings, with only
+  one valid water-history image in each lens and submerged take. Hardware
+  Chrome's lake crossing likewise retained one valid image. The reduced
+  budgets weakened the bed light, and the lens bounds trial still left
+  consecutive valid images unavailable.
+  [Motion retakes and diagnostics](../../../.orchestrate/evidence/WATERS/WP10/resume-next/review.md).
