@@ -488,11 +488,10 @@ fn build_row(
             popup.selectItemWithTitle(&shown);
             popup.setTag(tag);
             popup.setAccessibilityLabel(Some(&label));
-            // SAFETY: the retained PanelTarget implements the action for any NSControl.
-            unsafe {
-                popup.setTarget(Some(target));
-                popup.setAction(action);
-            }
+            // SAFETY: the panel retains this PanelTarget as long as the popup exists.
+            unsafe { popup.setTarget(Some(target)) };
+            // SAFETY: this target implements the selector for an NSControl sender.
+            unsafe { popup.setAction(action) };
             fixed_width(&popup, SLIDER_WIDTH + VALUE_WIDTH);
             (
                 vec![
