@@ -95,6 +95,7 @@ struct Request {
     closed: Option<Closed>,
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Admission {
     pub(super) target: f64,
     pub(super) interval_served: bool,
