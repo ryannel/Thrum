@@ -51,6 +51,13 @@ def host_state():
     }
 
 
+def power_profile():
+    source = command_text(['/usr/bin/pmset', '-g', 'ps']).splitlines()[0]
+    settings = command_text(['/usr/bin/pmset', '-g', 'live'])
+    mode = next(line.split()[1] for line in settings.splitlines() if line.split()[:1] == ['powermode'])
+    return [source, mode]
+
+
 def sample_load(stop, path):
     """Identify concurrent builds and timed Metal or Chrome jobs throughout each take."""
     with path.open('w') as stream:
@@ -89,7 +96,8 @@ def paired_host_samples(folder):
                     ('/target/' in command and ('/deps/' in command or '/out/' in command))):
                 device += float(cpu)
         jobs.append([round(compiler, 1), round(device, 1)])
-    return {'idle': idle, 'jobs': jobs}
+    host = json.loads((folder / 'host-load.json').read_text())
+    return {'idle': idle, 'jobs': jobs, 'power_profiles': host['power_profiles']}
 
 
 def verify_paired_host(left, right):
@@ -99,6 +107,9 @@ def verify_paired_host(left, right):
                 not all(0 <= idle <= 100 for idle in take['idle']) or
                 not all(len(row) == 2 and all(value >= 0 for value in row) for row in take['jobs'])):
             raise ValueError('Missing one-second host samples for a route comparison')
+    power = left['power_profiles'] + right['power_profiles']
+    if len(power) != 4 or any(profile != power[0] for profile in power):
+        raise ValueError(f'Host power changed across the matched pair: {power}')
     idle_medians = [median(take['idle']) for take in (left, right)]
     lower_idle = [sorted(take['idle'])[len(take['idle']) // 4] for take in (left, right)]
     # The lower quartile catches a sustained busy portion even if the median was quiet.
@@ -275,9 +286,14 @@ def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, h
         pair_attempt = uuid4().hex
         try:
             for name, (label, folder) in zip(names, builds):
+                power = power_profile() if match_host else None
                 run_arm(session, name, recipe, scene, arm, stores, held=held, binary=folder / 'v1-game',
                         web_root=folder / 'web', build=label, pair_attempt=pair_attempt, locks_held=locks_held,
                         cooker=cooker, capture_source=(capture_sources or {}).get(label))
+                if power is not None:
+                    host_path = session / name / 'host-load.json'
+                    host = json.loads(host_path.read_text())
+                    showcase.write_json(host_path, host | {'power_profiles': [power, power_profile()]})
             if locks_held and recipe != 'chrome':
                 thermal = [{row['governor']['platform_thermal']
                             for row in read_flushed_rows(session / name / 'frames.jsonl')
