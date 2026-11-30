@@ -442,6 +442,14 @@
           "../../.orchestrate/evidence/V1-FRAME-COST/WP3/redraw/README.md"
         ]
       },
+      "portable_mapped_sun": {
+        "implementation": "Browser WebGPU prepares the scalar mapped Sun filter for ordinary, compacted and cooked opaque draws. Native backends keep the WP6 gather filter.",
+        "correctness": "The registered comparator matched all 481 day scene-linear decoded digests and sample identities. Chrome's instantiated Wasm receipt matched the clean proving bundle.",
+        "device": "Hardware Chrome on the Apple M3 Max, fixed day route at 1280 × 720.",
+        "evidence": [
+          "../../.orchestrate/evidence/ATMOSPHERE/WP17/README.md"
+        ]
+      },
       "aerial_ground_transport": {
         "implementation": "M9 continues the one aerial producer below the model ground using signed altitude, the density laws and the transmittance chart's near-surface optical-depth slope; diffuse and night sources use the ground point above. Sky charts and lent decoders are unchanged.",
         "correctness": "M9.1 and M9.2 pass on Metal: the declared 60-degree near-ground reads match the production product's own column within the unchanged allowance, the stopped-column controls fail, above-ground stored bytes are preserved, and continued values are finite with non-increasing stored transmittance. The 90-degree and 0.5-degree-Sun records are diagnostics only.",

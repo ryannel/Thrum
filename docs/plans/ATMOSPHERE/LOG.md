@@ -1472,3 +1472,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-11-30 Planned WP17 after the scalar mapped Sun lookup recovered BASELINE-GUARD WP4's two repeated
   Chrome day scene-linear mismatches. WP17 repairs the shipping portable shader against APPLE-TILE's
   registered manifest. [Exact-image ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter)
+
+- 2026-11-30 WP17 selects the historical scalar mapped Sun filter during Browser WebGPU preparation.
+  The native gather source and the registered exact-image files match the starting revision. Hardware Chrome
+  matched all 481 day scene-linear digests and sample identities at 1280 × 720, including ordinals 107 and 312.
+  The clean source build's Wasm hash matched the instantiated receipt. BASELINE-GUARD WP4 takes the landed
+  repair through the full integrated verifier.
+  [WP17.1 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP17/README.md)
