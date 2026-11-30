@@ -2510,3 +2510,8 @@
   exact submitted pixels. The warmer craft route shows the four foam stocks
   and the query close-ups show pending posts and reported band support.
   [Overlay proof](../../../.orchestrate/evidence/WATERS/WP10/continuation/overlay-matrix/review.md).
+- 2026-11-30 WP10.7 and WP10.14 have portable Metal motion and history receipts
+  at a 1280×720 draw inside the 2560×1440 output. The first submitted frame
+  resets after the camera cut and the profile replacement. Submission gaps
+  still interrupt water history in the moving takes. Both inspections remain
+  open. [Motion receipts and cost comparison](../../../.orchestrate/evidence/WATERS/WP10/continuation/metal-temporal/review.md).
