@@ -71,6 +71,53 @@ fn box_and_circle_land_slide_and_cross_one_way_from_below() -> Result {
 }
 
 #[test]
+fn box_and_circle_report_both_impacts_on_a_simultaneous_landing() -> Result {
+    let floor = Rect::new(vec2(-4, -1), vec2(4, 0));
+    let wall = Rect::new(vec2(2, 0), vec2(3, 4));
+    let end = vec2(1.5, 0.5);
+    for recipe in [[floor, wall], [wall, floor]] {
+        let game = Game::new("Simultaneous landing")
+            .tick_rate(1)
+            .scene(move |scene: &mut Scene| {
+                scene.on_enter(move |mut level: LevelMut2d<'_>| {
+                    for rect in recipe {
+                        level.add_rect(rect, FLOOR);
+                    }
+                });
+            })
+            .test()?;
+        for body in [Collider2d::rect(1, 1), Collider2d::circle(0.5)] {
+            for scale in [1, 2] {
+                let step = vec2(1, -1) * scale;
+                let moved = game
+                    .level2d()
+                    .move_shape(vec2(0.5, 1.5), &body, step)
+                    .on(FLOOR);
+                assert_eq!(moved.position, end);
+                assert!(moved.on_floor());
+                assert_eq!(moved.wall(), Some(Side::Right));
+                assert_eq!(moved.contacts().len(), 2);
+                for normal in [vec2(0, 1), vec2(-1, 0)] {
+                    let hit = moved
+                        .contacts()
+                        .iter()
+                        .find(|hit| hit.normal == normal)
+                        .expect("impact on the approached face");
+                    assert_eq!(hit.fraction, Num::ONE / Num::from(scale));
+                    assert_eq!(hit.depth, Num::ZERO);
+                    assert_eq!(hit.mover_position, end);
+                    assert_eq!(hit.remaining_motion, Vec2::ZERO);
+                    assert_eq!(hit.approach_speed, Num::from(scale));
+                }
+                assert_eq!(moved.slide(step), Vec2::ZERO);
+                assert_eq!(moved.slide(-step), -step);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn long_drop_ends_at_rest_on_solid_floor() -> Result {
     let game = Game::new("Solid-floor landing")
         .scene(|scene: &mut Scene| {

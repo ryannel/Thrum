@@ -129,7 +129,8 @@ impl<'t> Move2d<'t> {
         // if profile rounding leaves opposing normals on the same surface.
         for _ in 0..8 {
             let duration = Num::ONE - time;
-            let mut nearest = None;
+            let mut impacts = SmallVec::<[Hit; 2]>::new();
+            let mut first_fraction = Num::ONE;
             for hit in self.hits(path.end, step) {
                 if hit.fraction == 0 && (time == 0 || hit.depth > 0) {
                     let mut initial = hit;
@@ -139,31 +140,43 @@ impl<'t> Move2d<'t> {
                         hits.push(initial);
                     }
                 }
-                if approaches(step, hit.normal)
-                    && nearest.is_none_or(|prior| hit_order(hit, prior).is_lt())
-                {
-                    nearest = Some(hit);
+                if approaches(step, hit.normal) {
+                    if hit.fraction < first_fraction {
+                        first_fraction = hit.fraction;
+                        impacts.clear();
+                    }
+                    if hit.fraction == first_fraction {
+                        impacts.push(hit);
+                    }
                 }
             }
             if step == Vec2::ZERO {
                 break;
             }
-            let Some(mut hit) = nearest else {
+            // Resolve simultaneous constraints using the incoming leg, even
+            // when the leg ends at the end of the tick.
+            impacts.sort_by(|&a, &b| hit_order(a, b));
+            let Some(&first) = impacts.first() else {
                 path.end += step;
                 break;
             };
-            let end_time = if hit.fraction == 1 {
+            let end_time = if first_fraction == 1 {
                 Num::ONE
             } else {
-                time + duration * hit.fraction
+                time + duration * first_fraction
             };
-            hit.approach_speed = hit.approach_speed / duration;
-            hit.fraction = end_time;
-            if !hits.iter().any(|known| same_contact(*known, hit)) {
-                hits.push(hit);
+            for mut hit in impacts {
+                hit.approach_speed = hit.approach_speed / duration;
+                hit.fraction = end_time;
+                if !hits.iter().any(|known| same_contact(*known, hit)) {
+                    hits.push(hit);
+                }
+                if !normals.contains(&hit.normal) {
+                    normals.push(hit.normal);
+                }
             }
             if end_time > time {
-                path.end = hit.mover_position;
+                path.end = first.mover_position;
                 if end_time < 1 {
                     path.bends.push(Waypoint {
                         time: end_time,
@@ -171,14 +184,10 @@ impl<'t> Move2d<'t> {
                     });
                 }
             }
-            if !normals.contains(&hit.normal) {
-                normals.push(hit.normal);
-            }
             if end_time == 1 {
                 break;
             }
-            let remaining = hit.remaining_motion;
-            let next = clip(remaining, &normals);
+            let next = clip(first.remaining_motion, &normals);
             if next == step && end_time == time {
                 break;
             }
