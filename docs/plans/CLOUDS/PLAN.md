@@ -113,13 +113,15 @@ Use the rejected [first look and its replay](../../../.orchestrate/evidence/CLOU
 at `3fab013c8` as the comparison. Start from `7b8b3ed23`, which carries its renderer and the
 column-recipe repair. Build the [regional coverage, connected banks and sunlight through their
 cores](DESIGN.md#form-selected-from-shipped-skies) on a local trial branch. Keep the original
-seed and views so the owner can judge the change at the 67% gameplay floor. WP26.1 covers the
-six player clips. A fresh yes on that checkpoint and form digest completes WP26.2. A no keeps
+seed and views so the owner can judge the change at the 67% gameplay floor. The six comparable
+player clips and the builder's whole-look assessment complete WP26.1 with either recommendation.
+A fresh yes from the owner on that checkpoint and form digest completes WP26.2. A no keeps
 the clips and checkpoint for replanning with WP26.2 open.
 
 ## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 
-Resume the exact candidate accepted in WP26. Use WP17.10's retained diagnosis. Run WP17.7's controls
+Resume the exact candidate accepted in WP26. WP17.10 retains the original rays for defect replay.
+Select WP17.7's far shoulder and neighbouring opening from the accepted seeded field. Run its controls
 and [capture-off cost screen](DESIGN.md#gameplay-cost-wp177) before the remaining inspections and
 WP17.5's fixture. A failed control or a confirmed GPU budget miss ends the trial. If both budgets
 fit and cloud refreshes repeatedly push submissions over 8.33 ms, compare presented cadence at

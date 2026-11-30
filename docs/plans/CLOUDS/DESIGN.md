@@ -1347,32 +1347,38 @@ existing local-volume renderer. [Nubis Evolved, regional influence](https://adva
 **First gate belongs to the owner (WP26).** Replay the two fair pans and the held cloudy sunset
 from the [first look](../../../.orchestrate/evidence/CLOUDS/WP26/README.md) with its seed,
 camera route, ordinary 1× playback, TAAU, WorldLight and cloud shadows. Match each target's
-gameplay settings, including the 67% Metal floor. WP26.1 judges the entire replacement sky on
-Metal and Chrome. Use the middle tower, distant row and lower sunset cloud to explain a failed
-whole look. Show the owner all six unmarked clips from the same candidate, at player size and
-speed. WP26.2 requires a fresh affirmative reply identifying that checkpoint and form digest.
+gameplay settings, including the 67% Metal floor. For WP26.1 the builder records whether the
+whole sky would pass in a shipped game, then explains what the pans show at the middle tower
+and across the ridge, and how the lower clouds catch the sunset light. Six comparable, unmarked
+player clips from one replacement checkpoint and form digest, together with that assessment,
+complete WP26.1 even when the builder recommends replanning. Show all six to the owner at
+player size and speed. WP26.2 requires a fresh affirmative reply identifying that checkpoint and form digest.
 Pending feedback holds WP26 open. A rejection retains the candidate and clips for replanning.
 Only the accepted candidate goes to WP17 for the controls and capture-off qualification below.
 
 After a yes, inspect the fixed gameplay views toward, across and away from the Sun at both heights.
-Compare the old fork, backlit crown, 56.8 km face and adjacent gap rays at the
-recorded world directions and distances (layer coordinates changed). At both heights compare
-direct-source transport and the production far samples with matched erosion, keys and solar input.
-An occupied face ray may stay occupied. Its clear neighbours must open while nearby cloudy rays
-retain a bank with an irregular shoulder. Check fresh and warmed transport, an oblique pan across
+The recorded directions and distance intervals for the old fork, backlit crown, 56.8 km face and
+adjacent gaps belong to the replay of the original defects on their archived checkpoints.
+For qualification at 2 m and 40 m, use the accepted candidate's seeded CPU field to locate a
+resolved far-bank shoulder and a neighbouring opening along the ridge. Record their world rays
+and intervals before comparing with production. At matched footprints, erosion, keys and solar
+input the shoulder must retain its irregular silhouette and the predicted opening must show clear
+sky. A shoulder can occupy an archived gap. Check fresh and warmed transport, an oblique pan across
 the spatial index, and a camera translation through the handover for box faces, popping or history
 trails. Probe a near heap, the blend, an elevated far heap and its clear neighbour in the shared
 view and Sun densities against the model at their source states. For the occupied far and handover
 probes, use a resolved shoulder segment with partial transmission (reference optical depth between
-0.25 and 2 for the reader being tested). In the band use two distinct key states with an interior
-key weight and contributions from both representations. Record the endpoints, sample distances,
+0.25 and 2 for the reader being tested). Choose the handover shoulder where the contributing
+formation extends across its site boundary and supplies the model's greatest profile in the
+neighbouring site. In the band use two distinct key states with an interior key weight and
+contributions from both representations. Record the endpoints, sample distances,
 footprints, keys and weights. Independently reconstruct the expected optical depth from CPU model
 profiles by the rule above. Compare each production reader's integrated extinction before lighting
 or opacity saturation. Set the allowance from texture precision and integration before comparing,
 on a segment where that allowance is less than one third of the model amount. The measured amount
 must pass and twice that amount must fail the same comparison at each occupied probe.
-Keep the opaque face and adjacent gaps as silhouette controls. Preserve the ordered-air reference,
-the repaired shoulder and low-Sun relief. The candidate qualifies only with these controls and
+Preserve the ordered-air reference, the connected shoulder and low-Sun relief.
+The candidate qualifies only with these controls and
 the cost screen below. A failed screen ends the attempt. Save the checkpoint, clips and available
 receipts locally for replanning. Only a qualified digest advances to WP17.5 and WP25.
 

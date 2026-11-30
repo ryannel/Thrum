@@ -386,11 +386,13 @@ this replaces.
 
 ### Heaped profile
 
-The one number the weather's own heaped clouds give a point, from 0 at a cloud's surface and outside it to
-1 in its core: how deep the point lies inside a cell's cluster of puffs, as a share of the fade length,
-scaled by the cell's **strength**, and the greatest of those where cells overlap. A heaped cloud's density
-is made from it and the noise at the point, and a voxel of the weather volume holds it. Defined in
-[CLOUDS' design](CLOUDS/DESIGN.md#one-weather-field-in-the-air-frame).
+The scalar from 0 to 1 that describes the weather's own heaped cloud form at a point before erosion.
+It is zero at the surface and outside. A cluster of puffs supplies its depth inside the cluster as a
+share of the fade length. A baked bank supplies the profile sampled in the bank's local coordinates.
+Each formation scales its value by its **strength**, and the greatest value wins where formations
+overlap. A voxel of the weather volume holds this profile. The model combines it with noise to
+obtain density. [Puff construction](CLOUDS/DESIGN.md#one-weather-field-in-the-air-frame) ·
+[Baked bank profile](CLOUDS/DESIGN.md#form-selected-from-shipped-skies).
 
 - **Source** — Nubis's dimensional profile, the gradient that shipped voxel clouds erode with noise.
 
