@@ -21,7 +21,10 @@
       "output": 2133,
       "turns": 1
     },
-    "at": "2026-11-30T10:56:45Z"
+    "at": "2026-11-30T10:56:45Z",
+    "items_owed": [
+      "WP17"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -1749,6 +1752,16 @@
         "checked": "d6eab6fbcd9182ec4ca5480f3be6f9fa321c0d68",
         "at": "2026-11-30T11:10:17Z"
       }
+    },
+    "WP17": {
+      "definitions": "3c44e88d2858536b2d131a2bef8a014be45446f6ae88e36f23df8251ede7aa2e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch",
+        "at": "2026-11-30T22:30:06Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1911,11 +1924,15 @@
     {
       "task": "Change ATMOSPHERE WP16.2's acceptance criterion. Lead's decision, within approved scope (owner's performance policy: best-practice foundation, measure, no invented gates; proof proportional to risk). Review 2 (.orchestrate/evidence/ATMOSPHERE/WP16-review.md) verified producer savings in every arm: 0.066-0.073 ms median on the valley routes and 0.218-0.358 ms on the complete exit replays. Net savings on the valley routes were 0.106-0.155 ms in both orders. WP16.2 failed only because reader passes on the complete exit replay vary by about \u00b11 ms under shared builder load, which swamps a 0.2 ms net figure. A significant reader-inclusive net saving on a loaded Mac is not a resolvable proof. Revise WP16.2 to close on four things. First, a verified producer saving on matched mandatory refreshes in both orders on both complete routes. Second, a net reader-inclusive saving on the valley routes, as already shown. Third, a demonstration that the change cannot add reader work, either because the readers' inputs and dispatches are identical, or because reader-pass cost shows no regression beyond the measured noise band. Fourth, the quiet-machine, reader-inclusive exit figure moves to APPLE-PRESENTATION WP17's quiet 120 Hz sitting, which already owns that decision. Keep the item's other content, and record the change in the log. The builder's current evidence may already meet the revised criterion; say so if it does.\n",
       "at": "2026-11-30T10:20:29Z"
+    },
+    {
+      "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch under the repository\u2019s exact-image ruling, then obtain one complete passing candidate run. The builder's handoff, .orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/baseline-guard-wp4 at 3a0632fe94d6, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP BASELINE-GUARD WP4: builder: <where the plan provides it>`.",
+      "at": "2026-11-30T22:30:06Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T10:20:29Z"
+    "at": "2026-11-30T22:30:06Z"
   },
   "design_history": [
     {

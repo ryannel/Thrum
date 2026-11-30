@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
@@ -240,17 +240,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Resolve the Chrome day scene-linear mismatch under the repository\u2019s exact-image ruling, then obtain one complete passing candidate run.",
-        "work": {
-          "commit": "3a0632fe94d6b89d43f7346f53db02bec176f419",
-          "branch": "build/baseline-guard-wp4",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
