@@ -107,20 +107,16 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP24-review.md)
 
-## WP26 The owner judges the candidate sky in the valley
+## WP26 The owner accepts the fair-weather sky in both valley pans
 
-Use the rejected [first look and its replay](../../../.orchestrate/evidence/CLOUDS/WP26/README.md)
-at `3fab013c8` as the comparison. Start from `7b8b3ed23`, which carries its renderer and the
-column-recipe repair. Build the [regional coverage, connected banks and sunlight through their
-cores](DESIGN.md#form-selected-from-shipped-skies) on a local trial branch. Keep the original
-seed and views so the owner can judge the change at the 67% gameplay floor. The six comparable
-player clips and the builder's whole-look assessment complete WP26.1 with either recommendation.
-A fresh yes from the owner on that checkpoint and form digest completes WP26.2. A no keeps
-the clips and checkpoint for replanning with WP26.2 open.
+Close WP26.1 with the [six replacement clips and builder’s assessment](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md).
+The [recorded WP26.2 answer](RECORD.json) accepts both fair pans on Metal and Chrome at
+`trial/clouds-wp26-replacement@628b0d2d3`. Use that reply and the linked form digest to close WP26.2
+and merge the verified checkpoint. The two held sunset clips are WP27’s baseline.
 
-## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
+## WP17 The valley clouds hold their form, low-Sun relief and motion at gameplay settings
 
-Resume the exact candidate accepted in WP26. WP17.10 retains the original rays for defect replay.
+Qualify the fair-weather renderer merged from WP26. WP17.10 retains the original rays for defect replay.
 Select WP17.7's far shoulder and neighbouring opening from the accepted seeded field. Run its controls
 and [capture-off cost screen](DESIGN.md#gameplay-cost-wp177) before the remaining inspections and
 WP17.5's fixture. A failed control or a confirmed GPU budget miss ends the trial. If both budgets
@@ -132,6 +128,14 @@ ends the trial at that checkpoint. Only a qualified digest advances to WP17.5 an
 
 Run the production form qualified by WP17.7 through [WP20's protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 If a cloud run does not hold, end `BLOCKED` with the series and build no repair.
+
+## WP27 The owner accepts a gorgeous sunset over the valley clouds
+
+After WP17 qualifies the fair-weather form and WP25 measures its cadence, start from that renderer.
+Use the [sunset lighting design and inspection](DESIGN.md#sunset-lighting-wp27) for one candidate
+and at most one targeted revision. The lead watches the matched player clips first. Show the owner
+a candidate that passes the whole look and the 67% gameplay cost screen. Record the owner’s sunset
+decision against the checkpoint and form digest before merging it.
 
 ## WP12 On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed
 

@@ -2088,10 +2088,10 @@
     },
     {
       "id": "WP26",
-      "name": "The owner judges the candidate sky in the valley",
+      "name": "The owner accepts the fair-weather sky in both valley pans",
       "status": "in_progress",
       "depends_on": [],
-      "quality_bar": "The owner judges whether the whole sky from the valley floor would pass in a shipped game. The builder uses these references to explain the recommendation in WP26.1. Horizon Forbidden West: Burning Shores, Nubis\u00b3 slide 188, for irregular open sky between banks, unequal rounded crowns sharing a shaded body, and depth across the turn. Red Dead Redemption 2\u2019s low-Sun landscape for warm exposed cloud and legible shaded interiors. Reference views are linked in DESIGN.md under Cloudscape inspection.",
+      "quality_bar": "The accepted 2 m and 40 m seed-39 pans on Metal and portable Chrome WebGPU at 628b0d2d3 set the fair-weather look. Judge the connected crowns, shaded bodies and open sky across the turn against those clips. The Burning Shores and Red Dead Redemption 2 views in DESIGN.md guide the builder\u2019s six-clip assessment in WP26.1.",
       "items": [
         {
           "id": "WP26.1",
@@ -2105,12 +2105,12 @@
         },
         {
           "id": "WP26.2",
-          "statement": "The owner has accepted the replacement sky shown in WP26.1 as a whole from the valley floor.",
-          "inspect": "Would this sky pass in a shipped high-end game, in motion from the valley floor? Show the six unmarked WP26.1 clips at player framing and 1\u00d7. Does the new recorded reply accept the exact checkpoint and form digest shown? A pending answer holds this item open. On rejection, retain this trial and its clips and return the look for replanning. An affirmative answer hands that candidate to WP17.",
+          "statement": "The owner\u2019s recorded acceptance of fair weather covers the 2 m and 40 m valley pans on both Metal and portable Chrome WebGPU at replacement checkpoint 628b0d2d3.",
+          "inspect": "Did the owner accept the whole fair-weather look shown in these four player views? Match the 30 November WP26.2 replacement question and answer in RECORD.json to the WP26.1 manifest for trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187aa541a143e6a230d30773dba869b2bb30649efa7cdf5affa488dc448. Verify the two heights on both targets. That recorded reply completes this judgment and sends the verified fair checkpoint to merge and WP17. The held sunset goes to WP27.",
           "target": "mac-metal",
           "needs": {
             "type": "human_feedback",
-            "what": "Judge the replacement in the two fair pans and the held sunset on both targets and accept or reject the linked checkpoint and form digest."
+            "what": "The owner\u2019s fair-weather decision on these four clips is already recorded under WP26.2 for 628b0d2d3."
           },
           "builder_result": "open",
           "evidence": "",
@@ -2123,14 +2123,14 @@
     },
     {
       "id": "WP17",
-      "name": "The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings",
+      "name": "The valley clouds hold their form, low-Sun relief and motion at gameplay settings",
       "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [],
       "alone": true,
-      "quality_bar": "Horizon Forbidden West: Burning Shores for cumulus silhouettes, depth and changing light. Red Dead Redemption 2 for cloud bodies visible in the low-Sun landscape. DESIGN.md \u00a7 Cloudscape inspection supplies the whole-look question and its diagnostic list for every visual item.",
+      "quality_bar": "The four owner-accepted WP26 fair pans at 628b0d2d3 set the reference for crown relief, connected shoulders and clearings on both targets. Use Burning Shores for depth and Red Dead Redemption 2 for directional relief at a 10\u00b0 Sun. Apply the corresponding rows of DESIGN.md\u2019s Cloudscape inspection.",
       "items": [
         {
           "id": "WP17.10",
@@ -2164,8 +2164,8 @@
         },
         {
           "id": "WP17.2",
-          "statement": "The Chrome sky passes the same procedural noon, shipped low-Sun and cloudy sunset inspections as Metal, and retains stable edges in ordinary motion.",
-          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Judge the 1\u00d7 pan, drift and held sunset in the running WebGPU game. Use WP17.1's six fixed procedural views, WP17.3's three fair 10\u00b0 views and WP17.9's sunset views with the same weather, camera, time and placed share as Metal. Do the corresponding rows of the cloudscape inspection pass in the whole frames and native crops? Do the paired clouds have the same heaps on both targets, and do Chrome's edges pass the Motion row during the pan?",
+          "statement": "The procedural noon and fair 10\u00b0 sky in Chrome retain Metal\u2019s form and directional light, with stable edges in ordinary motion.",
+          "inspect": "Would this fair-weather sky pass in a shipped high-end game from the valley floor? Watch the unmarked Chrome WebGPU 1\u00d7 pan and drift beside the accepted WP26 fair views. Compare WP17.1\u2019s six procedural noon views and WP17.3\u2019s three 10\u00b0 views across targets at matched weather, camera, time and placed share. Do the corresponding cloudscape rows pass at player size and in native crops? Do the paired clouds have the same heaps, directional relief and stable edges?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2222,16 +2222,6 @@
           "evidence": "",
           "verdict": "",
           "review": ""
-        },
-        {
-          "id": "WP17.9",
-          "statement": "In the cloud-enabled valley, the sunset presets visibly contain lit cloud bodies through sunset and into twilight at their ordinary camera framing.",
-          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Give a yes or no on the unmarked player view first. Run sunset and showcase-sunset-sun from their normal player settings with the fair sky, and repeat the latter with overcast. Record the resolved cloud selection, weather, camera, time and exposure. On Metal use the gameplay reconstruction. Start with the whole view at each preset's saved time. Keep the fair showcase camera and weather while advancing the Sun from +3\u00b0 through 0\u00b0 to \u22126\u00b0. Do the preset frames and the held sequence pass the Sunset to twilight row in DESIGN.md? Pair the fair showcase sunset with the same view with clouds off so a warm atmosphere alone cannot answer the question.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
         }
       ]
     },
@@ -2264,6 +2254,49 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP27",
+      "name": "The owner accepts a gorgeous sunset over the valley clouds",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The coastal sunset in Horizon Forbidden West: Burning Shores (Nubis\u00b3 slide 188, upper left) sets the bar for a luminous opening, depth between banks and glowing edges against cool shadow. The Red Dead Redemption 2 riders scene sets the bar for modelling within a single cloud and light shared with the land. The owner judges whether the sunset is gorgeous after the lead judges the whole view. Daylight retains the four accepted WP26 fair pans.",
+      "items": [
+        {
+          "id": "WP27.1",
+          "statement": "From the held valley camera the lead judges the whole sunset gorgeous on Metal and Chrome, and both targets pass the sunset inspection through twilight while preserving the accepted daylight look.",
+          "inspect": "Would you stop to watch this sunset from the valley floor? Record the lead\u2019s whole-look yes or no on both unmarked 1\u00d7 player clips before scoring details. Compare the candidate at matched framing and exposure with the WP26 held 2 m sunset and the shipped coastal scene. Apply DESIGN.md\u2019s Sunset inspection to the held view, turn, sunset and showcase-sunset-sun presets in fair weather, the latter in overcast, and the fair showcase sequence from +3\u00b0 to \u22126\u00b0 with its cloud-off control. Can you see selective luminous rims, sunlight through thin edges, softly lit interiors turning into cool shade, warm exposed undersides and separate low banks? Watch for stable depth and edges through the movement. Compare both daylight pans on both targets with the approved clips. Verify all candidate views identify one checkpoint and digest.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.2",
+          "statement": "The sunset candidate meets WP17\u2019s all-cloud and whole-frame GPU limits in the 67% Metal gameplay window at 2 m and 40 m under the held low Sun and the original fair-weather workload.",
+          "inspect": "Match the timed checkpoint, digest, recipe, extents and enabled effects to the judged clips. Inspect the warmed capture-off off/on/off receipts using DESIGN.md\u2019s Gameplay cost protocol. At each height facing the sunset and at the original fair heading, is every refresh charged over complete cycles, with a combined cloud mean \u22641.00 ms and a whole-frame median \u22648.33 ms? Does each triggered cadence witness hold against its flanking controls? Does the refreshed first-frame cost fixture measure the same qualified digest?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.3",
+          "statement": "The owner explicitly accepts this qualified sunset checkpoint after the lead\u2019s whole-look yes.",
+          "inspect": "Does the owner judge the sunset gorgeous in the ordinary valley view? Show the held baseline and both unmarked candidate sunsets at 1\u00d7 with the lead\u2019s whole-look read. Match the recorded reply to the checkpoint and digest in WP27.1 and WP27.2. An affirmative sunset decision completes this item. Retain the trial for replanning on rejection.",
+          "target": "mac-metal",
+          "needs": {
+            "type": "human_feedback",
+            "what": "Judge the sunset on Metal and Chrome in the linked candidate and accept it or return it for replanning."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP12",
       "name": "On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed",
       "status": "not_started",
@@ -2274,7 +2307,7 @@
         "APPLE-PRESENTATION:WP7",
         "APPLE-PRESENTATION:WP8"
       ],
-      "quality_bar": "A finished sky: a broken deck at low Sun with hero clouds among it, shade crossing the valley and the light going to sunset, as the skies of Red Dead Redemption 2 look at their best, sharp and stable under MetalFX and smooth on the built-in 120 Hz display.",
+      "quality_bar": "A finished sky: a broken deck at low Sun with hero clouds among it, shade crossing the valley and the light going to sunset, as the skies of Red Dead Redemption 2 look at their best, sharp and stable under MetalFX and smooth on the built-in 120 Hz display. The accepted WP27 sunset is the reference for the low-Sun lighting in the closing sequence.",
       "items": [
         {
           "id": "WP12.1",
@@ -2346,7 +2379,7 @@
         {
           "id": "WP12.7",
           "statement": "The whole scene on the Apple recipe reads as a finished sky: a broken deck at low Sun with library clouds among it, shade crossing the valley, and the light going through sunset to dusk.",
-          "inspect": "Capture a 60-second `realtime` sequence from 2 m and one from 40 m on the Apple recipe, with the time of day running from a 15\u00b0 Sun to \u22126\u00b0. Judge consecutive frames at 1x, and stills whole and in native-size crops of a near cloud, a shade edge, the Sun's side of the sky and the horizon.",
+          "inspect": "Does the whole valley retain the light and depth of the owner-approved WP27 sunset as the broken deck moves overhead? Capture a 60-second realtime sequence at 2 m and at 40 m on the Apple recipe from a 15\u00b0 Sun to \u22126\u00b0. Judge both at 1\u00d7, then inspect a near cloud, a moving shade edge, the Sun\u2019s side of the sky and the horizon at native size. Do warm rims, cooler sheltered lobes and lit undersides survive reconstruction as the scene goes to dusk?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2365,8 +2398,8 @@
         },
         {
           "id": "WP12.9",
-          "statement": "The E1.clouds ledger entry distinguishes implementation, correctness, visuals and device runs. It lists outstanding work and devices, the flat noon lobes from risk 14 by affected WP10 shape (including the congestus core, mediocris twin turrets, congestus-forked and fair-head-tail), and the shaft that spreads on reaching mist below broken cloud and cannot be followed inside it (risk 15). It links the WP17 whole-look verdict and the cost record for the qualified renderer. The tracked provenance record gives source commit, path and licence for each lifted file.",
-          "ask": "Do the ledger\u2019s device and recipe claims match the runs, and its visual claims match the WP10 shape list, risk 15 and the WP17 whole-look verdict on the identified renderer? Does provenance cover the lifted files in the two crates and the two games?",
+          "statement": "The E1.clouds ledger entry distinguishes implementation, correctness, visuals and device runs. It lists outstanding work and devices, the flat noon lobes from risk 14 by affected WP10 shape (including the congestus core, mediocris twin turrets, congestus-forked and fair-head-tail), and the shaft that spreads on reaching mist below broken cloud and cannot be followed inside it (risk 15). It links WP17\u2019s fair-weather verdict and WP27\u2019s sunset decision, each with its qualified renderer and cost record. The tracked provenance record gives source commit, path and licence for each lifted file.",
+          "ask": "Do the ledger\u2019s device and recipe claims match the runs, and its visual claims match the WP10 shape list, risk 15 and the WP17 fair and WP27 sunset verdicts on their respective renderers? Does provenance cover the lifted files in the two crates and the two games?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

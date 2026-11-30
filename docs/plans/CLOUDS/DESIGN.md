@@ -271,7 +271,8 @@ geometric horizon of the cloud tops, about 200 km for a 3 km top seen from the g
 
 **Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor?**
 Begin with the unmarked gameplay view. At normal speed, pan from a nearby cloud to the horizon in
-fair weather and watch the cloudy sunset with the camera held. Give a yes or no and name what the
+fair weather for WP17. For WP27, watch the cloudy sunset with the camera held and use the
+[sunset inspection](#sunset-inspection-wp27). Give a yes or no and name what the
 eye reads first. Apply the [whole-look review rule](../../../ORCHESTRATE.md#what-is-proved-and-how-hard)
 on each round. Use the following questions to locate a failure in that sky.
 
@@ -1344,19 +1345,16 @@ existing local-volume renderer. [Nubis Evolved, regional influence](https://adva
   arm's near, middle and far Sun paths measured 5.16, 7.67 and 7.78 ms individually. Cutting only
   view-ray count cannot pay for those passes. Keep WorldLight and cloud shadows active.
 
-**First gate belongs to the owner (WP26).** Replay the two fair pans and the held cloudy sunset
-from the [first look](../../../.orchestrate/evidence/CLOUDS/WP26/README.md) with its seed,
-camera route, ordinary 1× playback, TAAU, WorldLight and cloud shadows. Match each target's
-gameplay settings, including the 67% Metal floor. For WP26.1 the builder records whether the
-whole sky would pass in a shipped game, then explains what the pans show at the middle tower
-and across the ridge, and how the lower clouds catch the sunset light. Six comparable, unmarked
-player clips from one replacement checkpoint and form digest, together with that assessment,
-complete WP26.1 even when the builder recommends replanning. Show all six to the owner at
-player size and speed. WP26.2 requires a fresh affirmative reply identifying that checkpoint and form digest.
-Pending feedback holds WP26 open. A rejection retains the candidate and clips for replanning.
-Only the accepted candidate goes to WP17 for the controls and capture-off qualification below.
+**Fair-weather decision (WP26).** WP26.1 retains all six unmarked replacement clips and the builder’s
+assessment. The owner accepted both seed-39 fair pans (2 m and 40 m) on Metal and portable Chrome
+WebGPU at `trial/clouds-wp26-replacement@628b0d2d3`, form digest
+`a0ba7187aa541a143e6a230d30773dba869b2bb30649efa7cdf5affa488dc448`. The 21:41 UTC reply
+on 30 November in WP26.2 is the decision the builder uses to close that item and merge the verified
+checkpoint. The held sunsets at that same digest supply the starting comparison for WP27.
+[Replacement clips and replay](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md) · [Owner feedback](RECORD.json).
 
-After a yes, inspect the fixed gameplay views toward, across and away from the Sun at both heights.
+**Qualification (WP17).** On the merged fair-weather renderer, inspect the fixed gameplay views
+toward, across and away from the Sun at both heights.
 The recorded directions and distance intervals for the old fork, backlit crown, 56.8 km face and
 adjacent gaps belong to the replay of the original defects on their archived checkpoints.
 For qualification at 2 m and 40 m, use the accepted candidate's seeded CPU field to locate a
@@ -1396,7 +1394,7 @@ and 16.080 ms. These are separate pass observations. [Clean brackets](../../../.
 | Cloud reconstruction and scene compose together | 0.20 ms |
 | All other cloud work, including weather and occupancy updates, Sun paths, ground and far transmittance, overlay and cloud-induced work in shared passes | 0.35 ms |
 
-After the owner's yes, run the quiet warmed release Apple window at 1920×1080 on the built-in
+For WP17.7, run the quiet warmed release Apple window at 1920×1080 on the built-in
 120 Hz display, 67% scene render scale on each axis, ordinary TAAU, capture off. At 2 m and
 40 m separately bracket the candidate with clouds off before and after. Hold camera (away from
 the Sun), seed, wind, solar setting, weather progression, output, governor and non-cloud settings
@@ -1514,9 +1512,125 @@ because a broken sky far off lets through the light of its gaps; under a clear s
 closed deck it is no brighter than the deck's thinnest column. It moves by at most one refreshed tile's share a
 frame.
 
+### Sunset lighting (WP27)
+
+The lead’s whole-look read of the held 2 m view at `628b0d2d3` is flat, even mauve. The central
+bank lacks glowing rims, warm undersides and separation between exposed and sheltered lobes.
+The low bank beneath it reads as a horizontal stripe. These are the defects to replay on the accepted
+fair-weather field. [Held Metal sunset](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/metal-sunset/preview-1x.mp4).
+
+**What the shipped scenes show.** In the top-left coastal sunset on slide 188 of *Nubis³*, a luminous
+opening cuts between the dark overhead mass and several distant banks. Lit edges, warm underfaces
+and cool overlapping silhouettes remain distinct at player size. In *Red Dead Redemption 2*’s
+riders scene the cloud above the trees turns from a warm flank into shade within the same body,
+while the low sunlight also reaches the land. Use the coastal sunset for drama and depth, the
+riders for the direction and colour of light shared with the valley.
+[Guerrilla, slide 188](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=193) · [Rockstar, riders at low Sun](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/ss_d1a8f5a69155c3186c65d1da90491fcfd43663d9.1920x1080.jpg).
+
+**What produces the light.**
+
+- In *Horizon Zero Dawn*, Guerrilla takes direct colour from the Sun, increases the sky
+  contribution up the cloud and applies atmospheric extinction over distance. This explains
+  how a distant bank can recede without losing its solar colour. The held Thrum view also
+  needs directional variation across a single bank at one altitude. [Schneider and Vos, cloud colour](https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf#page=90).
+- In *Burning Shores*, Guerrilla resolves density close to the sample and caches integrated density
+  farther toward the Sun. Its backlit cutaway shows an interior scattering term shaped by the
+  cloud profile and attenuated along the light path. Thin edges and deep lobes at the same
+  altitude receive different light. [Nubis³, slides 126–141](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=129).
+- Frostbite’s direct-light comparison isolates how the forward phase concentrates light around
+  the Sun. Its scattering-order comparison shows light reaching a wider part of the body when
+  successive orders have weaker extinction and less directional scattering. Its ambient model
+  distinguishes incident sky and ground colour. [Hillaire, §§5.5–5.8, figures 33 and 40](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=35).
+- Unreal exposes atmospheric transmittance at the cloud sample, a shadowed ground contribution
+  and a bounded multiple-scattering approximation. Epic recommends one extra octave on cost
+  grounds. These are separate controls over solar colour, light entering the base, and light
+  redistributed inside the cloud. [Epic, volumetric cloud component and material properties](https://dev.epicgames.com/documentation/unreal-engine/volumetric-cloud-component-properties-in-unreal-engine?lang=en-US).
+
+**Selected approach.** Use the shared 3D extinction and the true Sun at the cloud’s altitude.
+A short path to the Sun transmits a warm beam through a thin lip, and water-droplet forward
+scattering concentrates that light toward a viewer facing the Sun. The disc behind a thick core
+is attenuated on the view path. Resolve lobe-scale depth locally and join it once to the cached
+distant Sun path. Sample or interpolate the atmosphere’s direct RGB light closely enough to
+keep the Earth’s shadow moving from base to crown as the Sun sets.
+
+For low Sun, choose one approximate higher scattering order alongside the direct term. Reuse
+the same light depth with reduced extinction, a broader phase and a scattering weight reduced
+at least as much as extinction (Frostbite, equation 20).
+This lets warm light reach partway into a sunward billow while an occluded crease still shows
+where the next billow begins. Together the direct and higher orders supply the low-Sun solar
+term. Blend their sum into the daylight beam and diffuse solution with solar elevation. Use one lighting response for procedural and
+placed clouds.
+
+At each lighting update, integrate the lent cloud-free environment into separate RGB contributions
+from the bright solar horizon (excluding the direct disc), the rest of the sky, and ground return.
+At an occupied sample, weight these by how much cloud lies toward each source. Reuse the local
+profile and coarse directional depths at cloud scale. A protruding lower shoulder can see the
+warm horizon while its sheltered neighbour at the same height receives mainly cool sky fill.
+Ground-reflected light lifts the exposed base and weakens as the ground enters shadow. Apply the
+scene’s exposure and aerial perspective once. A global colour grade or a fill varying only with
+altitude would light both shoulders alike.
+
+**Diagnose the stripe on the held ray.** Match the baseline camera, weather, solar hour and
+exposure. Inspect opacity alone on the lower bank and through the opening, then isolate direct
+light, the higher order and environment fill on those same pixels. Compare cached with resolved
+Sun depth if direct light carries the stripe. If opacity already forms a shelf, inspect the
+contributing density and its reconstruction before tuning light. Record which substitution
+changes the stripe and predict what the player will see after the correction.
+[Earlier matched controls](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/controls/README.md).
+
+#### Sunset inspection (WP27)
+
+1. **Would you stop in the valley to watch this sunset?** The lead watches the unmarked held view
+   at player size and 1× on Metal and Chrome, beside the Burning Shores coastal sunset. Record
+   yes or no and what first draws the eye. A lead who still sees a flat mauve mass or a horizontal
+   stripe returns the candidate even if individual crops look good.
+2. Facing the Sun, do thin, irregular lips transmit the bright sky and catch a directional
+   silver or golden lining, while the thick body screens the Sun? Follow the rim around the
+   shoulder. It breaks in shadow and weakens as the view turns across the light.
+3. Across one bank, can the eye follow a warm lit flank into softly luminous interior billows,
+   then into a cooler recessed side? Does the underside facing the bright horizon pick up warmth
+   while the sheltered underside holds cooler reflected light? Look for creases between lobes
+   even where the interior is bright.
+4. Below the main bank, do overlapping low shoulders and openings read at different depths above
+   the ridge? Does sunlight pass between them? A continuous stripe in fair weather, or repeated
+   horizontal lighting bands across separate bodies, fails. Overcast can close the openings and
+   must retain structure on its underside.
+5. In both normal sunset presets, do clouds belong in the same light as the land? Hold the fair
+   showcase view from +3° through 0° to −6°. Do exposed crowns retain light after lower lobes
+   enter shade, then fade into legible silhouettes? Compare the matched clouds-off view. Watch
+   for a popping rim, smeared gap or abrupt change of lighting during the turn and descent.
+
+**Replay and cost.** Start each attempt with WP26’s seed 39, fair weather, zero wind, 2 m eye,
+yaw −90°, pitch 0° and solar hour 17.9. Retain the held take for comparison, then turn across
+the Sun. Run `sunset` and `showcase-sunset-sun` at their saved views with fair weather and
+repeat the latter with overcast. Keep the fair showcase camera for the twilight sequence. Match
+time, weather, exposure policy and camera on Metal and portable Chrome, with WP26’s TAAU,
+WorldLight and cloud shadows. Also replay the accepted fair pans at 2 m and 40 m on both targets
+to check the daylight crowns, connected shoulders, banks and openings.
+
+Keep phase evaluation per ray, reuse occupied light tiles for local depth and cache directional
+environment colours across rays. The extra order adds arithmetic on the same depth. Charge all
+new work, including any tile and environment updates, under the [WP17.7 protocol](#gameplay-cost-wp177).
+At each eye height run its warmed capture-off off/on/off bracket looking **toward** the held
+low Sun so the new path runs. Metal uses 1920×1080 output, 1286×724 draw at 67% and a 643×362
+cloud layer. Chrome keeps its portable 960×540 layer at the same output. On Metal the combined
+cloud cycle mean must be ≤1.00 ms and the whole-frame GPU median ≤8.33 ms at each height,
+including WP17.7’s cadence witness when triggered. Qualify the new digest in the original fair
+brackets too and refresh WP17.5’s first-frame fixture on that digest. Keep the original fair
+receipts alongside the sunset candidate’s evidence.
+
+**Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
+failure. Keep each checkpoint, digest, clips, cost receipts and verdict. Count a changed production
+look as an attempt. After the lead’s whole-look yes, a passing inspection and clean cost
+qualification, show the owner the matched baseline and candidate sunsets at player size and
+record their answer against that candidate. An owner rejection, a confirmed budget miss or a
+second failed look ends this trial for replanning. Pending owner feedback holds WP27 open.
+Merge the verified sunset checkpoint only after the owner accepts its look.
+
 ### Cloud light
 
-A sample's scattered radiance, integrated over its step with Frostbite's equation 17:
+WP27’s [sunset lighting](#sunset-lighting-wp27) governs the low-Sun revision. The starting model uses
+a sample's scattered radiance, integrated over its step with Frostbite's equation 17:
 
 `L = σ · [ E_sun(point) · (S_beam + S_diffuse) + L_ambient ]`
 
@@ -1679,7 +1793,7 @@ depth, the beam's lobe), keeps one term for every consumer, and says in the evid
   scattered light into the composite if clouds disappear. The gradient in the archived WP24 sunset records the appearance.
   Its `cloud_shade` field describes the diagnostic stand-in. A separate [overcast runtime
   receipt](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-overcast-runtime.json) records production
-  Sky at coverage 1.0 with that stand-in disabled. Use WP17.9’s fresh matched Sky and off receipts
+  Sky at coverage 1.0 with that stand-in disabled. Use WP27’s fresh matched Sky and off receipts
   to establish the production selection in each sunset control image. The cloudy sunset must carry the shapes through the
   same atmosphere and exposure used for the land. [Valley receipt](../../../.orchestrate/evidence/CLOUDS/WP24-review/mac-capture.json).
 - **Night.** With no Moon in scope, clouds are lit by the night sky alone and read as dark shapes that hide
@@ -2933,7 +3047,7 @@ code, and their production profile defaults. Thus a change to crown placement, l
 the default sampling schedule changes the digest even at identical resource sizes.
 
 Record the effective selection, refresh stride and local light sample count separately from the
-digest. WP17.7 matches the effective gameplay settings to WP26's approved clips. WP17.5 pairs
+digest. WP17.7 matches the effective gameplay settings to WP26's accepted fair pans. WP17.5 pairs
 saved and fresh receipts by those three settings. Its sky arms use (stride, samples) of (1,3),
 (2,3), (4,3), (1,1) and (1,0). Only those benchmark overrides vary between sky arms. Compare the
 resource names and byte counts within each pair. Compare every sky arm's digest and
@@ -3393,11 +3507,11 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP25's command writes
   its series to a new folder beside WP20's; link it from WP25's evidence.
 - **Maturity.** The ledger's `E1.clouds` row is kept current from WP2, with implementation, correctness, visuals
-  and device apart. At WP12.9 link WP17's whole-look verdict and the cost record for the renderer it covers.
+  and device apart. At WP12.9 link WP17’s fair verdict and WP27’s owner-approved sunset, each with its renderer and cost record.
 - **The bar.** [How the module is proved](#how-the-module-is-proved) governs every work package not yet Done.
   A builder tunes the look against the inspection list, with a fresh opinion, and records what it changed. A
   numerical reference helps locate the cause of a defect. For WP17 form use the [candidate limit](#wp17-cloud-form).
-  For other cues, log three failed looks on one cue and end `BLOCKED`. The [cloudscape inspection](#cloudscape-inspection)
+  For WP27 use the [sunset attempt limit](#sunset-inspection-wp27). For other cues, log three failed looks on one cue and end `BLOCKED`. The [cloudscape inspection](#cloudscape-inspection)
   governs the whole sky, including views that contain a known local weakness. A broad
   lobe of a library shape that reads flat at noon, where the shape's 10° view tells it apart
   ([risk 14](#risks)), fails no inspected item of this module's work packages, and is judged by
