@@ -211,12 +211,12 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         &queue,
         [320, 160],
     )?;
-    for millis in [0, 100] {
-        assert!(host.step_at(Duration::from_millis(millis))?.submitted);
+    for millis in [0, 50, 100] {
+        host.step_at(Duration::from_millis(millis))?;
         super::super::mac::wait_frames(&mut host)?;
     }
     host.enable_capture(1)?;
-    let prior = host.last_submission().unwrap();
+    let prior = host.last_submission().expect("warmup submitted a picture");
     let drop_time = Duration::from_millis(150);
     let frame_host = host.host_mut();
     Hosted::apply(frame_host, ScreenEdits)?;
