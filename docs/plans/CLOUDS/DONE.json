@@ -2089,7 +2089,7 @@
     {
       "id": "WP26",
       "name": "The owner judges the candidate sky in the valley",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [],
       "quality_bar": "The owner judges whether the whole sky from the valley floor would pass in a shipped game. The builder uses these references to explain the recommendation in WP26.1. Horizon Forbidden West: Burning Shores, Nubis\u00b3 slide 188, for irregular open sky between banks, unequal rounded crowns sharing a shaded body, and depth across the turn. Red Dead Redemption 2\u2019s low-Sun landscape for warm exposed cloud and legible shaded interiors. Reference views are linked in DESIGN.md under Cloudscape inspection.",
       "items": [
@@ -2119,7 +2119,20 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_human_feedback",
+        "items": [
+          "WP26.2"
+        ],
+        "what": "Would you accept the sky shown in the six clips from checkpoint `628b0d2d3` and its recorded form digest for a shipped high-end game?",
+        "work": {
+          "commit": "7615daf38c809f9a209ebcafcf870f45f9a870d6",
+          "branch": "build/clouds-wp26",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/CLOUDS/WP26-handoff.md"
+      }
     },
     {
       "id": "WP17",
