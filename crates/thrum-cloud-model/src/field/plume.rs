@@ -126,7 +126,7 @@ impl Field {
 
     fn regional_growth(&self, centre: [f64; 2], coverage: f64) -> f64 {
         let [x, z] = centre.map(|axis| axis / self.profile.pitch);
-        let broad = self.noise([x / 4.7 + 0.41, z / 3.4 - 0.73, 0.0], 311);
+        let broad = self.noise([x / 4.7 + 2.535, z / 3.4 + 0.77, 0.0], 311);
         let margin = self.noise([x / 2.4 - 0.27, z / 2.0 + 0.39, 0.0], 312);
         let wetness = 0.78 * broad + 0.22 * margin;
         let threshold = 1.16 - 1.32 * coverage;

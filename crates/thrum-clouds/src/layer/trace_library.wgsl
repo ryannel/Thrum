@@ -34,9 +34,47 @@ fn cloud_march_sun_depth(point:vec3<f32>,direction:vec3<f32>,reach:f32,
     }
     return depth;
 }
+// The Sun windows share the downstream path. Resolve a short segment
+// within the visible lobe when its projected footprint is finer than the
+// low-Sun cache. The cached depth below the sample still feeds diffuse light.
+fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> vec2<f32> {
+    let direction = mapping.path_border.xyz;
+    let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
+        * (1.0 - smoothstep(260.0, 580.0, footprint));
+    if resolve == 0.0 {
+        return cloud_sun_depths(world, world.y).xy;
+    }
+    let reach = min(4100.0, (cloud.heights.y - point.y) / direction.y);
+    let step = clamp(footprint * 0.66, 66.0, 235.0);
+    var marched = 0.0;
+    var depth = 0.0;
+    var occupied_until = 0.0;
+    let air_offset = vec3(cloud.volume.x, 0.0, cloud.volume.y);
+    for (var i = 0u; i < 24u && marched < reach && depth < 32.0; i++) {
+        if marched >= occupied_until {
+            let interval = weather_ray_interval(point + direction * marched + air_offset,
+                                                direction, cloud.bank_noise.w);
+            occupied_until = marched + interval.y;
+            marched = min(reach, marched + interval.x);
+            if interval.x == interval.y || marched >= reach { continue; }
+        }
+        let width = min(min(reach, occupied_until) - marched, max(step, 0.17 * marched));
+        let sample = point + direction * (marched + 0.5 * width);
+        depth += cloud_coarse_column(sample, max(footprint, 0.5 * width)).x * width;
+        marched += width;
+    }
+    let tail = cloud_sun_depths(world + direction * marched, world.y);
+    let above = min(tail.x + depth, 65504.0);
+    let below = max(tail.y - tail.z, 0.0);
+    return mix(tail.zy, vec2(above, above + below), resolve);
+}
+
 fn cloud_local_sun(point:vec3<f32>,world:vec3<f32>,distance:f32,footprint:f32,sun_alignment:f32,placed:bool)->vec2<f32> {
     let samples = cloud.light_samples;
-    if samples == 0u { return cloud_sun_depths(world,world.y).xy; }
+    if samples == 0u {
+        if cloud.sparse_stops != 0u { return cloud_bank_sun(point, world, footprint); }
+        return cloud_sun_depths(world,world.y).xy;
+    }
     let path = mapping.path_border.xyz;
     // At high Sun the local interval is short. Its midpoint resolves the
     // current lobe, while the cumulative path supplies the remaining column.
