@@ -2,7 +2,7 @@
 
 thrum_test_support::macos_gpu_test! {
 fn open_sea_parameter_batch_changes_the_submitted_forcing_revision() {
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
     use thrum_app::offscreen::Offscreen;
     use thrum_render::capabilities::DeviceProfile;
     use water_scene::{build_optics_sea, island::Wind};
@@ -25,17 +25,13 @@ fn open_sea_parameter_batch_changes_the_submitted_forcing_revision() {
     let speed = host.controls().lookup("wind.speed").unwrap();
     assert!(matches!(host.controls().value(speed), thrum_app::sky::Value::Number(value)
         if value.to_bits() == 13.0_f32.to_bits()));
-    let limit = Instant::now() + Duration::from_secs(5);
     let mut observation = Duration::ZERO;
-    let actual = loop {
+    let actual = thrum_test_support::wait::until("submitted forcing revision", Duration::from_secs(5), || {
         observation += Duration::from_nanos(16_666_667);
         host.step_at(observation).expect("submit the fixed tick");
-        if let Some((revision, target)) = report.lock().unwrap().submitted_forcing && revision > 0 {
-            break target;
-        }
-        assert!(Instant::now() < limit, "the worker's prepared target must make it into a submitted view");
-        std::thread::yield_now();
-    };
+        report.lock().unwrap().submitted_forcing
+            .and_then(|(revision, target)| (revision > 0).then_some(target))
+    });
     let expected = Spectrum::build(&Wind::Strong.forcing()).unwrap().band_variances();
     assert_eq!(actual.map(f64::to_bits), expected.map(f64::to_bits));
 }
