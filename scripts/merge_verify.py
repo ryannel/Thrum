@@ -471,15 +471,15 @@ def finish(cache, checkout, incomplete, lease):
 def cached_check(root, env, common):
     check_environment(root, env)
     env = capacity_environment(common, env)
-    commit = revision(root, common, relocate_water=True)
     state = common / "orchestrate"
     cache = state / "merge-cargo"
-    for directory in (state, cache):
-        real_directory(directory)
-        directory.mkdir(exist_ok=True)
     checkout = cache / "checkout"
     if root == checkout or root.is_relative_to(cache):
         raise Unavailable("already in the cache checkout")
+    commit = revision(root, common, relocate_water=True)
+    for directory in (state, cache):
+        real_directory(directory)
+        directory.mkdir(exist_ok=True)
 
     fd = os.open(cache / "lock", os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
     with os.fdopen(fd, "r+b") as lease:
