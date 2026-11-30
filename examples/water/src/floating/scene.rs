@@ -922,6 +922,45 @@ pub(crate) fn install_moored_craft(
     )
 }
 
+pub(crate) fn install_mirror_craft(game: SkyGame, water: &Water) -> SkyGame {
+    let initial = Body::new(0, Hull::Craft, [179.0, 6.0], 12.0, 0.0);
+    let fleet = Arc::new(Mutex::new(Fleet {
+        previous: vec![initial],
+        current: vec![initial],
+        craft_present: true,
+        tick: 0,
+        observe: None,
+        #[cfg(target_arch = "wasm32")]
+        reply_ages: std::collections::VecDeque::new(),
+        #[cfg(target_arch = "wasm32")]
+        wake_sample: None,
+    }));
+    let ticks = Arc::clone(&fleet);
+    game.and_fixed_update_endpoint(move |endpoint, step| {
+        let mut fleet = ticks.lock().expect("mirror craft");
+        let fleet = &mut *fleet;
+        fleet.tick = endpoint.tick;
+        fleet.previous.clone_from(&fleet.current);
+        let craft = &mut fleet.current[0];
+        let distance = 3.0 * step.as_secs_f64();
+        // The craft crosses at constant speed between the two turn points.
+        if craft.position.x >= 201.0 || craft.position.x < 179.0 {
+            craft.velocity.x = if craft.position.x >= 201.0 { -3.0 } else { 3.0 };
+            craft.rotation = glam::DQuat::from_rotation_y(if craft.velocity.x < 0.0 {
+                std::f64::consts::PI
+            } else {
+                0.0
+            });
+        }
+        let sign = if craft.velocity.x < 0.0 { -1.0 } else { 1.0 };
+        craft.position.x += distance * sign;
+    })
+    .with_contribution(
+        Box::new(Draw::new(fleet, water.optics_bodies(), 1).reflected()),
+        || ContentStatus::Drawn(1),
+    )
+}
+
 pub(crate) fn install_channel_float(
     game: SkyGame,
     map: crate::SharedMap,

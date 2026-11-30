@@ -47,6 +47,8 @@ pub const SURFACE_PASS: &str = "water surface";
 /// Rain depth and canopy evaluator used by the surface and its conformance tests.
 pub const RAIN_GAIN_WGSL: &str =
     concat!(include_str!("canopy.wgsl"), include_str!("rain_gain.wgsl"),);
+/// The mirror projection used by the water fragment and target conformance probes.
+pub const MIRROR_PROJECTION_WGSL: &str = include_str!("optics/mirror/projection.wgsl");
 const VIEW_RECORDS: &str = include_str!("view.wgsl");
 
 /// Physical and mesh settings. Named sea states belong to the game.
@@ -69,6 +71,8 @@ pub struct Profile {
     pub deep_scatter: [f32; 3],
     /// Optional see-through water and screen-space reflections.
     pub optics: Option<Optics>,
+    /// Allow level water to reflect off-screen opaque scenery. Requires scene reflection in optics.
+    pub scene_mirror: bool,
     /// Compose the view through water when some of the lens is submerged. Requires optics.
     pub underwater: bool,
     /// Draw underwater Sun focusing when the scene prepares this capability.
@@ -140,6 +144,15 @@ impl std::fmt::Display for WaterError {
 }
 impl std::error::Error for WaterError {}
 
+/// A submitted secondary view of scenery reflected about a water level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MirrorViewDraw {
+    /// Reflecting plane height in world metres.
+    pub level: f32,
+    /// Pixel dimensions of the secondary viewport.
+    pub extent: [u32; 2],
+}
+
 /// Preparation facts read by diagnostics without retaining GPU resources.
 #[derive(Clone, Debug, Default)]
 pub struct WaterReport {
@@ -181,6 +194,9 @@ pub struct WaterReport {
     pub submitted_forcing_witness: Option<ForcingWitness>,
     /// Index count of the selected surface topology, before per-view culling.
     pub submitted_surface_indices: Option<usize>,
+    /// Viewports requested by the last submitted water surface, in slot order.
+    /// The outer option is absent when mirror resources were omitted.
+    pub submitted_mirrors: Option<[Option<MirrorViewDraw>; 2]>,
 }
 
 /// A single contribution containing the ambient passes and the displaced surface.
@@ -226,6 +242,7 @@ pub struct Water {
     rain_quality: Option<QualitySettings>,
     light_quality: Option<QualitySettings>,
     optics_quality: Option<QualitySettings>,
+    mirror_quality: Option<QualitySettings>,
     foam_quality: Option<QualitySettings>,
     cache_quality: QualitySettings,
     submitted_cache_levels: u32,
@@ -333,6 +350,10 @@ impl Water {
         self
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "validated profile and prepared water capability state are constructed together"
+    )]
     fn configure(
         map: Arc<Mutex<Map>>,
         body: usize,
@@ -368,10 +389,14 @@ impl Water {
             return Err(WaterError::InvalidInteractionLimits);
         }
         profile.optics = profile.optics.filter(|optics| optics.paths.any());
-        if (profile.underwater
+        if (profile.scene_mirror
             && !profile
                 .optics
-                .is_some_and(|optics| optics.paths.see_through))
+                .is_some_and(|optics| optics.paths.scene_reflection))
+            || (profile.underwater
+                && !profile
+                    .optics
+                    .is_some_and(|optics| optics.paths.see_through))
             || profile.optics.is_some_and(|optics| !optics.valid())
             || profile
                 .deep_scatter
@@ -529,6 +554,7 @@ impl Water {
                 .caustics
                 .then(|| caustics::quality::settings(profile.shafts)),
             optics_quality: profile.optics.map(|_| optics::quality_settings()),
+            mirror_quality: profile.scene_mirror.then(optics::mirror::quality),
             foam_quality: None,
             cache_quality: wave_quality::settings(),
             submitted_cache_levels: 0,
@@ -688,6 +714,9 @@ impl Water {
             }
             if let Some(sheet) = &p.sheet {
                 resources.extend(sheet.resource_bytes());
+            }
+            if let Some(mirrors) = &p.mirrors {
+                resources.extend(mirrors.resource_bytes());
             }
             if let Some(gather) = &p.gather {
                 resources.push(("water gather regions".into(), gather.bytes()));
@@ -859,6 +888,27 @@ fn surf_cache_bounds(
 }
 
 impl SceneContribution for Water {
+    fn secondary_view_slots(&self) -> Vec<thrum_render::contribution::SecondaryViewSlot> {
+        if self.profile.scene_mirror {
+            optics::mirror::slots()
+        } else {
+            Vec::new()
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn secondary_resize_job(
+        &self,
+    ) -> Result<
+        Option<thrum_render::contribution::SecondaryResizeJob>,
+        thrum_render::runtime::FrameError,
+    > {
+        Ok(self
+            .prepared
+            .as_ref()
+            .and_then(prepare::Prepared::mirror_resize_job))
+    }
+
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
             upload: true,
@@ -934,6 +984,7 @@ impl SceneContribution for Water {
             submitted_forcing: None,
             submitted_forcing_witness: None,
             submitted_surface_indices: None,
+            submitted_mirrors: None,
         };
         self.previous = None;
         self.submitted_cache_levels = 0;
@@ -970,6 +1021,7 @@ impl SceneContribution for Water {
             .iter()
             .chain(self.light_quality.iter())
             .chain(self.optics_quality.iter())
+            .chain(self.mirror_quality.iter())
             .chain(self.foam_quality.iter())
             .chain(std::iter::once(&self.cache_quality))
             .chain(self.flow.iter().map(|flow| &flow.quality))
@@ -996,6 +1048,7 @@ impl SceneContribution for Water {
         if let Some(settings) = self
             .optics_quality
             .iter_mut()
+            .chain(self.mirror_quality.iter_mut())
             .chain(self.foam_quality.iter_mut())
             .chain(std::iter::once(&mut self.cache_quality))
             .find(|settings| settings.knobs().iter().any(|knob| knob.name == name))
@@ -1028,6 +1081,10 @@ impl SceneContribution for Water {
             .optics_quality
             .as_mut()
             .map_or(QualityInvalidation::None, QualitySettings::commit);
+        let mirror = self
+            .mirror_quality
+            .as_mut()
+            .map_or(QualityInvalidation::None, QualitySettings::commit);
         let foam = self
             .foam_quality
             .as_mut()
@@ -1044,6 +1101,7 @@ impl SceneContribution for Water {
         invalidation
             .max(light)
             .max(optics)
+            .max(mirror)
             .max(foam)
             .max(cache)
             .max(falls)
@@ -1152,6 +1210,15 @@ impl SceneContribution for Water {
             }
             None => surface_map,
         };
+        if let Some((mirrors, quality)) = p.mirrors.as_mut().zip(self.mirror_quality.as_ref()) {
+            mirrors.record(
+                &p.queue,
+                frame,
+                displayed_map,
+                (!self.mapped).then_some(self.body),
+                quality,
+            );
+        }
         if self.recorded_overlay == FieldOverlay::Queries as u32
             && let Some((markers, mailbox)) = p.query_markers.as_mut().zip(self.query.as_ref())
         {
@@ -1713,6 +1780,10 @@ impl SceneContribution for Water {
                 self.recorded_overlay != 0
             } else if p.overlay_depth_index() == Some(index) {
                 self.recorded_overlay != 0 && self.recorded_overlay != FieldOverlay::Queries as u32
+            } else if p.mirror_index() == Some(index) {
+                p.mirrors
+                    .as_ref()
+                    .is_some_and(optics::mirror::Mirrors::active)
             } else if index == p.gather_index() {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
             } else if p.shaft_index() == Some(index) || p.lens_resolve_index() == Some(index) {
@@ -1736,7 +1807,12 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
-            if index == p.gather_index() {
+            if p.mirror_index() == Some(index) {
+                p.mirrors
+                    .as_ref()
+                    .expect("prepared water mirrors")
+                    .encode(pass);
+            } else if index == p.gather_index() {
                 if let Some(gather) = &p.gather {
                     gather.encode(
                         pass,
@@ -1777,6 +1853,10 @@ impl SceneContribution for Water {
             self.previous_crest = Some(self.recorded_crest);
         }
         if let Some(p) = &mut self.prepared {
+            if let Some(mirrors) = &mut p.mirrors {
+                mirrors.submitted(history_advanced);
+                self.report.lock().expect("water report").submitted_mirrors = Some(mirrors.draws);
+            }
             if let Some(ambient) = &mut p.ambient {
                 ambient.display_submitted();
             }

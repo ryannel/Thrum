@@ -93,6 +93,9 @@ fn main() {
                 Settings::Island { wind, foam } => {
                     water_scene::island::build_foam(wind, true, foam).map(|(game, _, _, _)| game)
                 }
+                Settings::Mirror(wind) => {
+                    water_scene::island::build_mirror(wind).map(|(game, _, _, _)| game)
+                }
                 Settings::Dive(wind, site) => {
                     water_scene::island::build_dive(wind, site, true).map(|(game, _)| game)
                 }

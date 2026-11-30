@@ -1,5 +1,6 @@
     if FOAM_ENABLED { opacity=max(opacity,whitewater.y); }
     var reactive = clamp(fresnel + 0.1 + whitewater.y, 0.0, 1.0);
+    reactive = max(reactive, paths.mirror_coverage * sqrt(fresnel));
     if switched_lens_medium(vec2<u32>(input.clip.xy), input.before_lens) {
         reactive = 1.0;
     }

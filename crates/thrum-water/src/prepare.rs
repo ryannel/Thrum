@@ -1,4 +1,8 @@
 pub(crate) mod hollow_tiles;
+#[cfg(not(target_arch = "wasm32"))]
+mod mirror_bindings;
+#[cfg(not(target_arch = "wasm32"))]
+use mirror_bindings::MirrorBindings;
 
 use super::{
     Profile, SURFACE_PASS,
@@ -7,7 +11,7 @@ use super::{
     foam::{self, Foam},
     interaction::{self, Interaction},
     map_gpu::{self, MapGpu},
-    optics::{self, Gather},
+    optics::{self, Gather, mirror::Mirrors},
     overlay::depth::Depth,
     query::{self, QueryMailbox, Readback},
     rain::Rain,
@@ -55,6 +59,9 @@ pub(super) struct Prepared {
     pub(super) plunges: Option<falls::Plunges>,
     pub(super) environment: EnvironmentProducts,
     pub(super) gather: Option<Gather>,
+    pub(super) mirrors: Option<Mirrors>,
+    #[cfg(not(target_arch = "wasm32"))]
+    mirror_bindings: Option<MirrorBindings>,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
@@ -317,6 +324,9 @@ impl Prepared {
                 if let Some(history) = &self.lens_history {
                     entries.extend(history.entries());
                 }
+                if let Some(mirrors) = &self.mirrors {
+                    entries.extend(mirrors.entries());
+                }
                 (
                     product.serial,
                     pattern
@@ -357,8 +367,14 @@ impl Prepared {
             .map(|_| self.before_lens_history_index() + usize::from(self.lens_history.is_some()))
     }
 
+    pub(super) fn mirror_index(&self) -> Option<usize> {
+        self.mirrors
+            .as_ref()
+            .map(|_| 2 * usize::from(self.sheet.is_some()))
+    }
+
     pub(super) fn gather_index(&self) -> usize {
-        2 * usize::from(self.sheet.is_some())
+        2 * usize::from(self.sheet.is_some()) + usize::from(self.mirrors.is_some())
     }
 
     pub(super) fn graph(&self) -> EffectGraph {
@@ -410,6 +426,9 @@ impl Prepared {
             let mut translucent = falls::declaration(true);
             translucent.accesses.clone_from(&sheet.accesses);
             graph.after_opaque.extend([sheet, translucent]);
+        }
+        if let Some(mirrors) = &self.mirrors {
+            surface.accesses.extend(mirrors.declare(&mut graph));
         }
         if self.gather.is_some() {
             graph.after_opaque.push(optics::declaration());
@@ -861,6 +880,14 @@ pub(super) fn new(
         entries.extend(super::wave_history::WaveHistory::layout());
         bindings.extend(history.entries());
     }
+    let mirrors = profile
+        .scene_mirror
+        .then(|| Mirrors::new(surface))
+        .transpose()?;
+    if let Some(mirrors) = &mirrors {
+        entries.extend(Mirrors::layout());
+        bindings.extend(mirrors.entries());
+    }
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("water field"),
         entries: &entries,
@@ -937,6 +964,10 @@ pub(super) fn new(
                 field,
             )
         });
+    #[cfg(not(target_arch = "wasm32"))]
+    let mirror_bindings = mirrors
+        .as_ref()
+        .map(|_| MirrorBindings::new(device, &layout, &bindings));
     let pattern = foam.as_ref().map(|_| Pattern {
         device: device.clone(),
         layout: layout.into_raw(),
@@ -967,6 +998,9 @@ pub(super) fn new(
         foam,
         environment,
         gather,
+        mirrors,
+        #[cfg(not(target_arch = "wasm32"))]
+        mirror_bindings,
         pipeline: pipelines.sheet,
         river_pipeline: pipelines.river,
         film: pipelines.film,
@@ -1193,8 +1227,11 @@ fn surface_pipelines(
 
     let under = gather.is_some_and(|gather| gather.underwater);
     let surface_gather = gather.filter(|gather| gather.surface);
+    let mirror = entries
+        .iter()
+        .any(|entry| entry.binding == optics::mirror::FIRST_BINDING);
     let assemble = |optics, track_history| {
-        shader_source(
+        let source = shader_source(
             surface,
             library,
             map,
@@ -1204,7 +1241,14 @@ fn surface_pipelines(
             (waves, track_history),
             flow.is_some(),
             falls,
-        )
+        );
+        if mirror {
+            Mirrors::shader(source)
+        } else {
+            source
+                + "\nfn mirror_slot(_level: f32) -> i32 { return -1; }\n\
+                fn mirror_light(_slot: i32, _world: vec3<f32>, _ray: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>) -> vec4<f32> { return vec4(0.0); }\n"
+        }
     };
     let mut suffix = Cache::source(cache, tidal_grid);
     suffix.push_str(

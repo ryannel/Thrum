@@ -4,6 +4,8 @@ mod fall_observation;
 #[cfg(target_os = "macos")]
 mod ground_inspection;
 #[cfg(target_os = "macos")]
+mod mirror_cost;
+#[cfg(target_os = "macos")]
 mod optics_cost;
 #[cfg(target_os = "macos")]
 mod rain_cost;
@@ -43,9 +45,10 @@ fn settings() -> Settings {
 #[cfg(target_os = "macos")]
 fn island_wind() -> Option<Wind> {
     match settings() {
-        Settings::Island { wind, .. } | Settings::Surf(wind) | Settings::WetShore(wind) => {
-            Some(wind)
-        }
+        Settings::Island { wind, .. }
+        | Settings::Mirror(wind)
+        | Settings::Surf(wind)
+        | Settings::WetShore(wind) => Some(wind),
         _ => None,
     }
 }
@@ -96,6 +99,7 @@ fn whitewater() -> bool {
         Settings::Surf(_) | Settings::WetShore(_) => true,
         Settings::Floating(floating) => floating.wake.is_some_and(|wake| wake.whitewater),
         Settings::OpenSea
+        | Settings::Mirror(_)
         | Settings::OpticsSea(_)
         | Settings::OpticsShade(_)
         | Settings::Dive(_, _)
@@ -117,6 +121,11 @@ fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedRepor
         Settings::Island { wind, foam } => {
             let (game, report, _, _) =
                 water_scene::island::build_foam(wind, water, foam).expect("island");
+            (game, report)
+        }
+        Settings::Mirror(wind) => {
+            let (game, report, _, _) =
+                water_scene::island::build_mirror(wind).expect("island mirror");
             (game, report)
         }
         Settings::Dive(wind, site) => {
@@ -370,6 +379,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     }
     if mode == "dive-wake-cost" {
         dive_wake_cost(gpu, &directory);
+        return;
+    }
+    if mode == "mirror-cost" {
+        mirror_cost::run(gpu, &directory);
         return;
     }
     if matches!(mode.as_str(), "optics-cost" | "optics-cost-views") {

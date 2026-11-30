@@ -440,7 +440,16 @@ pub type FoamScene = (SkyGame, SharedReport, SharedMap, Option<FoamProbes>);
 /// # Panics
 /// Panics if a scene lock is poisoned or a bounded control fails.
 pub fn build_foam(wind: Wind, draw_water: bool, foam: bool) -> Result<FoamScene, Box<dyn Error>> {
-    build_island(wind, draw_water, foam, None, true, None, None, |_| {})
+    build_island(
+        wind,
+        draw_water,
+        foam,
+        None,
+        IslandOptics::Screen,
+        None,
+        None,
+        |_| {},
+    )
 }
 
 /// Use the island's surf profile and tide and beach inspection controls.
@@ -518,7 +527,7 @@ pub fn build_surf_paired(
         draw_water,
         true,
         Some(surf),
-        false,
+        IslandOptics::None,
         None,
         None,
         |_| {},
@@ -532,9 +541,18 @@ pub fn build_surf_measured(
     wind: Wind,
 ) -> Result<(FoamScene, thrum_water::SurfTap), Box<dyn Error>> {
     let mut tap = None;
-    let scene = build_island(wind, true, true, Some(true), false, None, None, |water| {
-        tap = Some(water.tap_surf_work());
-    })?;
+    let scene = build_island(
+        wind,
+        true,
+        true,
+        Some(true),
+        IslandOptics::None,
+        None,
+        None,
+        |water| {
+            tap = Some(water.tap_surf_work());
+        },
+    )?;
     Ok((scene, tap.ok_or("missing surf work observer")?))
 }
 
@@ -542,7 +560,20 @@ pub fn build_surf_measured(
 /// # Errors
 /// Propagates scene construction errors.
 pub fn build_optics_arm(wind: Wind, optics: bool) -> Result<FoamScene, Box<dyn Error>> {
-    build_island(wind, true, false, None, optics, None, None, |_| {})
+    build_island(
+        wind,
+        true,
+        false,
+        None,
+        if optics {
+            IslandOptics::Screen
+        } else {
+            IslandOptics::None
+        },
+        None,
+        None,
+        |_| {},
+    )
 }
 
 /// The yard scene and its latest float/body-query reply.
@@ -667,7 +698,7 @@ fn build_yard(
         draw_water,
         false,
         None,
-        true,
+        IslandOptics::Screen,
         Some(rain),
         None,
         |_| {},
@@ -705,12 +736,35 @@ pub(crate) fn build_cloud_view(
         true,
         false,
         None,
-        true,
+        IslandOptics::Screen,
         None,
         Some((selection, draw_craft)),
         |_| {},
     )
     .map(|(game, report, map, _)| (game, report, map))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IslandOptics {
+    None,
+    Screen,
+    Mirror,
+}
+
+/// Build the island with both scenery mirrors and the screen-space fallback.
+/// # Errors
+/// Returns invalid controls, content or water declarations.
+pub fn build_mirror(wind: Wind) -> Result<FoamScene, Box<dyn Error>> {
+    build_island(
+        wind,
+        true,
+        false,
+        None,
+        IslandOptics::Mirror,
+        None,
+        None,
+        |_| {},
+    )
 }
 
 #[expect(
@@ -722,7 +776,7 @@ fn build_island(
     draw_water: bool,
     foam: bool,
     surf: Option<bool>,
-    optics: bool,
+    optics: IslandOptics,
     rain: Option<rain_yard::Yard>,
     clouds: Option<(crate::clouds::Selection, bool)>,
     configure: impl FnOnce(&mut Water),
@@ -737,7 +791,12 @@ fn build_island(
     let wet_yard = rain
         .as_ref()
         .is_some_and(rain_yard::Yard::has_wet_ground_views);
-    let mut map = prepare_island_map(&forcing, surf, rain.as_ref())?;
+    let mirror = optics == IslandOptics::Mirror;
+    let mut map = if mirror {
+        crate::channel::map(&forcing, true)?
+    } else {
+        prepare_island_map(&forcing, surf, rain.as_ref())?
+    };
     if let Some(yard) = &rain
         && yard.draw_rings
     {
@@ -754,13 +813,14 @@ fn build_island(
     } else {
         crate::profile(&spectrum)
     };
-    if optics {
+    if optics != IslandOptics::None {
         profile.optics = Some(thrum_water::Optics {
             // The reflecting bank can be farther along the ray than its trees.
             reflection_reach: 96.0,
             ..thrum_water::Optics::default()
         });
     }
+    profile.scene_mirror = mirror;
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
         profile.query = Some(thrum_water::query::QueryLimits { points, max_age: 8 });
     }
@@ -837,6 +897,8 @@ fn build_island(
                 8.0
             } else if surf_route {
                 9.0
+            } else if mirror {
+                14.0
             } else if foam {
                 6.0
             } else {
@@ -936,6 +998,9 @@ fn build_island(
         } else {
             match index {
                 7 => LAKE_HIGH,
+                12 if mirror => crate::channel::VIEWS[0],
+                13 if mirror => Camera::look_at([-165.0, 2.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
+                14 if mirror => Camera::look_at([-165.0, 40.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
                 11 => Camera::look_at([170.0, 14.0, 18.0], [195.0, 12.0, -8.0], 65.0),
                 8..=10 => SHALLOWS[index - 8],
                 _ => CAMERAS.get(index).copied().unwrap_or(BEACH_OVERHEAD),
@@ -984,6 +1049,10 @@ fn build_island(
         game
     };
     let mut meshes = placements(&map, !surf_route, 0.0);
+    if mirror {
+        meshes[0] = MeshPlacement::new("meshes/channel-island", "textures/white");
+        place_mirror_bank_pine(&map, &mut meshes[1..3]);
+    }
     if yard {
         meshes.extend(rain_yard::placements(wet_yard));
         if wet_yard {
@@ -1029,6 +1098,11 @@ fn build_island(
             [f64::from(eye[0]) + 12.0, f64::from(eye[2]) + 2.0]
         };
         crate::floating::install_moored_craft(game, &water, craft, 0.0, 1.0, 0.46)
+    } else {
+        game
+    };
+    let game = if mirror {
+        crate::floating::install_mirror_craft(game, &water)
     } else {
         game
     };
@@ -1088,6 +1162,29 @@ fn placements(map: &SharedMap, decorate: bool, vertical_offset: f32) -> Vec<Mesh
         );
     }
     meshes
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "authored pine positions use GPU metres"
+)]
+fn place_mirror_bank_pine(map: &SharedMap, pine: &mut [MeshPlacement]) {
+    let map = map.lock().expect("mirror island map");
+    let x = 198.0;
+    let level = map.body(1).expect("mirror lake").level;
+    let z = (-270..=-110)
+        .map(|step| f64::from(step) / 10.0)
+        .filter_map(|z| {
+            map.bed()
+                .height([x, z])
+                .map(|height| (z, (height - level).abs()))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .expect("far shore crossing")
+        .0;
+    for mesh in pine {
+        mesh.transform[3][..3].copy_from_slice(&[x as f32, (level - 0.04) as f32, z as f32]);
+    }
 }
 
 pub(crate) fn pan_camera(camera: &mut Camera, degrees: f32, tilt: f32) {

@@ -2598,3 +2598,8 @@
   1440p TAAU views retain the deck and wake across forward tick gaps. Both
   targets also retook the Gale pan and lowered lens.
   [Target proofs and reproduction](../../../.orchestrate/evidence/WATERS/WP10/craft-stability/README.md).
+- 2026-11-30 WP14. Water selects level planes from coverage in the displayed map, requests secondary views through
+  SCENE-VIEWS, and filters their pre-exposed colour and coverage in a water-owned mip chain. The island mirror
+  route uses the authored outlet and runs a craft across the lake at 3 m/s. The projection probe passed on Metal
+  at 2 m and 10 m. Full-scene preparation exceeded the portable fragment uniform limit on both hosts until the
+  filter packed the active secondary records into a single storage buffer.

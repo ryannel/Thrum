@@ -77,4 +77,4 @@
     let fresnel=clamp(reflected.w,0.0,1.0);
     // A dielectric interface splits the reflected and transmitted paths by R.
     // The environment lends its filtered radiance; its opaque-material DFG is not R.
-    let paths=water_optical_paths(row,input.world,vec2<u32>(input.clip.xy),n,v,variance,reflected.rgb,fresnel,hollow_surface);
+    let paths=water_optical_paths(row,input.world,vec2<u32>(input.clip.xy),n,v,covariance,reflected.rgb,fresnel,hollow_surface);

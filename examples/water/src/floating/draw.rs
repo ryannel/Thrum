@@ -1,3 +1,5 @@
+mod secondary;
+
 use super::{Body, Hull, scene::Fleet};
 use bytemuck::{Pod, Zeroable};
 use glam::{DMat4, Mat4, Vec3, vec3};
@@ -32,6 +34,7 @@ type Matrix = [[f32; 4]; 4];
 struct Prepared {
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
+    secondary: Vec<wgpu::RenderPipeline>,
     vertices: wgpu::Buffer,
     instances: wgpu::Buffer,
     queue: wgpu::Queue,
@@ -49,6 +52,7 @@ pub(super) struct Draw {
     visible_count: usize,
     float_scale: f32,
     craft_draft: f32,
+    reflected: bool,
     shadow_bounds: Option<ShadowBounds>,
 }
 
@@ -67,6 +71,7 @@ impl Draw {
             visible_count,
             float_scale: 1.0,
             craft_draft: 0.46,
+            reflected: false,
             shadow_bounds: None,
         }
     }
@@ -85,6 +90,11 @@ impl Draw {
         }
     }
 
+    pub(super) fn reflected(mut self) -> Self {
+        self.reflected = true;
+        self
+    }
+
     pub(super) fn with_craft_draft(mut self, draft: f32) -> Self {
         self.craft_draft = draft;
         self
@@ -97,6 +107,19 @@ impl Draw {
 }
 
 impl SceneContribution for Draw {
+    fn secondary_views_enabled(&self) -> bool {
+        self.reflected
+    }
+
+    fn draw_secondary(&self, index: usize, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(prepared) = &self.prepared
+            && let Some(pipeline) = prepared.secondary.get(index)
+        {
+            pass.set_pipeline(pipeline);
+            self.record_draw(prepared, pass);
+        }
+    }
+
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
             upload: true,
@@ -201,6 +224,11 @@ impl SceneContribution for Draw {
         self.prepared = Some(Prepared {
             pipeline,
             shadow,
+            secondary: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| secondary::prepare(surface.device, view, &layouts))
+                .collect(),
             vertices,
             instances,
             queue: surface.queue.clone(),

@@ -31,7 +31,8 @@ RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
            'under': ROOT / 'tests/fixtures/waters/dive-cost-prior.json',
            'under-light': ROOT / 'tests/fixtures/waters/under-light-wp15.json',
            'shallow-beams': ROOT / 'examples/water/tests/fixtures/shallow-beams-wp16.json',
-           'optics': ROOT / 'tests/fixtures/waters/optics-cost-prior.json'}
+           'optics': ROOT / 'tests/fixtures/waters/optics-cost-prior.json',
+           'mirror': ROOT / 'tests/fixtures/waters/island-cost.json'}
 WORKING = ROOT / '.orchestrate/evidence/WATERS'
 # The island record taken before the records moved to fixtures names the first-frame record by its old path,
 # which ends in this name.
@@ -1891,6 +1892,80 @@ def rain_footfall_cost():
     print(f'PASS paired Metal footfall record: {evidence.relative_to(ROOT)}')
 
 
+def mirror_cost():
+    destination = WORKING / 'WP14'
+    destination.mkdir(parents=True, exist_ok=True)
+    scratch = ROOT / 'tmp/waters-wp14'
+    scratch.mkdir(parents=True, exist_ok=True)
+    commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    with tempfile.TemporaryDirectory(prefix='cost-', dir=scratch) as directory:
+        store = Path(directory) / 'store'
+        run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook',
+             '--', 'cook', 'examples/water/assets', str(store)])
+        env = dict(os.environ, THRUM_WATER_PROOF='mirror-cost', THRUM_WATER_OUTPUT=directory,
+                   THRUM_ASSET_STORE=str(store), THRUM_WATER_RECIPE='portable',
+                   THRUM_REQUIRE_GPU='1', THRUM_WATER_COMMIT=commit)
+        run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
+             '--test', 'proof_gpu', '--', '--nocapture'], env=env)
+        data = json.loads((Path(directory) / 'mirror-cost.json').read_text())
+    assert data['target'] == 'mac-metal' and data['extent'] == [2560, 1440] and not data['capture']
+    prior = {
+        'lake': 'tests/fixtures/waters/optics-cost-prior.json',
+        'sea-under-island': 'tests/fixtures/waters/island-cost.json',
+    }
+    data['host'] = platform.platform()
+    data['load'] = os.getloadavg()
+    for view in data['views']:
+        path = prior[view['name']]
+        earlier = json.loads((ROOT / path).read_text())
+        previous = (next(v['arms'][0]['frames'] for v in earlier['views'] if v['view'] == 'lake')
+                    if view['name'] == 'lake' else earlier['arms'][0]['frames'])
+        view['prior'] = {'path': path, 'commit': earlier['commit'],
+                         'main_opaque_median_ms': statistics.median(
+                             frame['passes_ms']['synthetic forward opaque'] for frame in previous
+                             if 'synthetic forward opaque' in frame['passes_ms'])}
+        view['summary'] = []
+        view['investigations'] = []
+        for arm in view['arms']:
+            frames = arm['frames']
+            assert frames and all(frame['passes_ms'] for frame in frames), 'missing GPU timestamps'
+            expected = arm['count']
+            actual = {len(frame['active_levels']) for frame in frames}
+            summary = {
+                'requested_count': expected, 'active_counts': sorted(actual),
+                'main_opaque_median_ms': statistics.median(frame['passes_ms']['synthetic forward opaque'] for frame in frames),
+                'secondary_opaque_median_ms': statistics.median(
+                    sum(value for name, value in frame['passes_ms'].items() if 'secondary view opaque' in name)
+                    for frame in frames),
+                'filter_median_ms': statistics.median(
+                    sum(value for name, value in frame['passes_ms'].items() if name.endswith('water mirror filter'))
+                    for frame in frames),
+                'total_median_ms': statistics.median(frame['gpu_ms'] for frame in frames),
+            }
+            assert all(
+                sum('secondary view opaque' in name for name in frame['passes_ms'])
+                == len(frame['active_levels']) for frame in frames
+            ), 'secondary draw timings do not match the live requests'
+            view['summary'].append(summary)
+            if actual != {expected}:
+                view['investigations'].append({
+                    'tripwire': 'requested mirror count exceeds eligible planes',
+                    'arm': expected,
+                    'finding': 'The current camera covers fewer eligible levels. The selector leaves unused slots idle.',
+                })
+            if summary['total_median_ms'] > 1000 / 120:
+                view['investigations'].append({
+                    'tripwire': '120 Hz interval', 'arm': expected,
+                    'main_opaque_ms': summary['main_opaque_median_ms'],
+                    'secondary_opaque_ms': summary['secondary_opaque_median_ms'],
+                    'mirror_filter_ms': summary['filter_median_ms'],
+                    'finding': 'Secondary opaque draws and filtering are reported separately from the main view. The arm is measured under load.',
+                })
+    path = destination / f'mirror-cost-{commit[:12]}.json'
+    path.write_text(json.dumps(data, indent=2) + '\n')
+    print(f'PASS paired 1440p Metal mirror cost record: {path.relative_to(ROOT)}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['record', 'check', 'running'])
@@ -1912,6 +1987,9 @@ def main():
         return
     if args.scene == 'foam':
         measure_foam()
+        return
+    if args.scene == 'mirror':
+        mirror_cost()
         return
     if args.scene == 'optics':
         measure_optics(args.action)

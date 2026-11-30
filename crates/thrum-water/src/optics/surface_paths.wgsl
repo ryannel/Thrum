@@ -1,6 +1,6 @@
 fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
-    variance: f32, sky: vec3<f32>, fresnel: f32, hollow_surface: bool,
+    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool,
 ) -> OpticalPaths {
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;
@@ -8,13 +8,15 @@ fn water_optical_paths(
     let slope_weight = smoothstep(slope_limit, mix(slope_limit, 1.0, 0.44), n.y);
     let reflected_ray = reflect(-v, n);
     let refracted_ray = refract(-v, n, 1.0 / 1.333);
+    let mirror = mirror_slot(row.level);
     var reflected = empty_hit();
     var through = empty_hit();
     if BODY_OPTICS && (mask & GATHER_BODY_MASK) != 0u && slope_weight > 0.0 {
-        reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0);
+        if mirror < 0 { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
         through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
     }
     let depth = max(0.0, world.y - row.bed);
+    let variance = max(0.0, covariance.x + covariance.z);
     let rough_limit = optics.downwelling_mirror.w;
     var still = 1.0 - smoothstep(rough_limit * 0.5, rough_limit, sqrt(variance));
     if hollow_surface {
@@ -30,7 +32,7 @@ fn water_optical_paths(
         body = ReflectionLayer(reflected, along, weight);
     }
     var scene = no_reflection(reach);
-    if SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
+    if mirror < 0 && SCENE_REFLECTION && optics.reach_slope_scene.z != 0.0 && still > 0.0 && reflected_ray.y > 0.0 {
         scene = scene_reflection(world, reflected_ray, reach, still, body);
     }
     var outgoing: vec3<f32>;
@@ -38,6 +40,13 @@ fn water_optical_paths(
         outgoing = reflect_layer(body, reflect_layer(scene, sky, fresnel), fresnel);
     } else {
         outgoing = reflect_layer(scene, reflect_layer(body, sky, fresnel), fresnel);
+    }
+
+    var mirror_coverage = 0.0;
+    if mirror >= 0 && reflected_ray.y > 0.0 {
+        let light = mirror_light(mirror, world, reflected_ray, n, covariance);
+        outgoing = sky * (1.0 - light.a) + fresnel * light.rgb;
+        mirror_coverage = light.a;
     }
 
     var edge_depth = depth;
@@ -86,5 +95,5 @@ fn water_optical_paths(
             thickness = mix(thickness, length(moved.point - world), weight);
         }
     }
-    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth);
+    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth, mirror_coverage);
 }

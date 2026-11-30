@@ -123,6 +123,11 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let whitewater = super::whitewater();
     let surf = super::surf_route();
     let route = std::env::var("THRUM_WATER_ROUTE").unwrap_or_default();
+    let mirror = matches!(super::settings(), super::Settings::Mirror(_));
+    let mirror_pan = mirror && route == "mirror-pan";
+    let mirror_wind = mirror && route == "mirror-wind";
+    let mirror_select = mirror && route == "mirror-select";
+    let mirror_cut = mirror && route == "mirror-cut";
     let wind_sweep =
         route == "wind-sweep" && matches!(super::settings(), super::Settings::OpticsSea(_));
     let quarter_turn =
@@ -322,6 +327,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         ([1280, 720], 12.0, 10.0, MAX_SUBMISSIONS)
     } else if floating.is_some() {
         ([2560, 1440], 3.7, 30.0, MAX_SUBMISSIONS)
+    } else if mirror {
+        ([1280, 720], 7.0, 16.0, MAX_SUBMISSIONS)
     } else if island.is_some() {
         // Inspect the lake reflection and its moving silhouettes at the stills' native size.
         let extent = if matches!(route.as_str(), "optics-pan" | "optics-breeze") {
@@ -408,6 +415,15 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         runtime
             .parameters(&format!(r#"{{"camera.island":{island_view}}}"#))
             .expect("island view");
+    }
+    if mirror {
+        let sun = if temporal { 2 } else { 60 };
+        let waves = u32::from(!mirror_wind);
+        runtime
+            .parameters(&format!(
+                r#"{{"sun.elevation":{sun},"lake.waves":{waves}}}"#
+            ))
+            .expect("mirror inspection setup");
     }
     if channel {
         runtime
@@ -578,6 +594,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mut poses = Vec::new();
     let mut dive_positions = BTreeMap::new();
     let mut water_history = BTreeMap::new();
+    let mut mirror_views = BTreeMap::new();
     let mut applied = "";
     let mut cut = None;
     let mut profile_change = None;
@@ -839,6 +856,37 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 .parameters(&format!(r#"{{"camera.bearing":{bearing:.5}}}"#))
                 .expect("slow sea pan");
         }
+        if mirror_pan || mirror_select {
+            let progress = (elapsed / interval).clamp(0.0, 1.0);
+            let yaw = if mirror_select {
+                (-52.0_f64).mul_add(1.0 - progress, 52.0 * progress)
+            } else {
+                (-46.0_f64).mul_add(1.0 - progress, 46.0 * progress)
+            };
+            let tilt = if mirror_select {
+                -16.0
+            } else {
+                -34.0 * (std::f64::consts::PI * progress).sin()
+            };
+            runtime
+                .parameters(&format!(r#"{{"camera.pan":{yaw},"camera.tilt":{tilt}}}"#))
+                .expect("mirror pan");
+        }
+        if mirror_wind {
+            let gain = ((elapsed - 0.75) / 5.0).clamp(0.0, 1.0);
+            runtime
+                .parameters(&format!(r#"{{"lake.waves":{gain}}}"#))
+                .expect("mirror wind rise");
+        }
+        if mirror_cut && elapsed >= 3.0 && cut.is_none() {
+            runtime
+                .parameters(r#"{"camera.island":7}"#)
+                .expect("mirror cut camera");
+            runtime.host_mut().invalidate_history();
+            cut = Some(
+                json!({"from":1,"to":7,"driver_elapsed":elapsed,"next_capture_index":submitted}),
+            );
+        }
         if route == "optics-pan" {
             if floating.is_some() {
                 let span = if temporal_pan { 48.0_f64 } else { 112.0 };
@@ -906,6 +954,24 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             runtime.step()
         };
         if submitted_frame.expect("ordinary submit").submitted {
+            if mirror {
+                let serial = runtime
+                    .host()
+                    .last_submitted_clock()
+                    .expect("mirror clock")
+                    .submission_order;
+                let recorded = report
+                    .lock()
+                    .expect("water report")
+                    .submitted_mirrors
+                    .expect("prepared mirrors");
+                mirror_views.insert(
+                    serial,
+                    recorded.map(|draw| {
+                        draw.map(|draw| json!({"level":draw.level,"extent":draw.extent}))
+                    }),
+                );
+            }
             if temporal {
                 let clock = runtime
                     .host()
@@ -1011,6 +1077,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         if let Some((valid, underwater)) = water_history.remove(&serial) {
             frame["sample"]["water_history_valid"] = json!(valid);
             frame["sample"]["underwater_composition"] = json!(underwater);
+        }
+        if let Some(views) = mirror_views.remove(&serial) {
+            frame["mirror_views"] = json!(views);
         }
         if let Some(camera) = dive_positions.remove(&serial) {
             frame["camera"] = json!(camera);

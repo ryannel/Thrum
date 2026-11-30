@@ -2,7 +2,8 @@
 mod draw;
 mod scene;
 pub(crate) use scene::{
-    YardFloat, install_channel_float, install_moored_craft, install_river_floats,
+    YardFloat, install_channel_float, install_mirror_craft, install_moored_craft,
+    install_river_floats,
 };
 
 use glam::{DQuat, DVec2, DVec3};

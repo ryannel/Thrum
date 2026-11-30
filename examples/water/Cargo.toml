@@ -205,3 +205,18 @@ name = "plunge_gpu"
 
 [[test]]
 name = "current_ladder_gpu"
+
+# WATERS WP14.5 and WP14.7 name these Metal targets.
+[[test]]
+name = "mirror_views_gpu"
+
+[[test]]
+name = "mirror_capability_gpu"
+
+# WATERS WP14.1 names the shared projection conformance probe.
+[[test]]
+name = "mirror_lookup_gpu"
+
+# WATERS WP14.2 names the independently evaluated reflected transport proof.
+[[test]]
+name = "mirror_units_gpu"

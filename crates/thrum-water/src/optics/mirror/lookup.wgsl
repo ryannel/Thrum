@@ -1,0 +1,91 @@
+@group(3) @binding(42) var mirror_colour: texture_2d_array<f32>;
+@group(3) @binding(43) var mirror_depth: texture_2d_array<f32>;
+@group(3) @binding(44) var mirror_sampler: sampler;
+@group(3) @binding(45) var<storage, read> mirrors: WaterMirrors;
+
+fn mirror_slot(level: f32) -> i32 {
+    let a = abs(level - mirrors.levels.x);
+    let b = abs(level - mirrors.levels.y);
+    if mirrors.levels.z > 0.0 && a <= 1.0 && (a <= b || mirrors.levels.w == 0.0) { return 0; }
+    if mirrors.levels.w > 0.0 && b <= 1.0 { return 1; }
+    return -1;
+}
+
+fn mirror_inside(uv: vec2<f32>) -> bool {
+    return all(uv >= vec2(0.0)) && all(uv < vec2(1.0));
+}
+
+fn mirror_light(
+    slot: i32, world: vec3<f32>, ray: vec3<f32>, n: vec3<f32>, covariance: vec3<f32>,
+) -> vec4<f32> {
+    let record = mirrors.records[u32(slot)];
+    let level = mirrors.levels[u32(slot)];
+    let flat = vec3(world.x, level, world.z);
+    var uv = mirror_uv(record, flat);
+    if !mirror_inside(uv) { return vec4(0.0); }
+    var along = length(world - view.camera_xyz_time.xyz);
+    if abs(world.y - level) > 0.0001 || dot(n.xz, n.xz) > 0.00000001 {
+        for (var i = 0u; i < 2u; i++) {
+            let pixel = mirror_texel(uv, record.extent.xy);
+            let z = textureLoad(mirror_depth, pixel, slot, 0).x;
+            if z == 0.0 { break; }
+            let center = (vec2<f32>(pixel) + 0.5) / record.extent.xy;
+            let clip = vec4(center * vec2(2.0, -2.0) + vec2(-1.0, 1.0), z, 1.0);
+            let scenery = record.inverse_view_proj * clip;
+            along = max(dot(scenery.xyz / scenery.w - world, ray), 0.0);
+            uv = mirror_uv(record, world + ray * along);
+            if !mirror_inside(uv) { return vec4(0.0); }
+        }
+    }
+
+    let pixel = uv * record.extent.xy;
+    let slope = sqrt(max(0.0, covariance.x + covariance.z));
+    if slope <= 0.00001 {
+        let exact = textureLoad(mirror_colour, mirror_texel(uv, record.extent.xy), slot, 0);
+        return vec4(exact.rgb / environment_storage_scale(), exact.a);
+    }
+    // Project the reflected ray's local slope derivatives into the mirror.
+    // The projected covariance supplies a minor-axis mip and a major-axis
+    // spread. It naturally grows with the length of the reflected path.
+    let incident = -normalize(view.camera_xyz_time.xyz - world);
+    let tangent_x = vec3(-n.y, n.x, 0.0) * n.y;
+    let tangent_z = vec3(0.0, n.z, -n.y) * n.y;
+    let ray_x = -2.0 * (dot(incident, tangent_x) * n + dot(incident, n) * tangent_x);
+    let ray_z = -2.0 * (dot(incident, tangent_z) * n + dot(incident, n) * tangent_z);
+    let point = world + ray * along;
+    let clip = record.view_proj * vec4(point, 1.0);
+    let clip_x = record.view_proj * vec4(ray_x * along, 0.0);
+    let clip_z = record.view_proj * vec4(ray_z * along, 0.0);
+    let scale = record.extent.xy * vec2(0.5, -0.5) / max(clip.w, 0.05);
+    let ndc = clip.xy / max(clip.w, 0.05);
+    let jx = (clip_x.xy - ndc * clip_x.w) * scale;
+    let jz = (clip_z.xy - ndc * clip_z.w) * scale;
+    let x = vec2(jx.x, jz.x);
+    let y = vec2(jx.y, jz.y);
+    let ell = mat2x2(vec2(covariance.x, covariance.y), vec2(covariance.y, covariance.z));
+    let xx = dot(x, ell * x);
+    let xy = dot(x, ell * y);
+    let yy = dot(y, ell * y);
+    let spread = length(vec2(xx - yy, 2.0 * xy));
+    let major = max(0.0, 0.5 * (xx + yy + spread));
+    let minor = max(0.0, 0.5 * (xx + yy - spread));
+    let axis = select(vec2(0.0, 1.0), vec2(1.0, 0.0), xx >= yy);
+    var direction = axis;
+    if abs(xy) > 0.0001 {
+        direction = normalize(vec2(xy, major - xx));
+    }
+    let footprint = max(1.0, 2.0 * sqrt(minor));
+    let offset = direction * min(sqrt(major), 3.0 * footprint);
+    let lod = log2(footprint);
+    let border = min(pixel, record.extent.xy - pixel);
+    let fade = smoothstep(0.0, footprint + length(offset), min(border.x, border.y))
+        * (1.0 - smoothstep(0.075, 0.19, slope));
+    let center = clamp(pixel, vec2(0.5), record.extent.xy - 0.5);
+    let size = record.extent.zw;
+    let filtered = (
+        textureSampleLevel(mirror_colour, mirror_sampler, (center - offset) / size, slot, lod)
+        + 2.0 * textureSampleLevel(mirror_colour, mirror_sampler, center / size, slot, lod)
+        + textureSampleLevel(mirror_colour, mirror_sampler, (center + offset) / size, slot, lod)
+    ) * (0.25 * fade);
+    return vec4(filtered.rgb / environment_storage_scale(), filtered.a);
+}

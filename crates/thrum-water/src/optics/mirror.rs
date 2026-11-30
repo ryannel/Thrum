@@ -1,0 +1,468 @@
+mod texture;
+
+use thrum_render::{
+    binding,
+    contribution::{EffectAccess, EffectGraph, SceneSurface, SecondaryView},
+};
+
+use glam::{Mat4, Vec3, Vec4};
+use thrum_render::{
+    contribution::{
+        ContributionFrame, QualityInvalidation, QualityKnob, QualitySettings, SecondaryViewRequest,
+        SecondaryViewSlot, ViewAir, ViewClipPlane,
+    },
+    synthetic::SyntheticView,
+};
+use thrum_water_model::{BodyKind, Map};
+
+pub(crate) const COUNT: usize = 2;
+const PLANE_TOLERANCE: f64 = 1.0;
+const VIEW_MARGIN: f32 = 1.25;
+const GRID: [u32; 2] = [32, 18];
+const RECORD_BYTES: u64 = size_of::<thrum_render::contribution::SecondaryViewRecord>() as u64;
+const STATE_BYTES: u64 = 16 + COUNT as u64 * RECORD_BYTES;
+const RECORDS: &str = include_str!("mirror/records.wgsl");
+
+pub(crate) fn slots() -> Vec<SecondaryViewSlot> {
+    vec![SecondaryViewSlot::new(0.5).expect("half extent"); COUNT]
+}
+
+pub(crate) fn quality() -> QualitySettings {
+    QualitySettings::new(vec![
+        QualityKnob {
+            name: "water.mirror_view_count".into(),
+            effect: "Maximum number of active scenery mirrors",
+            value: 2,
+            range: 0..=2,
+            invalidation: QualityInvalidation::None,
+            governor_steps: None,
+        },
+        QualityKnob {
+            name: "water.mirror_view_extent".into(),
+            effect: "Mirror viewport as a percentage of the main extent per axis",
+            value: 50,
+            range: 25..=50,
+            invalidation: QualityInvalidation::None,
+            governor_steps: None,
+        },
+    ])
+    .expect("water mirror quality declarations")
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LevelKey {
+    body: usize,
+    band: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Level {
+    key: LevelKey,
+    height: f64,
+    pixels: u32,
+}
+
+impl Level {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "world metres at the GPU boundary"
+    )]
+    fn render_height(self) -> f32 {
+        self.height as f32
+    }
+}
+
+fn select(
+    frame: &ContributionFrame,
+    map: &Map,
+    open_sea: Option<usize>,
+    previous: [Option<LevelKey>; COUNT],
+    count: usize,
+) -> [Option<Level>; COUNT] {
+    if count == 0 {
+        return [None; COUNT];
+    }
+    let mut levels: Vec<Level> = Vec::new();
+    for (body, declaration) in (0..).map_while(|id| map.body(id).map(|body| (id, body))) {
+        if open_sea.is_some_and(|sea| sea != body) {
+            continue;
+        }
+        let base = declaration.level + declaration.stage.value;
+        let heights = match &declaration.kind {
+            BodyKind::Chart(_) => continue,
+            BodyKind::Hollows(hollows) => hollows.levels(),
+            _ => std::slice::from_ref(&base),
+        };
+        for (band, &height) in heights.iter().enumerate() {
+            if height > f64::from(frame.camera[1]) {
+                continue;
+            }
+            if !levels
+                .iter()
+                .any(|level| (level.height - height).abs() <= PLANE_TOLERANCE)
+            {
+                levels.push(Level {
+                    key: LevelKey { body, band },
+                    height,
+                    pixels: 0,
+                });
+            }
+        }
+    }
+
+    // One ray per equal-area screen cell. Score only the first water hit,
+    // resolving shore and basin ownership against the displayed map.
+    let world_from_clip = Mat4::from_cols_array_2d(&frame.view_proj).inverse();
+    let eye = Vec3::from_array(frame.camera);
+    for y in 0..GRID[1] {
+        for x in 0..GRID[0] {
+            let ndc = |index: u32, count: u32| (index as f32 + 0.5) * 2.0 / count as f32 - 1.0;
+            let near = world_from_clip * Vec4::new(ndc(x, GRID[0]), ndc(y, GRID[1]), 1.0, 1.0);
+            let ray = near.truncate() / near.w - eye;
+            if ray.y.abs() < f32::EPSILON {
+                continue;
+            }
+            let mut first = None;
+            let mut closest = f64::INFINITY;
+            for (index, level) in levels.iter().enumerate() {
+                let t = (level.height - f64::from(eye.y)) / f64::from(ray.y);
+                if t < 1.0 || t >= closest {
+                    continue;
+                }
+                let point = [
+                    f64::from(eye.x) + t * f64::from(ray.x),
+                    f64::from(eye.z) + t * f64::from(ray.z),
+                ];
+                if map.sample(point).is_some_and(|sample| {
+                    sample.depth > 0.0
+                        && open_sea.is_none_or(|sea| sea == sample.body)
+                        && (sample.row.level - level.height).abs() <= PLANE_TOLERANCE
+                }) {
+                    first = Some(index);
+                    closest = t;
+                }
+            }
+            if let Some(first) = first {
+                levels[first].pixels += 1;
+            }
+        }
+    }
+    choose(&levels, previous, count)
+}
+
+fn choose(
+    levels: &[Level],
+    previous: [Option<LevelKey>; COUNT],
+    count: usize,
+) -> [Option<Level>; COUNT] {
+    let mut selected = [None; COUNT];
+    for (i, key) in previous.into_iter().take(count).enumerate() {
+        selected[i] = levels
+            .iter()
+            .copied()
+            .find(|level| level.pixels > 0 && Some(level.key) == key);
+    }
+    for i in 0..count {
+        if selected[i].is_none() {
+            selected[i] = strongest_unused(levels, &selected);
+        }
+    }
+    if let Some(challenger) = strongest_unused(levels, &selected)
+        && let Some((weakest, current)) = selected
+            .iter()
+            .take(count)
+            .enumerate()
+            .filter_map(|(i, level)| level.map(|level| (i, level)))
+            .min_by_key(|(_, level)| level.pixels)
+        && 4 * challenger.pixels > 5 * current.pixels
+    {
+        selected[weakest] = Some(challenger);
+    }
+    selected
+}
+
+fn strongest_unused(levels: &[Level], selected: &[Option<Level>; COUNT]) -> Option<Level> {
+    levels
+        .iter()
+        .rev()
+        .copied()
+        .filter(|level| {
+            level.pixels > 0
+                && selected
+                    .iter()
+                    .flatten()
+                    .all(|other| other.key != level.key)
+        })
+        .max_by_key(|level| level.pixels)
+}
+
+fn request(
+    frame: &ContributionFrame,
+    level: Level,
+    maximum: [u32; 2],
+    extent_percent: u32,
+) -> Option<SecondaryViewRequest> {
+    let height = level.render_height();
+    let [x, y, z] = frame.camera;
+    if y < height {
+        return None;
+    }
+    let rows = Mat4::from_cols_array_2d(&frame.view_proj).transpose();
+    let forward = rows.w_axis.truncate().normalize();
+    let up_scaled = rows.y_axis.truncate();
+    let up = up_scaled - forward * up_scaled.dot(forward);
+    let reflect = |v: Vec3| Vec3::new(v.x, -v.y, v.z);
+    let eye = Vec3::new(x, 2.0 * height - y, z);
+    // Keep an identical projection aspect even when the viewport rounds an odd side.
+    let [width, height_pixels] = frame.render_extent;
+    let extent = viewport(frame.render_extent, maximum, extent_percent);
+    let view = SyntheticView::perspective(
+        eye.to_array(),
+        (eye + reflect(forward) * 128.0).to_array(),
+        reflect(up).normalize().to_array(),
+        2.0 * (up.length_recip() * VIEW_MARGIN).atan(),
+        width as f32 / height_pixels as f32,
+        0.05,
+        32_000.0,
+    )
+    .ok()?;
+    let clip = ViewClipPlane::new([0.0, 1.0, 0.0, -height]).ok()?;
+    SecondaryViewRequest::new(&view, extent, Some(clip), ViewAir::Plane).ok()
+}
+
+fn viewport(render_extent: [u32; 2], maximum: [u32; 2], percent: u32) -> [u32; 2] {
+    std::array::from_fn(|i| {
+        let pixels = (u64::from(render_extent[i]) * u64::from(percent)).div_ceil(100);
+        u32::try_from(pixels)
+            .expect("viewport cannot exceed render extent")
+            .min(maximum[i])
+    })
+}
+
+/// Texture binding range shared by the water surface variants.
+pub(crate) const FIRST_BINDING: u32 = 42;
+
+pub(crate) struct Mirrors {
+    slots: [SecondaryView; COUNT],
+    filter: texture::Filter,
+    images: texture::Images,
+    state: wgpu::Buffer,
+    selected: [Option<LevelKey>; COUNT],
+    pending: [Option<LevelKey>; COUNT],
+    mask: u32,
+    pub(crate) draws: [Option<crate::MirrorViewDraw>; COUNT],
+}
+
+impl Mirrors {
+    pub(crate) fn new(surface: &SceneSurface<'_>) -> Result<Self, String> {
+        let slots: [SecondaryView; COUNT] = surface
+            .secondary_views
+            .to_vec()
+            .try_into()
+            .map_err(|_| "missing water mirror slots")?;
+        let filter = texture::Filter::new(surface);
+        let state = surface.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("water mirror levels"),
+            size: STATE_BYTES,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let images = texture::Images::new(&filter, &slots, &state);
+        Ok(Self {
+            slots,
+            filter,
+            images,
+            state,
+            selected: [None; COUNT],
+            pending: [None; COUNT],
+            mask: 0,
+            draws: [None; COUNT],
+        })
+    }
+
+    pub(crate) fn layout() -> [wgpu::BindGroupLayoutEntry; 4] {
+        let stages = wgpu::ShaderStages::FRAGMENT;
+        let sampled = |offset, filterable| {
+            binding::texture(
+                FIRST_BINDING + offset,
+                stages,
+                wgpu::TextureSampleType::Float { filterable },
+                wgpu::TextureViewDimension::D2Array,
+            )
+        };
+        [
+            sampled(0, true),
+            sampled(1, false),
+            binding::sampler(
+                FIRST_BINDING + 2,
+                stages,
+                wgpu::SamplerBindingType::Filtering,
+            ),
+            binding::storage(FIRST_BINDING + 3, stages, true, STATE_BYTES),
+        ]
+    }
+
+    pub(crate) fn entries(&self) -> impl Iterator<Item = wgpu::BindGroupEntry<'_>> {
+        let [colour, depth] = self.images.views();
+        [
+            wgpu::BindingResource::TextureView(colour),
+            wgpu::BindingResource::TextureView(depth),
+            wgpu::BindingResource::Sampler(self.filter.sampler()),
+            self.state.as_entire_binding(),
+        ]
+        .into_iter()
+        .zip(FIRST_BINDING..)
+        .map(|(resource, binding)| wgpu::BindGroupEntry { binding, resource })
+    }
+
+    pub(crate) fn declare(&self, graph: &mut EffectGraph) -> [EffectAccess; 3] {
+        self.images.declare(graph, &self.state)
+    }
+
+    pub(crate) fn record(
+        &mut self,
+        queue: &wgpu::Queue,
+        frame: &ContributionFrame,
+        map: &Map,
+        open_sea: Option<usize>,
+        quality: &QualitySettings,
+    ) {
+        let [count, extent] = quality.knobs() else {
+            unreachable!("the mirror declares two controls")
+        };
+        let previous = if frame.history_reset {
+            [None; COUNT]
+        } else {
+            self.selected
+        };
+        let selected = select(frame, map, open_sea, previous, count.value as usize);
+        self.pending = [None; COUNT];
+        self.mask = 0;
+        self.draws = [None; COUNT];
+        let mut state = [0.0_f32; 4];
+        for (i, (level, slot)) in selected.into_iter().zip(&self.slots).enumerate() {
+            if let Some(level) = level
+                && let Some(request) = request(frame, level, slot.maximum_extent(), extent.value)
+            {
+                let accepted = slot.request(&request);
+                debug_assert!(accepted.is_ok(), "{accepted:?}");
+                if accepted.is_ok() {
+                    self.pending[i] = Some(level.key);
+                    self.mask |= 1 << i;
+                    state[i] = level.render_height();
+                    state[i + COUNT] = 1.0;
+                    self.draws[i] = Some(crate::MirrorViewDraw {
+                        level: state[i],
+                        extent: viewport(frame.render_extent, slot.maximum_extent(), extent.value),
+                    });
+                }
+            }
+        }
+        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&state));
+    }
+
+    pub(crate) fn submitted(&mut self, history_advanced: bool) {
+        if history_advanced {
+            self.selected = self.pending;
+        }
+    }
+
+    pub(crate) fn resource_bytes(&self) -> [(String, u64); 3] {
+        let [colour, depth] = self.images.bytes();
+        [
+            ("water mirror radiance and coverage".into(), colour),
+            ("water mirror depth".into(), depth),
+            ("water mirror levels".into(), self.state.size()),
+        ]
+    }
+
+    pub(crate) fn active(&self) -> bool {
+        self.mask != 0
+    }
+
+    pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
+        self.images.encode(&self.filter, self.mask, pass);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resize(
+        &self,
+    ) -> impl FnOnce(&[SecondaryView]) -> Result<Self, thrum_render::runtime::FrameError> + use<>
+    {
+        let filter = self.filter.clone();
+        let state = self.state.clone();
+        let selected = self.selected;
+        move |slots| {
+            let slots: [SecondaryView; COUNT] = slots.to_vec().try_into().map_err(|_| {
+                thrum_render::runtime::FrameError::InvalidState(
+                    "missing replacement water mirror slots",
+                )
+            })?;
+            let images = texture::Images::new(&filter, &slots, &state);
+            Ok(Self {
+                slots,
+                filter,
+                images,
+                state,
+                selected,
+                pending: [None; COUNT],
+                mask: 0,
+                draws: [None; COUNT],
+            })
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resize_graph(&self, graph: &mut EffectGraph, index: usize) {
+        self.images.resize_graph(graph, index);
+    }
+
+    pub(crate) fn shader(source: String) -> String {
+        source
+            + "\n"
+            + SecondaryView::record_wgsl()
+            + RECORDS
+            + crate::MIRROR_PROJECTION_WGSL
+            + include_str!("mirror/lookup.wgsl")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_keeps_its_slot_through_the_quarter_boundary() {
+        let levels = |areas: [u32; 3]| {
+            areas
+                .into_iter()
+                .enumerate()
+                .map(|(body, pixels)| Level {
+                    key: LevelKey { body, band: 0 },
+                    height: body as f64 * 2.0,
+                    pixels,
+                })
+                .collect::<Vec<_>>()
+        };
+        let names = |picked: [Option<Level>; COUNT]| picked.map(|level| level.map(|x| x.key.body));
+        let initial = choose(&levels([200, 80, 60]), [None; COUNT], COUNT);
+        assert_eq!(names(initial), [Some(0), Some(1)]);
+        let previous = initial.map(|level| level.map(|x| x.key));
+        assert_eq!(
+            names(choose(&levels([200, 80, 100]), previous, COUNT)),
+            [Some(0), Some(1)]
+        );
+        assert_eq!(
+            names(choose(&levels([200, 80, 101]), previous, COUNT)),
+            [Some(0), Some(2)]
+        );
+        assert_eq!(
+            names(choose(&levels([200, 0, 1]), previous, COUNT)),
+            [Some(0), Some(2)]
+        );
+        assert_eq!(
+            names(choose(&levels([200, 80, 101]), previous, 1)),
+            [Some(0), None]
+        );
+    }
+}

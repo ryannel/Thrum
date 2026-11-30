@@ -1,4 +1,5 @@
 //! Screen-space optics capture and receiver admission.
+pub(crate) mod mirror;
 mod quality;
 mod regions;
 pub(super) use quality::settings as quality_settings;

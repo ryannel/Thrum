@@ -83,6 +83,8 @@ pub enum Settings {
         /// Whitewater on the shore, chosen by `foam` with `location=beach`.
         foam: bool,
     },
+    /// The island with secondary views for scenery reflections.
+    Mirror(Wind),
     /// The island's rain yard, with a named wind.
     RainYard(Wind),
     /// Island beach with the shore's damp band exposed.
@@ -226,6 +228,12 @@ impl Settings {
             } else {
                 Self::OpticsSea(wind)
             };
+        }
+        if let Some(wind) = get(("mirror", "THRUM_WATER_MIRROR"))
+            .as_deref()
+            .and_then(Wind::named)
+        {
+            return Self::Mirror(wind);
         }
         let foam = get(FOAM);
         let location = get(LOCATION);
