@@ -4,6 +4,7 @@ use thrum_water_model::{Bed, Body, BodyKind, Map};
 
 const GRID: i64 = 256;
 const MAX_FOOTPRINT_TAPS: usize = 64;
+const MAX_BED_TAPS: usize = 1024;
 const MAX_RETAINED_TAPS: usize = 128;
 const MAX_CYCLE: usize = 8192;
 const _: () = assert!(GRID_SIZE == 256);
@@ -115,7 +116,7 @@ fn mapped_gains(
     clippy::cast_possible_truncation,
     reason = "the map uploads the row, stage and depths in GPU metres"
 )]
-fn row_gains(
+pub(super) fn row_gains(
     body: &Body,
     [low_bed, high_bed]: [f64; 2],
     heights: [f64; 4],
@@ -163,7 +164,7 @@ fn row_gains(
     clippy::cast_sign_loss,
     reason = "GPU lattice coordinates are clipped before conversion to indices"
 )]
-fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Option<[f64; 2]> {
+pub(super) fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Option<[f64; 2]> {
     let (origin, spacing, size) = bed.lattice();
     let spacing = f64::from(spacing as f32);
     let axis = |i: usize| {
@@ -186,7 +187,7 @@ fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Option<[f64; 2]>
     let z = axis(1)?;
     let width = x.end() - x.start() + 1;
     let height = z.end() - z.start() + 1;
-    if width.checked_mul(height)? > MAX_FOOTPRINT_TAPS {
+    if width.checked_mul(height)? > MAX_BED_TAPS {
         return None;
     }
     let mut low = f64::INFINITY;

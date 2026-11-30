@@ -101,7 +101,7 @@ impl Underwater {
         // wave envelope with the lake's level can keep a dry lens admitted.
         if map.surf_profile().is_none()
             && matches!(admission.domain, ShortWaveDomain::Mapped)
-            && self.still_bodies_below(map, plane.lowest)
+            && self.still_bodies_below(map, centre, radius, plane.lowest)
         {
             return true;
         }
@@ -171,7 +171,15 @@ impl Underwater {
         clippy::cast_possible_truncation,
         reason = "include the rounded GPU body level and wave gains in each bound"
     )]
-    fn still_bodies_below(&self, map: &Map, lowest: f64) -> bool {
+    fn still_bodies_below(
+        &self,
+        map: &Map,
+        centre: [f64; 2],
+        radius: [f64; 2],
+        lowest: f64,
+    ) -> bool {
+        let bed = short::bed_bounds(map.bed(), centre, radius);
+        let heights = self.heights.map(f64::from);
         let envelopes = [
             self.long_amplitude,
             self.short[0].amplitude * self.short[0].geometry_weight(0.25),
@@ -183,11 +191,16 @@ impl Underwater {
                 return false;
             }
             let level = f64::from(body.level as f32 + body.stage.value as f32);
-            let amplitude = body
-                .gains
-                .iter()
+            let gains = bed
+                .and_then(|bounds| short::row_gains(body, bounds, heights, map))
+                .map_or_else(
+                    || body.gains.map(|gain| f64::from(gain as f32)),
+                    |ranges| ranges.map(|[_, upper]| upper),
+                );
+            let amplitude = gains
+                .into_iter()
                 .zip(envelopes)
-                .map(|(&gain, upper)| f64::from(gain as f32) * upper)
+                .map(|(gain, envelope)| gain * envelope)
                 .sum::<f64>();
             let roof = 1.001_f64.mul_add(amplitude, level);
             let rounding = f64::from(f32::EPSILON) * 16.0 * roof.abs().max(lowest.abs()).max(1.0);

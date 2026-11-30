@@ -103,17 +103,18 @@ fn split_lens_rejects_only_changed_opaque_paths() {
     let split = view(split_y);
     let hull = Panel { centre: [0.0, 0.04, 0.20], half_size: [0.15, 0.12, 0.01], radiant: true };
     let front = hull.centre[2] - hull.half_size[2];
-    let mut rig = Rig::new(&gpu, &above, sun(0.0, 0.0), &[hull], None);
-    let mut opaque = Rig::new(&gpu, &above, sun(0.0, 0.0), &[hull], None);
+    let device = support::device(&gpu.fresh_adapter());
+    let mut rig = Rig::with_device(device.clone(), &above, sun(0.0, 0.0), &[hull], None, EXTENT);
+    let mut opaque = Rig::with_device(device, &above, sun(0.0, 0.0), &[hull], None, EXTENT);
     let water = water_with_profile(None, true, true);
     let report = water.report();
     assert!(attach(&mut rig, water).publish(&[hull.bounds()]));
     rig.host.set_timing_requested(true);
 
-    let witness = |rig: &Rig, pixel: [u32; 2]| -> [f32; 4] {
+    let read_witness = |rig: &Rig| texture(&rig.device, &rig.queue,
+        rig.witness.as_ref().expect("temporal attachments"), Mip::level(0), ..);
+    let witness = |bytes: &[u8], pixel: [u32; 2]| -> [f32; 4] {
         let offset = ((pixel[1] * EXTENT[0] + pixel[0]) * 8) as usize;
-        let bytes = texture(&rig.device, &rig.queue, rig.witness.as_ref().expect("temporal attachments"),
-            Mip::level(0), ..);
         std::array::from_fn(|lane| {
             let i = offset + lane * 2;
             support::half_value(u16::from_le_bytes([bytes[i], bytes[i + 1]]))
@@ -127,9 +128,11 @@ fn split_lens_rejects_only_changed_opaque_paths() {
     let came_through_sheet = |world: Vec3, eye_y: f32| near_y(world, eye_y).signum() != world.y.signum();
     let index = |pixel: [u32; 2]| (pixel[1] * EXTENT[0] + pixel[0]) as usize;
     let check_pixels = |rig: &Rig, opaque: &Rig, images: (&[[f32; 3]], &[[f32; 3]]), switch, dry| {
+        let actual_bytes = read_witness(rig);
+        let opaque_bytes = read_witness(opaque);
         for (pixel, changes) in [(switch, true), (dry, false)] {
-            let actual = witness(rig, pixel);
-            let plain = witness(opaque, pixel);
+            let actual = witness(&actual_bytes, pixel);
+            let plain = witness(&opaque_bytes, pixel);
             assert!(plain[1] > 0.0 && plain[2].abs() < 100.0 && plain[3].abs() < 100.0);
             assert!(plain[0] < 0.99, "the opaque witness admits history");
             assert_eq!(actual[0].to_bits(), if changes { 1.0_f32 } else { plain[0] }.to_bits(),
