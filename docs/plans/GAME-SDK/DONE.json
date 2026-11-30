@@ -451,7 +451,7 @@
     {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Skylark's rules read like worked example D. A game author gives the move the hero's own collider and the level from the file. Each contact answers where and when the hero met something. WP2's published 2D contact tolerance applies. A rewind restores the actual level, contacts and hero state at the chosen tick.",
       "items": [
         {
@@ -482,7 +482,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-second-review.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
@@ -510,8 +510,8 @@
           "statement": "A box and a circle use their own collider in a character move. They land on the floor, stop at a wall and pass up through a one-way tile before landing on it. moved.slide removes the velocity into the surface and preserves the tangent. A shape at rest beside the wall reports wall(). Floor, wall and ceiling normals point toward the mover. A Space2d ray and motion_of sweep over the level and a collider report the earliest contact as their order is reversed. The level hit has no entity. A move on its own layer hits itself at zero unless except(me) selects the other collider. A teleport marks the tick and skips a collider between its old and new places. Guard: small fixed and mixed-layer queries.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-second-review.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
@@ -556,28 +556,23 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
           "name": "A ray passes through a solid wall at a tile-row boundary",
           "item": "WP12.6",
-          "different": "The earlier box move lost tangential motion along a flat face. That move now succeeds. A point ray crossing the face at a row join instead misses the wall and hits the actor behind it.",
-          "repeat": false
+          "repeat": true
         },
         {
-          "name": "A missing fixture ID survives startup",
-          "repeat": true
+          "name": "A diagonal ray reports an internal tile edge as the wall normal",
+          "item": "WP12.6",
+          "different": "The previous perpendicular arrival from outside now hits the wall. This diagonal arrival finds the right fraction but reports the internal row normal and the wrong closing speed.",
+          "repeat": false
         },
         {
           "name": "Content rejects documented world-data field types",
           "repeat": true
-        },
-        {
-          "name": "A misspelled RON enum value omits its nearest name",
-          "item": "WP12.3",
-          "different": "The earlier misspelled field key now suggests its declared spelling. This failure is in enum decoding for the value of a correctly named field.",
-          "repeat": false
         }
       ]
     },

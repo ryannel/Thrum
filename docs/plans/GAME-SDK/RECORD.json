@@ -1088,7 +1088,7 @@
         {
           "verdict": "fail",
           "commit": "d5a72c18f287f114945523a92df68dab2b7ac77a",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review-2.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "pass",
@@ -1140,6 +1140,57 @@
             "turns": 1
           },
           "at": "2026-11-29T23:34:59Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "15b3dcbc4c412782a07a71ccf1fdd0c9dd14fcae",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "fail",
+            "WP12.7": "pass",
+            "WP12.8": "pass",
+            "WP12.9": "pass",
+            "WP12.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "A ray passes through a solid wall at a tile-row boundary",
+              "item": "WP12.6",
+              "repeat": true
+            },
+            {
+              "name": "A diagonal ray reports an internal tile edge as the wall normal",
+              "item": "WP12.6",
+              "different": "The previous perpendicular arrival from outside now hits the wall. This diagonal arrival finds the right fraction but reports the internal row normal and the wrong closing speed.",
+              "repeat": false
+            },
+            {
+              "name": "Content rejects documented world-data field types",
+              "repeat": true
+            }
+          ],
+          "summary": "WP12 fails one of ten items. A ray starting on the flat face of a tiled wall can hit an actor behind it, and a diagonal ray reaching the same face can report the wrong normal and approach speed. Skylark\u2019s windowless platforming and replay pass, but the SDK also rejects two documented field types in authored content.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 147975,
+            "cached": 3822464,
+            "output": 11668,
+            "turns": 1
+          },
+          "at": "2026-11-30T00:13:05Z"
         }
       ],
       "authorised": {
