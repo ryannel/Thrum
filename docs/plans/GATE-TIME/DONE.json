@@ -1074,7 +1074,9 @@
           "ask": "Does the package-directory run show both cold writes, warm reads of the same keys and the following cache admission? Do the explicit river and cooked-store cases resolve as before? For one singleton builder worktree and the _MERGE-BATCH verifier, trace the legacy-only fallback to the checkout used by subsequent ordinary merges. Does each route's next otherwise eligible configured invocation show the candidate running cold or warm in the detached cache? In the additional-file case, do the before and after contents match and does the configured invocation report the ordinary check's caller-local verdict?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP22.2",
@@ -1082,7 +1084,9 @@
           "ask": "Do the matched bases, candidate changes, predecessor cache states and generated river products reproduce the stock fallback and corrected admission? Compare load during the critical phases, selected cases, retries, verdicts and command timings including waits and cleanup. Does the wall-time gain survive the load comparison?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP22.3",
@@ -1091,7 +1095,9 @@
           "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
