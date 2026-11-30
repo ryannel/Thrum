@@ -65,3 +65,8 @@ tests by name, so put the tests in test binaries that exist.
 `contribution.rs`'s module documentation says what a `simulate` pass is given, and the seam's row in the
 maturity ledger says what the seam offers: bring both up to date. If a rule of the stage cannot be built as
 written, write what you found in the log and end `BLOCKED`.
+
+## WP8 Submitted resume frames stay reproducible when the world worker runs late
+
+Keep the inline script and the independent timing oracle in WP4.9. Record the selected names, their
+first-attempt times and the overlapping builder activity from one focused run under normal load.

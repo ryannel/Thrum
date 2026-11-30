@@ -1292,3 +1292,23 @@ on the valley route with no effect attached.
 | Do the camera, entities, waves and sprites move evenly under a display lead? | Not by WP4. Their owners plan it; see [the display phase](#the-display-phase-wp4) |
 | Is the device time of the frames ahead short enough for an answer within two ticks? | `WATERS` WP19.3's open-water arm. A failure reopens [the tick stage](#the-tick-stage-wp6) here, at risk 7 |
 | How far does a window's consumed target lie from the platform's, between the two clock reads of the Mac's render actor and the iPhone's render owner? | Not by WP4, which leaves both hosts as they are. Whoever next plans those frame loops measures it, and pairs the two clocks once if it shows |
+
+## Submitted resume frames stay reproducible when the world worker runs late (WP8)
+
+The threaded arm of `effect_resume_gpu::submitted_frames_exclude_stopped_time_and_discarded_fraction`
+ties world progress to elapsed host time while the test sleeps and waits for Metal. On `f4096dc5fffe` a
+dropped view at tick 231 reported overload 12. The same test passed on the second attempt. Both this
+fixture and CREATOR's material fixture drive a game host directly. They bypass WP20's Mac display-target
+admission and extent policy. The shared `poll_completed` still polls and then returns the oldest eligible
+sample.
+
+Retain WP4.9's submitted-frame proof. In the resident arm control the worker's time through its test
+fixture and acknowledge the lifecycle reply and the publication of the requested tick before drawing.
+Use WP5's stepped world and independently sampled resume bracket. Follow APPLE-TILE WP15's readiness
+handshake for a late worker. The scripted world advances only when the test steps its clock. Preserve
+the real resident lane, its lifecycle exchange, GPU submission and the effect's time on each completed
+sample. The old loop collected 24 submissions per gap to encounter interpolation on an uncontrolled
+worker. With publication acknowledged, submit the paused and held states and at least two distinct
+interpolating ticks per gap to prove the common origin. Cover both original observation-to-drive gaps
+(0 and 20 ms) and all three leads (0, 10 and 50 ms). Elapsed time bounds a hang and brackets the resume
+exchange. The guard still fails on overload, missing publication, stale samples or wrong phase.

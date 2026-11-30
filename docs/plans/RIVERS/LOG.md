@@ -651,3 +651,7 @@
   One candidate tucks the sheet under the wet approach, conceals its sides in bank rock, and fades the
   lower third of unequal tongues into white impact foam and mist. WP6.14 judges the same move on both
   targets before further qualification. [Curved-mesh verdicts](../../../.orchestrate/evidence/RIVERS/WP6/curved-mesh/EVALUATOR.md) · [Builder sequence](PLAN.md#wp6-a-waterfall-rolls-over-the-rock-breaks-into-accelerating-white-water-and-throws-spray-above-a-churning-pool)
+
+- 2026-11-30 The three wetting cases took 16–24 s on the loaded serial retry. WP12 reduces their repeated solver setup before WP6 resumes.
+  WP8 (`de11c53da`) compacted the adjacent fall-gauge tests. This planner's focused run of the three
+  wetting cases reproduced all three ten-second timeouts.

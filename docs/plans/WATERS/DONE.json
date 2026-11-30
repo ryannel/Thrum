@@ -2165,6 +2165,25 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP29",
+      "name": "The ten-minute fleet checks run in the long tier on main",
+      "status": "not_started",
+      "quality_bar": "The full fleet at each speed is checked over the same ten simulated minutes and to the same physical bounds as WP5.4.",
+      "items": [
+        {
+          "id": "WP29.1",
+          "statement": "The rest, 5 m/s and 15 m/s CPU fleet cases are ignored by default and pass in the existing long-tier target with release overflow checks. Each retains all 36,000 ticks for the craft and eight floats and the original energy, tracking, immersion and capsize bounds. Late drift and contact loss can first appear after the fast checks end. Record: the three named long runs, with their main-tier markers and existing list entry.",
+          "check": "bash -o pipefail -c 'CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p water-scene --test floating_gpu -- ten_minutes_of_gale_stay_bounded_ --ignored | grep -F \"test result: ok. 3 passed; 0 failed;\"'",
+          "ask": "Do the three whole runs retain WP5.4's fleet, duration and bounds, with the late fault documented at the existing floating_gpu release entry and both short controls still selected by default?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
       "status": "not_started",

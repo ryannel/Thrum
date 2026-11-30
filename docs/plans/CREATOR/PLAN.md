@@ -55,3 +55,9 @@ These are the cases from the passing `747909d1c` workspace check, with seconds f
 - 9.973 s — `v1-game::it cooked_material_gpu::requests_before_the_first_frame_wait_for_the_scene_and_the_newest_draws`
 - 6.403 s — `v1-game::it cooked_material_gpu::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_outstanding_reload`
 - 6.228 s — `v1-game::it cooked_material_gpu::a_hook_that_writes_non_finite_factors_draws_the_placement_material`
+
+## WP5 A burst of material edits draws the newest hook regardless of compiler scheduling
+
+Move the device proof into WP4's one-rock fixture in `cooked_view_gpu::material_reload`. Retire the
+original full-scene burst when the compact case covers both draw paths. Record the selected names,
+their first-attempt times and the overlapping builder activity from one focused run under normal load.

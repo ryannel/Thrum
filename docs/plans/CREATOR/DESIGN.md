@@ -316,3 +316,17 @@ It reads frame samples from `thrum-render`. In WP2 only, under
 [the seam ruling](../ARCHITECTURE.md#interfaces), its builder adds the timing-demand switch and the "not requested"
 reason to the frame runtime, and one call in `examples/v1-game` that declares the profiler group. Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
+
+## A burst of material edits draws the newest hook regardless of compiler scheduling (WP5)
+
+In the first workspace run on `f4096dc5fffe` the burst test expected immediate supersession of serials 2,
+3 and 4 and saw only 3 and 4. `MaterialReload::request` starts a worker, which may finish the first
+compile and take serial 2 before the caller queues serial 3. Consecutive requests do not establish that
+the first compile is still outstanding.
+
+Use the existing CPU queue tests to establish that a compile is in progress and a burst replaces the
+waiting job before it can start. Exercise submission separately on the compact cooked placement from WP4,
+through both direct and indirect draws. Queue the burst before driving the next frame, collect outcomes
+by serial through readiness and submission, and require exactly one terminal outcome for each request.
+Only the newest hook may be promoted and accepted on that frame. Either worker ordering before the frame
+is legal. The test's elapsed-time guard bounds a hang.

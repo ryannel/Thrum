@@ -1050,3 +1050,7 @@
 - Both shapes stayed supported after landing on the one-way platform and from the near-contact
   start. An SDK rule read the full Time row and the reviewed field types from RON and a fixture.
   All twelve item commands passed. [Mac evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#twelve-item-revision)
+
+- 2026-11-30 Ten runtime fixture cases timed out while linking under load and passed on the serial retry. WP21 takes their per-test compile cost out of the fast path before WP12 resumes.
+  WP12's split at `0003c3417` and stripping at `4c00d3c30` still leave a fresh link inside each
+  timed case.

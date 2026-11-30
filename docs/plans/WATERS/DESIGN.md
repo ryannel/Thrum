@@ -3507,3 +3507,16 @@ A sustained whole-frame increase incompatible with 8.33 ms, or cost that remains
 parks the prototype. A positive Metal result also needs matching hardware Chrome stills and motion
 against portable Metal. Stop at the first failed or inconclusive screen with the evidence for it.
 Promotion is a recommendation for later work. WP27 can close with the restored renderer in use.
+
+## The ten-minute fleet checks run in the long tier on main (WP29)
+
+The three `ten_minutes_of_gale_stay_bounded_` cases in `water-scene::floating_gpu` run on the CPU. Each
+advances a craft and eight floats for 36,000 ticks at one of three craft speeds. A run that ends early
+can miss accumulated energy gain, loss of immersion or a late capsize. All three hit ten seconds in the
+second workspace run on `f4096dc5fffe`.
+
+Move precisely those three complete WP5.4 cases to the existing `water-scene floating_gpu release` entry.
+Mark each with a `long:` reason and document the late fault beside that entry. WP29 authorises the three
+additional markers and the corresponding main-tier rule version and baseline update. The ordinary suite
+continues to check hydrostatic settling and the running Metal fleet. The already-long actual Metal gale
+keeps its own selection.

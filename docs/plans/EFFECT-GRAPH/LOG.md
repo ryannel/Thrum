@@ -319,3 +319,11 @@
   same lighting refresh as a compute producer. Metal verified that the skip keeps the prior outputs and
   that writing refreshes overlay lighting, diffuse irradiance and all reflection mips before forward.
   All four pinned checks passed. [Target evidence](../../../.orchestrate/evidence/EFFECT-GRAPH/WP7/fourth-review/README.md).
+
+- 2026-11-30 The V1 resume case reported a real elapsed-time world overload on the first run and passed on the second. WP8 applies WP5's controlled clock and readiness to WP4.9's submitted Metal frames.
+  The deadline in `e22761bdc` allows more time to collect frames after a drop. It leaves elapsed
+  host time driving the resident world. From the last passing workspace tip `55c61b791` to
+  `f4096dc5fffe`, the only source change was APPLE-PRESENTATION WP20. Its shared completion path
+  extracts the existing ordering rule into `take_completed`. Slot diagnostics start disabled on
+  these hosts.
+  The focused required-Metal case also exceeded ten seconds during planning. WP8 bounds its submissions by the lifecycle states and distinct interpolating ticks needed for the origin check.

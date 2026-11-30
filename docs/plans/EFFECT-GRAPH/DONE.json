@@ -587,6 +587,26 @@
       ],
       "failed_reviews": 4,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP8",
+      "name": "Submitted resume frames stay reproducible when the world worker runs late",
+      "status": "not_started",
+      "quality_bar": "The WP4.9 lifecycle and display-time identities hold on submitted Metal frames even when the resident worker is scheduled late.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "Inline and resident V1 submissions through pause, hold and resume agree with the effect's tick, alpha and phase at leads of 0, 10 and 50 ms. The paused interval and discarded fraction are excluded, the resumed due times share one origin inside the independently observed lifecycle bracket, and delayed publication and completion preserve these observations within the default ten-second limit. Guard: the required Metal submitted-frame resume case.",
+          "check": "THRUM_REQUIRE_GPU=1 CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p v1-game --test it -E 'test(=effect_resume_gpu::submitted_frames_exclude_stopped_time_and_discarded_fraction)' --no-tests=fail",
+          "ask": "Is the threaded arm driven by acknowledged lifecycle and tick publication with controlled time, with independently derived expected times and actual post-resume interpolation on completed GPU frames for both observation gaps?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

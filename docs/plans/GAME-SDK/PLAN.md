@@ -48,6 +48,12 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
+## WP21 Linked game fixtures run within the fast test budget
+
+Use the existing `thrum::it` target and the fixture isolation described in the design. Record the
+selected names, their first-attempt times and the overlapping builder activity from one focused run under
+normal load.
+
 ## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window
 
 Prove one-way support from the returned landing position (WP12.6), compare tiled walls with a fixed

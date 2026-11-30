@@ -46,6 +46,23 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/RIVERS/WP5-review.md)
 
+## WP12 A small solved valley keeps the three wetting checks fast
+
+Each of the three `wetting::` cases solves the same 0.25 m lake valley from scratch in its own process.
+All three passed the first workspace run on `f4096dc5fffe`. All three timed out in the second and took
+16.45–23.38 s even in its serial retry. They check where water can reach as the gauge rises. Only the
+ridge and notch, the hollow, the fall-fed terrace and the lower water that seeds the flood need to
+participate.
+
+Use a compact solved valley with those features and a single solver thread as in WP10. Keep cells on both
+sides of the ridge and along the terrace beyond the join blend. The existing probes below, at and above
+each wetting gauge must see both dry and wet cells, a continuous rise and exact agreement at the top
+sample. Retain the independent flood, dry-cell wave and shore checks and both counterexamples from WP3.8.
+The default suite still crosses the boundary from a real solve to the map.
+
+Keep the three cases in the existing CPU integration target. Record the selected names, their
+first-attempt times and the overlapping builder activity from one focused run under normal load.
+
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
 Resume `build/rivers` at `ab50acab3043` for **one candidate**. Keep the curved mesh and its front-on

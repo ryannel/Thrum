@@ -2316,3 +2316,9 @@
 - 2026-11-30 WP10 design review, Must Fix 1. WP10.3 on portable Metal and WP10.8 on Chrome now use
   the same live wind turn from 0° to 90° with a fixed camera and swell. Once the wind settles, the
   inspection follows fresh spray from new breaks and the streaks their foam leaves along the new heading.
+
+- 2026-11-30 The three ten-minute CPU fleet cases timed out together on the loaded Mac. WP29 schedules these whole runs beside the existing long Metal gale and preserves the fast controls.
+  The tier move at `4538c06b0` covered the actual Metal gale in this binary. The three analytic runs
+  still execute by default.
+  All three passed together in 8.91 s in the overflow-checked release build during planning. The
+  ignored-only selection currently runs zero of them.

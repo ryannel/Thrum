@@ -276,3 +276,8 @@
   pixels with one reload, and prepares the spare device before the old device's outstanding request. The first
   revised workspace batch passed all eight cases, with a maximum of 0.651 seconds under concurrent load.
   [Revised assertion map and timings](../../../.orchestrate/evidence/CREATOR/WP4/timeout-fix/README.md).
+
+- 2026-11-30 The material burst raced the native compiler between requests. The same commit passed on the second attempt. WP5 proves queue coalescing with a known outstanding job and checks promotion at submission.
+  WP4 (`15a7f93f8`) established the one-rock fixture and CPU queue guards. The burst still runs the
+  full V1 setup.
+  The focused CPU queue cases passed during planning. The full V1 burst exceeded ten seconds on its required-GPU run.

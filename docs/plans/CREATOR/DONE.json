@@ -243,6 +243,34 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP5",
+      "name": "A burst of material edits draws the newest hook regardless of compiler scheduling",
+      "status": "not_started",
+      "quality_bar": "Queue coalescing has a known outstanding compile, and both draw paths promote the newest hook under either worker schedule.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "With a compile already outstanding, displaced waiting jobs are superseded immediately and only the newest waiting job can start. Guard: the two existing CPU queue cases.",
+          "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum-asset-gpu --lib -E 'test(/::(a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile|one_compile_runs_and_only_the_newest_request_waits)$/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "On both direct and indirect submissions a burst settles each of the four older serials as superseded exactly once and promotes only the newest hook. The case passes on its first attempt within the default ten-second limit under builder load. Guard: the submitted material-burst case.",
+          "check": "THRUM_REQUIRE_GPU=1 CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum-asset-gpu --test it -E 'test(/^cooked_view_gpu::material_reload::a_burst_during_a_compile_/)' --no-tests=fail",
+          "ask": "Does the device proof collect outcomes across the burst and subsequent submissions, allowing the worker to finish the first compile before or after the second request?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

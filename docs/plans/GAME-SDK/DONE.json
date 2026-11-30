@@ -449,6 +449,25 @@
       "failed_reviews_with_repeat": 2
     },
     {
+      "id": "WP21",
+      "name": "Linked game fixtures run within the fast test budget",
+      "status": "not_started",
+      "quality_bar": "The ten windowless game cases keep their original assertions and run within the default test limit under builder load.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "The ten runtime cases in the design exercise the same independently registered games, allocations, replay and startup or tick diagnostics on the first attempt within the default ten-second limit under builder load. Guard: the ten windowless SDK regression cases.",
+          "check": "CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum --test it -E 'test(=arrivals::arriving_players_and_bots_land_with_their_children_and_events) | test(/^prefabs::/) | test(=ownership::choosing_children_and_querying_their_owner) | test(=ownership::spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch) | test(=placed_glyphs::typed_glyph_spawns_keep_placement_order_through_replay_and_check_the_rules_module) | test(/^mistakes_prefabs::(a_missing_named_part_refuses_the_prefab_tick|prefab_components_are_checked_against_rule_parameters_at_startup|tuple_part_overlap_names_the_owning_prefab|startup_overlap_includes_disabled_ancestors)$/)' --no-tests=fail",
+          "ask": "Do the ten named cases execute their original fixture assertions with compilation and linking outside the timed runtime paths, including the per-game startup declarations and allocation counts?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
       "status": "in_progress",

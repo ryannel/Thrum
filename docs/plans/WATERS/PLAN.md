@@ -101,6 +101,11 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP27-review.md)
 
+## WP29 The ten-minute fleet checks run in the long tier on main
+
+Follow WP28's tier change. Run the three ignored CPU cases in the main-tier build on the branch and keep
+the case names and results.
+
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
 Resume at `796ea49acafe` on `build/waters-wp28`. Start with the surface-relative twilight Gale retake and

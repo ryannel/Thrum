@@ -4530,6 +4530,7 @@ a module not yet built come after WP7, so nothing `SWARM` waits on waits for the
 | WP11 | Prefabs and the tree of section 2: prefab names in `prefabs!` blocks that the program lists for the SDK, variants and what a spawn must bring; `Transform2d` and `Transform3d` as plain data made from integers; children, parts, attaching and disabling, with turns that are quarter turns, which need none of WP2's angle maths (WP2.3 proves `keep_world` under any other angle); `keep_world` with its bound and its refusals; the access check made on what exists | Nothing |
 | WP20 | [The rules check under load](#1-a-game-one-crate-one-package-one-value): no time limit of its own on anything it starts, and warm rebuilds in its suite and the 2D profile guard. Placed before WP2's next round, because its fault fails `workspace-tests` and every work package's Ready for Review on main | Nothing |
 | WP2 | Sections 5 and 8 and `Space2d`: the numbers page and the rules check; action maps and how a button's presses are counted, players as stays in seats, a controlled character, bots; the crowd on the SDK, equal on three targets, with its cost | `SIM-2D:WP3`, Done |
+| WP21 | [Linked game fixtures under builder load](#linked-game-fixtures-run-within-the-fast-test-budget-wp21) | Nothing |
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | Nothing still open |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the rest of settings: local settings and the panel, and a shared setting's panel edit admitted at a tick. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them |
@@ -5042,3 +5043,19 @@ keeps reading as what is true.
 - **How an action set is packed into the input frame**: how many presses a button's count holds, above the
   three the design asks for, and how fine a stick is. WP2's builder chooses from what fits, and the reference
   says it.
+
+## Linked game fixtures run within the fast test budget (WP21)
+
+Ten runtime cases in `thrum::it` launch rustc, link a disposable game and run it inside the ten-second
+test. In the second workspace run on `f4096dc5fffe` all ten timed out together and then passed
+individually in 1.49–4.60 s. WP12 already split multi-game cases and stripped the executables. Move the
+repeated compile and link out of the timed runtime cases. Reuse the Cargo-built fixture pattern in
+`level_content` where it preserves the game's declarations, rules-module identity and allocation counter.
+Isolate incompatible declaration sets so another fixture cannot supply a missing definition or make a
+valid game fail at startup. Actual compile-fail diagnostics still need the compiler.
+
+The ten cases are the linked arrival case, both `prefabs` cases, the two linked ownership cases, the
+linked glyph placement/replay case and the four `mistakes_prefabs` cases for a missing part, prefab
+overlap, tuple-part overlap and a disabled ancestor. Keep their assertions and the filters used by open
+items. The guard runs on the default scheduler. GATE-TIME WP21 owns scheduling overlapping workspace
+builds.
