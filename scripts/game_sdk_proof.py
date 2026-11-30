@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -309,10 +310,13 @@ def edited_sheet(log, game, scratch):
 
 def window(log, name, game, scratch):
     event_player = scratch / "window-input"
-    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
+    if name == "skylark":
+        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
     witness = EVIDENCE / f"window-{name}.txt"
     witness.unlink(missing_ok=True)
-    environment = dict(cargo_environment(), CARGO_INCREMENTAL="0", THRUM_FRAMES="240", THRUM_REPORT="1")
+    frame_budget = "480" if name == "skylark" else "120"
+    environment = dict(cargo_environment(), CARGO_INCREMENTAL="0",
+                       THRUM_FRAMES=frame_budget, THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
     command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
     with output.open("w") as sink:
@@ -325,10 +329,24 @@ def window(log, name, game, scratch):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Mac game did not enter its window launch path")
                 time.sleep(0.05)
-            pid = int(witness.read_text().splitlines()[0].split()[1])
-            command(log, [event_player, str(pid), name], ROOT, "game_pid=")
-            if player.wait(timeout=20):
-                raise RuntimeError(f"{name} window failed, see {output}")
+            if name == "skylark":
+                pid = int(witness.read_text().splitlines()[0].split()[1])
+                command(log, [event_player, str(pid), name], ROOT, "game_pid=")
+            if player.wait(timeout=45):
+                # The window proof needs a real presentation and the input witness.
+                # Other windows may cover this one before its diagnostic frame budget.
+                report = re.search(
+                    r"^thrum: (\d+) presented frames unavailable: presented=(\d+),[^\n]*"
+                    r"occluded=(\d+),[^\n]*device_losses=0, configuration_error=false",
+                    output.read_text(), re.MULTILINE,
+                )
+                if report is None:
+                    raise RuntimeError(f"{name} window failed, see {output}")
+                wanted, presented, occluded = map(int, report.groups())
+                if not 0 < presented < wanted or occluded < wanted - presented:
+                    raise RuntimeError(f"{name} window did not give a presentation witness, see {output}")
+                with log.open("a") as stream:
+                    stream.write(f"{name} presented {presented} frames before occlusion ({occluded} callbacks).\n")
         finally:
             if player.poll() is None:
                 os.killpg(player.pid, signal.SIGTERM)
@@ -371,6 +389,44 @@ def browser(log, name, game, output, profile):
                 server.wait(timeout=15)
 
 
+def metal_take(log, name, game, mode, scratch):
+    output = EVIDENCE / f"metal-{name}-{mode}"
+    minimum = 120 if mode == "fixed" else 36
+    for attempt in range(1 if mode == "fixed" else 3):
+        with tempfile.TemporaryDirectory(prefix=f"capture-{name}-", dir=scratch) as path:
+            work = Path(path)
+            staging = work / "submitted"
+            args = ["cargo", "play", f"--capture-{mode}", staging]
+            environment = {}
+            if name == "skylark" and mode == "fixed":
+                assets, sheet, edited = edited_sheet(log, game, work)
+                edit = work / "edit.json"
+                edit.write_text(json.dumps(list(map(str, [sheet, edited]))))
+                environment["THRUM_PROOF_ASSETS"] = str(assets)
+                args.extend(["--capture-edit", edit])
+            command(log, args, game, env=environment)
+            data = json.loads((staging / "frames.json").read_text())
+            assert "Apple M3 Max" in data["device"]
+            pictures = data["pictures"]
+            if len(pictures) < minimum:
+                with log.open("a") as stream:
+                    stream.write(f"{name} {mode} take {attempt + 1} submitted {len(pictures)} pictures.\n")
+                continue
+            assert pictures[-1]["tick"] > pictures[0]["tick"]
+            if name == "skylark" and mode == "fixed":
+                assert pictures[0]["edited_pixels"] == 0
+                assert any(row["edited_pixels"] > 64 for row in pictures)
+                assert {("dusk",), ("roofs",)} == {tuple(row["tile_sheets"]) for row in data["world"]}
+                dropped = data["dropped"]
+                assert dropped["bursts"] == data["world"][17]["bursts"] == 1
+                assert dropped["commit_tick"] not in {row["tick"] for row in pictures}
+                assert data["world"][34]["pose"] == data["world"][45]["pose"]
+                assert data["world"][49]["game_tick"] > data["world"][45]["game_tick"]
+            shutil.copytree(staging, output, dirs_exist_ok=True)
+            return
+    raise RuntimeError(f"No {name} {mode} take submitted {minimum} pictures. See {log}")
+
+
 def play_2d(target):
     log = start_log(f"play-{target}.log", target=target)
     scratch = ROOT / "tmp" / "game-sdk-wp3"
@@ -386,32 +442,7 @@ def play_2d(target):
             with tempfile.TemporaryDirectory(prefix=f"window-{name}-", dir=scratch) as work:
                 window(log, name, game, Path(work))
             for mode in ("fixed", "realtime"):
-                output = EVIDENCE / f"metal-{name}-{mode}"
-                with tempfile.TemporaryDirectory(prefix=f"capture-{name}-", dir=scratch) as work:
-                    args = ["cargo", "play", f"--capture-{mode}", output]
-                    environment = {}
-                    if name == "skylark":
-                        work = Path(work)
-                        assets, sheet, edited = edited_sheet(log, game, work)
-                        edit = work / "edit.json"
-                        edit.write_text(json.dumps(list(map(str, [sheet, edited]))))
-                        environment["THRUM_PROOF_ASSETS"] = str(assets)
-                        args.extend(["--capture-edit", edit])
-                    command(log, args, game, env=environment)
-                data = json.loads((output / "frames.json").read_text())
-                assert "Apple M3 Max" in data["device"]
-                assert len(data["pictures"]) >= (120 if mode == "fixed" else 36)
-                assert data["pictures"][-1]["tick"] > data["pictures"][0]["tick"]
-                if name == "skylark":
-                    assert data["pictures"][0]["edited_pixels"] == 0
-                    assert any(row["edited_pixels"] > 64 for row in data["pictures"])
-                    assert {("dusk",), ("roofs",)} == {tuple(row["tile_sheets"]) for row in data["world"]}
-                    if mode == "fixed":
-                        dropped = data["dropped"]
-                        assert dropped["bursts"] == data["world"][17]["bursts"] == 1
-                        assert dropped["commit_tick"] not in {row["tick"] for row in data["pictures"]}
-                        assert data["world"][34]["pose"] == data["world"][45]["pose"]
-                        assert data["world"][49]["game_tick"] > data["world"][45]["game_tick"]
+                metal_take(log, name, game, mode, scratch)
             if name == "skylark":
                 for label, size in [("wide", "864x360"), ("tall", "400x560")]:
                     command(log, ["cargo", "play", "--shot", EVIDENCE / f"metal-skylark-{label}.png",

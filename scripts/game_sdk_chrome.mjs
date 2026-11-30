@@ -214,10 +214,20 @@ try {
       return [canvas.width, canvas.height];
     })()`);
     assert.deepEqual(measured, [width, height]);
+    // Use the same authored checkpoint and camera cut at each extent.
+    if (game === 'skylark') await toggle('KeyT', images.length);
     timestamp += 1000 / 60;
     await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), label + ' frame submission');
     await image(label);
-    assert.deepEqual([images.at(-1).width, images.at(-1).height], [width, height]);
+    const current = images.at(-1);
+    assert.deepEqual([current.width, current.height], [width, height]);
+    if (game === 'skylark') {
+      assert.equal(current.world.cut, true, 'the checkpoint cuts the camera at this extent');
+      assert.deepEqual(current.world.camera, current.world.pose);
+      if (label === 'tall') {
+        assert.deepEqual(current.world.camera, images.at(-2).world.camera, 'same world rectangle');
+      }
+    }
   }
   await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify({ game, url, input, images }, null, 2));
 } finally {

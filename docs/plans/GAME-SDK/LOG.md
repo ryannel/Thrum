@@ -1134,3 +1134,8 @@
   At 0.31 s the following submission showed the black marking and the base 40 × 40 px
   geometry at the newly interpolated pivot.
   [WP3.10 proof](../../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md)
+- Refreshed Metal and Chrome gameplay captures through the public SDK launchers. The Mac live input
+  check records actual pointer transitions, and the fixed take records the live sheet edit. The
+  Chrome resize captures return to the same checkpoint at both extents.
+  [Metal play](../../../.orchestrate/evidence/GAME-SDK/WP3/metal-proof.md)
+  · [Chrome play](../../../.orchestrate/evidence/GAME-SDK/WP3/chrome-proof.md)
