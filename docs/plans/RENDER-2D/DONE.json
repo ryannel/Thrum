@@ -823,7 +823,7 @@
       "items": [
         {
           "id": "WP7.1",
-          "statement": "On two pictures between the same published endpoints, a retained sprite appears at the two interior poses predicted from the actual host fractions. A selected sheet frame, tint and horizontal flip are visible on that sprite, with no second sprite at the base pose. Hiding it reveals its overlapping neighbour. Omitting the change on the next picture restores the base art and the former overlap order. A one-picture tint on a discarded frame is absent from the next submitted picture. Guard: a small Metal host reads the submitted pixels that only the GPU draw can establish.",
+          "statement": "Submitted pixels show one moving world sprite at the two interior poses predicted by the host fractions for the same published endpoints. Its selected frame, tint and horizontal flip appear there. Hiding it reveals its neighbour, omitting the change restores the base art and retained order, and a tint confined to a discarded picture is absent from the next submission. For two stationary rows A and B with disjoint 2×2 base frames six world units apart at unit density and scale, A's selected opaque 16×2 frame reaches B. With band 1 and B's sort value zero, the same overlap pixel shows B, B, B, then A as A's value takes −0.25, +0.25, −0.25, then +1.25 on successive ticks.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --test sprite_rows -E 'test(=appearance_on_retained_world_row)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
@@ -832,8 +832,18 @@
         },
         {
           "id": "WP7.2",
-          "statement": "Appearance applies only to the addressed live row in the sampled publication. The retained pose pair, stable order and base appearance survive picture preparation.",
-          "ask": "Trace a styled row from the public scene source to the vertex stage. Where do the callback and draw receive the same publication and alpha? How does a stale request after slot reuse miss the new occupant? On a held publication, which values are restored or uploaded when the appearance changes or expires, and what keeps extraction and the retained sort idle? Can an existing source still return its original SpriteFrame with no changes?",
+          "statement": "A picture-selected cooked frame uses the base row's named-frame resolver and placement on the addressed live row. Its pose pair, base appearance and retained order survive picture preparation.",
+          "ask": "Trace a picture change from its sheet slot and stable name handle through the base-row resolver to the vertex inputs. After a repack, where do the packed index and trim offset from the pivot come from, and which publication supplies the bound pages? Show where both poses reach the draw and where slot reuse rejects the previous occupant's change. With tick and sheets held, which changed or expired values are uploaded, and how does the row retain its place without extraction or sorting?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "An opting-in source can run its frame functions once per encoded 2D picture with the draw's published pair and alpha, including a picture later discarded. Host creation, resize and device replacement validate its view with zero frame-function calls. Existing sprite sources keep their original SpriteFrame behavior.",
+          "ask": "Trace the renderer call sites for creation, resize and device replacement to the view-only operation. Trace normal picture encoding and endpoint capture to one picture callback each, using the sample that reaches the draw. Where do submission and discard finish that picture without repeating the callback? Show how a source implementing only the existing sprites method supplies its view and frame through the defaults.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

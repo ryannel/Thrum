@@ -86,7 +86,10 @@ with its look on the panel not judged. [WP6 items](DONE.json)
 ## WP7 A frame function can dress a moving world sprite while the GPU interpolates its pose
 
 Extend the public 2D scene source and frame preparation under [sprite rows](DESIGN.md#3-sprite-rows).
-Use the small `sprite_rows` host fixture for the submitted-output guard. The overlap needs two retained
-rows whose sort values cross inside the band, so losing the retained order would change a visible pixel.
-The fixture can supply a resolved clip frame directly. The SDK owns clip playback and the game captures.
+Use the small `sprite_rows` Metal fixture for WP7.1. Place B to the right of A so their base circles are
+apart even after growth by the band. Give the wider embedded frame to A on each picture and read one opaque
+pixel common to that frame and B. Distinct colours show both the retained order and the eventual exchange.
+For WP7.2 follow a picture-selected named handle through the cooked lookup in
+[`sprite/pass/cooked.rs`](../../../crates/thrum-render/src/sprite/pass/cooked.rs). WP7.3 follows the host's
+view-validation and encoding calls. The SDK owns clip playback and the game captures.
 [SDK handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)

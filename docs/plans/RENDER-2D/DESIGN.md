@@ -221,22 +221,29 @@ slot, or a world that was rewound, never slides.
 **Frame animation** is the game changing a row's frame by tick. It is therefore in step with the world: it holds
 during a pause and replays after a rewind.
 
-**Appearance for one picture (WP7).** During preparation of an encoded picture, the scene source may supply
-appearance changes for retained world rows alongside its view and frame rows. The host uses one sample of the
-published pair and alpha for the frame functions and the draw. Existing sources implementing `SceneSource::sprites`
-supply an empty set by default. A change addresses a row of this publication by slot, generation and stable
-identity. A missing or stale target is skipped and counted. A source supplies at most one resolved change per row.
+**Appearance for one picture (WP7).** An opting-in scene source supplies a view alone for host creation, resize
+and device replacement. The host validates that view at the requested extent without invoking frame functions.
+When encoding a picture, the host calls the source's picture callback once with the published pair and alpha
+used for the draw. That call runs the frame functions and supplies the resulting view, frame rows and appearance
+changes together. An encoded picture that is later discarded counts as one call. Submission and discard do not
+call it again. Both operations default to the existing `SceneSource::sprites` method. Validation takes the
+view from its `SpriteFrame`, and encoding uses that frame with an empty list of appearance changes.
 
-The SDK resolves its screen's clip to a sheet and named frame, and supplies any tint, horizontal flip or hide
-requested for the picture. The renderer resolves the frame against the sheet publication used by the draw, with
-the usual pivot, trim and missing-frame handling. Unspecified fields take their values from the extracted row.
+At extraction the source marks the world rows whose appearance a picture may change, so the renderer can bound
+their art before ordering them. A change addresses a marked row of this publication by slot, generation and
+stable identity. A missing or stale target is skipped and counted. A source supplies at most one change per row.
+For a cooked clip the SDK supplies the sheet slot and the stable handle obtained from the frame name, alongside
+any tint, horizontal flip or hide. The renderer passes that slot and handle to the same resolver as a base row.
+The sheet publication bound for this draw supplies the packed frame index, rectangle, density and trim offset
+from the pivot, including after a repack. A missing name takes the base row's missing-frame path.
+Unspecified fields take their values from the extracted row.
 A flip mirrors the art about its pivot. Both published pose endpoints still reach the vertex stage, which uses
 the host's alpha. Hiding a sprite omits its draw for this picture and preserves its place in the retained order.
 The base row, its order key and its history belong to extraction. The next picture starts from that base even
 when the tick holds or the host dropped the preceding picture. The SDK owns the playback clock and asks again
 for persistent effects. T2 reads the composed draw through its existing submitted-output taps.
 
-Keep reusable storage bounded by world capacity. On repeated pictures of a publication, visit the supplied
+Keep reusable storage bounded by world capacity. While the tick and sheet publications hold, visit the supplied
 changes and the rows whose prior appearance needs restoring. Upload only changed packed values and update the
 visible order when membership changes. Styling one row requires neither a new extraction nor a sort of the
 retained world order.
@@ -264,6 +271,16 @@ their bounding circles at the committed pose, each grown by `b`, touch:
 - Two near rows on one layer exchange only when the sort value of the one moving in front is more than `b` above
   the other's.
 - Other world-row pairs exchange on the exact key. Layers always draw in increasing order.
+
+For an ordinary row the circle encloses its base frame. For a row marked for picture changes it encloses every
+frame the picture can select from the scene's sheets, about the committed pivot. Cache the greatest absolute
+corner offsets on each axis across those frames in world units, using each frame's pivot, trim, sheet density
+and the draw's maximum filter margin. The two axis maxima, multiplied by the absolute committed scales, give
+the half-extents of a box whose half-diagonal is the circle radius. It covers either horizontal flip and any
+rotation. A large frame can therefore keep two neighbours inside the band even on a picture that selects the
+small base frame. Only marked rows pay for that wider bound. Compute the maxima when preparing the sheets and
+refresh them with a changed sheet publication before settling order for its draw. With the same tick and sheets,
+changing, hiding or restoring art reuses the retained list.
 
 Exchanges go on until no two neighbours in the list should exchange. A world row with no valid history (a spawn,
 a reused slot, a new timeline) enters the list in exact key order with the rows on either side of it.
@@ -496,8 +513,9 @@ original width and height. For a corner or sample at `q` relative to the trimmed
 the pivot is `trim_origin + q - pivot`, where `trim_origin` is the rectangle's top-left in the original frame.
 Convert that offset to world units using the sheet density, apply the row's signed scale and the Y-axis
 conversion, then rotate counterclockwise and translate by the row position. World rows use the interpolated
-pose and the committed frame. Frame rows use the supplied pose. Bounds follow the same placement, and texture
-sampling stays relative to the packed rectangle. Existing embedded frames keep their top-left anchor.
+pose and the frame selected for this picture, defaulting to the committed frame. Frame rows use the supplied
+pose. The order bounds in mechanism 4 use this pivot convention, and texture sampling stays relative to the
+packed rectangle. Existing embedded frames keep their top-left anchor.
 
 **Residency.** A sheet is a [lease](../CONTENT-LOOP/DESIGN.md#leases-wp1): residency uploads the pages under its
 own budget and lends them after the frame that recorded the last copy is submitted. In a 2D scene residency runs
@@ -559,11 +577,12 @@ product exists. An embedded sheet is rebuilt from its retained bytes after devic
 | The reference crowd, its rules and traces | `SIM-2D` |
 | The tick, committed state, the tick page | `thrum-core` |
 
-**A frame, in order.** The host reads the tick page. On a new tick the game's scene source extracts world rows;
-the engine updates the kept order and uploads changed rows and the order list. The game
-gives the view for this frame's alpha, its frame rows and any appearance changes for retained world rows.
-The engine applies those changes for this draw. Residency's upload pass copies. The sprite pass clears
-the target to the scene's background colour and draws once. Tone encodes it, capture reads it if asked, and present copies it to the surface. In
+**A frame, in order.** The host reads the tick page. On a new tick the game's scene source extracts world rows.
+The game supplies the view, frame rows and appearance changes in one call for this picture's pair and alpha.
+The engine settles the retained order when the tick or sheet publication changes, using the bounds in mechanism 4.
+It resolves the selected art for this draw and uploads the changed rows and order entries. Residency's upload
+pass copies. The sprite pass clears the target to the scene's background colour and draws once. Tone encodes it,
+capture reads it if asked, and present copies it to the surface. In
 the float mode present writes the transfer into the float target and capture reads that target. While a capture
 of the 8-bit stage is enabled on a float-mode host, the 8-bit transfer also writes the display image, and that
 capture reads it where the 8-bit mode's would. On

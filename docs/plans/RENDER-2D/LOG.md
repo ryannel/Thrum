@@ -373,3 +373,12 @@
 - 2026-11-30 WP7 supplies the picture-local appearance requested by GAME-SDK WP3.10. The renderer keeps
   the world row and its pose pair, and the SDK resolves the clip and other screen state for each picture.
   [Builder’s handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)
+
+- 2026-11-30 WP7 design review, finding 1. Marked rows now use a committed-pivot circle covering their
+  selectable frames. WP7.1 reads a pixel where only the wider clip reaches the neighbour, through three
+  ticks of jitter and a fourth tick that must exchange the pair.
+- 2026-11-30 WP7 design review, finding 2. WP7.2 traces a picture's sheet slot and stable named handle
+  through the base-row resolver to the repacked frame and its pivot-relative trim on the bound publication.
+- 2026-11-30 WP7 design review, finding 3. WP7.3 traces view-only validation at creation, resize and device
+  replacement, and one callback per encoded picture, including a subsequent discard. Both operations retain
+  defaults for existing sprite sources.
