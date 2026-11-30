@@ -721,18 +721,6 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         admitted
     }
 
-    /// Hold half-scale and tier two for a frame cost diagnostic.
-    pub fn fix_frame_cost_quality(&mut self) -> bool {
-        let admitted = self.host.fix_frame_cost_quality(DisplayRecord {
-            interval: Duration::ZERO,
-            thermal: ThermalState::Nominal,
-        });
-        if admitted {
-            self.governor = Some(BrowserCadence::default());
-        }
-        admitted
-    }
-
     /// Stage a scene quality knob for the next frame boundary.
     /// # Errors
     /// Refuses an unknown knob or a value outside its declared range.

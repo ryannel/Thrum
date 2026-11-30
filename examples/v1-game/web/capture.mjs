@@ -12,7 +12,7 @@ const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
-const detailedRecord = exitRecord || ['detailed', 'fixed'].includes(frameCost);
+const detailedRecord = exitRecord || frameCost === 'detailed';
 const scene = query.get('scene') ?? 'day';
 const spriteScroll = scene === 'sprites-scroll';
 const spriteSheets = scene === 'sprites-sheets';
@@ -170,9 +170,7 @@ async function runCapture() {
     game.set_time_of_day(witness === 'stars' ? 0 : 0.5);
     if (witness === 'stars') game.set_camera_pitch(7*Math.PI/180);
   }
-  if (frameCost === 'fixed') {
-    if (!game.fix_frame_cost_quality()) fail('the prepared route refused fixed quality');
-  } else if (governed) {
+  if (governed) {
     if (!chartProof) game.route_render_scale(108);
     if (!game.enable_route_governor()) fail('the prepared capture route refused the governor');
   }

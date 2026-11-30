@@ -108,7 +108,6 @@ impl SampleMark {
 pub struct Governor {
     scale: usize,
     tier: u8,
-    fixed: bool,
     reason: ChangeReason,
     recovery_since: Duration,
     revision: u64,
@@ -128,7 +127,6 @@ impl Governor {
         Self {
             scale: initial as usize,
             tier: 0,
-            fixed: false,
             reason: ChangeReason::Initial,
             recovery_since: Duration::ZERO,
             revision: 0,
@@ -139,15 +137,6 @@ impl Governor {
             missed: 0,
             source: None,
             display,
-        }
-    }
-
-    /// Hold the frame cost diagnostic at the lowest effect tier and half-scale.
-    pub(crate) fn fixed_frame_cost(display: DisplayRecord) -> Self {
-        Self {
-            tier: 2,
-            fixed: true,
-            ..Self::new(RenderScale::Half, display)
         }
     }
 
@@ -257,7 +246,7 @@ impl Governor {
 
     /// Commit at most one prepared step for the coming frame.
     pub fn commit(&mut self, now: Duration) -> bool {
-        if self.fixed || self.held || self.display.interval.is_zero() {
+        if self.held || self.display.interval.is_zero() {
             return false;
         }
         let thermal = self.display.thermal.minimum_tier();

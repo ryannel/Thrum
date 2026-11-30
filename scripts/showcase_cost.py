@@ -617,6 +617,10 @@ def negative_controls(data):
 
 
 def check(stage, target):
+    if stage == 'integrated':
+        from showcase_cost_integrated import check_integrated
+        check_integrated(target)
+        return
     if stage == 'repair':
         from showcase_cost_repair import check_repair
         check_repair(target)

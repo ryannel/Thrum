@@ -52,9 +52,10 @@ def join_mac_worker(folder, misses):
             miss['worker_at_deadline'] = worker_record(frames[index], target)
 
 
-def build_take(folder, recipe, scene, arm):
+def build_take(folder, recipe, scene, arm, *, legacy_atmosphere=False):
     launch = read(folder / 'launch.json')
-    receipt, samples = take(folder, recipe, scene, arm, link_presents=True)
+    receipt, samples = take(folder, recipe, scene, arm, link_presents=True,
+                            legacy_atmosphere=legacy_atmosphere)
     presents = receipt.pop('present_sources')
     refreshes = receipt.pop('route_refreshes')
     first, last = receipt['meta']['route_ticks']

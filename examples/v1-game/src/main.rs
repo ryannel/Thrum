@@ -108,8 +108,6 @@ fn main() {
         .unwrap_or_else(|error| report_capture_failure(&error.to_string()));
     let governor = v1_game::WindowGovernor {
         enabled: governor_enabled().unwrap_or_else(|error| report_capture_failure(&error)),
-        #[cfg(feature = "proving")]
-        fixed_frame_cost: std::env::var("THRUM_FIXED_FRAME_COST").as_deref() == Ok("1"),
         frame_rate: window_frame_rate().unwrap_or_else(|error| report_capture_failure(&error)),
         output_scale: output_scale_setting("THRUM_MAC_OUTPUT_SCALE")
             .unwrap_or_else(|error| report_capture_failure(&error)),

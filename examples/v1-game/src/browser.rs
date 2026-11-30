@@ -1014,12 +1014,6 @@ impl BrowserGame {
         Ok(())
     }
 
-    /// Hold half-scale and tier two for a frame cost diagnostic.
-    #[cfg(feature = "proving")]
-    pub fn fix_frame_cost_quality(&mut self) -> bool {
-        self.page.shell.fix_frame_cost_quality()
-    }
-
     /// Collect browser acquire, submit, present and completion intervals.
     #[cfg(feature = "proving")]
     pub fn observe_frame_cost(&mut self) {

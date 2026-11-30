@@ -5,6 +5,7 @@ from bisect import bisect_left
 from collections import Counter
 from copy import deepcopy
 import gzip
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -16,12 +17,13 @@ from showcase_cost_capture import ROOT, ROWS
 from showcase_cost_repair import (
     BUDGET_MS, FIXED_ARMS, arm_key, compact_miss_links, tail_account, verify_order, workload_distance,
 )
-from showcase_cost_residual import build_take, read_residual, verify_run
+from showcase_cost_residual import build_take, verify_run
 
 FIXTURE = ROOT / 'tests/fixtures/v1-frame-cost/frame-headroom.json.gz'
 FRAME_SIDE = ('frame_slot', 'encode_submit')
 REQUEST_PLACES = frozenset((*FRAME_SIDE, 'drawable', 'late_request', 'display_link'))
 APPLE_ROWS = ('mac-apple/valley', 'mac-apple/exit')
+REVIEWED_REDRAW_SOURCE = 'a0330190654d54bb00548b021302d2b3e6852e75e0811084c12475d3cd6a2f6d'
 
 
 def refresh_sources(folder, recorded):
@@ -65,7 +67,6 @@ def verify_refresh_sources(run):
 
 def verify_builds(builds):
     require(set(builds) == set(BUILDS), 'The reviewed redraw control and combined release are required')
-    reviewed = read_residual()['builds']
     for build in builds.values():
         require(build['dirty'] is False and build['built_by_this_run'] is True and
                 re.fullmatch('[0-9a-f]{40}', build['commit']) and all(
@@ -75,7 +76,9 @@ def verify_builds(builds):
                                                for digest in build['shader_sha256'].values()),
                 'Missing release or shader inputs')
     parent, candidate = (builds[label] for label in BUILDS)
-    require(all(parent[key] == reviewed[key] for key in ('commit', 'shader_sha256', 'shader_constants_sha256')),
+    source = {key: parent[key] for key in ('commit', 'shader_sha256', 'shader_constants_sha256')}
+    source_bytes = json.dumps(source, sort_keys=True, separators=(',', ':')).encode()
+    require(hashlib.sha256(source_bytes).hexdigest() == REVIEWED_REDRAW_SOURCE,
             'The paired control must come from the reviewed redraw source')
     require(parent['commit'] != candidate['commit'] and parent['v1_game_sha256'] != candidate['v1_game_sha256'],
             'The candidate must be a different native release')
@@ -169,7 +172,7 @@ def verify_headroom(data):
 
 def negative_controls(data):
     """Reject an old residual, an incomplete order and a cause contradicted by the raw ledger."""
-    old_residual = read_residual()
+    old_residual = {**data, 'stage': 'residual'}
     omitted = deepcopy(data)
     del omitted['rows'][APPLE_ROWS[1]]['2-candidate-detailed']
     relabelled = deepcopy(data)

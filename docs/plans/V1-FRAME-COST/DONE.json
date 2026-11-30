@@ -325,7 +325,7 @@
     {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -333,8 +333,8 @@
           "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable, in both orders under matched host conditions. The four Mac rows identify the release, shaders and content, executed passes and features, counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. For each Apple route at 67%, the receipts reconcile measured recovery with the original 2.08 ms valley and 4.30 ms exit median deficits. They report signed GPU-span headroom at p50 and p95 by order, the worst hitch, and ordinary misses attributed to frame, host or unresolved causes. WP4 hands any remaining deficits to WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/README.md#mac-metal-cost",
           "verdict": "",
           "review": ""
         },
@@ -343,8 +343,8 @@
           "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/README.md#hardware-chrome-webgpu-cost",
           "verdict": "",
           "review": ""
         },
@@ -353,8 +353,8 @@
           "statement": "The integrated release preserves the approved look on both authored routes for Apple tile and Portable on the Mac.",
           "inspect": "Watch both routes in T2 realtime on each Mac recipe beside the matched shipping reference. 1. Does the whole scene hold the approved look in motion at 1x? 2. Do the Sun and its shadows stay attached and stable, and the sky, silhouettes, stars and moving props retain their detail? 3. Do the affected features pass their owners' named cues through their worst recorded cost window and through transitions? Identify the windows and use matched fixed frames for detail.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#mac-metal-visual-inspection",
           "verdict": "",
           "review": ""
         },
@@ -363,8 +363,8 @@
           "statement": "The integrated Portable release preserves the approved look on both routes in the hardware WebGPU browser.",
           "inspect": "Watch both routes in T2 realtime in Chrome against its own shipping reference. 1. At 1x does each still read as the approved showcase? 2. Do visible props, moving shadow edges, depth silhouettes and reconstructed fine detail hold through camera motion? 3. Do the features changed by the pass retain the cues in their owners' reviews on the integrated Wasm? Identify the sequence and matched frames.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#hardware-chrome-visual-inspection",
           "verdict": "",
           "review": ""
         },
@@ -373,8 +373,8 @@
           "statement": "WP17 receives the reproducible release that ships after WP7, its admission path and both cooked routes, all six cost rows, trial dispositions and the measured headroom or shortfall at 67%. The handoff identifies remaining frame-side misses and uncertainties for WP8.",
           "ask": "Can WP17 rebuild the identified release and trace both Apple witnesses to that release? Do the reported deltas, signed headroom, tails, spread and ordinary misses support the credited recovery and the deficits assigned to WP8? Does WP4 hand off at either sign of headroom, with the sitting and scale decision reserved for WP17? Are temporary profiling controls and intermediate record-only inputs retired with reproducible evidence retained?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/handoff.md",
           "verdict": "",
           "review": ""
         }

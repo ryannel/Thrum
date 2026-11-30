@@ -146,9 +146,6 @@ pub fn run_scene_capture(
 pub struct WindowGovernor {
     /// Enable the governor for a prepared TAAU scene.
     pub enabled: bool,
-    /// Hold the fixed half-scale, tier-two diagnostic workload.
-    #[cfg(feature = "proving")]
-    pub fixed_frame_cost: bool,
     /// Typed override for the display-link request.
     pub frame_rate: Option<thrum_app::MacFrameRate>,
     /// Typed launch setting for the Mac output grid.
@@ -173,16 +170,10 @@ pub struct WindowGovernor {
 enum WindowQuality {
     Static,
     Governed,
-    #[cfg(feature = "proving")]
-    FixedFrameCost,
 }
 
 impl WindowGovernor {
     fn quality(&self) -> WindowQuality {
-        #[cfg(feature = "proving")]
-        if self.fixed_frame_cost {
-            return WindowQuality::FixedFrameCost;
-        }
         if self.enabled {
             WindowQuality::Governed
         } else {
@@ -877,8 +868,6 @@ impl RuntimeSetup for WindowGame {
         let admitted = match self.quality {
             WindowQuality::Static => true,
             WindowQuality::Governed => host.enable_governor(display),
-            #[cfg(feature = "proving")]
-            WindowQuality::FixedFrameCost => host.fix_frame_cost_quality(display),
         };
         if !admitted {
             return Err("governor requires a prepared TAAU scene".to_owned());
