@@ -212,13 +212,14 @@ fn displaced_hulls_settle_back_to_hydrostatic_draft() {
 }
 
 #[test]
-fn powered_craft_recovers_its_course_after_yaw() {
+fn powered_craft_recovers_its_course_after_yaw_and_roll() {
     let sea = Surface {
         body: Some(0),
         wet: true,
         ..Surface::default()
     };
     let mut craft = Body::new(0, Hull::Craft, [0.0; 2], 0.0, 0.25);
+    craft.rotation *= glam::DQuat::from_rotation_x(0.28);
     craft.propulsion = 12.0 * DVec3::X;
     craft.velocity = craft.propulsion;
     for _ in 0..360 {
@@ -229,6 +230,7 @@ fn powered_craft_recovers_its_course_after_yaw() {
         (craft.rotation * DVec3::X).dot(DVec3::X) > 0.99,
         "{craft:?}"
     );
+    assert!((craft.rotation * DVec3::Y).y > 0.99, "{craft:?}");
 }
 
 #[test]

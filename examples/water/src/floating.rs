@@ -214,6 +214,7 @@ impl Body {
         let forward = self.rotation * DVec3::X;
         let mut force = -GRAVITY * DVec3::Y;
         let mut torque = DVec3::ZERO;
+        let mut buoyancy = 0.0;
         let mut work = Work::default();
         self.water_reaction = 0.0;
         self.drag_power = 0.0;
@@ -245,6 +246,7 @@ impl Body {
                     // A submerged station has finite displacement and wetted area.
                     // Bound the impulse of a broken-up short crest on a small hull.
                     let lift = (stiffness * immersion).clamp(0.0, MAX_LIFT);
+                    buoyancy += lift;
                     // The wetted keel can drag down on a rising hull as long
                     // as the waterline still crosses some of it.
                     let wetted = (1.0 + immersion / keel).clamp(0.0, 1.0);
@@ -276,6 +278,15 @@ impl Body {
         }
         let inertia = self.inertia();
         if matches!(self.hull, Hull::Craft) {
+            // The ballasted hull's centre of buoyancy sits above its centre
+            // of mass. The keel also resists roll when the hull is in contact
+            // with the water. Both moments disappear when it leaves the water.
+            let up = self.rotation * DVec3::Y;
+            torque += (draft * 0.5 * buoyancy) * up.cross(DVec3::Y);
+            let roll_rate = self.angular.dot(forward);
+            let support = (buoyancy / GRAVITY).min(1.0);
+            torque -= forward * (2.5 * inertia.x * support * roll_rate);
+
             // The speed governor acts along the shaft. Feed forward the
             // resistance at the currently wetted stations, which varies
             // considerably between the crest and trough of a head sea.
