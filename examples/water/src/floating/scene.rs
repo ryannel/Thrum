@@ -531,11 +531,12 @@ fn build_scene(
         let craft = &mut fleet.current[0];
         let (speed, turn) = *speed_value.lock().expect("speed control");
         let steering = glam::DQuat::from_rotation_y(f64::from(turn).to_radians());
-        craft.propulsion = steering * forward * f64::from(speed);
-        if turn != 0.0 {
-            let target = steering * forward;
+        let course = steering * forward;
+        craft.propulsion = course * f64::from(speed);
+        if speed == 0.0 && turn != 0.0 {
+            // A moored craft can still turn through the inspection control.
             let axis = craft.rotation * DVec3::X;
-            craft.angular.y += 2.5 * axis.cross(target).y * step.as_secs_f64();
+            craft.angular.y += 2.5 * axis.cross(course).y * step.as_secs_f64();
         }
         let first = usize::from(!fleet.craft_present);
         let active = &mut fleet.current[first..];

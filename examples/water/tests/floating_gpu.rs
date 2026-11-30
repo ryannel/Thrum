@@ -211,6 +211,51 @@ fn displaced_hulls_settle_back_to_hydrostatic_draft() {
     }
 }
 
+#[test]
+fn powered_craft_recovers_its_course_after_yaw() {
+    let sea = Surface {
+        body: Some(0),
+        wet: true,
+        ..Surface::default()
+    };
+    let mut craft = Body::new(0, Hull::Craft, [0.0; 2], 0.0, 0.25);
+    craft.propulsion = 12.0 * DVec3::X;
+    craft.velocity = craft.propulsion;
+    for _ in 0..360 {
+        craft.advance(DT, |_, _| (sea, None));
+        assert!((craft.rotation * DVec3::Y).y > 0.62, "{craft:?}");
+    }
+    assert!(
+        (craft.rotation * DVec3::X).dot(DVec3::X) > 0.99,
+        "{craft:?}"
+    );
+}
+
+#[test]
+fn steep_wake_cannot_impart_unbounded_vertical_drag() {
+    // At 12 m/s these gradients would drive the station waterline at
+    // +/-144 m/s. Keep the craft's downward velocity in the drag law.
+    for slope in [-12.0, 12.0] {
+        let sea = Surface {
+            body: Some(0),
+            wet: true,
+            sample: Sample {
+                slope: [slope, 0.0],
+                ..Sample::default()
+            },
+            ..Surface::default()
+        };
+        let mut craft = Body::new(0, Hull::Craft, [0.0; 2], 0.0, 0.0);
+        craft.propulsion = 12.0 * DVec3::X;
+        craft.velocity = craft.propulsion - 6.0 * DVec3::Y;
+        craft.advance(DT, |_, _| (sea, None));
+        assert!(
+            craft.velocity.y > -6.0 && craft.velocity.y < -4.0,
+            "{craft:?}"
+        );
+    }
+}
+
 fn wave_field(phase: f64) -> LongWaves {
     let components = [
         (105.0, 0.03, 1.12, 0.7),

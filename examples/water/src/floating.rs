@@ -209,6 +209,7 @@ impl Body {
         let (_, _, draft) = self.hull.dimensions();
         let stiffness = GRAVITY * STATION_WEIGHT / draft;
         let damping = 2.05 * (GRAVITY / draft).sqrt() * STATION_WEIGHT;
+        let waterline_speed_limit = 2.0 * (GRAVITY * draft).sqrt();
         let keel = self.hull.keel_depth();
         let forward = self.rotation * DVec3::X;
         let mut force = -GRAVITY * DVec3::Y;
@@ -232,7 +233,13 @@ impl Body {
                     // with the fluid. Damping follows the local waterline's
                     // encounter rate at each of its stations.
                     let waterline_rate = match self.hull {
-                        Hull::Craft => encounter_rate,
+                        // This waterplane model has a finite useful response to
+                        // short crests and steep gradients in the craft's wake.
+                        // Limit the waterline drive to twice the draft's gravity speed.
+                        // Drag against the hull's own vertical motion stays active.
+                        Hull::Craft => {
+                            encounter_rate.clamp(-waterline_speed_limit, waterline_speed_limit)
+                        }
                         Hull::Float => flow.y + 0.31 * slope.dot(v - flow),
                     };
                     // A submerged station has finite displacement and wetted area.
@@ -267,27 +274,34 @@ impl Body {
             force += reaction;
             torque += lever.cross(reaction);
         }
+        let inertia = self.inertia();
         if matches!(self.hull, Hull::Craft) {
             // The speed governor acts along the shaft. Feed forward the
             // resistance at the currently wetted stations, which varies
             // considerably between the crest and trough of a head sea.
-            let thrust = if let Some(shaft) = self.propulsion.try_normalize() {
+            let (thrust, steering) = if let Some(shaft) = self.propulsion.try_normalize() {
                 let error = (self.propulsion - self.velocity).dot(shaft);
-                shaft * (3.5 * error - force.dot(shaft)).clamp(-16.0, 16.0)
+                // Hold the commanded course even when its offset is zero.
+                (
+                    shaft * (3.5 * error - force.dot(shaft)).clamp(-16.0, 16.0),
+                    inertia.y * 2.5 * forward.cross(shaft).y,
+                )
             } else {
                 // The zero-speed inspection uses a moored craft, with heave,
                 // pitch and roll free and only its horizontal drift held.
-                -(force + 3.5 * self.velocity)
-                    .with_y(0.0)
-                    .clamp_length_max(16.0)
+                (
+                    -(force + 3.5 * self.velocity)
+                        .with_y(0.0)
+                        .clamp_length_max(16.0),
+                    0.0,
+                )
             };
             force += thrust;
-            work.motor = (thrust.dot(self.velocity) * dt).max(0.0);
-            // Keep the commanded heading while leaving pitch and roll free.
-            torque.y -= self.angular.y * 2.2;
+            work.motor = (thrust.dot(self.velocity) + steering * self.angular.y).max(0.0) * dt;
+            // Damp yaw while leaving pitch and roll to the hull and the water.
+            torque.y += steering - self.angular.y * 2.2;
         }
         let inverse = self.rotation.conjugate();
-        let inertia = self.inertia();
         let omega = inverse * self.angular;
         let body_torque = inverse * torque - omega.cross(inertia * omega);
         self.velocity += force * dt;
