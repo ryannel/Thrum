@@ -3272,12 +3272,12 @@
       }
     },
     "WP26": {
-      "definitions": "9a3100547e2664e37b84d1527f698cf3af1935a316bf6acdcd0efb604ae3b07c",
+      "definitions": "68c2cfd61335a07942c3369f7025e591eb96a7301e403d95d86c3dd710162376",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-29T23:18:50Z"
+        "task": "The owner rejected CLOUDS WP26's first look. Asked \"Clouds WP26 first look: replan or accept? I recommend replan.\" they ",
+        "at": "2026-11-30T15:29:04Z"
       },
       "human_feedback": [
         {
@@ -3527,11 +3527,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
       "at": "2026-11-29T23:28:46Z"
+    },
+    {
+      "task": "The owner rejected CLOUDS WP26's first look. Asked \"Clouds WP26 first look: replan or accept? I recommend replan.\" they said \"2 - replan\" (recorded as WP26.2 User Feedback in docs/plans/CLOUDS/RECORD.json).\n\nThe builder's whole-look judgment, which the lead shares: the near crown has depth, but a pointed middle tower and a row of detached distant heaps make the fair-weather sky look arranged rather than natural. The lower sunset clouds keep horizontal lighting bands. Evidence: .claude/worktrees/clouds-wp26/.orchestrate/evidence/CLOUDS/WP26-handoff.md and WP26/README.md; trial renderer on branch trial/clouds-wp26 at 3fab013c8.\n\nReplan WP26's visual route. Find what makes the cloud field read as placed shapes rather than weather (coverage and shape distribution, how the heaps connect, how the cores are lit), and choose the approach shipped high-end games use. Then rewrite WP26's items so the next builder has a direction it can reach. Keep the 67% floor and WP17's cost qualification. Bar: a plausible shipped-game look, judged as a whole from the valley floor.",
+      "at": "2026-11-30T15:29:04Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T23:28:46Z"
+    "at": "2026-11-30T15:29:04Z"
   },
   "design_history": [
     {

@@ -2089,7 +2089,7 @@
     {
       "id": "WP26",
       "name": "The owner judges the candidate sky in the valley",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "A plausible shipped-game sky as a whole from the valley floor. Horizon Forbidden West: Burning Shores, Nubis\u00b3 slide 188, for irregular open sky between banks, unequal rounded crowns sharing a shaded body, and depth across the turn. Red Dead Redemption 2\u2019s low-Sun landscape for warm exposed cloud and legible shaded interiors. Reference views are linked in DESIGN.md under Cloudscape inspection.",
       "items": [
