@@ -2343,3 +2343,8 @@
   release long-tier target. All three passed with overflow checks on the M3 Max. The default
   selection passed hydrostatic settling and the running Metal fleet and reported all four
   long cases as ignored. [Verification](../../../.orchestrate/evidence/WATERS/WP29/verification.md)
+- 2026-11-30 WP10 resumes from `20fcb60203e8`. The lake retake skipped source ticks in 90 of 91
+  submission intervals. WP10 supersedes WP2.4's cadence reset with submitted-sample correspondence,
+  retains cut and profile resets, and rejects changed-medium pixels at the lens. WP10.11 compares
+  surface, lens and shared caustic work against the 120 Hz whole-frame interval.
+  [History decision](DESIGN.md#the-surface-and-the-frame-contract) · [Cost comparison](DESIGN.md#wp10-surface-lens-and-caustic-cost-at-1440p)

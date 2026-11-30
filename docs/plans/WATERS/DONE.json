@@ -2271,7 +2271,7 @@
         {
           "id": "WP10.8",
           "statement": "On hardware Chrome the four WP10.3 presets show the same noon progression and low-eye clearance under portable TAAU. The sea, craft, shores and channel meet WP10.7's motion and reset criteria, and the surf, lens and underwater light meet WP10.14's.",
-          "inspect": "Does the water read as the selected wind and stay stable in motion? Inspect WP10.3's four noon presets at 1, 10 and 40 m with the 1 m clearance receipts. Inspect WP10.7's and WP10.14's realtime routes at 2560\u00d71440 output, including the low-Sun Gale pan. Judge motion on consecutive submissions with valid water history, each reset on the first submitted frame and recovery on the next continuous frame.",
+          "inspect": "Does the water read as the selected wind and stay stable in motion on hardware Chrome? Inspect the four noon presets and low-eye clearance receipts at WP10.3's heights. At 2560\u00d71440 output inspect the low-Sun Gale pan, passing craft, shore and channel walks, both Trade beach heights, lake crossing both ways, and Breeze bed and shafts. Follow each moving cue at 1\u00d7 across consecutive submitted images with usable history, including forward tick gaps. Verify first-frame cut and profile invalidation and next-compatible-frame recovery. At the lens verify rejection where the medium changes and continuity elsewhere.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -2302,8 +2302,9 @@
         },
         {
           "id": "WP10.11",
-          "statement": "In a gale with the craft, wake, foam and optics all running, at sea and at the lake, the paired cost record is taken again at 2560\u00d71440, beside the last record for the same views. Each tripwire it trips has its investigation beside it. No figure in the record decides this item.",
+          "statement": "The capture-off 2560\u00d71440 Gale sea and lake pairs with craft, wake, foam and optics active retain their same-view baselines and tripwire investigations. Matched uncontended pass timings on the affected beach, lens and submerged routes identify the cost of surface shading, lens work and caustic field evaluation across rungs. The record shows which cuts saved GPU time at authored quality and how much of the 8.33 ms whole-frame budget remains or is exceeded.",
           "check": "python3 scripts/water_cost.py check --scene gale",
+          "ask": "Do the matched checkpoint and candidate GPU timestamps include each cut's preparation and downstream passes, the water-absent control and the whole-frame span? Do the retained routes on both hosts preserve the glitter, split waterline, moving bed net and shafts for the cuts credited with a saving?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2325,8 +2326,9 @@
         },
         {
           "id": "WP10.14",
-          "statement": "Under TAAU on the Mac's portable recipe the surf, the lens and the light under water are stable: no ghost behind a breaking crest or its foam, no crawl on the swell's lines as they close up, no smear along the waterline on the lens or round the window overhead, no crawl or smear in the net of light on the bed as it moves, no boil or banding in the shafts, and going under and coming up resets nothing.",
-          "inspect": "`realtime` sequences with temporal sampling selected: the beach from 2 m and 40 m in a trade wind; the camera sinking through the lake's surface, looking up, and rising; and from 3 m under the sea in a breeze at noon, looking down at the bed and up toward the Sun.",
+          "statement": "Under portable Metal TAAU the Trade breaker and foam travel without ghosts or crawling swell lines. The lake waterline and overhead window cross cleanly in both directions. The Breeze bed net moves without crawl or smear and the shafts hold without boil or banding. Compatible water history spans skipped source ticks. Each lens crossing rejects the previous medium at affected pixels and preserves global reconstruction history.",
+          "inspect": "Does the water hold together in motion at 1\u00d7? Inspect consecutive 2560\u00d71440 realtime submissions at both Trade beach heights (2 and 40 m), descending through the lake, looking up and rising, then 3 m under the Breeze sea at noon looking down at the bed and up toward the Sun. Follow a breaking front, the split waterline in each direction and the motion of each light pattern. Match each interval to the submission chronology and the water and view history receipts.",
+          "ask": "Does the moving-wave attachment test read the projected displacement between the actual submitted endpoints across a forward gap and an intervening discarded attempt? Does the lens attachment test distinguish pixels that changed medium from pixels that retained correspondence, in both directions?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

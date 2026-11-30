@@ -108,23 +108,32 @@ the case names and results.
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
-Resume the unmerged `build/waters-wp28` at `c31e686e4094`. The checkpoint records builder passes
-for WP10.1, .2, .4–.6, .9–.12 and .15. Carry their evidence forward from that branch. The
-[handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) records the remaining motion gaps
-and the outstanding full workspace check.
+Resume the unmerged `build/waters-wp28` at `20fcb60203e8`. It holds twelve builder passes.
+Carry forward the fixed matrices, low-eye clearance receipts and completed route evidence. Recheck
+the motion, reset and cost claims affected by the renderer change on the landing build.
+[Handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) · [Capture inputs](../../../.orchestrate/evidence/WATERS/WP10/resume/reproduction.md)
 
-- **WP10.3 and .8.** Inspect the settled live and startup views of Calm, Breeze, Trade and Strong at
-  1, 10 and 40 m. Use noon, low Sun and twilight on portable Metal, and noon on hardware Chrome.
-  Verify the [low-eye receipts](DESIGN.md#above-water-inspection-views-wp10). The Gale crest and foam
-  have reached their stop in WP10 and resume in WP30.
-- **WP10.7, .14 and the motion part of .8.** Start with continuous portable Metal takes under TAAU at
-  1440p output, then complete the missing Chrome routes, particularly the low beach and undersea takes.
-  The Gale pan still tests shimmer and glitter stability. Record internal scale, source ticks and
-  submitted history validity. Judge each cut or profile reset on its first submitted image and recovery
-  on the next continuous image. Use consecutive valid history for the motion and lens inspections;
-  isolate a persistent defect with matched reconstruction-on/off takes.
-  [Metal receipts](../../../.orchestrate/evidence/WATERS/WP10/continuation/metal-temporal/review.md) ·
-  [Chrome counts](../../../.orchestrate/evidence/WATERS/WP10/continuation/chrome-temporal/counts.json)
+1. Change the [water history rule](DESIGN.md#the-surface-and-the-frame-contract) first. WP10
+   supersedes the forward-gap expectation in WP2.4's `frame_contract_gpu` test. Exercise repeat,
+   single-tick and irregular multi-tick submissions in its existing small moving-wave fixture.
+   Compute the expected vector from the material point at the two **submitted sample times**.
+   Choose a crest reversal where zero motion, a one-tick vector and current velocity extrapolated
+   across the gap all give the wrong answer. Include an unsubmitted attempt between endpoints.
+   Keep the first-use, rebuild, absent-water and pipeline assertions. In `under_frame_gpu`,
+   distinguish the changed-medium pixels from the continuing surface and view in both directions.
+2. Work the [surface, lens and caustic cost comparison](DESIGN.md#wp10-surface-lens-and-caustic-cost-at-1440p).
+   Build the timing arms and proceed with shader and motion work while the GPU is shared. Reserve
+   it for the matched, capture-off pass timings. Keep WP10.11's Gale sea/lake pairs comparable.
+3. Close WP10.14 on portable Metal and WP10.8 on hardware Chrome. Use ordinary elapsed time, portable
+   TAAU and the authored routes at 2560×1440 output. Retain consecutive submitted images through
+   a breaking crest at each Trade beach height, the lake descent and ascent, and the moving Breeze
+   bed net and shafts. Log submission IDs, source ticks, sample times, internal extent and water and
+   view history validity beside the images. A run must span the visible event at 1×. Verify the
+   cut and profile swap on their first submitted frame and recovery on the next compatible one.
+   Rerun the low-Sun Gale pan, craft and shore/channel motion where the new surface or history
+   path changes them. Use matched reconstruction-on/off takes if a defect persists. Confirm the
+   affected preset, surf and underwater cues at the original quality. WP30 owns the Gale crest look.
+   Run the outstanding workspace check on the branch that lands.
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 

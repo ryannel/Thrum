@@ -704,7 +704,7 @@ position for motion, and a capture use their own display times under C02. Body q
 cuts, and the conformance fallback use the requested world tick. Retain the preceding revisions within the
 snapshot and query windows so a frame interpolating before a change still sees the old response. Repeats,
 pauses, discarded views and captures never publish forcing. An ordinary wind edit preserves wave phase,
-wake, foam and temporal history. The existing cut, tick-gap, epoch and profile-rebuild rules still apply.
+wake, foam and temporal history. Cuts, epoch changes and profile rebuilds follow the [frame contract below](#the-surface-and-the-frame-contract).
 
 - The map derives each sheltered gain from the square root of blended local wind energy divided by blended
   exposed energy in that band, capped at one and zero at a zero denominator. Use the sea revision's weight
@@ -1063,7 +1063,7 @@ small. For a wave of amplitude `A` and frequency `ω`, endpoints one tick apart 
 `A(ωΔt)²/8`: 0.5% for a 0.4 m wave at a 60 Hz tick (part G). Endpoints `s` ticks apart, in the one tick that
 follows a hitch, misstate it by at most `A(ωΔt)²(s − 1)/2`, and never by more than `A(ωΔt + 2/s)`: at `s = 8`,
 0.3% for a 20 m wave, 3% for a 2 m wave and 15% for a 0.4 m ripple (part B). Both are declared approximations of
-the wake alone, on frames whose history is already invalid.
+the wake alone. Motion uses the wake that was actually drawn at each endpoint of the presentation interval.
 
 A history pair's bindings do not offer the older side on a frame whose producer was skipped, so the endpoints are
 two persistent banks, each written by its own skippable producer. On a frame that advances, the producer of the
@@ -1146,12 +1146,37 @@ The water draws in `EFFECT-GRAPH`'s `after-opaque` stage, once for all its bodie
 - **Depth.** The water writes scene depth wherever its surface stands above the ground; the film writes none. Reconstruction's depth test and any later medium, such as a cloud march
   that must stop at the water, then see the water as the nearest surface. This needs
   [a ruling](#what-waters-asks-of-other-modules).
-- **Motion.** From unjittered positions: where this surface point was at the previous presentation. For the
-  ambient layers that is their rate of change at `t` times the interval since the previous presentation; for the
-  wake it comes from its two endpoints.
-- **Reactive.** Foam, glitter and the reflection of moving bodies write reactive coverage.
-- **Reset.** A rebuild of the water, a change of profile or of bodies, a full frame, an advance of more than one tick and a foam pattern
-  change mark the water's history invalid. A quality knob applies the invalidation it declares.
+- **Motion.** Apply C07 to the same material point in the current image and the image accepted as history for
+  this view. Project its two positions with their unjittered transforms. Write previous minus current in
+  render pixels, positive down. Use the actual interval between interpolated sample times, including repeats
+  and forward skips. Commit the previous sample only on accepted history-advancing submission. A discarded
+  attempt or a fixed capture leaves that sample available to the next submission.
+- **Water deformation.** Retain one bounded previous drawn displacement field with its world origin, coverage
+  and revision, or reevaluate the prior displacement from its time and retained parameters. Include the
+  displayed wave phase and forcing, body stage, surf and crest deformation and interpolated wake where present.
+  A held cascade has the age it had when drawn. Current wave velocity times a long interval can miss even the
+  direction of travel across a crest. Resolve the two endpoints wherever that approximation loses correspondence.
+  Where coverage was lost on a moving mesh or a prior deformation cannot be recovered, mark those pixels invalid.
+  Wake and foam still advance by their own bounded tick rule.
+- **Rejection and reset.** Submit depth and motion for disocclusions, reactive coverage for foam, glitter,
+  changing reflections and the meniscus, and invalid motion for missing correspondence. The existing
+  reconstructor owns depth rejection and colour clamping. Ordinary forward tick gaps preserve water history.
+  First use, a cut, a full frame (including backwards time or epoch loss), a water rebuild, incompatible
+  profile/body replacement and the existing foam-pattern and quality invalidations still reject the affected
+  history on the first submitted image. The next compatible submission can reuse that image even across a gap.
+  At either lens crossing reject the old optical path for pixels that change medium. Pixels with continuing
+  correspondence and the view's reconstruction history stay continuous.
+
+**Why WP10 changes WP2.4's multi-tick rule.** In the checkpoint's reserved-GPU lake take, 90 of 91 adjacent
+submission pairs span multiple ticks, with a median advance of three. The submitted seabed and shaft takes
+also have a median advance of three. The renderer discarded ordinary motion whenever the simulation got that
+far ahead of the previous image. AMD's FSR2 integration supplies frame-time delta separately from camera-cut
+reset and rectifies reprojected colour where depth or shading disagrees. Epic's TSR guidance traces animated
+geometry through the previous frame's deformation parameters. Both support retaining usable correspondence
+at variable frame intervals. WATERS supplies those inputs through the existing C07 interface.
+[Submitted lake samples](../../../.orchestrate/evidence/WATERS/WP10/resume-next/exclusive-lens.json) ·
+[AMD FSR2 integration and colour rectification](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-temporal/) ·
+[Epic TSR motion and shading rejection](https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine)
 
 Where surf is in view the mesh is refined along the band where a crest's breaking index passes 1, because the section
 stretches the sheet there. The section's throw is scaled down as the mesh's spacing grows against the wave's
@@ -2008,8 +2033,10 @@ while it is not admitted none of its work is done.
   afterwards, so no pixel takes the water twice, which [WP15 tests](#optics) on a panel seen through two
   lengths of water.
 - **The frame contract.** The underside writes depth, motion and reactive coverage as the upper side does,
-  so a cloud march still stops at the water. Crossing the surface is not a reset: each pixel changes side by
-  itself. The meniscus writes reactive coverage.
+  so a cloud march still stops at the water. On a crossing, compare the current lens medium with the
+  reprojected sample's medium using coverage from the drawn sheet. Reject history at pixels that switched
+  sides in either direction. The meniscus writes reactive coverage. The conservative lens admission bound
+  schedules work only. It can admit a dry lens and cannot identify a crossing.
 
 Declared approximations: in a profile without [caustics](#light-under-water-caustics-shafts-and-the-meter)
 the bed is lit evenly through the surface, and without shafts the water's light is even. The exposure scale
@@ -2513,6 +2540,39 @@ clock, the bodies posting every tick and nothing waiting on the GPU, and fails w
 when a body falls back, or when a read blocks. It reports how many ticks late the answers arrived, which
 decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
 
+### WP10 surface, lens and caustic cost at 1440p
+
+At 120 Hz the entire V1 frame has **8.33 ms**. The lead reports roughly 22–24 ms for the 1440p sea.
+Even 22 ms spans almost three refresh intervals. Use an uncontended water-absent frame at the same station
+to estimate the time available to water after the rest of the scene. Report the absolute overrun when the
+control already spends the interval. WP10.11's Gale record provides a same-view comparison. Its checkpoint
+completion bounds and the shared-load dive timings cannot price an individual shader change.
+[Checkpoint timings and diagnostic trials](../../../.orchestrate/evidence/WATERS/WP10/resume-next/review.md)
+
+| Work on the checkpoint | Cut to try at authored quality | What the comparison must retain |
+|---|---|---|
+| Surface geometry repeats row and field evaluations at mesh transitions. Shading can evaluate 16 reflected-sky samples per lit water pixel. | Reuse the coarse endpoint samples and their rows at the seam, skip the fine evaluation where it is wholly replaced, and measure geometry and shading separately. If shading dominates, reuse the prepared environment response where it reproduces the resolved and unresolved slope lighting. | Displaced shore and crest motion, low-Sun glitter, the transition to the horizon and live wind response. |
+| The underwater composition, underside and shafts each look up the highest displaced face over the lens. Each lookup can traverse the whole candidate list. | Bin the submitted faces conservatively over the projected lens footprint or resolve the highest owned face once per lens sample and share it among the readers. Keep the exact edge test, folded-sheet maximum, coverage and overflow path. Measure preparation, reads and composition together. | Both directions of the split lens beside the hull, silhouette depth, and the overhead opening. The face-bounds patch in the handoff is a comparison arm. |
+| Each caustic rung samples the map, wave field and wake and derives the same incident normal and refracted slope again at nodes with the same footprint. | On each scheduled field update, evaluate the common ray origin and slope once per node **per distinct grid spacing**, including the guard cells. Project that ray to each rung's depth and keep its landing, additive folds, filtering and mips. Rebuild from the same window, body, field, wake and Sun inputs as the original draws. | The single shared light field for the bed and shafts, its net contrast and motion, and its world-space coverage. Count the extra storage, writes and reads. Omitted caustics allocate and run none of them. |
+
+Warm the checkpoint and candidate on the same adapter and build settings. Take alternating capture-off timings
+on portable Metal for the Trade beach, lake crossing and Breeze bed/shaft views at 2560×1440 output, the
+same internal extent (1280×720 in the retakes), camera, forcing, sample sequence and authored knobs. Use
+hardware Chrome timestamps on the corresponding routes where exposed. Keep backend results separate.
+Record median and p95 whole GPU span and named pass times, separating tick-advance and repeat samples.
+Measure the history correction on its own before integrating the cuts, so its work is visible in the total.
+Where lens draws share a surface pass, use matched diagnostic arms to isolate their incremental cost.
+Include all prepasses and filter work in each comparison. Record CPU submission, cadence, adapter, load
+and timestamp availability separately. If the portable recipe refuses timestamps, time the same passes
+with Metal GPU counters on the same workload. Verify that competing GPU jobs have drained for the timing batches.
+An exclusive slot alone did not establish that in the handoff. A completion bound, observer frame count or
+sum of pass medians cannot establish a whole-frame GPU time.
+
+Retain cuts that reduce repeatable GPU cost and keep the named views intact on both hosts. Record rejected
+trials and the remaining frame cost against 8.33 ms. A smaller draw or a weaker seabed net changes the
+workload. The budget is a tripwire under V1 decision 3. Only the comparative timing needs uncontended GPU
+use. History tests, shader work and the ordinary elapsed-time motion inspections can proceed on a shared machine.
+
 ## Risks
 
 1. **The surface pass costs too much.** Early sign: WP2's record, and WP4's with the map's reads and several
@@ -2689,7 +2749,7 @@ decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
   no line of an inspection, because a player does not see it. The example wires the tap as `examples/v1-game`
   does, under ruling 3 where the tap or the shell assumes the V1 game.
 - **WP10 motion.** WATERS owns the depth, motion, reactive coverage and history validity it submits.
-  Crossing the lens preserves history. Record a defect isolated to the reconstructor in the
+  Crossing the lens rejects changed-medium pixels and preserves global reconstruction history. Record a defect isolated to the reconstructor in the
   APPLE-PRESENTATION log. WATERS owns open-sea and lake crest shape, shelter, foam and distance filtering.
   WP20 owns the pitching beach breaker.
 - **Cost records.** Each work package that adds frame work takes [the paired record](#cost-account) again, beside
