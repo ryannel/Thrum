@@ -1292,14 +1292,16 @@ So the takes that decide are made in one sitting with the other builders paused,
   row, launched as `SHOWCASE` WP7 launches it, from its first tick to its last. The second is the populated
   scene the owner will see, and a value promoted on the bare valley alone could fail there.
 - **A step holds** when two D17.2 selection takes on each route serve every refresh interval from the route's
-  first tick to its last. A frame-side miss in any D17.2 selection or closing take at that step rules it out.
+  first tick to its last. A frame-side miss in a D17.2 selection take or an unforced D17.2 closing attempt
+  at that step rules it out.
   Frame-side causes are both frame slots occupied, no drawable acquired, or a late or shared present call.
   A selection or closing take that misses only because the display link sent a callback late or not at all
   is the host's. It is kept, listed and made again.
 - **The step chosen is the largest that holds, and every larger step is ruled out.** Selection takes use the
   WP4 handoff candidate with WP17's frame-rate change. The launch setting forces the step and the record says
-  so. For every step larger than the one chosen, the sitting's record holds a selection take with a
-  frame-side miss on either route: 100%, 85% and 75% when 67% is chosen, and none when 100% is.
+  so. For each larger eligible step, identify a D17.2 selection take or an unforced D17.2 closing attempt
+  at that step with a frame-side miss on either route. Choosing 67% requires one such record for each of
+  100%, 85% and 75%. Choosing 100% requires none.
   A miss at one larger step says nothing of the others, because the governor chooses its own render scale and
   tier at each output scale, and the planner's fit, made at the governor's floor, puts those runs in no order.
   A larger step whose takes miss only for the host is tried again until it holds or misses for the frame.

@@ -876,3 +876,8 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   and closing takes. Each larger step needs a selection take with a frame-side miss. Both D17.6 timing takes
   and their misses stay in the sitting record, so a late present by the redraw parent can be audited without
   disqualifying a release that holds 120 Hz at 67%.
+
+- 2026-11-30 Final design review, Must Fix 1. The WP17 design and D17.2 now accept a frame-side miss
+  on either route in a selection take or an unforced closing attempt at the larger step. In the review's
+  example, the late exit present during closing rules out 100% even though selection passed. The four
+  successful unforced closing takes at 85% must identify the release that merges.
