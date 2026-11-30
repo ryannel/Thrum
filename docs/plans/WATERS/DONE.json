@@ -2188,7 +2188,7 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -2343,7 +2343,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "The required 1440p routes need sustained submission throughput on portable Metal and hardware Chrome to produce enough consecutive frames with valid water history.",
+        "work": {
+          "commit": "20fcb60203e8e855d8a153c6c10f48d329d5ec4f",
+          "branch": "build/waters-wp28",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP10-handoff.md"
+      }
     },
     {
       "id": "WP14",
