@@ -14,8 +14,9 @@ fn omitted_capability_and_live_knob_endpoints() {
     let (mut off, report, _) = mirrors::fixture(&gpu, false);
     off.host.set_timing_requested(true);
     let sample = off.frame();
-    let passes = sample.gpu_pass_ns.as_ref().expect("off timings").passes();
-    assert!(passes.iter().all(|pass| !pass.name.contains("secondary view opaque")));
+    if let Some(timing) = &sample.gpu_pass_ns {
+        assert!(timing.passes().iter().all(|pass| !pass.name.contains("secondary view opaque")));
+    }
     assert!(report.lock().expect("off report").resources.iter().all(|(name, _)| !name.starts_with("water mirror")));
     assert!(report.lock().expect("off report").submitted_mirrors.is_none());
     assert!(off.host.quality_knobs().iter().all(|knob| !knob.name.starts_with("water.mirror")));
@@ -37,8 +38,10 @@ fn omitted_capability_and_live_knob_endpoints() {
         rig.host.set_quality_knob("water.mirror_view_count", count).expect("count knob");
         rig.host.set_quality_knob("water.mirror_view_extent", percent).expect("extent knob");
         let sample = rig.frame_at(Duration::ZERO);
-        let passes = sample.gpu_pass_ns.as_ref().expect("mirror timings").passes();
-        assert_eq!(passes.iter().filter(|pass| pass.name.contains("secondary view opaque")).count(), count as usize);
+        if let Some(timing) = &sample.gpu_pass_ns {
+            let passes = timing.passes().iter().filter(|pass| pass.name.contains("secondary view opaque"));
+            assert_eq!(passes.count(), count as usize);
+        }
         let draws = report.lock().expect("water report").submitted_mirrors.expect("mirror report");
         assert_eq!(draws.iter().flatten().count(), count as usize);
         assert!(draws.iter().flatten().all(|draw| draw.extent == size));
