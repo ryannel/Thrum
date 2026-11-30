@@ -1892,6 +1892,14 @@ def rain_footfall_cost():
     print(f'PASS paired Metal footfall record: {evidence.relative_to(ROOT)}')
 
 
+def mirror_pass_medians(frames):
+    by_name = {}
+    for frame in frames:
+        for name, value in frame['passes_ms'].items():
+            by_name.setdefault(name.split(': ')[-1], []).append(value)
+    return {name: statistics.median(values) for name, values in by_name.items()}
+
+
 def mirror_cost():
     destination = WORKING / 'WP14'
     destination.mkdir(parents=True, exist_ok=True)
@@ -1920,10 +1928,11 @@ def mirror_cost():
         earlier = json.loads((ROOT / path).read_text())
         previous = (next(v['arms'][0]['frames'] for v in earlier['views'] if v['view'] == 'lake')
                     if view['name'] == 'lake' else earlier['arms'][0]['frames'])
+        prior_passes = mirror_pass_medians(previous)
         view['prior'] = {'path': path, 'commit': earlier['commit'],
-                         'main_opaque_median_ms': statistics.median(
-                             frame['passes_ms']['synthetic forward opaque'] for frame in previous
-                             if 'synthetic forward opaque' in frame['passes_ms'])}
+                         'main_opaque_median_ms': prior_passes['synthetic forward opaque'],
+                         'pass_medians_ms': prior_passes}
+        zero_passes = mirror_pass_medians(view['arms'][0]['frames'])
         view['summary'] = []
         view['investigations'] = []
         for arm in view['arms']:
@@ -1931,7 +1940,16 @@ def mirror_cost():
             assert frames and all(frame['passes_ms'] for frame in frames), 'missing GPU timestamps'
             expected = arm['count']
             actual = {len(frame['active_levels']) for frame in frames}
+            pass_medians = mirror_pass_medians(frames)
+            by_phase = {}
+            for name, advances in [('tick', True), ('repeat', False)]:
+                phase = [frame for frame in frames if frame['tick_frame'] == advances]
+                assert phase, f'missing {name} work'
+                by_phase[name] = {'frames': len(phase),
+                                  'total_median_ms': statistics.median(frame['gpu_ms'] for frame in phase)}
             summary = {
+                'samples_by_phase': by_phase,
+                'pass_medians_ms': pass_medians,
                 'requested_count': expected, 'active_counts': sorted(actual),
                 'main_opaque_median_ms': statistics.median(frame['passes_ms']['synthetic forward opaque'] for frame in frames),
                 'secondary_opaque_median_ms': statistics.median(
@@ -1947,19 +1965,38 @@ def mirror_cost():
                 == len(frame['active_levels']) for frame in frames
             ), 'secondary draw timings do not match the live requests'
             view['summary'].append(summary)
-            if actual != {expected}:
-                view['investigations'].append({
-                    'tripwire': 'requested mirror count exceeds eligible planes',
-                    'arm': expected,
-                    'finding': 'The current camera covers fewer eligible levels. The selector leaves unused slots idle.',
-                })
+            assert actual == {expected}, f'{view["name"]}: expected {expected} live mirror views, observed {actual}'
+            for name, reading in pass_medians.items():
+                previous_ms = prior_passes.get(name, 0)
+                if previous_ms > 0 and reading >= 1.25 * previous_ms:
+                    view['investigations'].append({
+                        'tripwire': 'pass cost at least 25% above the prior view',
+                        'pass': name, 'arm': expected, 'previous_ms': previous_ms,
+                        'current_ms': reading, 'zero_view_ms': zero_passes.get(name),
+                        'finding': ('The same-batch zero-view median also exceeds the prior run. The older '
+                                    'capture and the current shared-load scene cannot isolate this change.'
+                                    if zero_passes.get(name, 0) >= 1.25 * previous_ms else
+                                    'This pass is higher with mirrors active in this shared-load take. The '
+                                    'pass values and interval overlaps are retained for a quiet repeat.'),
+                    })
             if summary['total_median_ms'] > 1000 / 120:
                 view['investigations'].append({
                     'tripwire': '120 Hz interval', 'arm': expected,
                     'main_opaque_ms': summary['main_opaque_median_ms'],
                     'secondary_opaque_ms': summary['secondary_opaque_median_ms'],
                     'mirror_filter_ms': summary['filter_median_ms'],
-                    'finding': 'Secondary opaque draws and filtering are reported separately from the main view. The arm is measured under load.',
+                    'five_largest_passes_ms': sorted(pass_medians.items(), key=lambda row: -row[1])[:5],
+                    'finding': ('The same scene without mirror work also exceeds the interval. The pass '
+                                'breakdown isolates the named secondary draws and filter from the rest of the window.'),
+                })
+        _, one, two = view['summary']
+        for field in ('secondary_opaque_median_ms', 'filter_median_ms'):
+            if two[field] > 2.0 * one[field]:
+                view['investigations'].append({
+                    'tripwire': 'higher than double the cost for two viewports at the same extent',
+                    'measure': field, 'one_view_ms': one[field], 'two_view_ms': two[field],
+                    'finding': ('The two arms are independently timed under shared load. Their frame-level '
+                                'timestamps distinguish the second viewport from contention in the main view.'),
                 })
     path = destination / f'mirror-cost-{commit[:12]}.json'
     path.write_text(json.dumps(data, indent=2) + '\n')

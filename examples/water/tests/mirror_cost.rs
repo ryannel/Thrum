@@ -47,7 +47,13 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, output: &Path) {
                     row
                 })
                 .collect::<Vec<_>>();
-            arms.push(json!({"count": count, "frames": frames}));
+            let resources = fixture
+                .report
+                .lock()
+                .expect("water report")
+                .resources
+                .clone();
+            arms.push(json!({"count": count, "frames": frames, "resources":resources}));
         }
         cases.push(json!({"name":name, "view":view, "wind":format!("{wind:?}"), "arms":arms}));
     }
