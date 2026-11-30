@@ -1340,7 +1340,7 @@
     {
       "id": "WP20",
       "name": "The Mac render worker spends its deadline on work the current display interval needs",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
