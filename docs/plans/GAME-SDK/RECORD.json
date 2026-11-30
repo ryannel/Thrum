@@ -1345,7 +1345,7 @@
         {
           "verdict": "fail",
           "commit": "1fe1c450fe2a7fc51a51b3c763ea8ceb196e0cae",
-          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review-7.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "pass",
@@ -1385,6 +1385,42 @@
             "turns": 1
           },
           "at": "2026-11-30T09:47:34Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "99ac45754b44835e5c3c60aef60176358604c0a0",
+          "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "pass",
+            "WP12.7": "pass",
+            "WP12.8": "pass",
+            "WP12.9": "pass",
+            "WP12.10": "pass",
+            "WP12.11": "pass",
+            "WP12.12": "pass"
+          },
+          "summary": "All twelve items pass. When Skylark\u2019s hero reaches a floor and wall together, the SDK now reports both impacts and removes both inward velocity components, including on the last instant of the tick. On the M3 Max, rewinding a spike hit restored the hero\u2019s earlier state, replay reproduced the hit digest, and the hero returned to the last flag when the dying timer expired.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 100224,
+            "cached": 1768704,
+            "output": 7693,
+            "turns": 1
+          },
+          "at": "2026-11-30T10:16:42Z"
         }
       ],
       "authorised": {
@@ -1431,6 +1467,13 @@
           "output": 18487,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "99ac45754b44835e5c3c60aef60176358604c0a0",
+        "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md",
+        "checked": "7e1eb709558787a45d664d51dd5eef7d859eb734",
+        "at": "2026-11-30T10:16:42Z"
       }
     },
     "WP3": {

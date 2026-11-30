@@ -472,7 +472,7 @@
     {
       "id": "WP12",
       "name": "A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Skylark's rules read like worked example D. A game author gives the move the hero's own collider and the level from the file. Each contact answers where and when the hero met something. WP2's published 2D contact tolerance applies. A rewind restores the actual level, contacts and hero state at the chosen tick.",
       "items": [
         {
@@ -533,7 +533,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.6-simultaneous.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
         {
@@ -600,15 +600,7 @@
       ],
       "failed_reviews": 3,
       "failed_reviews_with_repeat": 2,
-      "diagnoses": 1,
-      "findings": [
-        {
-          "name": "A move that reaches the floor and wall together at tick end keeps velocity into one surface",
-          "item": "WP12.6",
-          "different": "The earlier segment ray now returns the entered face and positive approach speed in either endpoint order. Here two rectangles supply distinct inward constraints at the same final fraction, and the move records just one of them.",
-          "repeat": false
-        }
-      ]
+      "diagnoses": 1
     },
     {
       "id": "WP3",
