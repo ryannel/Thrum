@@ -20,10 +20,6 @@ struct Witness {
     transforms: u32,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "frame parameters are supplied by the SDK"
-)]
 fn dress(
     frame: Frame,
     players: Players<'_>,
@@ -87,6 +83,10 @@ fn readback(
 }
 
 #[expect(clippy::cast_precision_loss, reason = "proof coordinates fit a float")]
+#[expect(
+    clippy::print_stdout,
+    reason = "retain each submitted picture's witness"
+)]
 fn verify_picture(
     host: &Offscreen<Hosted>,
     image: &SubmittedImage,
@@ -107,11 +107,12 @@ fn verify_picture(
     let world = source.world_rows.borrow();
     let admitted = &world.visible_sprites[0];
     assert_eq!(host.host().sprite_world_order(), Some(&[admitted.slot][..]));
-    let row = world.sprites[(admitted.slot - world.sprite_slot_start) as usize].unwrap();
+    let row = world.sprites[(admitted.slot - world.sprite_slot_start) as usize]
+        .expect("retained sprite row");
     let from = row.previous.expect("previous published pose").position;
     let to = row.current.position;
     assert!(from[0] < to[0]);
-    let tick = world.endpoint.unwrap().0.tick;
+    let tick = world.endpoint.expect("extracted publication").0.tick;
     assert_eq!(image.sample.tick, tick);
     let witness = observed(host);
     let sampled_time = (tick as f32 - 1.0 + alpha) / 10.0;
