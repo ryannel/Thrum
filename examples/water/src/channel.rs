@@ -163,7 +163,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let forcing = forcing(wind);
     let spectrum = Spectrum::build(&forcing)?;
     let map = Arc::new(Mutex::new(map(&forcing, running)?));
-    let mut profile = crate::profile(&spectrum);
+    let mut profile = crate::wind_inspection_profile(&spectrum);
     profile.optics = Some(thrum_water::Optics::default());
     profile.query = Some(thrum_water::query::QueryLimits {
         points: 24,

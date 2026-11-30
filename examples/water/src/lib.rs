@@ -62,12 +62,18 @@ pub fn profile(spectrum: &Spectrum) -> Profile {
         thrum_sea_model::contraction_bound(&spectrum.long, 1.0).unwrap_or(f64::INFINITY);
     let mut profile = Profile {
         deep_scatter: [0.004, 0.035, 0.065],
-        smallest_force_wavelength_m: Some(0.30),
         ..Profile::default()
     };
     profile.waves.choppiness = (0.85 / steepness).min(4.0);
     profile
 }
+pub(crate) fn wind_inspection_profile(spectrum: &Spectrum) -> Profile {
+    Profile {
+        smallest_force_wavelength_m: Some(0.30),
+        ..profile(spectrum)
+    }
+}
+
 /// The scene's sea declaration. The empty bed is far below any wave.
 /// # Errors
 /// Returns invalid authored map or spectrum input.
@@ -107,7 +113,11 @@ fn open_water_with_spectrum(
     )
     .map_err(|e| format!("{e:?}"))?;
     let map = Arc::new(Mutex::new(map));
-    let mut profile = profile(&spectrum);
+    let mut profile = if whitewater {
+        wind_inspection_profile(&spectrum)
+    } else {
+        profile(&spectrum)
+    };
     profile.optics = optics.then(thrum_water::Optics::default);
     let water = if whitewater {
         let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;

@@ -2450,3 +2450,10 @@
   the reduced outer-ring index range added by the density knob.
   [Shoreline proof](../../../.orchestrate/evidence/WATERS/WP10/shore-foam-regression-final.log) ·
   [Flow opt-out proof](../../../.orchestrate/evidence/WATERS/WP10/flow-opt-out-regression.log).
+- 2026-11-30 Serial gate retries exposed the same missing finest band across the river's
+  four trade-depth gauge proofs. The 0.30 m cutoff now belongs to the wind inspection
+  profiles. Shared callers retain full force support. Six trade-depth and three shoreline
+  tests passed on Metal after that change. The earlier workspace gate still ends in failure.
+  [River rerun](../../../.orchestrate/evidence/WATERS/WP10/river-band-regression.log) ·
+  [Shoreline rerun](../../../.orchestrate/evidence/WATERS/WP10/shore-profile-regression.log) ·
+  [Earlier workspace gate](../../../.orchestrate/evidence/WATERS/WP10/dev-check-fc12bc9f9.log).

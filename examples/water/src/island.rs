@@ -177,7 +177,7 @@ fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
 
 /// The island's shared draw and query parameters for its surf forcing.
 pub fn surf_water_profile(spectrum: &Spectrum) -> thrum_water::Profile {
-    let mut profile = crate::profile(spectrum);
+    let mut profile = crate::wind_inspection_profile(spectrum);
     // Refraction raises the crest's local wavenumber. Leave room for the
     // section's forward throw without compounding it with deep-sea chop.
     profile.waves.choppiness = profile.waves.choppiness.min(1.0);
@@ -743,11 +743,6 @@ fn build_island(
     } else {
         crate::profile(&spectrum)
     };
-    if foam && !surf_route {
-        // This route's query probes inspect the same shoreline columns as
-        // whitewater transport, including the finest band at the wet edge.
-        profile.smallest_force_wavelength_m = None;
-    }
     if optics {
         profile.optics = Some(thrum_water::Optics {
             // The reflecting bank can be farther along the ray than its trees.

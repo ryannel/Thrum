@@ -250,7 +250,7 @@ fn build(
     let mut profile = if surf {
         surf_water_profile(&spectrum)
     } else {
-        crate::profile(&spectrum)
+        crate::wind_inspection_profile(&spectrum)
     };
     let mut optics = if draw_craft && matches!(site, DiveSite::Sea | DiveSite::DeepSea) {
         // The shelf and offshore station share one clear-sea water type.

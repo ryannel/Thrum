@@ -267,7 +267,7 @@ fn build_scene(
         sea(wind)?
     }));
     let spectrum = Spectrum::build(&wind.forcing())?;
-    let mut profile = crate::profile(&spectrum);
+    let mut profile = crate::wind_inspection_profile(&spectrum);
     profile.optics = optics_arm
         .is_none_or(|(enabled, _)| enabled)
         .then(thrum_water::Optics::default);
