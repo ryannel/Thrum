@@ -271,10 +271,11 @@ fn build_scene(
     profile.optics = optics_arm
         .is_none_or(|(enabled, _)| enabled)
         .then(thrum_water::Optics::default);
-    // The chase eye trails the craft and can pass under a different crest.
-    // Let the water lens decide when to compose the medium at the actual eye.
-    profile.underwater =
-        demo.is_some_and(|demo| matches!(demo.view, WakeView::Chase | WakeView::LensCost));
+    // The fleet's Side / Chase control and optics height can place the eye
+    // below a crest. Prepare the lens for both fleet views so it can resolve
+    // the medium at the actual eye after live edits.
+    profile.underwater = optics_arm.is_none()
+        && demo.is_none_or(|demo| matches!(demo.view, WakeView::Chase | WakeView::LensCost));
     profile.query = Some(QueryLimits {
         points: 2048,
         max_age: 3,
