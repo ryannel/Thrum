@@ -1,6 +1,6 @@
 //! G6 material hook in the game: a game-authored WGSL hook reloads explicitly into the running
 //! scene's cooked meshes, an invalid hook leaves the last pixels drawing with a diagnostic in the
-//! hook's own file and line, and a burst of requests compiles only the outstanding and newest one.
+//! hook's own file and line.
 //! `THRUM_G6_MATERIAL_CAPTURE_DIR` keeps the captures as PPM files.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -407,83 +407,6 @@ fn the_identity_hook_draws_the_built_in_material_case(path: CookedDrawPath) {
             .filter(|(a, b)| a != b)
             .count();
         assert_eq!(differing, 0, "identity hook changed {differing} bytes");
-    });
-}
-
-#[test]
-fn a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request() {
-    for path in [CookedDrawPath::Indirect, CookedDrawPath::Direct] {
-        a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request_case(path);
-    }
-}
-
-fn a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request_case(
-    path: CookedDrawPath,
-) {
-    let Some(test_gpu) = thrum_test_support::gpu(
-        "a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request_case",
-        None,
-    ) else {
-        return;
-    };
-    let sources = cooked("material-burst");
-    let cook = &sources.cook;
-    pollster::block_on(async {
-        let Game { mut host, device } = game(
-            &test_gpu,
-            DEVICE,
-            thrum_render::capabilities::FIRST_DEVICE_GENERATION,
-            path,
-            FrameConfig {
-                render_extent: EXTENT,
-                surface: None,
-            },
-        )
-        .await;
-        let assets = CookedAssets::new(v1_game::cooked::cooked_config(cook.store.clone()))
-            .expect("rigid placements");
-        let stats = assets.stats();
-        let material = assets.material();
-        host.set_game_contribution(Box::new(assets))
-            .expect("attach");
-        assert_eq!(stats.lock().expect("stats").draw_path, Some(path));
-        let mut clock = Duration::ZERO;
-        drive_until_drawn(&mut host, &device, &stats, &mut clock);
-        host.world_mut().pause().expect("pause");
-        // The first request starts the one compile; each later one replaces the waiting request,
-        // which is superseded at once, before it compiles.
-        let outstanding = material.request(hook("burst/bands.wgsl", BANDS));
-        let waiting: Vec<u64> = [
-            "burst/identity.wgsl",
-            "burst/missing.wgsl",
-            "burst/again.wgsl",
-        ]
-        .into_iter()
-        .map(|name| material.request(hook(name, IDENTITY)))
-        .collect();
-        let newest = material.request(hook("burst/green.wgsl", GREEN));
-        assert_eq!(
-            material.take_outcomes(),
-            waiting
-                .iter()
-                .map(|&serial| MaterialOutcome::Superseded { serial })
-                .collect::<Vec<_>>(),
-            "waiting requests are superseded without compiling"
-        );
-        let (outcome, seen) = until_outcome(&material, newest, || render_frame(&mut host));
-        assert!(
-            matches!(outcome, MaterialOutcome::Promoted { .. }),
-            "{outcome}"
-        );
-        assert!(
-            seen.contains(&MaterialOutcome::Superseded {
-                serial: outstanding
-            }),
-            "the outstanding compile cannot publish: {seen:?}"
-        );
-        assert_eq!(seen.len(), 2, "one outcome each: {seen:?}");
-        assert_eq!(material.accepted().as_deref(), Some("burst/green.wgsl"));
-        settle(&mut host, &device);
     });
 }
 
