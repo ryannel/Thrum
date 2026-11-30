@@ -4041,12 +4041,12 @@
       }
     },
     "WP30": {
-      "definitions": "e2386c251268de68e4a9b380db08d294273cf3cd7d17c0d39b73f9ef94b894ee",
+      "definitions": "7cb2e5e48af2aea3327535f88a3e2c4e151d73d331cadd071f4f2dc16e6c2ae3",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
-        "at": "2026-11-30T06:12:57Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix find",
+        "at": "2026-11-30T06:21:36Z"
       }
     }
   },
@@ -4362,11 +4362,15 @@
     {
       "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale crest and foam treatment before WP10.3 and WP10.8 can proceed. The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at c31e686e4094, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. Lead's decision and look judgement. This is the third planner round on the Gale crests, and each round failed its three looks, so stop iterating inside WP10. Split it: move the Gale crest-and-foam look (WP10.3's Gale part and the parts of WP10.8 that depend on it) into a new, later WATERS work package, and let WP10 close on its other open items (WP10.7, WP10.14, and the non-Gale parts of WP10.3 and .8), so PUDDLES WP7 can move. That new work package starts with a short research spike and a prototype. It should survey how current shipped ocean renderers (FFT ocean with choppy displacement, Jacobian foam with temporal accumulation, crest-sharpened normals, foam texture detail) produce gale crests, prototype the best fit off the main path, and then build it. The lead viewed gale-look-3/metal/noon-10m.png. The swell now reads as real waves with whitecaps, which is progress. Three things are wrong. First, the crowns are flat-topped like clipped mesas, which suggests a height clamp or a limiter on displacement. Second, the foam is a bright cyan-white tiled texture with blocky rectangular patches, painted on rather than growing from the crest. Third, the near-field normals are noisy, like crumpled foil. Record these for the new work package.",
       "at": "2026-11-30T06:12:57Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix findings.",
+      "at": "2026-11-30T06:21:36Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T06:12:57Z"
+    "at": "2026-11-30T06:21:36Z"
   },
   "design_history": [
     {
