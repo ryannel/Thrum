@@ -243,3 +243,8 @@
   observed start and duration. The Mac fixture passed with and without a 13 s delay at the
   interruption gate. [Standard fixture](../../../.orchestrate/evidence/GATE-TIME/WP21/retained-fixture-standard.log) ·
   [Delayed replay](../../../.orchestrate/evidence/GATE-TIME/WP21/retained-fixture-delay-fixed.log)
+- 2026-11-30 WP21 passed the matched Mac Metal V1 game and SDK pair with identical case
+  inventories and all four configured exits green. First dispatch to last exit fell from
+  196.196 s to 176.879 s. First-pass timeouts fell from seven to five and combined serial
+  retry wall time fell from 16.720 s to 14.260 s.
+  [Loaded Mac comparison](../../../.orchestrate/evidence/GATE-TIME/WP21/pair-v1-native-warm/record.md)

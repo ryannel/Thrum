@@ -1041,8 +1041,8 @@
           "statement": "On the matched loaded Mac pair, WP21 passes the same cases as WP20 in less time from first dispatch to last exit, including waits. If WP20 retries, both the first-pass timeout count and combined serial retry seconds fall. If WP20 records zero timeouts and zero retry seconds, WP21 records zero for both. The lone warm control passes the same cases at its existing concurrency.",
           "ask": "Compare the broad GPU-heavy and companion selections, starting artifacts, load samples, case identities and exit verdicts in both arms. Using the measured WP20 timeout count, do the retry totals meet the applicable bound, and is first dispatch to last exit strictly shorter with both checks green?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP21/pair-v1-native-warm/record.md",
           "verdict": "",
           "review": ""
         },
