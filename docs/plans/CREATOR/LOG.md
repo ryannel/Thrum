@@ -287,3 +287,8 @@
 - 2026-11-30 WP5 design review, Must Fix 2. WP5.2 now checks the rock's pixels on the submission that
   reports promotion and the accepted hook's name immediately afterward, on both direct and indirect draws.
   The design also restores “next milestone” in the quotation from the planning task, as suggested.
+
+- 2026-11-30 WP5 replaced the full-scene burst regression with one resident rock on each Metal draw path.
+  The CPU queue guards and both compact cases passed on the first attempt. Direct took 1.963 seconds and
+  indirect took 1.360 seconds under concurrent builder load. Each case checks the accepted name and the pixels
+  of the submission that reports promotion. [Timing and assertion evidence](../../../.orchestrate/evidence/CREATOR/WP5/README.md).
