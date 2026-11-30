@@ -2252,12 +2252,12 @@
       }
     },
     "WP17": {
-      "definitions": "c5d7d695229a6820ffcfa842241e0fa4eb821bfabbadd10ad2a3a54bd8ed8e86",
+      "definitions": "747b45d4571804a854c530677aa1b2a778ce8c8337b3b6f41d106eaeca6676a9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its Must Fi",
-        "at": "2026-11-30T10:43:01Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-11-30T10:47:28Z"
       }
     },
     "U3": {
@@ -2656,11 +2656,15 @@
     {
       "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its Must Fix findings.\n\nAn earlier turn on this stopped on the host.\n\nA planner limited to ATMOSPHERE stopped. The end of its report:\nATMOSPHERE WP16.2 already assigns the quiet exit measurement to APPLE-PRESENTATION WP17. I verified the gap in WP17\u2019s acceptance items. D17.2 checks presentation cadence during the quiet sitting. D17.5 records GPU costs under load before that sitting. Neither requires the quiet comparison. The review listed no new suggestions. No files changed.\n\nBLOCKED: needs APPLE-PRESENTATION's files. WP17 needs an acceptance item requiring its existing quiet 120 Hz Mac sitting to report the median GPU-time difference between the redraw parent and WP16 on matched mandatory exit refreshes, including all affected readers. Either sign is reportable under the existing cadence and output-scale rule.",
       "at": "2026-11-30T10:43:01Z"
+    },
+    {
+      "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-11-30T10:47:28Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T10:43:01Z"
+    "at": "2026-11-30T10:47:28Z"
   },
   "design_history": [
     {
