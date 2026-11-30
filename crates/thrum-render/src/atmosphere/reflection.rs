@@ -39,6 +39,8 @@ pub(super) struct ReflectionPrepared {
     dfg_view: wgpu::TextureView,
     sampler: wgpu::Sampler,
     cube_pipeline: wgpu::ComputePipeline,
+    #[cfg(target_os = "macos")]
+    governed_cube_pipeline: wgpu::ComputePipeline,
     cube_groups: [wgpu::BindGroup; MIP_COUNT as usize],
     dfg_pipeline: wgpu::ComputePipeline,
     dfg_group: wgpu::BindGroup,
@@ -84,6 +86,11 @@ impl ReflectionPrepared {
             lod_max_clamp: (MIP_COUNT - 1) as f32,
             ..Default::default()
         });
+        let cube_shader = if overlay.is_some() {
+            crate::shaders::Shader::AtmosphereOverlayReflection
+        } else {
+            crate::shaders::Shader::AtmosphereReflection
+        };
         let cube_pipeline = pipeline(
             device,
             if overlay.is_some() {
@@ -92,14 +99,12 @@ impl ReflectionPrepared {
                 "atmosphere sky specular prefilter"
             },
             "reflection_main",
-            if overlay.is_some() {
-                crate::shaders::Shader::AtmosphereOverlayReflection
-            } else {
-                crate::shaders::Shader::AtmosphereReflection
-            },
+            cube_shader,
             &reflection_bindings(overlay.is_some()),
         );
         let cube_layout = cube_pipeline.get_bind_group_layout(0);
+        #[cfg(target_os = "macos")]
+        let governed_cube_pipeline = prepare_governed_cube(device, &cube_layout, overlay.is_some());
         let cube_groups = std::array::from_fn(|mip| {
             let output = cube.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -205,6 +210,8 @@ impl ReflectionPrepared {
             dfg_view,
             sampler,
             cube_pipeline,
+            #[cfg(target_os = "macos")]
+            governed_cube_pipeline,
             cube_groups,
             dfg_pipeline,
             dfg_group,
@@ -220,6 +227,7 @@ impl ReflectionPrepared {
     pub(super) fn encode(
         &self,
         stage: AtmosphereStage,
+        governed: bool,
         pass: &mut wgpu::ComputePass<'_>,
     ) -> Result<(), RenderError> {
         if stage == AtmosphereStage::Dfg {
@@ -242,13 +250,52 @@ impl ReflectionPrepared {
                 .cube_groups
                 .get(mip as usize)
                 .ok_or(RenderError::GraphPassMismatch)?;
-            pass.set_pipeline(&self.cube_pipeline);
+            #[cfg(target_os = "macos")]
+            let pipeline = if governed {
+                &self.governed_cube_pipeline
+            } else {
+                &self.cube_pipeline
+            };
+            #[cfg(not(target_os = "macos"))]
+            let pipeline = {
+                let _ = governed;
+                &self.cube_pipeline
+            };
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, group, &[]);
             let width = CUBE_SIZE >> mip;
             pass.dispatch_workgroups(width.div_ceil(CUBE_TEXELS_PER_GROUP), width, 6);
         }
         Ok(())
     }
+}
+
+#[cfg(target_os = "macos")]
+fn prepare_governed_cube(
+    device: &crate::runtime::DeviceSite,
+    group: &wgpu::BindGroupLayout,
+    overlay: bool,
+) -> wgpu::ComputePipeline {
+    let label = "atmosphere governed specular prefilter";
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some(label),
+        bind_group_layouts: &[Some(group)],
+        immediate_size: 0,
+    });
+    let shader = if overlay {
+        crate::shaders::Shader::AtmosphereGovernedOverlayReflection
+    } else {
+        crate::shaders::Shader::AtmosphereGovernedReflection
+    };
+    let module = shader.compile(device, label);
+    device.compute(&wgpu::ComputePipelineDescriptor {
+        label: Some(label),
+        layout: Some(&layout),
+        module: &module,
+        entry_point: Some("reflection_main"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    })
 }
 
 fn shader_constants() -> String {
@@ -343,29 +390,72 @@ fn pipeline(
     })
 }
 
-pub(crate) fn cube_source() -> String {
-    cube_source_with(concat!(
-        "fn reflection_is_cloudy() -> bool { return false; }\n",
-        "fn publish_reflection_encoding(mip: u32, cloudy: bool) {}\n",
-        wgsl!(@reflection_integrate "            radiance+=prepared.w*textureSampleLevel(reflection_sky,reflection_sampler,uv,0.0);\n"),
-    ))
+/// The sky chart source, the work shared by a texel's taps and the tap lookup.
+#[derive(Clone, Copy)]
+pub(super) struct ReflectionCoordinates {
+    common: &'static str,
+    setup: &'static str,
+    tap: &'static str,
 }
 
-pub(super) fn cube_source_with(integrate: &str) -> String {
-    let constants = shader_constants();
-    format!(
-        "{constants}\n{}\n{}\n{}",
+impl ReflectionCoordinates {
+    pub(super) const REFERENCE: Self = Self {
+        common: wgsl!("atmosphere/common.wgsl"),
+        setup: "",
+        tap: "            let uv=sky_uv(direction,atmosphere.sun_lux.xyz);\n",
+    };
+
+    const GOVERNED: Self = Self {
+        // Preserve the byte identity of the Metal shader used by the route proofs.
+        common: wgsl!(@atmosphere_common concat!(include_str!("reflection_azimuth.wgsl"), "\n        ")),
+        setup: "    let sun_phi = sun_azimuth(atmosphere.sun_lux.xyz);\n",
+        tap: "            let uv=sky_uv(direction,sun_phi);\n",
+    };
+}
+
+pub(crate) fn cube_source() -> String {
+    cube_source_for(ReflectionCoordinates::REFERENCE)
+}
+
+pub(crate) fn governed_cube_source(overlay: bool) -> String {
+    let coordinates = ReflectionCoordinates::GOVERNED;
+    if overlay {
+        super::overlay::reflection_source_with(coordinates)
+    } else {
+        cube_source_for(coordinates)
+    }
+}
+
+fn cube_source_for(coordinates: ReflectionCoordinates) -> String {
+    cube_source_with(
+        coordinates,
         concat!(
-            wgsl!("atmosphere/storage.wgsl"),
-            "\n",
-            concat!(
-                wgsl!("atmosphere/geometry.wgsl"),
-                "\n",
-                wgsl!("atmosphere/common.wgsl")
-            )
+            "fn reflection_is_cloudy() -> bool { return false; }\n",
+            "fn publish_reflection_encoding(mip: u32, cloudy: bool) {}\n",
         ),
-        wgsl!("atmosphere/brdf.wgsl"),
-        integrate
+        "            radiance+=prepared.w*textureSampleLevel(reflection_sky,reflection_sampler,uv,0.0);\n",
+    )
+}
+
+pub(super) fn cube_source_with(
+    coordinates: ReflectionCoordinates,
+    encoding: &str,
+    sample: &str,
+) -> String {
+    let constants = shader_constants();
+    let ReflectionCoordinates { common, setup, tap } = coordinates;
+    let transport = concat!(
+        wgsl!("atmosphere/storage.wgsl"),
+        "\n",
+        wgsl!("atmosphere/geometry.wgsl"),
+        "\n",
+    );
+    let brdf = wgsl!("atmosphere/brdf.wgsl");
+    let reflection = wgsl!(@bytes "atmosphere/reflection.wgsl");
+    let taps = wgsl!(@bytes "atmosphere/reflection_taps.wgsl");
+    let reduce = wgsl!(@bytes "atmosphere/reflection_reduce.wgsl");
+    format!(
+        "{constants}\n{transport}{common}\n{brdf}\n{encoding}\n// thrum-wgsl-source: atmosphere/reflection.wgsl\n{reflection}{setup}{taps}{tap}{sample}{reduce}\n// thrum-wgsl-end\n",
     )
 }
 

@@ -243,4 +243,77 @@ fn cloud_and_clear_reflection_levels_decode_before_blending() {
     });
 }
 
+#[test]
+fn camera_cut_keeps_cadence_one_cached_and_refreshes_governed_readers() {
+    let Some(crate::test_device::Opened {
+        gpu, device, queue, ..
+    }) = crate::test_device::open(
+        "Metal chart readers on a camera cut",
+        Some(wgpu::Backend::Metal),
+        crate::capabilities::DeviceProfile::Portable,
+        &crate::capabilities::DeviceRestriction::default(),
+    )
+    else {
+        return;
+    };
+    crate::timestamp_permit::hold();
+    let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
+    pollster::block_on(async {
+        let mut sun = sun(1.0, 90_000.0, [1.0, 0.92, 0.83]);
+        let (sin, cos) = 2.0_f32.sin_cos();
+        sun.toward_sun = [
+            sun.toward_sun[0] * cos,
+            sun.toward_sun[1],
+            sun.toward_sun[0] * sin,
+        ];
+        let mut clear = Probe::new(&caps, &queue, sun, false).await;
+        clear.draw(sun);
+        clear.scene.view = clear.scene.view.with_history_reset(true);
+        assert_eq!(chart_names(&clear.draw(sun)).count(), 0);
+        clear.cadence(4);
+        assert_eq!(
+            chart_names(&clear.draw(sun)).collect::<Vec<_>>(),
+            ordered_names(),
+        );
+
+        let mut spread = Probe::new(&caps, &queue, sun, true).await;
+        spread.cadence(4);
+        spread.overlay(CLOUDY);
+        spread.draw(sun);
+        let old_products = spread.products();
+        let mut control = Probe::new(&caps, &queue, sun, true).await;
+        control.overlay(CLEAR);
+        control.draw(sun);
+        let expected = control.products();
+
+        let forward = ForwardProbe::new(&device, &spread.prepared, 7, 1.0);
+        let before = forward.sample(&spread, 0);
+        spread.overlay(CLEAR);
+        spread.scene.view = spread.scene.view.with_history_reset(true);
+        assert_eq!(
+            chart_names(&spread.draw(sun)).collect::<Vec<_>>(),
+            ordered_names()
+        );
+        let actual = spread.products();
+        assert_ne!(old_products[1], actual[1], "diffuse at the cut");
+        assert_ne!(old_products[8], actual[8], "level 6 at the cut");
+        assert_eq!(&actual[..2], &expected[..2], "sky and diffuse");
+
+        let after = forward.sample(&spread, 1);
+        let reference = forward.sample(&control, 2);
+        assert_ne!(after[6], before[6], "level 6 encoding changed at the cut");
+        for (level, (after, reference)) in after.iter().zip(reference).enumerate() {
+            for band in 0..3 {
+                let tolerance = reference[band].abs().max(1.0) * 0.002;
+                assert!(
+                    (after[band] - reference[band]).abs() <= tolerance,
+                    "level {level} band {band}: {} != {} (tolerance {tolerance})",
+                    after[band],
+                    reference[band],
+                );
+            }
+        }
+    });
+}
+
 pub(super) mod light_edit;

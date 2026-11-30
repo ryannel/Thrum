@@ -31,10 +31,17 @@ macro_rules! wgsl {
         )
     };
     ("atmosphere/common.wgsl") => {
+        $crate::shaders::wgsl!(@atmosphere_common $crate::shaders::wgsl!(@bytes "atmosphere/sky_azimuth.wgsl"))
+    };
+    (@atmosphere_common $azimuth:expr) => {
         concat!(
             include_str!(concat!(env!("OUT_DIR"), "/atmosphere_luts.wgsl")),
             $crate::shaders::wgsl!(@file "records/observer.wgsl"),
-            $crate::shaders::wgsl!(@file "atmosphere/common.wgsl"),
+            "\n// thrum-wgsl-source: atmosphere/common.wgsl\n",
+            $crate::shaders::wgsl!(@bytes "atmosphere/common.wgsl"),
+            $azimuth,
+            $crate::shaders::wgsl!(@bytes "atmosphere/sky_projection.wgsl"),
+            "\n// thrum-wgsl-end\n",
         )
     };
     ("atmosphere/geometry.wgsl") => {
@@ -181,15 +188,6 @@ macro_rules! wgsl {
                 "\n",
                 $body
             )
-    };
-    (@reflection_integrate $sample:literal) => {
-        concat!(
-            "\n// thrum-wgsl-source: atmosphere/reflection.wgsl\n",
-            $crate::shaders::wgsl!(@bytes "atmosphere/reflection.wgsl"),
-            $sample,
-            $crate::shaders::wgsl!(@bytes "atmosphere/reflection_reduce.wgsl"),
-            "\n// thrum-wgsl-end\n",
-        )
     };
     (@reflection_product $decode:literal) => {
         concat!(
@@ -634,6 +632,8 @@ shader_catalog! {
             );
     AtmosphereReflection => crate::atmosphere::reflection::cube_source();
     AtmosphereOverlayReflection => crate::atmosphere::overlay::reflection_source();
+    AtmosphereGovernedReflection => crate::atmosphere::reflection::governed_cube_source(false);
+    AtmosphereGovernedOverlayReflection => crate::atmosphere::reflection::governed_cube_source(true);
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
 }
 

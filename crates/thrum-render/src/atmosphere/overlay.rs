@@ -303,8 +303,13 @@ impl ChartBindings {
 }
 
 pub(crate) fn reflection_source() -> String {
-    let integrate = wgsl!(@reflection_integrate
-        "            let encoded = textureSampleLevel(reflection_sky,reflection_sampler,uv,0.0);\n            if !cloudy {\n                radiance += prepared.w * encoded;\n            } else {\n                radiance += vec4(prepared.w * overlay_radiance(direction,encoded,reflection_sampler) / OVERLAY_REFLECTION_GAIN,0.0);\n            }\n");
+    reflection_source_with(super::reflection::ReflectionCoordinates::REFERENCE)
+}
+
+pub(super) fn reflection_source_with(
+    coordinates: super::reflection::ReflectionCoordinates,
+) -> String {
+    let integrate = "            let encoded = textureSampleLevel(reflection_sky,reflection_sampler,uv,0.0);\n            if !cloudy {\n                radiance += prepared.w * encoded;\n            } else {\n                radiance += vec4(prepared.w * overlay_radiance(direction,encoded,reflection_sampler) / OVERLAY_REFLECTION_GAIN,0.0);\n            }\n";
     with_reflection_gain(&format!(
         "{}\n{}\n{}\n{}
 @group(0) @binding(6) var<uniform> overlay_flags: EnvironmentLight;
@@ -317,7 +322,7 @@ fn publish_reflection_encoding(mip: u32, cloudy: bool) {{
     reflection_tags.tags[mip / 4u][mip % 4u] = u32(cloudy);
 }}
 ",
-        super::reflection::cube_source_with(integrate),
+        super::reflection::cube_source_with(coordinates, "", integrate),
         include_str!("overlay.wgsl"),
         wgsl!("environment_light.wgsl"),
         wgsl!("atmosphere/chart_lighting.wgsl"),

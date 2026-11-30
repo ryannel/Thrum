@@ -1429,3 +1429,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   spread-1 frequency and whole-frame headroom on both integrated routes. WP17 owns the quiet sitting.
   Adopted the visual-control suggestion so both inspections can recover their governor-off comparison
   from the reviewed redraw parent using the approved WP12 setups.
+
+- 2026-11-30 WP16 replaces governed Metal per-tap azimuth wrapping with a period correction and computes
+  the Sun angle outside the loop. Both variants go through the shader catalog. Their emitted WGSL matches
+  the timed build byte for byte. Proofs cover WP12 currency, both loaded 67% routes and Mac and Chrome
+  submitted output. A matched twilight sweep supplies whole refreshes on the exit flythrough. Comparable
+  mandatory refreshes save about 0.07 ms of producer time. Whole-route p95 varies with load.
+  [WP16 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/README.md)

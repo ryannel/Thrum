@@ -160,6 +160,7 @@ fn four_moving_metal_submissions_match_the_first_input_control() {
             probe.overlay([0x5400, 0x5200, 0x5000, 0x3800]);
         }
         spread.draw(moving(0.0));
+        control.cadence(4);
         control.draw(moving(1.0));
         let expected = control.products();
         spread.cadence(4);

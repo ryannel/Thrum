@@ -493,7 +493,7 @@ fn check_analytic_cube(
         for stage in (0..MIP_COUNT).map(AtmosphereStage::Reflection) {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(stage, &mut pass)
+                .encode(stage, false, &mut pass)
                 .expect("analytic cube stage");
         }
         queue.submit([encoder.finish()]);
@@ -733,7 +733,7 @@ fn gpu_reflection_constant_all_faces_mips_and_independent_dfg() {
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(stage, &mut pass)
+                .encode(stage, false, &mut pass)
                 .expect("prepared reflection stage");
         }
         queue.submit([encoder.finish()]);

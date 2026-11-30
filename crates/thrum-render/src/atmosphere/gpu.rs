@@ -789,7 +789,8 @@ impl AtmospherePrepared {
             .unwrap_or(&self.chart_stages);
         let (pipeline, group, workgroups) = match stage {
             AtmosphereStage::Dfg | AtmosphereStage::Reflection(_) => {
-                return self.reflection.encode(stage, &mut compute);
+                let governed = self.quality()[1].value > 1;
+                return self.reflection.encode(stage, governed, &mut compute);
             }
             AtmosphereStage::Diffuse => (&self.diffuse_pipeline, &self.diffuse_group, [1, 1, 1]),
             AtmosphereStage::OverlayLighting => {
