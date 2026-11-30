@@ -667,7 +667,7 @@
         {
           "verdict": "fail",
           "commit": "cff5e9abdb36a89f13174234b47b691c7b34b45f",
-          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review-10.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "fail"
@@ -697,6 +697,32 @@
             "turns": 1
           },
           "at": "2026-11-29T23:16:08Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "bb4f40973a3a73ecf815ee1abe2c2c801b7fbbbd",
+          "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass"
+          },
+          "summary": "Both WP5 items pass on the Apple M3 Max. At the same injected delay, a valid frame passed, an incomplete interval returned 75, and a corrupt frame failed for its hash. The previous Must Fix is resolved: the matrix now saves a detected mismatch in the retained capture manifest, and restoring the original bytes leaves that session failed.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 86172,
+            "cached": 970112,
+            "output": 5349,
+            "turns": 1
+          },
+          "at": "2026-11-30T19:16:14Z"
         }
       ],
       "authorised": {
@@ -740,7 +766,14 @@
         }
       ],
       "counted_from": "2026-11-30T15:19:30Z",
-      "counted_after": 10
+      "counted_after": 10,
+      "done": {
+        "by": "review",
+        "commit": "bb4f40973a3a73ecf815ee1abe2c2c801b7fbbbd",
+        "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md",
+        "checked": "b79c74f72bf7c73263e76e7273ead77503473507",
+        "at": "2026-11-30T19:16:14Z"
+      }
     }
   },
   "tasks": [

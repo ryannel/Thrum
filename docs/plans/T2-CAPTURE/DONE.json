@@ -290,7 +290,7 @@
     {
       "id": "WP5",
       "name": "Capture verdicts remain reliable when builders load the Mac",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The merge-tier test reaches the real exit or refusal on the smallest CPU input that distinguishes it. A delayed valid child and a corrupt frame have distinguishable results under the same simulated delay.",
       "items": [
         {
@@ -311,20 +311,12 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/T2-CAPTURE/WP5/matrix-verdict.md",
           "ask": "Compare the exercised cases with the suite at a7c9ad5d6. Do the same outcomes reach the production code, including a real child exit and manifest read, with the old timeout exceptions still tested and diagnostics available on an unexpected exit? Does xtask still discover the suite for both ordinary checks?",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/T2-CAPTURE/WP5-review.md"
         }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "A matrix hash mismatch is lost from the retained capture",
-          "item": "WP5.2",
-          "different": "The legacy incomplete interval now returns 75 after access is restored. Here M2 detects a real hash mismatch, but only its top-level report records it. Restoring the spool lets standalone verification certify that same capture session.",
-          "repeat": false
-        }
-      ],
       "diagnoses": 0
     }
   ]
