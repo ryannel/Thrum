@@ -2426,3 +2426,13 @@
 - 2026-11-30 Hardware Chrome submitted every open-sea preset, a multi-key file and a custom wind
   through the browser worker. This check covers the exposed sea. WP10.1 and WP10.2 still require
   the high-lake craft route and field overlay. [Chrome witness](../../../.orchestrate/evidence/WATERS/WP10/open-sea-chrome-controls/run.json).
+
+- 2026-11-30 WP10.3, third look at the gale crest cue. Warmed portable Metal submitted 45 fixed views.
+  The first sea matrix and corrected low-eye retake showed rounded gale crests. With transported foam
+  warmed, the new gale has whitecaps and some steep faces, but the breaking lips and progression remain
+  weak at the required heights and light. The nominal twilight 1 m camera also fell below the local
+  crest. A fresh independent reader agreed. The design's visual stop applies.
+  [Three looks and native receipts](../../../.orchestrate/evidence/WATERS/WP10/live-sea-matrix/review.md).
+- 2026-11-30 The shared high-lake authoring test confirms identical Trade and Strong physical values and
+  phase identities, the three strengthened Trade mode powers, and Strong's ordinary powers. Live map
+  energies and the high-lake control publication remain open. [Startup test](../../../.orchestrate/evidence/WATERS/WP10/high-lake-authored-powers.log).
