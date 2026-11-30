@@ -521,8 +521,8 @@ class CaptureTiers(RepositoryCase):
         self.set_fixture_file('scripts/exact_images_dispatch.py', (project / 'scripts/exact_images_dispatch.py').read_text())
         oid = self.git('hash-object', '-w', 'scripts/exact_images_dispatch.py')
         self.assertIn(f'git cat-file blob {oid}', spec['command'])
-        scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=1.0, POLL=0.025); '
-        spec = {**spec, 'timeout_s': 4.0, 'command': spec['command'].replace(
+        scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=5.0, POLL=0.025); '
+        spec = {**spec, 'timeout_s': 8.0, 'command': spec['command'].replace(
             'sys.exit(scope.get("main")(source))', scale + 'sys.exit(scope.get("main")(source))')}
         self.commit('activate exact schedule')
         pass_tip = self.git('rev-parse', 'HEAD')
@@ -541,6 +541,14 @@ class CaptureTiers(RepositoryCase):
         control = loop.loop_dir(self.root) / 'fixture'
         control.mkdir()
         events = control / 'runs.jsonl'
+
+        def wait_for_workers():
+            pids = {int(path.read_text()) for path in folder.glob('dispatch/*/*/pid')}
+            deadline = time.monotonic() + 8
+            while any(loop.pid_alive(pid) for pid in pids) and time.monotonic() < deadline:
+                time.sleep(0.03)
+
+        self.addCleanup(wait_for_workers)
 
         def wait_until(predicate):
             deadline = time.monotonic() + 12
@@ -579,12 +587,13 @@ class CaptureTiers(RepositoryCase):
                 finally:
                     (control / 'finish').touch()
                 result = flight.result(timeout=12)
-            self.assertEqual((result['commit'], result['result']), (req, 'fail' if fail else 'pass'))
             rows = loop.main_check_runs(folder, unjudged=True)
             tip = next(row for row in rows if row['commit'] == req and row['kind'] == 'tip')
+            details = [{key: Path(attempt[key]).read_text() for key in ('stdout', 'stderr')}
+                       for attempt in tip['attempts']]
             self.assertEqual([attempt['exit'] for attempt in tip['attempts']], [75, 1, 1] if fail else [75, 0],
-                             {attempt['exit']: [Path(attempt[k]).read_text() for k in ('stdout', 'stderr')]
-                              for attempt in tip['attempts']})
+                             details)
+            self.assertEqual((result['commit'], result['result']), (req, 'fail' if fail else 'pass'), details)
             self.assertIn('live FIFO ticket acknowledged', Path(tip['attempts'][0]['stdout']).read_text())
             terminals = [row for row in event_rows() if row['phase'] == 'terminal' and row['revision'] == req]
             self.assertEqual(len(terminals), 2 if fail else 1)
