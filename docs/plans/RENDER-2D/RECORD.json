@@ -3,8 +3,8 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
-    "commit": "85819f933cd6d69c8856fa72e15a73a09c975e94",
-    "hash": "463b2e4fe570c68f1c1ad006574414f4e65b5b61f88aa75de6563b13458b318b",
+    "commit": "2cced5c43a202d66a642e1cd0db28a49b0267e33",
+    "hash": "1eeddd6f46fd2b9a6cd14fe9e2030a2316ac67988cf04868fdde74fad5c1ebc1",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 104197,
-      "cached": 1622912,
-      "output": 6935,
+      "input": 61182,
+      "cached": 664064,
+      "output": 4344,
       "turns": 1
     },
-    "at": "2026-11-30T12:05:57Z"
+    "at": "2026-11-30T12:15:21Z"
   },
   "work_packages": {
     "WP1": {
@@ -1371,7 +1371,7 @@
     },
     {
       "verdict": "changes",
-      "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review-1.md",
       "commit": "53b1df4d17127fc7d46f48552dcbc42fd9f92dbd",
       "hash": "1e41d707b1f551ce8079ac4784e6a11e354593b2b7dcf6a0255093fb4b425429",
       "by": "review",
@@ -1404,6 +1404,29 @@
       "items_owed": [
         "WP7"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/RENDER-2D/design-review-1.md",
+      "commit": "85819f933cd6d69c8856fa72e15a73a09c975e94",
+      "hash": "463b2e4fe570c68f1c1ad006574414f4e65b5b61f88aa75de6563b13458b318b",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 104197,
+        "cached": 1622912,
+        "output": 6935,
+        "turns": 1
+      },
+      "at": "2026-11-30T12:05:57Z"
     }
   ]
 }
