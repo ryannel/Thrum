@@ -7,31 +7,12 @@ struct CausticVertex {
     @builtin(vertex_index) vertex: u32,
     @builtin(instance_index) rung: u32,
 ) -> CausticVertex {
-    let rung_scale = u32(rung >= HALF_RESOLUTION_START) + u32(rung >= QUARTER_RESOLUTION_START);
-    let cell_scale = max(rung_scale, caustic_draw.quality.x);
-    let side = 512u >> cell_scale;
-    let draw_side = side + 32u;
-    let node = vec2(vertex % (draw_side + 1u), vertex / (draw_side + 1u));
+    let scale = caustic_grid_scale(rung);
     let extent = caustic_draw.window.z;
-    let depth = caustic_rung_depth(rung);
-    let spacing = extent / f32(side);
-    let rest = (vec2<f32>(node) - 16.0) * spacing;
-    let point = caustic_draw.window.xy + rest;
-    let row = surface_pixel(point, caustic_slot(point));
-    let field = field_at(point, spacing, row);
-    let wake = wake_at(point, 0.0);
-    let x = vec2(1.0 + field.slope.z, field.slope.w);
-    let z = vec2(field.slope.w, 1.0 + field.velocity.w);
-    let slope = field.slope.xy + wake.yz;
-    let du = vec3(x.x, slope.x, x.y);
-    let dv = vec3(z.x, slope.y, z.y);
-    let normal = normalize(cross(dv, du));
-    let sun = caustic_draw.sun.xyz;
-    let offset = water_sun_slope(water_sun_beam(sun, normal));
-    let mean_offset = water_mean_sun_slope(sun);
-    let shift = field.displacement.xz + (offset - mean_offset) * depth
-        + offset * (field.displacement.y + wake.x);
-    let displacement = select(vec2(0.0), shift, caustic_draw.window.w > 0.0 && row.owned);
+    let spacing = extent / f32(512u >> scale);
+    let rest = caustic_rest(vertex, scale, spacing);
+    let ray = caustic_rays[CAUSTIC_RAY_OFFSETS[scale] + vertex];
+    let displacement = ray.xy + ray.zw * caustic_rung_depth(rung);
     let projected = rest + displacement;
     let clip = projected * (2.0 / extent) - 1.0;
     return CausticVertex(vec4(clip.x, -clip.y, 0.0, 1.0), displacement * (512.0 / extent));

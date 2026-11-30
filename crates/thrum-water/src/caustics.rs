@@ -3,6 +3,7 @@
 mod filter;
 mod mean;
 pub(crate) mod quality;
+mod rays;
 pub(crate) mod shafts;
 
 use bytemuck::{Pod, Zeroable};
@@ -79,6 +80,7 @@ pub(super) struct Caustics {
     frame: wgpu::BindGroup,
     view: wgpu::BindGroup,
     grids: [wgpu::Buffer; 3],
+    rays: rays::Rays,
     beam_difference: f32,
     current: Option<quality::Values>,
     submitted: u64,
@@ -89,7 +91,11 @@ impl Caustics {
     pub(super) fn new(
         surface: &SceneSurface<'_>,
         source: &str,
-        field: &wgpu::BindGroupLayout,
+        (field, entries, bindings): (
+            &wgpu::BindGroupLayout,
+            &[wgpu::BindGroupLayoutEntry],
+            &[wgpu::BindGroupEntry<'_>],
+        ),
         first: usize,
         mapped: bool,
         optics: Option<super::Optics>,
@@ -154,7 +160,11 @@ impl Caustics {
                 resource: uniform.as_entire_binding(),
             }],
         });
-        let mut view_entry = binding::uniform(0, wgpu::ShaderStages::VERTEX, 0);
+        let mut view_entry = binding::uniform(
+            0,
+            wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::COMPUTE,
+            0,
+        );
         if let wgpu::BindingType::Buffer {
             has_dynamic_offset, ..
         } = &mut view_entry.ty
@@ -187,6 +197,7 @@ impl Caustics {
                 include_str!("caustics/frame.wgsl"),
                 include_str!("caustics/rungs.wgsl"),
                 include_str!("caustics/refraction.wgsl"),
+                include_str!("caustics/rays.wgsl"),
                 include_str!("caustics/draw.wgsl"),
             ),
         );
@@ -198,9 +209,23 @@ impl Caustics {
             label: Some("water caustic refraction"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
+        let rays_layout = rays::Rays::render_layout(device);
+        let rays = rays::Rays::new(
+            surface,
+            &shader,
+            &layout,
+            &view_layout,
+            &rays_layout,
+            (entries, bindings),
+        )?;
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("water caustic refraction"),
-            bind_group_layouts: &[Some(&view_layout), Some(&layout), None, Some(field)],
+            bind_group_layouts: &[
+                Some(&view_layout),
+                Some(&layout),
+                Some(&rays_layout),
+                Some(field),
+            ],
             immediate_size: 0,
         });
         let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
@@ -250,6 +275,7 @@ impl Caustics {
             frame,
             view,
             grids,
+            rays,
             beam_difference: {
                 let optics = optics.unwrap_or_default();
                 (Vec3::from_array(optics.extinction) - Vec3::from_array(optics.downwelling))
@@ -276,15 +302,18 @@ impl Caustics {
                 initialized: false,
             },
         ));
+        let rays = self.rays.declare(graph, wave_reads);
         for (rung, name) in (0..RUNGS).zip(&self.names) {
-            let mut accesses = wave_reads.to_vec();
-            accesses.push(EffectAccess {
-                resource,
-                range: u64::from(rung)..u64::from(rung + 1),
-                kind: AccessKind::AttachmentClear,
-                view: None,
-                history: None,
-            });
+            let accesses = vec![
+                rays.clone(),
+                EffectAccess {
+                    resource,
+                    range: u64::from(rung)..u64::from(rung + 1),
+                    kind: AccessKind::AttachmentClear,
+                    view: None,
+                    history: None,
+                },
+            ];
             graph.passes.push(EffectPass {
                 name: name.clone(),
                 cadence: EffectCadence::Skippable,
@@ -371,11 +400,13 @@ impl Caustics {
     }
 
     pub(super) fn runs(&self, index: usize) -> bool {
+        let pass = index - self.first;
         self.pending
-            && (index - self.first >= RUNGS as usize
+            && (pass == 0
+                || pass > RUNGS as usize
                 || self
                     .current
-                    .is_some_and(|values| index - self.first < values.rungs as usize))
+                    .is_some_and(|values| pass <= values.rungs as usize))
     }
 
     pub(super) fn submitted(&mut self) {
@@ -383,7 +414,7 @@ impl Caustics {
     }
 
     pub(super) fn target(&self, index: usize) -> Option<&EffectDrawTarget> {
-        let pass = index.checked_sub(self.first)?;
+        let pass = index.checked_sub(self.first + 1)?;
         if pass == (RUNGS + filter::PASSES) as usize {
             return self.columns.as_ref().map(|columns| &columns.target);
         }
@@ -391,18 +422,31 @@ impl Caustics {
     }
 
     pub(super) fn contains(&self, index: usize) -> bool {
-        let count = (RUNGS + filter::PASSES) as usize + usize::from(self.columns.is_some());
+        let count = 1 + (RUNGS + filter::PASSES) as usize + usize::from(self.columns.is_some());
         (self.first..self.first + count).contains(&index)
     }
 
-    pub(super) fn encode(&self, index: usize, pass: &mut wgpu::ComputePass<'_>) {
-        let mip = u32::try_from(index - self.first - RUNGS as usize).expect("caustic filter index");
-        self.filter.encode(
-            mip,
-            pass,
-            &self.frame,
-            self.current.expect("caustic values").rungs,
-        );
+    pub(super) fn encode(
+        &self,
+        index: usize,
+        pass: &mut wgpu::ComputePass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        let values = self.current.expect("caustic values");
+        if index == self.first {
+            self.rays.encode(
+                pass,
+                &self.frame,
+                &self.view,
+                frame.view_uniform_offset,
+                values.cell_scale,
+                grid_scale(values.rungs - 1, values.cell_scale),
+            );
+            return;
+        }
+        let mip =
+            u32::try_from(index - self.first - 1 - RUNGS as usize).expect("caustic filter index");
+        self.filter.encode(mip, pass, &self.frame, values.rungs);
     }
 
     pub(super) fn draw(
@@ -412,7 +456,7 @@ impl Caustics {
         frame: &ContributionFrame,
         field: &wgpu::BindGroup,
     ) {
-        let rung = u32::try_from(index - self.first).expect("caustic draw index");
+        let rung = u32::try_from(index - self.first - 1).expect("caustic draw index");
         if rung == RUNGS + filter::PASSES {
             if let Some(columns) = &self.columns {
                 pass.set_pipeline(&columns.pipeline);
@@ -425,12 +469,11 @@ impl Caustics {
         let cell_scale = self.current.expect("caustic values").cell_scale;
         // Retain the fine grid through the shallow rungs. Coarser grids start
         // where the projected blur is wider than a fine cell.
-        let rung_scale =
-            u32::from(rung >= HALF_RESOLUTION_START) + u32::from(rung >= QUARTER_RESOLUTION_START);
-        let grid = &self.grids[rung_scale.max(cell_scale) as usize];
+        let grid = &self.grids[grid_scale(rung, cell_scale) as usize];
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.view, &[frame.view_uniform_offset]);
         pass.set_bind_group(1, &self.frame, &[]);
+        pass.set_bind_group(2, self.rays.render(), &[]);
         pass.set_bind_group(3, field, &[]);
         pass.set_index_buffer(grid.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(
@@ -444,6 +487,7 @@ impl Caustics {
         2 * u64::from(SIDE) * u64::from(SIDE) * u64::from(RUNGS)
             + self.uniform.size()
             + self.filter.bytes()
+            + self.rays.bytes()
             + self
                 .columns
                 .as_ref()
@@ -454,6 +498,12 @@ impl Caustics {
     pub(super) fn texture(&self) -> &wgpu::Texture {
         &self.filter.texture
     }
+}
+
+fn grid_scale(rung: u32, cell_scale: u32) -> u32 {
+    let rung_scale =
+        u32::from(rung >= HALF_RESOLUTION_START) + u32::from(rung >= QUARTER_RESOLUTION_START);
+    rung_scale.max(cell_scale)
 }
 
 fn window_origin(frame: &ContributionFrame, level: f32, span: f32) -> [f32; 2] {

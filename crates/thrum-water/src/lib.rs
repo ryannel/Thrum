@@ -1467,7 +1467,7 @@ impl SceneContribution for Water {
         &mut self,
         index: usize,
         pass: &mut wgpu::ComputePass<'_>,
-        _frame: &ContributionFrame,
+        frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
             if let Some(caustics) = p
@@ -1475,7 +1475,7 @@ impl SceneContribution for Water {
                 .as_ref()
                 .filter(|caustics| caustics.contains(index))
             {
-                caustics.encode(index, pass);
+                caustics.encode(index, pass, frame);
             } else if index < p.ambient_passes
                 && let Some(ambient) = &p.ambient
             {

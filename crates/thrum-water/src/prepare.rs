@@ -879,7 +879,7 @@ pub(super) fn new(
     });
     let pipelines = surface_pipelines(
         surface,
-        &layout,
+        (&layout, &entries, &bindings),
         &environment,
         &library,
         map_gpu.as_ref(),
@@ -1161,7 +1161,11 @@ impl SurfaceWaves {
 )]
 fn surface_pipelines(
     surface: &SceneSurface<'_>,
-    layout: &wgpu::BindGroupLayout,
+    (layout, entries, bindings): (
+        &wgpu::BindGroupLayout,
+        &[wgpu::BindGroupLayoutEntry],
+        &[wgpu::BindGroupEntry<'_>],
+    ),
     environment: &EnvironmentProducts,
     library: &str,
     map: Option<&MapGpu>,
@@ -1287,7 +1291,7 @@ fn surface_pipelines(
             Caustics::new(
                 surface,
                 &ordinary_source,
-                layout,
+                (layout, entries, bindings),
                 index,
                 map.is_some(),
                 caustic_optics,
