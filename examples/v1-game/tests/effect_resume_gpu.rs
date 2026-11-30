@@ -178,7 +178,10 @@ fn completed_frame(
         (s.tick, s.presentation_alpha, s.display_phase)
     );
     let expected = due.map_or(tick as f64 / 60.0, |due| {
-        let elapsed = (observation + lead - due).as_secs_f64();
+        let elapsed = (observation + lead)
+            .checked_sub(due)
+            .expect("consumed target follows the due time")
+            .as_secs_f64();
         assert!(elapsed < 4.0 / 60.0, "script must exercise unclamped phase");
         (tick as f64 - 1.0) / 60.0 + elapsed
     });
@@ -330,7 +333,11 @@ fn resident_frames(
         release = resident.step(release, completion_observation, published_at_completion);
         observe_publication(&mut host, completion_observation, published_at_completion);
         let s = completed_frame(&mut host, effect, observation, lead, tick, Some(due));
-        let anchor = s.tick_due_time.expect("running due time") - tick_offset(since_resume);
+        let anchor = s
+            .tick_due_time
+            .expect("running due time")
+            .checked_sub(tick_offset(since_resume))
+            .expect("due time contains the resumed tick offset");
         assert_eq!(anchor, resume_at, "each resumed tick shares one origin");
         if since_resume == 1 {
             assert!(display(&s) >= stopped_tick as f64 / 60.0);
