@@ -75,7 +75,7 @@ impl History {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water lens history inputs"),
             size: size_of::<Parameters>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         Self {
@@ -100,7 +100,13 @@ impl History {
 
     pub(crate) fn layout() -> [wgpu::BindGroupLayoutEntry; 2] {
         [
-            binding::uniform(Self::PARAMETERS, wgpu::ShaderStages::VERTEX_FRAGMENT, 0),
+            // Lens, foam and wake share the surface pipeline on the portable recipe.
+            binding::storage(
+                Self::PARAMETERS,
+                wgpu::ShaderStages::VERTEX_FRAGMENT,
+                true,
+                size_of::<Parameters>() as u64,
+            ),
             binding::texture(
                 COVERAGE,
                 wgpu::ShaderStages::FRAGMENT,

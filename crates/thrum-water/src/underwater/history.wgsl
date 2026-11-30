@@ -11,7 +11,7 @@ struct LensHistory {
     hull_count: vec4<u32>,
     hulls: array<LensHullHistory, 16>,
 }
-@group(3) @binding(36) var<uniform> lens_history: LensHistory;
+@group(3) @binding(36) var<storage, read> lens_history: LensHistory;
 @group(3) @binding(37) var lens_coverage_image: texture_2d_array<f32>;
 @group(2) @binding(26) var lens_coverage_output: texture_storage_2d_array<r32float, write>;
 @group(1) @binding(0) var lens_opaque_depth: texture_depth_2d;
