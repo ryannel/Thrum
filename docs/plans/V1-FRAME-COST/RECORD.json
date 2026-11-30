@@ -21,7 +21,10 @@
       "output": 3835,
       "turns": 1
     },
-    "at": "2026-11-30T02:55:27Z"
+    "at": "2026-11-30T02:55:27Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -347,14 +350,13 @@
       }
     },
     "WP4": {
-      "definitions": "78ff1ba530b9e0570803441d2cc4cfaa6e41fb9165d46c9ac5efe0a378c64460",
+      "definitions": "2ecc19e93ad443941f055aa19d8521f7ce6ab01ae0c30eec1e875d1e7e097843",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Revise V1-FRAME-COST so it can actually recover the 67% / 8.33 ms frame for 120 Hz, which is what Apple presentation WP1",
-        "at": "2026-11-29T16:04:44Z"
-      },
-      "ends_stretch": true
+        "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
+        "at": "2026-11-30T18:16:24Z"
+      }
     },
     "WP5": {
       "definitions": "6b53f44b587f9ae5e90ad72b05c31eedab7c99eea77853527462dbdcd0e0d461",
@@ -554,13 +556,23 @@
       }
     },
     "WP7": {
-      "definitions": "b9dbab19f05340ccc1b2ccb117b449efc1d45cb338ac1348ef211e99c86db9da",
+      "definitions": "6090610f25a13841746396707aa6c24e6b71f0a229a4f398e3f8ab17e36d211e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
-        "at": "2026-11-30T02:35:28Z"
+        "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
+        "at": "2026-11-30T18:16:24Z"
       }
+    },
+    "WP8": {
+      "definitions": "1683a4c685b37f97648750cd56e1386274c66237ea6d5c51632aed00aa18c358",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
+        "at": "2026-11-30T18:16:24Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -587,11 +599,15 @@
     {
       "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and prove headroom and resolution of ordinary frame-side misses on both complete governed 67% routes. The builder's handoff, .orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/v1-frame-cost-wp5 at c3363b762ee8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP V1-FRAME-COST WP7: builder: <where the plan provides it>`. The lead's direction: this is V1's critical path, so plan the next repair as a general optimisation pass, not one more single-change trial (the Sun blocker read trial earned nothing). The handoff shows large CPU-side costs on the exit: 4.0 ms of frame policy and 4.35 ms of command encoding before one missed interval, which alone exceed the 8.33 ms interval. Plan work packages that attack the biggest measured costs together: the render worker's frame policy and encoding (reuse or cache what doesn't change per frame, move work off the critical thread, encode in parallel where Metal allows), slot admission and present timing (the APPLE-PRESENTATION WP17 host-side admission changes), and the GPU remainder (0.38 ms valley and 1.69 ms exit p95, including the 1.06 ms chart and reflection work, amortised while keeping WP12's currency and cues). The governed runs overlapped heavy builder load; say which figures need the quiet sitting (APPLE-PRESENTATION WP17, which the lead runs with builders paused) and which can be judged under load. Split the work so independent parts can build in parallel where files don't overlap. Keep the 67% floor.",
       "at": "2026-11-30T02:35:28Z"
+    },
+    {
+      "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You were right that the replay shows no candidate gain: run order dominates, and within each order the parent and the candidate land roughly level.\n\nClose WP7 without WP7.3, and carry the unresolved deficits into a bounded tail package:\n1. WP7 closes on WP7.1, .2, .4 and .5, which pass. The candidate runtime source lands only where the evidence shows it is no worse than the parent, with byte-identical stills. Otherwise WP7 closes on its tooling, fixtures and evidence alone, and the source stays on its branch for the tail package.\n2. Write a new tail work package for both-order 8.33 ms p50/p95 headroom on both routes, plus the first-order exit slot and encode/submit misses. It starts by diagnosing the large run-order effect, because the same binary measures about 15 ms p95 in one order and about 8.4 ms in the other. Then comes the per-buffer commit/GPU-start join on the tail. Bound it to a stated number of attempts, and let it close on stopping evidence.\n3. Leave APPLE-PRESENTATION WP17's dependency as it is (WP4). It must not wait on the tail package.\n\nChange nothing outside the V1-FRAME-COST plan and design.",
+      "at": "2026-11-30T18:16:24Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:35:28Z"
+    "at": "2026-11-30T18:16:24Z"
   },
   "design_history": [
     {
