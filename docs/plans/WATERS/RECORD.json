@@ -2104,12 +2104,12 @@
       }
     },
     "WP10": {
-      "definitions": "180166f9650653aa3830fa38d6ab12a7677824a3a24ff4f20e4fd66d6f05da0d",
+      "definitions": "bf7532dfc6a184b3bf63b83ab4466986dc780be542b4f569dbf4f308e584f72f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP10 needs something no plan provides yet. The builder wrote: Move the mirror-view count and extent proof to WP14",
-        "at": "2026-11-29T23:24:24Z"
+        "task": "Unblock WATERS WP10. The builder wrote: Which profile declaration should set WP10.10\u2019s smallest force wavelength, and sh",
+        "at": "2026-11-30T00:12:43Z"
       }
     },
     "WP11": {
@@ -4321,11 +4321,15 @@
     {
       "task": "WATERS WP10 needs something no plan provides yet. The builder wrote: Move the mirror-view count and extent proof to WP14 or land WP14\u2019s mirror integration before WP10.10. The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at 879dee3247a3, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. The lead prefers moving the mirror-view count and extent proof to WP14, where the mirror integration lands, so WP10 can close now without waiting.",
       "at": "2026-11-29T23:24:24Z"
+    },
+    {
+      "task": "Unblock WATERS WP10. The builder wrote: Which profile declaration should set WP10.10\u2019s smallest force wavelength, and should shorter cascades be excluded from body queries or evaluated separately to preserve exact same-tick answers? The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at 33c45f199faa, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. Decide this in the design so the builder isn't asked again; prefer the option that keeps body queries exact and cheap, and say why.",
+      "at": "2026-11-30T00:12:43Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T23:24:24Z"
+    "at": "2026-11-30T00:12:43Z"
   },
   "design_history": [
     {
