@@ -1,17 +1,27 @@
 {
   "module": "RENDER-2D",
   "design": {
-    "verdict": "ok",
-    "by": "review_limit",
-    "hash": "c31070802042269a81fd6211eca1af26f3900c332e254c2323db0651b3e43ab1",
-    "after": [
-      ".orchestrate/evidence/RENDER-2D/design-review-8.md",
-      ".orchestrate/evidence/RENDER-2D/design-review.md"
-    ],
-    "at": "2026-11-25T13:26:19Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/RENDER-2D/design-review.md",
+    "commit": "85819f933cd6d69c8856fa72e15a73a09c975e94",
+    "hash": "463b2e4fe570c68f1c1ad006574414f4e65b5b61f88aa75de6563b13458b318b",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.2-astra",
+    "effort": "high",
+    "observed": {
+      "model": "gpt-6.2-astra",
+      "effort": "high"
+    },
+    "cli": "codex-cli 0.171.0-alpha.13.2",
+    "path": "headless",
+    "usage": {
+      "input": 104197,
+      "cached": 1622912,
+      "output": 6935,
+      "turns": 1
+    },
+    "at": "2026-11-30T12:05:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -1377,6 +1387,19 @@
         "turns": 1
       },
       "at": "2026-11-25T13:19:25Z"
+    },
+    {
+      "verdict": "ok",
+      "by": "review_limit",
+      "hash": "c31070802042269a81fd6211eca1af26f3900c332e254c2323db0651b3e43ab1",
+      "after": [
+        ".orchestrate/evidence/RENDER-2D/design-review-8.md",
+        ".orchestrate/evidence/RENDER-2D/design-review.md"
+      ],
+      "at": "2026-11-25T13:26:19Z",
+      "items_owed": [
+        "WP7"
+      ]
     }
   ]
 }
