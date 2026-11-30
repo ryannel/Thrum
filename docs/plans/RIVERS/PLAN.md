@@ -50,9 +50,10 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 Resume `build/rivers` at `aca8306933bf` with the keyed island and prepared plunge in the
 [builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md). Build one candidate. The last
-wet reach and lip share one curved mesh. Flow-mapped streaks cross the translucent turn, accelerate
-and break into whitewater with soft, eroded edges. Layer GPU spray and soft mist cards across the
-contact, where the descending streaks meet foam churning outward. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
+wet reach and lip share one curved mesh. Draw its airborne sheet before the gather and its wet approach
+with the ordinary chart surface after the gather. Flow-mapped streaks cross the translucent turn,
+accelerate and break into whitewater with soft, eroded edges. Composite the GPU spray and mist over
+the finished pool where the descending streaks meet foam churning outward. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
 
 **First deliverable, WP6.14.** Give a clean-context evaluator two five-second, normal-speed bank-to-flank takes
 of the same middle-gauge fall, one on Metal and one on hardware Chrome. Record the evaluator's whole-fall

@@ -601,13 +601,16 @@ closed forms were tested with, and the closed forms hold for any values.
 
 **Carry the visible approach over the lip.** On the keyed island, place the upstream boundary inside the
 visibly running water, far enough back to follow a ripple before it reaches the rock. From that boundary
-one connected mesh owns the final wet approach, the curved lip and the descent. Give the ordinary river
-surface and the mesh complementary coverage at the upstream boundary. Sample the river's displayed height,
-wave displacement, normal and flow detail there at the same time. Continue those rows on the approach
-and bend them over the visible rock nose. Fit the rock beneath the wet span so it cannot cut across the
-turn as a dry shelf. Taper the water to the banks. A broad near fold and a recessed far fold give the flank depth. Adjacent
-triangles share positions, shading normals and flow coordinates across the surveyed corner. At trickle
-the wet width narrows into separate rivulets.
+one connected mesh spans the final wet approach, the curved lip and the descent. In the ordinary water
+pass after the gather, draw the river grid up to the mesh boundary and the mesh's wet approach from
+there to the turn. Give the grid and approach complementary coverage and use the same chart material
+on both. It refracts the shallow bed from the gather and writes the displayed river surface depth even
+where the bed shows through. Match height, wave displacement, normal and flow phase at the boundary.
+At the turn the approach shares its last edge with the first airborne sheet faces. Only the airborne
+faces enter the pre-gather sheet draws. Bend them over the visible rock nose. Fit the rock beneath the
+wet span so it cannot cut across the turn as a dry shelf. Taper the water to the banks. A broad near
+fold and a recessed far fold give the flank depth. Adjacent triangles share positions, shading normals
+and flow coordinates across the surveyed corner. At trickle the wet width narrows into separate rivulets.
 
 The presentation may curve across surveyed paths, protrude past the chart edge in air and spread within the
 wet receiving reach. The map supplies the wetted launch region, discharge and plunge line at the current
@@ -641,9 +644,13 @@ patch of pale aerated water. The current carries the outer foam downstream. The 
 stocks set its extent and the interaction waves carry the rings. The airborne mist stays local to the
 plunge under decision 24 and shares the [spray budget](#cost-account).
 
-**What the renderer owes its readers.** Draw the sheet's opaque and thin regions and local spray ahead of
-the water gather. Opaque coverage writes the nearest visible face, a nearer rock wins, and a genuine opening
-shows the scene behind it. Thin water contributes colour, material motion and reactive coverage. Reproject
+**What the renderer owes its readers.** Before the gather, draw the solid and thin airborne sheet so the
+pool's optics can read both colours. Opaque coverage writes the nearest visible face, a nearer rock wins,
+and a genuine opening shows the scene behind it. Thin water contributes colour, material motion and
+reactive coverage. After the gather, the water pass draws the wet approach and the receiving pool,
+including its foam. Then blend the local spray and mist batch over that colour, depth-tested against the
+finished scene and softened at intersections. A foreground mist card partially veils opaque pool foam.
+The foam remains visible through the card and retains its surface depth. Reproject
 the same moving foam feature or continuing particle at the previous presentation, including the previous gauge
 and receiver height. Use the frame history convention for new particles, pause and capture. Drive the receiver
 material from the game's display time. [WP6.1 depth proof](#proof-and-builder-handoff) · [The plunge](#the-plunge)
@@ -663,7 +670,8 @@ for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visua
    to flank? Can the eye follow a streak from the wet approach over the translucent lip, accelerating
    into broken whitewater and disappearing into a moving pool? From the flank, look for a dry shelf or vertical joins. As the spray thins, look
    for a straight side or bottom edge above the outward-spreading boil. The airborne spray and mist
-   should occupy visible depth around the impact. Record the evaluator's verdict against each take and renderer revision
+   should occupy visible depth around the impact. From the bank, does a wisp cross in front of a foam
+   patch, partially veiling it as it passes? Record the evaluator's verdict against each take and renderer revision
    in WP6.14. Two passes open the remaining inspections, contract checks and cost proof immediately. On a no
    on either host, record the target, time and reason, keep both takes and stop WP6 unmerged for the lead.
    A new visual candidate needs new direction. Reviewers play the accepted whole first, then use these views.
@@ -825,7 +833,7 @@ metre of lip. The change starts at zero on top of WP6's finished sheet and local
 stand-off growth, spray reach and amount are profile values set by eye at the island's flood and recorded.
 A profile without the threshold keeps the WP6 draws, shader text and storage. WP6's tests use that profile.
 
-**In the frame.** Every layer and the spray are drawn by the pass that draws the sheet
+**In the frame.** The added flood layers and masked spray clumps are drawn by the pass that draws the sheet
 ([ruling 7](../ARCHITECTURE.md#seam-rulings-for-rivers)), before the water's gather. White water is masked, as
 Season's is, and not blended: the pattern at a layer or a clump says whether a pixel of it is covered, and a
 covered pixel writes what the sheet writes, which is colour, depth, motion from where that part of the pattern
@@ -833,8 +841,9 @@ or that clump was at the last presentation, and reactive coverage. Softness come
 along every edge and from many layers and clumps overlapping. A recipe may also vary the threshold from pixel
 to pixel where its reconstructor resolves that with no sparkle. So the depth at a pixel is that of the nearest
 water drawn there, the layers order by the depth test with no sorting, and no stack of thin covers is seen
-without a depth. Blending is left to the clear slab at the lip, as [the sheet](#the-falls-sheet) has it. The
-pool mirrors the layers and the spray and shows them through its surface as it does the sheet. They need no
+without a depth. The clear slab at the lip blends before the gather, as [the sheet](#the-falls-sheet) has it. The
+pool mirrors the layers and masked clumps and shows them through its surface as it does the sheet. WP6's
+soft spray and mist still blend over the finished receiver. The flood additions need no
 new ruling and ask nothing of another module. They use nothing that only Metal has, so one portable recipe
 draws the heavy fall on the Mac and in Chrome.
 
@@ -1069,8 +1078,9 @@ product: the map needs them on the CPU, and a lease lends views on the GPU.
 `upload` takes the gauges with the page's stages. `simulate`, with the cascades and before the query's
 dispatch: the flow bands at `t`, on a frame the display's cadence or
 [a query's demand](#the-flows-own-waves) asks for them. `simulate`, on a frame that advances the tick: births from loss with the foam's births; the plunges'
-births and impulses; the interaction step with each region's current ladder. `after-opaque`: the sheets and local spray, with extra layers on a heavy fall, then
-the water's gather and surface as before.
+births and impulses; the interaction step with each region's current ladder. In `after-opaque`, draw the
+airborne sheets (and a heavy fall's extra masked layers and clumps), then gather. Draw the chart, wet
+approach and receiving pool in the water surface pass, then composite the local soft spray and mist.
 
 **Creator journey.** A game declares a river: a rectangle, its sources, the bodies it may reach, Manning's `n`
 and its flow samples. It adds the capabilities it wants to its water profile. A build step, or a native game's
@@ -1100,9 +1110,9 @@ scene with no river and neither capability compiles to the shader text, passes a
 4. Births from a chart's loss and at a plunge (WP5 and WP6), which `WATERS`' design already books.
 5. A current ladder in the interaction step (WP6).
 6. A river selection in `examples/water` (WP4).
-7. The sheet with its local spray is drawn in the water's contribution before its gather (WP6), a heavy fall's layers and spray
-   are drawn by that same pass with the same outputs (WP11), and water's direct Sun takes the lent Sun
-   visibility (WP7, after `WATERS:WP16` lends it).
+7. The water contribution draws the airborne sheet before its gather, the wet approach with the ordinary
+   surface and soft spray after the receiver (WP6). The heavy fall adds masked layers and clumps to the
+   sheet pass (WP11). Water's direct Sun takes the lent Sun visibility (WP7, after `WATERS:WP16` lends it).
 
 Used as built: the chart and its joins, carriage, the foam stocks, impulse records, the query, the foam
 pattern's lease, the typed controls. Nothing is asked of `EFFECT-GRAPH`, `ATMOSPHERE`, `CONTENT-LOOP` or
@@ -1441,6 +1451,12 @@ dependencies. In addition:
 ### WP6 contract checks
 
 After WP6.14 passes on both hosts, use the submitted-coverage proof above for `falls_gpu`.
+For the wet approach, view the small Metal fall's clear, shallow chart obliquely at middle gauge.
+Use a marked bed that distinguishes a refracted sample from the bed seen straight through. Take one
+interior pixel on the river grid and one on the connected approach, straddling the upstream mesh
+boundary while both still cover chart water. At each pixel resolve the same refracted bed marking
+as ordinary chart water drawn over the same bed at the same time and read back the projected depth
+of the displayed river surface. A change to straight-through bed colour or to bed depth fails independently.
 For WP6.1 compare prepared shader text, passes and allocations on the 0 and 0.65 m/s charts,
 WP6.10's pool and riffle, and WP6.12's one-cell cliff (`receiver_bank(1, false)` with interaction off).
 Reuse the cliff's Metal map readings at both receiver stages. Exercise the
