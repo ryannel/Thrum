@@ -201,11 +201,12 @@ plume only delayed the reveal. [Builder's paired trials and survey](../../../.or
 | *Red Dead Redemption 2* | Cumberland Falls is a reference for how much of the river, rock and landing a player sees together. Rockstar documents waterfall lighting fixes. Neither the footage nor the release notes establish a mesh, particle technique or per-fall cost. [Cumberland Falls game footage](https://www.youtube.com/watch?v=1sJhuaSBfhI) · [Rockstar title update 1.14](https://support.rockstargames.com/articles/78njjHNb0mFdpy2mIJcqJU/red-dead-redemption-2-title-update-1-14-notes-ps4-xbox-one-pc-stadia) |
 | Published real-time techniques | *Season*'s VFX artist describes a low-density body, masked displaced foam, a stretched vertical UV for apparent acceleration, mesh LOD and eroding splash particles. Lazzaro's 2026 Snoqualmie study exposes the side silhouette and treats outflow as part of the effect. Use these local, bounded draws with Thrum's water lighting. [Shipped Season breakdown](https://realtimevfx.com/t/how-we-made-waterfall-in-season-a-letter-to-the-future/23420) · [Snoqualmie real-time study](https://realtimevfx.com/t/realistic-waterfall-based-on-snoqualmie-falls/31632) |
 
-**Selection.** Build one continuous shaped sheet with flowing material detail, one raised whitewater layer,
-local GPU spray and mist, and an animated receiving pool. The long direction of the mesh follows the fall
-so moving foam can run from the crest into the boil without crossing mesh end caps. The dense core backs
-openings in the foam, the shaped flanks give side-view depth, and the pool covers the submerged end even
-when the spray clears. This is Thrum's synthesis of the evidence above. Its cost must be measured here.
+**Selection after the joined-sheet takes, 30 November.** Matching the strip edges at the surveyed corner
+closed the hole. From the flank, the upstream ripples still stopped at exposed ground. As spray lifted,
+the face showed vertical joins and a straight underside above the boil. Replace the joined faces with
+one mesh that draws the last stretch of visible river and curls over the rock. Its thin upper water
+transmits the rock. Accelerating streaks broaden into torn whitewater, then disappear at different depths
+in layered spray, mist and outward-moving foam. [Paired verdicts and frames](../../../.orchestrate/evidence/RIVERS/WP6/joined-sheet/EVALUATOR.md)
 [Candidate](#middle-gauge-geometry) · [Cost account](#cost-account)
 
 ### Judged from first principles
@@ -598,11 +599,15 @@ closed forms were tested with, and the closed forms hold for any values.
 
 #### Middle-gauge geometry
 
-**Shape the sheet.** On the fall selection, span the wet approach, rounded lip, descent and submerged return
-with a low-poly strip shaped in three dimensions. Keep a broad near tongue and a recessed far tongue around
-the notch, with rounded flanks turned toward the side view. Carry the core continuously behind broken
-whitewater. Reduce the wet width into separate rivulets at trickle. Fit the turn and taper to the wet rock,
-using the existing keyed island and its prepared receiver as the starting scene.
+**Carry the visible approach over the lip.** On the keyed island, place the upstream boundary inside the
+visibly running water, far enough back to follow a ripple before it reaches the rock. From that boundary
+one connected mesh owns the final wet approach, the curved lip and the descent. Give the ordinary river
+surface and the mesh complementary coverage at the upstream boundary. Sample the river's displayed height,
+wave displacement, normal and flow detail there at the same time. Continue those rows on the approach
+and bend them over the visible rock nose. Fit the rock beneath the wet span so it cannot cut across the
+turn as a dry shelf. Taper the water to the banks. A broad near fold and a recessed far fold give the flank depth. Adjacent
+triangles share positions, shading normals and flow coordinates across the surveyed corner. At trickle
+the wet width narrows into separate rivulets.
 
 The presentation may curve across surveyed paths, protrude past the chart edge in air and spread within the
 wet receiving reach. The map supplies the wetted launch region, discharge and plunge line at the current
@@ -618,19 +623,23 @@ No other module needs a different definition of a brink.
 **Move water through the shape.** Use across-lip distance and downhill travel time as the sheet coordinates.
 Integrate distance divided by local speed along the visible curve, using launch speed and the gain from the
 drop. Scroll the material in that time coordinate so a feature covers more metres per second toward the foot.
-Steer it across folds with a flow map prepared on the sheet. Sample a coarse foam mask and fine normal detail
-at different scales and phases from a mipmapped tile. The coarse layer grows from intermittent white creases at
-the wet lip to broad opaque froth. Give that single masked overlay enough vertices for its low-frequency
-displacement to change the silhouette. Keep the transmitting wet edges thin and the core diffusely lit by the
-water's Sun and sky. This puts most of the apparent motion in shading and limits geometry work to the outline.
+Carry the approach's flow direction and phase across the turn. Through the thin upper sheet the rock is
+visible between moving streaks. Farther down, the streaks lengthen and break into broad, shaded whitewater
+on one displaced foam overlay. Use flow-carried noise at coarse and fine scales to erode alpha along the
+sides and lower margin of both the water and the foam. Vary the breakup distance across the span. Apply
+that coverage in colour and opaque depth so rock shows through a torn edge and a faded edge leaves no
+depth silhouette. The lower folds retain opaque interiors lit by the water's Sun and sky.
 
-**Join the pool.** Use the displayed plunge line and locally displaced receiver height to extend the sheet below
-the passing trough. Spread the contact irregularly along the wet side and fade it within the aerated water.
-The pool surface carries a localized outward-turning normal pattern and torn foam that enter the current and
-wash downstream. Use the existing air and foam stocks for their extent, and retain the interaction waves.
-At the same contact draw one bounded batch of GPU-evaluated particles. A seeded ballistic arc and particle age
-give coarse spray an outward rise and return. Finer, softer particles expand and fade as local impact mist.
-During a lull the eye should see water churning over the submerged foot. This is the local spray of decision 24.
+**Carry the descent into the boil.** Extend the mesh below the locally displaced receiving surface, including
+its passing trough. Let the last visible white streaks overlap the boil at staggered places along the
+displayed plunge line. In one GPU particle batch, throw coarse droplets up and out around the impacts.
+Build a dense centre with overlapping soft mist cards behind, between and in front of the splashes. Stagger their ages, expand and
+erode their masks, and soften intersections with the rock and pool. From the moving bank view the near
+spray crosses the far mist and both obscure the contact. During a lull the churn covers the submerged
+end. On the receiver, drive disturbed normals and broken foam outward from the same impacts into a wider
+patch of pale aerated water. The current carries the outer foam downstream. The existing air and foam
+stocks set its extent and the interaction waves carry the rings. The airborne mist stays local to the
+plunge under decision 24 and shares the [spray budget](#cost-account).
 
 **What the renderer owes its readers.** Draw the sheet's opaque and thin regions and local spray ahead of
 the water gather. Opaque coverage writes the nearest visible face, a nearer rock wins, and a genuine opening
@@ -651,9 +660,10 @@ formal contract work or an unloaded timing sitting. The lead shares the same tak
 for asynchronous steering. [Vision decision 4](../VISION.md#decisions) · [Visual review and human steering](../../design/AI-DEVELOPMENT.md#visual-review-and-human-steering)
 
 1. **Whole fall.** At 1×, would this pass as a waterfall in *Horizon Forbidden West* at this scale, from bank
-   to flank? Can the eye follow water gathering, rolling over the rock, gaining speed and disappearing into a
-   moving pool as the mist parts? A slab joint across the drop, a window through the core or a hard dark rim
-   above the boil can each give it away. Record the evaluator's verdict against each take and renderer revision
+   to flank? Can the eye follow a streak from the wet approach over the translucent lip, accelerating
+   into broken whitewater and disappearing into a moving pool? From the flank, look for a dry shelf or vertical joins. As the spray thins, look
+   for a straight side or bottom edge above the outward-spreading boil. The airborne spray and mist
+   should occupy visible depth around the impact. Record the evaluator's verdict against each take and renderer revision
    in WP6.14. Two passes open the remaining inspections, contract checks and cost proof immediately. On a no
    on either host, record the target, time and reason, keep both takes and stop WP6 unmerged for the lead.
    A new visual candidate needs new direction. Reviewers play the accepted whole first, then use these views.
@@ -1161,8 +1171,9 @@ WP6.8's checker validates the measured counts and ratios, scene and renderer ide
 records, matched pairs and tripwire dispositions. An estimate from the number of cards cannot pass.
 
 **Candidate budget.** At middle gauge allow one core with thin edges, one displaced foam overlay and up to
-128 visible spray and mist quads combined per fall. Cull the batch with the fall, share immutable geometry
-and textures, and put the boil in the receiver's existing shading. Zero new full-screen passes. The quad
+128 visible spray and mist quads combined per fall. The core includes the approach and its translucent
+upper sheet. Count the mist cards in the projected-overlap replay alongside the ballistic spray. Cull
+the batch with the fall, share immutable geometry and textures, and put the boil in the receiver's existing shading. Zero new full-screen passes. The quad
 cap bounds airborne geometry to 256 triangles. Large quads can still cover many pixels, hence the measured
 overlap on each host. Report observed instance counts and passes beside that replay.
 

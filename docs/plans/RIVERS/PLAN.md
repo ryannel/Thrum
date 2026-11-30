@@ -48,13 +48,16 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
-Resume `build/rivers` at `c30ff91ad4d9`. Build the [single waterfall candidate](DESIGN.md#middle-gauge-geometry)
-on the island in the [builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md).
+Resume `build/rivers` at `aca8306933bf` with the keyed island and prepared plunge in the
+[builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md). Build one candidate. The last
+wet reach and lip share one curved mesh. Flow-mapped streaks cross the translucent turn, accelerate
+and break into whitewater with soft, eroded edges. Layer GPU spray and soft mist cards across the
+contact, where the descending streaks meet foam churning outward. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
 
 **First deliverable, WP6.14.** Give a clean-context evaluator two five-second, normal-speed bank-to-flank takes
 of the same middle-gauge fall, one on Metal and one on hardware Chrome. Record the evaluator's whole-fall
 verdict for each clip and its revision. The lead shares both clips and verdicts with the owner for asynchronous
-steering. A no on either host ends the attempt. Keep the unmerged checkpoint, clips and failing timestamp
+steering. A no on either host ends the attempt. Keep the unmerged checkpoint, both clips, failing timestamp and reason
 for the lead. [Waterfall inspection, point 1](DESIGN.md#waterfall-inspection)
 
 **After a yes on both hosts**, run the remaining station views and [contract checks](DESIGN.md#wp6-contract-checks).

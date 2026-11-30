@@ -624,8 +624,8 @@
       "items": [
         {
           "id": "WP6.14",
-          "statement": "The complete middle-gauge waterfall meets the whole-fall bar in both five-second T2 realtime takes of the same sheet-and-foam revision, one on Metal and one on hardware Chrome.",
-          "inspect": "1. Play each full bank-to-flank take at 1\u00d7, with crest, descent and pool together through the spray lull. Would the whole waterfall pass in Horizon Forbidden West at this scale? 2. Record the clean-context evaluator\u2019s yes or no for each take path and renderer revision. A no on either host ends the candidate unmerged. Give the view, time and reason for that verdict.",
+          "statement": "At middle gauge the visible approach rolls over a translucent lip, streaks accelerate into broken whitewater, and the descent disappears into layered spray, mist and an outward-spreading foam boil. The whole fall meets the shipped-game bar on Metal and hardware Chrome.",
+          "inspect": "1. Play both five-second T2 realtime bank-to-flank takes of the same revision at 1\u00d7. Would the whole fall pass in Horizon Forbidden West at this scale? 2. Follow a moving streak across the wet approach and lip into faster, whiter water. From the flank, does the roll stay wet and the face free of vertical joins? Do the sides break up and the spray and mist show depth around the boil? During the spray lull, does the visible descent reach the churning pool without exposing a straight bottom edge? Record the clean-context evaluator's yes or no for each take path and revision. A no on either host ends the attempt unmerged. Give the view, time and reason.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
