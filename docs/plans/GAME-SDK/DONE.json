@@ -713,6 +713,163 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP8",
+        "APPLE-PRESENTATION:WP9",
+        "APPLE-PRESENTATION:WP10",
+        "APPLE-PRESENTATION:WP11",
+        "APPLE-PRESENTATION:WP12",
+        "RAY-TRACING:WP6",
+        "MESH-SHADING:WP3",
+        "CONTENT-LOOP:WP2",
+        "COOKED-DRAW:WP1",
+        "ATMOSPHERE:WP5",
+        "CREATOR:WP2"
+      ],
+      "quality_bar": "Worked example B sets the authoring API, the steerable ball and the two ways to turn the granite rock. The existing starter, stone circle at dawn and lighthouse set the subjects, materials and controls. The showcase sets the finished look with the engine defaults. Judge daylight and the low Sun by the coherent sky, directional light and cast shadows of Red Dead Redemption 2.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "An orbiting Camera3d follows the player's character. A frame function changes the distance through Screen<Camera3d> and the next change of yaw still orbits at the new distance. After players.face, a later rule in that tick reads the requested heading. A frame sampled before the turn contributes only the intervening mouse delta. The rig cuts to the corrected heading on the picture that first shows that tick. Guard: one character, known headings and explicit samples of rule and camera poses.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "A local Sun setting starts at its declared default. A panel edit and a frame function's edit through Screen<Sun> each reach the other view immediately and persist when reopened with the same machine's settings. The world digest stays equal. A shared panel edit leaves Res<T> at its old value until admission. A rule reads the new value at the admitting tick, including a marked rule under pause. Rewind and readmit the edit to reproduce both the value and the committed digest. A local setting may hold an f32. The compiler refuses a rule taking Screen<Sun> and a shared setting holding an f32. Guard: typed controls, the focused compiler diagnostics, isolated settings storage and explicitly stepped ticks and pictures.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "At spawn, two entities can select different cooked meshes by name. Their Models use entity rows, while scene.place draws the same textured Model through the cooked placement path without creating an entity. Changed rows carry both ticks' poses within the existing instance-row size. The identity-turn, unit-scale, untextured row retains its existing placement and shading. Guard: extract a standing placement and two entities with different named meshes. Change one entity's transform and read its mesh, material and adjacent poses from the changed rows. The stationary placement still has no entity. Record: compare the row layout and legacy defaults with the pre-change revision.",
+          "check": "cargo nextest run --locked --offline -p thrum --test it -E 'test(/^model_rows::/)' --no-tests=fail",
+          "ask": "Follow the entity from the catalog and mesh arena to the main pass (positions and normals), shadow caster, camera and shadow culls, motion vectors and enabled ray instances. At a fraction strictly between endpoints, how do these consumers agree on a shorter-way turn across angle wrap and linear position and scale? Check how a rotated, enlarged rock intersecting the edge of the view or shadow volume survives culling. What supplies motion history after a dropped submission? Identify the legacy path and compare the packed row sizes. Where does the stationary placement get its mesh and material?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Mac panel, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With turn_rock alone, does Shown<Model> turn the rock every picture while its world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play --web runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Chrome page, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With turn_rock alone, does Shown<Model> turn the rock every picture while its world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "A game shows a status display, a menu and a modal choice, worked by key, pointer and touch",
+      "status": "not_started",
+      "depends_on": [
+        "GAME-UI:WP4"
+      ],
+      "quality_bar": "Worked examples A and D set Rockfall's score and result page and Skylark's clock and pause menu. Example E sets how an author offers keyed upgrade cards. Use GAME-UI's Vampire Survivors status display for legibility over play and Hades' boon choice for visible focus and a clear selection.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "Two commands with distinct values retain their sender and order when admission is deferred. Drop the picture that sent the first command, then submit the next picture. A rule reads each once and its next read is empty. Under a modal's pause, a button's command reaches its .even_when_paused() rule once at the paused game tick. The rule's world change dismisses the modal and releases the pause. A command with only an unmarked reader waits and is read once on the first resumed tick. An oversized command type fails startup with its encoded size and the limit. Guard: frame functions and rules in small prebuilt games, with explicit submission outcomes, tick numbers and received values.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_commands::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "Read the accepted player, offer ID, choice and award for a person and a rule answering for a bot in one tick, in seat order. A duplicate, an unlisted choice, a reply from an unaddressed player and a reply after expiry award nothing. A late joiner sees an open to_each_player offer. A default offer crosses a phase boundary and takes its answer there. An until_phase_ends offer closes at that boundary. An ID from the previous scene entry cannot answer a new offer. For a to_all vote, read the counts, waiting players and first-listed leader on a tie. Guard: windowless roster changes and explicit ticks for admission, phase change and expiry.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^offer_answers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "Open three offers of one type to one player in the same tick. Only the oldest hand is shown. Its keyed card can call choose while walking the owned choices, and shows Sending until admission. Each choices_with callback is asked once, when its hand reaches the front. The second hand excludes the upgrade the first award gave the hero. A player who returns to the same stay sees the hand already drawn. Read the three awards in order. Rewind across the first award and repeat the answers to reproduce the hands, awards and committed digests. Startup refuses a choices_with callback defined outside the checked rules module, naming the function, the module and the fix. Guard: isolated prebuilt games, deterministic choices and the windowless roster's away/back operations.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^queued_offers::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.4",
+          "statement": "The same context-free local action opens and closes a pause menu. Opening it suspends the play context, frees a mouse bound to Heading and routes direction and activation to the modal. Closing it restores the context and requests capture again. Outside a modal a local action chooses a card while the walk stick still moves the hero. An answer admitted under a pausing modal with only an unmarked reader produces one diagnostic naming its type, the wait and the rule modifier, then reaches that reader once on resume. Guard: public input, rule readback and TestScreen, including a repeated picture of the pending answer.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^modal_input::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.5",
+          "statement": "A scene request from a pause menu enters an accepted target with the supplied scene fields and ends the pause at admission. An unaccepted target reports the scene and the acceptance to add. Read back the original scene and its resource after the refusal. Guard: two scenes, a pausing modal and an explicitly stepped admitting tick.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^menu_requests::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.6",
+          "statement": "Two frame functions use the same derived struct of frame parameters. Through TestScreen, choose a keyed card after the loop that describes its siblings changes order and read back the chosen value. A rule taking Ui or Outbox fails compilation with the frame-function remedy. Clicking an absent or disabled control reports the failed target. Repeating the same camera ease carries on from its current view. TestScreen::advance reaches the target view on the screen's own clock with the world tick and digest unchanged. Guard: a few controls, explicit pictures and an eased camera in a windowless game.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.7",
+          "statement": "The SDK describes the interface each picture, preserves the identity of keyed controls and updates only what changed in GAME-UI's retained tree. An unchanged interface needs only its draw, and a game with no interface adds no interface stage. Record: follow the card, its focus and its activation across two descriptions in the live adapter.",
+          "ask": "When the score text changes beside a focused keyed card, which tree nodes change? When the description repeats, what skips layout and upload? Where does the shell route activation against the submitted layout after a picture is dropped, and what omits the stage in a game with no Ui?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.8",
+          "statement": "Rockfall draws the live score, carries it to Game over and starts a fresh score with Play again. Skylark shows the level clock and resumes or restarts from its pause menu. A small game using example E's keyed cards offers a modal choice and awards the selected card once. Exercise key and pointer events through the Mac window, including releasing mouse capture for a modal opened over a Heading context and reacquiring it on return to play. Record: T2 fixed submitted views of the score, result, menu and focused cards, plus a short realtime selection with frame times and the resulting game value.",
+          "inspect": "At ordinary play size and speed, work the menu and card choice over the running game. 1. Can you read the score over moving hazards and tell which choice activation will take, as in the references? 2. Do the result and Play again agree with the last score and the new run? 3. Does Skylark's clock stand while its menu responds, then resume or restart with the level? 4. Is focus visible as it moves, and does the chosen label match the award without moving the character underneath?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.9",
+          "statement": "Rockfall draws the live score, carries it to Game over and starts a fresh score with Play again. Skylark shows the level clock and resumes or restarts from its pause menu. A small game using example E's keyed cards offers a modal choice and awards the selected card once. Exercise key, pointer and touch events through the Chrome game canvas, including releasing mouse capture for a modal opened over a Heading context and reacquiring it on return to play. Record: T2 fixed submitted views of the score, result, menu and focused cards, plus a short realtime selection with frame times and the resulting game value.",
+          "inspect": "At ordinary play size and speed, work the menu and card choice over the running game. 1. Can you read the score over moving hazards and tell which choice activation will take, as in the references? 2. Do the result and Play again agree with the last score and the new run? 3. Does Skylark's clock stand while its menu responds, then resume or restart with the level? 4. Is focus visible as it moves, and does the chosen label match the award without moving the character underneath? 5. Does a touch on a card through the browser's touch input select it once?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

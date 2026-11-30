@@ -76,7 +76,23 @@ settings panel, WP6 adds the games' interface, and WP13 adds file recording and 
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
+Example B and [seam ruling 8](../ARCHITECTURE.md#seam-rulings-for-game-sdk) distinguish the rule's
+turn between ticks from the decorative turn applied for a picture. The existing starter, stones and
+lighthouse supply the authored scenes and parameter files. Their SDK versions live beside them until
+WP10. WP12 supplies the shared settings resource. WP4 brings panel edits to it through tick admission.
+
+For WP4 and WP6, follow [WP21's fixture rules](DESIGN.md#linked-game-fixtures-run-within-the-fast-test-budget-wp21).
+Keep CPU guards in the existing `thrum::it` target. Build linked game fixtures before Nextest times
+them, isolate incompatible declarations and use the smallest game that distinguishes the outcomes.
+Only compiler diagnostics need the compiler inside a test. Advance ticks, input and frame time explicitly.
+Keep captures and timing records in the work package's evidence.
+
 ## WP6 A game shows a status display, a menu and a modal choice, worked by key, pointer and touch
+
+WP3 supplies the play context, pointer capture and solo pause. [GAME-UI WP4](../GAME-UI/DESIGN.md)
+supplies focus, hit testing and input routing for the submitted layout. Use example E's card loop
+and the windowless roster to exercise a returning player's hand. WP5 covers the network connection,
+WP7 the phone shell and WP15 the pad.
 
 ## WP13 A game saves a run with the things in it and resumes it from its title screen, keeps each player's own progress, and a recorded run replays in a test
 
