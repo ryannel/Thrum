@@ -23,7 +23,8 @@
     },
     "at": "2026-11-30T02:52:12Z",
     "items_owed": [
-      "WP29"
+      "WP29",
+      "WP30"
     ]
   },
   "work_packages": {
@@ -2107,23 +2108,22 @@
       }
     },
     "WP10": {
-      "definitions": "882fba2cd9c4dfaa41d561770b6312d95cbf15d0f01a4390564ae332fade276c",
+      "definitions": "12ed7f1d6b3ada5f2b54fcb4293a4343f6b56e7b746c093c16f860ad23c05f61",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-11-30T02:50:22Z"
+        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
+        "at": "2026-11-30T06:12:57Z"
       }
     },
     "WP11": {
-      "definitions": "a1271f3180a7e204b8b0e424ae012ee2362a186fe4389c9096eb20b510b39612",
+      "definitions": "532753764a75406bf2d6c8dda70b796452b943edb06fce1060e73a39df3be883",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Builders are blocking on the \"no exact baseline moves\" item. About 60 open items across 18 modules (CLOUDS WP7.9, RAY-TR",
-        "at": "2026-11-24T22:06:49Z"
-      },
-      "ends_stretch": true
+        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
+        "at": "2026-11-30T06:12:57Z"
+      }
     },
     "WP12": {
       "definitions": "1c81dca11c35fa2459b1848bb449ea7ae6faa9943c92ea8ad4a163b65b9cc9dd",
@@ -4043,6 +4043,15 @@
         "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
         "at": "2026-11-30T05:17:17Z"
       }
+    },
+    "WP30": {
+      "definitions": "e2386c251268de68e4a9b380db08d294273cf3cd7d17c0d39b73f9ef94b894ee",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale cr",
+        "at": "2026-11-30T06:12:57Z"
+      }
     }
   },
   "tasks": [
@@ -4353,11 +4362,15 @@
     {
       "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lead read both attempts. They fail different tests, and every failure is load-bound: 10 s nextest timeouts in thrum::it (arrivals, prefabs, ownership, mistakes_prefabs), thrum-river-model wetting and water-scene floating_gpu ten_minutes_of_gale_*, plus two v1-game GPU tests (cooked_material_gpu a_burst_during_a_compile..., effect_resume_gpu submitted_frames_exclude_stopped_time...) that fail in one attempt and pass in the other. Seven builders were loading the Mac at the time. No deterministic break is evident; confirm that by checking the failing tests' own logic against recent commits, especially APPLE-PRESENTATION WP20's frame-policy change for the two v1-game tests. Then plan the fix in the owning modules so the default workspace suite is deterministic under builder load: tests that cannot finish in budget under load move to the long tier on main, as WATERS WP28 did for the sea test (the ten-minute gale tests read as exactly that); GPU tests take the gpu lock or wait on readiness rather than wall-clock time, as APPLE-TILE WP15 did; and nothing duplicates GATE-TIME WP21, which is already building faster overlapping Rust checks under load. Keep the fix small and the suite fast.\n",
       "at": "2026-11-30T05:17:17Z"
+    },
+    {
+      "task": "Unblock WATERS WP10. The builder wrote: The design\u2019s three-look stop requires a planner-approved revision to the Gale crest and foam treatment before WP10.3 and WP10.8 can proceed. The builder's handoff, .orchestrate/evidence/WATERS/WP10-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/waters-wp28 at c31e686e4094, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP WATERS WP10: builder: <where the plan provides it>`. Lead's decision and look judgement. This is the third planner round on the Gale crests, and each round failed its three looks, so stop iterating inside WP10. Split it: move the Gale crest-and-foam look (WP10.3's Gale part and the parts of WP10.8 that depend on it) into a new, later WATERS work package, and let WP10 close on its other open items (WP10.7, WP10.14, and the non-Gale parts of WP10.3 and .8), so PUDDLES WP7 can move. That new work package starts with a short research spike and a prototype. It should survey how current shipped ocean renderers (FFT ocean with choppy displacement, Jacobian foam with temporal accumulation, crest-sharpened normals, foam texture detail) produce gale crests, prototype the best fit off the main path, and then build it. The lead viewed gale-look-3/metal/noon-10m.png. The swell now reads as real waves with whitecaps, which is progress. Three things are wrong. First, the crowns are flat-topped like clipped mesas, which suggests a height clamp or a limiter on displacement. Second, the foam is a bright cyan-white tiled texture with blocky rectangular patches, painted on rather than growing from the crest. Third, the near-field normals are noisy, like crumpled foil. Record these for the new work package.",
+      "at": "2026-11-30T06:12:57Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T05:17:17Z"
+    "at": "2026-11-30T06:12:57Z"
   },
   "design_history": [
     {
