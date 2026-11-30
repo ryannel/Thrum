@@ -1098,8 +1098,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
           "ask": "Trace the WP12 schedule and GPU reader probes through the slow clock, irregular submissions, fast scrub and skipped submission. On a cut at unchanged inputs, do the cadence-1 and governed paths publish the stated stages, and can the first reader decode the governed cut\u2019s diffuse light and reflection levels, including level 6?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/review-fix/metal-currency.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
@@ -1108,8 +1108,8 @@
           "statement": "On the complete governed valley and exit routes at 67%, matched redraw-parent and WP16 runs in both orders show cheaper mandatory chart and reflection refreshes at WP12 currency under comparable load. Both builds use the same host admission policy. Per-submission timings include shifted reads, writes and all affected readers at matched inputs and workload. Each route reports execution counts by spread and cause, whole-route GPU span p50/p95 and ordinary misses.",
           "ask": "For each route, compare mandatory refreshes at the same inputs, due stages, tier and drawn extent. What GPU work was removed and what net saving survives reader costs and repeat variation? On the submissions that determine the route\u2019s tail, which stages ran and what whole-frame cost did the pair actually measure?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/review-fix/authored-route-timing.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },

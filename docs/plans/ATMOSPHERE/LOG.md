@@ -1436,3 +1436,10 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   submitted output. A matched twilight sweep supplies whole refreshes on the exit flythrough. Comparable
   mandatory refreshes save about 0.07 ms of producer time. Whole-route p95 varies with load.
   [WP16 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/README.md)
+
+- 2026-11-30 WP16 restores the independent cadence-1 Metal control. Governed overlays use the
+  reference shader and the original moving comparison matches every stored chart byte. The
+  clear Metal shader is byte-identical to the measured build. Replayed gaps on the authored exit
+  produce the same live chart workload in both run orders. The records include matched reader
+  costs, repeat variation and the ordinary whole-route tails.
+  [Metal currency and route evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP16/review-fix/authored-route-timing.md)

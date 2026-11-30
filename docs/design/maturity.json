@@ -457,13 +457,13 @@
         ]
       },
       "governed_metal_reflection": {
-        "implementation": "Governed macOS reflection filtering wraps each relative azimuth by a direct period correction and computes the Sun angle outside the tap loop. The two pipelines share the chart snapshot, bindings and per-level encoding.",
-        "correctness": "The Mac schedule suite and required Metal reader probes cover the unchanged-key cadence-1 and governed cuts, retry, spread and tolerance bounds, and forward and lent decoding through reflection level 6.",
+        "implementation": "Governed clear-sky reflection filtering on macOS computes the Sun azimuth outside the tap loop and wraps the relative angle with a period correction. The overlay configuration keeps the reference filter at every cadence. Both configurations preserve the chart snapshot, bindings and per-level encoding.",
+        "correctness": "The Mac schedule suite covers retry, spread and tolerance bounds. The moving Metal probe compares all nine stored chart products byte for byte against an independent cadence-1 control. Metal reader probes cover unchanged-key cuts, and forward and lent decoding through reflection level 6.",
         "visuals": "Matched submitted output on Apple tile and Mac Portable retains twilight light, the immediate valley cut and scrub recovery. Hardware Chrome matches the reviewed redraw's 16 rapid-scrub frames byte for byte with the roughness-1 surface in view.",
-        "device": "At 67% on an Apple M3 Max under shared load, comparable mandatory refreshes save about 0.07 ms of chart and reflection time on valley and on the matched twilight exit sweep. The route records include affected readers, spread, causes, GPU tails and ordinary misses. Whole-route p95 varied across the loaded runs.",
+        "device": "At 67% on an Apple M3 Max under shared load, the median valley producer saving is 0.066–0.073 ms in both run orders. Exact replays of the authored exit's tick 281–309 gap show a producer and reader-inclusive saving in both orders. Individual reader costs and whole-route p95 vary. The route records retain affected readers, spread, causes, GPU tails and ordinary misses.",
         "evidence": [
           "../../.orchestrate/evidence/ATMOSPHERE/WP16/README.md",
-          "../../.orchestrate/evidence/ATMOSPHERE/WP16/cost.md",
+          "../../.orchestrate/evidence/ATMOSPHERE/WP16/review-fix/authored-route-timing.md",
           "../../.orchestrate/evidence/ATMOSPHERE/WP16/visual-mac.md",
           "../../.orchestrate/evidence/ATMOSPHERE/WP16/visual-chrome.md"
         ]
