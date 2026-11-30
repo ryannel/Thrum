@@ -31,10 +31,17 @@ impl Probe {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud lighting stage observer"),
             source: wgpu::ShaderSource::Wgsl(
-                format!(
-                    "{}\n{}",
-                    super::prepare::trace_shader(&layer.environment, false, super::Stops::Centre),
-                    include_str!("diagnostic.wgsl")
+                crate::weather_volume::key_shader(
+                    format!(
+                        "{}\n{}",
+                        super::prepare::trace_shader(
+                            &layer.environment,
+                            false,
+                            super::Stops::Centre
+                        ),
+                        include_str!("diagnostic.wgsl")
+                    ),
+                    layer.stops == super::Stops::SparseSky,
                 )
                 .into(),
             ),

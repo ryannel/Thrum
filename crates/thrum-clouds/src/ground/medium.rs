@@ -164,7 +164,9 @@ impl Medium {
                 "{}\n@group(1) @binding(0) var<uniform> cloud: CloudParams;\n
                  @group(1) @binding(11) var shape_noise: texture_3d<f32>;\n{}\n{}\n{}\n{}\n{placed}",
                 include_str!("../layer/params.wgsl"),
-                layer::prepare::density_and_light_source(1),
+                crate::weather_volume::key_shader(
+                    layer::prepare::density_and_light_source(1), weather.volume.local_volumes(),
+                ),
                 include_str!("../erosion.wgsl"),
                 include_str!("../layer/billow.wgsl"),
                 include_str!("layer_light.wgsl"),

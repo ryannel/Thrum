@@ -4,7 +4,7 @@ use thrum_render::contribution::{EffectState, EffectStep, EffectTime};
 
 pub(super) const KEY_COUNT: usize = 3;
 
-type PartWrites = [Option<RowStamp>; KEY_COUNT];
+pub(super) type PartWrites = [Option<RowStamp>; KEY_COUNT];
 
 #[derive(Clone, Copy, Debug)]
 struct Staging {
@@ -152,8 +152,8 @@ impl Schedule {
         }
     }
 
-    pub(super) fn recording(&self) -> Option<(Keys, &[PartWrites], bool)> {
-        Some((self.recording?, &self.writes, self.reset))
+    pub(super) fn recording(&self) -> Option<(&Keys, &[PartWrites], bool)> {
+        Some((self.recording.as_ref()?, &self.writes, self.reset))
     }
 
     pub(super) fn submitted(&mut self) {
@@ -167,7 +167,7 @@ impl Schedule {
         self.clock.dropped_ticks()
     }
 
-    pub(super) fn committed(&self) -> Option<Keys> {
-        self.submitted
+    pub(super) fn committed(&self) -> Option<&Keys> {
+        self.submitted.as_ref()
     }
 }
