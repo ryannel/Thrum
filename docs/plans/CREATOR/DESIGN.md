@@ -10,7 +10,7 @@
 ## The owner's request
 
 From the 10 November planning task, word for word: "The owner wants work lined up continuously toward the V1 exit
-in docs/BUILD-PLAN.md, so builders always have a next work package ... each module that can start next has its
+in docs/BUILD-PLAN.md, so builders always have a next milestone ... each module that can start next has its
 design, plan and done-when file, so a builder can start it".
 
 The V1 exit this module serves, from [the build plan](../VISION.md#goal-and-exit-rule): "hot reload,
@@ -326,7 +326,13 @@ the first compile is still outstanding.
 
 Use the existing CPU queue tests to establish that a compile is in progress and a burst replaces the
 waiting job before it can start. Exercise submission separately on the compact cooked placement from WP4,
-through both direct and indirect draws. Queue the burst before driving the next frame, collect outcomes
-by serial through readiness and submission, and require exactly one terminal outcome for each request.
-Only the newest hook may be promoted and accepted on that frame. Either worker ordering before the frame
-is legal. The test's elapsed-time guard bounds a hang.
+through both direct and indirect draws. Queue five requests before driving the next frame. Collect outcomes
+across requests and submissions so either worker ordering is valid. The four older serials each report
+supersession once and the newest reports promotion once. On each path, the rock's pixels from the very
+submission that reports promotion must distinguish the newest hook from the previous material and the
+older hooks. After that submission the accepted hook's name must match the newest request.
+The test's elapsed-time guard bounds a hang.
+
+The compact proof replaces `cooked_material_gpu::a_burst_during_a_compile_compiles_only_the_outstanding_and_the_newest_request`
+in the default workspace suite. Verify from the diff and test registration that `v1-game::it` no longer
+runs the full-scene burst.

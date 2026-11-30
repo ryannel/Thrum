@@ -260,9 +260,9 @@
         },
         {
           "id": "WP5.2",
-          "statement": "On both direct and indirect submissions a burst settles each of the four older serials as superseded exactly once and promotes only the newest hook. The case passes on its first attempt within the default ten-second limit under builder load. Guard: the submitted material-burst case.",
+          "statement": "The compact burst replaces the full-scene burst in the default workspace suite. On each draw path (direct and indirect), four older serials each report supersession once and the newest reports promotion once. The rock's pixels on the promoting submission identify the newest hook, and the accepted name matches that request. The focused cases pass on their first attempt within the default ten-second limit under builder load.",
           "check": "THRUM_REQUIRE_GPU=1 CARGO_INCREMENTAL=0 rustup run stable cargo nextest run --locked --offline --profile default --retries 0 -p thrum-asset-gpu --test it -E 'test(/^cooked_view_gpu::material_reload::a_burst_during_a_compile_/)' --no-tests=fail",
-          "ask": "Does the device proof collect outcomes across the burst and subsequent submissions, allowing the worker to finish the first compile before or after the second request?",
+          "ask": "Do the diff and test registration show that the default v1-game::it suite no longer runs the original cooked_material_gpu full-scene burst? On each draw path, does the focused proof collect outcomes across requests and submissions under either worker ordering, distinguish the newest material in pixels from the submission that reports promotion, and check the accepted hook's name?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",

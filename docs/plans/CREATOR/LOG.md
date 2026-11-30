@@ -281,3 +281,9 @@
   WP4 (`15a7f93f8`) established the one-rock fixture and CPU queue guards. The burst still runs the
   full V1 setup.
   The focused CPU queue cases passed during planning. The full V1 burst exceeded ten seconds on its required-GPU run.
+
+- 2026-11-30 WP5 design review, Must Fix 1. WP5.2 now requires retirement of the original full-scene burst
+  from the default workspace suite. The design names the case and the reviewer checks its registration and diff.
+- 2026-11-30 WP5 design review, Must Fix 2. WP5.2 now checks the rock's pixels on the submission that
+  reports promotion and the accepted hook's name immediately afterward, on both direct and indirect draws.
+  The design also restores “next milestone” in the quotation from the planning task, as suggested.
