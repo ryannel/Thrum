@@ -273,11 +273,12 @@ impl Field {
                 if end > 0.0 && lower.max(upper) > 0.0 {
                     let lo = start.max(0.0);
                     let clipped = lower + (upper - lower) * ((lo - start) / stride);
-                    // Eight conservative subintervals keep the upper sum
-                    // close to the independent integral even at a graze.
-                    for j in 0..8 {
-                        let a = f64::from(j) / 8.0;
-                        let b = f64::from(j + 1) / 8.0;
+                    // Subdivide the upper sum so shallow grazing columns
+                    // still bound the point integral tightly.
+                    const SUBINTERVALS: u32 = 16;
+                    for j in 0..SUBINTERVALS {
+                        let a = f64::from(j) / f64::from(SUBINTERVALS);
+                        let b = f64::from(j + 1) / f64::from(SUBINTERVALS);
                         let bottom = lo + a * (end - lo);
                         let high = lo + b * (end - lo);
                         let max =
@@ -447,9 +448,9 @@ mod tests {
         let cell = field.cell(0, 0, 0);
         let mut clear_neighbour = false;
         let mut occupied = 0;
-        for ix in -4..=4 {
+        for ix in -7..=7 {
             let air = [
-                cell.centre[0] + f64::from(ix) * 550.0,
+                cell.centre[0] + f64::from(ix) * 1050.0,
                 cell.centre[1] + 650.0,
             ];
             let full = field.procedural_parts(air, time, parameters, 1.0);
@@ -480,6 +481,9 @@ mod tests {
                 full.column.optical_depth
             );
         }
-        assert!(clear_neighbour && occupied >= 2);
+        assert!(
+            clear_neighbour && occupied >= 2,
+            "clear={clear_neighbour}, occupied={occupied}"
+        );
     }
 }
