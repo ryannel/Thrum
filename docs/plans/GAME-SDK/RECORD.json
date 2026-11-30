@@ -21,7 +21,10 @@
       "output": 3595,
       "turns": 1
     },
-    "at": "2026-11-30T02:28:34Z"
+    "at": "2026-11-30T02:28:34Z",
+    "items_owed": [
+      "WP21"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1389,6 +1392,15 @@
         "checked": "8411d8b3220d4567d0a87fc043ac00f2ca23264b",
         "at": "2026-11-29T14:29:00Z"
       }
+    },
+    "WP21": {
+      "definitions": "87b5971d8210339bd7b39db6a779851881b2da6628fc862d9e0144557cbf8c06",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
+        "at": "2026-11-30T05:17:17Z"
+      }
     }
   },
   "tasks": [
@@ -1495,11 +1507,15 @@
     {
       "task": "Diagnose GAME-SDK WP12. It has failed review 4 times, 3 of them on an item or a finding an earlier review had failed, so the same items keep failing: the fixes aren't holding, or each fix meets a new defect in an item that may ask for more than the vision and scope document does. Its reviews, oldest first: .orchestrate/evidence/GAME-SDK/WP12-review-1.md, .orchestrate/evidence/GAME-SDK/WP12-review-2.md, .orchestrate/evidence/GAME-SDK/WP12-review-3.md, .orchestrate/evidence/GAME-SDK/WP12-review.md. What failed in each review: review 1 (2026-11-29): A box stops at an internal seam in a tiled wall (WP12.6), new; Initial penetration resolves against an interior tile edge (WP12.7), new; A misspelled RON field omits its nearest name (WP12.3), new; A scaled child loses part of its post-teleport sweep (outside the items), new; A glyph spawn silently drops its sole action map (outside the items), new; A missing fixture ID survives startup (outside the items), new; Nested content skips its declared validator (outside the items), new; Content rejects documented world-data field types (outside the items), new; A level mark cannot be stored in world data (outside the items), new | review 2 (2026-11-29): A ray passes through a solid wall at a tile-row boundary (WP12.6), new; A missing fixture ID survives startup (outside the items), repeated; Content rejects documented world-data field types (outside the items), repeated; A misspelled RON enum value omits its nearest name (WP12.3), new | review 3 (2026-11-30): A ray passes through a solid wall at a tile-row boundary (WP12.6), repeated; A diagonal ray reports an internal tile edge as the wall normal (WP12.6), new; Content rejects documented world-data field types (outside the items), repeated | review 4 (2026-11-30): A one-way platform loses support at its own landing position (WP12.6), new; Content rejects documented world-data field types (outside the items), repeated. A plan you keep ends with `KEEP GAME-SDK WP12: ...`. The lead's view: the tile-collision findings (seams, internal edges, row joins, one-way landing) share one cause: tiles are tested as separate cells or rows rather than as merged solid geometry. Consider whether the fix is to build merged collision shapes (merged runs or edge chains with internal edges removed) or a grid traversal that handles seams by construction, with a property test over random rays and moves on tiled levels, instead of patching per case. Also decide whether the repeated content field-type finding becomes an item or a later work package.",
       "at": "2026-11-30T02:25:44Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lead read both attempts. They fail different tests, and every failure is load-bound: 10 s nextest timeouts in thrum::it (arrivals, prefabs, ownership, mistakes_prefabs), thrum-river-model wetting and water-scene floating_gpu ten_minutes_of_gale_*, plus two v1-game GPU tests (cooked_material_gpu a_burst_during_a_compile..., effect_resume_gpu submitted_frames_exclude_stopped_time...) that fail in one attempt and pass in the other. Seven builders were loading the Mac at the time. No deterministic break is evident; confirm that by checking the failing tests' own logic against recent commits, especially APPLE-PRESENTATION WP20's frame-policy change for the two v1-game tests. Then plan the fix in the owning modules so the default workspace suite is deterministic under builder load: tests that cannot finish in budget under load move to the long tier on main, as WATERS WP28 did for the sea test (the ten-minute gale tests read as exactly that); GPU tests take the gpu lock or wait on readiness rather than wall-clock time, as APPLE-TILE WP15 did; and nothing duplicates GATE-TIME WP21, which is already building faster overlapping Rust checks under load. Keep the fix small and the suite fast.\n",
+      "at": "2026-11-30T05:17:17Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:25:44Z"
+    "at": "2026-11-30T05:17:17Z"
   },
   "design_history": [
     {

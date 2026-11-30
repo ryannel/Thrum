@@ -21,7 +21,10 @@
       "output": 2474,
       "turns": 1
     },
-    "at": "2026-11-30T02:52:12Z"
+    "at": "2026-11-30T02:52:12Z",
+    "items_owed": [
+      "WP29"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4031,6 +4034,15 @@
         "checked": "8d39e115eb8d39346f54aaa3d3dc86248b58a36e",
         "at": "2026-11-29T22:10:07Z"
       }
+    },
+    "WP29": {
+      "definitions": "40c162d10accee8aedcbd20914a2ad6fcd58447b6fb0cfc15c01609b44d34085",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
+        "at": "2026-11-30T05:17:17Z"
+      }
     }
   },
   "tasks": [
@@ -4337,11 +4349,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-30T02:50:22Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lead read both attempts. They fail different tests, and every failure is load-bound: 10 s nextest timeouts in thrum::it (arrivals, prefabs, ownership, mistakes_prefabs), thrum-river-model wetting and water-scene floating_gpu ten_minutes_of_gale_*, plus two v1-game GPU tests (cooked_material_gpu a_burst_during_a_compile..., effect_resume_gpu submitted_frames_exclude_stopped_time...) that fail in one attempt and pass in the other. Seven builders were loading the Mac at the time. No deterministic break is evident; confirm that by checking the failing tests' own logic against recent commits, especially APPLE-PRESENTATION WP20's frame-policy change for the two v1-game tests. Then plan the fix in the owning modules so the default workspace suite is deterministic under builder load: tests that cannot finish in budget under load move to the long tier on main, as WATERS WP28 did for the sea test (the ten-minute gale tests read as exactly that); GPU tests take the gpu lock or wait on readiness rather than wall-clock time, as APPLE-TILE WP15 did; and nothing duplicates GATE-TIME WP21, which is already building faster overlapping Rust checks under load. Keep the fix small and the suite fast.\n",
+      "at": "2026-11-30T05:17:17Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:50:22Z"
+    "at": "2026-11-30T05:17:17Z"
   },
   "design_history": [
     {

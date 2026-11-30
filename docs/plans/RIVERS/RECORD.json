@@ -21,7 +21,10 @@
       "output": 2700,
       "turns": 1
     },
-    "at": "2026-11-30T02:52:57Z"
+    "at": "2026-11-30T02:52:57Z",
+    "items_owed": [
+      "WP12"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1478,6 +1481,15 @@
         "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
         "at": "2026-11-29T02:03:06Z"
       }
+    },
+    "WP12": {
+      "definitions": "3a1cfd83f76c41fc1f3bceeea00aa73a78e7db45a7726386169ce940412c1eb6",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lea",
+        "at": "2026-11-30T05:17:17Z"
+      }
     }
   },
   "tasks": [
@@ -1616,11 +1628,15 @@
     {
       "task": "Unblock RIVERS WP6. The builder wrote: WP6.14 needs new visual direction from the planner for a candidate that connects the wet approach, descent and plunge pool on both targets. The builder's handoff, .orchestrate/evidence/RIVERS/WP6-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/rivers at ab50acab3043, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP RIVERS WP6: builder: <where the plan provides it>`. The lead judged the curved-mesh take: it is the closest yet and reads as a waterfall front-on, so keep its approach and fix three things rather than start over. (1) The approach is dry: olive ground shows at and behind the lip, so the river surface must run continuously into the lip, with the sheet's top edge sitting under, and blending into, the moving water, never on the bank. (2) The base is hard: the sheet ends in bulbous pillows with a solid outline over the pool. Fade the sheet's lower third into foam and alpha-eroded streaks hidden inside a dense white impact zone (foam, boil and mist cards that overlap the sheet's foot), so no edge meets the pool. (3) The fall is too uniform and opaque: break it into a few uneven tongues with thinner, translucent water near the lip and aerated white water lower down. Close the flank views with rock or bank geometry that hides the sheet's sides, rather than proving the sheet looks right edge-on. Keep the hydraulic bed and contracts as designed. Keep the whole-look gate, and allow one candidate before stopping.",
       "at": "2026-11-30T02:49:35Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on f4096dc5fffe, and the script couldn't tell which commit broke it. The lead read both attempts. They fail different tests, and every failure is load-bound: 10 s nextest timeouts in thrum::it (arrivals, prefabs, ownership, mistakes_prefabs), thrum-river-model wetting and water-scene floating_gpu ten_minutes_of_gale_*, plus two v1-game GPU tests (cooked_material_gpu a_burst_during_a_compile..., effect_resume_gpu submitted_frames_exclude_stopped_time...) that fail in one attempt and pass in the other. Seven builders were loading the Mac at the time. No deterministic break is evident; confirm that by checking the failing tests' own logic against recent commits, especially APPLE-PRESENTATION WP20's frame-policy change for the two v1-game tests. Then plan the fix in the owning modules so the default workspace suite is deterministic under builder load: tests that cannot finish in budget under load move to the long tier on main, as WATERS WP28 did for the sea test (the ten-minute gale tests read as exactly that); GPU tests take the gpu lock or wait on readiness rather than wall-clock time, as APPLE-TILE WP15 did; and nothing duplicates GATE-TIME WP21, which is already building faster overlapping Rust checks under load. Keep the fix small and the suite fast.\n",
+      "at": "2026-11-30T05:17:17Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:49:35Z"
+    "at": "2026-11-30T05:17:17Z"
   },
   "design_history": [
     {
