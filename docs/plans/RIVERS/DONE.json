@@ -674,8 +674,8 @@
           "statement": "The lead records the whole-look decision on Metal and hardware Chrome. The spike ends after the paired diagnosis and at most one unmerged trial, with its stopping evidence retained. Record: revision, captures, findings, trial comparison if attempted, both whole takes, lead verdicts and WP6 disposition.",
           "inspect": "1. At 1\u00d7 on each five-second T2 realtime bank-to-flank take, would the entire middle fall pass in Horizon Forbidden West at this scale? Record the lead's answer for each take and revision. 2. Can moving water be followed over the lip, past irregular sides and into the boil as spray clears? Cite the view and time that decided each verdict. 3. If a trial ran, compare its matched transects with both predicted changes. Advance only a confirmed trial with two lead passes to WP6.14. For a negative or inconclusive result, verify the retained evidence explains the stop and WP6 remains parked. Either disposition completes this record.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP13/README.md#whole-look-and-stop",
           "verdict": "",
           "review": ""
         }

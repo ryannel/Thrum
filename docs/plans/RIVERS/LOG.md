@@ -672,3 +672,9 @@
   unmerged trial `6b3937d8e` restored wet-approach depth across both shelf transects. The measured side shift
   was at most two pixels and the hard silhouette persisted. WP6 stays parked.
   [Target evidence and whole takes](../../../.orchestrate/evidence/RIVERS/WP13/README.md)
+- 2026-11-30 The lead judged the parked revision and the single trial on M3 Max Metal and hardware
+  Chrome WebGPU. All four verdicts were no. The trial added a flat overhanging lip while the slab sides
+  and fixed foam shelf persisted. The lead accepted ordered review of every submitted frame at its
+  presentation timestamp as satisfying the whole-take requirement for these files. The negative result
+  closes the spike, with the trial retained on `park/rivers-wp13-trial` and WP6 parked.
+  [Whole-look verdicts and stop evidence](../../../.orchestrate/evidence/RIVERS/WP13/README.md#whole-look-and-stop)
