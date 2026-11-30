@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
@@ -211,8 +211,8 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
           "ask": "Follow the configured command through orchestrate's lock queue, watchdog, three-attempt verdict and bisect in the CPU fixture. Is each worker queued before the waiter releases the resource, with its own pinned checkout and device capacity through cleanup? Do the two failure records identify distinct captures on the original SHA? At the good midpoint, does the same configured dispatcher invoke the legacy-only checkout's verifier and compare that revision's bytes under its caller-held locks?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/exact-dispatch.log",
           "verdict": "",
           "review": ""
         },
@@ -221,8 +221,8 @@
           "statement": "The recurring quiet job defers a busy window before device work, admits a drained and reserved window once, and runs both realtime selections on one main revision. Complete, explicitly incomplete and corrupt results produce respectively a pass, an unjudged record with the condition, and a failure. Losing the reservation leaves timing unjudged and never masks a known integrity failure. Release qualification requires exact and motion passes on its own revision. Guard: scheduler and runner tests drive busy, admitted, interrupted, incomplete, corrupt, and wrong-revision cases with a controlled scheduler and child.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/quiet-dispatch.log",
           "ask": "Trace the recurring trigger from the lead's schedule through reservation, child invocation and result publication. Does it drain competing work and exclude new starts for the run, leave a missed window due, and release capacity on exit? Can either ordinary check accidentally start or claim this motion run?",
           "verdict": "",
           "review": ""

@@ -45,7 +45,12 @@ def verify_pins(before, after):
 
 
 def check(folder):
-    exact = read(folder / 'candidate-record.json')
+    exact_record = folder / 'candidate-record.json'
+    if not exact_record.is_file():
+        failed = folder / 'failed-candidate' / 'record.json'
+        detail = read(failed).get('error') if failed.is_file() else 'no target run recorded'
+        raise SystemExit(f'WP4.3 requires a passing candidate record. Latest failure: {detail}')
+    exact = read(exact_record)
     motion = read(folder / 'quiet-dispatch.json')
     selected = {'fixed': exact, 'realtime': motion['capture']}
     revision = exact['revision']
@@ -90,9 +95,10 @@ def check(folder):
         print(f'{name}: 481 exact Chrome samples, Wasm {wasm}')
     for before, after in APPLE_TILE_LANDINGS:
         verify_pins(before, after)
-    # The candidate's second commit records the refreshed verifier pins.
-    before = guard.git('rev-parse', f'{revision}^^')
-    refs = verify_pins(before, revision)
+    activation, = guard.git(
+        'log', '--format=%H', '--grep=^BASELINE-GUARD WP4: Route fixed images and quiet native motion$',
+        revision).splitlines()
+    refs = verify_pins(f'{activation}^', revision)
     assert refs.keys() == exact['references'].keys()
     for path, oid in refs.items():
         data = subprocess.check_output(['git', 'cat-file', 'blob', oid])
