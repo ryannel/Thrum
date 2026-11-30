@@ -613,6 +613,95 @@ except on a steep shore, where waves are already small, and inside a mouth's joi
 over 12 m is left out of the shading normal by under 4° while the geometry carries it. Under the gains alone
 waves do not shoal, turn or shorten as water shallows.
 
+### Live wind and swell (WP10)
+
+**The sea field owns the transition.** One instance in `thrum-sea` publishes the forcing for the world's
+prepared wave field. Its CPU-readable record contains the world epoch, timeline, effective tick, revision,
+start and target powers and response time. A fixed world tick is its only writer. A caller can prepare a
+target, commit it at an endpoint, and read the committed field at a specified time without a device.
+`thrum-sea-model` supplies the spectrum and the power response. WATERS builds this in the two sea crates
+under their existing handover. Fixed-spectrum callers start with equal endpoints and keep their current API.
+The map owns fetch and stage, and the game owns the visitor's controls. Neither runs a second wave clock.
+
+**From the panel or page to a tick.** The water example declares the controls once for both hosts. A live
+slider edit, an applied parameter file and a preset all go through the typed controls model. After validation
+of the whole edit, the game reads the resulting values together. A file keeps the model's per-key refusal
+report and the previous value for each refused key. A valid preset applies the five forcing values in one
+edit. Its wind and swell reproduce the route's authored calm, breeze, trade, strong and gale settings,
+including zero swell in calm and breeze. Use metres per second for wind, metres of significant height,
+seconds for swell period and degrees of travel for both directions. Convert to the model's radians and
+deep-water wavelength at this boundary. The scene declares the slider limits to contain all five settings.
+Keep the existing `sea.stage`, `lake.stage` and `sky.solar_time` declarations and the latest-edit rule for
+direct Sun controls. A wind preset changes only its forcing values.
+
+Extend the accepted scene-edit path of `SkyGame` under [WATERS ruling 3](../ARCHITECTURE.md#seam-rulings-for-waters).
+Carry a bounded snapshot of the game-declared control values and its revision alongside the accepted sky.
+Collect it after sky validation, including water-only edits, and deliver it before the world's next fixed
+update on the Mac, in Chrome and on capture/replay. When host edits merge, the newest complete snapshot
+wins. Replaying the same revision is idempotent. Keep the single-number `with_render_control` caller working.
+The host transports values and the existing controls model validates them. All water keys, preset expansion
+and conversion to a physical request live in the example. Solar time drives the shared sky, and overlay
+selection drives the water display. Stage values enter the tick's map. If an edit changes both stages and
+forcing, publish its stages and the ready forcing together. A later stage-only edit reuses the work already
+prepared or in flight for that forcing. Apply physical snapshots in order so an older completion can never
+roll back a stage. A stage edit against the current forcing can take effect at the next tick.
+
+**Preparation and commitment.** Build the target spectrum and the sheltered band energies for each distinct
+fetch outside the frame and fixed-tick callbacks. In Chrome use a worker, with precomputed targets reusable
+for the five presets. Keep one preparation in flight and coalesce later slider edits to the latest pending
+snapshot. As each valid preparation finishes, it can advance the field on the next tick while the latest
+target prepares. This lets the sea build during a continuous drag. Publish in revision order, discard
+obsolete completions after a timeline or profile change, and report a failed preparation while the committed
+field keeps running. A newer snapshot includes all accepted edits since the last publication. WATERS pairs
+the map's prepared energies with the sea target by revision, keeping water-body types out of the sea crates.
+The field and its map data become visible together at the start of a fixed tick, before draining body answers,
+integrating floats or posting queries. The tick page identifies that publication. Tick zero seeds the route's
+selected forcing. Restore selects the restored world's forcing and a replaced device reuploads that field.
+
+Use the exponential power response of `thrum_sea_model::Transition`. Retarget from the powers actually
+reached at the commit tick, including during a drag. The example declares one positive response time on both
+hosts, tunable against WP10.6. Within a prepared field, wave vectors, phases, Fourier lattice and loop cycles
+stay fixed even at zero power. A calm preset on a waves-capable profile therefore keeps its modes. On the
+beach, reserve the trade swell's three authored sideband identities at preparation across all settings.
+Keep the authored trade powers there and distribute other swell periods and directions over the compatible
+long-wave basis, with each train's energy assigned once. Reuse the shore transform for that fixed basis.
+Where the high-lake dive uses a phased short crest group, retain its lattice and phases for that route too.
+Use the example's existing bounded choppiness rule on the blended long waves, including the beach cap.
+This preserves each settled look and keeps intermediate spectra within the sea's contraction bound.
+
+`thrum-sea` keeps static Fourier identities resident. Upload target powers once per accepted target and
+blend start and target power in cascade evolution before the existing transforms. On retarget the GPU can
+fold the previous endpoints at the effective tick into its new start powers. Between edits, only time,
+blend weight and the usual bounded long-wave data change. The checkpoint's 6 MiB static bin upload and
+full-spectrum CPU comparison belong outside the per-frame response. CPU readers can evaluate just the long
+components and four band energies. No tick waits for a GPU result. A waves-omitted profile keeps its
+[prepared capability contract](#capabilities-recipes-limits-and-knobs).
+
+**Reading a revision.** Select the transition effective at the time being sampled. The surface, its prior
+position for motion, and a capture use their own display times under C02. Body queries, including their surf
+cuts, and the conformance fallback use the requested world tick. Retain the preceding revisions within the
+snapshot and query windows so a frame interpolating before a change still sees the old response. Repeats,
+pauses, discarded views and captures never publish forcing. An ordinary wind edit preserves wave phase,
+wake, foam and temporal history. The existing cut, tick-gap, epoch and profile-rebuild rules still apply.
+
+- The map derives each sheltered gain from the square root of blended local wind energy divided by blended
+  exposed energy in that band, capped at one and zero at a zero denominator. Use the sea revision's weight
+  for both energies, retargeting both from their current values. Exposed sea, hollows and channel joins
+  keep their existing gain rules. The surface, body samples, swash and foam births all use those gains.
+  Foam transport reads the wind vector on the same response, including when a direction crosses zero degrees.
+  Gather, surf reach, lens classification and the camera's medium-factor sampler follow the same forcing.
+  Their culling bounds must hold throughout the blend. For a conservative
+  displacement ceiling, bound each component before summing since two different trains can coexist mid-blend.
+- A query stages long waves and gains for its use tick. For posted points keep the predicted forcing
+  revision with the map revision. Short waves and wake keep their actual last-submitted source times,
+  footprint, force-band admission and bounded carry. At drain, resolve the committed revisions for the use
+  tick. If a stage or forcing edit overtook a prediction, recompose with that tick's map, long waves and
+  gains and the retained ungained samples where valid. Where the edit could select a different surf fold
+  or the samples cannot support the correction, take the counted CPU fallback for that body. A held answer
+  follows the same validity rule. The fallback reads the current tick's map and analytic long waves directly
+  from the publication, with the full field's band energies for the depth limit. Its normal omission of
+  short-wave and wake displacement and the mailbox's timeline and age rules still apply.
+
 ### Surf: the shore transform and the breaker
 
 Surf is a capability a profile names, and it needs waves. Without it everything above stands as written: a wave
@@ -1981,6 +2070,15 @@ receiver under water is shaded with the Sun's direction above the water; only wh
 follows the bend. The Moon makes no net. Seen from above the water, the water's own light stays even: the
 net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a glow and not separate beams. At WP16 close, from 3 m under the lake at noon and from 1 m under the sea with a low Sun, the rays merge into a glow in the example's water; on the lake's and the sea's beds, the hull and a sunk float the Sun's light moves and does not join into a net; and beside the keel the water in the hull's shadow does not read darker than the water next to it. The meter's depth takes the wave field and not the interaction waves.
 
+### Field overlay (WP10)
+
+The scene selects the field through its typed controls. `thrum-water` reads the map row (body, depth and
+current), the surf transform's lag, exposure and breaking index, the wave field's height and slope variance,
+the interaction field and each foam stock from their ordinary producers. The query overlay draws the
+mailbox's posted points at their actual positions with the per-band support returned for that post.
+A pending point has no reported support. Composite the overlay over the ordinary image, outside water and
+reconstruction history. Displaying a field never advances it or issues another query.
+
 ### Capabilities, recipes, limits and knobs
 
 - **Capabilities.** A scene's water profile names the capabilities it wants. One it leaves out declares no pass
@@ -2004,6 +2102,8 @@ net on the bed shows, shafts do not. From 1 m under a high Sun the shafts are a 
   | Shafts | The beam's scattered light in the view from under water | Underwater view; caustics |
 
   Open water alone is a still pond under the sky. With waves it is the sea of a sunset demo.
+  Prepare a WP10 route for its full live range. A calm-to-gale route enables waves and whitewater at
+  preparation so wind can raise crests and foam from calm on the same profile.
 - **One physical profile on every recipe.** The map and its joins, the gains, the swash ratio and margin height, component count, cascade layout and loop, the shore transform's wavelengths, stage spacing and floor, the breaker ratio and the breaker section, the interaction levels, their depth ladders and their count of solves, and query
   semantics are the profile's, never a quality setting (C04). Chrome and the Mac float the same body on the same
   sea.
@@ -2167,7 +2267,8 @@ need. A cue of theirs that a seam cannot carry is settled in the module list, wi
 
 | State | Owner |
 |---|---|
-| Spectrum, components, cascades and their f64 evaluators; the wave field's GPU passes | `SEA`: `thrum-sea-model`, `thrum-sea`. After `SEA`'s last work package is Done they are this module's to extend, with their tests kept passing |
+| Spectrum, components, cascades and their f64 evaluators | `thrum-sea-model` |
+| The [tick-committed wind and swell transition](#live-wind-and-swell-wp10) and the wave field's GPU passes | `thrum-sea`. WATERS extends both sea crates after SEA's last work package |
 | The map and its function, joins, shore margins and what preparation refuses; gains and the swash depth; the shore transform's lags and exposures and the breaker section; the labels of a window's regions; the f64 surface model and the conformance model | `thrum-water-model` (this module), no GPU dependency. An f64 reference of the interaction waves or the foam is a diagnostic a builder may add, and is not required |
 | The map on the GPU, the surface from both sides, optics, the mirror lookup, the view from under water, the caustic field and its Sun-path factor, shafts, interaction waves, foam, the query ring | `thrum-water` (this module), one effect on `EFFECT-GRAPH`'s seam, which declares the wave field's passes with its own |
 | Mirror views: the second draw of the scene, its culling, light, air and targets | `SCENE-VIEWS` |
@@ -2485,6 +2586,10 @@ decides nothing. [WP19](#a-surf-query-a-running-game-can-use-wp19) uses it.
   an instrumented shader may explain a defect seen that way, and a difference found only by one of them fails
   no line of an inspection, because a player does not see it. The example wires the tap as `examples/v1-game`
   does, under ruling 3 where the tap or the shell assumes the V1 game.
+- **WP10 motion.** WATERS owns the depth, motion, reactive coverage and history validity it submits.
+  Crossing the lens preserves history. Record a defect isolated to the reconstructor in the
+  APPLE-PRESENTATION log. WATERS owns open-sea and lake crest shape, shelter, foam and distance filtering.
+  WP20 owns the pitching beach breaker.
 - **Cost records.** Each work package that adds frame work takes [the paired record](#cost-account) again, beside
   the last record for the same view. A tripped wire is investigated and written up there. It never ends a
   session `BLOCKED`. WP20 also has a named unloaded sitting for its 67% decision.

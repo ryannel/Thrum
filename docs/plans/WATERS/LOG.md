@@ -2276,10 +2276,13 @@
   that the gale handoff showed isolated folded white sheets along the shore, speckled shallows and
   no visible wash from impact through run-up and return. The unmerged `build/waters` checkpoint
   `4643da8d1450` retains the candidate and its findings for a later revisit. WP27 follows WP26
-  directly and starts from its sealed underwater-light studies. [WP20 handoff and captures](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
+  directly and starts from its sealed underwater-light studies. The tested renderer was `4907a7425f26`.
+  WP20.4 passed locally. WP20.1–3 and WP20.5 remained open when the stop ended the attempt before Chrome
+  review and the unloaded 67% comparison. [Decision evidence](../../../.orchestrate/evidence/WATERS/WP20/bounded-strip/README.md). [WP20 handoff and captures](../../../.orchestrate/evidence/WATERS/WP20-handoff.md).
 
 - 2026-11-29 WP28 precedes WP27. SEA handed the sea crates and their conformance tests to WATERS after SEA WP2. The workspace-tests retry at `17eb0a5b0165` exhausted its serial limit on the full native early-time sweep. WP28 adds that case to the release binary already registered by WP17.
-  The planner ran the exact case on Metal in release with overflow checks. Its full comparison passed in 5.25 s.
+  The original full-grid case passed once in 6.004 s, then timed out at 10.009 s in parallel and 30.020 s
+  on the serial retry. The planner ran the exact case on Metal in release with overflow checks. Its full comparison passed in 5.25 s.
 
 - 2026-11-29 WP28 moved the native early-time sea comparison into the existing release long-test entry.
   The exact ignored case passed on the M3 Max with a required Metal GPU and overflow checks. Source comparison
@@ -2293,3 +2296,7 @@
 - 2026-11-30 WP10.10 places wind-cascade force admission on the prepared water profile. The default
   admits every band. The example's 0.30 m cutoff leaves the finest band to the display, so its cadence
   can change without a second evaluation for body queries.
+
+- 2026-11-30 The WP10 builder recorded passes for WP10.10–12 at the unmerged checkpoint
+  `af96a5af41e5` on `build/waters-wp28`. The plan assigns the tick-committed forcing transition to
+  the sea field in `thrum-sea`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).

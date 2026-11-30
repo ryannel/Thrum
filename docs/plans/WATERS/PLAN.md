@@ -9,7 +9,7 @@
 - Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
 - Assumption: hull spray at chase distance, the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
 - Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
-- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. WP27’s promotion decision also uses paired 67% measurements. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20) · [WP27](DESIGN.md#underwater-light-spike-wp27)
+- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
 
 ## WP1 Where water lies is worked out on the CPU alone: a sea, a lake in a hollow and a channel with a current each have a level, a depth and a flow at every point
 
@@ -91,34 +91,25 @@
 
 ## WP26 The restored WP16 underwater light is verified on Metal and in Chrome
 
-Resume `build/waters` at `4a94a3cdd370`. Use the four accepted studies and WP16’s reviewed views.
-Verify the retained tooling and repair the Metal and Chrome probes. [Handoff](../../../.orchestrate/evidence/WATERS/WP26-handoff.md) · [Proof for WP26](DESIGN.md#proof-for-wp26).
+[Review](../../../.orchestrate/evidence/WATERS/WP26-review.md)
 
 ## WP28 The full early-time Metal sea comparison runs in the long tier
 
-The full-grid check in `crates/thrum-sea/tests/ambient_gpu.rs` already waits for the submitted frame’s
-readback. Its production-size f64 comparison shares the fast runner’s deadline. At `17eb0a5b0165`
-it passed in 6.004 s on attempt one, then timed out at 10.009 s in parallel and 30.020 s in the serial
-retry. Move that one check intact under the [test tiers](../../../ORCHESTRATE.md#test-tiers).
-[Coverage and deferred fault](DESIGN.md#early-time-native-ambient-comparison-wp28).
+[Review](../../../.orchestrate/evidence/WATERS/WP28-review.md)
 
 ## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
 
-After the WP28 test repair, start from
-the merged WP26 renderer and its sealed studies. Diagnose the receiver caustic net, shallow shafts
-and shadow beside the keel together. The diagnosis can close the spike. At most one prototype
-follows if the evidence and cost justify it. [Decision and stopping conditions](DESIGN.md#underwater-light-spike-wp27).
+[Review](../../../.orchestrate/evidence/WATERS/WP27-review.md)
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
-A defect in `APPLE-PRESENTATION`'s reconstructor, not the water's inputs, goes to that module's log.
-Resume from the [WP10 handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) and the builder's
-checkpoint `33c45f199faa` on `build/waters-wp28`. For WP10.10, apply the
-[physical profile's cascade admission](DESIGN.md#capabilities-recipes-limits-and-knobs) first. In the
-running example, compare complete same-tick body answers at zero and positive radius across both cadence
-settings, including a held view with power in the finest band. Check the omitted-cutoff default with
-that band active as well. WP10.10 includes the screen-space reflection controls.
-WP14.7 exercises mirror-view count and extent once water requests views from the scene.
+Resume at `af96a5af41e5` on `build/waters-wp28`. Start with the [live wind and swell interface](DESIGN.md#live-wind-and-swell-wp10). The [builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) identifies reusable captures and checks.
+
+- **WP10.1, .2, .6.** Trace one edit from the host to the committed sea field. Exercise a multi-key file and all five presets on both hosts. Retarget mid-response with a sheltered body, a stage edit and a query in flight. Check the CPU fallback at the same tick. Capture the 30-second wind sweep.
+- **WP10.3–5, .8.** Compare live endpoints with the five startup winds. Use the corrected 1 m sea views. Inspect gale crests at sea and on the lake, and whitecaps at 1, 5 and 20 km.
+- **WP10.7, .8, .14.** Inspect the portable TAAU routes on both targets at 1440p output. For stability use consecutive submissions with valid history. For a cut or profile rebuild inspect the first submitted frame. If tick gaps dominate, reduce internal scale and record it alongside source ticks and history validity. Isolate persistent defects with matched reconstruction-on/off takes.
+- **WP10.9.** Compare each [field overlay](DESIGN.md#field-overlay-wp10) on both hosts. At matching fixed checkpoints verify that switching it off restores the overlay-off replay exactly.
+- **WP10.10–12.** Preserve the [force-band admission and prepared capabilities](DESIGN.md#capabilities-recipes-limits-and-knobs). Repeat the paired sea/lake gale cost on the finished path against the same-view prior. WP14.7 covers mirror-view count and extent.
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 
@@ -130,14 +121,4 @@ Run WP11.1's check first; if it fails, end `BLOCKED needs_dependency`. WP11.6 ne
 
 ## WP20 Lines of surf roll along the beach, curl and leave foam that washes back, on the Mac and in Chrome
 
-Parked after the bounded candidate’s first whole-beach look on portable Metal at 1×. At the gale
-handoff, isolated folded white sheets broke up the surf line along the shore. Speckles covered the
-shallows, and the wash could not be followed from impact up the beach and back. The lead agreed
-with the rejection.
-
-A later revisit starts from the unmerged `build/waters` checkpoint `4643da8d1450` and the
-tested renderer `4907a7425f26`. The handoff retains the whole-beach movie, foam-hidden controls,
-depth and cut records, and reproducers. WP20.4 passed locally. WP20.1, WP20.2, WP20.3 and WP20.5
-remain open. The first-look stop ended this attempt before the candidate’s Chrome review or
-unloaded 67% comparison. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md) ·
-[Decision evidence](../../../.orchestrate/evidence/WATERS/WP20/bounded-strip/README.md).
+Parked. For a later revisit, resume at `4643da8d1450` on `build/waters`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP20-handoff.md)
