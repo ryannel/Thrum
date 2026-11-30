@@ -212,7 +212,7 @@ sheet), in what order (a layer and a sort value), and how (a tint, a flash colou
 **World rows** are extracted from the tick page at each committed tick by the game's scene source, as 3D
 instances are, and carry the entity's stable identity and slot. Rows are stored in slot order and only rows that
 changed are uploaded. The vertex stage interpolates position, rotation (by the shorter arc) and scale between the
-previous and the committed endpoint at the frame's alpha. Everything else steps at the tick.
+previous and the committed endpoint at the frame's alpha. The tick supplies the row's base appearance and order.
 
 A world row interpolates only when the same identity, at the same slot generation, was extracted at the previous
 tick of the same timeline. Otherwise it is drawn at its committed pose. So a sprite that spawns into a reused
@@ -220,6 +220,26 @@ slot, or a world that was rewound, never slides.
 
 **Frame animation** is the game changing a row's frame by tick. It is therefore in step with the world: it holds
 during a pause and replays after a rewind.
+
+**Appearance for one picture (WP7).** During preparation of an encoded picture, the scene source may supply
+appearance changes for retained world rows alongside its view and frame rows. The host uses one sample of the
+published pair and alpha for the frame functions and the draw. Existing sources implementing `SceneSource::sprites`
+supply an empty set by default. A change addresses a row of this publication by slot, generation and stable
+identity. A missing or stale target is skipped and counted. A source supplies at most one resolved change per row.
+
+The SDK resolves its screen's clip to a sheet and named frame, and supplies any tint, horizontal flip or hide
+requested for the picture. The renderer resolves the frame against the sheet publication used by the draw, with
+the usual pivot, trim and missing-frame handling. Unspecified fields take their values from the extracted row.
+A flip mirrors the art about its pivot. Both published pose endpoints still reach the vertex stage, which uses
+the host's alpha. Hiding a sprite omits its draw for this picture and preserves its place in the retained order.
+The base row, its order key and its history belong to extraction. The next picture starts from that base even
+when the tick holds or the host dropped the preceding picture. The SDK owns the playback clock and asks again
+for persistent effects. T2 reads the composed draw through its existing submitted-output taps.
+
+Keep reusable storage bounded by world capacity. On repeated pictures of a publication, visit the supplied
+changes and the rows whose prior appearance needs restoring. Upload only changed packed values and update the
+visible order when membership changes. Styling one row requires neither a new extraction nor a sort of the
+retained world order.
 
 **Frame rows** are a list the game gives with each frame, for things that are not simulated: a cursor, a damage
 number, a mark. They have the same fields, no identity and no interpolation, and are drawn in the same pass and
@@ -541,7 +561,8 @@ product exists. An embedded sheet is rebuilt from its retained bytes after devic
 
 **A frame, in order.** The host reads the tick page. On a new tick the game's scene source extracts world rows;
 the engine updates the kept order and uploads changed rows and the order list. The game
-gives the view for this frame's alpha and its frame rows. Residency's upload pass copies. The sprite pass clears
+gives the view for this frame's alpha, its frame rows and any appearance changes for retained world rows.
+The engine applies those changes for this draw. Residency's upload pass copies. The sprite pass clears
 the target to the scene's background colour and draws once. Tone encodes it, capture reads it if asked, and present copies it to the surface. In
 the float mode present writes the transfer into the float target and capture reads that target. While a capture
 of the 8-bit stage is enabled on a float-mode host, the 8-bit transfer also writes the display image, and that
@@ -562,7 +583,7 @@ Provided, as [the module list](../ARCHITECTURE.md#interfaces-track-3) names them
 
 | Interface | To | What it is |
 |---|---|---|
-| **Sprite rows** | `SWARM`, any 2D game | Mechanisms 2 to 5: the view, world rows and frame rows, the order key and band |
+| **Sprite rows** | `GAME-SDK`, `SWARM`, any 2D game | Mechanisms 2 to 5 cover the view, world rows, frame rows and their order. WP7 lets a source style a retained world row for one picture. |
 | **Sheets** | `SWARM`, `GAME-UI` | Mechanisms 6 to 8: the source folder, the two kinds, frames by name, embedded sheets |
 | **The sprite pass at another stage** | `GAME-UI` | The pass takes its target, view and rows as inputs. `GAME-UI` runs a second instance at the interface stage with a view in output pixels and its paint list as rows. A glyph is a frame, so a font product cooks to a sheet. This module proves only the scene's instance |
 | **Crowd view** | `SESSION` | A program that draws `SIM-2D`'s reference crowd, as a diagnostic |

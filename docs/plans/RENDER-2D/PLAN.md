@@ -82,3 +82,11 @@ the Crowd view a window launch that forces the display record; its other proofs 
 [the 2D creator guide](../../SPRITE-SCENES.md) how a 2D game declares itself eligible for the EDR surface and
 what a colour above white does in each mode, and record the float mode in the 2D rows of the maturity ledger,
 with its look on the panel not judged. [WP6 items](DONE.json)
+
+## WP7 A frame function can dress a moving world sprite while the GPU interpolates its pose
+
+Extend the public 2D scene source and frame preparation under [sprite rows](DESIGN.md#3-sprite-rows).
+Use the small `sprite_rows` host fixture for the submitted-output guard. The overlap needs two retained
+rows whose sort values cross inside the band, so losing the retained order would change a visible pixel.
+The fixture can supply a resolved clip frame directly. The SDK owns clip playback and the game captures.
+[SDK handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)

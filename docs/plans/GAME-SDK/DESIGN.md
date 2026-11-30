@@ -4404,7 +4404,7 @@ that give the core its shape, and what would change each:
 | The 3D index, fixed collision from meshes and a heightfield, and the 3D character move | `SIM-3D`, a new module (O8) | `Space3d` is its index, one for each layer; `Level3d` is its fixed collision, built from the level's recipe |
 | The mix, its voices and each target's sound output | `AUDIO`, a new module (O8) | `Audio`, the `Sound` look and `Screen<Music>` say what should be heard. Nothing heard is world state |
 | The frame, the recipe, reconstruction, EDR, the governor | `APPLE-TILE`, `APPLE-PRESENTATION` | None. A game gets them by default |
-| Sprite rows, sheets, the 2D scene | `RENDER-2D` | Maps `Sprite`, `Shape2d`, the tile layer and `Transform2d` to rows |
+| Sprite rows, sheets, the 2D scene | `RENDER-2D` | Maps `Sprite`, `Shape2d`, the tile layer and `Transform2d` to rows. For a cooked entity sprite, supplies its published pose pair at extraction and the frame function's resolved appearance for each picture. The GPU interpolates the endpoints at the same host alpha the function read. [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) |
 | Sky, Sun, air | `ATMOSPHERE` | `Sky` sets its inputs |
 | Cooked products and live edits | `CONTENT-LOOP`, `COOKED-DRAW` | Resolves the catalog's names; gives an entity's `Model` its cooked mesh row and a placement to the cooked placement as built; cooks content files; in a game with 3D space, gives a running game no new mesh or terrain whose cooked collision differs from the one it started with |
 | The 3D scene's entity rows and the passes that place them | `thrum-render` | Maps an entity's `Model`, its material and `Transform3d` to a row |

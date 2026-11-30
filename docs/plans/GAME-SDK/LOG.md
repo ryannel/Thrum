@@ -1086,3 +1086,8 @@
   the reviewer's standalone probe passed for both shapes and both recipe orders. All twelve
   item commands passed on the Mac.
   [Target evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#simultaneous-floor-and-wall-impacts)
+
+- 2026-11-30 GAME-SDK WP3 reached `4d46734eea74` on `build/game-sdk` with its nine executable item
+  checks passing. Skylark styled the hero through a single-pose frame row. WP3.10 needs the cooked
+  hero on the GPU's paired-pose path, which depends on RENDER-2D WP7.
+  [Handoff and target evidence](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)

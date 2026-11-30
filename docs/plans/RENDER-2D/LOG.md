@@ -369,3 +369,7 @@
   EDR and SDR launches of V1 and the Crowd view selected their respective surfaces. The V1
   observer recorded clipped 8-bit frames before and after replacing its float surface.
   [Target evidence](../../../.orchestrate/evidence/RENDER-2D/WP6/README.md)
+
+- 2026-11-30 WP7 supplies the picture-local appearance requested by GAME-SDK WP3.10. The renderer keeps
+  the world row and its pose pair, and the SDK resolves the clip and other screen state for each picture.
+  [Builder’s handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)

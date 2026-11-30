@@ -608,6 +608,7 @@
       "status": "blocked",
       "depends_on": [
         "RENDER-2D:WP4",
+        "RENDER-2D:WP7",
         "CONTENT-LOOP:WP1",
         "HOST:WP4",
         "CREATOR:WP1",

@@ -48,31 +48,20 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
-## WP21 Linked game fixtures run within the fast test budget
+## WP21 Linked game fixtures run within the fast test budget: done
 
-Use the existing `thrum::it` target and the fixture isolation described in the design. Record all
-fifteen selected names, their first-attempt times and the overlapping builder activity from one focused run under
-normal load.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP21-review.md)
 
-## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window
+## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window: done
 
-Prove one-way support from the returned landing position (WP12.6), compare tiled walls with a fixed
-rectangle (WP12.11), and read authored and fixture content through a rule (WP12.12).
-Use [section 7](DESIGN.md#7-space-and-the-level) for collision and
-[section 10](DESIGN.md#10-content-assets-saves-and-settings) for the field matrix.
-Keep example D’s rules and game tests in `skylark`. WP3 adds the screen and sheet catalog.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
 
-Try the bare Cargo build in WP3.1 first. [Section 1](DESIGN.md#1-a-game-one-crate-one-package-one-value)
-defines the digest that WP5 will reuse. `cargo play` can call WP2's rules check, but an editor that
-runs Cargo alone still has to recognise the rules compiled into its binary.
-
-The Mac, browser and offscreen entry points share [HOST's game contract](../HOST/DESIGN.md).
-[The existing sheet guide](../../SPRITE-SHEETS.md) describes the cooked products the SDK's catalog
-feeds. The device records exercise those entry points through [T2 capture](../T2-CAPTURE/DESIGN.md).
-Keep the record drivers named in the item checks with the module's evidence. WP4 introduces the
-settings panel, WP6 adds the games' interface, and WP13 adds file recording and replay.
+Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
+Once [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) lands, route Skylark's cooked hero through the
+retained world row. For WP3.10, trace the published pair and host alpha from the frame function to the GPU draw.
+Refresh the affected Mac, Chrome and offscreen T2 captures. Keep the record drivers with the module's evidence.
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
