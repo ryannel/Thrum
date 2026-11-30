@@ -605,7 +605,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "not_started",
+      "status": "blocked",
       "depends_on": [
         "RENDER-2D:WP4",
         "CONTENT-LOOP:WP1",
@@ -712,7 +712,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_dependency",
+        "what": "WP3.10 needs an approved RENDER-2D interface that lets frame functions style retained sprite rows while the GPU interpolates their poses.",
+        "work": {
+          "commit": "4d46734eea74dbb3781762e8486c7731e0e7482f",
+          "branch": "build/game-sdk",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/GAME-SDK/WP3-handoff.md"
+      }
     },
     {
       "id": "WP4",
