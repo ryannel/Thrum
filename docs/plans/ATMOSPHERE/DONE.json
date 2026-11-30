@@ -1090,11 +1090,11 @@
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
-      "quality_bar": "The redraw parent and WP12’s governor-off comparison at matched Sun and camera poses set the reference for the sky, ground light and rough reflection through twilight, scrub and cut.",
+      "quality_bar": "The redraw parent and WP12\u2019s governor-off comparison at matched Sun and camera poses set the reference for the sky, ground light and rough reflection through twilight, scrub and cut.",
       "items": [
         {
           "id": "WP16.1",
-          "statement": "The chart producer amortises eligible work and reduces repeated GPU work on the governed routes. Every readable stage including reflection level 6 meets WP12’s submission-age and input-step bounds. Required spread-1 updates, cut recovery, per-level encoding and retry on an unsubmitted frame follow WP12.",
+          "statement": "The chart producer amortises eligible work and reduces repeated GPU work on the governed routes. Every readable stage including reflection level 6 meets WP12\u2019s submission-age and input-step bounds. Required spread-1 updates, cut recovery, per-level encoding and retry on an unsubmitted frame follow WP12.",
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
           "ask": "Trace the schedule and production work on a slow clock, irregular submission, fast scrub, skipped submission and cut. Do the WP12 schedule and GPU probes still cover diffuse, mixed reflection encodings and the oldest mip on the first frame readers consume?",
           "target": "mac-metal",
@@ -1125,7 +1125,7 @@
         },
         {
           "id": "WP16.4",
-          "statement": "The governed hardware Chrome path retains WP12’s twilight and rapid-scrub cues.",
+          "statement": "The governed hardware Chrome path retains WP12\u2019s twilight and rapid-scrub cues.",
           "inspect": "1. At 1x does the sequence track the WP12 governor-off sky and light? 2. Through the 1.5-degree-per-submission scrub, the first cut frame and return to the game clock, do the sky patch, shaded ground and level-6 surface track the matched pose without a lag or flash? A Mac-only implementation may carry the approved Chrome inspection forward with identical release inputs.",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -1133,7 +1133,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

@@ -22,7 +22,10 @@
       "output": 2654,
       "turns": 1
     },
-    "at": "2026-11-29T21:06:47Z"
+    "at": "2026-11-29T21:06:47Z",
+    "items_owed": [
+      "WP16"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -972,6 +975,16 @@
         "checked": "08516161fdcb94ba00b732c37ed1f32e8e588a06",
         "at": "2026-11-29T21:55:02Z"
       }
+    },
+    "WP16": {
+      "definitions": "c41ad3fbcda134a765543c0b3c8a01fdfd6dbdbb714338f1a2cf6e89e4d28bae",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
+        "at": "2026-11-30T02:35:28Z"
+      },
+      "ends_stretch": true
     }
   },
   "decisions": [
@@ -1037,11 +1050,15 @@
     {
       "task": "The main-branch check workspace-tests fails on 17eb0a5b0165, and the script couldn't tell which commit broke it (bisect is running). Run record: .git/orchestrate/main-checks/workspace-tests/runs/1795983837201-17eb0a5b0165.json, logs beside it. Two different failures in two attempts, each passing in the other attempt, so both look load-sensitive rather than broken:\n1. scripts/test_apple_tile_matrix_selection.py, test_completion_and_refusals (arm='route', cancellation='SIGTERM'): the ready file never appeared (line 390, check_fixed_cancellation). APPLE-TILE WP14 (just Done) split fixed comparisons and realtime motion in this area.\n2. thrum-sea::it ambient_gpu::metal_ambient_matches_independent_model_early timed out at 30 s while ~190 GPU tests ran on a loaded machine, and again alone at 10 s.\nFind the cause of each and plan the fix in the owning module as its next work package: make the test independent of machine load (wait on the event, not a wall-clock budget) or move it to the long tier, per the tiered-tests rule. Don't raise timeouts as the fix.\n",
       "at": "2026-11-29T21:05:04Z"
+    },
+    {
+      "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and prove headroom and resolution of ordinary frame-side misses on both complete governed 67% routes. The builder's handoff, .orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/v1-frame-cost-wp5 at c3363b762ee8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP V1-FRAME-COST WP7: builder: <where the plan provides it>`. The lead's direction: this is V1's critical path, so plan the next repair as a general optimisation pass, not one more single-change trial (the Sun blocker read trial earned nothing). The handoff shows large CPU-side costs on the exit: 4.0 ms of frame policy and 4.35 ms of command encoding before one missed interval, which alone exceed the 8.33 ms interval. Plan work packages that attack the biggest measured costs together: the render worker's frame policy and encoding (reuse or cache what doesn't change per frame, move work off the critical thread, encode in parallel where Metal allows), slot admission and present timing (the APPLE-PRESENTATION WP17 host-side admission changes), and the GPU remainder (0.38 ms valley and 1.69 ms exit p95, including the 1.06 ms chart and reflection work, amortised while keeping WP12's currency and cues). The governed runs overlapped heavy builder load; say which figures need the quiet sitting (APPLE-PRESENTATION WP17, which the lead runs with builders paused) and which can be judged under load. Split the work so independent parts can build in parallel where files don't overlap. Keep the 67% floor.",
+      "at": "2026-11-30T02:35:28Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T21:05:04Z"
+    "at": "2026-11-30T02:35:28Z"
   },
   "design_history": [
     {

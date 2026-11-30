@@ -554,12 +554,12 @@
       }
     },
     "WP7": {
-      "definitions": "8555707ce60274649d148ef8116386e71fdf84eda38eda99bb28e0ea418c3eb5",
+      "definitions": "b9dbab19f05340ccc1b2ccb117b449efc1d45cb338ac1348ef211e99c86db9da",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 3",
-        "at": "2026-11-29T17:55:36Z"
+        "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and p",
+        "at": "2026-11-30T02:35:28Z"
       }
     }
   },
@@ -583,11 +583,15 @@
     {
       "task": "Unblock V1-FRAME-COST WP5. The builder wrote: WP5 needs valid per-draw Metal repeats and a matched source or runtime comparison that explains the historical increase on both routes within repeat spread. Handoff: .orchestrate/evidence/V1-FRAME-COST/WP5-handoff.md; work on build/v1-frame-cost-wp5 at 02f1b11bdfba (unmerged).\n\nThe lead's decision: WP5 has found what it was for. Bypassing the mapped Sun visibility lookup (owned by ATMOSPHERE) removes 2.2 ms of forward time on the valley and 3.7\u20134.2 ms on the exit at the historical ticks, the same size as the +3.4 / +2.9 ms historical increase. Exact per-draw attribution within repeat spread is not worth more time: Xcode replay keeps stalling or returning empty timings, and the project's rule is proof proportional to risk. Revise WP5 so it closes on the dominant cause it has measured (with the receipts it already has, plus whatever compact fixture is cheap to finish), and send the repair to WP6: a cheaper mapped Sun lookup that passes the approved look, measured by actual whole-frame return on both Apple routes at the 67% floor. Drop the requirement for per-draw Metal replay repeats. The ~46 GiB of Metal traces under tmp/v1-frame-cost/wp5/ need not be kept once the plan no longer depends on them; say so in the plan. A plan you keep ends with `KEEP V1-FRAME-COST WP5: builder: <where the plan provides it>`.\n",
       "at": "2026-11-29T19:39:17Z"
+    },
+    {
+      "task": "V1-FRAME-COST WP7 needs something no plan provides yet. The builder wrote: Schedule the next Mac frame-side repair and prove headroom and resolution of ordinary frame-side misses on both complete governed 67% routes. The builder's handoff, .orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/v1-frame-cost-wp5 at c3363b762ee8, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP V1-FRAME-COST WP7: builder: <where the plan provides it>`. The lead's direction: this is V1's critical path, so plan the next repair as a general optimisation pass, not one more single-change trial (the Sun blocker read trial earned nothing). The handoff shows large CPU-side costs on the exit: 4.0 ms of frame policy and 4.35 ms of command encoding before one missed interval, which alone exceed the 8.33 ms interval. Plan work packages that attack the biggest measured costs together: the render worker's frame policy and encoding (reuse or cache what doesn't change per frame, move work off the critical thread, encode in parallel where Metal allows), slot admission and present timing (the APPLE-PRESENTATION WP17 host-side admission changes), and the GPU remainder (0.38 ms valley and 1.69 ms exit p95, including the 1.06 ms chart and reflection work, amortised while keeping WP12's currency and cues). The governed runs overlapped heavy builder load; say which figures need the quiet sitting (APPLE-PRESENTATION WP17, which the lead runs with builders paused) and which can be judged under load. Split the work so independent parts can build in parallel where files don't overlap. Keep the 67% floor.",
+      "at": "2026-11-30T02:35:28Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-29T19:39:17Z"
+    "at": "2026-11-30T02:35:28Z"
   },
   "design_history": [
     {

@@ -270,7 +270,7 @@
     {
       "id": "WP7",
       "name": "Both routes cover the remaining frame cost at 67% output",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "APPLE-PRESENTATION:WP20",
         "APPLE-TILE:WP16",
@@ -302,7 +302,7 @@
           "id": "WP7.3",
           "statement": "On each complete governed Apple tile route at 67% the combined shipping repair shows positive GPU-span headroom at p50 and p95 against 8.33 ms and resolves reproducible ordinary frame-side misses. Capture-off interval accounts and paired detailed accounts cover both orders and the retained repairs at the same release. Contended witnesses retain their host samples and unexplained misses.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost frame-headroom",
-          "ask": "From candidate receipts, recompute the headroom on each route, the parent/fix spread and ordinary misses by cause. For occupied-slot misses join the occupying submission’s completion to retirement and next admission. For encode/submit misses join scheduled CPU and elapsed policy, finish, submit and actual present to the request deadline. Do comparable repeats resolve each reproduced frame-side cause with the two slots, governor, redraw and approved cues intact? Reconcile the combined result with the 2.08/4.30 ms original median deficits and 0.382/1.685 ms lighter p95 deficits. Does any reproduced frame-side deficit remain, or is the original ordinary miss pattern still unexplained?",
+          "ask": "From candidate receipts, recompute the headroom on each route, the parent/fix spread and ordinary misses by cause. For occupied-slot misses join the occupying submission\u2019s completion to retirement and next admission. For encode/submit misses join scheduled CPU and elapsed policy, finish, submit and actual present to the request deadline. Do comparable repeats resolve each reproduced frame-side cause with the two slots, governor, redraw and approved cues intact? Reconcile the combined result with the 2.08/4.30 ms original median deficits and 0.382/1.685 ms lighter p95 deficits. Does any reproduced frame-side deficit remain, or is the original ordinary miss pattern still unexplained?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -331,17 +331,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "Schedule the next Mac frame-side repair and prove headroom and resolution of ordinary frame-side misses on both complete governed 67% routes.",
-        "work": {
-          "commit": "c3363b762ee8157f7f6bd712e3dcc685196e16b7",
-          "branch": "build/v1-frame-cost-wp5",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/V1-FRAME-COST/WP7-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",
