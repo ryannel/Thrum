@@ -9,6 +9,7 @@ use std::{
 };
 
 mod check_schedule;
+// platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
 #[cfg(target_os = "macos")]
 mod merge_capacity;
 mod merge_retry;
