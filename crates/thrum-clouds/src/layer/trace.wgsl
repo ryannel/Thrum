@@ -163,17 +163,23 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
                     var sun_depths=vec2(0.0);
                     var diffuse=vec3(0.0,0.0,1.0);
                     if sunlit {
-                        sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,placed.x>0.0);
-                        diffuse=vec3(sun_depths,1.0);
-                        if placed.x>0.0 && cloud.light_samples>0u {
-                            diffuse=cloud_placed_diffuse(point,world,footprint,sun_alignment,sun_depths,placed.x/upper_sigma);
+                        if sparse && cloud.light_samples == 0u {
+                            let bank_sun = cloud_bank_sun(point, world, footprint);
+                            sun_depths = vec2(bank_sun.beam_depth, bank_sun.bank_depths.y);
+                            diffuse = vec3(bank_sun.bank_depths, 1.0);
+                        } else {
+                            sun_depths=cloud_local_sun(point,world,at,footprint,sun_alignment,placed.x>0.0);
+                            diffuse=vec3(sun_depths,1.0);
+                            if placed.x>0.0 && cloud.light_samples>0u {
+                                diffuse=cloud_placed_diffuse(point,world,footprint,sun_alignment,sun_depths,placed.x/upper_sigma);
+                            }
                         }
                         if per_pixel && !sparse_stops {
                             sun_depths += vec2(fog_depth);
                             diffuse = vec3(diffuse.xy + vec2(fog_depth), diffuse.z);
                         }
                     }
-                    let vertical = select(column.yz, max(column.yz, sun_depths * vec2(0.6, 0.35)), sparse);
+                    let vertical = select(column.yz, max(column.yz, diffuse.xy * vec2(0.6, 0.35)), sparse);
                     var source=cloud_source_with_diffuse(solar,phase,sun_depths.x,diffuse.xy,diffuse.z,
                         vertical,light_angles,at,transmission);
                     if bank>0.0 && placed.x==0.0 && sunlit {

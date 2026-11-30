@@ -180,7 +180,7 @@ impl Field {
             visit(HeapedPlume {
                 origin: [
                     cell.centre[0],
-                    kind.base + (life - 1.0) * height * 0.60,
+                    kind.base + (life - 1.0) * height,
                     cell.centre[1],
                 ],
                 half_width: [width, width * (0.61 + 0.32 * random(303))],

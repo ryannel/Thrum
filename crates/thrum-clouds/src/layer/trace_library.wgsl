@@ -38,12 +38,12 @@ fn cloud_march_sun_depth(point:vec3<f32>,direction:vec3<f32>,reach:f32,
 // Return its actual length so the cached tail starts exactly at its end.
 fn cloud_bank_segment(point: vec3<f32>, direction: vec3<f32>, reach: f32,
                       footprint: f32) -> vec2<f32> {
-    let step = clamp(footprint * 0.66, 66.0, 235.0);
+    let step = clamp(footprint * 0.65, 64.0, 210.0);
     var marched = 0.0;
     var depth = 0.0;
     var occupied_until = 0.0;
     let air_offset = vec3(cloud.volume.x, 0.0, cloud.volume.y);
-    for (var i = 0u; i < 24u && marched < reach && depth < 32.0; i++) {
+    for (var i = 0u; i < 56u && marched < reach && depth < 72.0; i++) {
         if marched >= occupied_until {
             let interval = weather_ray_interval(point + direction * marched + air_offset,
                                                 direction, cloud.bank_noise.w);
@@ -51,7 +51,7 @@ fn cloud_bank_segment(point: vec3<f32>, direction: vec3<f32>, reach: f32,
             marched = min(reach, marched + interval.x);
             if interval.x == interval.y || marched >= reach { continue; }
         }
-        let width = min(min(reach, occupied_until) - marched, max(step, 0.17 * marched));
+        let width = min(min(reach, occupied_until) - marched, max(step, 0.08 * marched));
         let sample = point + direction * (marched + 0.5 * width);
         depth += cloud_coarse_column(sample, max(footprint, 0.5 * width)).x * width;
         marched += width;
@@ -59,30 +59,34 @@ fn cloud_bank_segment(point: vec3<f32>, direction: vec3<f32>, reach: f32,
     return vec2(marched, depth);
 }
 
-fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> vec2<f32> {
+struct CloudBankSun {
+    beam_depth: f32,
+    bank_depths: vec2<f32>,
+}
+
+fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> CloudBankSun {
     let direction = mapping.path_border.xyz;
     let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
         * (1.0 - smoothstep(260.0, 580.0, footprint));
     if resolve == 0.0 {
-        return cloud_sun_depths(world, world.y).xy;
+        let cached = cloud_sun_depths(world, world.y).xy;
+        return CloudBankSun(cached.x, cached);
     }
     let extent = vec2(cloud.heights.y - point.y, point.y - cloud.heights.x);
-    let reach = min(vec2(4100.0), extent / direction.y);
+    let reach = min(vec2(8400.0), extent / direction.y);
     let forward = cloud_bank_segment(point, direction, reach.x, footprint);
     let back = cloud_bank_segment(point, -direction, reach.y, footprint);
-    let light = cloud_sun_depths(world + direction * forward.x, world.y);
-    let shade = cloud_sun_depths(world - direction * back.x, world.y - direction.y * back.x);
-    let above = light.x + forward.y;
-    let below = back.y + max(shade.y - shade.x, 0.0);
-    return mix(light.zy, vec2(above, above + below), resolve);
+    let tail = cloud_sun_depths(world + direction * forward.x, world.y);
+    // Distant banks attenuate the direct beam. Multiple scattering filling
+    // this bank is governed by the depth through its own occupied segment.
+    let beam_depth = mix(tail.z, tail.x + forward.y, resolve);
+    let bank_depths = mix(tail.zy, vec2(forward.y, forward.y + back.y), resolve);
+    return CloudBankSun(beam_depth, bank_depths);
 }
 
 fn cloud_local_sun(point:vec3<f32>,world:vec3<f32>,distance:f32,footprint:f32,sun_alignment:f32,placed:bool)->vec2<f32> {
     let samples = cloud.light_samples;
-    if samples == 0u {
-        if cloud.sparse_stops != 0u { return cloud_bank_sun(point, world, footprint); }
-        return cloud_sun_depths(world,world.y).xy;
-    }
+    if samples == 0u { return cloud_sun_depths(world,world.y).xy; }
     let path = mapping.path_border.xyz;
     // At high Sun the local interval is short. Its midpoint resolves the
     // current lobe, while the cumulative path supplies the remaining column.
