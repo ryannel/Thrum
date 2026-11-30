@@ -1291,15 +1291,15 @@ So the takes that decide are made in one sitting with the other builders paused,
 - **Two routes.** The valley route WP11 used, and the exit flythrough on the exit configuration's Apple recipe
   row, launched as `SHOWCASE` WP7 launches it, from its first tick to its last. The second is the populated
   scene the owner will see, and a value promoted on the bare valley alone could fail there.
-- **A step holds** when, on each route, two takes at it serve every refresh interval from the route's first
-  tick to its last, and no take made at it in the sitting misses an interval for a cause in the frame: both
-  frame slots occupied, no drawable acquired, or a present call that came late or shared its interval. A take
-  that misses only because the display link sent a callback late or not at all is the host's. It is kept,
-  listed and made again.
+- **A step holds** when two D17.2 selection takes on each route serve every refresh interval from the route's
+  first tick to its last. A frame-side miss in any D17.2 selection or closing take at that step rules it out.
+  Frame-side causes are both frame slots occupied, no drawable acquired, or a late or shared present call.
+  A selection or closing take that misses only because the display link sent a callback late or not at all
+  is the host's. It is kept, listed and made again.
 - **The step chosen is the largest that holds, and every larger step is ruled out.** Selection takes use the
   WP4 handoff candidate with WP17's frame-rate change. The launch setting forces the step and the record says
-  so. One frame-side miss on either route rules out that step. For every step larger than the one
-  chosen, the sitting's record holds such a take: 100%, 85% and 75% when 67% is chosen, and none when 100% is.
+  so. For every step larger than the one chosen, the sitting's record holds a selection take with a
+  frame-side miss on either route: 100%, 85% and 75% when 67% is chosen, and none when 100% is.
   A miss at one larger step says nothing of the others, because the governor chooses its own render scale and
   tier at each output scale, and the planner's fit, made at the governor's floor, puts those runs in no order.
   A larger step whose takes miss only for the host is tried again until it holds or misses for the frame.
@@ -1320,8 +1320,8 @@ redraw parent and WP16 producer on the governed exit flythrough at 67% output an
 admission policy. Pair mandatory refresh submissions at the same route inputs, due stages, tier and drawn extent.
 For each pair, total the GPU time of the producer and all affected reader passes in each build, charging shifted
 reads and writes to the submission that uses them. Record the median of the paired differences (redraw parent
-minus WP16) in milliseconds. Either sign or zero satisfies D17.6. D17.2's selection and closing takes decide cadence
-and output scale.
+minus WP16) in milliseconds. Either sign or zero satisfies D17.6. Keep both timing takes and the cause of each missed
+interval in the sitting record. Only D17.2's selection and closing takes decide cadence and output scale.
 
 **The picture at the chosen scale.** D11.6's four cue windows are captured again, complete, and read as
 [the evidence conventions](#evidence-conventions) say. The frames judged are the ones the closing takes'

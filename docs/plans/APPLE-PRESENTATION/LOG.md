@@ -871,3 +871,8 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   The callback and worker trace audit verified 24 projected submission misses and 14 projected slot misses.
   The mode proof recorded two stale-policy discards. Under-load timings credit 0 ms of whole-frame budget.
   [Mac Metal attribution evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/projection-attribution/README.md)
+
+- 2026-11-30 Design review, Must Fix 1. WP17's step rule and D17.2 now judge cadence only from selection
+  and closing takes. Each larger step needs a selection take with a frame-side miss. Both D17.6 timing takes
+  and their misses stay in the sitting record, so a late present by the redraw parent can be audited without
+  disqualifying a release that holds 120 Hz at 67%.
