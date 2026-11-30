@@ -549,11 +549,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             },
         )
         .expect("tap");
-    let (file, encoding) = if temporal {
-        // The portable TAAU routes use a bounded raw spool so compression
-        // does not compete with the live renderer. Packaging runs afterward.
-        ("motion.spool.raw", SpoolEncoding::Raw)
-    } else if wind_sweep
+    let (file, encoding) = if wind_sweep
         || quarter_turn
         || sea_vista
         || history_transitions
