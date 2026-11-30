@@ -2105,7 +2105,77 @@
     },
     "WP10": {
       "definitions": "91b95aff93d630ed9f0701917731aa949830ee71ef73f8d22a6a8600962a8073",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "62a72efe66e0c3c4de3e25d9f78a357e11ede6c0",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "fail",
+            "WP10.2": "fail",
+            "WP10.3": "fail",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "fail",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "fail",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "findings": [
+            {
+              "name": "Gale chase can reject an ordinary frame",
+              "repeat": false
+            },
+            {
+              "name": "Strong trough clamps the Metal low eye",
+              "item": "WP10.3",
+              "repeat": false
+            },
+            {
+              "name": "Strong trough clamps the Chrome low eye",
+              "item": "WP10.8",
+              "repeat": false
+            },
+            {
+              "name": "Mac panel offers no clickable wind preset",
+              "item": "WP10.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome panel offers no clickable wind preset",
+              "item": "WP10.2",
+              "repeat": false
+            },
+            {
+              "name": "Shared lens composition cost is unmeasured",
+              "item": "WP10.11",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails five of its fourteen items. On both targets a visitor must type the wind preset, and an ordinary Strong trough prevents the deck camera from maintaining one metre of clearance. The GPU timings establish the caustic savings but leave part of the lens cost unresolved, and a separate supported Gale chase can stop submitting frames on Metal.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 348949,
+            "cached": 17965056,
+            "output": 41359,
+            "turns": 1
+          },
+          "at": "2026-11-30T12:00:20Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
