@@ -61,6 +61,9 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
 Once [RENDER-2D WP7](../RENDER-2D/DESIGN.md#3-sprite-rows) lands, route Skylark's cooked hero through the
 retained world row. For WP3.10, trace the published pair and host alpha from the frame function to the GPU draw.
+Mark the hero for picture transforms at extraction. Submit its selected frame and picture-local appearance,
+including flash colour and amount, scale and offset, through WP7. WP3.10 follows the SDK's flash across a
+dropped picture and checks the restored geometry and black marking after expiry.
 Refresh the affected Mac, Chrome and offscreen T2 captures. Keep the record drivers with the module's evidence.
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
@@ -80,8 +83,9 @@ Keep captures and timing records in the work package's evidence.
 
 WP3 supplies the play context, pointer capture and solo pause. [GAME-UI WP4](../GAME-UI/DESIGN.md)
 supplies focus, hit testing and input routing for the submitted layout. Use example E's card loop
-and the windowless roster to exercise a returning player's hand. WP5 covers the network connection,
-WP7 the phone shell and WP15 the pad.
+for the live insertion in WP6.7. Offer A, B and C from the start. First declare only A and B, then
+insert C between them while B has focus. Use the windowless roster to exercise a returning player's
+hand. WP5 covers the network connection, WP7 the phone shell and WP15 the pad.
 
 ## WP13 A game saves a run with the things in it and resumes it from its title screen, keeps each player's own progress, and a recorded run replays in a test
 

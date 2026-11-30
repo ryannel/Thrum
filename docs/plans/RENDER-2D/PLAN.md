@@ -91,6 +91,11 @@ of marked A's at the same height. With upright embedded frames, the distance fro
 centre is √(15² + 1²), about 15.03 units. Bounding only A's base frame with the four-texel margin gives
 a combined reach of 11.90 units including both bands. Its selectable 16×2 frame raises that reach to 24.29.
 Use distinct opaque colours and sample inside the two-unit overlap on each tick.
+Repeat the four sort values with A marked for picture transforms and B at 52 units. In each submitted
+picture double the selected frame's scale and offset its pivot 24 units right. A then covers x = 24 to 56
+relative to its extracted pivot. B lies beyond the art-only bound even if it includes just one of the two
+transforms. Read the same overlap sequence at B. The moving-row part of this fixture also checks the
+existing flash mix on an opaque black marking and restoration when the picture override expires.
 For WP7.2 follow a picture-selected named handle through the cooked lookup in
 [`sprite/pass/cooked.rs`](../../../crates/thrum-render/src/sprite/pass/cooked.rs). WP7.3 follows the host's
 view-validation and encoding calls. The SDK owns clip playback and the game captures.

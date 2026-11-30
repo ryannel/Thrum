@@ -385,3 +385,8 @@
 - 2026-11-30 WP7 design review 2, finding 1. Moved B from six to 14 units right of A in WP7.1.
   Both spacings leave an opaque overlap with A's selected frame. At 14 units the CPU exchange calculation
   gives B, A, B, A with A's padded base bound and B, B, B, A when its bound includes the selected frame.
+- 2026-11-30 [GAME-SDK design review](../../../.orchestrate/evidence/GAME-SDK/design-review.md), finding 1.
+  WP7 carries the picture's flash colour and amount, scale multiplier and pivot offset on the retained draw.
+  Extraction marks rows that may move or grow for a picture. Their same-layer neighbours use the band even
+  before a frame function supplies a transform. WP7.1 reads the flash on black and adds the 52-unit overlap
+  to the existing clip case. WP7.2 traces both pose endpoints and the overrides to the draw.

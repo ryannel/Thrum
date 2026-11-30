@@ -1091,3 +1091,16 @@
   checks passing. Skylark styled the hero through a single-pose frame row. WP3.10 needs the cooked
   hero on the GPU's paired-pose path, which depends on RENDER-2D WP7.
   [Handoff and target evidence](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md)
+
+- 2026-11-30 [Design review](../../../.orchestrate/evidence/GAME-SDK/design-review.md), finding 1.
+  WP3.10 now follows an opaque black marking through a dropped flash start, a lit submission and expiry,
+  with one-picture scale and offset on the moving sprite. RENDER-2D WP7 supplies all four values on the
+  retained draw and treats a transformable row as near across its layer for ordering. Section 9 describes
+  the SDK's side. The WP3 design table now names WP7 to match the scheduled dependency.
+- 2026-11-30 Finding 2. Section 9 uses tree setters for value edits and permits a replacement tree for
+  sibling changes. WP6.6 checks selection by key after reordering. WP6.7 follows the live router's focus
+  on B through insertion, discard and submission to the award for B.
+- 2026-11-30 Finding 3. Example A opens the result as a modal with Play again as its only button.
+  WP6.8 and WP6.9 require Enter from initial focus to take a scored run back to play at zero.
+- 2026-11-30 Finding 4. WP4.4 and WP4.5 compare the lit granite and its cast-shadow outline at two
+  decorative turns with fixed camera, Sun and world transform in the existing Mac and Chrome sequences.

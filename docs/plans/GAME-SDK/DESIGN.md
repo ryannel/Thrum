@@ -1462,7 +1462,15 @@ and what gets past is caught, where it shows, by the digests a match compares.
   tint, an offset, a drawn line and the interface are described again by the next run. A clip asked for with
   `play` goes on until another is asked for, and asking again for the one playing does not restart it. A
   `flash(0.3)`, a `burst` and anything drawn `.lasting(seconds)` are kept by the SDK as this screen's state and
-  played out, so one started in a picture that is never shown appears in the next.
+  played out, so one started in a picture that is never shown appears in the next. On a moving sprite
+  the SDK supplies the flash colour and amount on each picture until the duration expires on the screen's
+  clock. A white flash lights even opaque black texels inside the sprite's outline. A picture's scale
+  acts about the sprite pivot and its offset moves that pivot relative to the GPU-interpolated position.
+  At extraction the SDK marks rows reachable through `Shown<Sprite>` as eligible for picture transforms.
+  Where the function chooses its entity at runtime, every sprite it could address gets the mark before
+  ordering. For each picture the SDK supplies the chosen row's overrides through the same renderer
+  callback that selects its frame, tint, flip and visibility.
+  [Sprite-row contract](../RENDER-2D/DESIGN.md#3-sprite-rows) · [Ordering bound](../RENDER-2D/DESIGN.md#4-order)
 - A clip chosen with `Shown` is timed by the frame. A look every player must see at the same moment, such as
   a coin that spins in step, is `Sprite::new(..).looping(clip)` on the entity, timed from the tick. A rule
   that depends on a moment of an animation owns that moment as a `Timer`.
@@ -1512,10 +1520,16 @@ and what gets past is caught, where it shows, by the digests a match compares.
 
 **The interface.**
 
-- **A frame function describes the interface each frame with `Ui`, and the SDK keeps
-  [GAME-UI](../GAME-UI/DESIGN.md)'s tree**, changing only what differs, so an interface that did not change
-  costs one draw. A control is the same control from one frame to the next by its place in the description,
-  and controls made in a loop take a `.key(..)`.
+- **A frame function describes the interface each frame with `Ui`.** A control gets its identity from
+  its place in the description. Within a loop, its parent's identity and its `.key(..)` identify it
+  across sibling insertions and reordering. The adapter keeps the [GAME-UI](../GAME-UI/DESIGN.md)
+  tree for a repeated description and uses its setters for changes such as score text or an enabled
+  button. A repeated description with the same drawing inputs reuses layout and paint.
+- When the child list changes, the adapter builds a replacement with `Tree::new` in the new order,
+  reusing the node IDs of surviving keys and their scope. The router and open scope live across the
+  rebuild. On submission the adapter gives the router the input layout that was drawn and uses that
+  picture's node-to-key mapping for activations. A discarded picture leaves the last submitted layout
+  and mapping active. Thus B, focused in [A, B], keeps focus in [A, C, B], and Enter chooses B.
 - **A modal is an exclusive scope.** While it is open this screen's
   [input context](#5-players-actions-and-control) is off, by the rule for any change of context, and
   direction keys move its focus. Local actions with no context are still read, so the key that opened a pause
@@ -3221,8 +3235,7 @@ fn game_over(scene: &mut Scene<GameOver>) {
 }
 
 fn show_result(mut ui: Ui, over: Res<GameOver>, mut request: Request) {
-    ui.center(|ui| {
-        ui.title("Game over");
+    ui.modal("Game over", |ui| {
         ui.text(format!("You dodged {} rocks.", over.dodged));
         if ui.button("Play again").clicked() {
             request.scene(Play); // Enter, a click and a tap all press the button
@@ -3247,7 +3260,9 @@ fn a_rock_that_reaches_the_ship_ends_the_run() -> thrum::Result {
 What the reader did not write: a window, a device, a clock, a schedule, component registration, interpolation
 between ticks, sprite batching, a web page, or a line for Chrome. `cargo play` opens it on the Mac and
 `cargo play --web` serves it to Chrome. It needs no art: shapes draw with no asset. `game_over` has no camera:
-a scene without one shows its background and its interface and draws nothing else.
+a scene without one shows its background and its interface and draws nothing else. The result modal
+opens an exclusive focus scope. Its only button, Play again, receives initial focus. After the result
+is submitted, Enter activates that button through GAME-UI's default binding.
 
 The one piece of structure is the `rules` block, and it is the SDK's first sentence written down: rules
 change the world, and everything outside the block only shows it. A rule left outside it is named at startup
@@ -4532,7 +4547,7 @@ a module not yet built come after WP7, so nothing `SWARM` waits on waits for the
 | WP2 | Sections 5 and 8 and `Space2d`: the numbers page and the rules check; action maps and how a button's presses are counted, players as stays in seats, a controlled character, bots; the crowd on the SDK, equal on three targets, with its cost | `SIM-2D:WP3`, Done |
 | WP21 | [Linked game fixtures under builder load](#linked-game-fixtures-run-within-the-fast-test-budget-wp21) | Nothing |
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
-| WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | Nothing still open |
+| WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the rest of settings: local settings and the panel, and a shared setting's panel edit admitted at a tick. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu) | `GAME-UI:WP4` |
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick | Its own WP6 |
@@ -4656,8 +4671,9 @@ first work package that has everything it uses, so no item waits on a later one.
   and the tick rate low enough to see, so its `Transform3d` holds two different turns at two adjacent ticks:
   pictures captured between those ticks show the rock at turns between the two, its lit faces and its cast
   shadow together, and with `turn` taken out of the scene the same capture shows it still. Then the
-  decorative turn alone: `turn_rock` turns the rock in every picture through `Shown<Model>` while its
-  `Transform3d` does not change. A built-in cube does not stand in for the rock. An orbiting rig whose
+  decorative turn alone: with the camera and Sun fixed, two pictures at distinct `turn_rock` angles
+  show the granite's lit faces and cast-shadow outline turning together through `Shown<Model>` while
+  its published `Transform3d` stays fixed. A built-in cube does not stand in for the rock. An orbiting rig whose
   distance a frame function changes through `Screen<Camera3d>`, which goes on orbiting. A rule that calls
   `players.face` for a player, after which a later rule of that tick reads the new heading, a frame sampled
   before it turns the heading only by what the mouse moved since, and the rig cuts to it. And example B's

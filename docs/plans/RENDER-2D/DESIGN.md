@@ -232,13 +232,17 @@ view from its `SpriteFrame`, and encoding uses that frame with an empty list of 
 At extraction the source marks the world rows whose appearance a picture may change, so the renderer can bound
 their art before ordering them. A change addresses a marked row of this publication by slot, generation and
 stable identity. A missing or stale target is skipped and counted. A source supplies at most one change per row.
-For a cooked clip the SDK supplies the sheet slot and the stable handle obtained from the frame name, alongside
-any tint, horizontal flip or hide. The renderer passes that slot and handle to the same resolver as a base row.
+For a cooked clip the SDK supplies the sheet slot and the stable handle obtained from the frame name. The
+picture may also supply tint, horizontal flip, visibility, flash colour and amount, a scale multiplier and
+a pivot offset in world axes. The renderer passes the slot and handle to the same resolver as a base row.
 The sheet publication bound for this draw supplies the packed frame index, rectangle, density and trim offset
 from the pivot, including after a repack. A missing name takes the base row's missing-frame path.
 Unspecified fields take their values from the extracted row.
-A flip mirrors the art about its pivot. Both published pose endpoints still reach the vertex stage, which uses
-the host's alpha. Hiding a sprite omits its draw for this picture and preserves its place in the retained order.
+A flip mirrors the art about its pivot. The vertex stage interpolates the published endpoints at the host's
+alpha, multiplies that scale about the pivot and adds the offset to the interpolated position. The defaults
+are unit multiplier and zero offset. The fragment stage uses the row's existing flash mix after tinting,
+with the picture's flash colour and amount when supplied. This lights an opaque black texel and preserves
+the silhouette's alpha. Hiding a sprite omits its draw for this picture and preserves its place in the retained order.
 The base row, its order key and its history belong to extraction. The next picture starts from that base even
 when the tick holds or the host dropped the preceding picture. The SDK owns the playback clock and asks again
 for persistent effects. T2 reads the composed draw through its existing submitted-output taps.
@@ -272,19 +276,26 @@ their bounding circles at the committed pose, each grown by `b`, touch:
   the other's.
 - Other world-row pairs exchange on the exact key. Layers always draw in increasing order.
 
-For an ordinary row the circle encloses its base frame. For a row marked for picture changes it encloses every
+For an ordinary row the circle encloses its base frame. For a row marked for art changes alone it encloses every
 frame the picture can select from the scene's sheets, about the committed pivot. Cache the greatest absolute
 corner offsets on each axis across those frames in world units, using each frame's pivot, trim, sheet density
 and the draw's maximum filter margin. The two axis maxima, multiplied by the absolute committed scales, give
 the half-extents of a box whose half-diagonal is the circle radius. It covers either horizontal flip and any
 rotation. A large frame can therefore keep two neighbours inside the band even on a picture that selects the
-small base frame. Only marked rows pay for that wider bound. Compute the maxima when preparing the sheets and
+small base frame. Compute the maxima when preparing the sheets and
 refresh them with a changed sheet publication before settling order for its draw. With the same tick and sheets,
 changing, hiding or restoring art reuses the retained list.
 
-WP7.1 tests that bound with an ordinary neighbour beyond the reach of the marked row's base frame,
-even with the maximum filter margin and both bands. The wider selected frame covers the neighbour,
-so their shared opaque pixel reveals which row the retained order puts in front.
+At extraction the source distinguishes rows a picture may scale or displace from rows it may only change
+the art on. For the former, permitted picture offsets and scales have no declared maximum. Treat such a
+row as near every world row on its layer when settling order. This conservative bound covers the transformed
+art even on a held tick when the next picture first moves it. It takes one flag in the existing neighbour
+comparison. The layer, sort value and exchange threshold still come from extraction. The SDK uses this
+mark for sprites a frame function can scale or offset, without asking the game author for a bound.
+
+WP7.1 reads a shared opaque pixel in two cases. With changes to art alone the selectable frame reaches
+beyond the base circle. With picture transforms allowed, the scaled and displaced frame reaches beyond
+the entire art-only bound. In both cases the same neighbour stays in front until the sort values cross the band.
 
 Exchanges go on until no two neighbours in the list should exchange. A world row with no valid history (a spawn,
 a reused slot, a new timeline) enters the list in exact key order with the rows on either side of it.
