@@ -858,3 +858,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   comparisons cover both launch orders and distinguish reply-drain retirement from a clock conversion error.
   Both repaired arms recorded zero shared present intervals. The loaded comparison credits 0 ms of whole-frame
   budget. [Review repair evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/review-fix/README.md)
+
+- 2026-11-30 WP20 gives a late fixed-rate callback one chance at the next open deadline and retires the
+  callback sequence on reply. In the Mac exit delay replay, the previous host made zero calls in the replay
+  window. The repaired host made 72, including eight from late requests with both slots free. The 20 scoped
+  tests passed. Both repaired arms recorded zero shared intervals in the complete two-order comparison,
+  which credits 0 ms of whole-frame budget. [Mac recovery evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP20/late-delivery/README.md)
