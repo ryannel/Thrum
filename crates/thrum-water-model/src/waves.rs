@@ -158,6 +158,36 @@ pub struct Surface {
 }
 
 impl Map {
+    /// The wet surface's height for a camera sampling its incident light.
+    ///
+    /// # Errors
+    /// Rejects nonfinite inputs or a nonconvergent wave field.
+    pub fn wet_height(
+        &self,
+        field: &Field,
+        point: [f64; 2],
+        time: f64,
+    ) -> Result<Option<f64>, WaterError> {
+        if !time.is_finite() || point.iter().any(|v| !v.is_finite()) {
+            return Err(WaterError::new("surface", "nonfinite point or time"));
+        }
+        let Some(map) = self.sample(point) else {
+            return Ok(None);
+        };
+        if self.surf.is_some() || self.flow.is_some() || self.rain.is_some() {
+            let surface = self.surface_on_row(field, point, time, map)?;
+            return Ok(surface.wet.then_some(surface.sample.height));
+        }
+        let (limited, _) = self.limited(field, point, map);
+        let mut height = map.row.level;
+        for (layer, gain) in field.layers.iter().zip(limited.gains) {
+            height += layer
+                .height(point, time, gain)
+                .map_err(|_| WaterError::new("surface", "invalid or nonconvergent waves"))?;
+        }
+        Ok(map.bed.is_none_or(|bed| height > bed).then_some(height))
+    }
+
     /// Evaluate the map and the wave field at a physical point and time.
     /// # Errors
     /// Rejects nonfinite input or a nonconvergent sea evaluator.

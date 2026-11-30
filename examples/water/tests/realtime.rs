@@ -913,9 +913,12 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 let host = runtime.host();
                 let source = host.world().source();
                 let clock = host.last_submitted_clock().expect("submitted dive clock");
+                let pose_only = thrum_render::synthetic::FrameLighting::Diagnostic(
+                    thrum_render::synthetic::SyntheticLight::default(),
+                );
                 let camera = host
                     .source()
-                    .frame(source, clock.presentation_alpha, extent, None)
+                    .frame(source, clock.presentation_alpha, extent, Some(pose_only))
                     .expect("submitted dive view")
                     .view
                     .camera_position();
