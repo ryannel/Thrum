@@ -8,7 +8,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ### Needs you now
 
-- CLOUDS WP26 The owner judges the candidate sky in the valley: Blocked: Needs User Feedback, WP26.2: The owner has accepted the replacement sky shown in WP26.1 as a whole from the valley floor. (Judge the replacement in the two fair pans and the held sunset on both targets and accept or reject the linked checkpoint and form digest.). You judge it from the evidence the lead shows you
+- Nothing.
 
 ### Choices made for you
 
@@ -375,6 +375,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - Exact images run on busy main and elapsed motion runs in a scheduled quiet window (BASELINE-GUARD WP4): Not Started · [plan](BASELINE-GUARD/PLAN.md)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10): Ready for Review · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP10-review.md)
+- The owner judges the candidate sky in the valley (CLOUDS WP26): In Progress · [plan](CLOUDS/PLAN.md)
 - Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13): Ready for Review · [plan](RIVERS/PLAN.md)
 - GATE-TIME WP5 The first 20 Rust landings after the speedups meet the five-minute target: Blocked: Needs Context: WP5.1 needs a shipped speedup and a new acceptance window defined by planning. The lead finds the missing fact, or asks you for it
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): Not Started · [plan](GAME-SDK/PLAN.md)
@@ -537,7 +538,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU | Done 14 Nov |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP10 of 30 · Ready for Review |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
-| 17 | CLOUDS | The weather: a sky from clear to overcast with placed cloud volumes, and mist, fog and low cloud on the ground, which shade and light the world | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP26 of 25 · Blocked: Needs User Feedback |
+| 17 | CLOUDS | The weather: a sky from clear to overcast with placed cloud volumes, and mist, fog and low cloud on the ground, which shade and light the world | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP26 of 25 · In Progress |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP13 of 13 · Ready for Review |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14 and WP16 to close | Waiting: On Dependency, WATERS:WP10, WATERS:WP14 |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
