@@ -94,8 +94,12 @@ Use distinct opaque colours and sample inside the two-unit overlap on each tick.
 Repeat the four sort values with A marked for picture transforms and B at 52 units. In each submitted
 picture double the selected frame's scale and offset its pivot 24 units right. A then covers x = 24 to 56
 relative to its extracted pivot. B lies beyond the art-only bound even if it includes just one of the two
-transforms. Read the same overlap sequence at B. The moving-row part of this fixture also checks the
-existing flash mix on an opaque black marking and restoration when the picture override expires.
+transforms. Read the same overlap sequence at B. Give A's blue 16×2 pixel frame one opaque yellow
+column at index 1 (zero-based). With one output pixel per world unit, a pixel centre 26.5 units right
+of A's extracted pivot maps to (26.5 − 24) / 2 = 1.25 in the selected frame. Sampling from the
+extracted pivot gives 13.25, in a blue column. This pixel lies clear of B.
+The moving-row part of the fixture checks the existing flash mix on an opaque black marking and
+restoration when the picture override expires.
 For WP7.2 follow a picture-selected named handle through the cooked lookup in
 [`sprite/pass/cooked.rs`](../../../crates/thrum-render/src/sprite/pass/cooked.rs). WP7.3 follows the host's
 view-validation and encoding calls. The SDK owns clip playback and the game captures.

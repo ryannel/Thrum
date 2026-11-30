@@ -238,8 +238,9 @@ a pivot offset in world axes. The renderer passes the slot and handle to the sam
 The sheet publication bound for this draw supplies the packed frame index, rectangle, density and trim offset
 from the pivot, including after a repack. A missing name takes the base row's missing-frame path.
 Unspecified fields take their values from the extracted row.
-A flip mirrors the art about its pivot. The vertex stage interpolates the published endpoints at the host's
-alpha, multiplies that scale about the pivot and adds the offset to the interpolated position. The defaults
+The picture pivot is the interpolated position at the host's alpha plus the world-axis offset. The final
+signed scale is the interpolated scale times the picture multiplier on each axis, with a horizontal flip
+reversing the X sign. The quad uses this pivot and signed scale to place the selected frame. The defaults
 are unit multiplier and zero offset. The fragment stage uses the row's existing flash mix after tinting,
 with the picture's flash colour and amount when supplied. This lights an opaque black texel and preserves
 the silhouette's alpha. Hiding a sprite omits its draw for this picture and preserves its place in the retained order.
@@ -373,7 +374,9 @@ A sheet is **pixel** or **smooth**.
   Integrate the kernel over the source texel intervals for normalized, nonnegative weights. Keep this
   filter's support within 1.25 source texels on either side in each magnified axis.
 
-  Near 2×, reconstruct over a frame-local neighbourhood using continuous projected texel coordinates.
+  Near 2×, map the output pixel centre back into the selected frame by inverting the same transform that
+  placed its quad. Both the source texel and the phase within it use the final picture pivot and signed scale,
+  with the quad's rotation, density and trim. Reconstruct over the resulting frame-local neighbourhood.
   Cover the full off-grid transition, including the phases where output sample centres cross texel
   edges on one or both axes. The builder can vary the weights with subpixel phase or neighbouring
   texels, consider both axes jointly and use a wider footprint within the existing gutter. The

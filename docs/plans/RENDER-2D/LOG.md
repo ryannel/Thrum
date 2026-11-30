@@ -399,3 +399,7 @@
 - Both Mac Metal recipes passed the submitted-pixel fixture, including the two overlap distances, discard
   isolation and the callback lifecycle. The cooked Metal fixture proved that a selected name follows its
   new packed rectangle and pivot-relative trim. [Builder evidence](../../../.orchestrate/evidence/RENDER-2D/WP7/README.md)
+- 2026-11-30 WP7 design review 3, Must Fix 1. Quad placement and pixel-art reconstruction now share the
+  final picture pivot and signed scale in the design. WP7.1 requires a submitted pixel on an opaque yellow
+  marking in the existing aligned 2× picture. The displaced pivot selects column 1 there. The extracted
+  pivot selects blue column 13. The same picture still supplies the overlap read at B.
