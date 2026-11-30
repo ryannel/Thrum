@@ -49,6 +49,10 @@ fn open_water_is_the_sea_evaluator_and_calm_basin_is_its_level() {
             let a = map.surface(&field, point, t).unwrap();
             let b = field.layers[0].evaluate(point, t).unwrap();
             close(a.sample.height, 2.0 + b.height);
+            close(
+                map.wet_height(&field, point, t).unwrap().unwrap(),
+                a.sample.height,
+            );
             assert_eq!(a.sample.slope, b.slope);
             assert_eq!(a.sample.velocity, b.velocity);
             close(a.sample.height_dt, b.height_dt);
@@ -58,9 +62,14 @@ fn open_water_is_the_sea_evaluator_and_calm_basin_is_its_level() {
     let basin = basin();
     let s = basin.surface(&field, [10.0, 10.0], 12.0).unwrap();
     close(s.sample.height, 3.0);
+    assert_eq!(
+        basin.wet_height(&field, [10.0, 10.0], 12.0).unwrap(),
+        Some(3.0)
+    );
     assert_eq!(s.sample.slope, [0.0; 2]);
     assert_eq!(s.sample.velocity, [0.0; 3]);
     assert!(!basin.surface(&field, [30.0, 10.0], 12.0).unwrap().wet);
+    assert_eq!(basin.wet_height(&field, [30.0, 10.0], 12.0).unwrap(), None);
 }
 
 #[test]

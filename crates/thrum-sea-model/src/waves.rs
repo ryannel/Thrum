@@ -44,10 +44,13 @@ impl Component {
 
     /// Phase at an anchor, reduced in f64 before a GPU adds local coordinates.
     pub fn anchored_phase(self, anchor: [f64; 2], time: f64) -> f64 {
-        (self.wave_vector[0].mul_add(anchor[0], self.wave_vector[1] * anchor[1])
+        self.phase_at(anchor, time).rem_euclid(TAU)
+    }
+
+    fn phase_at(self, anchor: [f64; 2], time: f64) -> f64 {
+        self.wave_vector[0].mul_add(anchor[0], self.wave_vector[1] * anchor[1])
             - self.frequency() * time
-            + self.phase)
-            .rem_euclid(TAU)
+            + self.phase
     }
 }
 
@@ -151,6 +154,39 @@ impl LongWaves {
             c.amplitude *= gain;
         }
         Self::new(components, self.choppiness)
+    }
+
+    /// Height at a fixed world point using the supplied amplitude gain.
+    ///
+    /// # Errors
+    /// Rejects invalid inputs or a nonconvergent horizontal displacement.
+    pub fn height(&self, point: [f64; 2], time: f64, gain: f64) -> Result<f64, SeaError> {
+        if self.choppiness != 0.0 {
+            return self
+                .scaled(gain)?
+                .evaluate(point, time)
+                .map(|wave| wave.height);
+        }
+        if !time.is_finite() || point.iter().any(|v| !v.is_finite()) || !(0.0..=1.0).contains(&gain)
+        {
+            return Err(SeaError::InvalidInput);
+        }
+        let mut height = 0.0;
+        for component in &self.components {
+            let phase = component.phase_at(point, time);
+            if !phase.is_finite() {
+                return Err(SeaError::NonConvergent);
+            }
+            // Cosine already reduces the phase. Keep the model's explicit reduction at
+            // large coordinates or times, where its rounding can affect the answer.
+            let phase = if phase.abs() < 65_536.0 {
+                phase
+            } else {
+                phase.rem_euclid(TAU)
+            };
+            height += (component.amplitude * gain) * phase.cos();
+        }
+        Ok(height)
     }
 
     /// Evaluate the parametric sheet once at a rest place, without inversion.
