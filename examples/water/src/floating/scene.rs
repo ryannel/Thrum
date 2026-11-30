@@ -271,11 +271,10 @@ fn build_scene(
     profile.optics = optics_arm
         .is_none_or(|(enabled, _)| enabled)
         .then(thrum_water::Optics::default);
-    // The fleet's Side / Chase control and optics height can place the eye
-    // below a crest. Prepare the lens for both fleet views so it can resolve
-    // the medium at the actual eye after live edits.
-    profile.underwater = optics_arm.is_none()
-        && demo.is_none_or(|demo| matches!(demo.view, WakeView::Chase | WakeView::LensCost));
+    // Every visitor camera accepts a live optics height that can put the eye
+    // below a crest. Prepare the lens for the scene and let it admit work
+    // using the actual eye. The fixed optics comparison keeps its own profile.
+    profile.underwater = optics_arm.is_none();
     profile.query = Some(QueryLimits {
         points: 2048,
         max_age: 3,
