@@ -85,7 +85,7 @@ impl Queue {
         Ok(Self { directory, lock })
     }
 
-    /// Called under the queue lock. A ticket's inode is leased by the wrapper and, once
+    /// Called under the queue lock. A ticket's inode is leased by the supervisor and, once
     /// started, by its test. An abandoned ticket can be removed without checking or reusing PIDs.
     fn live_tickets(&self) -> io::Result<Vec<Ticket>> {
         let mut tickets = Vec::new();
@@ -139,7 +139,7 @@ impl Queue {
     fn try_admit(&self, ticket: &mut Ticket, parent: libc::pid_t) -> io::Result<bool> {
         if interrupted(parent) {
             return Err(io::Error::other(
-                "Nextest exited while waiting for test capacity",
+                "first-pass wrapper exited while waiting for test capacity",
             ));
         }
         let tickets = self.live_tickets()?;
@@ -168,7 +168,7 @@ extern "C" fn mark_interrupted(_: libc::c_int) {
 
 #[expect(
     unsafe_code,
-    reason = "the wrapper traps cancellation so it can stop the separate test process group"
+    reason = "the wrapper and supervisor trap cancellation so the test process group can be stopped"
 )]
 fn trap_cancellation() -> io::Result<()> {
     let action = libc::sigaction {
@@ -192,7 +192,23 @@ fn interrupted(parent: libc::pid_t) -> bool {
 
 #[expect(
     unsafe_code,
-    reason = "the test must retain the capacity lease if the wrapper dies"
+    reason = "Nextest cancellation is delivered to the separate supervisor process"
+)]
+fn cancel_supervisor(child: &Child) -> io::Result<()> {
+    let pid = libc::pid_t::try_from(child.id()).map_err(io::Error::other)?;
+    // SAFETY: the wrapper has not reaped this child, so the PID cannot be reused.
+    if unsafe { libc::kill(pid, libc::SIGTERM) } == -1 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() != Some(libc::ESRCH) {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+#[expect(
+    unsafe_code,
+    reason = "the test must retain the capacity lease if the supervisor dies"
 )]
 fn inherit_lease(command: &mut Command, lease: &File) {
     let fd = lease.as_raw_fd();
@@ -247,6 +263,32 @@ fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
 pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let parent = parent_pid();
     trap_cancellation()?;
+    // Nextest can kill its wrapper without warning. Keep the execution deadline
+    // and lease in a separate process group that survives that loss.
+    let mut supervisor = Command::new(std::env::current_exe()?)
+        .arg("__merge-first-supervise")
+        .arg(std::process::id().to_string())
+        .args(command)
+        .process_group(0)
+        .spawn()?;
+    let status = loop {
+        if let Some(status) = supervisor.try_wait()? {
+            break status;
+        }
+        if interrupted(parent) {
+            cancel_supervisor(&supervisor)?;
+            break supervisor.wait()?;
+        }
+        thread::sleep(EXECUTION_POLL);
+    };
+    if !status.success() {
+        return Err(format!("first-pass supervisor exited with {status}").into());
+    }
+    Ok(())
+}
+
+pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::TaskResult {
+    trap_cancellation()?;
     let (program, args) = command
         .split_first()
         .ok_or("missing first-pass test command")?;
@@ -263,7 +305,7 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
         return Err("invalid Nextest run ID".into());
     }
     let queued = timestamp()?;
-    let lease = Queue::open(PathBuf::from(directory))?.admit(run, weight, parent)?;
+    let lease = Queue::open(PathBuf::from(directory))?.admit(run, weight, wrapper)?;
     let mut command = Command::new(program);
     command.args(args).process_group(0);
     // The system shell may strip the loader settings that Nextest supplies.
@@ -275,6 +317,9 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
         }
     }
     inherit_lease(&mut command, &lease);
+    if interrupted(wrapper) {
+        return Err("first-pass wrapper exited before test execution".into());
+    }
     let started = timestamp()?;
     let clock = Instant::now();
     let mut child = command.spawn()?;
@@ -291,7 +336,9 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
             };
             break (outcome, elapsed);
         }
-        if elapsed >= FAST_TEST_LIMIT || interrupted(parent) {
+        // Once started, the case keeps its own execution clock even if Nextest's
+        // wrapper is killed. Explicit cancellation still stops the process group.
+        if elapsed >= FAST_TEST_LIMIT || INTERRUPTED.load(Ordering::Relaxed) {
             stop_case(&mut child)?;
             let outcome = if elapsed >= FAST_TEST_LIMIT {
                 "timeout"

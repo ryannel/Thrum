@@ -979,10 +979,14 @@ fn main() -> TaskResult {
         return merge_retry::run_test(gate.parse()?, test);
     }
     #[cfg(target_os = "macos")]
-    if let [command, test @ ..] = args.as_slice()
-        && command == "__merge-first"
-    {
-        return merge_capacity::run_test(test);
+    match args.as_slice() {
+        [command, test @ ..] if command == "__merge-first" => {
+            return merge_capacity::run_test(test);
+        }
+        [command, wrapper, test @ ..] if command == "__merge-first-supervise" => {
+            return merge_capacity::supervise(wrapper.parse()?, test);
+        }
+        _ => {}
     }
     // Locate the checkout at runtime; no build-machine path is embedded in the tool.
     let root = env::current_dir()?;
