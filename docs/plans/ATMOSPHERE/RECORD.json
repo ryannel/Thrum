@@ -1603,7 +1603,7 @@
       }
     },
     "WP16": {
-      "definitions": "273f9f789fdd2ff46714d07b494a681564b299a7d7d33e04fee9563e0241643f",
+      "definitions": "af0e1a92cc46e794ea98866cf0cedda375f94f6a619d2bcc5740c93a61cfc9a3",
       "reviews": [
         {
           "verdict": "fail",
@@ -1684,36 +1684,10 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 2 Must ",
-        "at": "2026-11-30T02:49:50Z"
+        "task": "Change ATMOSPHERE WP16.2's acceptance criterion. Lead's decision, within approved scope (owner's performance policy: bes",
+        "at": "2026-11-30T10:20:29Z"
       },
-      "ends_stretch": true,
-      "ready_for_review": {
-        "commit": "0d5df54a4981073880d215ca5815714a8b3a0134",
-        "checked": "6a73eab62ea1eb01fc6b7de66cc08d8725be4a93",
-        "at": "2026-11-30T09:56:46Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 806655,
-          "cached": 117207040,
-          "output": 165685,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 1379141,
-          "cached": 222618112,
-          "output": 300428,
-          "turns": 3
-        }
-      }
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1872,11 +1846,15 @@
     {
       "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-30T02:49:50Z"
+    },
+    {
+      "task": "Change ATMOSPHERE WP16.2's acceptance criterion. Lead's decision, within approved scope (owner's performance policy: best-practice foundation, measure, no invented gates; proof proportional to risk). Review 2 (.orchestrate/evidence/ATMOSPHERE/WP16-review.md) verified producer savings in every arm: 0.066-0.073 ms median on the valley routes and 0.218-0.358 ms on the complete exit replays. Net savings on the valley routes were 0.106-0.155 ms in both orders. WP16.2 failed only because reader passes on the complete exit replay vary by about \u00b11 ms under shared builder load, which swamps a 0.2 ms net figure. A significant reader-inclusive net saving on a loaded Mac is not a resolvable proof. Revise WP16.2 to close on four things. First, a verified producer saving on matched mandatory refreshes in both orders on both complete routes. Second, a net reader-inclusive saving on the valley routes, as already shown. Third, a demonstration that the change cannot add reader work, either because the readers' inputs and dispatches are identical, or because reader-pass cost shows no regression beyond the measured noise band. Fourth, the quiet-machine, reader-inclusive exit figure moves to APPLE-PRESENTATION WP17's quiet 120 Hz sitting, which already owns that decision. Keep the item's other content, and record the change in the log. The builder's current evidence may already meet the revised criterion; say so if it does.\n",
+      "at": "2026-11-30T10:20:29Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T02:49:50Z"
+    "at": "2026-11-30T10:20:29Z"
   },
   "design_history": [
     {

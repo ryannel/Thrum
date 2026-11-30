@@ -1086,7 +1086,7 @@
     {
       "id": "WP16",
       "name": "Updating the sky and reflection charts costs less on the governed valley and exit",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -1098,10 +1098,10 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
           "ask": "Trace the WP12 schedule and GPU reader probes through the slow clock, irregular submissions, fast scrub and skipped submission. On a cut at unchanged inputs, do the cadence-1 and governed paths publish the stated stages, and can the first reader decode the governed cut\u2019s diffuse light and reflection levels, including level 6?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/review-fix/metal-currency.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.2",
@@ -1110,40 +1110,32 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.3",
           "statement": "The governed Mac retains the approved moving sky, ground lighting and rough reflection through twilight and camera cuts.",
           "inspect": "1. Beside the WP12 governor-off reference, does the whole sequence at 1x show the same continuous change of light? 2. At scrub entry and release and the valley camera cut, do matched sky, shaded ground and reflection frames track the new pose without a step, flash or stale level?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-mac.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.4",
           "statement": "The governed hardware Chrome path retains WP12\u2019s twilight and rapid-scrub cues.",
           "inspect": "1. At 1x does the sequence track the WP12 governor-off sky and light? 2. Through the 1.5-degree-per-submission scrub, the first cut frame and return to the game clock, do the sky patch, shaded ground and level-6 surface track the matched pose without a lag or flash? A Mac-only implementation may carry the approved Chrome inspection forward with identical release inputs.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-chrome.md",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Complete exit replays do not show a net saving in both orders",
-          "item": "WP16.2",
-          "different": "The prior review found no matched mandatory refresh on the authored exit clock. Exact inputs now match, but reader costs outweigh the producer saving in the complete WP16-first replays.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
