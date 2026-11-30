@@ -29,6 +29,9 @@ pub(crate) const BRINK: f64 = 2.5;
 pub(crate) const TERRACE: [f64; 2] = [2.75, 5.25];
 /// Where the channel's cliff into the tarn stands.
 pub(crate) const FOOT: f64 = 26.0;
+const TARN_BED: [[f64; 2]; 2] = [[FOOT, 1.0], [33.0, 15.0]];
+pub(crate) const WETTING_FOOT: f64 = 22.0;
+const WETTING_TARN_BED: [[f64; 2]; 2] = [[WETTING_FOOT, 2.5], [27.75, 13.25]];
 pub(crate) const MANNING: f64 = 0.04;
 const PLATEAU: f64 = 8.0;
 
@@ -62,19 +65,19 @@ pub(crate) fn floor(x: f64) -> f64 {
 }
 
 /// The bed at a world point.
-pub(crate) fn bed(banks: Banks, x: f64, z: f64) -> f64 {
+fn bed(banks: Banks, [[foot, z_min], [tarn_end, z_max]]: [[f64; 2]; 2], x: f64, z: f64) -> f64 {
     let off = z - CENTRE;
     let a = off.abs();
     // The tarn below both cliffs.
-    if (FOOT..33.0).contains(&x) && (1.0..15.0).contains(&z) {
+    if (foot..tarn_end).contains(&x) && (z_min..z_max).contains(&z) {
         return TARN - 1.0;
     }
-    if x >= FOOT {
+    if x >= foot {
         return PLATEAU;
     }
     // The terrace, below the second way out's cliff, runs on to the tarn.
     let terrace = banks.outlet - 2.0 - 0.02 * (x - NOTCH[0]);
-    if (13.0..FOOT).contains(&x) && (-TERRACE[1]..-TERRACE[0]).contains(&off) {
+    if (13.0..foot).contains(&x) && (-TERRACE[1]..-TERRACE[0]).contains(&off) {
         return terrace;
     }
     if x < 6.0 {
@@ -103,7 +106,7 @@ pub(crate) fn bed(banks: Banks, x: f64, z: f64) -> f64 {
     if notch && off < 0.0 && (HALF..BRINK).contains(&a) {
         return banks.outlet;
     }
-    if (13.0..FOOT).contains(&x) && (-TERRACE[0]..-BRINK).contains(&off) {
+    if (13.0..foot).contains(&x) && (-TERRACE[0]..-BRINK).contains(&off) {
         // The cliff's top edge: plateau between the outlet's cliff and the terrace.
         return if notch { terrace } else { bank };
     }
@@ -117,12 +120,22 @@ pub(crate) fn bed(banks: Banks, x: f64, z: f64) -> f64 {
     reason = "cell counts of a positive extent"
 )]
 pub(crate) fn lake(dx: f64, banks: Banks, range: [f64; 2]) -> (Grid, Declaration) {
-    let (nx, nz) = ((34.0 / dx).round() as usize, (16.0 / dx).round() as usize);
-    let origin = [0.5 * dx, 0.5 * dx];
+    let size = [(34.0 / dx).round() as usize, (16.0 / dx).round() as usize];
+    lake_in_rect([0.5 * dx; 2], dx, size, range, |x, z| {
+        bed(banks, TARN_BED, x, z)
+    })
+}
+
+fn lake_in_rect(
+    origin: [f64; 2],
+    dx: f64,
+    [nx, nz]: [usize; 2],
+    range: [f64; 2],
+    height: impl Fn(f64, f64) -> f64,
+) -> (Grid, Declaration) {
     let heights = (0..nx * nz)
         .map(|i| {
-            bed(
-                banks,
+            height(
                 origin[0] + (i % nx) as f64 * dx,
                 origin[1] + (i / nx) as f64 * dx,
             )
@@ -161,12 +174,23 @@ pub(crate) const HIGH: Banks = Banks {
 /// Banks the samples of a lake ranging from 3.1 m to 3.7 m reach in turn: the pool tops the
 /// ridge's notch between the lowest sample and the middle one (where it stands at 2.89 m and
 /// 3.08 m), and the second way out's sill between the middle one and the highest (3.26 m).
-pub(crate) const BANKS: Banks = Banks {
+const BANKS: Banks = Banks {
     ridge: 3.5,
     notch: 2.98,
     hollow: 2.7,
     outlet: 3.17,
 };
+
+/// The wetting valley keeps the fine ridge and side fall, with a shorter terrace and
+/// a smaller tarn. Its bed leaves a dry rim around the two basins and the chart margins.
+pub(crate) fn wetting_valley() -> (Grid, Declaration) {
+    let (grid, mut declaration) = lake_in_rect([0.625, 1.875], 0.25, [112, 49], RANGE, |x, z| {
+        bed(BANKS, WETTING_TARN_BED, x, z)
+    });
+    declaration.receivers[0].seed = [26.0, CENTRE];
+    declaration.receivers[0].extent = WETTING_TARN_BED;
+    (grid, declaration)
+}
 
 pub(crate) const WATER: WaterProfile = WaterProfile {
     margin_height: 0.3,

@@ -19,16 +19,34 @@
 use crate::support;
 use std::collections::VecDeque;
 use support::lake::{
-    BANKS, CENTRE, FOOT, HOLLOW, NOTCH, RANGE, RIDGE, lower_sample, sampled, stored, unjoined,
-    water,
+    CENTRE, HOLLOW, NOTCH, RANGE, RIDGE, WETTING_FOOT, lower_sample, solve_at_gauges, stored,
+    unjoined, water_at, wetting_valley,
 };
-use thrum_river_model::Grid;
+use thrum_river_model::{Grid, Profile, Samples};
 use thrum_water_model::{Below, Field, Map, RiverFile};
+
+fn solved_valley() -> (Grid, Samples, RiverFile, Map) {
+    let (grid, declaration) = wetting_valley();
+    let profile = Profile {
+        threads: 1,
+        ..Profile::default()
+    };
+    let (samples, file) = solve_at_gauges(&grid, &declaration, &profile);
+    let (map, _) = water_at(
+        &grid,
+        &file,
+        RANGE,
+        RANGE[0],
+        true,
+        [declaration.sources[0].seed, declaration.receivers[0].seed],
+    );
+    (grid, samples, file, map)
+}
 
 /// Whether cell `i` lies above the tarn's cliff, not in the tarn, where a chart's footprint
 /// also takes a strip of the tarn beyond its brink.
 fn above_tarn(grid: &Grid, i: usize) -> bool {
-    grid.point(i)[0] < FOOT
+    grid.point(i)[0] < WETTING_FOOT
 }
 
 /// The valley's charts: (reach index, body index) of the terrace's reach, the one the lowest
@@ -142,13 +160,12 @@ fn flood(
 
 #[test]
 fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge() {
-    let (grid, samples, file) = sampled(BANKS);
+    let (grid, samples, file, mut map) = solved_valley();
     let gauges = samples.gauges.clone();
     let z = grid.heights();
     let n = z.len();
     let [(tr, tb), (cr, cb)] = charts(&grid, &file);
     let terrace_name = file.reaches[tr].name.clone();
-    let (mut map, _) = water(&grid, &file, RANGE, RANGE[0], true);
     let field = still();
 
     // The hollow and the ridge's notch, on the channel's chart.
@@ -162,6 +179,7 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
     };
     let hollow: Vec<usize> = (0..n).filter(|&i| in_hollow(grid.point(i))).collect();
     let notch: Vec<usize> = (0..n).filter(|&i| in_notch(grid.point(i))).collect();
+    assert!(!hollow.is_empty() && !notch.is_empty());
     let channel = &file.reaches[cr];
     // The hollow is dry in the lowest sample and wet in the middle one; the ridge's wetting is
     // its lowest point's, the notch's.
@@ -207,11 +225,19 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
         .iter()
         .map(|s| s.path[s.path.len() - 1].place[0])
         .fold(f64::INFINITY, f64::min);
+    // From the landing to the lower end, outside any join's blend.
+    let below_landing: Vec<_> = terrace_wet
+        .iter()
+        .filter(|&&i| grid.point(i)[0] >= landing_x && unjoined(&file, tr, grid.point(i)))
+        .collect();
+    assert!(!below_landing.is_empty());
     println!(
         "samples at {gauges:?}; the ridge's notch wets at {ridge:.4} m, the second way out's lip at \
-         {lip:.4} m; {} hollow cells, {} terrace cells wet at the top, landing from x = {landing_x:.2} m",
+         {lip:.4} m; {} hollow cells, {} terrace cells wet at the top, {} unblended along the terrace \
+         from landing at x = {landing_x:.2} m to the lower end",
         hollow.len(),
-        terrace_wet.len()
+        terrace_wet.len(),
+        below_landing.len()
     );
 
     // Gauges either side of each wetting, the samples and between.
@@ -242,6 +268,7 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
             assert_eq!((hollow_wet, notch_wet), (0, 0), "at {g}");
         } else {
             assert_eq!(hollow_wet, hollow.len(), "at {g}");
+            assert!(notch_wet > 0, "at {g}");
         }
         // The terrace.
         let terrace_now = terrace_wet.iter().filter(|&&i| wet[i]).count();
@@ -251,11 +278,6 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
             assert_eq!((terrace_now, feeding_now), (0, 0), "at {g}");
         } else {
             assert!(feeding_now > 0, "at {g}");
-            // From the landing to the lower end, outside any join's blend.
-            let below_landing = terrace_wet
-                .iter()
-                .filter(|&&i| grid.point(i)[0] >= landing_x && unjoined(&file, tr, grid.point(i)))
-                .collect::<Vec<_>>();
             let dry: Vec<_> = below_landing
                 .iter()
                 .filter(|&&&i| !wet[i])
@@ -315,12 +337,11 @@ fn wetting_spreads_from_the_lower_sample_and_the_inflows_and_waits_for_its_gauge
 
 #[test]
 fn the_hollow_and_the_terrace_rise_from_nothing_with_no_step() {
-    let (grid, samples, file) = sampled(BANKS);
+    let (grid, samples, file, mut map) = solved_valley();
     let gauges = samples.gauges.clone();
     let z = grid.heights();
     let n = z.len();
     let [(tr, tb), (cr, cb)] = charts(&grid, &file);
-    let (mut map, _) = water(&grid, &file, RANGE, RANGE[0], true);
     let hollow: Vec<usize> = (0..n)
         .filter(|&i| {
             let p = grid.point(i);
@@ -432,7 +453,7 @@ fn the_hollow_and_the_terrace_rise_from_nothing_with_no_step() {
 
 #[test]
 fn the_rules_the_wetting_replaces_would_fail() {
-    let (grid, samples, file) = sampled(BANKS);
+    let (grid, samples, file, mut map) = solved_valley();
     let z = grid.heights();
     let n = z.len();
     let [(tr, tb), (cr, cb)] = charts(&grid, &file);
@@ -470,7 +491,6 @@ fn the_rules_the_wetting_replaces_would_fail() {
     assert_eq!(flooded, hollow.len());
     // A flood seeded only from the lower sample's wet cells, above the lip's wetting: it never
     // reaches the terrace the fall now feeds.
-    let (mut map, _) = water(&grid, &file, RANGE, RANGE[0], true);
     let g = f64::midpoint(samples.gauges[1], samples.gauges[2]) + 0.1;
     map.set_stage(0, g).unwrap();
     let (wet, level) = water_now(&map, &grid, &file, [(tr, tb), (cr, cb)]);
