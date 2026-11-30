@@ -998,3 +998,46 @@
   compiling or linking a game inside Nextest's per-test limit. The standalone `ids!` doctest checks
   that an untaken ID registers automatically and is refused during startup.
   [Mac evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#startup-timeout)
+
+### 2026-11-30 · WP12 diagnosis after four reviews
+
+- In [review 1](../../../.orchestrate/evidence/GAME-SDK/WP12-review-1.md), a row's lower
+  edge stopped a box climbing the wall (WP12.6), and an internal row face gave a circle too little
+  penetration depth (WP12.7). WP12.3 omitted the nearest field name. The other defects concerned a
+  scaled child's teleport, the sole action reader in a glyph, startup fixture IDs, nested validation,
+  content field types and storing a mark. All nine original probes passed on the second build.
+- [Review 2](../../../.orchestrate/evidence/GAME-SDK/WP12-review-2.md) found a ray missing the wall at a join,
+  a fixture ID missed in prefab defaults and a missing spelling suggestion for an enum value.
+  In [review 3](../../../.orchestrate/evidence/GAME-SDK/WP12-review-3.md), the outside ray worked,
+  but starting at the face still missed. A diagonal arrival also inherited a row normal and the wrong
+  approach speed. The prefab and enum probes passed. Each content repair admitted the last reported types.
+- In [review 4](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md), both earlier ray defects
+  were fixed. The reviewer's comparison of 200 rays and sweeps differed only at two optional corner grazes. Nine items
+  passed, including the platformer. The outstanding one-way failure has a separate cause. Four adjacent
+  one-way cells already compile to a single top face. At x = 34 the y-only starting scale in
+  `Segment::fixed_contact` rejects the returned centre y = 1.4999981 as below it.
+  `Moved2d::on_floor` reads a fresh resting query, so both that query and the next downward move lose it.
+  The diagnosis reran the third review's rays and the fourth review's ledge and Time-row probes on this checkout.
+- **WP12.6** previously checked a one-way arrival at an exactly representable height. It now follows
+  the reported endpoint through resting contact and a second downward step for both mover shapes. The
+  original fixed and mixed query suite stays in the item.
+- **WP12.11** adds the missing proof that splitting a solid into tiles preserves its exterior.
+  `Built::map` coalesces horizontally. `Level2d::hits` gets candidate contacts per run before
+  `Region` reconstructs the exterior, which left separate decisions for a box, a point ray at zero
+  and a later arrival. Section 7 puts exposed spans in the built collision and retains per-cell
+  overlap identity. A bounded seeded comparison uses one rectangle as an independent reference for
+  the partitioned wall. WP12.7's passing depth and concave-corner guards remain applicable.
+- **WP12.12** brings the repeated outside finding into WP12. Sections 2 and 10 already promise the
+  field types, and WP12 delivers the public content reader. Review 1 found the array, tuple and `Side`.
+  Review 2 found `Mark`, `Layer` and bounded text. Review 3 found `TickNumber` and `Rot3`. Review 4
+  found `PhaseClock`, `Timer` and `Cooldown`. The field readers were added independently after each review. The new item reads
+  the repaired families and the complete Time row, including the three current T0601 refusals.
+  WP12.3 keeps its original startup and refusal proof. WP8's reference check accounts for the full
+  field table once later SDK types exist.
+- Example D and the approved SDK design already require a hero to stand on the landed face and a rule
+  to read typed content. The new proofs use the existing headless SDK and the fixed-collision work
+  authorised by GAME-SDK seam ruling 1. They add no prerequisite in another module.
+
+- 2026-11-30 WP20 closed on its [item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json).
+  The [WP2 review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md) passed after WP20 landed.
+  WP12 uses the contact tolerance established by WP2.12 for both initial and reported contact.

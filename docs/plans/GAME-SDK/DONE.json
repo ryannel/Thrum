@@ -507,8 +507,8 @@
         },
         {
           "id": "WP12.6",
-          "statement": "A box and a circle use their own collider in a character move. They land on the floor, stop at a wall and pass up through a one-way tile before landing on it. moved.slide removes the velocity into the surface and preserves the tangent. A shape at rest beside the wall reports wall(). Floor, wall and ceiling normals point toward the mover. A Space2d ray and motion_of sweep over the level and a collider report the earliest contact as their order is reversed. The level hit has no entity. A move on its own layer hits itself at zero unless except(me) selects the other collider. A teleport marks the tick and skips a collider between its old and new places. Guard: small fixed and mixed-layer queries.",
-          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail",
+          "statement": "A unit box and a radius-0.5 circle use their own colliders, land on a floor and stop at a wall. moved.slide removes inward velocity and preserves the tangent. Floor, wall and ceiling normals point toward the mover, and a resting move beside the wall reports wall(). On the four one-way cells at x = 32..36 with top y = 1, each shape passes up from below. From (34,22) a step (0,-37) lands with an upward normal and zero depth. on_floor() is true at the returned position, and the next downward step (0,-0.1) from that position stays supported there within the initial contact tolerance. A short downward step from (34,1.49999) also begins touching and stays supported. A Space2d ray and motion_of sweep report the nearer of a level face and an entity as their order is reversed, with no entity on the level hit. On its own layer a move hits itself at zero and except(me) selects the other collider. Teleport marks the tick and cuts the sweep between the old and new places. Guard the fixed and mixed queries and the two successive moves through the public SDK.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_contacts::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=one_way_platform::landing_supports_the_next_step)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -554,6 +554,23 @@
           "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.10.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
+        },
+        {
+          "id": "WP12.11",
+          "statement": "A filled rectangle of same-layer tiles, built in one map or split between two abutting maps, gives the same exterior hits and character motion as one fixed rectangle with those bounds. Run the bounded, fixed-seed comparison in section 7 for point rays, unit boxes and radius-0.5 circles. Perpendicular and oblique arrivals and starts at contact on a flat face give its exterior normal at a row or map join. Tangential travel is preserved and penetration depth reaches the exterior. Compare misses as well as hits. The open cell of an L-shaped wall remains traversable. Guard through the public level queries, including the reproduced row-join rays through the mixed space with an actor behind the wall.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=tiled_geometry::queries_match_the_exterior)' --no-tests=fail",
+          "ask": "Trace one shared row edge and one exposed face from recipe compilation to a ray and a character move. Where is their exposure decided and reused by both queries, and how does a tile overlap still identify the authored cells?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP12.12",
+          "statement": "A game reads the reviewed world-data fields from authored RON through Content<T> in a rule. Compare a fixed array, a pair, Side, a Mark, Layer, Part, bounded Text, TickNumber and Rot3 with distinct expected SDK values. Cover all four entries in section 2's Time row. A nonzero tick matches its expected tick, an authored PhaseClock gives its specified nonzero elapsed and remaining Seconds, an idle Timer is neither running nor finished, and a ready Cooldown is ready at the observation tick. Read the same time values from a second record supplied with with_content. Guard the public derive, file decode and rule readback on both sources.",
+          "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(=content_fields::authored_world_values_reach_a_rule)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 4,

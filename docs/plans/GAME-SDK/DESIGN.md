@@ -1207,6 +1207,33 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   still inside the rewind and prediction span, by the identity of what is solid in it, so two recipes that
   differ only in a sheet share one, and a joiner, a rewind and a step run ahead each get the level of their
   own tick.
+- **Solid tiles on one layer present the exterior of their union.** Build that boundary from the solid
+  recipe, including where maps abut. Keep spans with solid on just one side, split partly covered
+  faces where exposure changes, and join collinear exposed spans. Keep occupancy and cell identities
+  for inside and tile-overlap queries. Holes, steps and exposed corners survive. A point ray, swept circle and character
+  move query the same exterior through the fixed index. A box or circle in initial penetration needs the
+  nearest exit for its whole shape. The indexed rounded-box union can serve that calculation. Rows can
+  still bound a search. A contact's time, normal and approach speed come from the exposed feature.
+  Preparing or indexing the boundary is work per distinct solid recipe, shared across rules and rewind.
+
+  WP12 checks the solid boundary with one fixed-seed, windowless comparison. Use 32 small generated
+  paths for each of a point ray, a unit box move and a radius-0.5 circle move. Vary filled rectangles
+  two to four cells on a side, translated by small integer offsets. Query the same occupancy as a single
+  map, two maps cut at an interior row or column, and one separately added rectangle. Include paths that
+  reach a flat face at a join perpendicularly and obliquely, start on the face, slide along it, start
+  embedded with a unique nearest exit, or miss the wall. For each applicable
+  query compare hit presence, first fraction, outward normal, depth and approach speed. For moves also
+  compare the endpoint and slid velocity. Use section 7's contact tolerance for positions, and the
+  analytic flat-face time and projected velocity for the unique hits. Choose paths away from outer-corner
+  ties and optional grazes. Keep the seed and print the map and path on failure. A separate three-tile L
+  leaves its fourth cell open to a point ray. Keep the directed probes for a box climbing a wall, a
+  circle embedded at its face, and perpendicular and diagonal rays at a row join alongside the generated
+  paths. WP12.7 retains the concave penetration and correction check.
+- **A one-way tile contributes a directed top face.** A mover rising through it from below passes.
+  Classify a stationary or descending mover against that face using section 7's initial contact tolerance,
+  including *both* world coordinates and the shape sizes. A landing ends supported. Its endpoint must
+  still qualify as touching for the resting query and the next downward move. Those queries start fresh
+  from that endpoint. The travel allowance for an arriving hit applies only to that hit.
 - **A change to the level is a rule's act.** It lands when the rule finishes and is undone with a refused
   tick. The recipe holds a fixed number of added maps and shapes, 256 unless `scene.level_shapes(n)` says otherwise.
 - **What a rule adds, it can take away.** `add_rect`, `add_segment` and `add_tiles` each return a
@@ -1551,6 +1578,11 @@ Three kinds of data, each with a stable identity (D4, R10), and the tuning panel
 - **A record holds what world state may hold**, except `Entity` and `Player`; and, because rules cannot change
   it, `String`, `Vec<T>`, a `Tilemap`, a typed asset name, a `Prefab<N>` checked against its declaration, and
   another struct or enum that derives `Content`. **A record holds no raw float**, whoever reads it.
+- WP12 proves the field families exercised by the four content reviews in one public rule. Alongside the
+  array, tuple, names, bounded text and rotation, cover the **whole Time row**. A file can supply a tick,
+  the elapsed and remaining durations of an authored phase clock, an idle timer and a ready cooldown.
+  Read those values alongside their SDK-constructed fixture equivalents. Document the RON spellings with
+  the other content values. The file and fixture share the record type and the rule's read path.
 - **Everything is checked before play**, in `test()`, `run()` and `cargo play --check`, in this order: each
   file against its type; each `Id` and `Prefab` it names, and each `Id` an `ids!` block declares; each
   asset's kind; then the game's own validators, the function each `#[content(validate = ..)]` names and
@@ -4831,7 +4863,11 @@ first work package that has everything it uses, so no item waits on a later one.
   of a game with `thrum`'s default features off; and no stall of a frame or a tick while a sound loads,
   recorded as a tripwire. How it sounds is WP19's.
 - **WP8:** the guard's refusals; an unfamiliar change made from the guides alone; the guides' pages for a
-  pad, for sound and for 3D space.
+  pad, for sound and for 3D space. For the content reference, reconcile the six rows of section 2's
+  table with section 10's two excluded handles and additional content kinds. Link each permitted field
+  family to a runnable authored example and rule readback, reusing WP12's proofs. This release-wide
+  reference check comes after the asset catalog and offers exist. WP12.12 owns the four reviews' named
+  field families now.
 - **WP19:** one sitting, with `needs` of `human_feedback` and `hardware`: the owner plays the 2D template's
   game and example G's with a pad in hand and the sound on, on the Mac, and says of each what is wrong with
   how the pad feels, how the camera follows and how the game sounds. What they ask for is planned from

@@ -40,39 +40,21 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 
 [review](../../../.orchestrate/evidence/GAME-SDK/WP11-review.md)
 
-## WP20 A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run
+## WP20 A game's rules check passes however busy the Mac is, and its tests stop rebuilding the engine on every run: done
 
-Main's `workspace-tests` fails until this merges, so it comes before WP2's next round. The mechanism is
-[the rules check under load](DESIGN.md#1-a-game-one-crate-one-package-one-value); why is in [the log](LOG.md).
+[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP20/check-fixed-items.json)
 
-## WP2 A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does
+## WP2 A crowd of 10,000 written on the SDK, steered by four players, steps identically on the Mac, in Chrome and on the iPhone simulator, and costs what the hand-written crowd does: done
 
-`crowd-sdk` is a new game at `examples/crowd-sdk`, registered with its conformance entry as `crowd-2d` is:
-the reference crowd's behaviours as example E writes them, with digests of its own.
-The profile's tools are `scripts/sim2d_profile.py`, `scripts/sim2d_conformance.py`, the lints in
-`.config/sim2d-profile` and the vectors in `crates/thrum-core/src/profile`. Extend them under
-[ruling 1](../ARCHITECTURE.md#seam-rulings-for-game-sdk): additions only, with `crowd-2d`'s retained traces and
-the profile's refusals unchanged.
-
-Take WP2.8's record first on a rough version, because it chooses a world's default size, and again at the
-claimed commit. The input frame's limits are in [the session guide](../../SESSION.md). Write the heroes'
-control function so that WP5 can hand it to `SESSION`'s predicted controller unchanged.
-
-Every package under `examples/crowd-sdk` names `thrum` and no other engine crate, because
-[WP8's guard](DESIGN.md#1-a-game-one-crate-one-package-one-value) will cover it. For WP2.10 you write
-`scripts/test_game_rules.py`, on scratch games outside the checkout as `scripts/test_game_gate.py` makes one.
-
-WP12 uses the same [2D contact tolerance](DESIGN.md#7-space-and-the-level) that WP2.12 checks at the start and at the reported hit.
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP2-review.md)
 
 ## WP12 A platformer's hero runs, jumps and lands on a level loaded from a file, proved with no window
 
-Start with the transform-size and path-storage record in WP12.1 while choosing how `follow` carries
-leg times. [Section 7](DESIGN.md#7-space-and-the-level) owns the path and recipe semantics.
-WP2 supplies the layer index and contact tolerance. Fixed collision extends `thrum-sim2d` under
-[ruling 1](../ARCHITECTURE.md#seam-rulings-for-game-sdk). Use the level's sheet name as data here.
-WP3 supplies the catalog and the first picture of that sheet.
-The `skylark` game owns example D's rules and their ordinary tests. WP3 adds its screen to the
-same game. The SDK's integration tests use small games of their own.
+Prove one-way support from the returned landing position (WP12.6), compare tiled walls with a fixed
+rectangle (WP12.11), and read authored and fixture content through a rule (WP12.12).
+Use [section 7](DESIGN.md#7-space-and-the-level) for collision and
+[section 10](DESIGN.md#10-content-assets-saves-and-settings) for the field matrix.
+Keep example D’s rules and game tests in `skylark`. WP3 adds the screen and sheet catalog.
 
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
 
