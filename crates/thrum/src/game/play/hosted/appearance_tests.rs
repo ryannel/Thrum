@@ -37,11 +37,11 @@ fn dress(
     witness.scene_seconds = frame.in_scene();
     if let Some(hero) = players.character(Player::FIRST) {
         let mut sprite = shown.of(hero);
-        if frame.seconds() >= 0.15 && witness.flashes == 0 {
+        if frame.seconds() > 0.94 && witness.flashes == 0 {
             sprite.flash(seconds(0.3));
             witness.flashes += 1;
         }
-        if frame.seconds() >= 0.25 && witness.transforms == 0 {
+        if frame.seconds() > 1.04 && witness.transforms == 0 {
             sprite.scale(2.0);
             sprite.offset([1.25, 0.0]);
             witness.transforms += 1;
@@ -55,7 +55,7 @@ fn proof_scene(scene: &mut Scene) {
     scene.camera(Camera2d::exactly(8.0, 4.0));
     scene
         .players()
-        .spawn(|| (Transform2d::at(0, 0), Sprite::named("mark/marked")));
+        .spawn(|| (Transform2d::at(-2, 0), Sprite::named("mark/marked")));
     scene.rules(move_sprite);
     scene.each_frame(dress);
 }
@@ -63,7 +63,7 @@ fn proof_scene(scene: &mut Scene) {
 #[cfg(target_os = "macos")]
 fn move_sprite(mut actors: Query<'_, (&Sprite, &mut Transform2d)>) {
     for (_, at) in &mut actors {
-        at.position.x += num(0.4);
+        at.position.x += num(0.25);
     }
 }
 
@@ -109,7 +109,12 @@ fn verify_picture(
     let alpha = image.sample.presentation_alpha;
     assert!((0.05..0.95).contains(&alpha), "{alpha}");
     let stats = image.sample.sprites.expect("sprite pass recorded");
-    assert_eq!(stats.world_rows, 1);
+    assert_eq!(
+        stats.world_rows,
+        1,
+        "{stats:?}, retained order {:?}",
+        host.host().sprite_world_order()
+    );
     assert_eq!(stats.dropped_appearance_changes, 0);
     assert_eq!(stats.pending_sheet_rows, 0);
 
@@ -214,13 +219,13 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         &queue,
         [320, 160],
     )?;
-    for millis in [0, 50, 100] {
-        host.step_at(Duration::from_millis(millis))?;
+    for frame in 0..10 {
+        host.step_at(Duration::from_millis(100 * frame))?;
         super::super::mac::wait_frames(&mut host)?;
     }
     host.enable_capture(1)?;
     let prior = host.last_submission().expect("warmup submitted a picture");
-    let drop_time = Duration::from_millis(150);
+    let drop_time = Duration::from_millis(950);
     let frame_host = host.host_mut();
     Hosted::apply(frame_host, ScreenEdits)?;
     let dropped = frame_host.advance(drop_time)?.encode_scene()?.skip();
