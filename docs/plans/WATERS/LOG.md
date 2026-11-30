@@ -2418,3 +2418,11 @@
   buffer alone after the first frame. The channel applies paired stage edits before advancing its float.
   [Metal controls witness](../../../.orchestrate/evidence/WATERS/WP10/open-sea-live-metal.log).
   The high-lake live path, tick-query and fallback replay, and overlay and motion qualifications remain open.
+
+- 2026-11-30 WP10.6 passed on portable Metal at 1440p. The 30-second wind sweep submitted 788 frames
+  with zero omissions. Small whitecaps developed as the wind passed a fresh breeze, and the largest
+  edits carried the existing crests and foam. An independent visual reader agreed with the inspection.
+  [Sweep review and receipt](../../../.orchestrate/evidence/WATERS/WP10/open-sea-wind-sweep/review.md).
+- 2026-11-30 Hardware Chrome submitted every open-sea preset, a multi-key file and a custom wind
+  through the browser worker. This check covers the exposed sea. WP10.1 and WP10.2 still require
+  the high-lake craft route and field overlay. [Chrome witness](../../../.orchestrate/evidence/WATERS/WP10/open-sea-chrome-controls/run.json).

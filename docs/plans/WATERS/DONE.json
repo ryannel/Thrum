@@ -2253,8 +2253,8 @@
           "statement": "As the wind slider moves from calm to gale over 30 seconds in motion, the sea builds with no pop, step or restart, and whitecaps appear as the wind passes a fresh breeze.",
           "inspect": "A `realtime` sequence of the whole change from 10 m above.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/open-sea-wind-sweep/review.md",
           "verdict": "",
           "review": ""
         },
