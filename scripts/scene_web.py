@@ -49,6 +49,8 @@ def main(folder):
     for name in ['index.html', 'scene.js', 'host-page.js', 'interface-input.js']:
         shutil.copy(root / 'crates/thrum-app/web' / name, web / name.replace('scene.js', 'page.js'))
     shutil.copy(root / 'crates/thrum-controls/web/thrum-controls.js', web)
+    if package == 'water-scene':
+        shutil.copy(root / folder / 'web/water-forcing-worker.js', web)
     for params in (root / folder).glob('*.params.json'):
         shutil.copy(params, web)
     subprocess.run(cargo + ['build', '--locked', '--offline', '--release', '-p', 'thrum-cook'], check=True)

@@ -5,6 +5,8 @@ mod error;
 pub use error::{AmbientError, ProfileField};
 mod filtered;
 mod flow;
+mod forcing;
+pub use forcing::{ForcingError, ForcingField, ForcingPublication, PreparedForcing};
 mod prepare;
 /// Rain wave layers reconstructed from committed rates and a prepared ring table.
 pub mod rain;
@@ -62,7 +64,7 @@ mod tests {
     #[test]
     fn graph_compiles_with_no_ambient_history_or_uninitialized_reads() {
         use thrum_render::graph::{Access, FrameGraph, Pass, PassScope};
-        let declaration = super::declaration(&super::prepare::sizes());
+        let declaration = super::declaration(false);
         declaration.validate().expect("every-frame declaration");
         let mut graph = FrameGraph::default();
         let resources: Vec<_> = declaration
@@ -119,7 +121,7 @@ mod tests {
     }
 }
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 use thrum_render::contribution::EffectGraph;
 use thrum_sea_model::Spectrum;
 
@@ -209,6 +211,7 @@ pub struct Ambient {
     cached_cascades: [Vec<thrum_sea_model::Component>; spec::CASCADES as usize],
     cached_lengths: [f64; spec::CASCADES as usize],
     modes_initialized: bool,
+    forcing: Option<upload::ForcingUpload>,
     last_upload: UploadBytes,
     active_cache_levels: u32,
     dispatch_bands: (u32, u32),
@@ -227,6 +230,8 @@ pub struct UploadBytes {
     pub parameters: u64,
     /// Static Fourier modes; zero unless the cascade spectrum changed.
     pub modes: u64,
+    /// Revised Fourier powers; zero when sampling the uploaded publication again.
+    pub powers: u64,
     /// Time/anchor dependent long-wave records.
     pub long: u64,
     /// Active relative query points.
@@ -258,7 +263,7 @@ impl Ambient {
 
     /// Bindings used to create this generation's bind groups and graph declarations.
     pub fn binding_accesses(&self) -> Vec<BindingAccess> {
-        let resources: BTreeMap<_, _> = spec::resources()
+        let resources: BTreeMap<_, _> = spec::resources(self.forcing.is_some())
             .iter()
             .enumerate()
             .map(|(i, r)| (r.key, i))
@@ -305,7 +310,17 @@ impl Ambient {
         device: &thrum_render::runtime::DeviceSite,
         profile: Profile,
     ) -> Result<Self, AmbientError> {
-        prepare::new(device, profile, false, None)
+        prepare::new(device, profile, false, false, None)
+    }
+
+    /// Prepare the ambient wave field with a separate upload for live forcing powers.
+    /// # Errors
+    /// Names the first unsupported profile or resource limit.
+    pub fn with_live_forcing(
+        device: &thrum_render::runtime::DeviceSite,
+        profile: Profile,
+    ) -> Result<Self, AmbientError> {
+        prepare::new(device, profile, false, true, None)
     }
 
     /// Prepare the ambient fields with four reserved rain planes in the cascade array.
@@ -315,7 +330,7 @@ impl Ambient {
         device: &thrum_render::runtime::DeviceSite,
         profile: Profile,
     ) -> Result<Self, AmbientError> {
-        prepare::new(device, profile, true, None)
+        prepare::new(device, profile, true, false, None)
     }
 
     /// Prepare river flow bands in the shared wave array. Rain can reserve its own planes.
@@ -328,7 +343,7 @@ impl Ambient {
         rain: bool,
         flow: &thrum_water_model::FlowBands,
     ) -> Result<Self, AmbientError> {
-        prepare::new(device, profile, rain, Some((queue, flow)))
+        prepare::new(device, profile, rain, false, Some((queue, flow)))
     }
 
     /// Base array layer of the two flow bands, when prepared.
@@ -403,7 +418,7 @@ impl Ambient {
 
     /// Every GPU resource and its bytes, including staging and mip uniforms.
     pub fn resource_bytes(&self) -> Vec<(String, u64)> {
-        let mut resources: Vec<_> = spec::resources()
+        let mut resources: Vec<_> = spec::resources(self.forcing.is_some())
             .into_iter()
             .map(|r| (r.name, self.buffers[&r.key].size()))
             .collect();
@@ -414,14 +429,10 @@ impl Ambient {
 
     /// Declare actual hazards, including the filtered textures retained across views.
     pub fn graph(&self) -> EffectGraph {
-        debug_assert_eq!(
-            prepare::sizes().iter().sum::<u64>(),
-            self.buffers.values().map(wgpu::Buffer::size).sum::<u64>()
-        );
-        let mut graph = declaration(&prepare::sizes());
+        let mut graph = declaration(self.forcing.is_some());
         self.filtered.append_graph(&mut graph);
         if let Some(flow) = &self.flow {
-            flow.append_graph(&mut graph, &self.specs, Self::cascade_resource());
+            flow.append_graph(&mut graph, &self.specs, self.cascade_resource());
         }
         graph
     }
@@ -494,8 +505,8 @@ impl Ambient {
     }
 
     /// The graph resource for the cascade array.
-    fn cascade_resource() -> usize {
-        spec::resources().len()
+    fn cascade_resource(&self) -> usize {
+        spec::resources(self.forcing.is_some()).len()
     }
     /// Read-only texture lending for forward-field readback and tooling.
     /// Index zero is the three cascades; index one is the eight cache levels.
@@ -504,11 +515,11 @@ impl Ambient {
     }
     /// Sampled texture hazards for the complete forward field and its mips.
     pub fn filtered_accesses(&self) -> Vec<thrum_render::contribution::EffectAccess> {
-        let mut reads = self.filtered.surface_accesses(Self::cascade_resource());
+        let mut reads = self.filtered.surface_accesses(self.cascade_resource());
         reads.extend(
             self.flow
                 .iter()
-                .flat_map(|flow| flow.reads(Self::cascade_resource())),
+                .flat_map(|flow| flow.reads(self.cascade_resource())),
         );
         reads
     }
@@ -530,6 +541,56 @@ impl Ambient {
         anchor: [f64; 2],
         queries: &[[f64; 2]],
     ) -> Result<(), AmbientError> {
-        upload::frame(self, queue, encoder, spectrum, time, anchor, queries)
+        if self.forcing.is_some() {
+            return Err(AmbientError::InvalidUpload);
+        }
+        upload::frame(
+            self,
+            queue,
+            encoder,
+            upload::Waves::Fixed(spectrum),
+            time,
+            anchor,
+            queries,
+        )
+    }
+
+    /// Update the bounded horizontal deformation before the next live forcing upload.
+    /// # Errors
+    /// Refuses a non-live field or nonfinite choppiness outside the prepared limits.
+    pub fn set_live_choppiness(&mut self, choppiness: f64) -> Result<(), AmbientError> {
+        if self.forcing.is_none() || !(0.0..=4.0).contains(&choppiness) {
+            return Err(AmbientError::UnsupportedProfile(ProfileField::Choppiness));
+        }
+        self.profile.choppiness = choppiness;
+        Ok(())
+    }
+
+    /// Stage a live publication at display time on an ambient field prepared for live forcing.
+    /// Uploads Fourier identities once and endpoint powers only when the sampled publication
+    /// changes. The shader blends Fourier powers during cascade evolution.
+    /// # Errors
+    /// Refuses an incompatible field, invalid display input or noncontractive long waves.
+    pub fn upload_forcing(
+        &mut self,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        publication: &Arc<ForcingPublication>,
+        time: f64,
+        anchor: [f64; 2],
+        queries: &[[f64; 2]],
+    ) -> Result<(), AmbientError> {
+        if self.forcing.is_none() {
+            return Err(AmbientError::InvalidUpload);
+        }
+        upload::frame(
+            self,
+            queue,
+            encoder,
+            upload::Waves::Live(publication),
+            time,
+            anchor,
+            queries,
+        )
     }
 }

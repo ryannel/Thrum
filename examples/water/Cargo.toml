@@ -37,6 +37,10 @@ name = "surf_capability_gpu"
 [[test]]
 name = "surf_floating_gpu"
 
+# WATERS WP10.1 and WP10.15 name the native controls proof.
+[[test]]
+name = "controls"
+
 # WATERS WP10.10 names the shared runtime knob proof.
 [[test]]
 name = "knobs_gpu"
@@ -55,6 +59,7 @@ thrum-app = { path = "../../crates/thrum-app" }
 thrum-water = { path = "../../crates/thrum-water" }
 thrum-water-model = { path = "../../crates/thrum-water-model" }
 thrum-rain-model = { path = "../../crates/thrum-rain-model" }
+thrum-sea = { path = "../../crates/thrum-sea" }
 thrum-sea-model = { path = "../../crates/thrum-sea-model" }
 thrum-render = { path = "../../crates/thrum-render" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
@@ -63,6 +68,8 @@ bytemuck = { version = "=1.25.2", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "=0.3.106"
+wasm-bindgen = "=0.2.129"
+web-sys = { version = "=0.3.106", features = ["ErrorEvent", "MessageEvent", "Worker", "WorkerOptions", "WorkerType"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 thrum-river-model = { path = "../../crates/thrum-river-model" }
@@ -70,7 +77,6 @@ thrum-river-model = { path = "../../crates/thrum-river-model" }
 [dev-dependencies]
 thrum-fixtures = { path = "../../crates/thrum-fixtures" }
 thrum-render = { path = "../../crates/thrum-render", features = ["creation-counters"] }
-thrum-sea = { path = "../../crates/thrum-sea" }
 pollster = "=1.0.1"
 thrum-cook = { path = "../../crates/thrum-cook" }
 thrum-test-support = { path = "../../crates/thrum-test-support", features = ["render"] }

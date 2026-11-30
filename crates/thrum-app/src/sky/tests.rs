@@ -219,11 +219,75 @@ fn update_sends_only_changed_drawable_skies() {
         Some(5.0)
     );
     assert!(game.refused.is_none());
-    let merged = SkyEdits(Some(sky(1.0, 0.0)), Some(1.0)).merge_edits(SkyEdits(None, Some(2.0)));
+    let merged =
+        SkyEdits(Some(sky(1.0, 0.0)), Some(1.0), None).merge_edits(SkyEdits(None, Some(2.0), None));
     assert_eq!(merged.0, Some(sky(1.0, 0.0)));
-    let merged = merged.merge_edits(SkyEdits(Some(sky(2.0, 0.0)), None));
+    let merged = merged.merge_edits(SkyEdits(Some(sky(2.0, 0.0)), None, None));
     assert_eq!(merged.0, Some(sky(2.0, 0.0)));
     assert_eq!(merged.1.map(f32::to_bits), Some(2.0_f32.to_bits()));
+}
+
+#[test]
+fn scene_controls_send_complete_accepted_values_and_ignore_replayed_revisions() {
+    use thrum_controls::Value;
+
+    let mut controls = Controls::new();
+    let speed = controls
+        .slider("wind.speed", "Wind", 0.0..=20.0)
+        .add()
+        .unwrap();
+    let preset = controls.text("wind.preset", "Preset", "calm").unwrap();
+    let rejected = Arc::new(Mutex::new(false));
+    let sky_refusal = Arc::clone(&rejected);
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&received);
+    let mut game = SkyGame::new(controls, CAMERA, move |_, sky| {
+        sky.sun_elevation_degrees = if *sky_refusal.lock().unwrap() {
+            f32::NAN
+        } else {
+            30.0
+        };
+    })
+    .with_scene_controls(&["wind.preset", "wind.speed"], move |snapshot, _| {
+        sink.lock().unwrap().push((
+            snapshot.revision(),
+            snapshot.value(preset.id()).cloned(),
+            snapshot.value(speed.id()).cloned(),
+        ));
+    })
+    .unwrap();
+
+    let initial = game.update();
+    game.controls.set(speed, 4.0).unwrap();
+    *rejected.lock().unwrap() = true;
+    assert!(game.update().no_changes());
+    *rejected.lock().unwrap() = false;
+    let first_edit = game.update();
+    assert!(first_edit.0.is_none(), "water-only edit");
+    game.controls.set_text(preset, "trade").unwrap();
+    let second_edit = game.update();
+    let merged = first_edit.clone().merge_edits(second_edit.clone());
+    let newest = merged.2.unwrap();
+    assert_eq!(
+        second_edit.merge_edits(first_edit).2.unwrap().revision(),
+        newest.revision(),
+    );
+    let initial = initial.2.unwrap();
+    let mut sink = game.scene_controls.as_mut().unwrap().sink.take().unwrap();
+    sink.apply(&initial, &game.sky);
+    sink.apply(&newest, &game.sky);
+    sink.apply(&newest, &game.sky);
+    sink.apply(&initial, &game.sky);
+    let received = received.lock().unwrap();
+    assert_eq!(received.len(), 2);
+    assert_eq!(
+        received[1],
+        (
+            newest.revision(),
+            Some(Value::Text("trade".to_owned())),
+            Some(Value::Number(4.0)),
+        )
+    );
 }
 
 #[test]

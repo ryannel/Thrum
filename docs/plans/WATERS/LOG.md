@@ -2412,3 +2412,9 @@
   SEA would blend resident endpoint powers at evaluation time. The Chrome host would
   prepare an edited target off its frame callback. This needs the planner to place the
   shared owner and accepted batch boundary. [Current handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).
+
+- 2026-11-30 WP10 now carries accepted typed scene snapshots before fixed updates. The exposed sea commits
+  prepared wind at a fixed tick and samples the published powers on Metal. A retarget updates the Fourier-power
+  buffer alone after the first frame. The channel applies paired stage edits before advancing its float.
+  [Metal controls witness](../../../.orchestrate/evidence/WATERS/WP10/open-sea-live-metal.log).
+  The high-lake live path, tick-query and fallback replay, and overlay and motion qualifications remain open.

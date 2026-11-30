@@ -5,6 +5,9 @@ pub mod floating;
 pub mod island;
 #[doc(hidden)]
 pub mod lens_probe;
+mod live_wind;
+#[cfg(target_arch = "wasm32")]
+pub use live_wind::prepare_water_forcing;
 pub mod river;
 pub mod settings;
 use std::{
@@ -73,6 +76,16 @@ pub fn water() -> Result<(Water, SharedMap), Box<dyn Error>> {
 }
 
 fn open_water(forcing: &Forcing, optics: bool) -> Result<(Water, SharedMap), Box<dyn Error>> {
+    let spectrum = Spectrum::build(forcing)?;
+    open_water_with_spectrum(forcing, spectrum, optics, false)
+}
+
+fn open_water_with_spectrum(
+    forcing: &Forcing,
+    spectrum: Spectrum,
+    optics: bool,
+    whitewater: bool,
+) -> Result<(Water, SharedMap), Box<dyn Error>> {
     let map = Map::prepare(
         Bed::new([-1.0; 2], 2.0, [2, 2], vec![-1000.0; 4]).map_err(|e| format!("{e:?}"))?,
         vec![Body {
@@ -94,10 +107,16 @@ fn open_water(forcing: &Forcing, optics: bool) -> Result<(Water, SharedMap), Box
     )
     .map_err(|e| format!("{e:?}"))?;
     let map = Arc::new(Mutex::new(map));
-    let spectrum = Spectrum::build(forcing).map_err(|e| format!("{e:?}"))?;
     let mut profile = profile(&spectrum);
     profile.optics = optics.then(thrum_water::Optics::default);
-    Ok((Water::new(Arc::clone(&map), 0, spectrum, profile)?, map))
+    let water = if whitewater {
+        let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
+        water.enable_foam([0.0; 2])?;
+        water
+    } else {
+        Water::new(Arc::clone(&map), 0, spectrum, profile)?
+    };
+    Ok((water, map))
 }
 /// Build the running scene with a 60 Hz world and Sun controls.
 /// # Errors
@@ -204,10 +223,23 @@ pub(crate) fn build_open_sea(
         .slider("sea.stage", "Sea stage", -2.0..=4.0)
         .default(0.0)
         .add()?;
-    let (water, map) = match wind {
-        Some(wind) => open_water(&wind.forcing(), true)?,
-        None => water()?,
+    let (water, map, live) = if let Some(wind) = wind.filter(|_| draw_water && clouds.is_none()) {
+        let forcing = wind.forcing();
+        let spectrum = Spectrum::build(&forcing)?;
+        let initial = live_wind::prepare_spectrum(spectrum.clone(), &forcing)?;
+        let (water, map) = open_water_with_spectrum(&forcing, spectrum, true, true)?;
+        let controls = live_wind::WindControls::declare(&mut controls, wind)?;
+        let field = Arc::new(Mutex::new(None));
+        let water = water.with_live_waves(Arc::clone(&field))?;
+        (water, map, Some((controls, wind, initial, field)))
+    } else {
+        let (water, map) = match wind {
+            Some(wind) => open_water(&wind.forcing(), true)?,
+            None => water()?,
+        };
+        (water, map, None)
     };
+    let stage_map = live.is_none().then(|| Arc::clone(&map));
     let offset =
         glam::Vec3::from_array(clouds.map_or([0.0; 3], clouds::Selection::open_sea_offset));
     let sea_camera_position = move |height, bearing| {
@@ -276,15 +308,22 @@ pub(crate) fn build_open_sea(
                 ],
                 fov,
             );
-            map.lock()
-                .expect("scene map")
-                .set_stage(0, f64::from(c.get(stage)))
-                .expect("bounded stage control");
+            if let Some(map) = &stage_map {
+                map.lock()
+                    .expect("scene map")
+                    .set_stage(0, f64::from(c.get(stage)))
+                    .expect("bounded stage control");
+            }
         },
     )
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;
+    let game = if let Some((controls, wind, initial, field)) = live {
+        live_wind::install(game, controls, stage, wind, initial, field, map)?
+    } else {
+        game
+    };
     let game = if wind.is_some() {
         game.with_nightglow()
     } else {

@@ -1,6 +1,6 @@
 //! Parameter files: authored values that hot reload into a running demo.
 
-use crate::{ControlError, Controls, Kind, Value};
+use crate::{ControlError, Controls, Edited, Kind, Value};
 
 /// Outcome of applying a parameter file. Valid entries apply; each invalid one is reported
 /// with its key, cause and next step, and leaves that control unchanged.
@@ -40,13 +40,26 @@ impl Controls {
         let entries: serde_json::Map<String, serde_json::Value> = serde_json::from_str(json)
             .map_err(|error| ControlError::InvalidFile(std::sync::Arc::new(error)))?;
         let mut report = FileReport::default();
+        let mut edits = Vec::new();
         for (key, value) in entries {
-            match self.apply_entry(&key, &value) {
+            let result = self.apply_entry(&key, &value);
+            if self.resolver.is_some()
+                && let Some(id) = self.find(&key)
+            {
+                edits.push((
+                    id,
+                    result
+                        .as_ref()
+                        .map_or(Edited::Refused, |&changed| Edited::Accepted(changed)),
+                ));
+            }
+            match result {
                 Ok(true) => report.changed += 1,
                 Ok(false) => report.unchanged += 1,
                 Err(problem) => report.problems.push(problem),
             }
         }
+        self.resolve_edits(&edits);
         Ok(report)
     }
 
@@ -76,9 +89,11 @@ impl Controls {
                         crate::json::tidy(display.to_display(max))
                     )));
                 }
-                self.edit_display(id, shown)
+                self.edit_display_value(id, shown)
             }
-            (Kind::Toggle, serde_json::Value::Bool(on)) => self.edit_value(id, Value::Flag(*on)),
+            (Kind::Toggle, serde_json::Value::Bool(on)) => {
+                self.edit_value_in_batch(id, Value::Flag(*on))
+            }
             (Kind::Text, serde_json::Value::String(text)) => {
                 if text.len() > crate::MAX_TEXT_BYTES || text.contains(['\n', '\r']) {
                     return Err(invalid(format!(
@@ -86,7 +101,7 @@ impl Controls {
                         crate::MAX_TEXT_BYTES
                     )));
                 }
-                self.edit_value(id, Value::Text(text.clone()))
+                self.edit_value_in_batch(id, Value::Text(text.clone()))
             }
             (Kind::Table, _) => Err(invalid(
                 "is a read-only table the app publishes; remove it from the file".to_owned(),

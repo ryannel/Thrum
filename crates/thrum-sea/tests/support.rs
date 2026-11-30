@@ -33,6 +33,17 @@ impl Harness {
         Self::with_profile(portable, Profile::default())
     }
     pub(super) fn with_profile(portable: bool, physical: Profile) -> Option<Self> {
+        Self::with_ambient(portable, physical, Ambient::new)
+    }
+
+    pub(super) fn with_ambient(
+        portable: bool,
+        physical: Profile,
+        prepare: impl FnOnce(
+            &thrum_render::runtime::DeviceSite,
+            Profile,
+        ) -> Result<Ambient, thrum_sea::AmbientError>,
+    ) -> Option<Self> {
         let thread = std::thread::current();
         let gpu = thrum_test_support::gpu(
             thread.name().unwrap_or("sea harness"),
@@ -62,7 +73,7 @@ impl Harness {
         .expect("Metal device with pass timings");
         assert_eq!(adapter.get_info().backend, wgpu::Backend::Metal);
         let sea =
-            Ambient::new(capabilities.site(), physical).expect("valid Metal qualification fixture");
+            prepare(capabilities.site(), physical).expect("valid Metal qualification fixture");
         sea.graph()
             .validate()
             .expect("valid Metal qualification fixture");
@@ -109,11 +120,25 @@ impl Harness {
         points: &[[f64; 2]],
         submit: bool,
     ) -> Option<Output> {
+        self.frame_with(time, submit, |sea, queue, encoder| {
+            sea.upload(queue, encoder, spectrum, time, ANCHOR, points)
+        })
+    }
+
+    pub(super) fn frame_with(
+        &mut self,
+        time: f64,
+        submit: bool,
+        upload: impl FnOnce(
+            &mut Ambient,
+            &wgpu::Queue,
+            &mut wgpu::CommandEncoder,
+        ) -> Result<(), thrum_sea::AmbientError>,
+    ) -> Option<Output> {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.sea
-            .upload(&self.queue, &mut encoder, spectrum, time, ANCHOR, points)
+        upload(&mut self.sea, &self.queue, &mut encoder)
             .expect("valid Metal qualification fixture");
         let graph = self.sea.graph();
         let count = u32::try_from(graph.passes.len()).expect("valid Metal qualification fixture");

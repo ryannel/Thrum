@@ -118,6 +118,42 @@ impl Cascade {
     pub fn components(&self) -> &[Component] {
         &self.modes
     }
+    /// Set the phase and optionally the variance of one existing lattice mode.
+    /// Call while preparing a family of endpoints, using the same phase for each endpoint.
+    ///
+    /// # Errors
+    /// Rejects an absent mode, a nonfinite phase or invalid variance.
+    pub fn set_mode(
+        &mut self,
+        lattice: [i32; 2],
+        phase: f64,
+        variance: Option<f64>,
+    ) -> Result<(), SeaError> {
+        if !phase.is_finite()
+            || variance
+                .is_some_and(|power| !power.is_finite() || !(0.0..=f64::MAX / 2.0).contains(&power))
+        {
+            return Err(SeaError::InvalidInput);
+        }
+        let vector = lattice.map(|coordinate| f64::from(coordinate) * (TAU / self.length));
+        let mode = self
+            .modes
+            .iter_mut()
+            .find(|mode| {
+                // Cascade::new and Spectrum::build use equivalent calculations with different rounding.
+                mode.wave_vector
+                    .iter()
+                    .zip(vector)
+                    .all(|(actual, want)| (actual - want).abs() < (TAU / self.length) * 0.25)
+            })
+            .ok_or(SeaError::InvalidInput)?;
+        mode.phase = phase;
+        if let Some(power) = variance {
+            mode.amplitude = (2.0 * power).sqrt();
+        }
+        Ok(())
+    }
+
     pub(crate) fn components_mut(&mut self) -> &mut [Component] {
         &mut self.modes
     }

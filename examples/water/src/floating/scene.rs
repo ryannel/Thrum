@@ -935,7 +935,7 @@ pub(crate) fn install_channel_float(
     let world = Arc::clone(&fleet);
     #[cfg(target_arch = "wasm32")]
     let status_map = Arc::clone(&map);
-    let game = game.with_fixed_update_endpoint(move |endpoint, step| {
+    let game = game.and_fixed_update_endpoint(move |endpoint, step| {
         let mut fleet = world.lock().expect("channel float");
         let fleet = &mut *fleet;
         fleet.tick = endpoint.tick;

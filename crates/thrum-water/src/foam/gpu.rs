@@ -459,6 +459,17 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         }
     }
 
+    pub(crate) fn update_forcing(
+        &mut self,
+        wind: [f32; 2],
+        jacobian_variances: [f32; 4],
+        long_bounds: [f32; 4],
+    ) {
+        self.whitewater.wind = wind;
+        self.whitewater.jacobian_variance = jacobian_variances;
+        self.whitewater.long_bounds = long_bounds;
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "window and step values have bounded GPU representations"
@@ -468,7 +479,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         frame: &ContributionFrame,
-        spectrum: &thrum_sea_model::Spectrum,
+        long: &[thrum_sea_model::Component],
         chop: f64,
         seconds: f64,
         budget: Budget,
@@ -585,8 +596,8 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             (1.0 - time.alpha) * tick_seconds - midpoint,
             chop as f32,
         ];
-        settings.banks[3] = u32::try_from(spectrum.long.len()).expect("bounded wave components");
-        for (out, component) in settings.components.iter_mut().zip(&spectrum.long) {
+        settings.banks[3] = u32::try_from(long.len()).expect("bounded wave components");
+        for (out, component) in settings.components.iter_mut().zip(long) {
             *out = Component::at(component, origin, seconds);
         }
         let page = self.whitewater.input.0.lock().expect("foam hull input");

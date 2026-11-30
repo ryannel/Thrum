@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
-use thrum_sea_model::{Cascade, LongWaves, Spectrum};
+use thrum_sea_model::{Forcing, LongWaves, SeaError, Spectrum};
 use thrum_water::{Optics, Water};
 use thrum_water_model::Field;
 
@@ -84,39 +84,56 @@ fn camera([x, level, z]: [f32; 3], depth: f32, pitch: f32, bearing: f32, fov: f3
 
 // Strengthen a short group of travelling wind modes in the exposed lake
 // inspection. Its compression drives the ordinary whitewater births.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "indices recovered from the 256-square cascade lattice"
-)]
-fn lake_crest_group(spectrum: &mut Spectrum, eye: [f32; 3]) -> Result<(), Box<dyn Error>> {
-    let band = &spectrum.cascades[0];
-    let length = band.length();
-    let step = std::f64::consts::TAU / length;
-    // The focused modes compress enough to seed foam while retaining a
-    // positive horizontal stretch of their own at the crest.
-    let train = [(65, -9, 0.0060), (68, 8, 0.0042), (58, 22, 0.0031)];
-    let mut modes: Vec<_> = band
-        .components()
-        .iter()
-        .filter_map(|wave| {
-            let [x, z] = wave.wave_vector.map(|k| (k / step).round() as i32);
-            (!train.iter().any(|&(a, b, _)| (x, z) == (a, b))).then_some((
-                x,
-                z,
-                wave.amplitude.powi(2) * 0.5,
-                wave.phase,
-            ))
-        })
-        .collect();
-    modes.extend(train.map(|(x, z, power)| {
-        let kx = f64::from(x) * step;
-        let kz = f64::from(z) * step;
+fn lake_crest_group(
+    spectrum: &mut Spectrum,
+    eye: [f32; 3],
+    strengthened: bool,
+) -> Result<(), SeaError> {
+    let band = &mut spectrum.cascades[0];
+    let step = std::f64::consts::TAU / band.length();
+    // Both presets use the same positions in the lattice and the same phases.
+    // The Trade target adds the authored power at these three identities.
+    for (lattice, power) in [([65, -9], 0.0060), ([68, 8], 0.0042), ([58, 22], 0.0031)] {
+        let [kx, kz] = lattice.map(|axis| f64::from(axis) * step);
         let omega = (9.81 * kx.hypot(kz)).sqrt();
         let phase = omega * 10.0 - kx * f64::from(eye[0]) - kz * f64::from(eye[2]);
-        (x, z, power, phase)
-    }));
-    spectrum.cascades[0] = Cascade::new(length, &modes)?;
+        band.set_mode(lattice, phase, strengthened.then_some(power))?;
+    }
     Ok(())
+}
+
+fn dive_wind(wind: Wind, site: DiveSite, craft: bool) -> Wind {
+    if matches!(site, DiveSite::Lake | DiveSite::HighLake) && craft && wind == Wind::Trade {
+        // Strong Trade provides breaking crests after the lake's fetch attenuation.
+        Wind::Strong
+    } else {
+        wind
+    }
+}
+
+fn dive_forcing(wind: Wind, site: DiveSite, craft: bool) -> Forcing {
+    if site == DiveSite::Swash {
+        wind.surf_forcing()
+    } else {
+        dive_wind(wind, site, craft).forcing()
+    }
+}
+
+fn dive_spectrum(
+    wind: Wind,
+    site: DiveSite,
+    craft: bool,
+    forcing: &Forcing,
+    eye: [f32; 3],
+) -> Result<Spectrum, Box<dyn Error>> {
+    if site == DiveSite::Swash {
+        return Ok(surf_spectrum(wind, forcing)?);
+    }
+    let mut spectrum = Spectrum::build(forcing)?;
+    if site == DiveSite::HighLake && craft {
+        lake_crest_group(&mut spectrum, eye, wind == Wind::Trade)?;
+    }
+    Ok(spectrum)
 }
 
 /// An inspection camera that can cross the selected waterline.
@@ -193,17 +210,7 @@ fn build(
     } else {
         0.0
     };
-    let surface_wind = if lake && draw_craft && wind == Wind::Trade {
-        // Strong Trade provides breaking crests after the lake's fetch attenuation.
-        Wind::Strong
-    } else {
-        wind
-    };
-    let forcing = if surf {
-        wind.surf_forcing()
-    } else {
-        surface_wind.forcing()
-    };
+    let forcing = dive_forcing(wind, site, draw_craft);
     let mut map = prepare_island_map_at(
         &forcing,
         surf.then_some(true),
@@ -232,17 +239,11 @@ fn build(
         }
     }
     let map = Arc::new(Mutex::new(map));
-    let (spectrum, mut profile) = if surf {
-        let spectrum = surf_spectrum(wind, &forcing)?;
-        let profile = surf_water_profile(&spectrum);
-        (spectrum, profile)
+    let spectrum = dive_spectrum(wind, site, draw_craft, &forcing, eye_at_surface)?;
+    let mut profile = if surf {
+        surf_water_profile(&spectrum)
     } else {
-        let mut spectrum = Spectrum::build(&forcing)?;
-        if lake_whitecaps {
-            lake_crest_group(&mut spectrum, eye_at_surface)?;
-        }
-        let profile = crate::profile(&spectrum);
-        (spectrum, profile)
+        crate::profile(&spectrum)
     };
     let mut optics = if draw_craft && matches!(site, DiveSite::Sea | DiveSite::DeepSea) {
         // The shelf and offshore station share one clear-sea water type.
@@ -282,7 +283,7 @@ fn build(
     };
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
     if wind != Wind::Calm && (!lake || draw_craft) {
-        water.enable_foam(surface_wind.velocity())?;
+        water.enable_foam(dive_wind(wind, site, draw_craft).velocity())?;
     }
     let report = water.report();
     let game = dive_camera_game(

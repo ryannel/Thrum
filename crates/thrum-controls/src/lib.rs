@@ -279,6 +279,26 @@ impl PartialEq for ControlError {
 
 impl Eq for ControlError {}
 
+/// An accepted edit or a refused key in a single panel action or parameter file.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Edited {
+    /// The visitor supplied a valid value. The flag records whether it changed.
+    Accepted(bool),
+    /// The visitor supplied a value which failed validation.
+    Refused,
+}
+
+type ResolveEdits = dyn Fn(&mut Controls, &[(ControlId, Edited)]) + Send + Sync;
+
+#[derive(Clone)]
+struct Resolver(std::sync::Arc<ResolveEdits>);
+
+impl fmt::Debug for Resolver {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("Resolver").finish_non_exhaustive()
+    }
+}
+
 /// The game's declared controls and their current values.
 ///
 /// Every edit that changes a value advances one model revision and stamps the control with it,
@@ -290,6 +310,8 @@ pub struct Controls {
     revisions: Vec<u64>,
     revision: u64,
     clamped_edits: u64,
+    resolver: Option<Resolver>,
+    text_choices: Vec<(ControlId, &'static [&'static str])>,
 }
 
 /// Declares one slider; finish with [`SliderBuilder::add`].
@@ -381,6 +403,47 @@ impl Controls {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Resolve game-specific dependent values after all visitor edits in one batch are validated.
+    /// The resolver can use programmatic setters to update related declarations. Those updates
+    /// do not invoke the resolver again.
+    pub fn set_edit_resolver(
+        &mut self,
+        resolve: impl Fn(&mut Self, &[(ControlId, Edited)]) + Send + Sync + 'static,
+    ) {
+        self.resolver = Some(Resolver(std::sync::Arc::new(resolve)));
+    }
+
+    /// Declare a text control whose value must match one of the authored choices.
+    /// # Errors
+    /// Refuses an invalid declaration or a default outside the choices.
+    pub fn text_choices(
+        &mut self,
+        key: &str,
+        label: &str,
+        default: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Text, ControlError> {
+        check_choice(key, default, choices)?;
+        let handle = self.text(key, label, default)?;
+        self.text_choices.push((handle.id(), choices));
+        Ok(handle)
+    }
+
+    fn resolve_edits(&mut self, entries: &[(ControlId, Edited)]) {
+        if let Some(resolve) = self.resolver.clone() {
+            (resolve.0)(self, entries);
+        }
+    }
+
+    fn check_text_value(&self, id: ControlId, value: &str) -> Result<(), ControlError> {
+        let key = &self.spec(id)?.key;
+        check_text(key, value)?;
+        if let Some((_, choices)) = self.text_choices.iter().find(|(choice, _)| *choice == id) {
+            check_choice(key, value, choices)?;
+        }
+        Ok(())
     }
 
     /// Begin declaring a slider over an inclusive engine-unit range.
@@ -617,7 +680,7 @@ impl Controls {
     /// # Errors
     /// Refuses text longer than [`MAX_TEXT_BYTES`] or containing a line break.
     pub fn set_text(&mut self, text: Text, value: &str) -> Result<bool, ControlError> {
-        check_text(&self.specs[text.0.index()].key, value)?;
+        self.check_text_value(text.id(), value)?;
         Ok(self.store(text.0, Value::Text(value.to_owned())))
     }
 
@@ -637,6 +700,17 @@ impl Controls {
     /// # Errors
     /// Refuses a control that is not a slider, naming what it takes instead.
     pub fn edit_display(
+        &mut self,
+        id: ControlId,
+        display_value: f64,
+    ) -> Result<bool, ControlError> {
+        let changed = self.edit_display_value(id, display_value)?;
+        let revision = self.revision;
+        self.resolve_edits(&[(id, Edited::Accepted(changed))]);
+        Ok(changed || self.revision != revision)
+    }
+
+    fn edit_display_value(
         &mut self,
         id: ControlId,
         display_value: f64,
@@ -671,10 +745,17 @@ impl Controls {
     /// Refuses a value of the wrong kind, naming what the control takes, and text that is
     /// over-long or has a line break.
     pub fn edit_value(&mut self, id: ControlId, value: Value) -> Result<bool, ControlError> {
+        let changed = self.edit_value_in_batch(id, value)?;
+        let revision = self.revision;
+        self.resolve_edits(&[(id, Edited::Accepted(changed))]);
+        Ok(changed || self.revision != revision)
+    }
+
+    fn edit_value_in_batch(&mut self, id: ControlId, value: Value) -> Result<bool, ControlError> {
         let spec = self.spec(id)?;
         match (&spec.kind, &value) {
             (Kind::Toggle, Value::Flag(_)) => {}
-            (Kind::Text, Value::Text(text)) => check_text(&spec.key, text)?,
+            (Kind::Text, Value::Text(text)) => self.check_text_value(id, text)?,
             (_, Value::Flag(_)) => return Err(wrong_kind(spec, "true or false")),
             (_, Value::Text(_)) => return Err(wrong_kind(spec, "text")),
             (_, Value::Number(_)) => return Err(wrong_kind(spec, "a number")),
@@ -768,6 +849,17 @@ fn wrong_kind(spec: &Spec, given: &str) -> ControlError {
     ControlError::InvalidValue {
         key: spec.key.clone(),
         cause: format!("got {given}, but it {takes}"),
+    }
+}
+
+fn check_choice(key: &str, value: &str, choices: &[&str]) -> Result<(), ControlError> {
+    if choices.contains(&value) {
+        Ok(())
+    } else {
+        Err(ControlError::InvalidValue {
+            key: key.to_owned(),
+            cause: format!("choose {}", choices.join(", ")),
+        })
     }
 }
 

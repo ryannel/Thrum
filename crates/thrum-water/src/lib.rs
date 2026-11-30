@@ -9,6 +9,7 @@ pub mod foam;
 #[cfg(test)]
 mod fresnel_tests;
 pub mod interaction;
+mod live_waves;
 pub mod map_gpu;
 mod optics;
 mod prepare;
@@ -167,6 +168,8 @@ pub struct WaterReport {
     pub submitted_wind_bands: Option<[bool; 3]>,
     /// Whether that view evaluated the display's long-wave cache.
     pub submitted_long_cache: Option<bool>,
+    /// Revision and target band variances drawn by the last submitted live-forcing view.
+    pub submitted_forcing: Option<(u64, [f64; 4])>,
     /// Index count of the selected surface topology, before per-view culling.
     pub submitted_surface_indices: Option<usize>,
 }
@@ -178,6 +181,8 @@ pub struct Water {
     mapped: bool,
     body: usize,
     spectrum: Spectrum,
+    live_waves: Option<live_waves::LiveWaves>,
+    recorded_forcing: Option<(u64, [f64; 4])>,
     long_variances: [[f32; 4]; 8],
     full_long_covariance: [f32; 3],
     height_rms: f32,
@@ -255,6 +260,34 @@ impl Water {
         profile: Profile,
     ) -> Result<Self, WaterError> {
         Self::configure(map, 0, spectrum, profile, true)
+    }
+
+    /// Read a tick-published sea field for an open sea with optional optics.
+    /// The game seeds the field at tick zero, before the first rendered view.
+    ///
+    /// # Errors
+    /// Requires ambient waves in a single exposed sea and no body-query or lens consumer.
+    pub fn with_live_waves(
+        mut self,
+        field: Arc<Mutex<Option<thrum_sea::ForcingField>>>,
+    ) -> Result<Self, WaterError> {
+        let map = self.map.lock().map_err(|_| WaterError::UnavailableMap)?;
+        if self.profile.omit_waves
+            || (self.mapped && (map.body(1).is_some() || map.surf_profile().is_some()))
+            || self.query.is_some()
+            || self.underwater.is_some()
+            || self.interaction.is_some()
+            || self.profile.caustics
+            || self.rain_quality.is_some()
+            || self.flow.is_some()
+        {
+            return Err(WaterError::InvalidSpectrum(
+                "live forcing requires the open-sea profile".into(),
+            ));
+        }
+        drop(map);
+        self.live_waves = Some(live_waves::LiveWaves::new(field));
+        Ok(self)
     }
 
     fn configure(
@@ -404,8 +437,10 @@ impl Water {
             map,
             mapped,
             body,
-            long_variances: records::long_variances(&spectrum),
-            full_long_covariance: records::long_covariance(&spectrum, 0.0),
+            live_waves: None,
+            recorded_forcing: None,
+            long_variances: records::long_variances(&spectrum.long),
+            full_long_covariance: records::long_covariance(&spectrum.long, 0.0),
             height_rms: records::height_rms(&spectrum),
             mirror_roughness: profile
                 .optics
@@ -649,10 +684,6 @@ impl Water {
         })
     }
 }
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "round outward to GPU world metres"
-)]
 fn offshore_bound(spectrum: &Spectrum, chop: f64) -> [f32; 2] {
     let amplitude =
         |band: &[thrum_sea_model::Component]| band.iter().map(|wave| wave.amplitude).sum::<f64>();
@@ -663,6 +694,14 @@ fn offshore_bound(spectrum: &Spectrum, chop: f64) -> [f32; 2] {
         .flat_map(thrum_sea_model::Cascade::components)
         .map(|component| component.amplitude)
         .sum::<f64>();
+    offshore_displacement(long, short, chop)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "round outward to GPU world metres"
+)]
+fn offshore_displacement(long: f64, short: f64, chop: f64) -> [f32; 2] {
     // All gain and filter weights on these open-water vertices are at
     // most one. The Fourier cascades have unit horizontal choppiness.
     [long * chop + short, long + short].map(|bound| (bound.mul_add(1.05, 0.05) as f32).next_up())
@@ -790,6 +829,7 @@ impl SceneContribution for Water {
                 &map,
                 self.mapped,
                 self.spectrum.long.len(),
+                self.live_waves.is_some(),
                 self.query.clone(),
                 self.interaction.clone(),
                 interaction,
@@ -820,6 +860,7 @@ impl SceneContribution for Water {
             flow_query_evaluations: 0,
             submitted_wind_bands: None,
             submitted_long_cache: None,
+            submitted_forcing: None,
             submitted_surface_indices: None,
         };
         self.previous = None;
@@ -954,6 +995,20 @@ impl SceneContribution for Water {
             return;
         };
         let now = display_seconds(frame.time);
+        let live = self
+            .live_waves
+            .as_mut()
+            .and_then(|field| field.sample(frame.time, now));
+        self.recorded_forcing = live.as_ref().map(|frame| {
+            (
+                frame.publication.revision(),
+                frame.publication.target_band_variances(),
+            )
+        });
+        if let Some(live) = &live {
+            self.offshore_displacement = live.displacement;
+        }
+
         self.invalid = frame.history_reset
             || self
                 .previous
@@ -1105,7 +1160,9 @@ impl SceneContribution for Water {
                 ),
                 row.level,
                 self.offshore_displacement,
-                self.mirror_roughness.with_foam(p.foam.is_some()),
+                live.as_ref()
+                    .map_or(self.mirror_roughness, |sample| sample.mirror_roughness)
+                    .with_foam(p.foam.is_some()),
                 underwater_admitted,
                 film,
                 shaft_extent,
@@ -1123,12 +1180,25 @@ impl SceneContribution for Water {
             );
         }
         if let Some(foam) = &mut p.foam {
+            if let Some(live) = &live {
+                foam.update_forcing(
+                    live.wind,
+                    live.jacobian_variances,
+                    column::long_bounds(&live.long),
+                );
+            }
+            let long = live
+                .as_ref()
+                .map_or(self.spectrum.long.as_slice(), |sample| &sample.long);
+            let choppiness = live
+                .as_ref()
+                .map_or(self.profile.waves.choppiness, |sample| sample.choppiness);
             self.invalid |= foam.record(
                 &p.queue,
                 encoder,
                 frame,
-                &self.spectrum,
-                self.profile.waves.choppiness,
+                long,
+                choppiness,
                 now,
                 foam::Budget::read(self.foam_quality.as_ref().expect("foam quality settings")),
             );
@@ -1141,9 +1211,18 @@ impl SceneContribution for Water {
         self.recorded = (now, frame.time.tick, row.level);
         let previous_level = self.previous.map_or(row.level, |(_, _, level)| level);
         if let Some(ambient) = &mut p.ambient {
-            ambient
-                .upload(&p.queue, encoder, &self.spectrum, now, anchor, &[])
-                .expect("validated water spectrum and camera");
+            if let Some(live) = &live {
+                ambient
+                    .set_live_choppiness(live.choppiness)
+                    .expect("bounded choppiness");
+                ambient
+                    .upload_forcing(&p.queue, encoder, &live.publication, now, anchor, &[])
+                    .expect("validated live forcing and camera");
+            } else {
+                ambient
+                    .upload(&p.queue, encoder, &self.spectrum, now, anchor, &[])
+                    .expect("validated water spectrum and camera");
+            }
         }
         let mut parameters = records::Parameters::new(
             row,
@@ -1158,7 +1237,17 @@ impl SceneContribution for Water {
             self.profile.deep_scatter,
             records::carriage(now, self.profile.carriage_period),
         );
-        parameters.set_cache_budget(cache_levels, self.full_long_covariance);
+        if let Some(live) = &live {
+            parameters.lengths[3] = live.tail;
+            parameters.scatter[3] = live.rms;
+            parameters.heights = live.heights;
+            parameters.long_covariance = live.covariance;
+        }
+        parameters.set_cache_budget(
+            cache_levels,
+            live.as_ref()
+                .map_or(self.full_long_covariance, |sample| sample.full_covariance),
+        );
         parameters.set_wave_age(
             cache_age,
             self.display_only
@@ -1477,6 +1566,9 @@ impl SceneContribution for Water {
     fn submitted(&mut self, history_advanced: bool) {
         if let Some(ambient) = self.prepared.as_mut().and_then(|p| p.ambient.as_mut()) {
             ambient.display_submitted();
+        }
+        if self.live_waves.is_some() {
+            self.report.lock().expect("water report").submitted_forcing = self.recorded_forcing;
         }
         self.cache_cadence.submit(self.recorded.0, history_advanced);
         self.cascade_cadence

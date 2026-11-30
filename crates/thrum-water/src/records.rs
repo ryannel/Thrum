@@ -1,5 +1,5 @@
 use thrum_sea::Ambient;
-use thrum_sea_model::Spectrum;
+use thrum_sea_model::{Component, Spectrum};
 use thrum_water_model::Row;
 #[cfg(test)]
 mod tests;
@@ -16,18 +16,17 @@ pub(super) struct Parameters {
     pub(super) heights: [f32; 4],
     pub(super) carriage: [f32; 4],
 }
-pub(super) fn long_variances(spectrum: &Spectrum) -> [[f32; 4]; 8] {
+pub(super) fn long_variances(long: &[Component]) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
         let cutoff = std::f64::consts::PI / f64::from(1_u32 << level);
-        let [xx, xz, zz] = long_covariance(spectrum, cutoff);
+        let [xx, xz, zz] = long_covariance(long, cutoff);
         [xx, xz, zz, 0.0]
     })
 }
 
-pub(super) fn long_covariance(spectrum: &Spectrum, cutoff: f64) -> [f32; 3] {
+pub(super) fn long_covariance(long: &[Component], cutoff: f64) -> [f32; 3] {
     let mut covariance = [0.0_f64; 3];
-    for c in spectrum
-        .long
+    for c in long
         .iter()
         .filter(|c| c.wave_vector[0].hypot(c.wave_vector[1]) > cutoff)
     {
@@ -109,23 +108,16 @@ impl Parameters {
     }
 }
 
+pub(super) fn layer_heights(spectrum: &Spectrum) -> [f32; 4] {
+    significant_heights(spectrum.band_variances())
+}
+
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "significant heights are prepared once in GPU metres"
+    reason = "significant heights are converted to GPU metres"
 )]
-pub(super) fn layer_heights(spectrum: &Spectrum) -> [f32; 4] {
-    let long = spectrum
-        .long
-        .iter()
-        .map(|c| 0.5 * c.amplitude.powi(2))
-        .sum::<f64>();
-    [
-        long,
-        spectrum.cascades[0].variance(),
-        spectrum.cascades[1].variance(),
-        spectrum.cascades[2].variance(),
-    ]
-    .map(|v| (4.0 * v.sqrt()) as f32)
+pub(super) fn significant_heights(energies: [f64; 4]) -> [f32; 4] {
+    energies.map(|energy| (4.0 * energy.sqrt()) as f32)
 }
 #[expect(
     clippy::cast_possible_truncation,

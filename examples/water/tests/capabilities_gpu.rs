@@ -134,7 +134,7 @@ fn wave_only_and_full_open_sea_have_the_same_submitted_colour() {
         });
         assert_eq!(frame.submission_order, image.sample.submission_order);
         assert_eq!(image.rgba.len(), EXTENT[0] as usize * EXTENT[1] as usize * 4);
-        image.rgba.to_vec()
+        image.rgba
     };
     let waves = render(false);
     let full = render(true);

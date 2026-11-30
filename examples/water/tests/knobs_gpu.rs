@@ -1,5 +1,7 @@
 //! Portable Metal proof for the water runtime quality controls.
 
+use thrum_render::contribution::QualityInvalidation::{Age, EffectHistory, None as NoHistory};
+
 #[cfg(target_os = "macos")]
 mod support;
 
@@ -33,7 +35,6 @@ fn display_cadence_preserves_all_body_answers() {
         let mailbox = water.query_mailbox().expect("body query enabled");
         rig.host.set_scene_contribution(Box::new(water)).expect("prepared water");
         let pipelines = rig.host.pipeline_creation_count().expect("creation counters");
-        use thrum_render::contribution::QualityInvalidation::{Age, EffectHistory, None as NoHistory};
         let settings = [
             ("water.field_cache_levels", EffectHistory),
             ("water.foam_level_size", EffectHistory),

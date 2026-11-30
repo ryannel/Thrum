@@ -30,7 +30,7 @@ fn game_receives_portable_keys_frame_edits_and_offscreen_readback() {
 
     type Host = FrameHost<StillWorld, SkyScene>;
 
-    #[derive(Clone, Copy, Default)]
+    #[derive(Clone, Default)]
     struct ProbeEdits {
         sky: SkyEdits,
         timing: Option<bool>,

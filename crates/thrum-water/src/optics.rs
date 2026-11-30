@@ -83,6 +83,10 @@ impl MirrorRoughness {
             )
             .map(|band| thrum_sea_model::contraction_bound(band, chop).unwrap_or(f64::INFINITY))
             .sum::<f64>();
+        Self::from_deformation(deformation, spectrum.tail_slope_variance, shortest_height)
+    }
+
+    pub(super) fn from_deformation(deformation: f64, tail: f64, shortest_height: f32) -> Self {
         // Filtered differentials are convex combinations, with each gain at
         // most one. Leave room for FFT and half-float reconstruction.
         let deformation = if deformation > 0.0 {
@@ -97,7 +101,7 @@ impl MirrorRoughness {
             (1.0 / (1.0 + deformation)).min((1.0 - deformation).max(0.0) / 0.05);
         // The other variance terms can only add to the tail in exact arithmetic.
         Self {
-            tail_rms_floor: spectrum.tail_slope_variance.sqrt() * minimum_transform,
+            tail_rms_floor: tail.sqrt() * minimum_transform,
             shortest_height: f64::from(shortest_height),
         }
     }

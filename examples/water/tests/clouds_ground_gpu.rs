@@ -80,7 +80,7 @@ fn accepted_lake_stage_updates_the_weather_surface_at_a_held_tick() {
         // the window has already accepted a newer value before these frames.
         for (stage, edits) in edits {
             map.set_stage(1, stage).expect("accepted stage");
-            SkyGame::apply(&mut fixture.host, edits).expect("apply frame request");
+            SkyGame::apply(&mut fixture.host, edits.clone()).expect("apply frame request");
             assert_eq!(fixture.frame_without_timings(0.0).tick, 0);
             let current = weather.ground_surface().expect("published surface");
             let lake = [180.0, 5.0];

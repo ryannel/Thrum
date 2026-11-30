@@ -3,6 +3,17 @@ use water_scene::settings::Settings;
 #[cfg(target_arch = "wasm32")]
 mod under_light_probe;
 fn main() {
+    // The spectrum worker imports the same wasm without creating a page.
+    #[cfg(target_arch = "wasm32")]
+    if !js_sys::Reflect::has(
+        &js_sys::global(),
+        &wasm_bindgen::JsValue::from_str("document"),
+    )
+    .unwrap_or(false)
+    {
+        return;
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     if std::env::args_os()
         .nth(1)

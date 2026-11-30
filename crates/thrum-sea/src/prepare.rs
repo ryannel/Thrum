@@ -10,10 +10,6 @@ pub(super) struct PreparedPass {
     pub groups: BTreeMap<spec::GroupKey, wgpu::BindGroup>,
 }
 
-pub(super) fn sizes() -> Vec<u64> {
-    spec::resources().iter().map(|r| r.size).collect()
-}
-
 #[expect(
     clippy::cast_possible_truncation,
     reason = "round unit roots to the GPU's f32 format"
@@ -55,6 +51,7 @@ pub(super) fn new(
     device: &DeviceSite,
     profile: Profile,
     rain: bool,
+    live_forcing: bool,
     flow: Option<(&wgpu::Queue, &thrum_water_model::FlowBands)>,
 ) -> Result<Ambient, AmbientError> {
     if profile.transform_size != TRANSFORM_SIZE {
@@ -93,7 +90,7 @@ pub(super) fn new(
             limit: "cascade texture extent or array layers",
         });
     }
-    let resources = spec::resources();
+    let resources = spec::resources(live_forcing);
     for resource in &resources {
         if resource.size > limits.max_buffer_size {
             return Err(AmbientError::DeviceLimit {
@@ -136,7 +133,7 @@ pub(super) fn new(
         label: Some("sea ambient"),
         source: wgpu::ShaderSource::Wgsl(crate::SHADER.into()),
     });
-    let specs = spec::passes();
+    let specs = spec::passes(live_forcing);
     let mut passes = BTreeMap::new();
     let mut pipelines = BTreeMap::<spec::PipelineKey, wgpu::ComputePipeline>::new();
     for pass in &specs {
@@ -158,7 +155,8 @@ pub(super) fn new(
                         } else {
                             // WGSL declares bindings 4..8 read_write, even in entries which only read.
                             wgpu::BufferBindingType::Storage {
-                                read_only: b.slot < 4 || b.buffer == BufferKey::Twiddles,
+                                read_only: b.slot < 4
+                                    || matches!(b.buffer, BufferKey::Twiddles | BufferKey::Powers),
                             }
                         },
                         0,
@@ -242,6 +240,7 @@ pub(super) fn new(
         cached_cascades: std::array::from_fn(|_| Vec::new()),
         cached_lengths: [0.0; spec::CASCADES as usize],
         modes_initialized: false,
+        forcing: live_forcing.then(crate::upload::ForcingUpload::default),
         last_upload: crate::UploadBytes::default(),
         active_cache_levels: LEVELS,
         dispatch_bands: crate::pack_dispatch_bands(0b111),

@@ -4163,6 +4163,8 @@ dependencies = [
  "thrum-test-support",
  "thrum-water",
  "thrum-water-model",
+ "wasm-bindgen",
+ "web-sys",
  "wgpu",
 ]
 

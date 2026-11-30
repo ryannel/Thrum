@@ -447,7 +447,7 @@ impl Bands {
             ));
             resource
         } else {
-            super::Ambient::cascade_resource()
+            super::spec::resources(false).len()
         };
         let table = graph.resources.len();
         graph.resources.push((

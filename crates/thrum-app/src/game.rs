@@ -121,7 +121,7 @@ pub trait WorldLink {
 }
 
 /// Presentation edits carried from the main thread to the render owner with a frame request.
-pub trait Edits: Copy + Default + Send + 'static {
+pub trait Edits: Clone + Default + Send + 'static {
     /// Combine pending edits; a newer value replaces an older one.
     #[must_use]
     fn merge(self, newer: Self) -> Self;
@@ -330,7 +330,11 @@ pub(crate) fn apply_frame_edits<G: Game>(
 ) -> Result<(), GameError> {
     let replay = replay.then(|| game.replay());
     let frame = game.frame_edits();
-    G::apply(host, replay.map_or(frame, |edits| edits.merge(frame)))
+    let edits = match replay {
+        Some(edits) => edits.merge(frame),
+        None => frame,
+    };
+    G::apply(host, edits)
 }
 
 /// Read a parameter file and apply it to `controls`: the report names any refused entry, which

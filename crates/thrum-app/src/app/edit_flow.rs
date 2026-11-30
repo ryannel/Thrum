@@ -34,7 +34,7 @@ impl<E: Edits> EditFlow<E> {
         if edits.is_empty() {
             return false;
         }
-        self.pending = self.pending.merge(edits);
+        self.pending = std::mem::take(&mut self.pending).merge(edits);
         self.request();
         self.edits_queued_at = self.requested;
         true
@@ -43,7 +43,7 @@ impl<E: Edits> EditFlow<E> {
     /// Add edits to the frame about to be submitted, without asking for another frame.
     pub(super) fn carry(&mut self, edits: E) {
         if !edits.is_empty() {
-            self.pending = self.pending.merge(edits);
+            self.pending = std::mem::take(&mut self.pending).merge(edits);
             // This request carries them; a reply to an older request cannot revert them.
             self.edits_queued_at = self.requested;
         }
@@ -52,7 +52,7 @@ impl<E: Edits> EditFlow<E> {
     /// A replacement device is ready: queue the whole desired state, which also covers
     /// edits carried by a frame cancelled during device loss.
     pub(super) fn recovered(&mut self, replay: E) {
-        self.pending = self.pending.merge(replay);
+        self.pending = std::mem::take(&mut self.pending).merge(replay);
         self.request();
     }
 
@@ -68,7 +68,7 @@ impl<E: Edits> EditFlow<E> {
 
     /// The edits the next frame request carries.
     pub(super) fn pending(&self) -> E {
-        self.pending
+        self.pending.clone()
     }
 
     /// The frame carrying `pending` was accepted; returns its request sequence.

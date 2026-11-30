@@ -1,5 +1,8 @@
 use crate::{Cascade, Component, GRAVITY, SeaError};
-use std::f64::consts::{PI, TAU};
+use std::{
+    f64::consts::{PI, TAU},
+    sync::Arc,
+};
 
 const SPLIT: f64 = TAU / 20.0;
 const MIN_K: f64 = 1e-5;
@@ -273,13 +276,68 @@ impl Spectrum {
         })
     }
 
+    /// Replace a prepared basis's amplitudes in long-band then cascade order.
+    /// The worker sends powers over the wire without repeating static phase identities.
+    ///
+    /// # Errors
+    /// Refuses invalid amplitudes, tail slope variance, or a mismatched component count.
+    pub fn with_amplitudes(
+        &self,
+        amplitudes: &[f64],
+        tail_slope_variance: f64,
+    ) -> Result<Self, SeaError> {
+        let count = self.long.len()
+            + self
+                .cascades
+                .iter()
+                .map(|band| band.components().len())
+                .sum::<usize>();
+        if amplitudes.len() != count
+            || !tail_slope_variance.is_finite()
+            || tail_slope_variance < 0.0
+            || amplitudes
+                .iter()
+                .any(|value| !value.is_finite() || *value < 0.0)
+        {
+            return Err(SeaError::InvalidInput);
+        }
+        let mut target = self.clone();
+        let waves = target
+            .long
+            .iter_mut()
+            .chain(target.cascades.iter_mut().flat_map(Cascade::components_mut));
+        for (wave, &amplitude) in waves.zip(amplitudes) {
+            wave.amplitude = amplitude;
+        }
+        target.tail_slope_variance = tail_slope_variance;
+        Ok(target)
+    }
+
+    /// Height variance in the analytic long band and each of the three cascades.
+    #[must_use]
+    pub fn band_variances(&self) -> [f64; 4] {
+        [
+            self.long.iter().map(|c| 0.5 * c.amplitude.powi(2)).sum(),
+            self.cascades[0].variance(),
+            self.cascades[1].variance(),
+            self.cascades[2].variance(),
+        ]
+    }
+
+    fn same_basis(&self, other: &Self) -> bool {
+        same_components(&self.long, &other.long)
+            && self.cascades.iter().zip(&other.cascades).all(|(a, b)| {
+                a.length().to_bits() == b.length().to_bits()
+                    && a.longest_wavelength().map(f64::to_bits)
+                        == b.longest_wavelength().map(f64::to_bits)
+                    && same_components(a.components(), b.components())
+            })
+    }
+
     /// Total represented height variance, metres squared.
     pub fn variance(&self) -> f64 {
-        self.long
-            .iter()
-            .map(|c| 0.5 * c.amplitude.powi(2))
-            .sum::<f64>()
-            + self.cascades.iter().map(Cascade::variance).sum::<f64>()
+        let [long, outer, middle, inner] = self.band_variances();
+        long + (outer + middle + inner)
     }
 
     /// Significant height, four times the height standard deviation.
@@ -306,11 +364,32 @@ fn integrate(low: f64, high: f64, count: u32, f: impl Fn(f64) -> f64) -> f64 {
         .sum()
 }
 
+fn same_components(a: &[Component], b: &[Component]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(a, b)| {
+            a.wave_vector.map(f64::to_bits) == b.wave_vector.map(f64::to_bits)
+                && a.phase.to_bits() == b.phase.to_bits()
+        })
+}
+
+fn blend_components(
+    value: &mut [Component],
+    start: &[Component],
+    target: &[Component],
+    weight: f64,
+) {
+    for ((out, start), target) in value.iter_mut().zip(start).zip(target) {
+        let power = start.amplitude.powi(2) * (1.0 - weight) + target.amplitude.powi(2) * weight;
+        out.amplitude = power.sqrt();
+    }
+}
+
 /// Phase-preserving power response `P(t)=target+(start-target)*exp(-t/tau)`.
 /// Retargeting snapshots the current powers, so repeated changes are continuous.
+#[derive(Debug)]
 pub struct Transition {
-    start: Spectrum,
-    target: Spectrum,
+    start: Arc<Spectrum>,
+    target: Arc<Spectrum>,
     start_time: f64,
     response_seconds: f64,
 }
@@ -325,20 +404,22 @@ impl Transition {
         time: f64,
         response_seconds: f64,
     ) -> Result<Self, SeaError> {
-        let same = |a: &[Component], b: &[Component]| {
-            a.len() == b.len()
-                && a.iter().zip(b).all(|(a, b)| {
-                    a.wave_vector.map(f64::to_bits) == b.wave_vector.map(f64::to_bits)
-                        && a.phase.to_bits() == b.phase.to_bits()
-                })
-        };
+        Self::from_shared(Arc::new(start), Arc::new(target), time, response_seconds)
+    }
+
+    /// Begin a response using prepared spectra whose allocations can be shared by readers.
+    /// # Errors
+    /// Rejects incompatible profiles, nonfinite time, or nonpositive response time.
+    pub fn from_shared(
+        start: Arc<Spectrum>,
+        target: Arc<Spectrum>,
+        time: f64,
+        response_seconds: f64,
+    ) -> Result<Self, SeaError> {
         if !time.is_finite()
             || !response_seconds.is_finite()
             || response_seconds <= 0.0
-            || !same(&start.long, &target.long)
-            || !start.cascades.iter().zip(&target.cascades).all(|(a, b)| {
-                a.length().to_bits() == b.length().to_bits() && same(a.components(), b.components())
-            })
+            || (!Arc::ptr_eq(&start, &target) && !start.same_basis(&target))
         {
             return Err(SeaError::InvalidInput);
         }
@@ -350,12 +431,51 @@ impl Transition {
         })
     }
 
+    /// Powers reached when this response began.
+    #[must_use]
+    pub fn start(&self) -> &Spectrum {
+        &self.start
+    }
+
+    /// Powers approached by this response.
+    #[must_use]
+    pub fn target(&self) -> &Spectrum {
+        &self.target
+    }
+
+    /// Positive time constant of the exponential power response, in world seconds.
+    #[must_use]
+    pub fn response_seconds(&self) -> f64 {
+        self.response_seconds
+    }
+
+    /// Fraction of target power at an absolute world time.
+    /// # Errors
+    /// Rejects a nonfinite time.
+    pub fn weight_at(&self, time: f64) -> Result<f64, SeaError> {
+        if !time.is_finite() {
+            return Err(SeaError::InvalidInput);
+        }
+        Ok(-(-((time - self.start_time).max(0.0)) / self.response_seconds).exp_m1())
+    }
+
+    /// Sample just the analytic components at the requested world time.
+    /// # Errors
+    /// Rejects a nonfinite time.
+    pub fn long_at(&self, time: f64) -> Result<Vec<Component>, SeaError> {
+        let weight = self.weight_at(time)?;
+        let mut long = self.start.long.clone();
+        blend_components(&mut long, &self.start.long, &self.target.long, weight);
+        Ok(long)
+    }
+
     /// Snapshot powers at an absolute time. Before the start, returns the start.
     /// # Errors
     /// Rejects a nonfinite time.
     pub fn at(&self, time: f64) -> Result<Spectrum, SeaError> {
-        let mut value = self.start.clone();
-        self.at_into(time, &mut value)?;
+        let weight = self.weight_at(time)?;
+        let mut value = self.start.as_ref().clone();
+        self.blend_into(&mut value, weight);
         Ok(value)
     }
 
@@ -364,58 +484,25 @@ impl Transition {
     /// # Errors
     /// Rejects nonfinite time or a different output profile, leaving the output unchanged.
     pub fn at_into(&self, time: f64, value: &mut Spectrum) -> Result<(), SeaError> {
-        if !time.is_finite() {
+        let weight = self.weight_at(time)?;
+        if !value.same_basis(&self.start) {
             return Err(SeaError::InvalidInput);
         }
-        let same = |a: &[Component], b: &[Component]| {
-            a.len() == b.len()
-                && a.iter().zip(b).all(|(a, b)| {
-                    a.wave_vector.map(f64::to_bits) == b.wave_vector.map(f64::to_bits)
-                        && a.phase.to_bits() == b.phase.to_bits()
-                })
-        };
-        if !same(&value.long, &self.start.long)
-            || !value
-                .cascades
-                .iter()
-                .zip(&self.start.cascades)
-                .all(|(a, b)| {
-                    a.length().to_bits() == b.length().to_bits()
-                        && same(a.components(), b.components())
-                })
-        {
-            return Err(SeaError::InvalidInput);
-        }
-        let weight = -(-((time - self.start_time).max(0.0)) / self.response_seconds).exp_m1();
-        let blend = |out: &mut Component, a: &Component, b: &Component| {
-            out.amplitude =
-                (a.amplitude.powi(2) * (1.0 - weight) + b.amplitude.powi(2) * weight).sqrt();
-        };
-        for ((out, a), b) in value
-            .long
-            .iter_mut()
-            .zip(&self.start.long)
-            .zip(&self.target.long)
-        {
-            blend(out, a, b);
-        }
+        self.blend_into(value, weight);
+        Ok(())
+    }
+
+    fn blend_into(&self, value: &mut Spectrum, weight: f64) {
+        blend_components(&mut value.long, &self.start.long, &self.target.long, weight);
         for ((out, a), b) in value
             .cascades
             .iter_mut()
             .zip(&self.start.cascades)
             .zip(&self.target.cascades)
         {
-            for ((out, a), b) in out
-                .components_mut()
-                .iter_mut()
-                .zip(a.components())
-                .zip(b.components())
-            {
-                blend(out, a, b);
-            }
+            blend_components(out.components_mut(), a.components(), b.components(), weight);
         }
         value.tail_slope_variance = self.start.tail_slope_variance * (1.0 - weight)
             + self.target.tail_slope_variance * weight;
-        Ok(())
     }
 }

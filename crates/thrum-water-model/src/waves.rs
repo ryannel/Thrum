@@ -1,30 +1,73 @@
 use crate::{Map, MapSample, Profile, Row, WaterError};
 use thrum_sea_model::{Forcing, LongWaves, Sample};
 
+/// Local wind energy and exposed wind-plus-swell energy for the four ambient bands.
+#[derive(Clone, Copy, Debug)]
+pub struct ShelterEnergies {
+    local: [f64; 4],
+    exposed: [f64; 4],
+}
+
+impl ShelterEnergies {
+    /// Prepare the two physical endpoints of the gain calculation for a fetch.
+    /// # Errors
+    /// Refuses invalid forcing or fetch through the sea spectrum's validation.
+    pub fn prepare(forcing: &Forcing, fetch: f64) -> Result<Self, WaterError> {
+        let exposed = forcing
+            .band_variances()
+            .map_err(|_| WaterError::new("waves", "invalid forcing"))?;
+        let local = Forcing {
+            fetch,
+            swells: Vec::new(),
+            ..forcing.clone()
+        }
+        .band_variances()
+        .map_err(|_| WaterError::new("waves", "invalid fetch"))?;
+        Ok(Self { local, exposed })
+    }
+
+    /// Blend both energies using the sea publication's target power weight in `0..=1`.
+    #[must_use]
+    pub fn blend(self, target: Self, weight: f64) -> Self {
+        let blend = |start: [f64; 4], end: [f64; 4]| {
+            std::array::from_fn(|i| start[i] * (1.0 - weight) + end[i] * weight)
+        };
+        Self {
+            local: blend(self.local, target.local),
+            exposed: blend(self.exposed, target.exposed),
+        }
+    }
+
+    /// Apply an authored unit-gain endpoint by sharing the band's exposed power.
+    /// Returns false for a band outside the physical profile.
+    pub fn use_exposed_band(&mut self, band: usize) -> bool {
+        let Some(local) = self.local.get_mut(band) else {
+            return false;
+        };
+        *local = self.exposed[band];
+        true
+    }
+
+    /// Convert the energy ratios to amplitude gains, with zero gain in a zero-power band.
+    #[must_use]
+    pub fn gains(self) -> [f64; 4] {
+        std::array::from_fn(|i| {
+            if self.exposed[i] > 0.0 {
+                (self.local[i] / self.exposed[i]).sqrt().min(1.0)
+            } else {
+                0.0
+            }
+        })
+    }
+}
+
 /// Fetch-limited gains relative to the world's exposed spectrum.
 /// Swell contributes only to the denominator, so shelter never creates swell energy.
 /// Use `[1; 4]` for the exposed sea itself.
 /// # Errors
 /// Refuses invalid forcing or fetch through the sea spectrum's validation.
 pub fn shelter(forcing: &Forcing, fetch: f64) -> Result<[f64; 4], WaterError> {
-    let field = forcing
-        .band_variances()
-        .map_err(|_| WaterError::new("waves", "invalid forcing"))?;
-    let local = Forcing {
-        fetch,
-        swells: Vec::new(),
-        ..forcing.clone()
-    }
-    .band_variances()
-    .map_err(|_| WaterError::new("waves", "invalid fetch"))?;
-    let (a, b) = (local, field);
-    Ok(std::array::from_fn(|i| {
-        if b[i] > 0.0 {
-            (a[i] / b[i]).sqrt().min(1.0)
-        } else {
-            0.0
-        }
-    }))
+    Ok(ShelterEnergies::prepare(forcing, fetch)?.gains())
 }
 
 /// The shared wave field's four CPU evaluators; caller owns physical time.

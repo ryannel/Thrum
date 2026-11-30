@@ -8,7 +8,7 @@ import zlib from 'node:zlib';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
-if (!['first-frame','frames','fixed','realtime','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds');
+if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','under','under-light','clouds'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|under|under-light|clouds');
 const opticsRoute = mode === 'fixed' ? process.env.THRUM_WATER_BROWSER_OPTICS : undefined;
 const diveRoute = ['fixed','realtime'].includes(mode) ? process.env.THRUM_WATER_BROWSER_DIVE : undefined;
 const surfInspection = process.env.THRUM_WATER_INSPECT_SURF === '1' && ['fixed','realtime'].includes(mode);
@@ -31,7 +31,7 @@ const cloudRoute = cloudSelection === 'matrix' ? cloudMatrix[0][1]
   : cloudControls ? '?clouds=dawn-mist&weather-speed=8'
   : cloudReflection ? '?clouds=fair&cloud-height=40' : cloudSelection;
 const cloudMotion = mode === 'realtime' && Boolean(cloudRoute);
-const [width,height] = mode === 'under-light' ? [320,180] : mode === 'under' ? [48,27]
+const [width,height] = mode === 'under-light' ? [320,180] : ['under','controls'].includes(mode) ? [64,36]
   : cloudMotion || (mode === 'realtime' && diveRoute && !['under-light','caustic-window'].includes(process.env.THRUM_WATER_ROUTE)
       && process.env.THRUM_WATER_DIVE_TRAVEL===undefined) ? [1280,720]
   : mode === 'clouds' && (!cloudRoute || cloudControls || cloudReflection) ? [640,360]
@@ -43,6 +43,16 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
 const assert = (ok,text) => {if(!ok) throw Error(text);};
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const lensRoute = (fixture, arm) => `?lens=${fixture}&arm=${arm}`;
+const forcingObserver = `
+  globalThis.__forcingUploads=[];
+  const sendForcingBytes=GPUQueue.prototype.writeBuffer;
+  GPUQueue.prototype.writeBuffer=function(buffer,offset,data,start,size){
+    if(buffer.label==='sea forcing powers'){
+      __forcingUploads.push({offset,bytes:size??data.byteLength});
+    }
+    return sendForcingBytes.apply(this,arguments);
+  };
+`;
 const lensObserver = `
   globalThis.__lensPasses={gather:0,cut:0,composition:0};
   let lensGame;
@@ -959,8 +969,8 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
-  const route=cloudRoute??diveRoute??opticsRoute??(surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='controls'?forcingObserver:'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(['under','under-light'].includes(mode)?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','fall','rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  const route=cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='channel'?'?channel=trade':mode==='river-calm'?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   const navigate=async search=>{
     await cdp.call('Page.navigate',{url:url+search},sid);
@@ -1045,7 +1055,36 @@ try {
     const anchor=await capture('surf-clock-anchor',0);
     surfClockOrigin=now-anchor.observation*1000;
   }
-  if(mode==='clouds'){
+  if(mode==='controls'){
+    const declaration=await evaluate("JSON.parse(game.controls_json()).controls");
+    const keys=['wind.preset','wind.speed','wind.direction','swell.height','swell.period','swell.direction','sea.stage','sky.solar_time'];
+    result.controls=keys.map(key=>declaration.find(control=>control.key===key));
+    assert(result.controls.every(Boolean),'typed open-sea declarations are missing');
+    const uploads=async()=>await evaluate('__forcingUploads.length');
+    const apply=async(name,edit)=>{
+      const before=await uploads();
+      await evaluate(edit);
+      await until(async()=>{
+        if(await evaluate('game.frame_ready()'))await drive(1000/60);
+        return await uploads()>before;
+      },`prepared and submitted ${name}`,5000);
+      return {name,uploads:await uploads()};
+    };
+    result.forcing=[];
+    for(const name of ['breeze','trade','strong','gale','calm']){
+      result.forcing.push(await apply(name,`game.edit_control('wind.preset', ${JSON.stringify(name)})`));
+      const actual=await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='wind.preset').value");
+      assert(actual===name,`selected preset ${name} was reported as ${actual}`);
+    }
+    result.forcing.push(await apply('multi-key file',`(()=>{
+      const refusal=game.apply_params('{"wind.preset":"strong","sea.stage":0.5,"sky.solar_time":12}');
+      if(refusal)throw Error(refusal);
+    })()`));
+    result.forcing.push(await apply('custom wind',`game.edit_control('wind.speed', 15)`));
+    assert(await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='wind.preset').value")==='custom',
+      'a changed physical slider should select custom');
+    await capture('live-open-sea');
+  } else if(mode==='clouds'){
     for(const [name,search] of cloudSelection==='matrix' ? cloudMatrix : [['clouds-fixed',route]]){
       if(search!==route){
         result.instantiated_wasm=await navigate(search);

@@ -138,16 +138,16 @@ pub fn surf_inputs(wind: Wind) -> Result<(Map, Spectrum), Box<dyn Error>> {
 }
 
 fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
-    if !matches!(wind, Wind::Trade) {
-        return Spectrum::build(forcing);
+    // Every beach target reserves the same three travelling swell identities.
+    // Their powers are authored for Trade. Other presets use the regular basis
+    // and hold the reserved modes at zero power.
+    let authored = Wind::Trade.surf_forcing();
+    let swell = authored.swells[0];
+    let mut basis_forcing = forcing.clone();
+    if wind == Wind::Trade {
+        basis_forcing.swells.clear();
     }
-
-    // A repeatable swell set on the exposed beach. The sidebands vary the
-    // height from one crest to the next while the wind sea keeps its detail.
-    let swell = forcing.swells[0];
-    let mut wind_sea = forcing.clone();
-    wind_sea.swells.clear();
-    let mut spectrum = Spectrum::build(&wind_sea)?;
+    let mut spectrum = Spectrum::build(&basis_forcing)?;
     let (z, x) = swell.direction.sin_cos();
     let weights = [(0.88_f64, 0.3_f64, 0.9), (1.0, 0.9, 0.0), (1.13, 0.3, -0.9)];
     let norm = weights
@@ -155,7 +155,11 @@ fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
         .map(|(_, weight, _)| weight.powi(2))
         .sum::<f64>()
         .sqrt();
-    let amplitude = swell.significant_height / (2.0 * 2.0_f64.sqrt() * norm);
+    let amplitude = if wind == Wind::Trade {
+        swell.significant_height / (2.0 * 2.0_f64.sqrt() * norm)
+    } else {
+        0.0
+    };
     for (slot, (period_ratio, weight, phase)) in spectrum.long.iter_mut().zip(weights) {
         // These lowest wavenumber slots have zero energy in the wind sea.
         debug_assert!(slot.amplitude < f64::EPSILON);

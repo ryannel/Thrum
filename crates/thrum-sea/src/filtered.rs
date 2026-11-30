@@ -302,7 +302,7 @@ impl Filtered {
                 .push((ResourceDescriptor::of_texture(texture), scope));
         }
         let buffer_access = |buffer| {
-            let resource = super::spec::resources()
+            let resource = super::spec::resources(false)
                 .iter()
                 .position(|r| r.key == buffer)
                 .expect("field buffer");

@@ -42,7 +42,7 @@ pub use samples::{ChartSamples, FlowSample, Gauge, River, mix_fall};
 pub use section::{BreakerSection, SectionPoint};
 pub use shore::{Lag, ShoreConfig, ShoreTransform, Source, dispersion, shoaling};
 pub use surf::{SurfProfile, SurfSheet, ThrowReach, shore_sector};
-pub use waves::{Field, Limited, Surface, limit, shelter};
+pub use waves::{Field, Limited, ShelterEnergies, Surface, limit, shelter};
 
 /// Surface tension over water density, in m³/s², for capillary-gravity waves.
 pub const CAPILLARY_COEFFICIENT: f64 = 7.28e-5;

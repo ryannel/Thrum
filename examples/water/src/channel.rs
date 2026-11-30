@@ -199,6 +199,8 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         .add()?;
     let solar_time = crate::settings::solar_time(&mut controls)?;
     let stage_map = Arc::clone(&map);
+    let pending_stages = Arc::new(Mutex::new(None));
+    let requested_stages = Arc::clone(&pending_stages);
     let game = SkyGame::new(controls, VIEWS[2], move |c, sky| {
         #[expect(
             clippy::cast_possible_truncation,
@@ -212,11 +214,19 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         solar_time(c, sky);
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
-        let mut map = stage_map.lock().expect("channel map");
-        map.set_stage(1, f64::from(c.get(lake)))
-            .expect("bounded lake stage");
-        map.set_stage(0, f64::from(c.get(tide)))
-            .expect("bounded tide");
+    })
+    .with_scene_controls(&["sea.stage", "lake.stage"], move |edit, _| {
+        let tide = edit.number(tide).expect("registered tide");
+        let lake = edit.number(lake).expect("registered lake stage");
+        *requested_stages.lock().expect("channel stage request") = Some([tide, lake]);
+    })?
+    .with_fixed_update_endpoint(move |_, _| {
+        if let Some([tide, lake]) = pending_stages.lock().expect("channel stage request").take() {
+            let mut map = stage_map.lock().expect("channel map");
+            map.set_stage(1, f64::from(lake))
+                .expect("bounded lake stage");
+            map.set_stage(0, f64::from(tide)).expect("bounded tide");
+        }
     })
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))

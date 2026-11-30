@@ -872,7 +872,7 @@ fn browser_status(
         reply.and_then(|answer| wet_level(&answer.points[0])),
         reply.and_then(|answer| wet_level(&answer.points[2])),
     ] {
-        status.push(&height.map_or(js_sys::wasm_bindgen::JsValue::NULL, Into::into));
+        status.push(&height.map_or(wasm_bindgen::JsValue::NULL, Into::into));
     }
     status.push(&float_waterline.into());
     if let Some(counts) = rain_drops {

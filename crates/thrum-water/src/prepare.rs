@@ -350,6 +350,7 @@ pub(super) fn new(
     map: &thrum_water_model::Map,
     mapped: bool,
     long_components: usize,
+    live_waves: bool,
     mailbox: Option<QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     previous_interaction: Option<interaction::Report>,
@@ -410,6 +411,8 @@ pub(super) fn new(
                 )
             } else if map.rain().is_some() {
                 thrum_sea::Ambient::with_rain(device, profile.waves)
+            } else if live_waves {
+                thrum_sea::Ambient::with_live_forcing(device, profile.waves)
             } else {
                 thrum_sea::Ambient::new(device, profile.waves)
             }

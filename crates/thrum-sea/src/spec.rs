@@ -19,6 +19,7 @@ pub(super) enum BufferKey {
     Cascades,
     LongField,
     UploadStaging,
+    Powers,
 }
 
 pub(super) struct Resource {
@@ -29,7 +30,7 @@ pub(super) struct Resource {
     pub scope: ResourceScope,
 }
 
-pub(super) fn resources() -> Vec<Resource> {
+pub(super) fn resources(live_forcing: bool) -> Vec<Resource> {
     use BufferKey as B;
     let work = u64::from(CASCADES * PACKED_CHANNELS * PIXELS) * size_of::<[f32; 2]>() as u64;
     let mut rows = vec![
@@ -79,6 +80,13 @@ pub(super) fn resources() -> Vec<Resource> {
         .map(|(_, _, size)| size)
         .sum();
     rows.push((B::UploadStaging, "sea upload staging".into(), staging_size));
+    if live_forcing {
+        rows.push((
+            B::Powers,
+            "sea forcing powers".into(),
+            u64::from(CASCADES * PIXELS) * size_of::<[f32; 2]>() as u64,
+        ));
+    }
     rows.into_iter()
         .map(|(key, name, size)| {
             let uniform = key == B::Params;
@@ -95,7 +103,13 @@ pub(super) fn resources() -> Vec<Resource> {
                 } | wgpu::BufferUsages::COPY_DST,
                 scope: if matches!(
                     key,
-                    B::Params | B::Modes | B::Long | B::Queries | B::Twiddles | B::UploadStaging
+                    B::Params
+                        | B::Modes
+                        | B::Long
+                        | B::Queries
+                        | B::Twiddles
+                        | B::UploadStaging
+                        | B::Powers
                 ) {
                     ResourceScope::Imported { initialized: true }
                 } else {
@@ -188,11 +202,11 @@ impl PassSpec {
     }
 }
 
-pub(super) fn passes() -> Vec<PassSpec> {
+pub(super) fn passes(live_forcing: bool) -> Vec<PassSpec> {
     use AccessKind::{StorageRead as R, StorageWrite as W, UniformRead as U};
     use BufferKey as B;
     use PassKey as P;
-    vec![
+    let mut passes = vec![
         PassSpec::new(
             P::Long,
             "sea long waves",
@@ -251,17 +265,28 @@ pub(super) fn passes() -> Vec<PassSpec> {
             ],
             [(CASCADES * PIXELS).div_ceil(64), 1, 1],
         ),
-    ]
+    ];
+    if live_forcing {
+        let evolve = &mut passes[1];
+        evolve.entry = "evolve_forcing";
+        evolve.bindings.push(Binding {
+            group: GroupKey::Fields,
+            slot: 10,
+            buffer: B::Powers,
+            access: R,
+        });
+    }
+    passes
 }
 
-pub(super) fn declaration(sizes: &[u64]) -> EffectGraph {
-    let resources = resources();
+pub(super) fn declaration(live_forcing: bool) -> EffectGraph {
+    let resources = resources(live_forcing);
     EffectGraph {
         tick_passes: Vec::new(),
         view_volume_media: Vec::new(),
         sky_overlays: Vec::new(),
         sun_paths: Vec::new(),
-        passes: passes()
+        passes: passes(live_forcing)
             .iter()
             .map(|p| EffectPass {
                 name: p.name.clone(),
@@ -277,7 +302,7 @@ pub(super) fn declaration(sizes: &[u64]) -> EffectGraph {
                             .expect("declared buffer key");
                         EffectAccess {
                             resource,
-                            range: 0..sizes[resource],
+                            range: 0..resources[resource].size,
                             kind: b.access,
                             view: None,
                             history: None,
@@ -288,11 +313,10 @@ pub(super) fn declaration(sizes: &[u64]) -> EffectGraph {
             .collect(),
         resources: resources
             .into_iter()
-            .zip(sizes)
-            .map(|(r, &bytes)| {
+            .map(|r| {
                 (
                     ResourceDescriptor::Buffer {
-                        bytes,
+                        bytes: r.size,
                         usage: r.usage,
                     },
                     r.scope,

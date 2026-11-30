@@ -244,7 +244,7 @@ impl Flow {
             epoch: 0,
             initialized: true,
         };
-        let mut ids: BTreeMap<_, _> = spec::resources()
+        let mut ids: BTreeMap<_, _> = spec::resources(false)
             .into_iter()
             .enumerate()
             .map(|(index, resource)| (resource.key, index))

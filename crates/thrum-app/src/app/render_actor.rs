@@ -534,7 +534,7 @@ impl<G: Game> Actor<G> {
             self.host
                 .set_timing_requested(request.platform.timing_requested);
         }
-        G::apply(&mut self.host, request.platform.edits).map_err(|error| match error {
+        G::apply(&mut self.host, request.platform.edits.clone()).map_err(|error| match error {
             crate::GameError::Frame(error) => error,
             other => FrameError::Scene(other.to_string()),
         })?;

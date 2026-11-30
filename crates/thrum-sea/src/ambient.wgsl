@@ -11,6 +11,7 @@ struct Query { point: vec2<f32> }
 @group(0) @binding(6) var<storage, read_write> field: array<Field>;
 @group(0) @binding(8) var<storage, read_write> long_field: array<Field>;
 @group(0) @binding(9) var<storage, read> twiddles: array<vec2<f32>>;
+@group(0) @binding(10) var<storage, read> forcing_power: array<vec2<f32>>;
 const TAU: f32 = 6.283185307179586;
 const N: u32 = 256u;
 const PIXELS: u32 = 65536u;
@@ -35,14 +36,30 @@ fn fourier(bin: Bin, patch_length: f32) -> array<vec2<f32>, 11> {
         h * (omega*k.x/magnitude), ih * -omega, h * (omega*k.y/magnitude),
     );
 }
+fn opposite_mode(band: u32, xy: u32) -> u32 {
+    return band*PIXELS + ((N-xy/N)%N)*N + (N-xy%N)%N;
+}
+fn forcing_mode(index: u32) -> Bin {
+    var mode = modes[index];
+    let powers = forcing_power[index];
+    mode.physical.z = sqrt(mix(powers.x, powers.y, p.physical.w));
+    return mode;
+}
 @compute @workgroup_size(64)
 fn evolve(@builtin(global_invocation_id) id: vec3<u32>) {
     let band = dispatch_band(id.x/PIXELS, p.time.w);
     let xy = id.x%PIXELS;
-    let i = band*PIXELS + xy;
-    let opposite = band*PIXELS + ((N-xy/N)%N)*N + (N-xy%N)%N;
-    let positive = fourier(modes[i], p.lengths[band]);
-    let negative = fourier(modes[opposite], p.lengths[band]);
+    evolve_pair(band, xy, modes[band*PIXELS+xy], modes[opposite_mode(band, xy)]);
+}
+@compute @workgroup_size(64)
+fn evolve_forcing(@builtin(global_invocation_id) id: vec3<u32>) {
+    let band = dispatch_band(id.x/PIXELS, p.time.w);
+    let xy = id.x%PIXELS;
+    evolve_pair(band, xy, forcing_mode(band*PIXELS+xy), forcing_mode(opposite_mode(band, xy)));
+}
+fn evolve_pair(band: u32, xy: u32, mode: Bin, opposite: Bin) {
+    let positive = fourier(mode, p.lengths[band]);
+    let negative = fourier(opposite, p.lengths[band]);
     for (var pair = 0u; pair < PACKED_CHANNELS; pair++) {
         let first = 2u * pair;
         let f = positive[first] + vec2(negative[first].x, -negative[first].y);

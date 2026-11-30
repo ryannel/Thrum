@@ -50,7 +50,11 @@ use std::time::Instant;
 use thrum_asset_gpu::MaterialOutcome;
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedStats, MaterialHook, MaterialReadError};
 pub use thrum_asset_gpu::{CookedMaterial, MeshPlacement};
-pub use thrum_controls::{Controls, Display};
+mod scene_controls;
+pub use scene_controls::SceneControls;
+#[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+use scene_controls::{SceneControlsSink, SceneControlsSource};
+pub use thrum_controls::{ControlId, Controls, Display, Edited, Slider, Text, Value};
 use thrum_core::{
     WorldEpoch,
     sim::{SnapshotId, WorldAdvance, WorldPublication},
@@ -517,6 +521,8 @@ pub struct SkyScene {
     presentation_camera: Option<PresentationCamera>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control: Option<(f32, RenderControlUpdate)>,
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    scene_controls: Option<SceneControlsSink>,
     meter_medium: Option<MeterMedium>,
     ground: bool,
     nightglow: bool,
@@ -629,8 +635,8 @@ impl SceneSource<SourceTick> for SkyScene {
 
 /// Changed sky and scene-control values carried to the render owner.
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SkyEdits(Option<Sky>, Option<f32>);
+#[derive(Clone, Debug, Default)]
+pub struct SkyEdits(Option<Sky>, Option<f32>, Option<SceneControls>);
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 impl Edits for SkyEdits {
@@ -645,10 +651,14 @@ impl Edits for SkyEdits {
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 impl SkyEdits {
     fn merge_edits(self, newer: Self) -> Self {
-        Self(newer.0.or(self.0), newer.1.or(self.1))
+        let snapshot = match (self.2, newer.2) {
+            (Some(previous), Some(next)) if previous.revision() > next.revision() => Some(previous),
+            (previous, next) => next.or(previous),
+        };
+        Self(newer.0.or(self.0), newer.1.or(self.1), snapshot)
     }
     fn no_changes(&self) -> bool {
-        self.0.is_none() && self.1.is_none()
+        self.0.is_none() && self.1.is_none() && self.2.is_none()
     }
 }
 
@@ -712,11 +722,13 @@ pub struct SkyGame {
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     update: Update,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
-    render_control: Option<thrum_controls::ControlId>,
+    render_control: Option<ControlId>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control_update: Option<RenderControlUpdate>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control_value: Option<f32>,
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    scene_controls: Option<SceneControlsSource>,
     ground: Option<[f32; 3]>,
     local_lights: Vec<thrum_render::synthetic::SyntheticPointLight>,
     sun_optical_depth: Option<thrum_render::atmosphere::SunOpticalDepth>,
@@ -829,6 +841,8 @@ impl SkyGame {
             render_control_update: None,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             render_control_value: None,
+            #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+            scene_controls: None,
             ground: Some(DEFAULT_GROUND),
             local_lights: Vec::new(),
             sun_optical_depth: None,
@@ -897,7 +911,7 @@ impl SkyGame {
                 .controls
                 .lookup(key)
                 .map_err(|error| GameError::InvalidScene(error.to_string()))?;
-            if !matches!(self.controls.value(id), thrum_controls::Value::Number(_)) {
+            if !matches!(self.controls.value(id), Value::Number(_)) {
                 return Err(GameError::InvalidScene(format!(
                     "numeric render control required: {key}"
                 )));
@@ -908,6 +922,60 @@ impl SkyGame {
         #[cfg(not(any(test, target_os = "macos", target_arch = "wasm32")))]
         {
             let _ = (&mut self, key);
+            drop(update);
+        }
+        Ok(self)
+    }
+
+    /// Deliver a revisioned snapshot of selected editable controls with the accepted sky.
+    /// The initial snapshot is delivered before tick zero, and edits before the next fixed update.
+    ///
+    /// # Errors
+    /// Rejects undeclared or read-only keys and selections outside the 1–32 control limit.
+    pub fn with_scene_controls(
+        mut self,
+        keys: &[&str],
+        update: impl FnMut(&SceneControls, &Sky) + Send + 'static,
+    ) -> Result<Self, GameError> {
+        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+        {
+            use thrum_controls::Kind;
+
+            if !(1..=32).contains(&keys.len()) {
+                return Err(GameError::InvalidScene(
+                    "select 1 to 32 editable scene controls".into(),
+                ));
+            }
+            let mut ids = Vec::with_capacity(keys.len());
+            for &key in keys {
+                let id = self
+                    .controls
+                    .lookup(key)
+                    .map_err(|error| GameError::InvalidScene(error.to_string()))?;
+                if !matches!(
+                    self.controls.specs()[id.index()].kind(),
+                    Kind::Slider { .. } | Kind::Toggle | Kind::Text
+                ) {
+                    return Err(GameError::InvalidScene(format!(
+                        "editable scene control required: {key}"
+                    )));
+                }
+                ids.push(id);
+            }
+            ids.sort_unstable();
+            ids.dedup();
+            self.scene_controls = Some(SceneControlsSource {
+                ids,
+                accepted: None,
+                sink: Some(SceneControlsSink {
+                    applied: None,
+                    update: Box::new(update),
+                }),
+            });
+        }
+        #[cfg(not(any(test, target_os = "macos", target_arch = "wasm32")))]
+        {
+            let _ = (&mut self, keys);
             drop(update);
         }
         Ok(self)
@@ -944,16 +1012,22 @@ impl SkyGame {
 
     /// Run a second game-owned update on the same committed tick, after the existing update.
     #[must_use]
-    pub fn and_fixed_update(
+    pub fn and_fixed_update(self, mut update: impl FnMut(u64, Duration) + Send + 'static) -> Self {
+        self.and_fixed_update_endpoint(move |endpoint, step| update(endpoint.tick, step))
+    }
+
+    /// Run a second game-owned update with the full identity of the committed endpoint.
+    #[must_use]
+    pub fn and_fixed_update_endpoint(
         mut self,
-        mut update: impl FnMut(u64, Duration) + Send + 'static,
+        mut update: impl FnMut(SourceTick, Duration) + Send + 'static,
     ) -> Self {
         let mut previous = self.fixed_update.take();
         self.with_fixed_update_endpoint(move |endpoint, step| {
             if let Some(previous) = &mut previous {
                 previous(endpoint, step);
             }
-            update(endpoint.tick, step);
+            update(endpoint, step);
         })
     }
 
@@ -1242,13 +1316,17 @@ impl SkyGame {
         let edits = (self.sent != Some(sky)).then_some(sky);
         self.sent = Some(sky);
         let control = self.render_control.map(|id| match self.controls.value(id) {
-            thrum_controls::Value::Number(value) => *value,
+            Value::Number(value) => *value,
             _ => unreachable!("registered numeric render control"),
         });
         let control_edit = control
             .filter(|value| Some(value.to_bits()) != self.render_control_value.map(f32::to_bits));
         self.render_control_value = control;
-        SkyEdits(edits, control_edit)
+        let snapshot = self
+            .scene_controls
+            .as_mut()
+            .and_then(|source| source.accept(&self.controls));
+        SkyEdits(edits, control_edit, snapshot)
     }
 
     /// Latest content status polled by the native or browser shell.
@@ -1313,12 +1391,19 @@ impl SkyGame {
         queue: &wgpu::Queue,
         config: FrameConfig,
     ) -> Result<FrameHost<StillWorld, SkyScene>, GameError> {
-        let _ = self.update();
+        drop(self.update());
         self.sky.check().map_err(GameError::InvalidScene)?;
         let render_control = self.render_control_update.take().and_then(|mut update| {
             let value = self.render_control_value?;
             (update.0)(value, &self.sky);
             Some((value, update))
+        });
+        let scene_controls = self.scene_controls.as_mut().and_then(|source| {
+            let mut sink = source.sink.take()?;
+            if let Some(snapshot) = &source.accepted {
+                sink.apply(snapshot, &self.sky);
+            }
+            Some(sink)
         });
         let world = self.take_world();
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
@@ -1335,6 +1420,7 @@ impl SkyGame {
                 sky: self.sky,
                 presentation_camera: self.presentation_camera.take(),
                 render_control,
+                scene_controls,
                 meter_medium: self.meter_medium.take(),
                 ground: self.ground.is_some(),
                 nightglow: self.nightglow,
@@ -1428,7 +1514,11 @@ impl Game for SkyGame {
     }
 
     fn replay(&self) -> SkyEdits {
-        SkyEdits(Some(self.sky), self.render_control_value)
+        let snapshot = self
+            .scene_controls
+            .as_ref()
+            .and_then(|source| source.accepted.clone());
+        SkyEdits(Some(self.sky), self.render_control_value, snapshot)
     }
 
     fn apply(host: &mut FrameHost<StillWorld, SkyScene>, edits: SkyEdits) -> Result<(), GameError> {
@@ -1443,6 +1533,9 @@ impl Game for SkyGame {
         }
         if !edits.no_changes() {
             let source = host.continuous_source_mut();
+            if let (Some(snapshot), Some(sink)) = (&edits.2, &mut source.scene_controls) {
+                sink.apply(snapshot, &source.sky);
+            }
             if let Some((value, update)) = &mut source.render_control {
                 *value = edits.1.unwrap_or(*value);
                 (update.0)(*value, &source.sky);
