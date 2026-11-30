@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 40 modules done · 19 in progress · 1 to come
+21 of 40 modules done · 18 in progress · 1 to come
 
 ### Needs you now
 
@@ -374,7 +374,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The Apple renderer prepares and records recurring commands within less render-worker time (APPLE-TILE WP16): Ready for Review · [plan](APPLE-TILE/PLAN.md)
 - A burst of material edits draws the newest hook regardless of compiler scheduling (CREATOR WP5): Not Started · [plan](CREATOR/PLAN.md)
 - The Mac render worker spends its deadline on work the current display interval needs (APPLE-PRESENTATION WP20): In Progress · [plan](APPLE-PRESENTATION/PLAN.md) · [latest review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP20-review.md)
 - Updating the sky and reflection charts costs less on the governed valley and exit (ATMOSPHERE WP16): Not Started · [plan](ATMOSPHERE/PLAN.md)
@@ -386,6 +385,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The Apple renderer prepares and records recurring commands within less render-worker time (APPLE-TILE WP16), 30 Nov · [review](../../.orchestrate/evidence/APPLE-TILE/WP16-review.md)
 - Horizon reuse earns its scoped saving or the shipped frame redraws the layer (V1-FRAME-COST WP3), 30 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP3-review.md)
 - The required guards, script suites and lints take less of a landing’s wall time (GATE-TIME WP20), 29 Nov · [review](../../.orchestrate/evidence/GATE-TIME/WP20-review.md)
 - A cheaper mapped Sun lookup preserves the approved look and shows its whole-frame return (V1-FRAME-COST WP6), 29 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP6-review.md)
@@ -524,7 +524,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | Done 14 Nov |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | WP5 of 6 · Blocked: Too Many Failed Reviews |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
-| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | WP16 of 11 · Ready for Review |
+| 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | WP5 of 5 · Not Started |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 | WP20 of 23 · In Progress |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | WP16 of 14 · Not Started |
@@ -559,4 +559,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | Design Ready for Review |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | Waiting: On Dependency, APPLE-PRESENTATION:WP20, APPLE-TILE:WP16, ATMOSPHERE:WP16 |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | Waiting: On Dependency, APPLE-PRESENTATION:WP20, ATMOSPHERE:WP16 |
