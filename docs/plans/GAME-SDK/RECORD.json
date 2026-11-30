@@ -1477,12 +1477,12 @@
       }
     },
     "WP3": {
-      "definitions": "2350380a5ee182662215518fb51ab34cc88b388e693f26376c773fb583fcb0b1",
+      "definitions": "89661181c60077590af054b1054ec787acaa602f214b0ec825c3efbc77d85276",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GAME-SDK WP3 needs something no plan provides yet. The builder wrote: WP3.10 needs an approved RENDER-2D interface that ",
-        "at": "2026-11-30T11:59:58Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-11-30T12:34:40Z"
       }
     },
     "WP20": {
@@ -1595,21 +1595,21 @@
       }
     },
     "WP4": {
-      "definitions": "8fb76a56e85e0c0eb5a5144ba5e061e6edd654e6d54c42665ef28956cf00446a",
+      "definitions": "4acae6dcc6a52efde9a4ac031931910bf93e5b1a37aa232977a7a2e0087e2271",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them ",
-        "at": "2026-11-30T10:29:29Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-11-30T12:34:40Z"
       }
     },
     "WP6": {
-      "definitions": "540581a0d3948551c74c2e1c8d3bb656e05164d0ce69ea94ba821b3774e43c1f",
+      "definitions": "95a5816f5c765a031e4e196ae487d9df98dcd8143f5b786c377f191f431d467f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them ",
-        "at": "2026-11-30T10:29:29Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
+        "at": "2026-11-30T12:34:40Z"
       },
       "ends_stretch": true
     }
@@ -1734,11 +1734,15 @@
     {
       "task": "GAME-SDK WP3 needs something no plan provides yet. The builder wrote: WP3.10 needs an approved RENDER-2D interface that lets frame functions style retained sprite rows while the GPU interpolates their poses. The builder's handoff, .orchestrate/evidence/GAME-SDK/WP3-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/game-sdk at 4d46734eea74, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GAME-SDK WP3: builder: <where the plan provides it>`.",
       "at": "2026-11-30T11:59:58Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix findings.\n\nA planner limited to GAME-SDK stopped. The end of its report:\nThree findings are resolved in the GAME-SDK plan. The sprite finding still requires a change to RENDER-2D WP7.\n\n1. **Retained sprites.** WP3.10 now distinguishes a timed flash from a tint. An opaque black marking must light up after the picture that starts the flash is dropped, then return to black after expiry. RENDER-2D WP7 still needs picture-local flash colour and amount, scale and offset on the GPU-interpolated row, plus an ordering bound that covers the scaled and displaced sprite.\n2. **Keyed menus.** WP6.7 now follows focus on B as the submitted menu changes from A, B to A, C, B. The adapter may rebuild the tree for the insertion, preserves B\u2019s identity and open scope, and must award B once when Enter is pressed.\n3. **Rockfall restart.** The result page opens as a modal with *Play again* focused. Both Mac and Chrome inspections require Enter to return a scored run to `Dodged 0`.\n4. **Decorative shadows.** Both target inspections compare the granite and its cast-shadow outline at two decorative angles while the camera, Sun and world transform stay fixed.\n\nI took the reviewer\u2019s suggestion to name RENDER-2D WP7 in the WP3 design table so it agrees with the scheduler. Each finding is recorded in [LOG.md](/Users/ryannel/Workspace/thrum/.git/orchestrate/verify/_PLANNER.GAME-SDK/docs/plans/GAME-SDK/LOG.md). `./dev check-docs` and `git diff --check` passed. The revisions remain uncommitted for the project-wide planner.\n\nBLOCKED: needs RENDER-2D's files What it wrote is kept in the latest stash, 'planner: The design review of GAME-SDK at .orchestrate/evidence/GAME-'; reuse what holds up.",
+      "at": "2026-11-30T12:34:40Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T11:59:58Z"
+    "at": "2026-11-30T12:34:40Z"
   },
   "design_history": [
     {

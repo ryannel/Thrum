@@ -752,7 +752,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
@@ -760,7 +762,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^settings_panel::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.3",
@@ -812,7 +816,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_commands::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.2",
@@ -820,7 +826,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^offer_answers::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.3",
@@ -828,7 +836,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^queued_offers::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.4",
@@ -836,7 +846,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^modal_input::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.5",
@@ -844,7 +856,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^menu_requests::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.6",
@@ -852,7 +866,9 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^test_screen::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP6.7",
