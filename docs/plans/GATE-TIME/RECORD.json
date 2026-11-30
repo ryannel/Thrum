@@ -21,7 +21,10 @@
       "output": 3560,
       "turns": 1
     },
-    "at": "2026-11-30T10:55:22Z"
+    "at": "2026-11-30T10:55:22Z",
+    "items_owed": [
+      "WP22"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -335,12 +338,12 @@
       }
     },
     "WP5": {
-      "definitions": "4b6d09e22ef5df9d443a480938cd3ed68b534f69fbfd7974660600f24fca11fd",
+      "definitions": "15ef0999949b28a3fa0280c00e57b5a867b8eefef6b221ca345346158f426f2c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP5 is Blocked: needs context. Its handoff (.orchestrate/evidence/GATE-TIME/WP5-handoff.md; work on branch bui",
-        "at": "2026-11-28T17:18:44Z"
+        "task": "Unblock GATE-TIME WP5. The builder wrote: WP5.1 needs a shipped speedup and a new acceptance window defined by planning.",
+        "at": "2026-11-30T21:42:43Z"
       },
       "ends_stretch": true
     },
@@ -2142,6 +2145,15 @@
         "checked": "91b8f8f8e2026c8b33edc772e5ed38e76a7c65e6",
         "at": "2026-11-30T19:20:09Z"
       }
+    },
+    "WP22": {
+      "definitions": "9d503d90eddddc1868aae31a14231cc5a6986a0910b068f687cf14ff988bbcf0",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Unblock GATE-TIME WP5. The builder wrote: WP5.1 needs a shipped speedup and a new acceptance window defined by planning.",
+        "at": "2026-11-30T21:42:43Z"
+      }
     }
   },
   "tasks": [
@@ -2240,11 +2252,15 @@
     {
       "task": "Change GATE-TIME WP21.2 and WP21.3. This is the lead's decision, within approved scope: the owner wants the fastest suite possible, proof proportional to risk and no invented gates. Keep WP21.1 as it is. Its Must Fix is a real defect: a dead wrapper leaves its admitted test alive with no deadline and holding its lease, so the deadline must not depend on the wrapper staying alive. WP21.2 and WP21.3 fail on measurement protocol, not on the change. The pair improved from 535.6 s to 433.0 s end to end, with 43 to 25 first-pass timeouts and 173 s to 113 s of serial retry, and every case passed in both arms. Exactly matched outside load is not achievable on a Mac shared by several builders. WP21.3's only defect is that the loaded qualification ran after WP5's activation window opened. Revise WP21.2 to close on paired runs that record outside load per arm and show the improvement holding when the arms are compared at similar load. That can be by load-binned or interleaved repeats (ABAB) rather than one matched pair, or by an explicit lower bound. Revise WP21.3 so a qualification run under representative builder load counts whether it falls before or after activation, provided it runs the code being merged. Record the change in the log. Say whether the builder's existing evidence already meets the revised wording.\n",
       "at": "2026-11-30T10:50:46Z"
+    },
+    {
+      "task": "Unblock GATE-TIME WP5. The builder wrote: WP5.1 needs a shipped speedup and a new acceptance window defined by planning. The builder's handoff, .orchestrate/evidence/GATE-TIME/WP5-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/gate-time-wp5-resume at ee1a0e1110dd, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP GATE-TIME WP5: builder: <where the plan provides it>`.",
+      "at": "2026-11-30T21:42:43Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T10:50:46Z"
+    "at": "2026-11-30T21:42:43Z"
   },
   "design_history": [
     {

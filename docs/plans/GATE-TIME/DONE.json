@@ -1088,17 +1088,19 @@
           "id": "WP22.3",
           "statement": "At cutover the Mac collector retains the post-WP22 window from its own activation. Through routine expiry, both windows can be read independently with their original evidence, and a missing eligible invocation still leaves a gap.",
           "check": "cd scripts && python3 -m unittest test_merge_window",
-          "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector’s active window to the first main push enabling the qualified change.",
+          "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
-      "status": "blocked",
+      "status": "not_started",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1110,7 +1112,7 @@
         {
           "id": "WP5.1",
           "statement": "The first 20 ordinary Rust landings after the first main push enabling the qualified WP22 river-store change have a median configured-command wall time at most 300 s and at most five times strictly above 300 s. Each row links the pushed tree to its successful post-activation pre-push invocation, ledger time and WP18 output. The audit accounts for intervening pushes, batches, memo reuse, cold and fallback runs, load, selections and phase times, and explains each run over 600 s. The record retains the three earlier historical samples and the fixed post-WP21 miss. The contributor guide reports the observed merge times and successful workspace-tests and long-tests durations.",
-          "ask": "Does the recorded tip and UTC time identify the first push enabling the qualified change? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse and fallback? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the historical samples retain their boundaries, and do the guide’s times match the records?",
+          "ask": "Does the recorded tip and UTC time identify the first push enabling the qualified change? Walk forward to observation 20. Can each inclusion and exclusion be traced to its original evidence, including each memo reuse and fallback? Recompute both bounds from the unique ledger rows with no unresolved gap. Do the logs explain each run over 600 s, do the historical samples retain their boundaries, and do the guide\u2019s times match the records?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1128,17 +1130,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP5.1 needs a shipped speedup and a new acceptance window defined by planning.",
-        "work": {
-          "commit": "ee1a0e1110dd2f6627a67f1d350396c84d6b11ef",
-          "branch": "build/gate-time-wp5-resume",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/GATE-TIME/WP5-handoff.md"
-      }
+      ]
     }
   ]
 }
