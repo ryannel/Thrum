@@ -2222,7 +2222,7 @@
         {
           "verdict": "fail",
           "commit": "988aa1e46370451aca1e03ca60e8f844a78749ad",
-          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP10-review-3.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -2262,6 +2262,50 @@
             "turns": 1
           },
           "at": "2026-11-30T14:44:35Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "7bd8f5c783672bd806222343a35047ca1089d949",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "findings": [
+            {
+              "name": "Lowering the Overhead wake camera exposes the grey background",
+              "repeat": false
+            }
+          ],
+          "summary": "All fourteen WP10 items pass, and the previous Gale Chase reproduction now renders the submerged hull and the water overhead on both hosts. WP10 still fails because a visitor can lower the Overhead wake camera with its public Optics eye height control and see most of the picture turn flat grey as a crest passes. I reproduced this on portable Metal and hardware Chrome.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 153876,
+            "cached": 5607168,
+            "output": 16974,
+            "turns": 1
+          },
+          "at": "2026-11-30T19:26:04Z"
         }
       ],
       "authorised": {
