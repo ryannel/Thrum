@@ -1604,7 +1604,48 @@
     },
     "WP16": {
       "definitions": "273f9f789fdd2ff46714d07b494a681564b299a7d7d33e04fee9563e0241643f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "14dc377ad0a96c9d6a16d6ae2a9894dc8795d170",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md",
+          "items": {
+            "WP16.1": "fail",
+            "WP16.2": "fail",
+            "WP16.3": "pass",
+            "WP16.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "No matched mandatory refresh on the authored exit clock",
+              "item": "WP16.2",
+              "repeat": false
+            },
+            {
+              "name": "Moving Metal probe replaces the cadence-1 control",
+              "item": "WP16.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP16 fails two items. The Metal change saves work on a mandatory valley refresh, but neither order on the authored exit route supplies a matched mandatory refresh, and the moving Metal test now compares two governed hosts where WP12 requires an independent cadence-1 control. Both visual inspections passed, including the first Mac camera-cut submission and all 16 hardware Chrome scrub images.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 175790,
+            "cached": 9776384,
+            "output": 27410,
+            "turns": 1
+          },
+          "at": "2026-11-30T06:39:08Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 2 Must ",

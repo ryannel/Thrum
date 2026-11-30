@@ -1086,7 +1086,7 @@
     {
       "id": "WP16",
       "name": "Updating the sky and reflection charts costs less on the governed valley and exit",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
@@ -1098,20 +1098,20 @@
           "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/chart_schedule/)' --no-tests=fail",
           "ask": "Trace the WP12 schedule and GPU reader probes through the slow clock, irregular submissions, fast scrub and skipped submission. On a cut at unchanged inputs, do the cadence-1 and governed paths publish the stated stages, and can the first reader decode the governed cut\u2019s diffuse light and reflection levels, including level 6?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/README.md#chart-currency-on-mac-metal",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.2",
           "statement": "On the complete governed valley and exit routes at 67%, matched redraw-parent and WP16 runs in both orders show cheaper mandatory chart and reflection refreshes at WP12 currency under comparable load. Both builds use the same host admission policy. Per-submission timings include shifted reads, writes and all affected readers at matched inputs and workload. Each route reports execution counts by spread and cause, whole-route GPU span p50/p95 and ordinary misses.",
           "ask": "For each route, compare mandatory refreshes at the same inputs, due stages, tier and drawn extent. What GPU work was removed and what net saving survives reader costs and repeat variation? On the submissions that determine the route\u2019s tail, which stages ran and what whole-frame cost did the pair actually measure?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/cost.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.3",
@@ -1120,8 +1120,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-mac.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         },
         {
           "id": "WP16.4",
@@ -1130,12 +1130,24 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP16/visual-chrome.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP16-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "No matched mandatory refresh on the authored exit clock",
+          "item": "WP16.2",
+          "repeat": false
+        },
+        {
+          "name": "Moving Metal probe replaces the cadence-1 control",
+          "item": "WP16.1",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
