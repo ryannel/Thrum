@@ -373,7 +373,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Exact images run on busy main and elapsed motion runs in a scheduled quiet window (BASELINE-GUARD WP4): Not Started · [plan](BASELINE-GUARD/PLAN.md)
+- BASELINE-GUARD WP4 Exact images run on busy main and elapsed motion runs in a scheduled quiet window: Blocked: Needs Dependency: Resolve the Chrome day scene-linear mismatch under the repository’s exact-image ruling, then obtain one complete passing candidate run. A planner adds it to the module that owns it
 - Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome (WATERS WP14): Not Started · [plan](WATERS/PLAN.md)
 - The owner accepts the fair-weather sky in both valley pans (CLOUDS WP26): Not Started · [plan](CLOUDS/PLAN.md)
 - Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13): Not Started · [plan](RIVERS/PLAN.md) · [latest review](../../.orchestrate/evidence/RIVERS/WP13-review.md)
@@ -531,7 +531,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 30 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP4 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
-| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | WP4 of 4 · Not Started |
+| 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it |  | WP4 of 4 · Blocked: Needs Dependency |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | Done 17 Nov |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | Done 26 Nov |
