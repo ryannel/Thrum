@@ -639,7 +639,8 @@ class CaptureTiers(RepositoryCase):
             busy = motion.batch(loop, self.root, profile)
         self.assertEqual((busy['result'], busy['revision']), ('unjudged', first))
         self.assertIn('builder on the Mac', busy['reason'])
-        self.assertEqual(json.loads((state / 'pending.json').read_text()), busy)
+        pending = json.loads((state / 'pending.json').read_text())
+        self.assertEqual({key: pending[key] for key in busy}, busy)
         self.assertFalse((state / 'runs').exists())
         self.assertFalse(quiet.exists())
 

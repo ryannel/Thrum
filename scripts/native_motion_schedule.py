@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from uuid import uuid4
 
 from exact_baselines import NATIVE_MATRICES, matrix_arms
@@ -70,6 +71,7 @@ def motion_child(loop, root, revision, token, folder):
 
 
 def batch(loop, root, profile, release=None):
+    observed = time.time_ns()
     state = loop.loop_dir(root) / 'native-motion'
     state.mkdir(parents=True, exist_ok=True)
     revision = git(root, 'rev-parse', '--verify', f'{release}^{{commit}}') if release else loop.tip(root, profile)
@@ -81,23 +83,38 @@ def batch(loop, root, profile, release=None):
     passes = state / 'passes'
     passes.mkdir(exist_ok=True)
     passed = passes / f'{revision}.json'
-    if passed.is_file():
-        pending.unlink(missing_ok=True)
+
+    def update_pending(record=None):
+        with loop.file_lock(pending.with_suffix('.lock')):
+            previous = reservation(pending)
+            if previous.get('observed_ns', 0) > observed:
+                return
+            if record is not None:
+                put(pending, {**record, 'observed_ns': observed})
+            elif previous.get('revision') == revision:
+                pending.unlink(missing_ok=True)
+
+    def defer(reason):
+        record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now()}
+        update_pending(record)
+        return record
+
+    previous_pass = reservation(passed)
+    if previous_pass.get('revision') == revision and previous_pass.get('result') == 'pass':
+        update_pending()
         return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
     token = uuid4().hex
     claim = {'pid': os.getpid(), 'work_package': 'native motion', 'revision': revision,
              'motion_token': token, 'at': loop.now()}
-
-    def defer(reason):
-        record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now()}
-        put(pending, record)
-        return record
 
     with loop.file_lock(quiet.with_suffix('.json.lock')):
         if loop.quiet_claim(root):
             return defer('another quiet reservation is active')
         daily = state / f'admitted-{day}.json'
         if not release and daily.exists():
+            admitted = reservation(daily)
+            if admitted.get('revision') == revision and admitted.get('result') == 'fail':
+                return admitted
             existing = reservation(pending)
             if existing.get('revision') == revision:
                 return existing
@@ -134,11 +151,11 @@ def batch(loop, root, profile, release=None):
                 put(daily, record)
             if record['result'] == 'pass':
                 put(passed, record)
-                pending.unlink(missing_ok=True)
+                update_pending()
             elif record['result'] == 'unjudged':
-                put(pending, record)
+                update_pending(record)
             else:
-                pending.unlink(missing_ok=True)
+                update_pending()
             return record
     finally:
         with loop.file_lock(quiet.with_suffix('.json.lock')):
