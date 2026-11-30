@@ -21,7 +21,11 @@
       "output": 2611,
       "turns": 1
     },
-    "at": "2026-11-30T07:00:33Z"
+    "at": "2026-11-30T07:00:33Z",
+    "items_owed": [
+      "WP4",
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1594,6 +1598,25 @@
         "checked": "c0b9de2e1fb7900de11f069713b76ce8adca6e97",
         "at": "2026-11-30T08:58:28Z"
       }
+    },
+    "WP4": {
+      "definitions": "8fb76a56e85e0c0eb5a5144ba5e061e6edd654e6d54c42665ef28956cf00446a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them ",
+        "at": "2026-11-30T10:29:29Z"
+      }
+    },
+    "WP6": {
+      "definitions": "540581a0d3948551c74c2e1c8d3bb656e05164d0ce69ea94ba821b3774e43c1f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them ",
+        "at": "2026-11-30T10:29:29Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1708,11 +1731,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its Must Fix findings.\n\nAn earlier turn on this stopped on the host.",
       "at": "2026-11-30T06:57:16Z"
+    },
+    {
+      "task": "Plan the next work packages of module GAME-SDK, up to WP6: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it. Keep each item's proof proportional to risk and its tests fast (small fixtures, prebuilt games, no wall-clock waits), following WP21's fixture rules.",
+      "at": "2026-11-30T10:29:29Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T06:57:16Z"
+    "at": "2026-11-30T10:29:29Z"
   },
   "design_history": [
     {
