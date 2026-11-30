@@ -2178,7 +2178,7 @@
       "items": [
         {
           "id": "WP10.1",
-          "statement": "Wind speed and direction, swell height, period and direction, the tide and the lake's level, time of day and a field overlay are typed controls with the same keys, labels, units and ranges on the Mac panel and the Chrome page. A parameter file applies them, and five presets from glassy calm to gale apply on both with nothing refused.",
+          "statement": "The Mac panel exposes the wind preset, wind speed and direction, swell height, period and direction, tide, lake level, time of day and field overlay through typed controls. A multi-key parameter file and each of the five named presets apply without refusals. On the high-lake dive with the craft, startup, a preset click and a file each select the authored target at the same five physical values. Trade has the three strengthened short-mode powers and unit lake gain in their band. Strong has the ordinary Strong powers and fetch-derived gain.",
           "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2188,7 +2188,7 @@
         },
         {
           "id": "WP10.2",
-          "statement": "In Chrome the page declares the same controls, and each preset and a parameter file apply.",
+          "statement": "The Chrome page matches the Mac declarations in WP10.1 for keys, labels, units and ranges. A multi-key parameter file and each of the five named presets apply without refusals. On the high-lake dive with the craft, startup, a click and a file naming Trade or Strong each give the committed target the three short-mode powers and lake band gain specified for that preset in WP10.1.",
           "check": "node scripts/check_water_browser.mjs --case controls",
           "lock": "chrome",
           "target": "chrome-webgpu",
@@ -2306,6 +2306,16 @@
           "id": "WP10.14",
           "statement": "Under TAAU on the Mac's portable recipe the surf, the lens and the light under water are stable: no ghost behind a breaking crest or its foam, no crawl on the swell's lines as they close up, no smear along the waterline on the lens or round the window overhead, no crawl or smear in the net of light on the bed as it moves, no boil or banding in the shafts, and going under and coming up resets nothing.",
           "inspect": "`realtime` sequences with temporal sampling selected: the beach from 2 m and 40 m in a trade wind; the camera sinking through the lake's surface, looking up, and rising; and from 3 m under the sea in a breeze at noon, looking down at the bed and up toward the Sun.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.15",
+          "statement": "For a three-edit wind drag A, B, C with a lake-stage change at C, one live preparation schedule admits A, B, C and another admits A, C. Replaying each recording with the opposite preparation delays reproduces its admitted revisions, targets, stages and effective ticks. At a fixed sheltered float station, the CPU fallback reads the live run's long-wave height, four shelter gains and lake level at the same use ticks during B's possible response and during C's response.",
+          "check": "cargo test --locked --offline -p water-scene --test controls",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

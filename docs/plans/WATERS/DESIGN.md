@@ -626,13 +626,21 @@ The map owns fetch and stage, and the game owns the visitor's controls. Neither 
 **From the panel or page to a tick.** The water example declares the controls once for both hosts. A live
 slider edit, an applied parameter file and a preset all go through the typed controls model. After validation
 of the whole edit, the game reads the resulting values together. A file keeps the model's per-key refusal
-report and the previous value for each refused key. A valid preset applies the five forcing values in one
-edit. Its wind and swell reproduce the route's authored calm, breeze, trade, strong and gale settings,
-including zero swell in calm and breeze. Use metres per second for wind, metres of significant height,
+report and the previous value for each refused key. The example declares a text control, `wind.preset`,
+with values `calm`, `breeze`, `trade`, `strong`, `gale` and `custom`. Startup, a preset click and a file
+naming a preset resolve the same pair of scene route and preset name. A named preset supplies the five wind
+and swell values in one edit, including zero swell in calm and breeze. A file can carry just the name
+or include the matching five values. Resolve the name before applying explicit values, regardless of file
+key order. Accepted physical overrides that differ from the named values select
+`custom`. A physical edit without a name selects `custom` when it changes a forcing value, and a file can
+select `custom` explicitly. Custom uses the physical controls and ordinary fetch shelter. Edits to stage,
+Sun or overlay alone retain the selected target.
+
+Use metres per second for wind, metres of significant height,
 seconds for swell period and degrees of travel for both directions. Convert to the model's radians and
 deep-water wavelength at this boundary. The scene declares the slider limits to contain all five settings.
 Keep the existing `sea.stage`, `lake.stage` and `sky.solar_time` declarations and the latest-edit rule for
-direct Sun controls. A wind preset changes only its forcing values.
+direct Sun controls. A wind preset changes only the wind and swell target.
 
 Extend the accepted scene-edit path of `SkyGame` under [WATERS ruling 3](../ARCHITECTURE.md#seam-rulings-for-waters).
 Carry a bounded snapshot of the game-declared control values and its revision alongside the accepted sky.
@@ -650,13 +658,22 @@ roll back a stage. A stage edit against the current forcing can take effect at t
 fetch outside the frame and fixed-tick callbacks. In Chrome use a worker, with precomputed targets reusable
 for the five presets. Keep one preparation in flight and coalesce later slider edits to the latest pending
 snapshot. As each valid preparation finishes, it can advance the field on the next tick while the latest
-target prepares. This lets the sea build during a continuous drag. Publish in revision order, discard
+target prepares. This lets the sea build during a continuous drag. The preparation key includes the route
+and selected preset as well as the physical values. Publish in revision order, discard
 obsolete completions after a timeline or profile change, and report a failed preparation while the committed
 field keeps running. A newer snapshot includes all accepted edits since the last publication. WATERS pairs
 the map's prepared energies with the sea target by revision, keeping water-body types out of the sea crates.
 The field and its map data become visible together at the start of a fixed tick, before draining body answers,
 integrating floats or posting queries. The tick page identifies that publication. Tick zero seeds the route's
 selected forcing. Restore selects the restored world's forcing and a replaced device reuploads that field.
+
+For C02 replay, the example records each admitted physical publication at that boundary, starting with tick
+zero. Each entry identifies the world epoch, timeline, effective tick, revision, resolved target (route,
+preset and physical values under the recorded profile and seed), response time and both stages. A stage-only
+entry keeps the active transition running. Replay prepares the recorded targets ahead of stepping their
+ticks and applies each entry at its recorded effective tick before body answers drain. Only this record
+admits physical edits during replay. The previous entries determine the powers and sheltered energies
+reached at each retarget. This records causes without copying GPU fields.
 
 Use the exponential power response of `thrum_sea_model::Transition`. Retarget from the powers actually
 reached at the commit tick, including during a drag. The example declares one positive response time on both
@@ -665,7 +682,12 @@ stay fixed even at zero power. A calm preset on a waves-capable profile therefor
 beach, reserve the trade swell's three authored sideband identities at preparation across all settings.
 Keep the authored trade powers there and distribute other swell periods and directions over the compatible
 long-wave basis, with each train's energy assigned once. Reuse the shore transform for that fixed basis.
-Where the high-lake dive uses a phased short crest group, retain its lattice and phases for that route too.
+On the high-lake dive with the craft, Trade and Strong both use Strong's five physical values. Trade
+targets the three short-mode powers in `lake_crest_group` and gives the lake unit gain in their band.
+For that target use the exposed band energy as the lake's local endpoint energy, so the gain follows the
+ordinary energy blend during a change. Strong targets the unmodified Strong powers and fetch-derived gains.
+Both use the route's fixed lattice and phases. The example resolves these powers and local energies together
+for startup and live edits.
 Use the example's existing bounded choppiness rule on the blended long waves, including the beach cap.
 This preserves each settled look and keeps intermediate spectra within the sea's contraction bound.
 

@@ -2300,3 +2300,10 @@
 - 2026-11-30 The WP10 builder recorded passes for WP10.10–12 at the unmerged checkpoint
   `af96a5af41e5` on `build/waters-wp28`. The plan assigns the tick-committed forcing transition to
   the sea field in `thrum-sea`. [Builder handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md).
+
+- 2026-11-30 WP10 design review, finding 1. Replay follows the physical publications admitted at live ticks.
+  WP10.15 checks a drag that admits or coalesces its middle edit and compares the sheltered float's CPU
+  fallback at the same use ticks under reversed preparation delays.
+- 2026-11-30 WP10 design review, finding 2. The example's `wind.preset` selects the route's authored
+  target for startup, clicks and parameter files. WP10.1–2 check the three short-mode powers and lake band
+  gain that distinguish Trade from Strong on the high-lake dive with the craft, on Mac and Chrome.
