@@ -1441,6 +1441,16 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "D17.6",
+          "statement": "WP17's quiet 120 Hz Mac sitting reports the signed median GPU-time difference in milliseconds between the redraw parent and ATMOSPHERE WP16 on matched mandatory refreshes of the governed exit flythrough at 67% output. Each paired difference is the redraw parent's producer and affected-reader total minus WP16's corresponding total. The measurement is reportable at either sign or zero. D17.2 decides cadence and output scale.",
+          "inspect": "Identify the two timing builds and their quiet takes in the sitting record. Verify the same host admission policy and match the mandatory refresh pairs by route inputs, due stages, governor tier and drawn extent. From the retained per-submission pass timings, sum the producer and all affected readers in each arm, including shifted reads and writes. Does the median of the parent-minus-WP16 differences reproduce the reported figure?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

@@ -1315,6 +1315,14 @@ So the takes that decide are made in one sitting with the other builders paused,
 What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. When a frame
 reached the panel is `SHOWCASE` WP8.6's to witness, from OS-reported presented intervals.
 
+During the same quiet sitting, time the [ATMOSPHERE WP16](../ATMOSPHERE/DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
+redraw parent and WP16 producer on the governed exit flythrough at 67% output and 120 Hz, with the same host
+admission policy. Pair mandatory refresh submissions at the same route inputs, due stages, tier and drawn extent.
+For each pair, total the GPU time of the producer and all affected reader passes in each build, charging shifted
+reads and writes to the submission that uses them. Record the median of the paired differences (redraw parent
+minus WP16) in milliseconds. Either sign or zero satisfies D17.6. D17.2's selection and closing takes decide cadence
+and output scale.
+
 **The picture at the chosen scale.** D11.6's four cue windows are captured again, complete, and read as
 [the evidence conventions](#evidence-conventions) say. The frames judged are the ones the closing takes'
 configuration draws: the Apple recipe, MetalFX, EDR and the governor on, at the output scale the registry

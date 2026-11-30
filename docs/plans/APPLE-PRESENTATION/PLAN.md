@@ -117,7 +117,7 @@ after `V1-FRAME-COST:WP4`. Carry WP20’s integrated admission forward once. App
 retain fresh D17.5 under-load witnesses on both routes at each eligible step. Keep both earlier sittings intact.
 Use a new directory for the full-refresh sitting. Record the revision and binary hash for each selection and
 closing take. Apply the design's largest-step rule and 67% floor, then capture D17.3's cue windows on the
-selected build and complete the ledger.
+selected build and complete the ledger. Use the same quiet sitting for D17.6's paired exit timings at 67%.
 
 [The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) has four takes at
 100% and the scripts that made them, which are a place to start and no part of the proof. Its exit take
