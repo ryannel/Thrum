@@ -624,6 +624,14 @@ def check(stage, target):
     if stage == 'horizon-decision':
         check_horizon_decision(target)
         return
+    if stage == 'frame-headroom':
+        from showcase_cost_headroom import check_headroom
+        check_headroom(target)
+        return
+    if stage == 'residual':
+        from showcase_cost_residual import check_residual
+        check_residual(target)
+        return
     if stage == 'first':
         data = read(FIRST_FIXTURE)
         verify_first(data)
