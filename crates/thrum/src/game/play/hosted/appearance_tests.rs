@@ -122,8 +122,14 @@ fn verify_picture(
     assert!(from[0] < to[0]);
     let tick = world.endpoint.expect("extracted publication").0.tick;
     assert_eq!(image.sample.tick, tick);
-    let witness = observed(host);
-    let sampled_time = (tick as f32 - 1.0 + alpha) / 10.0;
+    let game = source.game.lock().expect("proof game");
+    let witness = game
+        .screen
+        .value::<Witness>()
+        .expect("proof frame function ran");
+    let state = &game.authority.state;
+    let scene_tick = state.tick_number(tick).saturating_sub(state.scene_entered);
+    let sampled_time = (scene_tick as f32 - 1.0 + alpha) / 10.0;
     assert!((witness.scene_seconds - sampled_time).abs() < 0.0001);
     assert_eq!((witness.flashes, witness.transforms), (1, 1));
 
