@@ -12,15 +12,15 @@ import unittest
 from unittest.mock import patch
 
 from merge_check_archive import (
-    COMMAND, ROUTINE_AGE, Collector, activation_window, archive_path, digest, prune, read_json, write_json,
+    COMMAND, MAIN, ROUTINE_AGE, Collector, activation_window, archive_path, collect_pushes, digest,
+    git_range, prune, read_json, write_json,
 )
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
 
-def make_complete(directory, *, reused=False, over=0):
+def make_complete(directory, *, reused=False, over=0, activated=10000, seed=""):
     archive = directory / "archive"
     archive.mkdir(parents=True)
-    activated = 10000
     sequence = 0
     previous = digest("before activation")
     previous_key = digest("before activation tree")
@@ -29,7 +29,7 @@ def make_complete(directory, *, reused=False, over=0):
     def push(key, at, subject):
         nonlocal previous, previous_key, sequence
         sequence += 1
-        tip = digest(f"commit {sequence}")
+        tip = digest(f"{seed}commit {sequence}")
         pushes.append({"previous": previous, "commit": tip, "pushed_s": at, "reflog_write_s": at + 0.5,
                        "command": COMMAND, "checkout_key": key, "previous_key": previous_key,
                        "subjects": [f"{tip} GATE-TIME fixture: {subject}"]})
@@ -65,13 +65,13 @@ def make_complete(directory, *, reused=False, over=0):
         write_json(output / "ledger.json", {"id": invocation, "row": row})
         return output
 
-    start = push(digest("activation tree"), activated, "activate")
+    start = push(digest(f"{seed}activation tree"), activated, "activate")
     write_json(directory / "activation.json", {"commit": start, "pushed_s": activated, "command": COMMAND})
     push(previous_key, activated + 15, "record a plan-only push")
     first = None
     for i in range(LIMIT + 1):
         stamp = activated + (i + 1) * 800
-        key = digest(f"Rust tree {i}")
+        key = digest(f"{seed}Rust tree {i}")
         push(key, stamp, f"Rust landing {i + 1}")
         current = run(key, stamp, 301 if i < over else 240, "the test binaries of 1 packages")
         if first is None:
@@ -162,10 +162,10 @@ class MergeWindow(unittest.TestCase):
                 directory.mkdir()
                 write_json(directory / "record.json", {"started_s": started})
             now = activation_s + ROUTINE_AGE + 100
-            prune(archive, now, retention_boundary(activation_window(archive), archive))
+            prune(archive, now, [(float("-inf"), retention_boundary(activation_window(archive), archive))])
             self.assertTrue(outside.exists())
             self.assertTrue(inside.exists())
-            prune(archive, now, float("-inf"))
+            prune(archive, now, [])
             self.assertFalse(outside.exists())
             self.assertFalse(inside.exists())
 
@@ -197,7 +197,7 @@ class MergeWindow(unittest.TestCase):
             self.assertFalse(expired.exists())
             self.assertTrue(over_budget.exists())
             with patch("merge_check_archive.ROUTINE_BYTES", 0):
-                prune(archive, now, retention_boundary(window_dir, archive))
+                prune(archive, now, [(float("-inf"), retention_boundary(window_dir, archive))])
             self.assertFalse(over_budget.exists())
             after = window(window_dir, archive)
             self.assertEqual(before["pushes"], after["pushes"])
@@ -271,6 +271,120 @@ class MergeWindow(unittest.TestCase):
                     "gap_audit_unchanged": before == window_with_gap,
                     "gap_audit": before, "restored_audit": restored,
                 })
+
+    def test_two_windows_survive_routine_expiry_independently(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            common = Path(scratch)
+            archive = archive_path(common)
+            old_dir = activation_window(archive)
+            new_dir = activation_window(archive, "post-WP22")
+            make_complete(old_dir, over=6)
+            (old_dir / "archive").rename(archive)
+            old_pushes = read_json(archive / "pushes.json")
+            old_timed = read_json(archive / "timed.json")
+            old_before = window(old_dir, archive)
+            collector = Collector(common, archive)
+            new_start = 2 * ROUTINE_AGE + 20000
+            collector.poll(new_start - 1)
+            self.assertEqual(["post-WP21"], list(read_json(archive / "windows.json")["windows"]))
+
+            first = make_complete(new_dir, activated=new_start, seed="second ")
+            new_archive = new_dir / "archive"
+            new_pushes = read_json(new_archive / "pushes.json")
+            new_timed = read_json(new_archive / "timed.json")
+            (new_archive / first.name / "ledger.json").unlink()
+            mark, following = new_pushes[:2]
+            old_end = old_pushes[-2]
+            mark.update(previous=old_end["commit"], previous_key=old_end["checkout_key"])
+            fetched = digest("fetched status")
+            followed_by = {"from": mark["commit"], "through": fetched, "commits": [fetched],
+                           "paths": ["docs/plans/STATUS.md"], "diff": "original status diff",
+                           "exclusion": "plan-only fetch advancement"}
+            following.update(previous=fetched, preceding_range=followed_by)
+            retained = old_pushes[:-1] + new_pushes
+            for item in new_archive.iterdir():
+                if item.is_dir():
+                    item.rename(archive / item.name)
+            write_json(archive / "pushes.json", retained)
+            write_json(archive / "timed.json", old_timed + new_timed)
+            source = common / "orchestrate/check-runs.jsonl"
+            source.write_text("".join(json.dumps(row) + "\n" for row in new_timed))
+            collector.poll(new_start + 1)
+            self.assertEqual(["post-WP21", "post-WP22"], list(read_json(archive / "windows.json")["windows"]))
+            new_before = window(new_dir, archive)
+            self.assertEqual(("incomplete", 19, 1),
+                             tuple(new_before[field] for field in ("verdict", "count", "remaining")))
+            self.assertEqual(1, len(new_before["gaps"]))
+            self.assertEqual("plan-only fetch advancement", new_before["pushes"][0]["preceding_disposition"])
+            self.assertEqual(followed_by, new_before["pushes"][0]["preceding_range"])
+
+            outside = archive / ("f" * 32)
+            outside.mkdir()
+            write_json(outside / "record.json", {"id": outside.name, "state": "incomplete",
+                                                "started_s": ROUTINE_AGE // 2})
+            later = new_pushes[-1]["pushed_s"] + ROUTINE_AGE + 86400
+            collector.poll(later)
+            self.assertFalse(outside.exists())
+            self.assertEqual(old_before, window(old_dir, archive))
+            self.assertEqual(new_before, window(new_dir, archive))
+            self.assertTrue((archive / first.name / "stdout.gz").is_file())
+            if destination := os.environ.get("WP22_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(archive, output / "archive", dirs_exist_ok=True)
+                for directory, result in ((old_dir, old_before), (new_dir, new_before)):
+                    window_output = output / directory.name
+                    window_output.mkdir(exist_ok=True)
+                    shutil.copy2(directory / "activation.json", window_output)
+                    write_json(window_output / "audit.json", result)
+
+    def test_collector_keeps_git_ranges_that_explain_non_candidates(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            archive = root / "archive"
+            archive.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Merge Test", "-c", "user.email=merge@example.invalid", *args],
+                    cwd=root, text=True,
+                ).strip()
+
+            def commit(path, contents):
+                (root / path).write_text(contents)
+                git("add", path)
+                git("commit", "-qm", path)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            settings = f"- **Test command:** {COMMAND}\n"
+            base = commit("ORCHESTRATE.md", settings)
+            git("update-ref", "--create-reflog", "-m", "fetch", MAIN, base)
+            (root / "docs/plans").mkdir(parents=True)
+            start = commit("docs/plans/STATUS.md", "activate")
+            git("update-ref", "-m", "update by push", MAIN, start)
+            fetched = commit("docs/plans/STATUS.md", "after fetch")
+            git("update-ref", "-m", "fetch", MAIN, fetched)
+            planner = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
+            git("update-ref", "-m", "update by push", MAIN, planner)
+            collect_pushes(root / ".git", archive, 0)
+            activation, push = read_json(archive / "pushes.json")
+            write_json(root / "activation.json", {"commit": start, "pushed_s": activation["pushed_s"],
+                                                  "command": COMMAND})
+            result = window(root, archive)
+            self.assertEqual([], result["gaps"])
+            self.assertEqual("untimed planner settings push", result["pushes"][0]["disposition"])
+            self.assertEqual([fetched], push["preceding_range"]["commits"])
+            self.assertIn("+after fetch", push["preceding_range"]["diff"])
+            self.assertEqual([planner], push["settings_range"]["commits"])
+            self.assertIn("+- **Planner host:** codex", push["settings_range"]["diff"])
+            commit("ORCHESTRATE.md", settings)
+            restored = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
+            self.assertIsNone(git_range(root, planner, restored, fetch=True)["exclusion"])
+            if destination := os.environ.get("WP22_RETENTION_EVIDENCE"):
+                output = Path(destination)
+                output.mkdir(parents=True, exist_ok=True)
+                write_json(output / "git-ranges.json", result)
 
     def test_activation_start_uses_rounded_ledger_and_exact_launcher_bounds(self):
         with tempfile.TemporaryDirectory() as scratch:

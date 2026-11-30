@@ -25,6 +25,7 @@ MARKER_PATTERN = re.compile(r"^" + re.escape(MARKER) + r"([0-9a-f]{32})$", re.M)
 ROUTINE_AGE = 28 * 86400
 ROUTINE_BYTES = 512 * 1024 ** 2
 COLLECTOR_IDLE = 8 * 3600
+WINDOWS = ("post-WP21", "post-WP22")
 
 
 def digest(text):
@@ -382,6 +383,34 @@ def configured_command(common, commit):
     return match[1].strip() if match else None
 
 
+def git_range(common, old, new, *, fetch):
+    """Keep the Git proof for a fetch discontinuity or an administrative settings push."""
+    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", old, new], cwd=common,
+                              capture_output=True, check=False).returncode == 0
+    revision = f"{old}..{new}"
+    commits = git(common, "rev-list", "--reverse", revision).splitlines()
+    paths = sorted(set(git(common, "log", "--format=", "--name-only", "--no-renames", "--full-history",
+                           "--diff-merges=separate", revision).splitlines()) - {""})
+    non_plan = [path for path in paths if not path.startswith(PLANS)]
+    reason = None
+    if fetch and ancestor and not non_plan and checkout_key(common, old) == checkout_key(common, new):
+        reason = "plan-only fetch advancement"
+    if not fetch and ancestor and non_plan == ["ORCHESTRATE.md"] and len(commits) == 1:
+        settings = git(common, "diff", "--no-ext-diff", "--no-color", old, new, "--", "ORCHESTRATE.md")
+        changes = [line for line in settings.splitlines() if line.startswith(("+", "-"))
+                   and not line.startswith(("+++", "---"))]
+        if changes and all(re.fullmatch(r"[+-]- \*\*(?:Planner host|Codex planner):\*\* .+", line)
+                           for line in changes) and configured_command(common, old) == configured_command(common, new) == COMMAND:
+            reason = "planner settings push"
+    if not fetch and not reason:
+        return None
+    # A disproved exclusion only needs the object IDs of its differing paths.
+    # Preserve the actual patch whenever it supplies the exclusion proof.
+    diff_mode = ("--no-color",) if reason else ("--raw", "--no-abbrev")
+    return {"from": old, "through": new, "commits": commits, "paths": paths,
+            "diff": git(common, "diff", "--no-ext-diff", *diff_mode, old, new), "exclusion": reason}
+
+
 def collect_pushes(common, archive, earliest_s):
     path = archive / "pushes.json"
     captured = [row for row in read_json(path, []) if row["pushed_s"] >= earliest_s]
@@ -400,6 +429,20 @@ def collect_pushes(common, archive, earliest_s):
         captured.append(row)
         seen.add(identity)
         added_keys.add(row["checkout_key"][:24])
+    prior = None
+    for row in captured:
+        old, new = row["previous"], row["commit"]
+        if prior and prior != old and "preceding_range" not in row:
+            try:
+                row["preceding_range"] = git_range(common, prior, old, fetch=True)
+            except subprocess.CalledProcessError:
+                row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
+        if row["checkout_key"] != row["previous_key"] and "settings_range" not in row:
+            try:
+                row["settings_range"] = git_range(common, old, new, fetch=False)
+            except subprocess.CalledProcessError:
+                row["settings_range"] = None
+        prior = new
     write_json(path, captured)
     return added_keys
 
@@ -433,22 +476,29 @@ def observe_memos(checks, archive, keys, observed_s, *, flush=False):
                            "observed_through_s": observed_s})
 
 
-def activation_window(archive):
-    return archive.parent / "WP5/post-WP21"
+def activation_window(archive, name=WINDOWS[0]):
+    return archive.parent / "WP5" / name
 
 
-def activation(archive):
-    return read_json(activation_window(archive) / "activation.json")
+def activations(archive):
+    for name in WINDOWS:
+        directory = activation_window(archive, name)
+        if marker := read_json(directory / "activation.json"):
+            yield directory, marker
 
 
-def prune(archive, now, pin_end):
+def pinned(moment, ranges):
+    return any(start <= moment <= end for start, end in ranges)
+
+
+def prune(archive, now, pin_ranges):
     records = []
     for directory in archive.iterdir():
         if not directory.is_dir() or not re.fullmatch(r"(?:\.)?[0-9a-f]{32}(?:\.partial)?", directory.name):
             continue
         record = read_json(directory / "record.json", {})
         start = record.get("started_s", directory.stat().st_mtime)
-        if start <= pin_end or start > now - 8 * 3600:
+        if pinned(start, pin_ranges) or start > now - COLLECTOR_IDLE:
             continue
         if (directory / "pin").exists():
             continue
@@ -461,7 +511,7 @@ def prune(archive, now, pin_end):
             used -= size
     for path in (archive / "memos").glob("*.json"):
         memo = read_json(path)
-        if memo["written_s"] > pin_end and memo["observed_through_s"] < now - ROUTINE_AGE:
+        if not pinned(memo["written_s"], pin_ranges) and memo["observed_through_s"] < now - ROUTINE_AGE:
             path.unlink()
 
 
@@ -483,6 +533,7 @@ class Collector:
         self.memo_watch = {}
         self.timed = read_json(archive / "timed.json", [])
         self.pending = {row["stdout"]: row for row in self.timed if log_time(row) is not None}
+        self.markers = []
         self.next_prune = 0
 
     def changed_since_poll(self, path):
@@ -507,12 +558,12 @@ class Collector:
         write_json(destination, sorted(retained.values(), key=lambda row: row[clock]))
 
     def poll(self, now):
-        first = activation(self.archive)
-        protected_s = first["pushed_s"] if first else None
-        earliest_s = min(now - ROUTINE_AGE, protected_s) if first else now - ROUTINE_AGE
+        markers = list(activations(self.archive))
+        protected_s = min((marker["pushed_s"] for _, marker in markers), default=None)
+        earliest_s = min(now - ROUTINE_AGE, protected_s) if markers else now - ROUTINE_AGE
         # Freeze the admission lookback at activation, and preserve every row
         # already retained while the pin is present.
-        timed_cutoff = (protected_s if first else now) - ROUTINE_AGE - 3600
+        timed_cutoff = (protected_s if markers else now) - ROUTINE_AGE - 3600
         opened = self.archive / "opened"
         if opened.exists():
             opened_s = int(opened.stat().st_mtime)
@@ -559,9 +610,31 @@ class Collector:
         observe_memos(self.state / "checks", self.archive, self.memo_watch.keys(), now, flush=new_push)
         self.collect_ledger("merges", "done_s", earliest_s)
         self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
-        if now >= self.next_prune:
-            pin_end = self.retention_boundary(activation_window(self.archive), self.archive) if first else float("-inf")
-            prune(self.archive, now, pin_end)
+        if now >= self.next_prune or markers != self.markers:
+            pin_ranges = [
+                (float("-inf") if directory.name == WINDOWS[0] else marker["pushed_s"] - ROUTINE_AGE - 3600,
+                 self.retention_boundary(directory, self.archive))
+                for directory, marker in markers
+            ]
+            prune(self.archive, now, pin_ranges)
+            for name, clock, age in (("timed", "started_s", ROUTINE_AGE + 3600),
+                                     ("pushes", "pushed_s", ROUTINE_AGE),
+                                     ("merges", "done_s", ROUTINE_AGE),
+                                     ("locks", "released_s", ROUTINE_AGE)):
+                path = self.archive / f"{name}.json"
+                rows = read_json(path, [])
+                kept = [row for row in rows if row[clock] >= now - age or pinned(row[clock], pin_ranges)]
+                if rows != kept:
+                    write_json(path, kept)
+                if name == "timed":
+                    self.timed = kept
+            write_json(self.archive / "windows.json", {
+                "collector_pid": os.getpid(),
+                "windows": {directory.name: {"activation": marker,
+                                             "retained_through_s": end if end != float("inf") else None}
+                            for (directory, marker), (_, end) in zip(markers, pin_ranges, strict=True)},
+            })
+            self.markers = markers
             self.next_prune = now + 3600
 
 
