@@ -86,9 +86,11 @@ with its look on the panel not judged. [WP6 items](DONE.json)
 ## WP7 A frame function can dress a moving world sprite while the GPU interpolates its pose
 
 Extend the public 2D scene source and frame preparation under [sprite rows](DESIGN.md#3-sprite-rows).
-Use the small `sprite_rows` Metal fixture for WP7.1. Place B to the right of A so their base circles are
-apart even after growth by the band. Give the wider embedded frame to A on each picture and read one opaque
-pixel common to that frame and B. Distinct colours show both the retained order and the eventual exchange.
+Use the small `sprite_rows` Metal fixture for WP7.1. Put ordinary B's top-left pivot 14 units to the right
+of marked A's at the same height. With upright embedded frames, the distance from A's pivot to B's circle
+centre is √(15² + 1²), about 15.03 units. Bounding only A's base frame with the four-texel margin gives
+a combined reach of 11.90 units including both bands. Its selectable 16×2 frame raises that reach to 24.29.
+Use distinct opaque colours and sample inside the two-unit overlap on each tick.
 For WP7.2 follow a picture-selected named handle through the cooked lookup in
 [`sprite/pass/cooked.rs`](../../../crates/thrum-render/src/sprite/pass/cooked.rs). WP7.3 follows the host's
 view-validation and encoding calls. The SDK owns clip playback and the game captures.

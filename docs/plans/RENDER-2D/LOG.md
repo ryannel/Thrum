@@ -382,3 +382,6 @@
 - 2026-11-30 WP7 design review, finding 3. WP7.3 traces view-only validation at creation, resize and device
   replacement, and one callback per encoded picture, including a subsequent discard. Both operations retain
   defaults for existing sprite sources.
+- 2026-11-30 WP7 design review 2, finding 1. Moved B from six to 14 units right of A in WP7.1.
+  Both spacings leave an opaque overlap with A's selected frame. At 14 units the CPU exchange calculation
+  gives B, A, B, A with A's padded base bound and B, B, B, A when its bound includes the selected frame.

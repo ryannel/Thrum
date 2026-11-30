@@ -282,6 +282,10 @@ small base frame. Only marked rows pay for that wider bound. Compute the maxima 
 refresh them with a changed sheet publication before settling order for its draw. With the same tick and sheets,
 changing, hiding or restoring art reuses the retained list.
 
+WP7.1 tests that bound with an ordinary neighbour beyond the reach of the marked row's base frame,
+even with the maximum filter margin and both bands. The wider selected frame covers the neighbour,
+so their shared opaque pixel reveals which row the retained order puts in front.
+
 Exchanges go on until no two neighbours in the list should exchange. A world row with no valid history (a spawn,
 a reused slot, a new timeline) enters the list in exact key order with the rows on either side of it.
 `b` is a value of the scene, in world units. At 0 the world list follows the exact key at every tick. The kept
