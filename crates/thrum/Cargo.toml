@@ -26,94 +26,95 @@ path = "tests/it.rs"
 
 # These standalone games have process-wide prefab and ID declarations (or a global
 # allocator). Cargo makes their executables available to the `it` integration test.
+# Keep the executable sources beside tests/ so its modules all belong to the test target.
 
 [[bin]]
 name = "sdk-fixture-disabled-ancestor-overlap"
-path = "tests/fixtures/disabled_ancestor_overlap.rs"
+path = "test-fixtures/disabled_ancestor_overlap.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-family-directory"
-path = "tests/fixtures/family_directory.rs"
+path = "test-fixtures/family_directory.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-missing-part"
-path = "tests/fixtures/missing_part.rs"
+path = "test-fixtures/missing_part.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-ownership-game"
-path = "tests/fixtures/ownership_game.rs"
+path = "test-fixtures/ownership_game.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-placed-glyphs"
-path = "tests/fixtures/placed_glyphs.rs"
+path = "test-fixtures/placed_glyphs.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-player-arrivals"
-path = "tests/fixtures/player_arrivals.rs"
+path = "test-fixtures/player_arrivals.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-prefab-game"
-path = "tests/fixtures/prefab_game.rs"
+path = "test-fixtures/prefab_game.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-prefab-overlap"
-path = "tests/fixtures/prefab_overlap.rs"
+path = "test-fixtures/prefab_overlap.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-retired-parent"
-path = "tests/fixtures/retired_parent.rs"
+path = "test-fixtures/retired_parent.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-spawn-under"
-path = "tests/fixtures/spawn_under.rs"
+path = "test-fixtures/spawn_under.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-tuple-part-overlap"
-path = "tests/fixtures/tuple_part_overlap.rs"
+path = "test-fixtures/tuple_part_overlap.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-undefined-prefab"
-path = "tests/fixtures/undefined_prefab.rs"
+path = "test-fixtures/undefined_prefab.rs"
 test = false
 bench = false
 doc = false
 
 [[bin]]
 name = "sdk-fixture-undefined-prefab-alone"
-path = "tests/fixtures/undefined_prefab_alone.rs"
+path = "test-fixtures/undefined_prefab_alone.rs"
 test = false
 bench = false
 doc = false
