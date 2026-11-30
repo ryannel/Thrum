@@ -2188,9 +2188,9 @@
     {
       "id": "WP10",
       "name": "A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 1,
+      "status": "in_progress",
+      "failed_reviews": 5,
+      "failed_reviews_with_repeat": 2,
       "diagnoses": 0,
       "depends_on": [
         "APPLE-PRESENTATION:WP3"
@@ -2263,9 +2263,9 @@
           "statement": "Under TAAU on the Mac's portable recipe the water is stable in motion: no shimmer in the distance, no ghost behind the craft or its foam, no smear on the glitter, no crawl along a waterline or in the channel's carried detail. A camera cut and a rebuild of the water each reset in one frame.",
           "inspect": "`realtime` sequences with temporal sampling selected, of a pan across a gale at low Sun, the craft passing at 12 m/s, a walk along the lake's shore and the channel, a cut, and a profile change: the far sea, the craft's edge, the glitter and the waterlines.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/live-views/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2273,9 +2273,9 @@
           "statement": "On hardware Chrome the four WP10.3 presets show the same noon progression and low-eye clearance under portable TAAU. The sea, craft, shores and channel meet WP10.7's motion and reset criteria, and the surf, lens and underwater light meet WP10.14's.",
           "inspect": "Does the water read as the selected wind and stay stable in motion on hardware Chrome? Inspect the four noon presets and low-eye clearance receipts at WP10.3's heights. At 2560\u00d71440 output inspect the low-Sun Gale pan, passing craft, shore and channel walks, both Trade beach heights, lake crossing both ways, and Breeze bed and shafts. Follow each moving cue at 1\u00d7 across consecutive submitted images with usable history, including forward tick gaps. Verify first-frame cut and profile invalidation and next-compatible-frame recovery. On ascent to a wholly dry lens beside the craft, follow the newly exposed hull for a lingering underwater tint and its continuously dry neighbour for uninterrupted history.",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/live-views/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP10-review.md"
         },
         {
@@ -2348,7 +2348,14 @@
       ],
       "findings": [
         {
-          "name": "Lowering the Overhead wake camera exposes the grey background",
+          "name": "Trade craft loses its pose and stops the Mac window",
+          "item": "WP10.7",
+          "repeat": false
+        },
+        {
+          "name": "Trade craft loses its pose and stops Chrome presentations",
+          "item": "WP10.8",
+          "different": "The earlier Chrome finding concerned one-metre clearance in a Strong trough. This failure starts in the moving Trade craft state at the authored Overhead height and stops presentation.",
           "repeat": false
         }
       ]

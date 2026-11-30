@@ -2266,7 +2266,7 @@
         {
           "verdict": "fail",
           "commit": "7bd8f5c783672bd806222343a35047ca1089d949",
-          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP10-review-4.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -2306,6 +2306,57 @@
             "turns": 1
           },
           "at": "2026-11-30T19:26:04Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "423311e34bc6326750ea990bd9f562bd88c96ec2",
+          "review": ".orchestrate/evidence/WATERS/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "fail",
+            "WP10.8": "fail",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.14": "pass",
+            "WP10.15": "pass"
+          },
+          "findings": [
+            {
+              "name": "Trade craft loses its pose and stops the Mac window",
+              "item": "WP10.7",
+              "repeat": false
+            },
+            {
+              "name": "Trade craft loses its pose and stops Chrome presentations",
+              "item": "WP10.8",
+              "different": "The earlier Chrome finding concerned one-metre clearance in a Strong trough. This failure starts in the moving Trade craft state at the authored Overhead height and stops presentation.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails the 12 m/s craft inspection on Metal and Chrome. In Trade, the hull rolls under its wake, its simulated rotation becomes nonfinite, and the Mac window exits or the Chrome page stops presenting. The previous Overhead Gale lens defect is resolved on both hosts, and the other twelve items pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 179069,
+            "cached": 12645248,
+            "output": 28075,
+            "turns": 1
+          },
+          "at": "2026-11-30T20:34:09Z"
         }
       ],
       "authorised": {
