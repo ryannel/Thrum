@@ -34,17 +34,10 @@ fn cloud_march_sun_depth(point:vec3<f32>,direction:vec3<f32>,reach:f32,
     }
     return depth;
 }
-// The Sun windows share the downstream path. Resolve a short segment
-// within the visible lobe when its projected footprint is finer than the
-// low-Sun cache. The cached depth below the sample still feeds diffuse light.
-fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> vec2<f32> {
-    let direction = mapping.path_border.xyz;
-    let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
-        * (1.0 - smoothstep(260.0, 580.0, footprint));
-    if resolve == 0.0 {
-        return cloud_sun_depths(world, world.y).xy;
-    }
-    let reach = min(4100.0, (cloud.heights.y - point.y) / direction.y);
+// Integrate one short segment of the light ray inside the current bank.
+// Return its actual length so the cached tail starts exactly at its end.
+fn cloud_bank_segment(point: vec3<f32>, direction: vec3<f32>, reach: f32,
+                      footprint: f32) -> vec2<f32> {
     let step = clamp(footprint * 0.66, 66.0, 235.0);
     var marched = 0.0;
     var depth = 0.0;
@@ -63,10 +56,25 @@ fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> vec2<f3
         depth += cloud_coarse_column(sample, max(footprint, 0.5 * width)).x * width;
         marched += width;
     }
-    let tail = cloud_sun_depths(world + direction * marched, world.y);
-    let above = min(tail.x + depth, 65504.0);
-    let below = max(tail.y - tail.z, 0.0);
-    return mix(tail.zy, vec2(above, above + below), resolve);
+    return vec2(marched, depth);
+}
+
+fn cloud_bank_sun(point: vec3<f32>, world: vec3<f32>, footprint: f32) -> vec2<f32> {
+    let direction = mapping.path_border.xyz;
+    let resolve = (1.0 - smoothstep(0.11, 0.23, direction.y))
+        * (1.0 - smoothstep(260.0, 580.0, footprint));
+    if resolve == 0.0 {
+        return cloud_sun_depths(world, world.y).xy;
+    }
+    let extent = vec2(cloud.heights.y - point.y, point.y - cloud.heights.x);
+    let reach = min(vec2(4100.0), extent / direction.y);
+    let forward = cloud_bank_segment(point, direction, reach.x, footprint);
+    let back = cloud_bank_segment(point, -direction, reach.y, footprint);
+    let light = cloud_sun_depths(world + direction * forward.x, world.y);
+    let shade = cloud_sun_depths(world - direction * back.x, world.y - direction.y * back.x);
+    let above = light.x + forward.y;
+    let below = back.y + max(shade.y - shade.x, 0.0);
+    return mix(light.zy, vec2(above, above + below), resolve);
 }
 
 fn cloud_local_sun(point:vec3<f32>,world:vec3<f32>,distance:f32,footprint:f32,sun_alignment:f32,placed:bool)->vec2<f32> {

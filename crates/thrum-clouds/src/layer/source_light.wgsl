@@ -42,7 +42,8 @@ fn cloud_source_with_diffuse(solar:vec3<f32>,phases:vec3<f32>,sun_depth:f32,diff
                               light_angles,distance,transmission,vec4(cloud.scattering.xyz,g));
     let diffuse_depth=0.75*(1.0-g)*vertical_depths;
     let ambient=cloud_ambient[0].rgb/(1.0+diffuse_depth.x)+cloud_ambient[1].rgb/(1.0+diffuse_depth.y);
-    return solar*kernel+ambient;
+    let bank_day = select(0.0, smoothstep(0.16,0.52,mapping.path_border.y), cloud.sparse_stops != 0u);
+    return solar*kernel+ambient*mix(1.0,0.78,bank_day);
 }
 
 fn cloud_ambient_light(vertical_depths: vec2<f32>) -> vec3<f32> {

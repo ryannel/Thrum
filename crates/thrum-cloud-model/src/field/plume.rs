@@ -168,12 +168,14 @@ impl Field {
             let strength = life * growth * share;
             let random = |stream| self.random(i, j, g, stream);
             let profile = (random(304) * PROFILE_COUNT as f64) as usize;
-            let height = (depth[0] + (depth[1] - depth[0]) * cell.depth)
+            let mature_depth = 0.18 + 0.82 * cell.depth;
+            let height = (depth[0] + (depth[1] - depth[0]) * mature_depth)
                 * (0.36 + 0.64 * growth)
                 * (0.86 + 0.14 * random(306));
             let width = self.profile.pitch
                 * (0.31 + (BANK_HALF_WIDTH - 0.31) * growth)
-                * (0.74 + 0.26 * random(307));
+                * (0.69 + 0.31 * random(307))
+                * (0.72 + 0.28 * mature_depth);
             let (sin, cos) = (TAU * random(301)).sin_cos();
             visit(HeapedPlume {
                 origin: [
