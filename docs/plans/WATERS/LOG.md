@@ -2584,3 +2584,10 @@
   Gale, portable Metal and hardware Chrome show water around the hull and
   buoys as the crest passes overhead. The whitewater chase was retaken on
   both targets. [Submitted crossings and item evidence](../../../.orchestrate/evidence/WATERS/WP10/fleet-crossing/README.md).
+
+- 2026-11-30 Every public floating camera prepares the underwater lens for
+  its live optics height. Lowered Overhead crossed a Gale crest on portable
+  Metal and hardware Chrome with and without foam. The authored 40 m framing
+  returned when the control was restored. The live wake can conservatively
+  admit a dry lens, and the capture-off pair records that cost.
+  [Crossings, authored views and timing](../../../.orchestrate/evidence/WATERS/WP10/live-views/README.md).
