@@ -2578,3 +2578,9 @@
   in Gale, 140 Metal and 121 Chrome submissions show the crest pass overhead
   and the surface return. Both takes had zero capture omissions.
   [Submitted crossing and target evidence](../../../.orchestrate/evidence/WATERS/WP10/chase-fix/README.md).
+
+- 2026-11-30 The public floating-bodies view now prepares underwater
+  composition for the live Side / Chase control. With the eye at 1 m in
+  Gale, portable Metal and hardware Chrome show water around the hull and
+  buoys as the crest passes overhead. The whitewater chase was retaken on
+  both targets. [Submitted crossings and item evidence](../../../.orchestrate/evidence/WATERS/WP10/fleet-crossing/README.md).
