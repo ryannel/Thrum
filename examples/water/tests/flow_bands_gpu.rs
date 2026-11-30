@@ -202,6 +202,9 @@ mod flow {
         // The density knob appends an alternate outer-ring range to the full
         // mesh's index buffer, on profiles with and without river flow.
         const REDUCED_OUTER_RING_BYTES: u64 = 442_368;
+        // All water profiles use the same uniform layout. The field selector
+        // occupies one vec4, and each of the two crest states holds ten vec4s.
+        const FIELD_AND_CREST_BYTES: u64 = 21 * 16;
         let mut map = map(false);
         map.set_flow_bands(None);
         let mut scene = scene(gpu, map, camera(3.5));
@@ -222,6 +225,11 @@ mod flow {
         let full_bytes = u64::try_from(full_indices * size_of::<u32>()).expect("bounded mesh");
         assert_eq!(*bytes, full_bytes + REDUCED_OUTER_RING_BYTES);
         *bytes = full_bytes;
+        let (_, parameters) = resources
+            .iter_mut()
+            .find(|(name, _)| name == "water parameters")
+            .expect("shared water uniform");
+        *parameters -= FIELD_AND_CREST_BYTES;
         resources.sort();
         let before: serde_json::Value =
             serde_json::from_str(include_str!("fixtures/flow-opt-out-pre-wp5.json"))
