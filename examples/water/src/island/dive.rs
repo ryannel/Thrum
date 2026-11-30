@@ -18,7 +18,7 @@ use std::{
 };
 use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
 use thrum_sea_model::{Forcing, LongWaves, Spectrum};
-use thrum_water::{Optics, Water};
+use thrum_water::{Optics, OverlaySelection, Water};
 use thrum_water_model::{Field, Stage};
 
 // Keep the inspection camera in the sky shell's altitude range while retaining
@@ -377,12 +377,19 @@ fn build(
         .then(|| {
             let target =
                 PreparedTarget::new(route, Target::Named(wind), &forcing, spectrum.clone())?;
-            Ok::<_, Box<dyn Error>>((wind, target, Arc::new(Mutex::new(None))))
+            Ok::<_, Box<dyn Error>>((
+                wind,
+                target,
+                Arc::new(Mutex::new(None)),
+                OverlaySelection::default(),
+            ))
         })
         .transpose()?;
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
-    if let Some((_, _, field)) = &live {
-        water = water.with_live_waves(Arc::clone(field))?;
+    if let Some((_, _, field, overlay)) = &live {
+        water = water
+            .with_live_waves(Arc::clone(field))?
+            .with_field_overlay(overlay.clone());
     }
     if live.is_some() || (wind != Wind::Calm && (!lake || draw_craft)) {
         water.enable_foam(dive_wind(wind, site, draw_craft).velocity())?;
@@ -397,7 +404,7 @@ fn build(
         &map,
         meter_field,
         optics,
-        live.map(|(wind, target, field)| (wind, target, field, run)),
+        live.map(|(wind, target, field, overlay)| (wind, target, field, overlay, run)),
     )?;
     #[cfg(target_arch = "wasm32")]
     let game = if read_live {
@@ -452,7 +459,7 @@ fn dive_camera_game(
     map: &Arc<Mutex<thrum_water_model::Map>>,
     meter_field: Option<Field>,
     optics: Optics,
-    live: Option<(Wind, PreparedTarget, SharedField, Run)>,
+    live: Option<(Wind, PreparedTarget, SharedField, OverlaySelection, Run)>,
 ) -> Result<SkyGame, Box<dyn Error>> {
     let mut controls = Controls::new();
     let depth = controls
@@ -498,8 +505,9 @@ fn dive_camera_game(
         .add()?;
     let solar_time = crate::settings::solar_time(&mut controls)?;
     let live = live
-        .map(|(wind, initial, field, run)| {
-            let wind_controls = WindControls::declare(&mut controls, wind, Route::HighLakeCraft)?;
+        .map(|(wind, initial, field, overlay, run)| {
+            let wind_controls =
+                WindControls::declare(&mut controls, wind, Route::HighLakeCraft, overlay)?;
             let tide = controls
                 .slider("sea.stage", "Tide (m)", -0.5..=0.5)
                 .step(0.01)

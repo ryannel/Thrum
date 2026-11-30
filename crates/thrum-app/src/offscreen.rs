@@ -313,6 +313,27 @@ impl<G: Game> Offscreen<G> {
         if !report.problems.is_empty() {
             return Err(OffscreenError::RefusedParameters(report));
         }
+        self.apply_controls()
+    }
+
+    /// Apply one typed panel edit through the game's normal semantic handler.
+    /// # Errors
+    /// Refuses an unknown key, an invalid value or a lifecycle acknowledgement timeout.
+    pub fn edit_control(
+        &mut self,
+        key: &str,
+        value: thrum_controls::Value,
+    ) -> Result<bool, OffscreenError> {
+        let controls = self.game.controls_mut();
+        let id = controls.lookup(key).map_err(OffscreenError::Parameters)?;
+        let changed = controls
+            .edit_value(id, value)
+            .map_err(OffscreenError::Parameters)?;
+        self.apply_controls()?;
+        Ok(changed)
+    }
+
+    fn apply_controls(&mut self) -> Result<(), OffscreenError> {
         let (edits, paused) = self.game.take_edits();
         G::apply(&mut self.host, edits).map_err(OffscreenError::Game)?;
         if let Some(paused) = paused {

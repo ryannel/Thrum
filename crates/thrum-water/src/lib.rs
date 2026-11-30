@@ -12,6 +12,7 @@ pub mod interaction;
 mod live_waves;
 pub mod map_gpu;
 mod optics;
+mod overlay;
 mod prepare;
 pub mod query;
 mod rain;
@@ -28,6 +29,7 @@ mod caustics;
 pub use caustics::{CausticTap, shafts::ShaftTap};
 pub use live_waves::{ForcingWitness, LiveForcing};
 pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies, OpticsPaths};
+pub use overlay::{FieldOverlay, OverlaySelection};
 use std::sync::{Arc, Mutex};
 pub use surf::cache::{SurfTap, SurfWitness};
 use thrum_render::contribution::{
@@ -185,6 +187,8 @@ pub struct Water {
     body: usize,
     spectrum: Spectrum,
     live_waves: Option<live_waves::LiveWaves>,
+    overlay: Option<OverlaySelection>,
+    recorded_overlay: u32,
     recorded_forcing: Option<ForcingWitness>,
     long_variances: [[f32; 4]; 8],
     full_long_covariance: [f32; 3],
@@ -297,6 +301,13 @@ impl Water {
         }
         self.live_waves = Some(live_waves::LiveWaves::new(field));
         Ok(self)
+    }
+
+    /// Prepare the optional post-reconstruction field overlay for this surface.
+    #[must_use]
+    pub fn with_field_overlay(mut self, selection: OverlaySelection) -> Self {
+        self.overlay = Some(selection);
+        self
     }
 
     fn configure(
@@ -447,6 +458,8 @@ impl Water {
             mapped,
             body,
             live_waves: None,
+            overlay: None,
+            recorded_overlay: 0,
             recorded_forcing: None,
             long_variances: records::long_variances(&spectrum.long),
             full_long_covariance: records::long_covariance(&spectrum.long, 0.0),
@@ -839,6 +852,7 @@ impl SceneContribution for Water {
                 self.mapped,
                 self.spectrum.long.len(),
                 self.live_waves.is_some(),
+                self.overlay.as_ref(),
                 self.query.clone(),
                 self.interaction.clone(),
                 interaction,
@@ -1013,6 +1027,7 @@ impl SceneContribution for Water {
         if let Some(live) = &live {
             self.offshore_displacement = live.displacement;
         }
+        self.recorded_overlay = self.overlay.as_ref().map_or(0, OverlaySelection::word);
 
         self.invalid = frame.history_reset
             || self
@@ -1253,6 +1268,7 @@ impl SceneContribution for Water {
             self.profile.deep_scatter,
             records::carriage(now, self.profile.carriage_period),
         );
+        parameters.overlay[0] = self.recorded_overlay;
         if let Some(live) = &live {
             parameters.lengths[3] = live.tail;
             parameters.scatter[3] = live.rms;
@@ -1462,6 +1478,15 @@ impl SceneContribution for Water {
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared {
+            if p.overlay_index() == Some(index) {
+                p.draw_overlay(
+                    pass,
+                    frame,
+                    self.cache_quality.knobs()[3].value == 1,
+                    self.offshore_displacement,
+                );
+                return;
+            }
             let gather_index = p.gather_index();
             if index < gather_index {
                 p.sheet.as_ref().expect("waterfall pass").draw(
@@ -1539,7 +1564,9 @@ impl SceneContribution for Water {
     }
     fn after_opaque_runs(&self, index: usize, _: &ContributionFrame) -> bool {
         self.prepared.as_ref().is_some_and(|p| {
-            if index == p.gather_index() {
+            if p.overlay_index() == Some(index) {
+                self.recorded_overlay != 0
+            } else if index == p.gather_index() {
                 p.gather.as_ref().is_some_and(optics::Gather::runs)
             } else if p.shaft_index() == Some(index) {
                 p.gather.as_ref().is_some_and(|gather| gather.under)

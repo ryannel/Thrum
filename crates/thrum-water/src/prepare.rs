@@ -53,6 +53,7 @@ pub(super) struct Prepared {
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
+    overlay: Option<wgpu::RenderPipeline>,
     pub(super) surface_sampled_textures: Option<usize>,
     wet_ground: Option<thrum_render::wetness::PreparedWetness>,
     standing_film: bool,
@@ -85,6 +86,7 @@ struct SurfacePipelines {
     sheet: wgpu::RenderPipeline,
     river: Option<wgpu::RenderPipeline>,
     film: Option<wgpu::RenderPipeline>,
+    overlay: Option<wgpu::RenderPipeline>,
     underwater: Option<UnderwaterPipelines>,
     lens_shader: Option<thrum_render::runtime::PipelineInput<wgpu::ShaderModule>>,
     caustics: Option<Caustics>,
@@ -127,7 +129,54 @@ fn film_declaration(standing_water: bool) -> AfterOpaquePass {
         ..declaration(false)
     }
 }
+fn overlay_declaration() -> AfterOpaquePass {
+    AfterOpaquePass {
+        name: "water field overlay".into(),
+        kind: AfterOpaqueKind::PreTone,
+        write_depth: false,
+        ..declaration(false)
+    }
+}
 impl Prepared {
+    pub(super) fn overlay_index(&self) -> Option<usize> {
+        self.overlay.as_ref().map(|_| {
+            self.gather_index()
+                + usize::from(self.gather.is_some())
+                + usize::from(self.film.is_some())
+                + usize::from(self.lens_cut.is_some())
+                + usize::from(self.shafts.is_some())
+                + 1
+        })
+    }
+
+    pub(super) fn draw_overlay(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &thrum_render::contribution::ContributionFrame,
+        reduced: bool,
+        displacement: [f32; 2],
+    ) {
+        let Some((pipeline, indices)) = self.overlay.as_ref().zip(self.indices.as_ref()) else {
+            return;
+        };
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(
+            2,
+            self.environment
+                .group(frame.exposure_side)
+                .expect("exposure side"),
+            &[],
+        );
+        pass.set_bind_group(3, self.render_group(), &[]);
+        pass.set_vertex_buffer(0, self.mesh.slice(..));
+        pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+        for draw in &self.draws {
+            let triangles = draw.indices(reduced);
+            if !triangles.is_empty() && draw.visible(frame, displacement) {
+                pass.draw_indexed(triangles, 0, 0..1);
+            }
+        }
+    }
     pub(super) fn film_reader(&self) -> Option<optics::BodyBounds> {
         self.wet_ground
             .as_ref()
@@ -336,7 +385,13 @@ impl Prepared {
             let read = shafts.declare(&mut graph, field, &surface.accesses, gather_index);
             surface.accesses.push(read);
         }
-        graph.after_opaque.push(surface);
+        if self.overlay.is_some() {
+            let mut overlay = overlay_declaration();
+            overlay.accesses.clone_from(&surface.accesses);
+            graph.after_opaque.extend([surface, overlay]);
+        } else {
+            graph.after_opaque.push(surface);
+        }
         graph
     }
 }
@@ -351,6 +406,7 @@ pub(super) fn new(
     mapped: bool,
     long_components: usize,
     live_waves: bool,
+    field_overlay: Option<&super::OverlaySelection>,
     mailbox: Option<QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     previous_interaction: Option<interaction::Report>,
@@ -693,6 +749,7 @@ pub(super) fn new(
         (wet_ground, standing_film),
         first_caustic,
         (profile.optics, shaft_image.is_some()),
+        field_overlay.is_some(),
     )?;
     let lens_cut = lens_buffers
         .as_ref()
@@ -746,6 +803,7 @@ pub(super) fn new(
         pipeline: pipelines.sheet,
         river_pipeline: pipelines.river,
         film: pipelines.film,
+        overlay: pipelines.overlay,
         surface_sampled_textures: pipelines.sampled_textures,
         wet_ground: wet_ground.cloned(),
         standing_film,
@@ -939,6 +997,7 @@ fn surface_pipelines(
     (wet_ground, standing_film): (Option<&thrum_render::wetness::PreparedWetness>, bool),
     first_caustic: Option<usize>,
     (caustic_optics, shafts): (Option<optics::Optics>, bool),
+    field_overlay: bool,
 ) -> Result<SurfacePipelines, String> {
     use std::fmt::Write;
 
@@ -1056,6 +1115,12 @@ fn surface_pipelines(
     let pipeline = create_pipeline(surface, layout, environment, &ordinary, sheet);
     let river_pipeline =
         has_rivers.then(|| create_pipeline(surface, layout, environment, &ordinary, river));
+    let overlay = field_overlay.then(|| {
+        let shader = module(
+            source.clone() + UNUSED_UNDERSIDE + &overlay_source(waves, foam.is_some(), has_rivers),
+        );
+        create_pipeline(surface, layout, environment, &shader, SurfaceDraw::Overlay)
+    });
     let film = if let Some(wet) = wet_ground.filter(|_| standing_film || foam.is_some() && shore) {
         let shader = if standing_film {
             let film_source = if surface_gather.is_some() {
@@ -1126,6 +1191,7 @@ fn surface_pipelines(
         sheet: pipeline,
         river: river_pipeline,
         film,
+        overlay,
         underwater,
         lens_shader: shader,
         caustics,
@@ -1137,6 +1203,35 @@ enum ShaderOptics {
     Disabled,
     Surface,
     Film,
+}
+
+fn overlay_source(waves: SurfaceWaves, foam: bool, rivers: bool) -> String {
+    let variance = if matches!(waves, SurfaceWaves::Still) {
+        "fn overlay_variance(_input: VertexOut) -> f32 { return 0.0; }".into()
+    } else {
+        let motion = if rivers {
+            "    let motion = river_surface_motion(input.rest, row);\n"
+        } else {
+            "    let motion = cascade_motion(input.rest, row.current, row.track, water.carriage.w, water.carriage.y);\n"
+        };
+        format!(
+            "fn overlay_variance(input: VertexOut) -> f32 {{\n{}
+            let row = surface_pixel(input.rest, input.body);
+            {motion}{}
+            return max(0.0, covariance.x + covariance.z);\n}}",
+            include_str!("surface_fragment_derivatives.wgsl"),
+            include_str!("surface_shading.wgsl")
+        )
+    };
+    let stocks = if foam {
+        "fn overlay_stocks(point: vec2<f32>, current: vec2<f32>) -> vec4<f32> {
+            let drift = current + 0.027 * foam_settings.time_wind.zw;
+            return foam_at(point, vec4(0.0), drift).stocks;
+        }"
+    } else {
+        "fn overlay_stocks(_point: vec2<f32>, _current: vec2<f32>) -> vec4<f32> { return vec4(0.0); }"
+    };
+    format!("{variance}\n{stocks}\n{}", include_str!("overlay.wgsl"))
 }
 
 fn shader_source(
@@ -1473,6 +1568,7 @@ enum SurfaceDraw {
     Sheet { mapped: bool, gather: bool },
     River { gather: bool },
     Film { standing_water: bool },
+    Overlay,
     Lens,
 }
 
@@ -1494,6 +1590,7 @@ fn create_pipeline(
             "film_vertex",
             "film_fragment",
         ),
+        SurfaceDraw::Overlay => (overlay_declaration(), "water_vertex", "water_field_overlay"),
         SurfaceDraw::Lens => (
             declaration(true),
             "underwater_vertex",
@@ -1501,6 +1598,7 @@ fn create_pipeline(
         ),
     };
     let film = matches!(draw, SurfaceDraw::Film { .. });
+    let overlay = matches!(draw, SurfaceDraw::Overlay);
     let underwater = matches!(draw, SurfaceDraw::Lens);
     let mapped = matches!(
         draw,
@@ -1528,11 +1626,16 @@ fn create_pipeline(
         .color_formats
         .iter()
         .enumerate()
+        .take(if overlay {
+            1
+        } else {
+            surface.color_formats.len()
+        })
         .map(|(i, f)| {
             Some(wgpu::ColorTargetState {
                 format: *f,
                 blend: match i {
-                    0 if mapped || underwater => Some(wgpu::BlendState::ALPHA_BLENDING),
+                    0 if mapped || underwater || overlay => Some(wgpu::BlendState::ALPHA_BLENDING),
                     2 if film || underwater => {
                         let max = wgpu::BlendComponent {
                             src_factor: wgpu::BlendFactor::One,
@@ -1579,7 +1682,7 @@ fn create_pipeline(
             cull_mode: None,
             ..Default::default()
         },
-        depth_stencil: (!film).then_some(wgpu::DepthStencilState {
+        depth_stencil: (!film && !overlay).then_some(wgpu::DepthStencilState {
             format: surface.depth_format,
             depth_write_enabled: Some(!underwater),
             depth_compare: Some(if underwater {

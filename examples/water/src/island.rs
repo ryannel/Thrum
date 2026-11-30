@@ -794,6 +794,16 @@ fn build_island(
     let basin_gains = map.lock().expect("island map").body(1).expect("lake").gains;
     let display_map = Arc::clone(&map);
     let mut controls = Controls::new();
+    let overlay = if !yard && clouds.is_none() && draw_water {
+        let selection = thrum_water::OverlaySelection::default();
+        water = water.with_field_overlay(selection.clone());
+        Some(crate::live_wind::OverlayControl::new(
+            &mut controls,
+            selection,
+        )?)
+    } else {
+        None
+    };
     let rain_controls = rain
         .as_ref()
         .map(|yard| rain_yard::input_controls(&mut controls, yard.footfalls.is_some()))
@@ -901,6 +911,9 @@ fn build_island(
         CAMERAS[3]
     };
     let game = SkyGame::new(controls, initial_camera, move |c, sky| {
+        if let Some(overlay) = &overlay {
+            overlay.apply(c);
+        }
         if let (Some(read), Some(weather)) = (&rain_controls, &weather) {
             *weather.lock().expect("yard weather") = read(c);
         }

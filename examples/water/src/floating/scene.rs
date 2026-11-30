@@ -365,6 +365,16 @@ fn build_scene(
         wake_sample: None,
     }));
     let mut controls = Controls::new();
+    let overlay = if draw_water {
+        let selection = thrum_water::OverlaySelection::default();
+        water = water.with_field_overlay(selection.clone());
+        Some(crate::live_wind::OverlayControl::new(
+            &mut controls,
+            selection,
+        )?)
+    } else {
+        None
+    };
     let query_status = controls.table("water.query", "Water query")?;
     let speed_control = controls
         .slider("craft.speed", "Craft speed", 0.0..=15.0)
@@ -448,6 +458,9 @@ fn build_scene(
         .map(|_| fallback.layers[0].clone());
     let world_mailbox = mailbox.clone();
     let game = SkyGame::new(controls, initial, move |controls, sky| {
+        if let Some(overlay) = &overlay {
+            overlay.apply(controls);
+        }
         *current_speed.lock().expect("speed control") = (
             controls.get(speed_control),
             heading_control.map_or(0.0, |turn| controls.get(turn)),

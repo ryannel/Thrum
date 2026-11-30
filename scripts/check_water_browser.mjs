@@ -996,7 +996,7 @@ try {
   };
   let now=['under','under-light'].includes(mode)?await lensClockOrigin():(fixedSurf||mode==='rain-ground'||mode==='fall')?await evaluate('performance.now()'):0;
   const drive=async delta=>{now+=delta;await evaluate(`game.frame(${now})`);};
-  const capture=async(name,delta=1000/120,probe=false)=>{
+  const capture=async(name,delta=1000/120,probe=false,held=false)=>{
     await until(()=>evaluate('game.frame_ready()'),'free frame slot');
     await evaluate('game.begin_capture()');if(probe)await evaluate('__probeNext=true');
     now+=delta;
@@ -1025,6 +1025,7 @@ try {
     const file=name+'.png';await fs.writeFile(path.join(output,file),png(rgba,width,height));
     const info=frameInfo(image.frame);
     for(const field of ['tick','alpha','submission']){
+      if(held&&field==='submission')continue;
       assert(submitted[field]===info[field],`${name}: immediate frame report ${field} differs from submitted output`);
     }
     assert(submitted.generation===Number(/device=(\d+)/.exec(image.identity)[1]),`${name}: frame report generation differs`);
@@ -1059,7 +1060,7 @@ try {
   }
   if(mode==='controls'){
     const declaration=await evaluate("JSON.parse(game.controls_json()).controls");
-    const keys=['wind.preset','wind.speed','wind.direction','swell.height','swell.period','swell.direction','sea.stage','sky.solar_time'];
+    const keys=['wind.preset','wind.speed','wind.direction','swell.height','swell.period','swell.direction','sea.stage','sky.solar_time','water.overlay'];
     result.controls=keys.map(key=>declaration.find(control=>control.key===key));
     assert(result.controls.every(Boolean),'typed open-sea declarations are missing');
     const uploads=async()=>await evaluate('__forcingUploads.length');
@@ -1086,6 +1087,27 @@ try {
     assert(await evaluate("JSON.parse(game.controls_json()).controls.find(c=>c.key==='wind.preset').value")==='custom',
       'a changed physical slider should select custom');
     await capture('live-open-sea');
+    const overlayArm=async(enabled)=>{
+      await navigate('?optics=trade');
+      now=0;
+      for(let i=0;i<8;i++){
+        await until(()=>evaluate('game.frame_ready()'),'held overlay frame slot');
+        await drive(0);
+        await delay(30);
+      }
+      const mode=enabled?'toggle':'ordinary';
+      const before=await capture(`field-${mode}-before`,0,false,true);
+      if(enabled)await evaluate("game.edit_control('water.overlay','height')");
+      const middle=await capture(`field-${mode}-middle`,0,false,true);
+      if(enabled)await evaluate("game.edit_control('water.overlay','off')");
+      const after=await capture(`field-${mode}-after`,0,false,true);
+      return [before,middle,after];
+    };
+    const ordinary=await overlayArm(false);
+    const toggled=await overlayArm(true);
+    const matches=(a,b)=>a.tick===b.tick && a.alpha===b.alpha && a.sha256_rgba===b.sha256_rgba;
+    assert(matches(ordinary[0],toggled[0]) && ordinary[1].sha256_rgba!==toggled[1].sha256_rgba
+      && matches(ordinary[2],toggled[2]), 'the overlay must change only the enabled frame');
     const lakeWitness=()=>evaluate("game.report();globalThis.waterLakeForcing??null");
     const lakeControls=()=>evaluate("JSON.parse(game.controls_json()).controls");
     const windKeys=keys.slice(1,6);
@@ -1125,6 +1147,15 @@ try {
     assert(lakeStartup.strong.witness[5]>0 && lakeStartup.strong.witness[5]<1
       && lakeStartup.strong.witness.slice(1,4).every((power,i)=>power!==lakeStartup.trade.witness[i+1]),
       'Strong lost the ordinary short-mode powers or fetch-derived lake gain');
+    // A cold cooked route can take longer to load than the synthetic frame
+    // timestamps since navigation. Start the interactive sequence at its
+    // running host clock, with startup already witnessed.
+    now=await evaluate(`(()=>{
+      const time=performance.now();
+      game.set_paused(true,time);
+      game.set_paused(false,time);
+      return time;
+    })()`);
     let revision=0;
     for(const [name,action] of [['trade','click'],['strong','click'],['trade','file'],['strong','file']]){
       if(action==='click'){

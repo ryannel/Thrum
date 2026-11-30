@@ -178,6 +178,9 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let foam = water.tap_foam();
     let query = water.query_mailbox().expect("channel query");
     let mut controls = Controls::new();
+    let selection = thrum_water::OverlaySelection::default();
+    water = water.with_field_overlay(selection.clone());
+    let overlay = crate::live_wind::OverlayControl::new(&mut controls, selection)?;
     let camera = controls
         .slider("camera.channel", "Channel and lake view", 0.0..=7.0)
         .step(1.0)
@@ -202,6 +205,7 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     let pending_stages = Arc::new(Mutex::new(None));
     let requested_stages = Arc::clone(&pending_stages);
     let game = SkyGame::new(controls, VIEWS[2], move |c, sky| {
+        overlay.apply(c);
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,

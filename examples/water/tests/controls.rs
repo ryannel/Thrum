@@ -1,6 +1,46 @@
 //! The water panel's typed model through the ordinary portable Metal host.
 
 thrum_test_support::macos_gpu_test! {
+fn field_overlay_restores_the_same_submitted_water_when_disabled() {
+    use std::time::Duration;
+    use thrum_app::{offscreen::Offscreen, sky::{SkyGame, Value}};
+    use thrum_render::capabilities::DeviceProfile;
+    use water_scene::{build_optics_sea, island::Wind};
+
+    let Some(gpu) = thrum_test_support::open(
+        "water field overlay",
+        Some(wgpu::Backend::Metal),
+        DeviceProfile::Portable,
+        &thrum_test_support::Restriction::default(),
+    ) else { return };
+    let (game, _) = build_optics_sea(Wind::Trade, false, true).expect("trade sea");
+    let mut host = Offscreen::new(game, &gpu.device, &gpu.capabilities, &gpu.queue, [64, 36])
+        .expect("portable Metal overlay scene");
+    for _ in 0..4 {
+        host.step_at(Duration::ZERO).expect("warm held water frame");
+        gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("prepared water frame");
+    }
+    host.enable_capture(1).expect("submitted pixel tap");
+    let shot = |host: &mut Offscreen<SkyGame>| {
+        host.step_at(Duration::ZERO).expect("submit held water frame");
+        thrum_test_support::wait::until("submitted overlay pixels", Duration::from_secs(10), || {
+            gpu.device.poll(wgpu::PollType::Poll).expect("submitted overlay readback");
+            host.image().expect("submitted overlay frame")
+        })
+    };
+    let off = shot(&mut host);
+    assert!(host.edit_control("water.overlay", Value::Text("height".into())).expect("height control"));
+    let on = shot(&mut host);
+    assert!(host.edit_control("water.overlay", Value::Text("off".into())).expect("off control"));
+    let restored = shot(&mut host);
+    assert_eq!(off.sample.tick, on.sample.tick);
+    assert_eq!(off.sample.tick, restored.sample.tick);
+    assert_ne!(off.rgba, on.rgba, "the field needs to reach native output");
+    assert_eq!(off.rgba, restored.rgba, "disabled overlay must restore exact native output");
+}
+}
+
+thrum_test_support::macos_gpu_test! {
 fn open_sea_parameter_batch_changes_the_submitted_forcing_revision() {
     use std::time::Duration;
     use thrum_app::offscreen::Offscreen;
@@ -189,9 +229,19 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
     inspect(&witness, true);
     let mut revision = 0;
     let mut admitted = Vec::new();
-    for (name, trade) in [("strong", false), ("trade", true)] {
-        host.parameters(&format!(r#"{{"wind.speed":13,"wind.preset":"{name}","sea.stage":0.25,"lake.stage":2.7}}"#))
-            .expect("accepted parameter file");
+    for (name, trade, file, stage) in [
+        ("strong", false, false, [0.0_f32, 2.75]),
+        ("trade", true, false, [0.0, 2.75]),
+        ("strong", false, true, [0.25, 2.7]),
+        ("trade", true, true, [0.25, 2.7]),
+    ] {
+        if file {
+            host.parameters(&format!(r#"{{"wind.speed":13,"wind.preset":"{name}","sea.stage":0.25,"lake.stage":2.7}}"#))
+                .expect("accepted parameter file");
+        } else {
+            assert!(host.edit_control("wind.preset", thrum_app::sky::Value::Text(name.into()))
+                .expect("accepted typed panel edit"));
+        }
         let witness = thrum_test_support::wait::until(name, Duration::from_secs(6), || {
             observation += Duration::from_nanos(16_666_667);
             host.step_at(observation).expect("submit the fixed tick");
@@ -200,12 +250,12 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         });
         revision = witness.publication.revision();
         inspect(&witness, trade);
-        assert_eq!(witness.level(0).map(f64::to_bits), Some(0.25_f64.to_bits()));
+        assert_eq!(witness.level(0).map(f64::to_bits), Some(f64::from(stage[0]).to_bits()));
         assert_eq!(
             witness.level(1).map(f64::to_bits),
-            Some((12.0 + f64::from(2.7_f32)).to_bits())
+            Some((12.0 + f64::from(stage[1])).to_bits())
         );
-        admitted.push((revision, witness.publication.source().tick, trade));
+        admitted.push((revision, witness.publication.source().tick, trade, stage));
     }
     drop(host);
 
@@ -218,7 +268,7 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         .expect("the host can edit displayed parameters during replay");
     let mut observation = Duration::ZERO;
     let mut previous = 0;
-    for (revision, committed_tick, trade) in admitted {
+    for (revision, committed_tick, trade, stage) in admitted {
         let witness = thrum_test_support::wait::until("recorded admission", Duration::from_secs(6), || {
             observation += Duration::from_nanos(16_666_667);
             host.step_at(observation).expect("submit replay");
@@ -227,13 +277,24 @@ fn high_lake_file_publishes_authored_shelter_and_wave_targets() {
         });
         assert_eq!(witness.publication.revision(), revision);
         assert_eq!(witness.publication.source().tick, committed_tick);
-        assert_eq!(witness.level(0).map(f64::to_bits), Some(0.25_f64.to_bits()));
+        assert_eq!(witness.level(0).map(f64::to_bits), Some(f64::from(stage[0]).to_bits()));
         assert_eq!(
             witness.level(1).map(f64::to_bits),
-            Some((12.0 + f64::from(2.7_f32)).to_bits())
+            Some((12.0 + f64::from(stage[1])).to_bits())
         );
         inspect(&witness, trade);
         previous = revision;
     }
+    drop(host);
+
+    let (game, report) = water_scene::island::build_dive_controls(Wind::Strong)
+        .expect("ordinary Strong startup");
+    let mut host = Offscreen::new(game, &gpu.device, &gpu.capabilities, &gpu.queue, [64, 36])
+        .expect("portable Metal Strong lake");
+    host.step_at(Duration::ZERO).expect("Strong startup submission");
+    let witness = report.lock().unwrap().submitted_forcing_witness.clone()
+        .expect("Strong startup publication");
+    assert_eq!(witness.publication.revision(), 0);
+    inspect(&witness, false);
 }
 }

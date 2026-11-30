@@ -11,7 +11,7 @@ use thrum_app::sky::{
 use thrum_render::extract::SourceTick;
 use thrum_sea::PreparedForcing;
 use thrum_sea_model::{Forcing, GRAVITY, SeaError, Spectrum, Swell};
-use thrum_water::LiveForcing;
+use thrum_water::{FieldOverlay, LiveForcing, OverlaySelection};
 use thrum_water_model::{ShelterEnergies, WaterError};
 
 #[cfg(target_arch = "wasm32")]
@@ -36,6 +36,20 @@ const PRESETS: [Wind; 5] = [
     Wind::Gale,
 ];
 const NAMES: &[&str] = &["calm", "breeze", "trade", "strong", "gale", "custom"];
+const OVERLAYS: &[&str] = &[
+    "off",
+    "body",
+    "depth",
+    "current",
+    "height",
+    "interaction",
+    "slope-variance",
+    "foam-air",
+    "foam-fresh",
+    "foam-aged",
+    "foam-hull",
+    "breaking",
+];
 const KEYS: [&str; 8] = [
     "wind.preset",
     "wind.speed",
@@ -205,6 +219,7 @@ impl WindControls {
         model: &mut Controls,
         initial: Wind,
         route: Route,
+        selection: OverlaySelection,
     ) -> Result<Self, Box<dyn Error>> {
         let name = PRESETS
             .iter()
@@ -244,7 +259,11 @@ impl WindControls {
             values,
             route,
         };
-        model.set_edit_resolver(move |model, edits| controls.resolve(model, edits));
+        let overlay = OverlayControl::new(model, selection)?;
+        model.set_edit_resolver(move |model, edits| {
+            controls.resolve(model, edits);
+            overlay.apply(model);
+        });
         Ok(controls)
     }
 
@@ -297,6 +316,39 @@ impl WindControls {
             },
             Target::Named,
         )
+    }
+}
+
+pub(crate) struct OverlayControl {
+    control: Text,
+    selection: OverlaySelection,
+}
+
+impl OverlayControl {
+    pub(crate) fn new(
+        model: &mut Controls,
+        selection: OverlaySelection,
+    ) -> Result<Self, Box<dyn Error>> {
+        let control =
+            model.text_choices("water.overlay", "Water field overlay", "off", OVERLAYS)?;
+        Ok(Self { control, selection })
+    }
+
+    pub(crate) fn apply(&self, model: &Controls) {
+        self.selection.set(match model.text_of(self.control) {
+            "body" => FieldOverlay::Body,
+            "depth" => FieldOverlay::Depth,
+            "current" => FieldOverlay::Current,
+            "height" => FieldOverlay::Height,
+            "interaction" => FieldOverlay::Interaction,
+            "slope-variance" => FieldOverlay::SlopeVariance,
+            "foam-air" => FieldOverlay::FoamAir,
+            "foam-fresh" => FieldOverlay::FoamFresh,
+            "foam-aged" => FieldOverlay::FoamAged,
+            "foam-hull" => FieldOverlay::FoamHull,
+            "breaking" => FieldOverlay::Breaking,
+            _ => FieldOverlay::Off,
+        });
     }
 }
 

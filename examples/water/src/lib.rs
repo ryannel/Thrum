@@ -258,10 +258,17 @@ pub(crate) fn build_open_sea(
             spectrum.clone(),
         )?;
         let (water, map) = open_water_with_spectrum(&forcing, spectrum, true, true)?;
-        let controls =
-            live_wind::WindControls::declare(&mut controls, wind, live_wind::Route::OpenSea)?;
+        let overlay = thrum_water::OverlaySelection::default();
+        let controls = live_wind::WindControls::declare(
+            &mut controls,
+            wind,
+            live_wind::Route::OpenSea,
+            overlay.clone(),
+        )?;
         let field = Arc::new(Mutex::new(None));
-        let water = water.with_live_waves(Arc::clone(&field))?;
+        let water = water
+            .with_live_waves(Arc::clone(&field))?
+            .with_field_overlay(overlay);
         (water, map, Some((controls, wind, initial, field)))
     } else {
         let (water, map) = match wind {

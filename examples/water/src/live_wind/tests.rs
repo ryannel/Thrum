@@ -4,7 +4,8 @@ use super::*;
 fn high_lake_preset_edits_keep_the_named_target_at_identical_physical_values() {
     let route = Route::HighLakeCraft;
     let mut model = Controls::new();
-    let sliders = WindControls::declare(&mut model, Wind::Trade, route).unwrap();
+    let sliders =
+        WindControls::declare(&mut model, Wind::Trade, route, OverlaySelection::default()).unwrap();
     let values = |model: &Controls| sliders.values.map(|slider| model.get(slider).to_bits());
     let at_start = values(&model);
     assert_eq!(model.text_of(sliders.preset), "trade");
