@@ -451,7 +451,7 @@
     {
       "id": "WP21",
       "name": "Linked game fixtures run within the fast test budget",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The fifteen windowless game cases keep their original assertions and run within the default test limit under builder load.",
       "items": [
         {
