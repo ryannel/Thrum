@@ -2233,8 +2233,8 @@
           "statement": "At each of the five presets at noon and low Sun the lake reads as a lake in that wind: a mirror in a calm, ruffled in a breeze, short steep waves in a gale and never the sea's swell. Raising and lowering it with the control moves its shore smoothly, and with the tide control moved too, no step opens where the channel leaves the lake or meets the sea.",
           "inspect": "`fixed` stills of the lake for each preset and hour from 2 m and 40 m, and `realtime` sequences of the level and tide controls moved through their ranges, at the lake's shore and at each end of the channel.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/continuation/lake/local-crown/review.md",
           "verdict": "",
           "review": ""
         },
