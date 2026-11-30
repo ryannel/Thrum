@@ -223,3 +223,9 @@
   Broad matched wall time fell from 1,929.3 s to 1,687.1 s (12.6% lower) at comparable workspace first-pass load.
   The verified narrow median remains 584.0 s to 457.9 s (21.6% lower).
   [Coverage](../../../.orchestrate/evidence/GATE-TIME/WP20/review-fix/coverage.md) · [Timing](../../../.orchestrate/evidence/GATE-TIME/WP20/review-fix/record.md)
+- 2026-11-30 WP21 applies shared first-pass admission to the configured Mac merge runner. The Mac proof
+  measured a peak of 14 slots, a passing late weight-eight case and capacity recovery after a participant died.
+  Four crate-root SDK examples now run standalone so Rustdoc can group the other compatible examples.
+  All 762 SDK doctests passed with the same inventory and verdict modes.
+  [Admission](../../../.orchestrate/evidence/GATE-TIME/WP21/admission.md) ·
+  [Doctest verification](../../../.orchestrate/evidence/GATE-TIME/WP21/doctest-grouping.md)
