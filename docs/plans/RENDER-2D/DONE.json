@@ -847,8 +847,8 @@
           "statement": "An opting-in source can run its frame functions once per encoded 2D picture with the draw's published pair and alpha, including a picture later discarded. Host creation, resize and device replacement validate its view with zero frame-function calls. Existing sprite sources keep their original SpriteFrame behavior.",
           "ask": "Trace the renderer call sites for creation, resize and device replacement to the view-only operation. Trace normal picture encoding and endpoint capture to one picture callback each, using the sample that reaches the draw. Where do submission and discard finish that picture without repeating the callback? Show how a source implementing only the existing sprites method supplies its view and frame through the defaults.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP7/picture-callback-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RENDER-2D/WP7-review.md"
         }

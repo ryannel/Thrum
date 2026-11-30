@@ -412,3 +412,8 @@
   The parent reproduced the same pixel mismatch. Metal captures from both revisions followed the same 3D
   submission clock and exposure, and the usual disabled frame was byte-identical across revisions.
   [Water overlay investigation](../../../.orchestrate/evidence/RENDER-2D/WP7/water-overlay-investigation.md)
+- 2026-11-30 WP7.3 review repair. `SceneSource::sprite_picture` now takes `&mut self`, so a source can
+  refill and lend its existing buffers for each picture. Both Metal recipes drew distinct flash amounts
+  from successive callbacks on the same pair, including endpoint capture, with one callback for a
+  skipped encoding. View validation and the legacy sprite tests passed.
+  [Metal results and call trace](../../../.orchestrate/evidence/RENDER-2D/WP7/picture-callback-proof.md)
