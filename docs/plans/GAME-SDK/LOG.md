@@ -992,3 +992,9 @@
   contact fraction, normal, approach speed and an actor behind the wall. A RON checkpoint also supplies a
   `TickNumber` and a `Rot3` to a rule. All ten windowless item checks passed on the Mac.
   [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#third-review)
+
+- 2026-11-30 The WP12.3 startup guard reuses the Cargo-built test executable in a fresh process.
+  It checks the same refused RON prefab, untaken ID, and valid and invalid prefab values without
+  compiling or linking a game inside Nextest's per-test limit. The standalone `ids!` doctest checks
+  that an untaken ID registers automatically and is refused during startup.
+  [Mac evidence](../../../.orchestrate/evidence/GAME-SDK/WP12/index.md#startup-timeout)

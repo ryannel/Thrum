@@ -481,7 +481,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^level_content::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-third-review.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP12/WP12.3-startup-timeout.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP12-review.md"
         },
