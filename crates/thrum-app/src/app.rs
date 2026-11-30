@@ -1376,7 +1376,7 @@ impl<G: WindowGame + 'static> App<G> {
                 ),
                 edits_revision: self.edits.revision(),
                 mode_held: self.output_mode.held(),
-                fixed_rate: self.frame_rate.is_some_and(|rate| rate.fixed),
+                fixed_period: self.frame_rate.and_then(FrameRateRequest::fixed_period),
                 governor_display: self.governor_display,
                 display_tick: self.display_tick,
                 edits: self.edits.pending(),
@@ -1788,10 +1788,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 number,
             } => {
                 let observed_period = target - callback;
-                let fixed_period = self
-                    .frame_rate
-                    .filter(|rate| rate.fixed)
-                    .map(|rate| 1.0 / f64::from(rate.preferred));
+                let fixed_period = self.frame_rate.and_then(FrameRateRequest::fixed_period);
                 let period = fixed_period
                     .or(self.refresh_period)
                     .unwrap_or(observed_period);

@@ -95,6 +95,11 @@ struct Request {
     closed: Option<Closed>,
 }
 
+pub(super) struct Admission {
+    pub(super) target: f64,
+    pub(super) interval_served: bool,
+}
+
 /// Only the render owner starts, completes and presents a request. The event loop adds
 /// targets before dispatching work for them. Presents in known intervals go straight
 /// to their opportunity. Only the in-flight frame and one for the latest callback can
@@ -192,6 +197,33 @@ impl Account {
             .filter(|row| row.target.to_bits() == target.to_bits())
             .or_else(|| closed.map(|closed| closed.row))
             .is_some_and(|row| row.interval_present.is_some())
+    }
+
+    pub(super) fn admit(&mut self, target: f64, arrived: f64, period: Option<f64>) -> Admission {
+        let interval_served = self.begin(target, arrived);
+        // A late fixed-rate callback can still wake work for the following
+        // interval. Keep the expired callback in the account and let the actual
+        // next callback close the new interval, using the call's own timestamp.
+        // Only use the latest callback, and project no further than one period.
+        if let Some(period) = period
+            && self
+                .current
+                .is_some_and(|row| row.target.to_bits() == target.to_bits())
+            && (target..target + period).contains(&arrived)
+        {
+            return Admission {
+                target: target + period,
+                interval_served: self
+                    .presents
+                    .iter()
+                    .flatten()
+                    .any(|call| call.time >= target),
+            };
+        }
+        Admission {
+            target,
+            interval_served,
+        }
     }
 
     pub(super) fn present(&mut self, time: f64, submission: u64) {

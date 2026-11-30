@@ -32,6 +32,10 @@ pub(super) struct FrameRateRequest {
 }
 
 impl FrameRateRequest {
+    pub(super) fn fixed_period(self) -> Option<f64> {
+        self.fixed.then(|| 1.0 / f64::from(self.preferred))
+    }
+
     pub(super) fn resolve(
         panel_hz: f32,
         fullscreen: bool,

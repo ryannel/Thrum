@@ -134,6 +134,93 @@ fn frame_admission_refuses_expired_and_served_fixed_rate_targets() {
 }
 
 #[test]
+fn frame_admission_recovers_during_sustained_late_callbacks() {
+    use super::{SurfaceStatus, TargetLeadStatus, display_target_lead, frame_admission};
+    use crate::app::{
+        refresh_account::{Account, Place},
+        retire_display_target,
+    };
+
+    let period = 1.0 / 120.0;
+    // Dispatch delays in seconds from exit flythrough callbacks 1911–1916.
+    let delays = [115e-6, 118e-6, 191e-6, 529e-6, 132e-6, 121e-6];
+    let mut account = Account::default();
+    account.set_fixed_rate(true);
+    let mut target = 1.0;
+    for (index, delay) in (1..=2_546_u32).zip(delays.into_iter().cycle()) {
+        account.callback(target, period);
+        let arrived = if index % 2 == 1 {
+            target + delay
+        } else {
+            // Dispatch happened during the previous render. Its reply lets
+            // this request enter the worker after that render's present.
+            target + 0.0012
+        };
+        let admission = account.admit(target, arrived, Some(period));
+        assert_eq!(admission.target.to_bits(), (target + period).to_bits());
+        assert_eq!(
+            display_target_lead(target, arrived).status,
+            TargetLeadStatus::Late
+        );
+        let checked = arrived + 0.0004;
+        let refusal = frame_admission(
+            true,
+            admission.interval_served,
+            display_target_lead(admission.target, checked).status,
+        );
+        let call = if index % 2 == 1 {
+            assert!(refusal.is_none());
+            // This render finishes late into the interval the next callback
+            // would project. That callback must retire without a second call.
+            let call = (admission.target + 0.001, u64::from(index));
+            account.present(call.0, call.1);
+            Some(call)
+        } else {
+            assert!(matches!(
+                refusal,
+                Some(SurfaceStatus::DisplayIntervalServed)
+            ));
+            None
+        };
+        account.complete(Place::EncodeSubmit, call);
+        let mut pending = true;
+        retire_display_target(&mut pending, u64::from(index) + 1, u64::from(index));
+        assert!(pending);
+        retire_display_target(&mut pending, u64::from(index), u64::from(index));
+        assert!(!pending);
+        target += period;
+    }
+    account.callback(target, period);
+    account.finish();
+    assert_eq!(
+        account.counts(),
+        "refresh opportunities=2547; served=1273; excess_present_records=0; display_link=0; late_request=1274; frame_slot=0; drawable=0; encode_submit=0"
+    );
+}
+
+#[test]
+fn frame_admission_projects_only_the_latest_late_fixed_rate_callback() {
+    use crate::app::refresh_account::{Account, Place};
+
+    let mut account = Account::default();
+    account.set_fixed_rate(true);
+    account.callback(1.0, 0.125);
+    account.callback(1.125, 0.125);
+    for (target, arrived, period) in [
+        (1.0_f64, 1.025, Some(0.125)),
+        (1.125, 1.1, Some(0.125)),
+        (1.125, 1.25, Some(0.125)),
+        (1.125, 1.126, None),
+    ] {
+        assert_eq!(
+            account.admit(target, arrived, period).target.to_bits(),
+            target.to_bits()
+        );
+        account.complete(Place::EncodeSubmit, None);
+    }
+}
+
+#[test]
 fn frame_admission_retired_target_submits_work_posted_by_its_tick_on_metal() {
     use super::{FrameHost, FrameWorld, SceneSource, SurfaceProfile, advance_retired_target};
     use crate::sky::StillWorld;

@@ -37,7 +37,7 @@ pub(super) struct FrameEdits<E> {
     pub(super) extent: ExtentRequest,
     pub(super) edits_revision: u64,
     pub(super) mode_held: bool,
-    pub(super) fixed_rate: bool,
+    pub(super) fixed_period: Option<f64>,
     pub(super) governor_display: thrum_render::governor::DisplayRecord,
     pub(super) display_tick: u64,
     pub(super) edits: E,
@@ -280,14 +280,20 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
 impl<G: Game> Actor<G> {
     fn work(&mut self, job: RenderJob<G::Edits>) -> RenderReply<G::Readback> {
         let start = Instant::now();
-        let interval_served = if let RenderJob::Frame(request) = &job {
+        let admission = if let RenderJob::Frame(request) = &job {
             let arrived = CACurrentMediaTime();
-            self.refresh_account
-                .lock()
-                .expect("refresh account lock")
-                .begin(request.target_media_seconds, arrived)
+            Some(
+                self.refresh_account
+                    .lock()
+                    .expect("refresh account lock")
+                    .admit(
+                        request.target_media_seconds,
+                        arrived,
+                        request.platform.fixed_period,
+                    ),
+            )
         } else {
-            false
+            None
         };
         let mut reply = RenderReply {
             sequence: 0,
@@ -313,9 +319,14 @@ impl<G: Game> Actor<G> {
         let mut backing = None;
         reply.outcome = match job {
             RenderJob::Frame(request) => {
+                let admission = admission.expect("frame request opened its refresh account");
                 reply.sequence = request.sequence;
                 if let Some(proof) = &mut self.transition_proof {
-                    proof.begin_frame(request.sequence, request.target_media_seconds);
+                    proof.begin_frame(
+                        request.sequence,
+                        request.target_media_seconds,
+                        admission.target,
+                    );
                 }
                 backing = Some((request.platform.extent, request.platform.governor_display));
                 let mut drawable_late = false;
@@ -324,7 +335,7 @@ impl<G: Game> Actor<G> {
                     .frame(
                         &request,
                         &mut reply,
-                        interval_served,
+                        admission,
                         &mut drawable_late,
                         &mut present_call,
                     )
@@ -501,7 +512,7 @@ impl<G: Game> Actor<G> {
         &mut self,
         request: &FrameRequest<G::Edits>,
         reply: &mut RenderReply<G::Readback>,
-        interval_served: bool,
+        admission: super::refresh_account::Admission,
         drawable_late: &mut bool,
         present_call: &mut Option<(f64, u64)>,
     ) -> Result<DriveReport, FrameError> {
@@ -560,11 +571,13 @@ impl<G: Game> Actor<G> {
             proof.begin_slot_admission(self.host.frame_slot_observations(), policy_clock);
             proof.extent_policy(current, reused, discarded);
         }
-        let interval_served = request.platform.fixed_rate && interval_served;
+        let target = admission.target;
+        let fixed_rate = request.platform.fixed_period.is_some();
+        let interval_served = fixed_rate && admission.interval_served;
         if ready && !interval_served && !self.host.has_free_slot() {
             // A callback can arrive while an older packet is retiring. Give
             // it the part of this opportunity that encoding can spare.
-            let lead = display_target_lead(request.target_media_seconds, CACurrentMediaTime());
+            let lead = display_target_lead(target, CACurrentMediaTime());
             let deadline = Instant::now() + lead.duration.saturating_sub(Duration::from_millis(3));
             wait_for_frame_slot(
                 &mut self.host,
@@ -577,11 +590,11 @@ impl<G: Game> Actor<G> {
         if let Some(proof) = &mut self.transition_proof {
             proof.end_slot_wait();
         }
-        let (observation, status) =
-            self.observe_display_target(request.target_media_seconds, ready && !interval_served);
+        let (observation, status) = self.observe_display_target(target, ready && !interval_served);
         reply.target_status = Some(status);
-        let refusal = frame_admission(request.platform.fixed_rate, interval_served, status);
-        reply.platform.retire_target = refusal.is_some();
+        let refusal = frame_admission(fixed_rate, interval_served, status);
+        reply.platform.retire_target =
+            refusal.is_some() || target.to_bits() != request.target_media_seconds.to_bits();
         if let Some(proof) = &mut self.transition_proof {
             proof.stage("advancing the world and polling GPU completions");
         }
@@ -612,9 +625,9 @@ impl<G: Game> Actor<G> {
         // lead. Sample at admission while this token exclusively owns the host.
         let admitted_at = CACurrentMediaTime();
         let refusal = frame_admission(
-            request.platform.fixed_rate,
+            fixed_rate,
             false,
-            display_target_lead(request.target_media_seconds, admitted_at).status,
+            display_target_lead(target, admitted_at).status,
         );
         if let Some(proof) = &mut self.transition_proof {
             proof.slot_admission(admitted_at, can_acquire && refusal.is_none());
@@ -672,8 +685,7 @@ impl<G: Game> Actor<G> {
         }
         let acquired_at = CACurrentMediaTime();
         let acquired = self.recipe.surface.get_current_texture();
-        *drawable_late = acquired_at < request.target_media_seconds
-            && request.target_media_seconds <= CACurrentMediaTime();
+        *drawable_late = acquired_at < target && target <= CACurrentMediaTime();
         reply.acquire_wall = Some(acquire.elapsed());
         if let Some(proof) = &mut self.transition_proof {
             proof.stage("handling drawable acquisition");

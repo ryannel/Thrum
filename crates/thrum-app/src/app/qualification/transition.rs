@@ -177,6 +177,7 @@ type Slots = [Option<thrum_render::runtime::FrameSlotObservation>; crate::frame:
 #[derive(Default)]
 struct AdmissionTrace {
     target: f64,
+    admission_target: f64,
     policy: Option<crate::offscreen::thread_policy::WorkCost>,
     extent_policy: Option<(bool, bool, bool)>,
     slots: Slots,
@@ -313,12 +314,18 @@ impl TransitionProof {
         Ok(())
     }
 
-    pub(in crate::app) fn begin_frame(&mut self, sequence: u64, target: f64) {
+    pub(in crate::app) fn begin_frame(
+        &mut self,
+        sequence: u64,
+        target: f64,
+        admission_target: f64,
+    ) {
         self.sequence = Some(sequence);
         self.stage = ("frame policy and extent coordination", CACurrentMediaTime());
         if self.trace_policy {
             self.admission = Some(AdmissionTrace {
                 target,
+                admission_target,
                 ..AdmissionTrace::default()
             });
         }
@@ -558,6 +565,7 @@ impl TransitionProof {
                     .collect::<Vec<_>>();
                 json!({
                     "target": trace.target,
+                    "admission_target": trace.admission_target,
                     "poll_clock_uncertainty_seconds": clock.uncertainty,
                     "retired_target": reply.platform.retire_target,
                     "policy_cpu_ns": trace.policy.as_ref().map(|cost| cost.cpu.as_nanos()),
