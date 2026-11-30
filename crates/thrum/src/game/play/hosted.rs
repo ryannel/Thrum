@@ -714,7 +714,12 @@ impl Source {
         let page = game
             .runtime
             .latest()
-            .filter(|page| page.id().tick == source.tick && page.timeline() == source.timeline)
+            .filter(|page| {
+                let id = page.id();
+                id.epoch.0 == source.epoch
+                    && id.tick == source.tick
+                    && page.timeline() == source.timeline
+            })
             .ok_or("the published pair changed before the frame ran")?;
         let scene = (
             game.authority.state.scene,
