@@ -549,3 +549,6 @@ fn display_time(tick: u64, alpha: f32, step: Duration) -> f64 {
 fn adapt_transmission(factor: f64) -> f32 {
     factor.powf(ADAPTATION_SHARE) as f32
 }
+
+#[cfg(test)]
+mod tests;
