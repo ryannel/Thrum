@@ -2593,8 +2593,8 @@
   [Crossings, authored views and timing](../../../.orchestrate/evidence/WATERS/WP10/live-views/README.md).
 
 - 2026-11-30 WP10.7 and WP10.8 retook the Trade craft pass with damped course
-  feedback and a bounded vertical drag drive at the hull. The Metal window
-  reached 1,000 presentations and hardware Chrome ran for 45 s at each of
-  two render scales. Consecutive 1440p TAAU views retain the deck and wake across
-  forward tick gaps. Both targets also retook the Gale pan and lowered lens.
+  feedback, a bounded vertical drag drive and buoyancy-dependent righting.
+  The 45 s capture-off runs exercised the ordinary Trade course. Consecutive
+  1440p TAAU views retain the deck and wake across forward tick gaps. Both
+  targets also retook the Gale pan and lowered lens.
   [Target proofs and reproduction](../../../.orchestrate/evidence/WATERS/WP10/craft-stability/README.md).
