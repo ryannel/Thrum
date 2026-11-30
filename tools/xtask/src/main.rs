@@ -980,11 +980,13 @@ fn main() -> TaskResult {
     }
     #[cfg(target_os = "macos")]
     match args.as_slice() {
+        [command, mode, wrapper, test @ ..]
+            if command == "__merge-first" && mode == "--supervise" =>
+        {
+            return merge_capacity::supervise(wrapper.parse()?, test);
+        }
         [command, test @ ..] if command == "__merge-first" => {
             return merge_capacity::run_test(test);
-        }
-        [command, wrapper, test @ ..] if command == "__merge-first-supervise" => {
-            return merge_capacity::supervise(wrapper.parse()?, test);
         }
         _ => {}
     }

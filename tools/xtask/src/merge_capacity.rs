@@ -265,8 +265,9 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     trap_cancellation()?;
     // Nextest can kill its wrapper without warning. Keep the execution deadline
     // and lease in a separate process group that survives that loss.
+    // Keep the same command marker so the retry observer skips both launchers.
     let mut supervisor = Command::new(std::env::current_exe()?)
-        .arg("__merge-first-supervise")
+        .args(["__merge-first", "--supervise"])
         .arg(std::process::id().to_string())
         .args(command)
         .process_group(0)
