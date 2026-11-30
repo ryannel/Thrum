@@ -229,3 +229,8 @@
   All 762 SDK doctests passed with the same inventory and verdict modes.
   [Admission](../../../.orchestrate/evidence/GATE-TIME/WP21/admission.md) ·
   [Doctest verification](../../../.orchestrate/evidence/GATE-TIME/WP21/doctest-grouping.md)
+- 2026-11-30 WP21 measures cache recovery from test artifacts in one pass and verifies the retained total
+  before releasing the lease. The Mac fixture reached the same cap and retained the same files with one
+  full scan instead of 40. The external game rules suite runs beside the other check steps using its
+  private build directory. Scheduler tests verified that each lane starts and propagates its failure.
+  [Cache verification](../../../.orchestrate/evidence/GATE-TIME/WP21/cache-trim.md)
