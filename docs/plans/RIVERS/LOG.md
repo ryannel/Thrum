@@ -659,3 +659,10 @@
   On the M3 Max, all three cases passed on their first attempt in 4.402–6.870 s during other builds.
   The ridge and lip probes, independent flood, continuity, exact top sample and both counterexamples passed.
   [Target evidence](../../../.orchestrate/evidence/RIVERS/WP12/README.md)
+
+- 2026-11-30 Asked "Rivers waterfall: leave it parked, or run the diagnostic spike?", the owner answered
+  "4 - run the diagnostic spike." After six rejected candidates, WP13 starts from `park/rivers-wp6` at
+  `90ba26415`. It traces the dry lip and boxy sides on both hosts before proposing a correction. One
+  supported trial is the limit. A negative or inconclusive finding keeps the evidence and leaves WP6
+  parked. Two whole-look passes from the lead on a confirmed trial release that revision to WP6.14.
+  [Diagnostic and stop rule](DESIGN.md#parked-waterfall-diagnostic)

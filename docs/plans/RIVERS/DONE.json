@@ -634,6 +634,54 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP13",
+      "name": "Explain the dry lip and boxy sides of the parked waterfall",
+      "status": "not_started",
+      "quality_bar": "A pixel-level explanation on each host for the olive shelf and straight sides, or a reproducible account of what the captures cannot distinguish. Check each proposed mechanism against shipped waterfall production such as The Last of Us Part II's museum fall and Hogwarts Legacy's generated meshes. The lead judges the entire fall at player speed against Horizon Forbidden West.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "The parked waterfall at 90ba26415 exposes the contributors to the dry shelf and both side edges on M3 Max Metal, before any change to its look. Record: fixed-frame colour and per-pixel channels at the failed view, with labeled transects and the replay receipt.",
+          "ask": "Using the M3 Max Metal receipt, can you match ordinary colour to the 3.726 s flank in the parked take and read the values on either side of each marked boundary? Follow one shelf transect and both side transects through pre-mask raster coverage, layer and scene depth, discard/alpha, geometric and shading normals, actual sheet UV and flow parameters, and the final visible surface. Can you distinguish an absent sheet sample from one hidden by rock or revealed through thin water?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.2",
+          "statement": "The parked waterfall at 90ba26415 exposes the contributors to the dry shelf and both side edges on hardware Chrome WebGPU, before any change to its look. Record: fixed-frame colour and per-pixel channels at the failed view, with labeled transects and the replay receipt.",
+          "ask": "Using the hardware Chrome WebGPU receipt, can you match ordinary colour to the 3.183 s flank in the parked take and read the values on either side of each marked boundary? Follow one shelf transect and both side transects through pre-mask raster coverage, layer and scene depth, discard/alpha, geometric and shading normals, actual sheet UV and flow parameters, and the final visible surface. Can you distinguish an absent sheet sample from one hidden by rock or revealed through thin water?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "The shelf and the sides each have a finding from both targets, with the smallest supported representation change and its predicted effect, or the evidence that leaves the cause unresolved. Record: two defect findings with pixel references and a shipped-game production comparison for each proposed change.",
+          "ask": "For each defect, do the cited pixels trace the cause to geometry, coverage or alpha, shading, or the recorded flow path, and distinguish the closest competing explanation? If unresolved, are the alternatives and the missing discriminator explicit? For each supported cause, does a named production source document the relevant technique at a comparable waterfall, and does the finding predict a measurable channel change and a visible result before the trial?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.4",
+          "statement": "The lead records the whole-look decision on Metal and hardware Chrome. The spike ends after the paired diagnosis and at most one unmerged trial, with its stopping evidence retained. Record: revision, captures, findings, trial comparison if attempted, both whole takes, lead verdicts and WP6 disposition.",
+          "inspect": "1. At 1\u00d7 on each five-second T2 realtime bank-to-flank take, would the entire middle fall pass in Horizon Forbidden West at this scale? Record the lead's answer for each take and revision. 2. Can moving water be followed over the lip, past irregular sides and into the boil as spray clears? Cite the view and time that decided each verdict. 3. If a trial ran, compare its matched transects with both predicted changes. Advance only a confirmed trial with two lead passes to WP6.14. For a negative or inconclusive result, verify the retained evidence explains the stop and WP6 remains parked. Either disposition completes this record.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
       "status": "blocked",

@@ -597,7 +597,59 @@ below. So `k`, `m` and `δ_tear` are values of the game's profile. The island's 
 and recorded with the reason, as `c` and the wave share are. The first profile keeps Horeni's, which WP2.4's
 closed forms were tested with, and the closed forms hold for any values.
 
+#### Parked waterfall diagnostic
+
+Six candidates failed the whole look. Start WP13 on `park/rivers-wp6` at `90ba26415`, which retains renderer
+`8962924a6` and the keyed island products used in the last takes. The olive shelf and straight sides are
+observations. The earlier CPU survey found a sideways path, but could not identify which draw supplied those
+pixels. [Last two takes and receipts](../../../.orchestrate/evidence/RIVERS/WP6/overlap/CAPTURE.md) · [Earlier CPU trace](../../../.orchestrate/evidence/RIVERS/WP6/overlap/TRACE.md)
+
+1. **Capture the parked pixels first.** Replay the middle-gauge (0.5), calm daylight bank-to-flank track on
+   M3 Max Metal and hardware Chrome WebGPU. Locate the submitted Metal frame at 3.726 s and Chrome frame at
+   3.183 s in their receipts. Use T2 fixed replay at the recorded pose and display time for each host.
+   Match ordinary colour to the retained frame before reading the diagnostic channels. Cross the wet approach,
+   shelf and crest with a marked pixel transect and cross each lateral edge from water into its neighbour.
+   If bank rock hides an edge, trace the hidden fragments against rock depth or expose the edge from
+   a second pose on the track. Keep raw, pixel-aligned values and ordinary colour for each region. Identify
+   the host, revision, product key, frame, camera, time, dimensions, pixel coordinates, units and normal space. Only the submitted raster and materials on each device
+   can identify the contributing surfaces there.
+2. **Read the same fragments through the draw.** Identify rock, chart/approach, sheet core and overlay.
+   Save raster coverage before depth or discard, fragment and scene depth in a common space, mask/discard and
+   blended alpha, the visible contributors, and geometric and final shading normals. Save the sheet's actual
+   interpolated across-lip coordinate and travel time, advected UV, reach, discharge, flow vector and speed.
+   Mark uncovered sheet samples explicitly. Relate the interpolants to the contributing recorded launch,
+   path and landing at this gauge. An occluded fragment, a discarded fragment and thin, transmitting water
+   can all leave rock visible. Show where their values diverge along each transect.
+3. **Write a finding per defect before trying a correction.** For the lip and the sides separately, point
+   to pixels on each host and follow the first divergence from the recorded path through geometry, coverage
+   and alpha to shading and final colour. Identify which layer or combination produces the cue, and show
+   the observation that rules out the closest competing cause. Where the channels cannot distinguish them,
+   record the surviving explanations and the missing discriminator. For each supported cause name the
+   smallest representation change, what would move in the diagnostic channels and what a player should see.
+   Compare its mechanism at this four-metre scale with a documented shipped waterfall. Nembhard describes
+   the modeled museum water mesh, shader and placed effects in *The Last of Us Part II*. Watt describes
+   artist-controlled generated waterfall meshes in *Hogwarts Legacy*. Cite the relevant production detail
+   for each proposal and label any inference about Thrum. [Museum waterfall](https://kristalnembhard.artstation.com/projects/0nXNzy) · [Waterfall mesh generation](https://www.gamevfxartist.com/blog/2022/11/20/hogwarts-legacy)
+4. **Bound the trial and keep the stop.** Allow one paired diagnostic pass and at most one unmerged
+   representation trial addressing the supported findings together, with zero tuning rounds. Stop before a
+   trial if either cause is unresolved or its correction exceeds that scope. Otherwise replay the transects
+   on the trial and compare the predicted changes. Give the lead the ordinary five-second T2 realtime
+   bank-to-flank takes of that exact trial on both hosts. If there is no trial, use the parked takes.
+   The lead watches each whole take at 1× before crops and judges whether the approach, fall and impact
+   together would pass in *Horizon Forbidden West* at this scale. Can the eye follow moving water over the
+   rock? Do the sides break up naturally as the view turns? Does the accelerating water disappear into the
+   moving boil even as spray thins? Record the decision for each host with take, revision, view and time.
+5. Retain raw captures, annotated transects, findings, source comparison, any trial checkpoint and its
+   before/after, both whole takes and the lead's verdict under `.orchestrate/evidence/RIVERS/WP13/` or by
+   durable reference from there. A negative result records the failed prediction or whole-look rejection.
+   An inconclusive one records where the evidence stops. Either closes WP13 with WP6 parked. Keep trial
+   code on its separate checkpoint. Only a trial that confirms both corrections and receives two lead
+   passes goes forward to WP6.14 on that exact revision.
+
 #### Middle-gauge geometry
+
+The following describes the parked candidate's intended construction. WP13 tests which part accounts for
+the failed look. Its finding governs any change to this representation.
 
 **Carry the visible approach over the lip.** On the keyed island, place the upstream boundary inside the
 visibly running water, far enough back to follow a ripple before it reaches the rock. From that boundary
@@ -661,10 +713,10 @@ material from the game's display time. [WP6.1 depth proof](#proof-and-builder-ha
 
 #### Waterfall inspection
 
-**First gate, WP6.14.** Build one integrated candidate on the unmerged branch. From that revision make two T2
-`realtime` takes of the running island, one on M3 Max Metal and one on hardware Chrome WebGPU, at gauge 0.5
-and noon with the interaction windows on the pool. Use the same bank-to-side camera track and normal player
-framing. Keep the approach, drop and receiving water in frame for the full five-second move, including a
+**WP6.14, after WP13.** Use the exact trial revision and the two T2 `realtime` takes accepted by the lead
+in the [parked waterfall diagnostic](#parked-waterfall-diagnostic). Both show the running island at gauge 0.5
+and noon with the interaction windows on the pool. Metal and hardware Chrome use the same bank-to-side
+camera track and normal player framing. Keep the approach, drop and receiving water in frame for the full five-second move, including a
 clear view of the middle contact as the spray lifts. Supply both full-speed movies, submitted times and
 revision to a clean-context evaluator. The evaluator judges the whole look on each host before station crops,
 formal contract work or an unloaded timing sitting. The lead shares the same takes and verdicts with the owner

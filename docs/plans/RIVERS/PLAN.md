@@ -10,6 +10,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: aim for about two seconds per fast test when run alone on a quiet Mac.
 - Assumption: keep the island's river selection opt-in until `WATERS` closes.
+- Assumption: allow WP13 one diagnostic pass on the parked fall and at most one evidence-backed trial, with zero tuning rounds.
 - Assumption: use the [WP6 candidate budget](DESIGN.md#cost-account) at the 67% workload on both hosts.
 - Assumption: allow WP11 one build and two tuning rounds per flood cue. If either cue still fails, ask the owner whether to park the flood look.
 - Assumption: RIVERS can close when its two quality controls are declared for the governor. Governor and MetalFX integration can follow.
@@ -63,25 +64,25 @@ The default suite still crosses the boundary from a real solve to the map.
 Keep the three cases in the existing CPU integration target. Record the selected names, their
 first-attempt times and the overlapping builder activity from one focused run under normal load.
 
+## WP13 Explain the dry lip and boxy sides of the parked waterfall
+
+Start on `park/rivers-wp6` at `90ba26415`. Reproduce the failed flank frames and capture the sheet and its
+neighbours at the same pixels on Metal and hardware Chrome. Write the finding for each defect before changing
+the look. The [diagnostic procedure](DESIGN.md#parked-waterfall-diagnostic) gives the channels, production
+references and stop rule. [Parked takes and failing times](../../../.orchestrate/evidence/RIVERS/WP6/overlap/EVALUATOR.md)
+
+If both causes support a small correction, try it once on an unmerged derivative. The lead watches both
+whole takes at 1× and records a decision for each host. A negative or inconclusive finding closes the spike
+with its evidence and leaves WP6 parked.
+
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 
-Resume `build/rivers` at `ab50acab3043` for **one candidate**. Keep the curved mesh and its front-on
-shape from renderer `018dac1a410b`. Start with the Metal flank at 4.849 s, the Chrome flank at 4.257 s
-and the Chrome bank at 0.057 s. Trace the chart coverage and visible rock at the lip, then the sheet
-coverage against the pool at the central fold. [Builder handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md) · [Timed verdicts](../../../.orchestrate/evidence/RIVERS/WP6/curved-mesh/EVALUATOR.md)
+Resume only on the revision identified by a positive WP13 finding and accepted by the lead on both hosts.
+Give its two uninstrumented takes to the clean-context evaluator for WP6.14. The lead shares the takes and
+verdicts with the owner for asynchronous steering. A no on either host ends the attempt unmerged.
+[Waterfall inspection, point 1](DESIGN.md#waterfall-inspection)
 
-Carry moving river water over the sheet's top edge and bury its sides in bank rock. Give the descent a
-few uneven tongues that turn from thin, translucent water to aerated whitewater. Fade their lower third
-into streaks inside overlapping impact foam, boil and mist. Use the existing keyed bed, prepared map
-and plunge sources. [Middle-gauge geometry](DESIGN.md#middle-gauge-geometry)
-
-**First deliverable, WP6.14.** Give a clean-context evaluator two five-second, normal-speed bank-to-flank takes
-of the same middle-gauge fall, one on Metal and one on hardware Chrome. Record the evaluator's whole-fall
-verdict for each clip and its revision. The lead shares both clips and verdicts with the owner for asynchronous
-steering. A no on either host ends the attempt. Keep the unmerged checkpoint, both clips, failing timestamp and reason
-for the lead. [Waterfall inspection, point 1](DESIGN.md#waterfall-inspection)
-
-**After a yes on both hosts**, run the remaining station views and [contract checks](DESIGN.md#wp6-contract-checks).
+After two WP6.14 passes, run the remaining station views and [contract checks](DESIGN.md#wp6-contract-checks).
 Measure the accepted revision in [WP6.8's unloaded 67% comparison](DESIGN.md#cost-account).
 A failed budget ends the attempt unmerged. An inconclusive measurement leaves WP6.8 open.
 
