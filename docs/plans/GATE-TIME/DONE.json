@@ -1065,7 +1065,7 @@
     {
       "id": "WP5",
       "name": "The first 20 Rust landings after the speedups meet the five-minute target",
-      "status": "not_started",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
@@ -1095,7 +1095,17 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP5.1 needs a shipped speedup and a new acceptance window defined by planning.",
+        "work": {
+          "commit": "ee1a0e1110dd2f6627a67f1d350396c84d6b11ef",
+          "branch": "build/gate-time-wp5-resume",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP5-handoff.md"
+      }
     }
   ]
 }
