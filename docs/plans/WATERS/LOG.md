@@ -2515,3 +2515,18 @@
   resets after the camera cut and the profile replacement. Submission gaps
   still interrupt water history in the moving takes. Both inspections remain
   open. [Motion receipts and cost comparison](../../../.orchestrate/evidence/WATERS/WP10/continuation/metal-temporal/review.md).
+
+- 2026-11-30 WP29 moved the complete rest, 5 m/s and 15 m/s CPU fleet cases to the existing
+  release long-tier target. All three passed with overflow checks on the M3 Max. The default
+  selection passed hydrostatic settling and the running Metal fleet and reported all four
+  long cases as ignored. [Verification](../../../.orchestrate/evidence/WATERS/WP29/verification.md)
+- 2026-11-30 WP10.3 passed the four-preset progression on portable Metal at noon, low Sun and twilight.
+  The startup and settled live views agree and all 24 low eyes cleared the drawn surface by 1 m within
+  0.001 m. WP10.7 passed the above-water TAAU inspection, including both first-image resets and
+  next-tick recovery. The hardware Chrome cut and profile replacement recovered on the next source tick
+  too. Repeated lens and underwater-light submissions still skipped source ticks, including with lower
+  optics budgets. That leaves the underwater-motion inspection open on both targets.
+  [Preset matrices](../../../.orchestrate/evidence/WATERS/WP10/resume/side-lit/review.md) ·
+  [Metal motion](../../../.orchestrate/evidence/WATERS/WP10/resume/motion-metal/above-water-review.md) ·
+  [Chrome](../../../.orchestrate/evidence/WATERS/WP10/resume/chrome-review.md) ·
+  [Underwater receipts](../../../.orchestrate/evidence/WATERS/WP10/resume/underwater/review.md).
