@@ -2025,7 +2025,7 @@ try {
       assert(saturated.submission===after.submission+1,'post-saturation capture was not the next submission');
       result.frame_report_history={before,after};
     }
-  } else if(opticsRoute || (diveRoute && mode==='fixed')){
+  } else if(mode==='fixed' && (opticsRoute || diveRoute)){
     const routeParams=new URLSearchParams(route);
     if(!routeParams.has('bodies')){
       await until(async()=>{
