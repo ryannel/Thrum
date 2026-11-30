@@ -300,10 +300,12 @@
 - 2026-11-30 WP4 builder checks passed on the Mac for the scheduled exact-image handoffs and the quiet-motion
   dispatch fixture. The guard audit matched all 55 retained reference blobs. The clean candidate
   `3507cd2ec` passed both native fixed matrices and Chrome day SDR. Chrome day scene-linear differed at
-  samples 107 and 312, with all sample identities and its Wasm receipt matching. WP4.3 remains open.
+  samples 107 and 312, with all sample identities and its Wasm receipt matching. A standalone Chrome
+  capture from the same proving bundle reproduced both candidate digests. WP4.3 remains open.
   A planner needs the retained comparison failure to settle the Chrome exact-image result under the
   [post-coverage ruling](../ARCHITECTURE.md#a-frame-that-varies-under-load).
   [Exact dispatch](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/exact-dispatch.log) ·
   [Quiet dispatch](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/quiet-dispatch.log) ·
   [Pin audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/pin-audit.log) ·
-  [Candidate failure](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/record.json)
+  [Candidate failure](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/record.json) ·
+  [Diagnostic comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/diagnosis.json)
