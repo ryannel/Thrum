@@ -341,7 +341,7 @@ def pair_identity(builds):
     identity = {'builds': {}, 'host_before': host_state(), 'rustc': command_text(['rustc', '-Vv']),
                 'native_flags': ['--release', '--locked', '--offline', '--features', 'v1-game/creation-counters'],
                 'web_flags': ['--release', '--locked', '--offline', '--features', 'proving'],
-                'evaluator': showcase.identities(web=False, built=False)['commit'],
+                'evaluator': command_text(['git', 'rev-parse', 'HEAD']),
                 'input_sha256': {name: showcase.sha256(ROOT / name) for name in (
                     'Cargo.lock', 'scripts/showcase_cost_capture.py', 'scripts/showcase_cost.py',
                     'scripts/capture_v1_browser.mjs', 'examples/v1-game/web/capture.mjs')}}
