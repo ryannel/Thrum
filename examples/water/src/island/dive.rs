@@ -1,7 +1,10 @@
 use super::{
     Wind, island_material, placements, prepare_island_map_at, surf_spectrum, surf_water_profile,
 };
-use crate::SharedReport;
+use crate::{
+    SharedReport,
+    live_wind::{HIGH_LAKE_STATION, Route, Target},
+};
 use std::{
     error::Error,
     sync::{
@@ -11,7 +14,7 @@ use std::{
     time::Duration,
 };
 use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
-use thrum_sea_model::{Forcing, LongWaves, SeaError, Spectrum};
+use thrum_sea_model::{Forcing, LongWaves, Spectrum};
 use thrum_water::{Optics, Water};
 use thrum_water_model::Field;
 
@@ -82,26 +85,6 @@ fn camera([x, level, z]: [f32; 3], depth: f32, pitch: f32, bearing: f32, fov: f3
     )
 }
 
-// Strengthen a short group of travelling wind modes in the exposed lake
-// inspection. Its compression drives the ordinary whitewater births.
-fn lake_crest_group(
-    spectrum: &mut Spectrum,
-    eye: [f32; 3],
-    strengthened: bool,
-) -> Result<(), SeaError> {
-    let band = &mut spectrum.cascades[0];
-    let step = std::f64::consts::TAU / band.length();
-    // Both presets use the same positions in the lattice and the same phases.
-    // The Trade target adds the authored power at these three identities.
-    for (lattice, power) in [([65, -9], 0.0060), ([68, 8], 0.0042), ([58, 22], 0.0031)] {
-        let [kx, kz] = lattice.map(|axis| f64::from(axis) * step);
-        let omega = (9.81 * kx.hypot(kz)).sqrt();
-        let phase = omega * 10.0 - kx * f64::from(eye[0]) - kz * f64::from(eye[2]);
-        band.set_mode(lattice, phase, strengthened.then_some(power))?;
-    }
-    Ok(())
-}
-
 fn dive_wind(wind: Wind, site: DiveSite, craft: bool) -> Wind {
     if matches!(site, DiveSite::Lake | DiveSite::HighLake) && craft && wind == Wind::Trade {
         // Strong Trade provides breaking crests after the lake's fetch attenuation.
@@ -114,8 +97,18 @@ fn dive_wind(wind: Wind, site: DiveSite, craft: bool) -> Wind {
 fn dive_forcing(wind: Wind, site: DiveSite, craft: bool) -> Forcing {
     if site == DiveSite::Swash {
         wind.surf_forcing()
-    } else {
+    } else if site == DiveSite::Lake {
         dive_wind(wind, site, craft).forcing()
+    } else {
+        Target::Named(wind).forcing(dive_route(site, craft))
+    }
+}
+
+fn dive_route(site: DiveSite, craft: bool) -> Route {
+    if site == DiveSite::HighLake && craft {
+        Route::HighLakeCraft
+    } else {
+        Route::OpenSea
     }
 }
 
@@ -124,16 +117,41 @@ fn dive_spectrum(
     site: DiveSite,
     craft: bool,
     forcing: &Forcing,
-    eye: [f32; 3],
 ) -> Result<Spectrum, Box<dyn Error>> {
     if site == DiveSite::Swash {
         return Ok(surf_spectrum(wind, forcing)?);
     }
-    let mut spectrum = Spectrum::build(forcing)?;
-    if site == DiveSite::HighLake && craft {
-        lake_crest_group(&mut spectrum, eye, wind == Wind::Trade)?;
+    Ok(dive_route(site, craft).spectrum(Target::Named(wind), forcing)?)
+}
+
+fn dive_map(
+    wind: Wind,
+    site: DiveSite,
+    craft: bool,
+    forcing: &Forcing,
+    vertical_offset: f32,
+) -> Result<thrum_water_model::Map, Box<dyn Error>> {
+    let lake_stage = if site == DiveSite::HighLake {
+        HIGH_LAKE_STAGE
+    } else {
+        0.0
+    };
+    let mut map = prepare_island_map_at(
+        forcing,
+        (site == DiveSite::Swash).then_some(true),
+        None,
+        f64::from(vertical_offset),
+        f64::from(lake_stage),
+    )?;
+    if dive_route(site, craft) == Route::HighLakeCraft && wind == Wind::Trade {
+        // The authored short crest group is local to this basin. Keep the
+        // fetch-derived protection of the other bands, including the swell.
+        let mut gains = map.body(1).ok_or("the dive lake is missing")?.gains;
+        gains[1] = 1.0;
+        map.set_wave_gains(1, gains)
+            .map_err(|error| format!("{error:?}"))?;
     }
-    Ok(spectrum)
+    Ok(map)
 }
 
 /// An inspection camera that can cross the selected waterline.
@@ -196,7 +214,16 @@ fn build(
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
     let (eye_at_surface, vertical_offset, initial_depth, max_depth) = match site {
         DiveSite::Lake => ([183.0, LAKE_LEVEL, 5.0], 0.0, 1.0, 3.4),
-        DiveSite::HighLake => ([190.0, LAKE_LEVEL + HIGH_LAKE_STAGE, 0.0], 0.0, 1.0, 5.3),
+        DiveSite::HighLake => (
+            [
+                HIGH_LAKE_STATION[0],
+                LAKE_LEVEL + HIGH_LAKE_STAGE,
+                HIGH_LAKE_STATION[1],
+            ],
+            0.0,
+            1.0,
+            5.3,
+        ),
         DiveSite::Pond => ([104.0, POND_LEVEL, 93.0], 0.0, -2.0, 0.4),
         DiveSite::Sea => ([-293.0, SEA_LEVEL, 20.0], SEA_LEVEL, 1.0, 10.0),
         DiveSite::DeepSea => ([-300.0, DEEP_SEA_LEVEL, 190.0], DEEP_SEA_LEVEL, 1.0, 20.0),
@@ -204,28 +231,8 @@ fn build(
     };
     let surf = site == DiveSite::Swash;
     let lake = matches!(site, DiveSite::Lake | DiveSite::HighLake);
-    let lake_whitecaps = site == DiveSite::HighLake && draw_craft && wind == Wind::Trade;
-    let lake_stage = if site == DiveSite::HighLake {
-        HIGH_LAKE_STAGE
-    } else {
-        0.0
-    };
     let forcing = dive_forcing(wind, site, draw_craft);
-    let mut map = prepare_island_map_at(
-        &forcing,
-        surf.then_some(true),
-        None,
-        f64::from(vertical_offset),
-        f64::from(lake_stage),
-    )?;
-    if lake_whitecaps {
-        // The authored short crest group is local to this basin. Keep the
-        // fetch-derived protection of the other bands, including the swell.
-        let mut gains = map.body(1).ok_or("the dive lake is missing")?.gains;
-        gains[1] = 1.0;
-        map.set_wave_gains(1, gains)
-            .map_err(|error| format!("{error:?}"))?;
-    }
+    let map = dive_map(wind, site, draw_craft, &forcing, vertical_offset)?;
     if matches!(site, DiveSite::HighLake | DiveSite::DeepSea) {
         let [x, level, z] = eye_at_surface.map(f64::from);
         let sample = map
@@ -239,7 +246,7 @@ fn build(
         }
     }
     let map = Arc::new(Mutex::new(map));
-    let spectrum = dive_spectrum(wind, site, draw_craft, &forcing, eye_at_surface)?;
+    let spectrum = dive_spectrum(wind, site, draw_craft, &forcing)?;
     let mut profile = if surf {
         surf_water_profile(&spectrum)
     } else {

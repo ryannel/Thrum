@@ -3,7 +3,6 @@ use super::*;
 #[test]
 fn high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers() {
     let site = DiveSite::HighLake;
-    let eye = [190.0, LAKE_LEVEL + HIGH_LAKE_STAGE, 0.0];
     let trade = dive_forcing(Wind::Trade, site, true);
     let strong = dive_forcing(Wind::Strong, site, true);
     let physical = |forcing: &Forcing| {
@@ -19,8 +18,8 @@ fn high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers() {
     };
     assert_eq!(physical(&trade), physical(&strong));
 
-    let trade_waves = dive_spectrum(Wind::Trade, site, true, &trade, eye).unwrap();
-    let strong_waves = dive_spectrum(Wind::Strong, site, true, &strong, eye).unwrap();
+    let trade_waves = dive_spectrum(Wind::Trade, site, true, &trade).unwrap();
+    let strong_waves = dive_spectrum(Wind::Strong, site, true, &strong).unwrap();
     let ordinary = Spectrum::build(&strong).unwrap();
     let power = |spectrum: &Spectrum, lattice: [i32; 2]| {
         let band = &spectrum.cascades[0];
@@ -45,4 +44,22 @@ fn high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers() {
     }
     thrum_sea_model::Transition::new(trade_waves, strong_waves, 1.0, 0.85)
         .expect("the authored cold-start endpoints share all wave identities");
+}
+
+#[test]
+fn high_lake_startup_shelters_every_band_except_the_authored_trade_short_modes() {
+    let site = DiveSite::HighLake;
+    let forcing = dive_forcing(Wind::Strong, site, true);
+    let strong = dive_map(Wind::Strong, site, true, &forcing, 0.0).unwrap();
+    let trade = dive_map(Wind::Trade, site, true, &forcing, 0.0).unwrap();
+    let lake = strong.body(1).unwrap();
+    let ordinary = thrum_water_model::shelter(&forcing, lake.fetch).unwrap();
+    assert!(ordinary[1] < 1.0);
+    assert_eq!(lake.gains.map(f64::to_bits), ordinary.map(f64::to_bits));
+    let mut authored = ordinary;
+    authored[1] = 1.0;
+    assert_eq!(
+        trade.body(1).unwrap().gains.map(f64::to_bits),
+        authored.map(f64::to_bits)
+    );
 }

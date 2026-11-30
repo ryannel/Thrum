@@ -8,7 +8,7 @@ use thrum_app::sky::{
     ControlId, Controls, Display, Edited, SceneControls, SkyGame, Slider, Text, Value,
 };
 use thrum_sea::{ForcingField, PreparedForcing};
-use thrum_sea_model::{Forcing, GRAVITY, Spectrum, Swell};
+use thrum_sea_model::{Forcing, GRAVITY, SeaError, Spectrum, Swell};
 
 #[cfg(target_arch = "wasm32")]
 mod web_worker;
@@ -39,14 +39,15 @@ const KEYS: [&str; 7] = [
 const RESPONSE_SECONDS: f64 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Target {
+pub(super) enum Target {
     Named(Wind),
     Custom([f32; 5]),
 }
 
 impl Target {
-    fn forcing(self) -> Forcing {
+    pub(super) fn forcing(self, route: Route) -> Forcing {
         match self {
+            Self::Named(Wind::Trade) if route == Route::HighLakeCraft => Wind::Strong.forcing(),
             Self::Named(wind) => wind.forcing(),
             Self::Custom([speed, wind, height, period, direction]) => {
                 let mut forcing = crate::forcing();
@@ -67,12 +68,45 @@ impl Target {
     }
 }
 
+pub(super) const HIGH_LAKE_STATION: [f32; 2] = [190.0, 0.0];
+
+/// The route selects the authored preset interpretation and the fixed wave basis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Route {
+    OpenSea,
+    HighLakeCraft,
+}
+
+impl Route {
+    pub(super) fn spectrum(self, target: Target, forcing: &Forcing) -> Result<Spectrum, SeaError> {
+        let mut spectrum = Spectrum::build(forcing)?;
+        if self == Self::HighLakeCraft {
+            // Reserve the authored identities across the whole live range.
+            // Their phases put the crest group at the inspection station at 10 s.
+            let band = &mut spectrum.cascades[0];
+            let step = std::f64::consts::TAU / band.length();
+            for (lattice, power) in [([65, -9], 0.0060), ([68, 8], 0.0042), ([58, 22], 0.0031)] {
+                let [kx, kz] = lattice.map(|axis| f64::from(axis) * step);
+                let omega = (9.81 * kx.hypot(kz)).sqrt();
+                let [x, z] = HIGH_LAKE_STATION.map(f64::from);
+                let phase = omega * 10.0 - kx * x - kz * z;
+                band.set_mode(
+                    lattice,
+                    phase,
+                    (target == Target::Named(Wind::Trade)).then_some(power),
+                )?;
+            }
+        }
+        Ok(spectrum)
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "authored values fit the typed f32 controls"
 )]
-fn physical(wind: Wind) -> [f32; 5] {
-    let forcing = wind.forcing();
+fn physical(wind: Wind, route: Route) -> [f32; 5] {
+    let forcing = Target::Named(wind).forcing(route);
     let swell = forcing.swells.first();
     [
         forcing.wind_speed,
@@ -90,16 +124,21 @@ fn physical(wind: Wind) -> [f32; 5] {
 pub(super) struct WindControls {
     preset: Text,
     values: [Slider; 5],
+    route: Route,
 }
 
 impl WindControls {
-    pub(super) fn declare(model: &mut Controls, initial: Wind) -> Result<Self, Box<dyn Error>> {
+    pub(super) fn declare(
+        model: &mut Controls,
+        initial: Wind,
+        route: Route,
+    ) -> Result<Self, Box<dyn Error>> {
         let name = PRESETS
             .iter()
             .position(|wind| *wind == initial)
             .expect("authored wind");
         let preset = model.text_choices(KEYS[0], "Wind preset", NAMES[name], NAMES)?;
-        let [speed, heading, height, period, direction] = physical(initial);
+        let [speed, heading, height, period, direction] = physical(initial, route);
         let values = [
             model
                 .slider(KEYS[1], "Wind speed", 0.0..=19.0)
@@ -127,7 +166,11 @@ impl WindControls {
                 .default(direction)
                 .add()?,
         ];
-        let controls = Self { preset, values };
+        let controls = Self {
+            preset,
+            values,
+            route,
+        };
         model.set_edit_resolver(move |model, edits| controls.resolve(model, edits));
         Ok(controls)
     }
@@ -141,7 +184,7 @@ impl WindControls {
         let mut custom = false;
         if matches!(edited(self.preset.id()), Some(Edited::Accepted(_))) {
             if let Some(named) = Wind::named(model.text_of(self.preset)) {
-                for (slider, value) in self.values.into_iter().zip(physical(named)) {
+                for (slider, value) in self.values.into_iter().zip(physical(named, self.route)) {
                     match edited(slider.id()) {
                         None => {
                             model
@@ -193,9 +236,11 @@ struct Request {
 
 type Prepared = Result<PreparedForcing, String>;
 
-fn prepare(target: Target) -> Prepared {
-    let forcing = target.forcing();
-    let spectrum = Spectrum::build(&forcing).map_err(|error| error.to_string())?;
+fn prepare(route: Route, target: Target) -> Prepared {
+    let forcing = target.forcing(route);
+    let spectrum = route
+        .spectrum(target, &forcing)
+        .map_err(|error| error.to_string())?;
     prepare_spectrum(spectrum, &forcing).map_err(|error| error.to_string())
 }
 
@@ -212,13 +257,17 @@ struct Transport(mpsc::Sender<Target>);
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Transport {
-    fn new(_: &PreparedForcing, responses: mpsc::Sender<Prepared>) -> Result<Self, Box<dyn Error>> {
+    fn new(
+        route: Route,
+        _: &PreparedForcing,
+        responses: mpsc::Sender<Prepared>,
+    ) -> Result<Self, Box<dyn Error>> {
         let (work, requests) = mpsc::channel();
         std::thread::Builder::new()
             .name("prepare sea forcing".into())
             .spawn(move || {
                 for target in requests {
-                    if responses.send(prepare(target)).is_err() {
+                    if responses.send(prepare(route, target)).is_err() {
                         break;
                     }
                 }
@@ -239,9 +288,9 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(basis: &PreparedForcing) -> Result<Self, Box<dyn Error>> {
+    fn new(route: Route, basis: &PreparedForcing) -> Result<Self, Box<dyn Error>> {
         let (responses, ready) = mpsc::channel();
-        let transport = Transport::new(basis, responses)?;
+        let transport = Transport::new(route, basis, responses)?;
         Ok(Self {
             transport,
             ready,
@@ -314,7 +363,7 @@ pub(super) fn install(
 ) -> Result<SkyGame, Box<dyn Error>> {
     let pending = Arc::new(Mutex::new(None));
     let accepted = Arc::clone(&pending);
-    let mut worker = Worker::new(&initial_spectrum)?;
+    let mut worker = Worker::new(controls.route, &initial_spectrum)?;
     let mut current = Target::Named(initial);
     let mut committed_revision = 0;
     let mut initial_spectrum = Some(initial_spectrum);
@@ -381,3 +430,6 @@ fn publish_stage(map: &SharedMap, stage: f32) {
         .set_stage(0, f64::from(stage))
         .expect("bounded sea stage");
 }
+
+#[cfg(test)]
+mod tests;

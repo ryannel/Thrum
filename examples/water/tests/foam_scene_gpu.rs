@@ -399,6 +399,8 @@ fn compact_shore_power(gpu: &thrum_test_support::Gpu, body: usize) -> [f64; 2] {
     let map = Arc::new(Mutex::new(map));
     let spectrum = thrum_sea_model::Spectrum::build(&forcing).expect("wind forcing");
     let mut profile = water_scene::profile(&spectrum);
+    // This probe compares a wet-edge column against foam, which reads all bands.
+    profile.smallest_force_wavelength_m = None;
     profile.query = Some(thrum_water::query::QueryLimits {
         points: 512,
         max_age: 8,

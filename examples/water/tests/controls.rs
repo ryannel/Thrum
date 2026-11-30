@@ -26,13 +26,31 @@ fn open_sea_parameter_batch_changes_the_submitted_forcing_revision() {
     assert!(matches!(host.controls().value(speed), thrum_app::sky::Value::Number(value)
         if value.to_bits() == 13.0_f32.to_bits()));
     let mut observation = Duration::ZERO;
-    let actual = thrum_test_support::wait::until("submitted forcing revision", Duration::from_secs(5), || {
-        observation += Duration::from_nanos(16_666_667);
-        host.step_at(observation).expect("submit the fixed tick");
-        report.lock().unwrap().submitted_forcing
-            .and_then(|(revision, target)| (revision > 0).then_some(target))
-    });
-    let expected = Spectrum::build(&Wind::Strong.forcing()).unwrap().band_variances();
-    assert_eq!(actual.map(f64::to_bits), expected.map(f64::to_bits));
+    let mut revision = 0;
+    for (name, wind) in [
+        ("strong", Wind::Strong),
+        ("gale", Wind::Gale),
+        ("breeze", Wind::Breeze),
+        ("trade", Wind::Trade),
+        ("calm", Wind::Calm),
+    ] {
+        if wind != Wind::Strong {
+            host.parameters(&format!(r#"{{"wind.preset":"{name}"}}"#))
+                .expect("named preset file");
+        }
+        let (next, actual) = thrum_test_support::wait::until(
+            name,
+            Duration::from_secs(5),
+            || {
+                observation += Duration::from_nanos(16_666_667);
+                host.step_at(observation).expect("submit the fixed tick");
+                report.lock().unwrap().submitted_forcing
+                    .filter(|(candidate, _)| *candidate > revision)
+            }
+        );
+        revision = next;
+        let expected = Spectrum::build(&wind.forcing()).unwrap().band_variances();
+        assert_eq!(actual.map(f64::to_bits), expected.map(f64::to_bits), "{name}");
+    }
 }
 }

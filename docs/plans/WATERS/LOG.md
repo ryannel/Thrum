@@ -2436,3 +2436,17 @@
 - 2026-11-30 The shared high-lake authoring test confirms identical Trade and Strong physical values and
   phase identities, the three strengthened Trade mode powers, and Strong's ordinary powers. Live map
   energies and the high-lake control publication remain open. [Startup test](../../../.orchestrate/evidence/WATERS/WP10/high-lake-authored-powers.log).
+- 2026-11-30 WP10.1 and WP10.2 now share route-aware wind target preparation with high-lake startup.
+  The model tests confirm named Trade and Strong at the same control values, fixed wave identities across
+  the wind range, and the authored startup powers and shelter gains. Portable Metal and hardware Chrome
+  still submit all five exposed-sea presets. The live high-lake publication, per-tick consumers and overlay
+  remain open. WP10.3 is at the three-look stop recorded above.
+  [Model tests](../../../.orchestrate/evidence/WATERS/WP10/route-target-unit-final.log) ·
+  [Metal controls](../../../.orchestrate/evidence/WATERS/WP10/route-target-metal-portable.log) ·
+  [Chrome controls](../../../.orchestrate/evidence/WATERS/WP10/route-target-chrome.json).
+- 2026-11-30 The workspace gate exposed two shoreline proofs whose body queries excluded the finest band
+  while their foam read it. The shoreline probes now use all bands and both proofs pass on Metal.
+  The river opt-out proof still compares the original passes and resource sizes and separately verifies
+  the reduced outer-ring index range added by the density knob.
+  [Shoreline proof](../../../.orchestrate/evidence/WATERS/WP10/shore-foam-regression-final.log) ·
+  [Flow opt-out proof](../../../.orchestrate/evidence/WATERS/WP10/flow-opt-out-regression.log).

@@ -228,7 +228,8 @@ pub(crate) fn build_open_sea(
         let spectrum = Spectrum::build(&forcing)?;
         let initial = live_wind::prepare_spectrum(spectrum.clone(), &forcing)?;
         let (water, map) = open_water_with_spectrum(&forcing, spectrum, true, true)?;
-        let controls = live_wind::WindControls::declare(&mut controls, wind)?;
+        let controls =
+            live_wind::WindControls::declare(&mut controls, wind, live_wind::Route::OpenSea)?;
         let field = Arc::new(Mutex::new(None));
         let water = water.with_live_waves(Arc::clone(&field))?;
         (water, map, Some((controls, wind, initial, field)))

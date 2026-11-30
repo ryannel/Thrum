@@ -199,6 +199,9 @@ mod flow {
     }
 
     pub(super) fn opt_out(gpu: &thrum_test_support::Gpu) {
+        // The density knob appends an alternate outer-ring range to the full
+        // mesh's index buffer, on profiles with and without river flow.
+        const REDUCED_OUTER_RING_BYTES: u64 = 442_368;
         let mut map = map(false);
         map.set_flow_bands(None);
         let mut scene = scene(gpu, map, camera(3.5));
@@ -209,13 +212,16 @@ mod flow {
             .filter(|name| name.contains("effect 0:") || *name == "contribution upload")
             .collect();
         passes.sort_unstable();
-        let mut resources = scene
-            .fixture
-            .report
-            .lock()
-            .expect("water report")
-            .resources
-            .clone();
+        let report = scene.fixture.report.lock().expect("water report");
+        let mut resources = report.resources.clone();
+        let full_indices = report.submitted_surface_indices.expect("full surface mesh");
+        let (_, bytes) = resources
+            .iter_mut()
+            .find(|(name, _)| name == "water surface triangle indices")
+            .expect("surface index buffer");
+        let full_bytes = u64::try_from(full_indices * size_of::<u32>()).expect("bounded mesh");
+        assert_eq!(*bytes, full_bytes + REDUCED_OUTER_RING_BYTES);
+        *bytes = full_bytes;
         resources.sort();
         let before: serde_json::Value =
             serde_json::from_str(include_str!("fixtures/flow-opt-out-pre-wp5.json"))

@@ -743,6 +743,11 @@ fn build_island(
     } else {
         crate::profile(&spectrum)
     };
+    if foam && !surf_route {
+        // This route's query probes inspect the same shoreline columns as
+        // whitewater transport, including the finest band at the wet edge.
+        profile.smallest_force_wavelength_m = None;
+    }
     if optics {
         profile.optics = Some(thrum_water::Optics {
             // The reflecting bank can be farther along the ray than its trees.
