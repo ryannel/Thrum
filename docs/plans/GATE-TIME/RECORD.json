@@ -1950,7 +1950,52 @@
     },
     "WP21": {
       "definitions": "650afcca9876ad1507cd849f9389bca5cee1ee0c4c1173c7f9133da17b80513a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b45e621f82937f9d92cf572c2ccbbc065c1fef75",
+          "review": ".orchestrate/evidence/GATE-TIME/WP21-review.md",
+          "items": {
+            "WP21.1": "fail",
+            "WP21.2": "fail",
+            "WP21.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "First-pass timeout leaves test descendants running",
+              "item": "WP21.1",
+              "repeat": false
+            },
+            {
+              "name": "The paired commands finish under materially different outside load",
+              "item": "WP21.2",
+              "repeat": false
+            },
+            {
+              "name": "The integrated median lacks comparable production builder load",
+              "item": "WP21.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP21 fails because a first-pass timeout can leave part of a real test running. On the M3 Max, a surviving child held a slot after Nextest exited and blocked the next full-weight request. The recorded pair and three-transition median meet the numerical bounds, but the load records do not establish the two required timing comparisons.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 123614,
+            "cached": 3581952,
+            "output": 15868,
+            "turns": 1
+          },
+          "at": "2026-11-30T07:39:51Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 3 Must Fi",
