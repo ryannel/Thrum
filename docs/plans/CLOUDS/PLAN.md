@@ -109,11 +109,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## WP26 The owner judges the candidate sky in the valley
 
-Use the [diagnosis already recorded for WP17.10](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md).
-Build [one candidate](DESIGN.md#form-selected-from-shipped-skies) from `0974da5f51b2` at the 67% floor.
-Keep its source on a local trial branch for WP17. WP26 delivers the gameplay clips and the owner's
-recorded yes on that checkpoint and digest. While the answer is pending, wait at WP26.2. On a no,
-keep the checkpoint and clips, leave WP26.2 open and return the trial for replanning.
+Use the rejected [first look and its replay](../../../.orchestrate/evidence/CLOUDS/WP26/README.md)
+at `3fab013c8` as the comparison. Start from `7b8b3ed23`, which carries its renderer and the
+column-recipe repair. Build the [regional coverage, connected banks and sunlight through their
+cores](DESIGN.md#form-selected-from-shipped-skies) on a local trial branch. Keep the original
+seed and views so the owner can judge the change at the 67% gameplay floor. WP26.1 covers the
+six player clips. A fresh yes on that checkpoint and form digest completes WP26.2. A no keeps
+the clips and checkpoint for replanning with WP26.2 open.
 
 ## WP17 The valley cloudscape holds its form, light and motion from noon through sunset at gameplay settings
 

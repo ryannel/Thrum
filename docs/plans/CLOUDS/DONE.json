@@ -2091,12 +2091,12 @@
       "name": "The owner judges the candidate sky in the valley",
       "status": "in_progress",
       "depends_on": [],
-      "quality_bar": "Horizon Forbidden West: Burning Shores for the shape and depth of cumulus in motion and Red Dead Redemption 2 for lit cloud bodies at sunset. The owner judges the whole look at player framing and speed.",
+      "quality_bar": "A plausible shipped-game sky as a whole from the valley floor. Horizon Forbidden West: Burning Shores, Nubis\u00b3 slide 188, for irregular open sky between banks, unequal rounded crowns sharing a shaded body, and depth across the turn. Red Dead Redemption 2\u2019s low-Sun landscape for warm exposed cloud and legible shaded interiors. Reference views are linked in DESIGN.md under Cloudscape inspection.",
       "items": [
         {
           "id": "WP26.1",
-          "statement": "The one local-volume candidate has unmarked 1\u00d7 fair-weather gameplay pans at 2 m and 40 m and a held cloudy sunset on both Metal and Chrome.",
-          "inspect": "For each target, do the two pans carry the player from the near crown across the middle heaps to the far bank, and does the held sunset show the ordinary player framing? Do the clips play at normal speed with the gameplay reconstruction, with the checkpoint, form digest and resolved settings recorded alongside, including the 67% Metal floor?",
+          "statement": "In the replacement fair sky, connected banks and clearings extend across the valley. At sunset the player can see lit shoulders and shaded cores on both Metal and Chrome.",
+          "inspect": "Would this whole cloudscape pass in a shipped high-end game seen from the valley floor at normal speed? Give the verdict first on the unmarked 2 m and 40 m fair pans and held 2 m sunset on each target. 1. Through the seed-39 turn, does the near crown retain relief as unequal rounded middle crowns rise from connected shoulders, including in the direction of the rejected pointed tower? 2. Across the ridge, do banks of differing widths and depths alternate with irregular clear openings, with some tufts at their margins and no repeated row of detached heaps or continuous fair-weather shelf? 3. At sunset, does warm light give way to shaded cores along the lobes, including the lower and distant bodies that previously showed horizontal bands? 4. Do the six clips identify one new checkpoint and form digest and match the first look\u2019s replay and resolved gameplay settings? Check the player framing, 1\u00d7 playback, TAAU, WorldLight and cloud shadows, including the 67% Metal floor (1920\u00d71080 output, 1286\u00d7724 draw, 643\u00d7362 cloud layer) and Chrome\u2019s portable WebGPU view.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2105,12 +2105,12 @@
         },
         {
           "id": "WP26.2",
-          "statement": "The owner has answered yes to the whole look of the candidate shown in WP26.1.",
-          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Read the owner\u2019s recorded reply alongside the unmarked WP26.1 clips. Does it accept that checkpoint and digest? On a no, keep the failed view and local checkpoint and end the trial for replanning with this item open.",
+          "statement": "The owner has accepted the replacement sky shown in WP26.1 as a whole from the valley floor.",
+          "inspect": "Would this sky pass in a shipped high-end game, in motion from the valley floor? Show the six unmarked WP26.1 clips at player framing and 1\u00d7. Does the new recorded reply accept the exact checkpoint and form digest shown? A pending answer holds this item open. On rejection, retain this trial and its clips and return the look for replanning. An affirmative answer hands that candidate to WP17.",
           "target": "mac-metal",
           "needs": {
             "type": "human_feedback",
-            "what": "Judge the unmarked gameplay pans and cloudy sunset from both targets for this candidate."
+            "what": "Judge the replacement in the two fair pans and the held sunset on both targets and accept or reject the linked checkpoint and form digest."
           },
           "builder_result": "open",
           "evidence": "",

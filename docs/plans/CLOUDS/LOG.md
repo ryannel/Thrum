@@ -1532,3 +1532,7 @@ The cost record calls for an isolated ground pass with matching slice values.
 - 2026-11-30 Resolved Must Fix 1 from the design review at `bffae7602dcc`.
   [WP17.7](DESIGN.md#gameplay-cost-wp177) keeps both GPU budgets and judges recurring cloud refresh peaks by presented cadence at the affected height.
   The smooth case passed and the recurring stall failed. [Calculated schedules and verdicts](../../../.orchestrate/evidence/CLOUDS/WP17/refresh-peak-cadence.md).
+
+- 2026-11-30 Asked “Clouds WP26 first look: replan or accept? I recommend replan.” the owner answered “2 - replan” (WP26.2 User Feedback).
+  The near crown retained depth at `3fab013c8`. The four tapering profiles and independent coverage decisions explain the pointed middle tower and detached horizon row. Local Sun-path refinement restored two sunset cores, while lower clouds kept their bands. [Rejected player views and lighting pair](../../../.orchestrate/evidence/CLOUDS/WP26/README.md).
+  WP26 now builds banks from regional coverage and overlapping updrafts, and resolves in-bank sunlight at the visible lobe scale. WP26.1 judges the same six unmarked player views. WP26.2 takes a fresh owner decision on that digest before WP17 runs the capture-off qualification. [Mechanism and references](DESIGN.md#form-selected-from-shipped-skies).

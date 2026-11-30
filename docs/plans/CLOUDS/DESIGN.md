@@ -1204,7 +1204,7 @@ exposure. The plume still failed the noon pan on Metal and Chrome. Its source ac
 the old face ray at 56.8 km, while the full CPU erosion leaves nearby rays clear that the GPU map
 fills. Bypassing the 640 m level still shows the face. The original 1,600 m footprint diagnosis
 holds on its recorded checkpoint. The later controls leave the cause of individual new faces open.
-Resume at `build/clouds@0974da5f51b2`. The failed form is a comparison. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) · [Matched diagnosis](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md) · [Plume controls and timings](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/README.md).
+This was the starting point for the first local-volume trial. [Builder handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) · [Matched diagnosis](../../../.orchestrate/evidence/CLOUDS/WP17/diagnosis/README.md) · [Plume controls and timings](../../../.orchestrate/evidence/CLOUDS/WP17/candidate/README.md).
 
 | Published work | What the authors demonstrated | Decision for the valley |
 |---|---|---|
@@ -1218,12 +1218,85 @@ Its thickness estimate spans the first and last surfaces along a ray, which the 
 misrepresent separated volumes. The valley needs the clear interval between two banks for both
 view and Sun rays. This is why the candidate keeps density at depth. [Paper, §5.1](https://www.diva-portal.org/smash/get/diva2%3A2091314/FULLTEXT01.pdf).
 
-**One candidate.** Use a sparse set of freeform **3D density volumes for distant heaped clouds**
-and a reduced-resolution, interleaved view march for the valley. The existing near weather volume
-resolves the close crowns. Both representations sample the same seeded formations at the same two
-published weather keys. The source profiles and lighting repair from the plume trial can be reused
-where they reproduce the connected shoulder and shaded core. The change that matters at the
-horizon is how the renderer reaches, samples and lights each formation.
+**Why the first local-volume sky still looked arranged.** In the seed-39 fair pan, the close crown
+has a lit shoulder and a recessed flank. Halfway through the turn a narrow tower points above the
+rest. By the end, small complete silhouettes sit side by side across the ridge. In the held sunset,
+even the small cloud immediately below the large central core has horizontal light stripes.
+The same features are visible from both backends. Compare the submitted views at
+`trial/clouds-wp26@3fab013c8`. [Clips and replay inputs](../../../.orchestrate/evidence/CLOUDS/WP26/README.md)
+
+- **Distribution.** In the trial’s `Field::cell` and `visit_heaped_generations`, fair coverage
+  selects generations against independent thresholds at jittered sites on a 4.6 km lattice.
+  Age controls how much of each body rises above the common base. Neighbours have no shared
+  region of strong growth or clearing. Increasing the global coverage admits more of the same
+  objects all around the viewer.
+- **Shape and connection.** The four 17³ profiles in `bake_plumes.py` each taper one rising spine
+  above a shorter shoulder. Counting nonzero voxels in their baked horizontal slices gives
+  71–79 at layer 8, 8–14 at layer 14, and at most one at layer 15. Turning those volumes around
+  preserves that taper. Each footprint is cropped inside its site's radius, itself capped at
+  0.65 lattice pitches. Taking the maximum can join occupied neighbours only where their
+  supports already meet. Erosion can open a gap or trim a tip, but cannot grow a shared base
+  through empty air. This accounts for the family resemblance seen along the ridge.
+- **Core light.** The trial's sparse path uses a height-sampled Sun window. At grazing angles
+  `cloud_sparse_sun` replaces the first part of that path through local density for views facing
+  the Sun. Its weight fades between 10 and 16 km and also fades off axis. The cache-only and
+  corrected images isolate a lighting loss on the two central bodies. The pair leaves the
+  cause of the surviving lower stripes open. On a striped ray hold opacity, exposure and weather
+  fixed and substitute resolved density-to-Sun for the cached depth. If the stripe survives,
+  compare unlit opacity, then direct-only and diffuse fill on the same ray. Fix the first term
+  carrying the stripe. [Held sunset comparison](../../../.orchestrate/evidence/CLOUDS/WP26/lighting-control/)
+
+**Form and light for the replacement (WP26).** Give the procedural weather two scales the player
+can distinguish while turning. Broad clearings separate groups of cumulus. Within a group,
+unequal crowns share a lower mass, with occasional detached tufts where growth weakens.
+In Guerrilla's island gameplay view (slide 188, lower left), blue sky separates the banks while
+several bright crowns rise from the same shaded body. Nubis Evolved combines regional influence
+with procedural cloudscapes and shapes density with coverage and a vertical profile. Burning
+Shores uses freeform volumes and amortises integrated sunlight through their density. Use the
+regional distribution from the former and the 3D form and lighting from the latter in the valley’s
+existing local-volume renderer. [Nubis Evolved, regional influence](https://advances.realtimerendering.com/s2022/SIGGRAPH2022-Advances-NubisEvolved-NoVideos.pdf#page=77)
+· [Nubis³, light sampling](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=157)
+· [Ground-level gameplay views](https://d3d3g8mu99pzk9.cloudfront.net/AndrewSchneider/Nubis%20Cubed.pdf#page=193)
+
+- **Coverage and growth.** Sample a smooth seeded coverage field in air-frame metres spanning
+  several sites. Use the fair preset's coverage to set its occupied extent. Regions with high
+  coverage support wider banks and several developing crowns, margins grade into low fragments,
+  and the dry interiors of clearings carry zero heaped density. Let regional coverage weight
+  each site’s growth and horizontal reach at the published weather keys. Use the site seed to
+  vary heading, crown spacing and height within that regional envelope. Keep site/generation
+  identity and continuous birth, rise and decay. Evaluate these
+  controls once per formation and key. This leaves wind, the camera and the sparse index free
+  to move without reseeding the weather.
+- **A bank at player scale.** Build the reusable profile around a broad, irregular, shallow
+  body, with offset overlapping updrafts of different widths and heights. Vary the profiles
+  from shallow fragments through broad multi-crown banks to occasional taller heaps. Their lower shoulders
+  intersect in density and their rounded tops can separate. Bake that union into the existing
+  local profile representation. Let neighbouring supports overlap within the wetter regions.
+  Combine independent formations by the existing maximum rule. Some outer lobes can stand
+  alone. Billow-scale displacement and finer edge erosion break the outline after the mass
+  and open sky read at the gameplay footprint. Size the source neighbourhood and its sparse
+  index from the actual widened support at both keys, including filtering at the handover.
+  The committed query, near fill, far sampler and Sun path must all find a shoulder across a
+  site boundary. [Small cross-section study](../../../.orchestrate/evidence/CLOUDS/WP26-replan/section.md)
+- **Sunset.** Use the optical depth from each lit sample toward the Sun through the shared 3D
+  density. A short path through a thin shoulder admits warm light. A long path through its
+  neighbour shades the core even at the same altitude. Use the existing Sun-path product for the
+  large-scale shadow. Resolve the in-bank segment at lobe scale in occupied regions and cache
+  its integrated depth across view rays. Refresh occupied light tiles as the Sun or their
+  contributing weather changes. Join it to the remaining Sun path at the downstream
+  endpoint, counting each segment once. Select the footprint by projected lobe size so a lower,
+  distant shoulder that is still visible keeps its gradient. Reuse the weather keys, light
+  direction and existing bounded update cadence. Tune sky and multiple-scattering fill with
+  direct light held fixed so the underside remains readable and the recess stays shaded.
+- **Build order.** Resume the renderer with its column-recipe compatibility repair at
+  `build/clouds-wp26@7b8b3ed23`. Use the rejected trial as the fixed comparison. Replay the same
+  fair turn at 2 m while shaping the regional openings and unlit silhouettes. Then light that
+  field and replay the held sunset at the same exposure. The old crown is the depth to retain,
+  the pointed profile and detached row are the distribution to improve, and the lower striped
+  body is the test of the sunset repair. Tune the field across the turn before recording the
+  six player clips. Save the replacement checkpoint and its clips separately from the rejected trial.
+
+**Rendering the shared field.**
 
 - **Far shape.** For each live formation retain its transform, strength and padded heaped profile texture in
   local coordinates. The seed varies their orientation and proportions. Broad lobes, undercuts and
@@ -1241,8 +1314,8 @@ horizon is how the renderer reaches, samples and lights each formation.
 - **One field.** In the existing handover blend the near weather volume and the far local volumes
   with complementary weights on extinction. Apply the deck, ground and placed contributions once.
   View, Sun path, overlay and medium coefficients read the same coarse/full density rules. The
-  committed CPU query still uses the original profiles, transforms, erosion and cell life at the
-  requested state. To reproduce the far extinction at key `K`, evaluate each contributing formation's
+  committed CPU query uses the same bank profiles, regional coverage, transforms, erosion
+  and cell life at the requested state. To reproduce the far extinction at key `K`, evaluate each contributing formation's
   source profile at the base texel centres of the selected local mip footprint, with its transform and
   strength at `K` and zero padding. Average the base values for each mip texel and interpolate with the
   sampler's spatial and mip weights. Take the greatest contributing profile, then apply the model's
@@ -1271,15 +1344,15 @@ horizon is how the renderer reaches, samples and lights each formation.
   arm's near, middle and far Sun paths measured 5.16, 7.67 and 7.78 ms individually. Cutting only
   view-ray count cannot pay for those passes. Keep WorldLight and cloud shadows active.
 
-**First gate belongs to the owner (WP26).** Show the unmarked 1× player pan from the near crown across
-the middle heaps to the horizon, at both 2 m and 40 m, and the held cloudy sunset, on Metal and
-Chrome. Present the clips to the owner in chat at normal framing and speed, with the checkpoint
-and settings. Use the gameplay scale and normal reconstruction with WorldLight and cloud shadows
-active in the timed Metal views and their player clips. The owner answers the
-[whole-look question](#cloudscape-inspection) before crops, ray comparisons, timing qualification or
-fixture work. WP26.1 delivers only the clips with their candidate identity. WP26.2 requires the
-owner's recorded yes for that digest before WP17 starts. Pending feedback holds WP26 open.
-A no ends the trial for replanning with the clips, local checkpoint and downstream items still open.
+**First gate belongs to the owner (WP26).** Replay the two fair pans and the held cloudy sunset
+from the [first look](../../../.orchestrate/evidence/CLOUDS/WP26/README.md) with its seed,
+camera route, ordinary 1× playback, TAAU, WorldLight and cloud shadows. Match each target's
+gameplay settings, including the 67% Metal floor. WP26.1 judges the entire replacement sky on
+Metal and Chrome. Use the middle tower, distant row and lower sunset cloud to explain a failed
+whole look. Show the owner all six unmarked clips from the same candidate, at player size and
+speed. WP26.2 requires a fresh affirmative reply identifying that checkpoint and form digest.
+Pending feedback holds WP26 open. A rejection retains the candidate and clips for replanning.
+Only the accepted candidate goes to WP17 for the controls and capture-off qualification below.
 
 After a yes, inspect the fixed gameplay views toward, across and away from the Sun at both heights.
 Compare the old fork, backlit crown, 56.8 km face and adjacent gap rays at the
