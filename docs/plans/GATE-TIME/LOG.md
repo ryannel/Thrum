@@ -253,3 +253,8 @@
   timeout, a queued weight-14 case acquired capacity after timeout, cancellation and parent exit, and the
   late-join and WP17 fixtures passed at `fe396cd05`.
   [Mac admission and cleanup proof](../../../.orchestrate/evidence/GATE-TIME/WP21/requalification/admission.md)
+- 2026-11-30 WP21 repeated the warm V1/SDK Mac pair with the timeout cleanup. Both arms passed the same
+  inventories. Pair wall time was 535.570 s with stock scheduling and 433.031 s with admission. Timeouts
+  fell from 43 to 25, and exact retry wall time from 173.423 s to 113.395 s. The phase-by-phase load
+  record shows comparable load in the retries and higher stock load leading into the first pass.
+  [Matched Mac pair](../../../.orchestrate/evidence/GATE-TIME/WP21/requalification/pair/record.md)
