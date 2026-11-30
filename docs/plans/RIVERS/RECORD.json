@@ -1548,7 +1548,7 @@
       }
     },
     "WP13": {
-      "definitions": "cac4539ad79f9478f5fcf55be6916af07100586dd8bb3345d13ebf9bde4dc278",
+      "definitions": "2f292314f2944ab045532f8029212fee1fd35b9b6edf6dae8465bc3e0b953630",
       "reviews": [
         {
           "verdict": "fail",
@@ -1594,34 +1594,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked",
-        "at": "2026-11-30T15:41:15Z"
-      },
-      "ready_for_review": {
-        "commit": "75c5419dff17d4631c21fb1cd21da51521ddd0f1",
-        "checked": "75c5419dff17d4631c21fb1cd21da51521ddd0f1",
-        "at": "2026-11-30T21:39:24Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 429910,
-          "cached": 28968064,
-          "output": 68858,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 429910,
-          "cached": 28968064,
-          "output": 68858,
-          "turns": 2
-        }
+        "task": "Diagnose RIVERS WP13. Its last review found something only a planner can settle: Lead whole-look verdicts used frame she",
+        "at": "2026-11-30T22:10:52Z"
       }
     }
   },
@@ -1769,11 +1743,15 @@
     {
       "task": "Plan a bounded diagnostic spike for RIVERS's parked waterfall (WP6). The owner, asked \"Rivers waterfall: leave it parked, or run the diagnostic spike?\", said \"4 - run the diagnostic spike.\"\n\nContext: six waterfall candidates have failed the whole look. The last, kept on branch park/rivers-wp6 at 90ba26415, still shows a dry shelf at the lip and boxy sides. More look iterations without a diagnosis are not wanted.\n\nAdd one spike work package, ahead of any further WP6 look work. Its first step is diagnosis, not a new look. On the parked candidate, capture per-pixel coverage, depth, normals and the sheet's own UV and flow parameters at the lip and the sides, on Metal and Chrome. From those captures, say exactly why the lip reads dry and the sides read boxy: geometry, coverage or alpha, shading, or the recorded flow path. Then name the smallest change to the representation that removes each defect, checked against how shipped high-end games build mid-size waterfalls.\n\nThe spike may close on a negative or inconclusive result as long as it keeps its stopping evidence. Give it a stated attempt bound and a whole-look gate that the lead judges. Keep WP6's later items waiting on the spike's finding. Change nothing outside RIVERS's plan and design.",
       "at": "2026-11-30T15:41:15Z"
+    },
+    {
+      "task": "Diagnose RIVERS WP13. Its last review found something only a planner can settle: Lead whole-look verdicts used frame sheets instead of 1\u00d7 playback (WP13.4): The named lead records that it can only perceive still images and has already judged every frame of the supplied movies. If that lead cannot view timed motion, only a planner can change the designated judge or authorize a different proof.. Its reviews, oldest first: .orchestrate/evidence/RIVERS/WP13-review.md. What failed in each review: review 1 (2026-11-30): Lead whole-look verdicts used frame sheets instead of 1\u00d7 playback (WP13.4), new; Cited Chrome boundary pixels disagree with the retained fragment capture (WP13.3), new. A plan you keep ends with `KEEP RIVERS WP13: ...`.\n\nLead's decision, within the approved scope: change WP13.4's viewing method. The lead is an agent, and agents in this project judge visual sequences through ordered frames, not real-time playback (AGENTS.md: agents review images and sequences). Restate WP13.4 so that the lead's whole-take verdict comes from an ordered review of every submitted frame at its own timestamps, with the method and its limits on record. That is how both recorded verdicts were made: lead-parked-verdict.md, with its addendum, and lead-trial-verdict.md. Both are no on Metal and on Chrome, so the spike closes negative and WP6 stays parked.\n\nDon't require the owner to watch the clips. A negative spike may close on its stopping evidence. Change nothing outside RIVERS's plan and design.",
+      "at": "2026-11-30T22:10:52Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T15:41:15Z"
+    "at": "2026-11-30T22:10:52Z"
   },
   "design_history": [
     {
