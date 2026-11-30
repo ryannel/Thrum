@@ -279,6 +279,9 @@ pub(crate) struct Playing {
 #[derive(Default)]
 pub(crate) struct Dressing {
     pub(crate) playing: Option<Playing>,
+    pub(crate) flash_until: Option<f32>,
+    pub(crate) scale: Option<f32>,
+    pub(crate) offset: Option<[f32; 2]>,
     pub(crate) tint: Option<Color>,
     pub(crate) flip: bool,
     pub(crate) hidden: bool,
@@ -311,11 +314,15 @@ impl Looks {
                 .visible_since
                 .is_none_or(|since| since + burst.duration > time)
         });
-        for dressing in self.dressing.values_mut() {
+        self.dressing.retain(|_, dressing| {
+            dressing.flash_until = dressing.flash_until.filter(|&until| until > time);
+            dressing.scale = None;
+            dressing.offset = None;
             dressing.tint = None;
             dressing.flip = false;
             dressing.hidden = false;
-        }
+            dressing.playing.is_some() || dressing.flash_until.is_some()
+        });
     }
 }
 
@@ -406,6 +413,48 @@ impl ShownSprite<'_> {
             .entry(self.entity)
             .or_default()
             .tint = Some(tint);
+    }
+
+    /// Light the sprite white for a duration on the screen's clock.
+    ///
+    /// ```
+    /// fn hit(sprite: &mut thrum::ShownSprite) { sprite.flash(thrum::seconds(0.3)); }
+    /// ```
+    pub fn flash(&mut self, duration: Seconds) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .flash_until = Some(self.time + duration.num().float().max(0.0));
+    }
+
+    /// Multiply both axes about the sprite's pivot for this picture.
+    ///
+    /// ```
+    /// fn stretch(sprite: &mut thrum::ShownSprite) { sprite.scale(2.0); }
+    /// ```
+    pub fn scale(&mut self, multiplier: f32) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .scale = Some(multiplier);
+    }
+
+    /// Displace the sprite's pivot along the world axes for this picture.
+    ///
+    /// ```
+    /// fn lean(sprite: &mut thrum::ShownSprite) { sprite.offset([0.25, 0.0]); }
+    /// ```
+    pub fn offset(&mut self, displacement: [f32; 2]) {
+        self.looks
+            .borrow_mut()
+            .dressing
+            .entry(self.entity)
+            .or_default()
+            .offset = Some(displacement);
     }
 
     /// Reflect the sprite on the X axis for this picture.

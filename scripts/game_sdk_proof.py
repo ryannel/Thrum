@@ -279,6 +279,25 @@ def offscreen():
     print(log.relative_to(ROOT))
 
 
+def sprite_appearance():
+    log = start_log("sprite-appearance.log")
+    fixture = ROOT / "crates/thrum/tests/fixtures/sprite_appearance"
+    package = ROOT / "target/sdk/sprite-appearance-proof"
+    package.mkdir(parents=True, exist_ok=True)
+    with log.open("a") as stream:
+        stream.write("\n$ cargo build --locked --offline -p thrum-cook\n")
+    from play_catalog import asset_cooker
+    cooker = asset_cooker()
+    inventory = command(log, [cooker, "sdk-catalog", fixture], ROOT)
+    (package / "catalog.json").write_text(json.dumps(json.loads(inventory)))
+    command(log, [cooker, "cook", fixture, package / "store"], ROOT)
+    command(log, ["cargo", "test", "--locked", "--offline", "-p", "thrum", "--lib",
+                  "retained_sprite_appearance", "--", "--ignored", "--nocapture"], ROOT,
+            "device=Apple M3 Max", "discarded at screen_seconds=", "flash-at-0.10.png",
+            "flash-at-0.31.png", env={"THRUM_SPRITE_PROOF_OUTPUT": str(EVIDENCE)})
+    print(log.relative_to(ROOT))
+
+
 def edited_sheet(log, game, scratch):
     assets = scratch / "proof-assets"
     shutil.copytree(game / "assets", assets)
@@ -404,4 +423,5 @@ def play_2d(target):
 
 
 if __name__ == "__main__":
-    {"checked": checked_play, "catalog": check_catalog, "offscreen": offscreen, "play": play_2d}[sys.argv[1]](*sys.argv[2:])
+    {"checked": checked_play, "catalog": check_catalog, "offscreen": offscreen, "play": play_2d,
+     "appearance": sprite_appearance}[sys.argv[1]](*sys.argv[2:])

@@ -1,5 +1,7 @@
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedSource};
-use thrum_render::sprite::{CookedSpriteSheet, SpriteRow, SpriteScene};
+use thrum_render::sprite::{
+    CookedSpriteSheet, SpriteFrameSelection, SpritePose, SpriteRow, SpriteScene,
+};
 
 use super::super::assets::{Assets, Frame};
 
@@ -36,9 +38,32 @@ impl AssetReader {
     }
 
     pub(super) fn frame(&self, frame: &Frame, position: [f64; 2]) -> Option<SpriteRow> {
+        let selection = self.selection(frame)?;
+        let mut row = SpriteRow::new(selection.frame, position);
+        row.sheet = selection.sheet;
+        Some(row)
+    }
+
+    fn selection(&self, frame: &Frame) -> Option<SpriteFrameSelection> {
         let sheet = self.sheets.get(frame.sheet)?;
-        let mut row = SpriteRow::new(sheet.frame(&frame.name), position);
-        row.sheet = sheet.slot();
+        Some(SpriteFrameSelection {
+            sheet: sheet.slot(),
+            frame: sheet.frame(&frame.name),
+        })
+    }
+
+    pub(super) fn sprite(
+        &self,
+        sprite: crate::Sprite,
+        at: crate::Transform2d,
+    ) -> Option<SpriteRow> {
+        let frame = self.catalog.frames.get(&sprite.asset.id)?;
+        let pose = sprite_pose(at);
+        let mut row = self.frame(frame, pose.position)?;
+        row.rotation = pose.rotation;
+        row.scale = pose.scale;
+        row.layer = sprite.layer;
+        row.tint = sprite.tint.0.map(crate::Num::float);
         Some(row)
     }
 
@@ -47,39 +72,25 @@ impl AssetReader {
         clippy::cast_sign_loss,
         reason = "the elapsed clip loop selects a bounded nonnegative frame"
     )]
-    pub(super) fn sprite(
+    pub(super) fn clip_frame(
         &self,
-        sprite: crate::Sprite,
-        dressing: Option<&crate::frame::look::Dressing>,
-        time: f32,
-        game_time: f32,
-        position: [f64; 2],
-    ) -> Option<SpriteRow> {
-        if dressing.is_some_and(|dressing| dressing.hidden) {
+        asset: crate::ClipAsset,
+        elapsed: f32,
+    ) -> Option<SpriteFrameSelection> {
+        let clip = self.catalog.clips.get(&asset.id)?;
+        if clip.frames.is_empty() {
             return None;
         }
-        let selected = if let Some(playing) = dressing.and_then(|value| value.playing) {
-            Some((playing.clip, (time - playing.since).max(0.0)))
-        } else {
-            sprite.clip.map(|clip| (clip, game_time))
-        };
-        let frame = selected
-            .and_then(|(asset, elapsed)| {
-                let clip = self.catalog.clips.get(&asset.id)?;
-                let index = (elapsed * clip.fps).floor() as usize % clip.frames.len();
-                clip.frames.get(index)
-            })
-            .or_else(|| self.catalog.frames.get(&sprite.asset.id))?;
-        let mut row = self.frame(frame, position)?;
-        row.layer = sprite.layer;
-        row.tint = dressing
-            .and_then(|value| value.tint)
-            .unwrap_or(sprite.tint)
-            .0
-            .map(crate::Num::float);
-        if dressing.is_some_and(|value| value.flip) {
-            row.scale[0] = -row.scale[0];
-        }
-        Some(row)
+        let index = (elapsed * clip.fps).floor() as usize % clip.frames.len();
+        self.selection(&clip.frames[index])
+    }
+}
+
+pub(super) fn sprite_pose(at: crate::Transform2d) -> SpritePose {
+    let direction = at.turn.direction();
+    SpritePose {
+        position: [at.position.x.float(), at.position.y.float()].map(f64::from),
+        rotation: direction.y.float().atan2(direction.x.float()),
+        scale: [at.scale.float(); 2],
     }
 }

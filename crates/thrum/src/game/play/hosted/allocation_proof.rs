@@ -154,6 +154,7 @@ impl thrum_app::Game for Direct {
                         pixels_per_unit: 20.0,
                     },
                     rows: vec![rectangle([0.0; 2], [24.0, 18.0], Color::NIGHT, i32::MIN)],
+                    changes: Vec::new(),
                 },
             })
             .await
