@@ -1086,7 +1086,7 @@
     {
       "id": "WP16",
       "name": "Updating the sky and reflection charts costs less on the governed valley and exit",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "V1-FRAME-COST:WP3"
       ],
