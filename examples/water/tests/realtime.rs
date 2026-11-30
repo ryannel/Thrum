@@ -238,12 +238,15 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     };
     let temporal = std::env::var_os("THRUM_WATER_TAAU").is_some();
     let temporal_pan = temporal && route == "optics-pan" && floating.is_some();
+    let temporal_crossing = temporal && dive && route == "lens-crossing";
     let (extent, interval, opportunities, max_submissions) = if temporal_pan {
         // Offer a submission on each display opportunity. The portable recipe
         // invalidates water history across gaps of more than one world tick.
         ([2560, 1440], 4.0, 120.0, DIVE_SUBMISSIONS)
     } else if temporal && dive && route == "under-light" {
         ([2560, 1440], 5.0, 120.0, DIVE_SUBMISSIONS)
+    } else if temporal_crossing {
+        ([2560, 1440], 5.0, 120.0, 360)
     } else if footfall {
         // The moving take samples the same game at the browser proof's
         // extent to keep the capture observer from hiding intermediate fronts.
@@ -622,7 +625,15 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             } else {
                 -crossing * (elapsed * std::f64::consts::TAU / interval).cos()
             };
-            if let Some(maximum) = dive_travel {
+            if temporal_crossing {
+                let progress = (elapsed / interval).clamp(0.0, 1.0);
+                let submerge = 0.5 - 0.5 * (progress * std::f64::consts::TAU).cos();
+                let depth = (crossing + 1.25).mul_add(submerge, -crossing);
+                let pitch = 45.0 * submerge;
+                runtime.parameters(&format!(
+                    r#"{{"camera.depth":{depth:.4},"camera.pitch":{pitch:.4}}}"#,
+                ))
+            } else if let Some(maximum) = dive_travel {
                 let below = (depth - crossing).max(0.0);
                 let retreat = match site {
                     water_scene::island::DiveSite::Lake | water_scene::island::DiveSite::HighLake => -0.4,

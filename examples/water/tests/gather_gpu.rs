@@ -7,6 +7,7 @@ use support::optics::{Panel, Rig, attach, camera, sun, water};
 
 thrum_test_support::macos_gpu_test! {
 fn gather_admits_visible_bodies_and_preserves_the_waterless_graph() {
+    use thrum_water::{Optics, OpticsPaths, Profile};
     let Some(gpu) = thrum_test_support::gpu("gather", Some(wgpu::Backend::Metal)) else { return };
     let view = camera([0.0, 2.0, 0.0], [0.0, 0.0, 8.0], 0.7, 1.0/1024.0);
     let panel = Panel { centre: [0.0, 1.0, 8.0], half_size: [1.2, 0.8, 0.08], radiant: true };
@@ -16,7 +17,10 @@ fn gather_admits_visible_bodies_and_preserves_the_waterless_graph() {
         .map(str::to_owned).collect::<Vec<_>>();
     let baseline = graph(&rig);
     let storage = rig.host.storage_report();
-    let opaque = attach(&mut rig, water(None, true));
+    let options = Optics { paths: OpticsPaths { body_optics: true, ..OpticsPaths::default() }, ..Optics::default() };
+    let opaque = attach(&mut rig, support::optics::water_configured(None, Profile {
+        optics: Some(options), ..Profile::default()
+    }));
     assert!(graph(&rig).iter().any(|p| p.contains("water gather")));
     assert!(graph(&rig).iter().all(|p| !p.contains("effect refraction copy")));
     rig.host.set_timing_requested(true);
@@ -143,7 +147,7 @@ thrum_test_support::macos_gpu_test! {
 fn calm_deep_chart_and_basin_reflect_an_unregistered_panel() {
     use std::sync::{Arc, Mutex};
     use thrum_sea_model::{Cascade, Spectrum};
-    use thrum_water::{Optics, Profile, Water};
+    use thrum_water::{Optics, OpticsPaths, Profile, Water};
     use thrum_water_model::{Bed, Body, BodyKind, Chart, Map, Stage};
 
     let Some(gpu) = thrum_test_support::gpu("calm inland gather", Some(wgpu::Backend::Metal)) else {
@@ -173,7 +177,11 @@ fn calm_deep_chart_and_basin_reflect_an_unregistered_panel() {
         cascades: [160.0, 37.0, 9.0].map(|length| Cascade::new(length, &[]).expect("empty band")),
         tail_slope_variance: 0.0,
     };
-    let optics = Optics { extinction: [4.0; 3], ..Optics::default() };
+    let optics = Optics {
+        extinction: [4.0; 3],
+        paths: OpticsPaths { scene_reflection: true, ..OpticsPaths::default() },
+        ..Optics::default()
+    };
     // At 3 m the bed transmits exp(-4 * 3), below the 1% sight threshold.
     let profile = Profile { optics: Some(optics), ..Profile::default() };
     let view = camera([0.0, 10.0, 0.0], [0.0, 0.0, 7.0], 46_f32.to_radians(), 1.0 / 16384.0);

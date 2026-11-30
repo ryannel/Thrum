@@ -17,7 +17,7 @@ use thrum_water_model::{Map, Surface};
 
 const QUERY_RECORDS: &str = include_str!("query/records.wgsl");
 
-pub(super) fn sampling_source(rivers: bool, flow: bool) -> String {
+pub(super) fn sampling_source(rivers: bool, flow: bool, waves: bool) -> String {
     let point = include_str!("query/point.wgsl");
     let (point_fields, answer_fields, gains, read, sum, height) = if flow {
         (
@@ -59,8 +59,13 @@ pub(super) fn sampling_source(rivers: bool, flow: bool) -> String {
             include_str!("query/sampling_tail.wgsl"),
         )
     };
+    let sample_cascades = if waves {
+        include_str!("query/sample_cascades.wgsl")
+    } else {
+        ""
+    };
     format!(
-        "{point}{point_fields}{QUERY_RECORDS}{answer_fields}{}{gains}{}{read}{}{sum}{}{height}{}{carriage}",
+        "{point}{point_fields}{QUERY_RECORDS}{answer_fields}{}{gains}{}{sample_cascades}{read}{}{sum}{}{height}{}{carriage}",
         sampling,
         include_str!("query/sample.wgsl"),
         include_str!("query/wind.wgsl"),

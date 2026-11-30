@@ -51,7 +51,7 @@ impl Parameters {
     pub(super) fn new(
         row: Row,
         spectrum: &Spectrum,
-        ambient: &Ambient,
+        ambient: Option<&Ambient>,
         dt: f64,
         reset: bool,
         previous_level: f64,
@@ -76,8 +76,10 @@ impl Parameters {
                 spectrum.tail_slope_variance as f32,
             ],
             cache: std::array::from_fn(|i| {
-                let l = ambient.levels[i];
-                [l.origin[0] as f32, l.origin[1] as f32, l.texel as f32, 0.0]
+                ambient.map_or([0.0; 4], |ambient| {
+                    let l = ambient.levels[i];
+                    [l.origin[0] as f32, l.origin[1] as f32, l.texel as f32, 0.0]
+                })
             }),
             long_covariance: long_variances,
             scatter: [

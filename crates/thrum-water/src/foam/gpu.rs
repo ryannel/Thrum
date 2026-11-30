@@ -94,6 +94,7 @@ pub(crate) struct Foam {
     step: bool,
     initial_report: Report,
     flow: bool,
+    waves: bool,
 }
 
 fn buffer(device: &DeviceSite, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
@@ -139,16 +140,16 @@ impl Foam {
         ) + include_str!("../column/records.wgsl")
     }
 
-    fn source(surf: bool) -> String {
+    fn source(surf: bool, waves: bool) -> String {
         Self::sample_prefix(surf)
-            + include_str!("../column.wgsl")
+            + crate::column::source(waves)
             + include_str!("sample_bindings.wgsl")
             + include_str!("sample_column.wgsl")
             + include_str!("sample.wgsl")
     }
 
     pub(crate) fn sample_source(&self) -> String {
-        Self::source(self.prepare_shore_births.is_some())
+        Self::source(self.prepare_shore_births.is_some(), self.waves)
     }
 
     pub(crate) fn stock_source(&self) -> String {
@@ -188,6 +189,7 @@ impl Foam {
         map: Option<&crate::map_gpu::MapGpu>,
         flow: Option<(thrum_water_model::FlowBandsProfile, u32)>,
         plunge_capacity: Option<usize>,
+        waves: bool,
     ) -> Self {
         use wgpu::BufferUsages as Usage;
         use wgpu::ShaderStages as Stages;
@@ -301,7 +303,8 @@ impl Foam {
              }"
             .to_owned()
         };
-        let mut source = (include_str!("../field.wgsl").to_owned() + &Self::source(surf.is_some()))
+        let mut source = (include_str!("../field.wgsl").to_owned()
+            + &Self::source(surf.is_some(), waves))
             .replace("@group(3)", "@group(0)")
             .replace(
                 "var<storage, read> foam_stocks",
@@ -312,6 +315,13 @@ impl Foam {
             + &crate::flow::carriage_source(flow.is_some())
             + &shore
             + include_str!("births.wgsl")
+            + if waves {
+                include_str!("wave_births.wgsl")
+            } else {
+                "fn foam_wave(_point: vec2<f32>, _gains: vec4<f32>, _spacing: f32) -> FilteredWave {
+                    return FilteredWave(0.0, vec3(1.0, 0.0, 1.0));
+                 }\n"
+            }
             + &transport_source(flow.is_some(), plunge_births.is_some())
             + include_str!("step.wgsl");
         if let Some((profile, first)) = flow {
@@ -358,6 +368,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             step: false,
             initial_report,
             flow: flow.is_some(),
+            waves,
         }
     }
 

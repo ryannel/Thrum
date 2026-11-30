@@ -436,7 +436,9 @@ impl Shallows {
                 }
             }
         }
-        if let Some(map) = map.filter(|_| profile.paths.see_through || profile.paths.scene_reflection) {
+        if let Some(map) =
+            map.filter(|_| profile.paths.see_through || profile.paths.scene_reflection)
+        {
             self.refresh(map, profile, sight, displacement, roughness);
             let mut mirror_visible = false;
             for &(tile, mirror) in &self.shallow_tiles {

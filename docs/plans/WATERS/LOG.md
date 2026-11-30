@@ -2392,3 +2392,17 @@
   from 30.16 ms to 11.91 ms in those runs. Ninety adjacent submissions still crossed more than one
   tick, and the take hit its submission cap at 3.46 seconds of the four-second pan.
   [Reduced render take](../../../.orchestrate/evidence/WATERS/WP10/taau-pan-scaled/realtime.json).
+
+- 2026-11-30 WP10.10 passed on portable Metal. The profile fixes force-band admission while
+  the display can hold the finest band and the long field cache independently. Query answers at
+  zero and positive radius matched at the same use tick, including the default with all bands
+  admitted. The mesh density control changes the outer rings using prepared indices.
+  [Runtime knob proof](../../../.orchestrate/evidence/WATERS/WP10/runtime-knobs.md).
+- 2026-11-30 WP10.11 repeated the sea and lake cost check at 2560×1440 with the same comparison
+  views and recorded each tripwire investigation.
+  [Paired gale cost](../../../.orchestrate/evidence/WATERS/WP10/gale-cost-3a40ea2ed8a6.json).
+- 2026-11-30 The wave-free profile prepared and submitted the map, body query, interaction waves
+  and foam on portable Metal without ambient wave resources or validation errors. Optical paths
+  admit the shared gather independently. The 8-bit wave-only and full open-sea comparison passed.
+  [Capability check](../../../.orchestrate/evidence/WATERS/WP10/wave-free-validation-retake.log) ·
+  [Independent optics paths](../../../.orchestrate/evidence/WATERS/WP10/wave-free-retake-metal.log).

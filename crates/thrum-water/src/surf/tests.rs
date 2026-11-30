@@ -47,10 +47,10 @@ fn surf_records_match_the_cache_and_query() {
     let query = map_gpu::declarations_at(1)
         + COMPONENT
         + &SurfGpu::query_source(1, 7)
-        + include_str!("../column.wgsl")
+        + crate::column::source(true)
         + crate::flow::UNIFORM_CARRIAGE
         + &crate::interaction::Interaction::sample_source(0, 5, 6, true)
-        + &crate::query::sampling_source(false, false);
+        + &crate::query::sampling_source(false, false, true);
     validate(&query);
 }
 

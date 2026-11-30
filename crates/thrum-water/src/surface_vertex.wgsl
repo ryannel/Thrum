@@ -1,5 +1,3 @@
-    return f;
-}
 struct SurfaceRow {
     level: f32,
     previous_level: f32,

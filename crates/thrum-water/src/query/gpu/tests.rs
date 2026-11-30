@@ -246,9 +246,9 @@ fn river_query_records_extend_the_plain_layout() {
     let source = Interaction::sample_source(0, 5, 6, true)
         + include_str!("../../gains.wgsl")
         + include_str!("../../column/records.wgsl")
-        + include_str!("../../column.wgsl")
+        + crate::column::source(true)
         + crate::flow::UNIFORM_CARRIAGE
-        + &super::sampling_source(true, false)
+        + &super::sampling_source(true, false, true)
         + super::PLAIN_QUERY;
     records::named(
         "river query shader",
@@ -272,9 +272,9 @@ fn query_records_match_the_shader_layout() {
     let source = Interaction::sample_source(0, 5, 6, true)
         + include_str!("../../gains.wgsl")
         + include_str!("../../column/records.wgsl")
-        + include_str!("../../column.wgsl")
+        + crate::column::source(true)
         + crate::flow::UNIFORM_CARRIAGE
-        + &super::sampling_source(false, false)
+        + &super::sampling_source(false, false, true)
         + super::PLAIN_QUERY;
     records::named(
         "water query shader",
@@ -324,9 +324,9 @@ fn query_records_match_the_shader_layout() {
 fn surf_query_passes_parse_with_all_shared_bindings() {
     let source = Interaction::sample_source(0, 5, 6, true)
         + include_str!("../../column/records.wgsl")
-        + include_str!("../../column.wgsl")
+        + crate::column::source(true)
         + crate::flow::UNIFORM_CARRIAGE
-        + &super::sampling_source(true, false)
+        + &super::sampling_source(true, false, true)
         + &crate::map_gpu::declarations_at(super::SURF_GROUP)
         + &crate::surf::SurfGpu::query_source(super::SURF_GROUP, super::SURF_BINDING);
     records::named("surf body query passes", &source, &[]);

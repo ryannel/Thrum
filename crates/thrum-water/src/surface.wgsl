@@ -1,5 +1,3 @@
-struct Field { displacement:vec4<f32>, slope:vec4<f32>, velocity:vec4<f32>, }
-fn add_field(a:Field,b:Field,w:f32)->Field {return Field(a.displacement+w*b.displacement,a.slope+w*b.slope,a.velocity+w*b.velocity);}
 fn displacement_texel(field: texture_2d_array<f32>, texel: vec2<i32>, layer: i32, side: i32, repeat: bool, mip: i32) -> vec4<f32> {
     let edge = vec2(side - 1);
     let at = select(clamp(texel, vec2(0), edge), texel & edge, repeat);

@@ -20,7 +20,7 @@ fn lent_wave_records_match_the_seas_host_layouts() {
     assert_eq!(field.len(), 1, "sea host record Field");
     records::named(
         "water surface Field",
-        &declaration(include_str!("../surface.wgsl"), "Field"),
+        &declaration(include_str!("../surface/field_math.wgsl"), "Field"),
         &field,
     );
 }

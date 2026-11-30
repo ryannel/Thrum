@@ -40,7 +40,7 @@ pub(crate) const SURF_EIGHT_METRE_RING_HALF_WIDTH: i32 = 40;
 pub(super) struct Prepared {
     pub(super) caustics: Option<Caustics>,
     pub(super) shafts: Option<shafts::Shafts>,
-    pub(super) ambient: thrum_sea::Ambient,
+    pub(super) ambient: Option<thrum_sea::Ambient>,
     pub(super) ambient_passes: usize,
     pub(super) rain: Option<Rain>,
     pub(super) query: Option<Readback>,
@@ -161,8 +161,8 @@ impl Prepared {
                 let view = self.map.as_ref().map(MapGpu::view);
                 let mut entries = field_entries(
                     &self.parameters,
-                    self.ambient.surface_views(),
-                    &pattern.samplers,
+                    self.ambient.as_ref().map(thrum_sea::Ambient::surface_views),
+                    Some(&pattern.samplers),
                     self.map.as_ref().zip(view.as_ref()),
                     self.interaction.as_ref(),
                 );
@@ -234,13 +234,16 @@ impl Prepared {
     }
 
     pub(super) fn graph(&self) -> EffectGraph {
-        let mut graph = self.ambient.graph();
+        let mut graph = self
+            .ambient
+            .as_ref()
+            .map_or_else(EffectGraph::default, thrum_sea::Ambient::graph);
         let wake = self
             .interaction
             .as_ref()
             .map(|interaction| interaction.declare(&mut graph));
         if self.query.is_some() {
-            Readback::declare(&self.ambient, &mut graph, wake.clone());
+            Readback::declare(self.ambient.as_ref(), &mut graph, wake.clone());
         }
         let surface_gather = self.gather.as_ref().is_some_and(|gather| gather.surface);
         let mut surface = declaration(surface_gather);
@@ -248,7 +251,10 @@ impl Prepared {
         if surface_gather {
             surface.images = optics::sampled(gather_index);
         }
-        surface.accesses = self.ambient.filtered_accesses();
+        surface.accesses = self
+            .ambient
+            .as_ref()
+            .map_or_else(Vec::new, thrum_sea::Ambient::filtered_accesses);
         surface.accesses.extend(wake.clone());
         let caustic_reads = self.caustics.as_ref().map(|_| surface.accesses.clone());
         let surf_cache = self
@@ -359,12 +365,17 @@ pub(super) fn new(
         .map_err(|e| e.to_string())?;
     let surf = map
         .surf_profile()
-        .filter(|_| mapped)
+        .filter(|_| mapped && !profile.omit_waves)
         .map(|profile| SurfGpu::new(device, surface.queue, map, profile))
         .transpose()
         .map_err(|error| error.to_string())?;
     let tidal_grid = mapped && map.surf_profile().is_none() && has_tidal_join(map);
-    let geometry = surface_mesh(mapped.then_some(map), tidal_grid, profile.underwater);
+    let geometry = surface_mesh(
+        mapped.then_some(map),
+        tidal_grid,
+        surf.is_some(),
+        profile.underwater,
+    );
     let count = u32::try_from(geometry.vertices.len()).map_err(|e| e.to_string())?;
     let (mesh, indices) = geometry.upload(device, surf.is_some() || profile.underwater)?;
     let surf_cache = surf
@@ -382,35 +393,51 @@ pub(super) fn new(
         })
         .transpose()
         .map_err(|error| error.to_string())?;
-    let flow_profile = mapped.then(|| map.flow_bands()).flatten();
-    let ambient = if let Some(flow) = flow_profile {
-        thrum_sea::Ambient::with_flow_bands(
-            device,
-            surface.queue,
-            profile.waves,
-            map.rain().is_some(),
-            flow,
-        )
-    } else if map.rain().is_some() {
-        thrum_sea::Ambient::with_rain(device, profile.waves)
+    let flow_profile = (mapped && !profile.omit_waves)
+        .then(|| map.flow_bands())
+        .flatten();
+    let ambient = if profile.omit_waves {
+        None
     } else {
-        thrum_sea::Ambient::new(device, profile.waves)
-    }
-    .map_err(|error| error.to_string())?;
-    let ambient_passes = ambient.graph().passes.len();
+        Some(
+            if let Some(flow) = flow_profile {
+                thrum_sea::Ambient::with_flow_bands(
+                    device,
+                    surface.queue,
+                    profile.waves,
+                    map.rain().is_some(),
+                    flow,
+                )
+            } else if map.rain().is_some() {
+                thrum_sea::Ambient::with_rain(device, profile.waves)
+            } else {
+                thrum_sea::Ambient::new(device, profile.waves)
+            }
+            .map_err(|error| error.to_string())?,
+        )
+    };
+    let ambient_passes = ambient
+        .as_ref()
+        .map_or(0, |ambient| ambient.graph().passes.len());
     let flow = flow_profile
-        .zip(ambient.flow_first_layer())
+        .zip(
+            ambient
+                .as_ref()
+                .and_then(thrum_sea::Ambient::flow_first_layer),
+        )
         .map(|(flow, first)| (flow.profile(), first));
-    let wind_samplers = field_samplers(surface, 0.0);
+    let wind_samplers =
+        (ambient.is_some() || whitewater.is_some()).then(|| field_samplers(surface, 0.0));
     let rain = map
         .rain()
-        .map(|model| {
+        .zip(ambient.as_ref())
+        .map(|(model, ambient)| {
             Rain::new(
                 device,
                 surface.queue,
                 model,
                 ambient.filtered_texture(0).expect("cascade array"),
-                wind_samplers[0].clone(),
+                wind_samplers.as_ref().expect("wind samplers")[0].clone(),
             )
         })
         .transpose()?;
@@ -440,7 +467,7 @@ pub(super) fn new(
             .map_err(|error| error.to_string())?;
         Some(Readback::new(
             device,
-            &ambient,
+            ambient.as_ref(),
             mailbox,
             interaction.as_ref(),
             query_map,
@@ -490,6 +517,9 @@ pub(super) fn new(
         mapped_at_creation: false,
     });
     let mut entries: Vec<_> = (0..5)
+        .filter(|&binding| {
+            binding == 0 || ambient.is_some() || binding == 3 && whitewater.is_some()
+        })
         .map(|binding| {
             let visibility = wgpu::ShaderStages::VERTEX_FRAGMENT;
             if binding == 0 {
@@ -524,14 +554,16 @@ pub(super) fn new(
     let map_view = map_gpu.as_ref().filter(|_| mapped).map(MapGpu::view);
     let mut bindings = field_entries(
         &parameters,
-        ambient.filtered_views(),
-        &wind_samplers,
+        ambient.as_ref().map(thrum_sea::Ambient::filtered_views),
+        wind_samplers.as_ref(),
         map_gpu.as_ref().zip(map_view.as_ref()),
         interaction.as_ref(),
     );
     let foam = whitewater.map(|(settings, report)| {
         if flow.is_some() {
-            bindings[1].resource = wgpu::BindingResource::TextureView(ambient.query_view());
+            bindings[1].resource = wgpu::BindingResource::TextureView(
+                ambient.as_ref().expect("flow bands").query_view(),
+            );
         }
         Foam::new(
             device,
@@ -544,6 +576,7 @@ pub(super) fn new(
             map_gpu.as_ref(),
             flow,
             plunge_capacity,
+            ambient.is_some(),
         )
     });
     let sheet = falls
@@ -561,10 +594,12 @@ pub(super) fn new(
     let shared_samplers = rain
         .as_ref()
         .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP)));
-    let samplers = shared_samplers.as_ref().unwrap_or(&wind_samplers);
+    let samplers = shared_samplers.as_ref().or(wind_samplers.as_ref());
     if rain.is_some() || flow.is_some() {
-        bindings[1].resource = wgpu::BindingResource::TextureView(&ambient.surface_views()[0]);
-        bindings[3].resource = wgpu::BindingResource::Sampler(&samplers[0]);
+        bindings[1].resource = wgpu::BindingResource::TextureView(
+            &ambient.as_ref().expect("wave arrays").surface_views()[0],
+        );
+        bindings[3].resource = wgpu::BindingResource::Sampler(&samplers.expect("wave samplers")[0]);
     }
     let fallback = foam.as_ref().map(|_| fallback_pattern(device));
     if let (Some(foam), Some(fallback)) = (&foam, &fallback) {
@@ -640,6 +675,7 @@ pub(super) fn new(
         surf_cache.as_ref(),
         has_shore(map),
         tidal_grid,
+        ambient.is_some(),
         rain.is_some(),
         flow,
         falls,
@@ -670,7 +706,7 @@ pub(super) fn new(
     let pattern = foam.as_ref().map(|_| Pattern {
         device: device.clone(),
         layout: layout.into_raw(),
-        samplers: samplers.clone(),
+        samplers: samplers.expect("foam sampler").clone(),
         shaft_image,
         bound: None,
         submitted: None,
@@ -764,34 +800,38 @@ fn field_samplers(surface: &SceneSurface<'_>, wind_min_mip: f32) -> [wgpu::Sampl
 
 fn field_entries<'a>(
     parameters: &'a wgpu::Buffer,
-    views: &'a [wgpu::TextureView; 2],
-    samplers: &'a [wgpu::Sampler; 2],
+    views: Option<&'a [wgpu::TextureView; 2]>,
+    samplers: Option<&'a [wgpu::Sampler; 2]>,
     map: Option<(&'a MapGpu, &'a wgpu::TextureView)>,
     interaction: Option<&'a Interaction>,
 ) -> Vec<wgpu::BindGroupEntry<'a>> {
     use wgpu::BindingResource::{Sampler, TextureView};
-    let mut bindings = vec![
-        wgpu::BindGroupEntry {
-            binding: 0,
-            resource: parameters.as_entire_binding(),
-        },
-        wgpu::BindGroupEntry {
-            binding: 1,
-            resource: TextureView(&views[0]),
-        },
-        wgpu::BindGroupEntry {
-            binding: 2,
-            resource: TextureView(&views[1]),
-        },
-        wgpu::BindGroupEntry {
+    let mut bindings = vec![wgpu::BindGroupEntry {
+        binding: 0,
+        resource: parameters.as_entire_binding(),
+    }];
+    if let Some(views) = views {
+        bindings.extend(
+            (1..=2)
+                .zip(views)
+                .map(|(binding, view)| wgpu::BindGroupEntry {
+                    binding,
+                    resource: TextureView(view),
+                }),
+        );
+    }
+    if let Some(samplers) = samplers {
+        bindings.push(wgpu::BindGroupEntry {
             binding: 3,
             resource: Sampler(&samplers[0]),
-        },
-        wgpu::BindGroupEntry {
-            binding: 4,
-            resource: Sampler(&samplers[1]),
-        },
-    ];
+        });
+        if views.is_some() {
+            bindings.push(wgpu::BindGroupEntry {
+                binding: 4,
+                resource: Sampler(&samplers[1]),
+            });
+        }
+    }
     if let Some((map, view)) = map {
         bindings.extend(map.entries(view));
         bindings.extend(map.hollows_entry());
@@ -853,6 +893,7 @@ fn surface_pipelines(
     cache: Option<&Cache>,
     shore: bool,
     tidal_grid: bool,
+    waves: bool,
     rain: bool,
     flow: Option<(thrum_water_model::FlowBandsProfile, u32)>,
     falls: Option<&falls::Falls>,
@@ -872,6 +913,7 @@ fn surface_pipelines(
             interaction.is_some(),
             foam,
             optics,
+            waves,
             rain,
             flow.is_some(),
             falls,
@@ -913,6 +955,11 @@ fn surface_pipelines(
             include_str!("map_gpu/river_surface_waves.wgsl"),
             include_str!("map_gpu/river_surface_depth.wgsl"),
         ));
+        suffix.push_str(if waves {
+            include_str!("map_gpu/river_swell.wgsl")
+        } else {
+            "fn river_swell(_point: vec2<f32>, _spacing: f32, _row: SurfaceRow) -> f32 { return 0.0; }\n"
+        });
         suffix.push_str(if flow.is_some() {
             include_str!("flow/river_column.wgsl")
         } else {
@@ -1076,6 +1123,7 @@ fn shader_source(
     wake: bool,
     foam: Option<&Foam>,
     optics: ShaderOptics,
+    waves: bool,
     rain: bool,
     flow: bool,
     falls: Option<&falls::Falls>,
@@ -1139,15 +1187,21 @@ fn shader_source(
         include_str!("field.wgsl"),
         Interaction::sample_source(3, 7, 8, wake),
         crate::flow::carriage_source(flow).into_owned()
-            + include_str!("surface.wgsl")
-            + if has_rivers {
-                "    let motion = river_surface_motion(point, row);\n"
+            + include_str!("surface/field_math.wgsl")
+            + &if waves {
+                let motion = if has_rivers {
+                    "    let motion = river_surface_motion(point, row);\n"
+                } else {
+                    "    let motion = cascade_motion(point, row.current, row.track, water.carriage.w, water.carriage.y);\n"
+                };
+                include_str!("surface.wgsl").to_owned() + motion
+                    + include_str!("surface_cascades.wgsl")
+                    + rain_geometry
+                    + if flow { include_str!("flow/geometry.wgsl") } else { "" }
+                    + "    return f;\n}\n"
             } else {
-                "    let motion = cascade_motion(point, row.current, row.track, water.carriage.w, water.carriage.y);\n"
+                include_str!("surface/still.wgsl").into()
             }
-            + include_str!("surface_cascades.wgsl")
-            + rain_geometry
-            + if flow { include_str!("flow/geometry.wgsl") } else { "" }
             + include_str!("surface_vertex.wgsl")
             + if has_rivers { "    body: u32,\n" } else { "" }
             + if flow { "    flow_gains: vec2<f32>,\n" } else { "" }
@@ -1177,7 +1231,8 @@ fn shader_source(
             } else {
                 "    let motion = cascade_motion(input.rest, row.current, row.track, water.carriage.w, water.carriage.y);\n"
             }
-            + include_str!("surface_shading.wgsl")
+            + if waves { include_str!("surface_shading.wgsl") }
+                else { include_str!("surface/still_shading.wgsl") }
             + rain_normal
             + if flow { include_str!("flow/normal.wgsl") } else { "" }
             + include_str!("surface_lighting.wgsl")
@@ -1617,6 +1672,7 @@ fn has_tidal_join(map: &thrum_water_model::Map) -> bool {
 fn surface_mesh(
     map: Option<&thrum_water_model::Map>,
     tidal_grid: bool,
+    surf: bool,
     retain_rest_mesh: bool,
 ) -> Geometry {
     let mut geometry = Geometry {
@@ -1641,7 +1697,6 @@ fn surface_mesh(
         geometry.join_indices();
         return geometry;
     };
-    let surf = map.surf_profile().is_some();
     for (body, receiver) in map_gpu::river_receivers(map).into_iter().enumerate() {
         let Some(declaration) = map.body(body) else {
             break;

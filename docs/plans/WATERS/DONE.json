@@ -2295,8 +2295,8 @@
           "ask": "Can a caller list and set these knobs through the shared interface without knowing about water? Do thrum-water and thrum-sea use each cadence for its declared work, with only whole visual-only wind cascades skipping transforms and mip generation and the same physical bands admitted to body queries at both settings?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/runtime-knobs.md",
           "verdict": "",
           "review": ""
         },
@@ -2308,7 +2308,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP10/gale-cost-2c33871a5f0d.json",
+          "evidence": ".orchestrate/evidence/WATERS/WP10/gale-cost-3a40ea2ed8a6.json",
           "verdict": "",
           "review": ""
         },

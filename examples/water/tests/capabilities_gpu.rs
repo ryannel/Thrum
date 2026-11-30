@@ -3,6 +3,93 @@
 mod support;
 
 thrum_test_support::macos_gpu_test! {
+fn see_through_water_gathers_a_submerged_panel_without_reflections() {
+    use support::optics::{Panel, Rig, camera, sun, water_configured};
+    use thrum_water::{Optics, OpticsPaths, Profile};
+
+    let Some(gpu) = thrum_test_support::gpu("see-through optics", Some(wgpu::Backend::Metal)) else { return };
+    let view = camera([0.0, 3.0, -3.0], [0.0, -0.3, 1.0], 0.7, 1.0 / 1024.0);
+    let panel = Panel { centre: [0.0, -0.32, 1.0], half_size: [0.6, 0.05, 0.6], radiant: true };
+    let render = |enabled| {
+        let mut rig = Rig::new(&gpu, &view, sun(2.0, 0.0), &[panel], None);
+        let options = Optics { paths: OpticsPaths { see_through: enabled, ..OpticsPaths::default() }, ..Optics::default() };
+        let water = water_configured(Some((-0.75, [-8.0, -8.0], 32.0)), Profile {
+            optics: Some(options), ..Profile::default()
+        });
+        rig.host.set_scene_contribution(Box::new(water)).expect("optics profile");
+        rig.host.set_timing_requested(true);
+        let (sample, _, colour) = rig.scene_colour_with_sample();
+        let timings = sample.gpu_pass_ns.expect("Metal pass receipt");
+        assert_eq!(timings.passes().iter().any(|pass| pass.name.contains("water gather")), enabled);
+        colour
+    };
+    let opaque = render(false);
+    let transparent = render(true);
+    assert!(transparent.iter().zip(&opaque).any(|(a, b)| a[0] > b[0] + 0.05));
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn an_omitted_wave_field_leaves_the_map_and_body_query_running() {
+    use std::time::Duration;
+    use support::optics::{Rig, camera, sun, water_with_spectrum};
+    use thrum_app::sky::StillWorld;
+    use thrum_render::{extract::SourceTick, runtime::FrameWorld};
+    use thrum_water::{Optics, OpticsPaths, Profile, interaction, query::{BodyQuery, QueryLimits, QueryPoint}};
+
+    let Some(gpu) = thrum_test_support::gpu("wave-free water", Some(wgpu::Backend::Metal)) else { return };
+    let spectrum = thrum_sea_model::Spectrum::build(&water_scene::forcing()).expect("active input spectrum");
+    let view = camera([0.0, 4.0, -4.0], [0.0, 0.0, 4.0], 0.7, 1.0/1024.0);
+    let mut rig = Rig::new(&gpu, &view, sun(1.0, 0.0), &[], None);
+    let step = Duration::from_secs_f64(1.0 / 60.0);
+    *rig.host.world_mut() = StillWorld::with_tick_duration(step).expect("fixture clock");
+    let validation = rig.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let profile = Profile {
+        omit_waves: true,
+        optics: Some(Optics { paths: OpticsPaths::default(), ..Optics::default() }),
+        query: Some(QueryLimits { points: 1, max_age: 3 }),
+        interaction: Some(interaction::Limits::default()),
+        ..Profile::default()
+    };
+    let mut water = water_with_spectrum(Some((-2.0, [-4.0, -4.0], 8.0)), profile, spectrum);
+    water.enable_foam([0.0, 0.0]).expect("independent whitewater");
+    let report = water.report();
+    let mailbox = water.query_mailbox().expect("query capability");
+    rig.host.set_scene_contribution(Box::new(water)).expect("still water preparation");
+    let graph = rig.host.scene_graph().expect("still water graph");
+    assert!(graph.pass_names().all(|pass| !pass.starts_with("sea ") && !pass.contains("water gather")));
+
+    for _ in 0..3 {
+        rig.frame();
+    }
+    {
+        let report = report.lock().expect("submitted water");
+        assert!(report.submitted_wind_bands.is_none() && report.submitted_long_cache.is_none());
+        assert!(report.resources.iter().all(|(name, _)| !name.starts_with("sea ") && !name.contains("gather")));
+        assert!(report.foam.is_some() && report.interaction.is_some());
+    }
+    let endpoint = rig.host.world().source();
+    let use_endpoint = SourceTick { tick: endpoint.tick + 1, ..endpoint };
+    mailbox.post(endpoint, vec![BodyQuery {
+        id: 1,
+        generation: 1,
+        points: vec![QueryPoint { position: [0.0, 0.0], radius: 0.0, use_tick: use_endpoint.tick }],
+    }]);
+    rig.host.ask_tick_stage().expect("still column query");
+    rig.device.poll(wgpu::PollType::wait_indefinitely()).expect("query readback");
+    let body = mailbox.drain(use_endpoint, step).pop().expect("still column answer");
+    let answer = body.points[0];
+    assert!(answer.surface.wet);
+    assert_eq!(answer.surface.sample.height.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(answer.surface.depth.to_bits(), 2.0_f64.to_bits());
+    assert!(!answer.supported[..4].iter().any(|&supported| supported));
+    if let Some(error) = pollster::block_on(validation.pop()) {
+        panic!("wave-free work must validate without wave bindings: {error}");
+    }
+}
+}
+
+thrum_test_support::macos_gpu_test! {
 fn wave_only_and_full_open_sea_have_the_same_submitted_colour() {
     use std::time::Duration;
     use support::optics::{EXTENT, Rig, camera, sun, water_with_spectrum};

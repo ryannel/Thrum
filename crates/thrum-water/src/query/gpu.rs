@@ -200,7 +200,7 @@ impl Slot {
     fn new(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
-        cascades: &wgpu::TextureView,
+        cascades: Option<&wgpu::TextureView>,
         count: u64,
         rivers: bool,
         flow: bool,
@@ -255,11 +255,13 @@ impl Slot {
                 binding: 3,
                 resource: answers.as_entire_binding(),
             },
-            wgpu::BindGroupEntry {
+        ];
+        if let Some(cascades) = cascades {
+            entries.push(wgpu::BindGroupEntry {
                 binding: 4,
                 resource: wgpu::BindingResource::TextureView(cascades),
-            },
-        ];
+            });
+        }
         let wake_settings = wake.map(|_| {
             buffer(
                 device,
@@ -398,7 +400,7 @@ fn buffer(
 impl Readback {
     pub(crate) fn new(
         device: &thrum_render::runtime::DeviceSite,
-        ambient: &thrum_sea::Ambient,
+        ambient: Option<&thrum_sea::Ambient>,
         mailbox: QueryMailbox,
         wake: Option<&Interaction>,
         surf: Option<(MapGpu, &SurfGpu)>,
@@ -422,9 +424,9 @@ impl Readback {
             },
             Interaction::sample_source(0, 5, 6, wake.is_some()),
             include_str!("../column/records.wgsl"),
-            include_str!("../column.wgsl").to_owned()
+            crate::column::source(ambient.is_some()).to_owned()
                 + &crate::flow::carriage_source(flow.is_some()),
-            sampling_source(rivers, flow.is_some()),
+            sampling_source(rivers, flow.is_some(), ambient.is_some()),
             surf_source,
         );
         let source = if let Some((profile, first)) = flow {
@@ -442,13 +444,15 @@ impl Readback {
             binding::storage(1, visibility, true, 0),
             binding::storage(2, visibility, true, 0),
             binding::storage(3, visibility, false, 0),
-            binding::texture(
+        ];
+        if ambient.is_some() {
+            layout.push(binding::texture(
                 4,
                 visibility,
                 wgpu::TextureSampleType::Float { filterable: true },
                 wgpu::TextureViewDimension::D2Array,
-            ),
-        ];
+            ));
+        }
         if wake.is_some() {
             layout.extend(Interaction::sample_layout(5, visibility));
         }
@@ -543,7 +547,7 @@ impl Readback {
             Slot::new(
                 device,
                 &layout,
-                ambient.query_view(),
+                ambient.map(thrum_sea::Ambient::query_view),
                 count,
                 rivers,
                 flow.is_some(),
@@ -571,23 +575,26 @@ impl Readback {
     }
 
     pub(crate) fn declare(
-        ambient: &thrum_sea::Ambient,
+        ambient: Option<&thrum_sea::Ambient>,
         graph: &mut EffectGraph,
         wake: Option<EffectAccess>,
     ) {
-        let mut fields = ambient.filtered_accesses();
-        let cascade = fields[0].resource;
-        if ambient.flow_first_layer().is_some() {
-            fields.retain(|access| access.resource == cascade);
-        } else {
-            fields.truncate(1);
-        }
-        // The cascade texture is allocated by Ambient and retained across views.
-        graph.resources[cascade].1 = ResourceScope::Persistent {
-            owner: 0x7761_7465,
-            epoch: 0,
-            initialized: false,
-        };
+        let fields = ambient.map_or_else(Vec::new, |ambient| {
+            let mut fields = ambient.filtered_accesses();
+            let cascade = fields[0].resource;
+            if ambient.flow_first_layer().is_some() {
+                fields.retain(|access| access.resource == cascade);
+            } else {
+                fields.truncate(1);
+            }
+            // Ambient retains the cascade texture across views.
+            graph.resources[cascade].1 = ResourceScope::Persistent {
+                owner: 0x7761_7465,
+                epoch: 0,
+                initialized: false,
+            };
+            fields
+        });
         graph.tick_passes.push(TickPass {
             name: QUERY_PASS.into(),
             reads: fields.into_iter().chain(wake).collect(),

@@ -162,6 +162,17 @@ pub struct Spectrum {
 }
 
 impl Spectrum {
+    /// A still field with no spectral components or slope tail.
+    #[must_use]
+    pub fn still() -> Self {
+        Self {
+            long: Vec::new(),
+            cascades: [160.0, 37.0, 9.0]
+                .map(|length| Cascade::from_components(length, None, Vec::new())),
+            tail_slope_variance: 0.0,
+        }
+    }
+
     /// Construct the fixed 192-component / three 256-square cascade profile.
     /// Quadrature: composite midpoint in log k, 512 subintervals per long cell;
     /// lattice weights are conservatively normalized to that band's integral.

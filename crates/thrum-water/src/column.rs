@@ -15,6 +15,22 @@ pub(crate) struct Component {
 
 pub(crate) const COMPONENT_LIMIT: usize = 192;
 
+pub(super) fn source(waves: bool) -> &'static str {
+    if waves {
+        concat!(
+            include_str!("column.wgsl"),
+            include_str!("column/periodic_texel.wgsl")
+        )
+    } else {
+        concat!(
+            include_str!("column.wgsl"),
+            "fn periodic_texel(_uv: vec2<f32>, _layer: i32, _mip: i32) -> vec4<f32> {
+                return vec4(0.0);
+            }\n"
+        )
+    }
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "f32 upper bounds are rounded outwards before upload"
