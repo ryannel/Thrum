@@ -1323,7 +1323,7 @@ fn overlay_source(waves: SurfaceWaves, foam: bool, rivers: bool, shore: bool) ->
         "fn overlay_stocks(_point: vec2<f32>, _current: vec2<f32>) -> vec4<f32> { return vec4(0.0); }"
     };
     let shore = if shore {
-        SurfGpu::source(1, 0) + include_str!("overlay_shore.wgsl")
+        SurfGpu::transform_source(1, 0) + include_str!("overlay_shore.wgsl")
     } else {
         "fn overlay_shore(_input: VertexOut) -> vec4<f32> { return vec4(0.0); }".into()
     };

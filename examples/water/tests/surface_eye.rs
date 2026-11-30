@@ -13,7 +13,11 @@ pub(super) struct Placement {
 }
 
 enum Measurement {
-    LowEye(f32),
+    LowEye {
+        top: f32,
+        requested: f32,
+        bed: Option<f64>,
+    },
     CrestSection(Vec<[f32; 3]>),
 }
 
@@ -31,7 +35,12 @@ impl Placement {
         let tick = u32::try_from(sample.tick).expect("fixed inspection tick");
         let presentation_seconds = (f64::from(tick) - 1.0 + f64::from(sample.presentation_alpha))
             * std::time::Duration::from_secs_f64(1.0 / 60.0).as_secs_f64();
-        let Measurement::LowEye(top) = &self.measurement else {
+        let Measurement::LowEye {
+            top,
+            requested,
+            bed,
+        } = &self.measurement
+        else {
             if let Measurement::CrestSection(points) = &self.measurement {
                 record["crest_section"] = json!({
                     "source": "water depth after displaced triangles, before reconstruction",
@@ -43,9 +52,10 @@ impl Placement {
             return;
         };
         let clearance = eye[1] - top;
-        assert!((clearance - 1.0).abs() < 0.001);
+        assert!((clearance - requested).abs() < 0.001);
         record["surface_relative"] = json!({
             "top_surface_m": top,
+            "ground_below_eye_m": bed,
             "eye_height_m": eye[1],
             "clearance_m": clearance,
             "probe_tick": self.probe.tick,
@@ -60,23 +70,33 @@ impl Placement {
 pub(super) fn place(
     fixture: &mut Fixture,
     depth: &DepthTap,
+    probe_bed: Option<&thrum_water_model::Map>,
     params: &str,
     time: f64,
 ) -> Option<Placement> {
     let mut controls: Value = serde_json::from_str(params).expect("checkpoint parameters");
-    let eye_height = controls["camera.height"].as_f64()?.to_bits();
-    let low = eye_height == 1.0_f64.to_bits();
-    if !low && eye_height != 10.0_f64.to_bits() {
-        return None;
-    }
-    let model = fixture.game.controls();
-    let pitch = model.lookup("camera.pitch").expect("camera pitch");
-    let thrum_app::sky::Value::Number(pitch) = model.value(pitch) else {
-        panic!("camera pitch is numeric");
+    let requested = if controls["camera.channel"].as_u64() == Some(8) {
+        Some(2.0)
+    } else {
+        match controls["camera.height"].as_f64()?.to_bits() {
+            height if height == 1.0_f64.to_bits() => Some(1.0),
+            height if height == 10.0_f64.to_bits() => None,
+            _ => return None,
+        }
     };
-    let pitch = *pitch;
-    if low {
-        controls["camera.pitch"] = json!(-89.99);
+    let angle = if controls["camera.channel"].is_number() {
+        "camera.nadir"
+    } else {
+        "camera.pitch"
+    };
+    let model = fixture.game.controls();
+    let angle_id = model.lookup(angle).expect("camera angle");
+    let thrum_app::sky::Value::Number(saved_angle) = model.value(angle_id) else {
+        panic!("camera angle is numeric");
+    };
+    let saved_angle = *saved_angle;
+    if requested.is_some() {
+        controls[angle] = json!(if angle == "camera.nadir" { 1.0 } else { -89.99 });
         controls["camera.vertical_offset"] = json!(8.0);
         fixture.parameters(&controls.to_string());
     }
@@ -95,7 +115,7 @@ pub(super) fn place(
             None,
         )
         .expect("probe view");
-    let [x, _, z] = frame.view.camera_position();
+    let [x, y, z] = frame.view.camera_position();
     let matrix = glam::Mat4::from_cols_array_2d(&frame.view.view_proj_columns());
     let [width, height] = fixture.extent;
     let depths = depth.read(fixture);
@@ -104,7 +124,7 @@ pub(super) fn place(
         (value > 0.0).then(|| world_at(matrix, fixture.extent, pixel, value))
     };
     let centre = [width / 2, height / 2];
-    let measurement = if low {
+    let measurement = if let Some(requested) = requested {
         let points = [
             [centre[0] - 1, centre[1]],
             centre,
@@ -116,10 +136,26 @@ pub(super) fn place(
         // Intersect the plane measured immediately below the camera with the
         // vertical through the eye, accounting for the probe's slight tilt.
         let top = a.y - (normal.x * (x - a.x) + normal.z * (z - a.z)) / normal.y;
-        controls["camera.vertical_offset"] = json!(top);
-        controls["camera.pitch"] = json!(pitch);
+        let bed = probe_bed.map(|map| {
+            let row = map
+                .sample([f64::from(x), f64::from(z)])
+                .expect("lake probe bed");
+            let bed = row.bed.expect("lake probe on the prepared map");
+            assert_eq!(row.body, 1, "probe is over the lake");
+            assert!(
+                f64::from(top) > bed + 0.05,
+                "sampled depth hit is above the lake bed"
+            );
+            bed
+        });
+        controls["camera.vertical_offset"] = json!(top + requested - (y - 8.0));
+        controls[angle] = json!(saved_angle);
         fixture.parameters(&controls.to_string());
-        Measurement::LowEye(top)
+        Measurement::LowEye {
+            top,
+            requested,
+            bed,
+        }
     } else {
         // Keep the shot's camera so its section follows visible wave faces all
         // the way out from the foot of the frame instead of crossing the trough

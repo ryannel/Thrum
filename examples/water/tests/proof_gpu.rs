@@ -384,9 +384,17 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         return;
     }
     let surface_eye = (mode == "fixed"
-        && matches!(settings(), Settings::OpticsSea(_))
+        && (matches!(settings(), Settings::OpticsSea(_)) || channel_route())
         && std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("surface-relative"))
     .then(support::depth::DepthTap::default);
+    let probe_bed = if let (Some(_), Settings::Channel(wind)) = (&surface_eye, settings()) {
+        Some(
+            water_scene::channel::map(&water_scene::channel::forcing(wind), true)
+                .expect("authored channel probe map"),
+        )
+    } else {
+        None
+    };
     let mut yard_map = None;
     let mut fixture = if let Settings::RainYard(wind) = settings() {
         let (game, report, map, _) =
@@ -775,7 +783,7 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 let open_sea_stills = matches!(settings(), Settings::OpticsSea(_))
                     && (surface_eye.is_some()
                         || std::env::var("THRUM_WATER_ROUTE").as_deref() == Ok("wind-stills"));
-                if open_sea_stills {
+                if open_sea_stills || surface_eye.is_some() && channel_route() {
                     // Warm the same transported stocks that the live view exposes.
                     // Stay in successive ticks so the still captures a real settled crest.
                     for tick in (1..=24).rev() {
@@ -787,9 +795,9 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                         fixture.frame_without_timings(time - f64::from(index) * 0.10);
                     }
                 }
-                let placement = surface_eye
-                    .as_ref()
-                    .and_then(|depth| surface_eye::place(&mut fixture, depth, &params, time));
+                let placement = surface_eye.as_ref().and_then(|depth| {
+                    surface_eye::place(&mut fixture, depth, probe_bed.as_ref(), &params, time)
+                });
                 fixture
                     .host
                     .enable_submitted_capture_with_limits(session, limits())

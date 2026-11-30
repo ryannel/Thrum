@@ -126,7 +126,7 @@ pub fn map(forcing: &Forcing, running: bool) -> Result<Map, Box<dyn Error>> {
 }
 
 /// Inspection views of the outlet and the lake that feeds it.
-pub const VIEWS: [Camera; 8] = [
+pub const VIEWS: [Camera; 10] = [
     Camera::look_at([205.0, 14.2, 10.5], [215.0, 11.6, 4.5], 61.0),
     Camera::look_at([233.0, 11.7, 13.0], [233.0, 9.4, 3.0], 61.0),
     Camera::look_at([252.0, 10.2, 9.0], [265.0, 6.9, 4.8], 60.0),
@@ -135,6 +135,8 @@ pub const VIEWS: [Camera; 8] = [
     Camera::look_at([257.0, 9.5, 13.0], [257.0, 7.2, 3.0], 61.0),
     Camera::look_at([171.0, 14.0, 34.0], [187.0, 11.2, 12.0], 64.0),
     Camera::look_at([171.0, 52.0, 34.0], [187.0, 11.2, 12.0], 64.0),
+    Camera::look_at([183.0, 14.0, 5.0], [198.0, 11.2, 27.0], 64.0),
+    Camera::look_at([183.0, 52.0, 5.0], [198.0, 11.2, 27.0], 64.0),
 ];
 
 /// The authored channel and its live float, with diagnostics for submitted foam.
@@ -170,9 +172,10 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         max_age: 8,
     });
     let fallback = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
-    let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
     let (z, x) = forcing.wind_direction.sin_cos();
     let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
+    let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_crest_wind(wind.as_vec2().to_array());
     let hulls = water.enable_foam(wind.as_vec2().to_array())?;
     let report = water.report();
     let foam = water.tap_foam();
@@ -182,9 +185,18 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
     water = water.with_field_overlay(selection.clone());
     let overlay = crate::live_wind::OverlayControl::new(&mut controls, selection)?;
     let camera = controls
-        .slider("camera.channel", "Channel and lake view", 0.0..=7.0)
+        .slider("camera.channel", "Channel and lake view", 0.0..=9.0)
         .step(1.0)
         .default(2.0)
+        .add()?;
+    let vertical = controls
+        .slider("camera.vertical_offset", "Camera offset (m)", -8.0..=8.0)
+        .default(0.0)
+        .add()?;
+    let down = controls
+        .slider("camera.nadir", "Look down", 0.0..=1.0)
+        .step(1.0)
+        .default(0.0)
         .add()?;
     let lake = controls
         .slider("lake.stage", "Lake stage (m)", 0.0..=1.0)
@@ -213,6 +225,13 @@ pub fn build(wind: Wind, draw_water: bool, running: bool) -> Result<Scene, Box<d
         )]
         let index = c.get(camera).round() as usize;
         sky.camera = VIEWS[index];
+        let offset = c.get(vertical);
+        sky.camera.position[1] += offset;
+        sky.camera.target[1] += offset;
+        if c.get(down) > 0.5 {
+            let [x, y, z] = sky.camera.position;
+            sky.camera.target = [x + 0.0002, y - 1.0, z];
+        }
         sky.sun_elevation_degrees = c.get(sun);
         sky.sun_azimuth_degrees = 165.0;
         solar_time(c, sky);

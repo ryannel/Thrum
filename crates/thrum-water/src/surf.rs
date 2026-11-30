@@ -49,12 +49,17 @@ pub(crate) struct SurfGpu {
 }
 
 impl SurfGpu {
-    pub(crate) fn source(group: u32, first: u32) -> String {
+    pub(crate) fn transform_source(group: u32, first: u32) -> String {
         format!(
             "const SURF_GROUP = {group}u; const SURF_FIRST = {first}u;\n\
              const SURF_SECTORS = {SECTORS}u; const SURF_RUNGS = {RUNGS}u;\n\
              const SURF_LAG_LAYERS = {LAG_LAYERS}u; const SURF_EXPOSURE_LAYERS = {EXPOSURE_LAYERS}u;\n"
         ) + &shoaling::source()
+            + include_str!("surf/transform.wgsl")
+    }
+
+    pub(crate) fn source(group: u32, first: u32) -> String {
+        Self::transform_source(group, first)
             + include_str!("surf.wgsl")
             + include_str!("surf/shoaling.wgsl")
     }

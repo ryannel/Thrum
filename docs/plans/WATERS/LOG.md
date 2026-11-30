@@ -2486,3 +2486,10 @@
   reconstruction. Held height toggles restored the same pixels on both hosts.
   The full field and route inspection in WP10.9 remains open.
   [Typed controls and overlay receipts](../../../.orchestrate/evidence/WATERS/WP10/live-typed-controls.md).
+- 2026-11-30 WP10.3 reached the three-look stop. Portable Metal and hardware
+  Chrome both show the 40 m Trade/Gale separation, whitewater outside the
+  glitter and a visible turn in detached spray. The dominant crowns remain
+  broad and patterned. Ageing foam stays in broad patches through the turn.
+  WP10.3 and WP10.8 remain open. The third renderer is the retained work
+  package checkpoint, with the second look kept as a foam reference.
+  [Three whole-Gale looks](../../../.orchestrate/evidence/WATERS/WP10/gale-whole-look-review.md).
