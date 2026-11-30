@@ -80,6 +80,16 @@
     ],
     "evidence": ".orchestrate/evidence/RENDER-2D/WP6/README.md"
   },
+  "render_2d_picture_appearance": {
+    "scope": "RENDER-2D WP7 picture-local world sprite appearance",
+    "implementation": "A 2D source can change a retained world row's frame, tint, flash, flip, scale, pivot offset and visibility for one picture. The GPU interpolates both published poses before applying the picture transform. Separate extraction marks cover selectable art or allow transforms in the retained order. Host validation can sample the view alone.",
+    "functional_validation": "Both Mac Metal recipes verified submitted pixels at two alphas, flash on opaque black, discard isolation, the art and transform order bands, address reuse and the view-only lifecycle. The cooked-sheet Metal fixture verified the same name through a repack, removal and base appearance restoration.",
+    "experienced_quality": "Game and display assessment pending.",
+    "platform_cost_baselines": {
+      "mac-metal": "The small Metal fixture observed one 128-byte row write for a changed or expired visible override and zero row or order bytes when it repeats unchanged. Hiding and restoring in the two-row fixture wrote four and eight order bytes respectively."
+    },
+    "evidence": ".orchestrate/evidence/RENDER-2D/WP7/README.md"
+  },
   "showcase_m9": {
     "scope": "The authored lookout rim and sunrise stop",
     "implementation": "The terrain resolves the lookout top and face on separate normals. The sunrise preset holds 6.32 h. The regenerated exit layout and the seven route pins follow the new terrain.",

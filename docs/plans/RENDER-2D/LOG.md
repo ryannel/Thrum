@@ -390,3 +390,12 @@
   Extraction marks rows that may move or grow for a picture. Their same-layer neighbours use the band even
   before a frame function supplies a transform. WP7.1 reads the flash on black and adds the 52-unit overlap
   to the existing clip case. WP7.2 traces both pose endpoints and the overrides to the draw.
+
+## WP7 Appearance for one picture
+
+- 2026-11-30 Retained world rows accept picture-local art, flash and transforms. The GPU applies scale and
+  pivot offset after interpolating the published endpoints. Extraction marks decide the retained order bound.
+  Host creation, resize and replacement validate the view through a separate source method.
+- Both Mac Metal recipes passed the submitted-pixel fixture, including the two overlap distances, discard
+  isolation and the callback lifecycle. The cooked Metal fixture proved that a selected name follows its
+  new packed rectangle and pivot-relative trim. [Builder evidence](../../../.orchestrate/evidence/RENDER-2D/WP7/README.md)
