@@ -265,6 +265,78 @@ fn rays_enter_the_solid_union_at_tile_and_map_joins() -> Result {
 }
 
 #[test]
+fn tiled_face_rays_match_the_same_rect_at_a_row_join() -> Result {
+    const RECTANGLE: Layer = Layer::new("rectangle");
+    let mut game = Game::new("Tiled wall face")
+        .tick_rate(1)
+        .scene(|scene: &mut Scene| {
+            scene.tiles(Tileset::new("stone").solid('#', WALL));
+            scene.on_enter(|room: Content<'_, Room>, mut level: LevelMut2d<'_>| {
+                level.load(&room.get(test_id("column")).map);
+                level.add_rect(Rect::new(vec2(0, 0), vec2(1, 2)), RECTANGLE);
+            });
+        })
+        .test_setup()
+        .with_content(
+            "column",
+            Room {
+                map: Tilemap::from_rows(["#", "#"]),
+            },
+        )
+        .start()?;
+    let actor = game.spawn((Transform2d::at(2, 1), Collider2d::circle(0.25).on(ACTORS)))?;
+    for (from, to, fraction, speed) in [
+        (vec2(0, 1), vec2(3, 1), 0.0, 3),
+        (vec2(0, 1), vec2(3, 2), 0.0, 3),
+        (vec2(0, 1), vec2(3, 0), 0.0, 3),
+        (vec2(0, 1), vec2(-3, 1), 0.0, -3),
+        (vec2(0, 1), vec2(0, 2), 0.0, 0),
+        (vec2(-2, 0), vec2(2, 2), 0.5, 4),
+        (vec2(-2, 2), vec2(2, 0), 0.5, 4),
+        (
+            vec2(-197_720, 1),
+            vec2(147_337, 1),
+            197_720.0 / 345_057.0,
+            345_057,
+        ),
+    ] {
+        let level = game.level2d();
+        let rectangle = level.ray(from, to).on(RECTANGLE).first_hit().unwrap();
+        let assert_contact = |hit: Hit| {
+            assert_eq!((hit.entity, hit.layer), (None, WALL));
+            assert_eq!(hit.normal, vec2(-1, 0), "ray {from:?} to {to:?}");
+            assert_eq!(
+                (hit.fraction, hit.depth, hit.approach_speed),
+                (num(fraction), Num::ZERO, Num::from(speed))
+            );
+            assert_eq!(hit.normal, rectangle.normal);
+            assert_eq!(hit.point, rectangle.point);
+            assert_eq!(hit.mover_position, rectangle.mover_position);
+            assert_eq!(hit.remaining_motion, rectangle.remaining_motion);
+            assert_eq!(hit.approach_speed, rectangle.approach_speed);
+        };
+        assert_contact(
+            level
+                .ray(from, to)
+                .on(WALL)
+                .first_hit()
+                .unwrap_or_else(|| panic!("ray from {from:?} to {to:?} missed the wall")),
+        );
+        assert_contact(game.run(move |space: Space2d<'_>| {
+            space.ray(from, to).on((WALL, ACTORS)).first_hit().unwrap()
+        })?);
+    }
+    game.run(move |space: Space2d<'_>| {
+        let hit = space
+            .ray(vec2(3, 1), vec2(0, 1))
+            .on((WALL, ACTORS))
+            .first_hit()
+            .unwrap();
+        assert_eq!((hit.entity, hit.layer), (Some(actor), ACTORS));
+    })
+}
+
+#[test]
 fn a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall() -> Result {
     let game = Game::new("Tiled wall")
         .scene(|scene: &mut Scene| {

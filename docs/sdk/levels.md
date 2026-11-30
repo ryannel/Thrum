@@ -16,6 +16,8 @@ and checked record references. `TestSetup::with_content` goes through the same c
 Write a `Mark`, `Layer` or `Part` as a quoted name in RON, such as `"start"`. The name matches the
 same value declared in Rust. Write `Text<N>` as a quoted string. It keeps up to `N` bytes on a
 UTF-8 character boundary, as `Text::from` does.
+Write a `TickNumber` as a nonnegative whole tick count, such as `120`. A `Rot3` uses the angle
+syntax `Degrees(90)` or `Turns(0.25)` for a rotation about the Y axis.
 
 A scene's `Tileset` gives each glyph its meaning. Use `LevelMut2d::load` in an enter function and
 `add_tiles` to place another map at an offset. Columns and rows in `Placed::cell` start at the upper

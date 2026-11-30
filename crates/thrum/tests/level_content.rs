@@ -232,12 +232,15 @@ struct Checkpoint {
     layer: Layer,
     socket: Part,
     label: Text<10>,
+    when: TickNumber,
+    facing: Rot3,
     map: Tilemap,
 }
 
 #[test]
-fn authored_names_and_bounded_text_load_and_reach_level_queries() -> Result {
-    let game = Game::new("Authored checkpoint")
+fn authored_world_values_reach_rules_and_level_queries() -> Result {
+    let mut game = Game::new("Authored checkpoint")
+        .tick_rate(60)
         .content::<Checkpoint>(folder("checkpoint"))
         .scene(|scene: &mut Scene| {
             scene.tiles(
@@ -264,7 +267,11 @@ fn authored_names_and_bounded_text_load_and_reach_level_queries() -> Result {
     assert_eq!(hit.point, vec2(1, 0.5));
     assert_eq!(checkpoint.socket, Part::new("wing"));
     assert_eq!(checkpoint.label.as_str(), "Rooftop ");
-    Ok(())
+    game.run(|checkpoints: Content<'_, Checkpoint>, tick: Tick| {
+        let checkpoint = checkpoints.get(test_id("rooftops"));
+        assert_eq!(checkpoint.when, tick.after(seconds(2)));
+        assert_eq!(checkpoint.facing, Rot3::about_y(Angle::degrees(90)));
+    })
 }
 
 #[derive(Resource)]

@@ -60,18 +60,11 @@ pub(super) fn contacts(
         }
         for &(index, hit) in group {
             let core = region.box_core(index);
-            if hit.fraction == Num::ZERO.0 {
-                if !penetrating
-                    && region.exposed(
-                        core,
-                        from_planar(hit.mover_position),
-                        from_planar(hit.normal),
-                    )
-                {
-                    emit(index, hit);
-                }
-            } else if let Some(arrival) = region.arrival(core, path, hit) {
-                emit(index, arrival);
+            if hit.fraction == Num::ZERO.0 && penetrating {
+                continue;
+            }
+            if let Some(contact) = region.contact(core, path, hit) {
+                emit(index, contact);
             }
         }
     }
@@ -161,7 +154,26 @@ impl Region<'_> {
         covered.into_iter().all(|seen| seen)
     }
 
-    fn arrival(
+    fn contact(&self, core: BoxCore, path: &BodyPath, hit: CircleContact) -> Option<CircleContact> {
+        if self.radius == 0 {
+            return self.sharp_contact(core, path, hit);
+        }
+        let at = from_planar(hit.mover_position);
+        let normal = from_planar(hit.normal);
+        if hit.fraction == Num::ZERO.0 {
+            let mut covered = false;
+            self.nearby(at, Vec2::ZERO, |other| {
+                covered |= self.enters(other, at, normal);
+            });
+            return (!covered).then_some(hit);
+        }
+        let (step, _) = path.leg_at(Num(hit.fraction));
+        let witness = core.boundary_point(at, normal, self.radius);
+        (normal.dot(step) < 0 && !self.covers_interior(witness) && self.enters(core, witness, step))
+            .then_some(hit)
+    }
+
+    fn sharp_contact(
         &self,
         core: BoxCore,
         path: &BodyPath,
@@ -170,26 +182,38 @@ impl Region<'_> {
         let at = from_planar(hit.mover_position);
         let reported = from_planar(hit.normal);
         let (step, duration) = path.leg_at(Num(hit.fraction));
-        let normal = if reported.dot(step) < 0 {
-            reported
-        } else if self.radius == 0 && (step.x == 0) != (step.y == 0) {
-            -vec2(step.x.sign(), step.y.sign())
-        } else {
-            return None;
-        };
-        let witness = core.boundary_point(at, normal, self.radius);
-        if normal != reported {
-            // At a corner the individual box can report the face parallel
-            // to the path. Use the entering face only if this hit lies on it.
+        let initial = hit.fraction == Num::ZERO.0;
+        let tolerance = self.tolerance(core, at);
+        let tolerance = vec2(tolerance, tolerance)
+            + if initial {
+                Vec2::ZERO
+            } else {
+                // Interpolation can lose precision when a long leg crosses
+                // the origin. Allow that rounding on each moving axis.
+                vec2(step.x.abs(), step.y.abs()) * Num(CONTACT_TOLERANCE)
+            };
+        // A run's corner can lie in the middle of the union's flat face.
+        // Keep the solver's face if it belongs to the exterior, otherwise
+        // look for another face supporting the same contact position.
+        for normal in [reported, vec2(0, 1), vec2(1, 0), vec2(0, -1), vec2(-1, 0)] {
+            if (normal.x == 0) == (normal.y == 0) || (!initial && normal.dot(step) >= 0) {
+                continue;
+            }
+            let witness = core.boundary_point(at, normal, Num::ZERO);
             let delta = at - witness;
-            if delta.x.abs().max(delta.y.abs()) > self.tolerance(core, at) {
-                return None;
+            if delta.x.abs() > tolerance.x
+                || delta.y.abs() > tolerance.y
+                || !self.exposed_face(core, witness, normal)
+                || (!initial && !self.enters_region(core, witness, step))
+            {
+                continue;
             }
             hit.normal = planar(normal);
             hit.point = planar(witness.clamp_to(core.solid));
             hit.approach = (-step.dot(normal) / duration).0;
+            return Some(hit);
         }
-        (!self.covers_interior(witness) && self.enters_region(core, witness, step)).then_some(hit)
+        None
     }
 
     fn covers_interior(&self, at: Vec2) -> bool {
@@ -207,15 +231,7 @@ impl Region<'_> {
         covered || covered_quadrants.into_iter().all(|seen| seen)
     }
 
-    fn exposed(&self, core: BoxCore, at: Vec2, normal: Vec2) -> bool {
-        if self.radius != 0 {
-            let mut covered = false;
-            self.nearby(at, Vec2::ZERO, |other| {
-                covered |= self.enters(other, at, normal);
-            });
-            return !covered;
-        }
-
+    fn exposed_face(&self, core: BoxCore, at: Vec2, normal: Vec2) -> bool {
         // At a run endpoint, test the outward quadrants which share its face.
         // A seam has a neighbour covering every such quadrant.
         let tangent = vec2(-normal.y, normal.x);

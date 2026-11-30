@@ -3,5 +3,7 @@ Checkpoint(
     layer: "walls",
     socket: "wing",
     label: "Rooftop 🐦 lookout",
+    when: 120,
+    facing: Degrees(90),
     map: ["@#"],
 )

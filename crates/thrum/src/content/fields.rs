@@ -1,8 +1,8 @@
 use std::{any::TypeId, collections::BTreeMap, marker::PhantomData};
 
 use crate::{
-    Angle, Error, Layer, Mark, Num, Part, Result, Seconds, Side, Text, Tilemap, Vec2, Vec3, num,
-    seconds, vec2, vec3,
+    Angle, Error, Layer, Mark, Num, Part, Result, Rot3, Seconds, Side, Text, TickNumber, Tilemap,
+    Vec2, Vec3, num, seconds, vec2, vec3,
 };
 
 use super::{Catalog, ContentInput, ContentShape, ContentType, Id};
@@ -292,6 +292,18 @@ impl ContentField for Angle {
         } else {
             Self::turns(number)
         })
+    }
+}
+
+impl ContentField for Rot3 {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        Angle::decode(input).map(Self::about_y)
+    }
+}
+
+impl ContentField for TickNumber {
+    fn decode(input: ContentInput<'_>) -> Result<Self> {
+        input.parse().map(Self)
     }
 }
 
