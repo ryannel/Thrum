@@ -34,7 +34,7 @@ fn gpu_parameter_size_and_member_offsets_match_the_actual_shader() {
         "water field parameters",
         include_str!("../field.wgsl"),
         &[
-            crate::crest::record_layout(),
+            crate::crest::tests::record_layout(),
             record!(
                 Parameters,
                 level_dt_reset,

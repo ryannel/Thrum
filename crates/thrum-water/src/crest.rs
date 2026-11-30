@@ -12,11 +12,6 @@ pub(super) struct Crests {
     crown: [f32; 4],
 }
 
-#[cfg(test)]
-pub(super) fn record_layout() -> thrum_test_support::records::RecordLayout {
-    thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown)
-}
-
 impl Crests {
     pub(super) fn active(self) -> bool {
         self.anchor_gain[3] > 0.0
@@ -102,5 +97,14 @@ impl Crests {
             (displacement[0] + amplitude * self.anchor_gain[2]).next_up(),
             (displacement[1] + 0.24 * amplitude + self.crown[1]).next_up(),
         ]
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::Crests;
+
+    pub(crate) fn record_layout() -> thrum_test_support::records::RecordLayout {
+        thrum_test_support::record!(Crests as "CrestField", modes, anchor_gain, crown)
     }
 }
