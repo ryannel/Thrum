@@ -559,6 +559,38 @@
         "by": "plan",
         "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
         "at": "2026-11-30T18:16:24Z"
+      },
+      "ready_for_review": {
+        "commit": "ea076754f21083b18982d056859b79e223e28f37",
+        "checked": "ea076754f21083b18982d056859b79e223e28f37",
+        "at": "2026-11-30T19:12:10Z",
+        "reused": [
+          "WP7.1",
+          "WP7.2"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 2227846,
+          "cached": 341898496,
+          "output": 482132,
+          "turns": 8,
+          "incomplete_turns": 1
+        },
+        "session_usage": {
+          "input": 2227846,
+          "cached": 341898496,
+          "output": 482132,
+          "turns": 8,
+          "incomplete_turns": 1
+        }
       }
     },
     "WP8": {

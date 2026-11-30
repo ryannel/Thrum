@@ -270,7 +270,7 @@
     {
       "id": "WP7",
       "name": "The residual comparison records what can land at 67% output",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "APPLE-PRESENTATION:WP20",
         "APPLE-TILE:WP16",
