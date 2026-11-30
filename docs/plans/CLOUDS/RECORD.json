@@ -21,7 +21,10 @@
       "output": 2640,
       "turns": 1
     },
-    "at": "2026-11-30T15:40:57Z"
+    "at": "2026-11-30T15:40:57Z",
+    "items_owed": [
+      "WP27"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1795,12 +1798,12 @@
       }
     },
     "WP12": {
-      "definitions": "2e5a10e97a5dc609e4edbef7b8e44403451748606341a7830fc8f0d38b1620c7",
+      "definitions": "04ed4bc0f2f120ad677deb5960565731991f9a706f185478bfceb107d908746b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 4 Must Fix find",
-        "at": "2026-11-29T23:18:50Z"
+        "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
+        "at": "2026-11-30T21:49:48Z"
       }
     },
     "WP13": {
@@ -2722,12 +2725,12 @@
       }
     },
     "WP17": {
-      "definitions": "9ac47fa3376afd061a74a0e198edb117ad6e94b779d3fac42271452a9c0e29be",
+      "definitions": "6ea0683c64a953b9140b8edf8ade716e0d436cdb5d846c5ab651007be8bce283",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-30T15:38:43Z"
+        "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
+        "at": "2026-11-30T21:49:48Z"
       }
     },
     "WP18": {
@@ -3285,12 +3288,12 @@
       }
     },
     "WP26": {
-      "definitions": "9b1d5d463112b5e025b12e54b8a7045bcc9f43ade6a6f5b4fef014604268ba2a",
+      "definitions": "0c527b7b19931bd4f027cf6cd9b3195537f7c70a0fc6464932ae811fd04b4f2a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-30T15:38:43Z"
+        "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
+        "at": "2026-11-30T21:49:48Z"
       },
       "human_feedback": [
         {
@@ -3310,6 +3313,15 @@
           "at": "2026-11-30T21:41:53Z"
         }
       ]
+    },
+    "WP27": {
+      "definitions": "f2c3fbcbd1b91d2cb388adc70b81b15c7625b0cbcff21d03fa53467e593098f0",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
+        "at": "2026-11-30T21:49:48Z"
+      }
     }
   },
   "tasks": [
@@ -3556,11 +3568,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-30T15:38:43Z"
+    },
+    {
+      "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). Asked whether to accept fair weather and replan the sunset, they said: \"I accept fair weather, let's keep working on the sunset. We want gorgeous sunsets\" (recorded as WP26.2 feedback in docs/plans/CLOUDS/RECORD.json).\n\n1. Close WP26 on the fair-weather look. Restate WP26.2 so the owner's acceptance covers both fair-weather pans on Metal and Chrome. The builder then merges that checkpoint, and WP17's cost qualification proceeds on it.\n\n2. Plan the sunset as its own work package, aimed at a gorgeous sunset, not merely an acceptable one. The lead's whole-look read of the held sunset clip (.claude/worktrees/clouds-wp26/.orchestrate/evidence/CLOUDS/WP26/replacement/metal-sunset/preview-1x.mp4) is that the clouds are a flat, even mauve with no glowing rims, no warm lit undersides and no depth between the sunlit and shadowed sides, and that the lower layer still reads as a horizontal stripe. Research how shipped high-end games and current real-time cloud renderers light clouds at low Sun:\n   - the silver lining and forward scattering toward the Sun;\n   - multiple scattering, which gives soft bright interiors;\n   - the warm-to-cool colour shift across a cloud and its underside lit by the horizon;\n   - the Sun shining through thin edges, and coloured light from the sky and ground.\n   Choose the approach from that research, not from the current code. Write the inspection list into the design, keep the 67% floor and WP17's cloud budget, and bound the attempts. The owner judges the result, and the lead judges the whole look first.\n\nChange nothing outside CLOUDS's plan and design.",
+      "at": "2026-11-30T21:49:48Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T15:38:43Z"
+    "at": "2026-11-30T21:49:48Z"
   },
   "design_history": [
     {
