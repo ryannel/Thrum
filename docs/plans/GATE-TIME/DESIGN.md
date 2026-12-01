@@ -1096,7 +1096,8 @@ post-WP21 audit counts from that original push independently of the qualificatio
 All 14 checks in the frozen post-WP21 audit fell back because of `examples/water/target`. The tests step
 had a 524.45 s median and test builds had a 188.5 s median. Moving the two generated products under
 the workspace target restored eligibility in the admission probe. WP19 previously reduced matched test
-builds from 299.50 s to 92.645 s. WP22 must measure what this change saves on the whole configured command.
+builds from 299.50 s to 92.645 s. WP22 qualifies the build work saved by restoring eligibility.
+WP5 measures elapsed time for the whole configured command on ordinary landings.
 [Admission probe](../../../.orchestrate/evidence/GATE-TIME/WP5/post-WP21/river-store-admission.txt) · [WP19 comparison](../../../.orchestrate/evidence/GATE-TIME/WP19/review-fixes/wp19-2.md)
 
 Route the water tests' default keyed river products to the checkout's workspace-owned target. Cargo can
@@ -1113,14 +1114,25 @@ cutover, and the next configured invocation's candidate and cache mode. With an 
 under `examples/water/target`, preserve the caller's files and run its check locally with the ordinary
 verdict. Keep the existing disk limits and lease.
 
-Predeclare two distinct, ordinary candidate transitions from the audit, one package selection and one
-whole workspace. Compare stock WP21 with the proposed change on the same Mac while builders work, using
-the matched-arm rules above. Generate the river output through the test path in each arm. Give each arm
-equivalent predecessor work and let its normal cache admission and retention determine what it reuses.
-Record the route, compiled artifacts, test-build and retry times, outside load, guards, case inventories,
-exits and full command wall including waits and cleanup. Promote on a lower median whole-command wall
-at comparable load with equivalent coverage and verdicts. If the gain fails to materialize, retain both
-arms and return the dominant remaining phase to planning before activating a window.
+Use the predeclared Mac sequence for both arms. Start from the matched GAME-SDK predecessor, generate
+the two products through the real water test, then advance through the whole-workspace and water-package
+candidates in order. Verify the matched trees, river keys and bytes, and the river-store helper in the
+cutover candidate. Both transitions must show WP21's legacy-only fallback and WP22's warm detached
+admission with the same required guards, workspace features, selected cases and verdict rules.
+
+Qualify reuse by counting the work Cargo actually did. In each original command log, count distinct
+package name/version pairs on Cargo's `Compiling` lines up to the start of the first Nextest run.
+Count a package again if it rebuilds on the second transition. Report both rows and require a lower
+sum on the corrected sequence, including any extra package rebuilds after cache trimming. Use the
+archived pair that reached first dispatch in all four commands. A missing build trace can be filled
+by replaying through first dispatch from its matched cache state while other builders work.
+[Replay inputs](../../../.orchestrate/evidence/GATE-TIME/WP22/qualification-plan.md) · [Paired records](../../../.orchestrate/evidence/GATE-TIME/WP22/retry/qualification-report.md)
+
+Preserve exits, assertions, skipped or unreached steps, retry queues, outside load and full command
+times for both trials. A required guard that a failed check never reached remains unexecuted. Verify
+the configured selection and failure policy from the runner and the original inventories. Reuse
+WP22.1's passing native consumer and override proofs. A failed trial supplies build evidence only
+through completed work. The candidate still needs its ordinary successful merge verification.
 
 The running WP18 collector currently pins only `WP5/post-WP21`. Prepare retention for `WP5/post-WP22`
 at cutover, including a collector already running on the Mac. Keep the old audit reproducible from its
@@ -1129,6 +1141,26 @@ Exercise both markers across routine expiry in a disposable archive. Keep routin
 Where a fetch advances the reflog or an untimed settings push intervenes, retain its Git range and diff.
 The reader may exclude a proved non-candidate (for example a status-only range with the same non-plan
 tree throughout). A missing or ambiguous check for a possible Rust landing still reserves its slot.
+
+### WP23 First-pass supervision and serial retries under sustained contention
+
+The corrected package run recorded a passing `plunge_gpu` body, a supervisor error
+(`Operation not permitted`), a Nextest `FAIL + LEAK` and a missing execution report. The log does
+not identify the failing operation. Trace the supervisor through child exit, deadline handling,
+cleanup and report delivery. Reproduce the failing boundary with a focused case or injected OS
+error and fix it. Return the observed outcome when it can be established. If supervision genuinely
+fails, report the operation, case and error and fail the command. A child's printed pass cannot
+establish that it met its deadline or that its descendants stopped.
+
+Use the saved exact-case retry queues to distinguish time waiting for resources from time executing
+the test. Start with the standing-film optics case from the package run and the waterfall-sheet case
+from the workspace run. Reproduce the contention in a small selection with a competing worker, then
+correct the demonstrated cause of the repeat timeouts. For example, if other admitted jobs consume
+the capacity a retry needs, give the queued retry its configured weight through the shared admission
+queue before starting its execution clock. Include admission waits in queue-to-exit time. Preserve
+WP17's single exact retry, observed-overlap rule and hard failure on an assertion or repeat timeout.
+WP5 collects from WP22's enabling push throughout this work.
+[Failed cases and retry costs](../../../.orchestrate/evidence/GATE-TIME/WP22/retry/qualification-report.md) · [Supervisor failure and repeat queues](../../../.orchestrate/evidence/GATE-TIME/WP22/repeat/qualification-report.md)
 
 ## Interfaces
 
@@ -1191,7 +1223,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP20 | Check-step scheduling and its tests in xtask, plus verification-owned build/scratch setup | WP19 | Script suites and profile/lint guards retain their owners and candidate inputs |
 | WP21 | Test concurrency in the xtask runner, its fixtures and runner guidance | WP20 | Shares this Mac with main checks and builders; existing test groups and timeout verdicts still apply |
 | WP22 | Water test support and its existing test targets in `examples/water/tests/`, the configured merge launcher for caller cutover, the WP18 collector, window reader and their tests under `scripts/`, and qualification and cutover records in the working folder | WP21 | Water scene tests use the shared helper. RIVERS owns product preparation, keys and runtime store selection |
-| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP22 and `DEAD-TOOLS` WP2 | `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
+| WP23 | First-pass supervision, exact serial retry handling and their tests under `tools/xtask/src/`, plus focused Mac records in the working folder | WP22 | The runner owns execution and verdicts. The water tests supply the incident cases |
+| WP5 | The commands table and test-command text of `CONTRIBUTING.md`, plus the closing record in the working folder | WP23 and `DEAD-TOOLS` WP2 | Collection starts at WP22 cutover. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
 ## Not built here
 

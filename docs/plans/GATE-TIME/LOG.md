@@ -299,3 +299,12 @@
   the detached cache on both the singleton builder and batch merge routes after a legacy-only fallback.
   The proof traces each ordinary caller through cutover and checks file preservation and the caller-local
   verdict with an additional ignored file under `examples/water/target`.
+- 2026-12-01 WP22.2 now qualifies cache reuse from Cargo build records on the shared Mac. Stock compiled
+  329 then 1 distinct packages through first dispatch. WP22 compiled 34 then 36. Both trials' failed
+  checks remain recorded. WP23 takes the supervisor permission error and sustained retry timeouts.
+  WP5 measures whole-command time from the original WP22 cutover boundary.
+  [Handoff and passing fixtures](../../../.orchestrate/evidence/GATE-TIME/WP22-handoff.md) · [Paired records](../../../.orchestrate/evidence/GATE-TIME/WP22/retry/qualification-observations.json)
+- 2026-12-01 Plan closeout for completed packages. WP18–WP21 delivered the window reader, bounded cache
+  reuse, guard scheduling and shared test capacity. Their reviews are linked from the plan. Earlier planning
+  assumptions about test tiers, reference tests, binary counts, retry limits and disk headroom are recorded
+  with their mechanisms in the [design](DESIGN.md#mechanisms). WP23 follows up on the observed retry exhaustion.

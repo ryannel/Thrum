@@ -1,28 +1,13 @@
 # GATE-TIME plan
 
-A merge's check takes about five minutes: it runs the fast tests its change can reach, side by side, and
-everything else runs on main after the merge. [Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
-[test tiers](../../../ORCHESTRATE.md#test-tiers)
+[Goal](DESIGN.md#the-goal) · [Mechanisms](DESIGN.md#mechanisms) · [File ownership](DESIGN.md#files-each-work-package-touches) · [Done-when items](DONE.json) · [Log](LOG.md) · [Test tiers](../../../ORCHESTRATE.md#test-tiers)
 
-Read [the goal](DESIGN.md#the-goal), [Mechanisms](DESIGN.md#mechanisms) and
-[the files each work package touches](DESIGN.md#files-each-work-package-touches) before any work package. Every file here is
-another module's: change nothing those tests assert about the engine. The work packages are in build order.
+Work in the order below and preserve the engine behaviour each test asserts.
 
 ## Open for the user
 
-- Assumption: WP19 starts at WP15’s 8 GiB cache cap. If the useful build still exceeds it after reducing debug information, WP19 may resize the cap to the measured working set while preserving the 30 GB free-space floor and transient headroom.
-- Assumption: the 30-second serial retry qualified for the workspace check is long enough for a merge under overlapping CPU and Metal work. WP17 tests that assumption against the 28 November failures. The merge runner enforces ten seconds on a quiet Mac and accepts a longer pass only with observed overlap from another test run during that retry.
-- Assumption: "the number of test binaries can only go down" counts the binaries no plan names, 43 of 275 today, because approved open items name 147 not yet written; WP11 takes the whole number from 263 to about 110. The other choice rewrites the 176 binary names in 17 modules' open items now, and freezes the whole number.
-- Assumption: the stepped hour, the foam's ten-minute moored run, the three field flythroughs and the shore-blend solve run whole on main after merges, like the gale. The other choice keeps a short run of any in every merge's check.
-- Assumption: the whole workspace's tests run on main at most once an hour, with no `gpu` lock, which would hold a GPU slot through the build. The other choice is every four hours under the lock, like the long tests and exact images.
-- Assumption: a work package's Ready for Review still runs the whole workspace's tests, so a missed edge on main holds every module's until it is fixed or reverted. The other choice selects that run by the work package's own change, a change to the orchestrate script.
-- Assumption: the tests behind a Cargo feature run on main with the long tests, and every merge compiles them. The other choice runs them only in the item checks that name them.
-- Assumption: a release point is the V1 exit's closing record or anything published, and every tier runs there on one commit; `SHOWCASE`'s next re-plan adds the long tests to its closing work package. The other choice names other release points.
-- Assumption: the atmosphere's Monte Carlo reference is deleted, about 2,200 lines; the night checks and the twilight guard stay in the check. The other choice keeps it as an ignored diagnostic.
-- Assumption: three more tests that hold GPU output to a reference are replaced by short tests of the behaviour, about 1,400 lines: the mirror pool's rounding-allowance proof, the cooked cloud march's f64 reference and the scene-view shader hashes. The other choice keeps any of the three.
-- Assumption: the smallest world and no device for logic bind tests written or changed from 21 November, and WP9 and WP3 apply them to the tests over ten seconds. The other choice also sweeps the 1,290 faster tests, for at most 141 s summed.
-- Assumption: on main, the tests behind a Cargo feature run each in a process of its own, as a merge's tests do, and are stopped only as a hang, at 120 seconds. The other choice keeps a binary's tests in one process and repairs the cap in `thrum-render`'s library tests, which the next process-wide limit would pass again.
-- Assumption: macOS's check of each new binary stays on. The other choice is yours alone: listing the builders' apps under Developer Tools in System Settings removes that cost, and an OS security check with it.
+- Assumption: a release point is the V1 exit's closing record or anything published. Every tier runs on one commit there. SHOWCASE's next replan adds the long tests to its closing work package.
+- Assumption: macOS keeps checking each new binary. The owner decides any change to the builders' Developer Tools permissions.
 
 ## WP1 A merge's check no longer runs the ten-minute gale, the stepped hour, the field flythroughs or the shore-blend solve, and they pass on main after each merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -72,36 +57,36 @@ another module's: change nothing those tests assert about the engine. The work p
 ## WP16 The long tests on main pass every run: each test behind a Cargo feature runs in a process of its own, as tests do before a merge: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP16-review.md)
 
-## WP18 Merge check logs survive worktree cleanup and check-log rotation
+## WP18 Merge check logs survive worktree cleanup and check-log rotation: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP18-review.md)
 
-Capture from the configured entry through cache admission or fallback. Deliver the repeatable window reader as `.orchestrate/evidence/GATE-TIME/WP18/verify_window.py <window-directory>`. It checks provenance, ordered membership and both bounds, exits nonzero on gaps or a miss, and reports how many observations are still needed. Exercise it on a complete sample, a missing early log, a duplicate invocation and a six-over sample with a passing median.
+## WP19 Successive Rust landings reuse compiled artifacts within the Mac’s disk budget: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP19-review.md)
 
-## WP19 Successive Rust landings reuse compiled artifacts within the Mac’s disk budget
+## WP20 The required guards, script suites and lints take less of a landing’s wall time: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP20-review.md)
 
-Start with the full-to-small cache transition and the real caller fallbacks in the rollout audit. Measure retained useful artifacts, cold links and command wall time after a different commit. Keep guards, compiler diagnostics and the Mac’s free-space floor.
+## WP21 Overlapping Rust checks finish sooner under builder load: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP21-review.md)
 
-## WP20 The required guards, script suites and lints take less of a landing’s wall time
+## WP22 Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions
 
-Measure the fixed costs on top of WP19. Qualify the chosen step schedule with builders working, including a narrow selection for which the test bodies cost almost nothing.
+Resume from `da516e2b0` on `build/gate-time-wp22`. Use the archived Cargo logs for the
+[two transitions](DESIGN.md#wp22-restore-merge-cache-reuse-after-water-tests-generate-river-products).
+Carry forward the WP22.1 product and caller fixtures and the WP22.3 expiry fixture. At cutover, trace
+the next eligible singleton and batch invocations and the live collector's first enabling push.
+[WP22 handoff](../../../.orchestrate/evidence/GATE-TIME/WP22-handoff.md)
 
-## WP21 Overlapping Rust checks finish sooner under builder load
+## WP23 The test supervisor reports the case outcome and exact retries recover under sustained contention
 
-Compare WP20 and WP21 at similar outside load and keep WP17’s timeout verdicts. The three-transition trial qualifies the runner on either side of WP21 activation.
-
-## WP22 Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner
-
-Start with the [river-store fallback](../../../.orchestrate/evidence/GATE-TIME/WP5-handoff.md).
-Qualify the [matched transitions](DESIGN.md#wp22-restore-merge-cache-reuse-after-water-tests-generate-river-products)
-before enabling the change on main. At cutover, verify cache admission on the singleton builder and batch
-merge routes that held the legacy products. Record the enabling push and confirm the live collector protects
-the new window.
+Use the archived `plunge_gpu` failure and the two water cases whose serial retries expired.
+Exercise the production runner with focused cases while the post-WP22 window collects ordinary landings.
+[Runner work](DESIGN.md#wp23-first-pass-supervision-and-serial-retries-under-sustained-contention)
 
 ## WP5 The first 20 Rust landings after the speedups meet the five-minute target
 
 Recover the contributor-guide edits from the unmerged `ee1a0e1110dd` on `build/gate-time-wp5-resume`
 and reuse [WP5.2’s Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP5/contributor-guide-2026-11-30.md).
 Check the guide against the shipped runner and update its timing from the [post-WP22 window](DESIGN.md#the-goal).
-Preserve the 30- and 45-landing histories, the WP15 audit with 17 inferred selections, and the frozen
-14-row post-WP21 snapshot. Finish the original post-WP21 table with evidence for each exclusion.
-Score `WP5/post-WP22` independently. Report the remaining count while collecting, or the remaining
-costs if the completed window misses.
+Finish the original post-WP21 audit with evidence for each exclusion. Score the post-WP22 window
+independently. Report how many landings remain or, if the completed window misses, where the time went.
