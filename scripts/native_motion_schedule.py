@@ -55,6 +55,9 @@ def hold_check_admission(loop, root, profile, revision, stack):
     """Close the installed scheduler's early builder and merge paths while quiet."""
     state = loop.loop_dir(root)
     modules = set(loop.modules_at(root, profile, revision)) | set(loop.modules_here(root, profile))
+    if main := loop.tip(root, profile, fetch=False):
+        if main != revision:
+            modules.update(loop.modules_at(root, profile, main))
     for module in sorted(modules):
         # run --checks-only takes this lock before it registers or runs item checks.
         hold = loop.take_file_lock(state / f'run-{module.upper()}.lock')
@@ -235,10 +238,10 @@ def reserved_batch(loop, root, profile, release, gate, stack):
 
 
 def exact_record_passes(root, path, revision):
-    record = read(path)
-    if record.get('revision') != revision:
-        return False
     try:
+        record = read(path)
+        if record.get('revision') != revision:
+            return False
         validate_pass(root, record, fixed=True, proving=True, revision=revision)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
         return False
@@ -260,7 +263,11 @@ def release_check(loop, root, revision, exact_record=None):
 
 def main():
     if sys.argv[1:2] == ['checks']:
-        return run_checks(orchestrate(), Path(__file__).resolve().parents[1], sys.argv[2:])
+        try:
+            return run_checks(orchestrate(), Path(__file__).resolve().parents[1], sys.argv[2:])
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(f'native motion checks-only admission: {error}', file=sys.stderr)
+            return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['due', 'release-run', 'release-check'])
     parser.add_argument('--revision')

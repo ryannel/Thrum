@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the reference guard in Git repositories, retention and exact Chrome modes."""
 import contextlib
-import fcntl
 import gzip
 import hashlib
 import io
@@ -512,14 +511,17 @@ class CaptureTiers(RepositoryCase):
         loop = self.load_scheduler()
         project = guard.ROOT
         self.set_fixture_file('ORCHESTRATE.md', (project / 'ORCHESTRATE.md').read_text())
-        self.set_fixture_file('scripts/exact_baselines.py', """import os, subprocess, sys, time
+        self.set_fixture_file('scripts/exact_baselines.py', r"""import os, subprocess, sys
 from pathlib import Path
 common = Path(subprocess.check_output(
     ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True).strip())
 control = common / 'orchestrate'
-child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True)
-(control / 'children').write_text(f'{os.getpid()} {child.pid}')
-time.sleep(60)
+wait = 'from pathlib import Path; import sys, time\nwhile not Path(sys.argv[1]).exists(): time.sleep(0.03)'
+child = subprocess.Popen([sys.executable, '-c', wait, str(control / 'release-child')], start_new_session=True)
+marker = control / 'children-pending'
+marker.write_text(f'{os.getpid()} {child.pid}')
+marker.replace(control / 'children')
+raise SystemExit(child.wait())
 """)
         self.commit('verifier with a nested group')
         revision = self.git('rev-parse', 'HEAD')
@@ -531,23 +533,51 @@ time.sleep(60)
         (directory / 'dispatcher.py').write_bytes(source)
         worker = dispatch.start_worker(directory, {'revision': revision, 'scheduler_pid': os.getpid(),
                                                    'common': common}, 1, False)
-        pid = int((worker / 'pid').read_text())
-        try:
+        names = ('gpu', 'chrome', dispatch.WORKER_LOCK)
+
+        def wait_for_children(worker):
             deadline = time.monotonic() + 15
             while not (store / 'children').exists() and time.monotonic() < deadline:
                 time.sleep(0.025)
             self.assertTrue((store / 'children').exists(), (worker / 'worker.log').read_text())
-            children = [int(value) for value in (store / 'children').read_text().split()]
+            return [int(value) for value in (store / 'children').read_text().split()]
+
+        pid = int((worker / 'pid').read_text())
+        try:
+            children = wait_for_children(worker)
             self.assertTrue(all(loop.pid_alive(child) for child in children))
-            names = ('gpu', 'chrome', dispatch.WORKER_LOCK)
             self.assertTrue(all(loop.lock_tickets(store / 'locks' / name) for name in names))
         finally:
-            os.kill(pid, signal.SIGTERM)
-            os.waitpid(pid, 0)
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
+            with contextlib.suppress(ChildProcessError):
+                os.waitpid(pid, 0)
         self.assertFalse(any(loop.pid_alive(child) for child in children))
         self.assertFalse(any(loop.lock_tickets(store / 'locks' / name) for name in names))
         self.assertIn('worker stopped', dispatch.receipt(loop, worker)['detail'])
         print('stopped worker reaped its verifier and nested capture before releasing GPU, Chrome and checkout')
+
+        (store / 'children').unlink()
+        killed = store / 'killed-worker-fixture'
+        killed.mkdir()
+        (killed / 'dispatcher.py').write_bytes(source)
+        worker = dispatch.start_worker(killed, {'revision': revision, 'scheduler_pid': os.getpid(),
+                                                'common': common}, 1, False)
+        pid = int((worker / 'pid').read_text())
+        try:
+            children = wait_for_children(worker)
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+            self.assertTrue(all(loop.pid_alive(child) for child in children))
+            self.assertTrue(all(loop.lock_tickets(store / 'locks' / name) for name in names))
+            self.assertIn('disappeared', dispatch.receipt(loop, worker)['detail'])
+        finally:
+            (store / 'release-child').touch()
+        deadline = time.monotonic() + 15
+        while any(loop.lock_tickets(store / 'locks' / name) for name in names) and time.monotonic() < deadline:
+            time.sleep(0.025)
+        self.assertFalse(any(loop.lock_tickets(store / 'locks' / name) for name in names))
+        print('killed worker left checkout, GPU and Chrome protected until its verifier and capture exited')
 
         folder = loop.main_check_dir(self.root, dispatch.CHECK)
         loop.write_atomic(folder / 'current.json', {'state': 'running', 'commit': revision, 'pid': os.getpid(),
@@ -569,7 +599,8 @@ time.sleep(60)
             print('unacknowledged handoff abandoned without starting a second worker or delivering a verdict')
         finally:
             for path in folder.glob('dispatch/*/*/pid'):
-                os.waitpid(int(path.read_text()), 0)
+                with contextlib.suppress(ChildProcessError):
+                    os.waitpid(int(path.read_text()), 0)
 
     def archive_retention(self):
         import exact_images_dispatch as dispatch
@@ -743,9 +774,10 @@ time.sleep(60)
 
 
     def test_quiet_dispatch_and_verdict(self):
+        loop = self.load_scheduler()
+        import fcntl
         import native_motion_schedule as motion
 
-        loop = self.load_scheduler()
         project = guard.ROOT
         settings = (project / 'ORCHESTRATE.md').read_text()
         self.assertIn('python3 scripts/native_motion_schedule.py due', settings)

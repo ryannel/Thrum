@@ -200,11 +200,13 @@ def prune_archives(receipts, verdict, *, failure, unjudged):
     for _, path, _ in completed[KEEP_RECORDS:]:
         if path in preserved:
             continue
-        for item in path.parent.iterdir():
-            if item.is_file() and item.suffix in ('.gz', '.log', '.json') and item.name != path.name:
-                # Worker identity is needed even after archives age.
-                if item.name != 'identity.json':
+        try:
+            for item in path.parent.iterdir():
+                if (item.is_file() and item.suffix in ('.gz', '.log', '.json')
+                        and item.name not in (path.name, 'identity.json')):
                     item.unlink(missing_ok=True)
+        except OSError as error:
+            print(f'could not prune capture archive at {path.parent}: {error}', file=sys.stderr)
 
 
 def device_command(command):
@@ -271,9 +273,9 @@ def validate_pass(tree, report, *, fixed, proving, revision=None):
 def stop_verifier(loop, child):
     # Older verifiers also start capture wrappers in separate sessions, and some
     # wrappers kill their leaders first. Remember their groups before reparenting.
-    rows = subprocess.check_output(['ps', '-axo', 'pid=,ppid=,pgid='], text=True)
+    result = subprocess.run(['ps', '-axo', 'pid=,ppid=,pgid='], capture_output=True, text=True)
     parents = {}
-    for row in rows.splitlines():
+    for row in result.stdout.splitlines():
         pid, parent, group = map(int, row.split())
         parents.setdefault(parent, []).append((pid, group))
     descendants = [(child.pid, child.pid)]
@@ -285,6 +287,42 @@ def stop_verifier(loop, child):
             loop.stop_leftovers(group)
 
 
+def capacity_descriptors(common):
+    """Keep the live checkout and device flocks with the verifier if its worker is killed."""
+    required = []
+    slots = []
+    for name in (WORKER_LOCK, 'chrome', 'gpu'):
+        queue = common / 'orchestrate' / 'locks' / name
+        tickets = list(queue.glob(f'*-{os.getpid()}.hold'))
+        if len(tickets) != 1:
+            raise ValueError(f'exact verifier could not find its {name} ticket')
+        required.extend([common / f'orchestrate-{name}.lock', tickets[0]])
+        slots.extend(queue.glob('slot-*.lock'))
+
+    def inodes(paths):
+        return {(st.st_dev, st.st_ino) for st in map(Path.stat, paths)}
+
+    required_inodes = inodes(required)
+    held_inodes = required_inodes | inodes(slots)
+    descriptors = []
+    found = set()
+    for entry in os.listdir('/dev/fd'):
+        fd = int(entry)
+        if fd < 3:
+            continue
+        try:
+            st = os.fstat(fd)
+        except OSError:
+            continue
+        identity = (st.st_dev, st.st_ino)
+        if identity in held_inodes:
+            descriptors.append(fd)
+            found.add(identity)
+    if not required_inodes <= found:
+        raise ValueError('exact verifier could not inherit its checkout and device locks')
+    return descriptors
+
+
 def run_verifier(tree, worker, loop, identity, stopping):
     revision = identity['revision']
     log = worker / 'verify.log'
@@ -293,6 +331,7 @@ def run_verifier(tree, worker, loop, identity, stopping):
     with log.open('w') as stream:
         command = device_command([sys.executable, 'scripts/exact_baselines.py', 'verify', '--full'])
         with subprocess.Popen(command, cwd=tree, start_new_session=True,
+                              pass_fds=capacity_descriptors(Path(identity['common'])),
                               stdout=stream, stderr=subprocess.STDOUT) as child:
             try:
                 while child.poll() is None:
