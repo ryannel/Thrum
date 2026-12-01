@@ -21,7 +21,10 @@
       "output": 2487,
       "turns": 1
     },
-    "at": "2026-12-01T17:24:07Z"
+    "at": "2026-12-01T17:24:07Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -454,12 +457,12 @@
       }
     },
     "WP8": {
-      "definitions": "a4a8d2d6eb708081463bf2c1da3c8185ba8db836acda76abc267e23b7ffe3175",
+      "definitions": "f32327f98743c1ad926ef517928c26f4cac53af20851916f9c5d2d20d2cc40c0",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 1 Must Fix ",
-        "at": "2026-12-01T17:21:47Z"
+        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
+        "at": "2026-12-01T20:25:33Z"
       },
       "ends_stretch": true
     },
@@ -580,6 +583,15 @@
         "checked": "fd4db4ae62c7b604cc9ebd93f3c21444b5d2cb73",
         "at": "2026-11-20T12:19:49Z"
       }
+    },
+    "WP10": {
+      "definitions": "3c5f08084efb1eba7b8b264f0330feb95dffa4e8de3bb36fe6138dc7527eb856",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
+        "at": "2026-12-01T20:25:33Z"
+      }
     }
   },
   "tasks": [
@@ -670,11 +682,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-01T17:21:47Z"
+    },
+    {
+      "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must place the look fixes (`ATMOSPHERE` sky, haze and terrain edge, the portable Sun, and this module's scatter and balloon content) and main must pass its check, then WP8's captures and its attended sitting (needs_access: built-in display awake for WP8.6, WP8.7 and WP8.14) can run. Its work is on branch build/showcase at 97e0be2b93c2, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
+      "at": "2026-12-01T20:25:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T17:21:47Z"
+    "at": "2026-12-01T20:25:33Z"
   },
   "design_history": [
     {

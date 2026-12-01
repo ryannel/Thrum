@@ -535,7 +535,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP8",
@@ -694,17 +696,8 @@
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
-      "status": "blocked",
-      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image.",
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "the whole look fails on every row; a planner must place the look fixes (`ATMOSPHERE` sky, haze and terrain edge, the portable Sun, and this module's scatter and balloon content) and main must pass its check, then WP8's captures and its attended sitting (needs_access: built-in display awake for WP8.6, WP8.7 and WP8.14) can run.",
-        "work": {
-          "commit": "97e0be2b93c2ce60e66d844e0ba4c215e3d20b87",
-          "branch": "build/showcase",
-          "pushed": false
-        }
-      }
+      "status": "not_started",
+      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image."
     }
   ]
 }

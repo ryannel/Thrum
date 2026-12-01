@@ -21,7 +21,10 @@
       "output": 3147,
       "turns": 1
     },
-    "at": "2026-11-30T22:32:32Z"
+    "at": "2026-11-30T22:32:32Z",
+    "items_owed": [
+      "WP18"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -1818,6 +1821,16 @@
         "checked": "233e800015500db96bc685d139d2a7a8ed017942",
         "at": "2026-12-01T00:26:34Z"
       }
+    },
+    "WP18": {
+      "definitions": "4e12fa1ded51fb1a7e8327394c81951c8a1dec6056472ceb306be3bea6a96719",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
+        "at": "2026-12-01T20:25:33Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1984,11 +1997,15 @@
     {
       "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch under the repository\u2019s exact-image ruling, then obtain one complete passing candidate run. The builder's handoff, .orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/baseline-guard-wp4 at 3a0632fe94d6, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP BASELINE-GUARD WP4: builder: <where the plan provides it>`.",
       "at": "2026-11-30T22:30:06Z"
+    },
+    {
+      "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must place the look fixes (`ATMOSPHERE` sky, haze and terrain edge, the portable Sun, and this module's scatter and balloon content) and main must pass its check, then WP8's captures and its attended sitting (needs_access: built-in display awake for WP8.6, WP8.7 and WP8.14) can run. Its work is on branch build/showcase at 97e0be2b93c2, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
+      "at": "2026-12-01T20:25:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T22:30:06Z"
+    "at": "2026-12-01T20:25:33Z"
   },
   "design_history": [
     {
