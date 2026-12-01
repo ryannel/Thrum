@@ -1,27 +1,14 @@
 {
   "module": "CLOUDS",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/CLOUDS/design-review.md",
-    "commit": "7b7609eb3c2e9ab4aebf29fa01d9c7e1d5a0456d",
-    "hash": "b781ad89b2826e6f0f2aae3454b76a98325069c7bf516e721d195f1fdb6ee7e7",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 89242,
-      "cached": 1316608,
-      "output": 5066,
-      "turns": 1
-    },
-    "at": "2026-12-01T14:36:32Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "5a3144556dde67c9fe603ae8cdf3c55437b4b22e527a8c7d8e37ce70bdf31797",
+    "after": [
+      ".orchestrate/evidence/CLOUDS/design-review-52.md",
+      ".orchestrate/evidence/CLOUDS/design-review.md"
+    ],
+    "at": "2026-12-01T14:39:35Z"
   },
   "work_packages": {
     "WP1": {
@@ -3503,21 +3490,21 @@
       }
     },
     "WP30": {
-      "definitions": "16f9393dbe245f59e29547d07ab39e7ed1c1fb3a95a6fc931a3391cade4f2b52",
+      "definitions": "8bd2df205e478dd287c80d4dfaa8bc97f2880bf503230c306ef11d2deb3c0ceb",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     },
     "WP31": {
-      "definitions": "d9fa1d775512626bbe36687c2deab7c049bdba6b610fb21c8e1a77af130741ea",
+      "definitions": "64a8ba7d91906050260b73792aa33df98d06f60e3b0afe33d7e06e82c2ca9a6d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     },
     "WP32": {
@@ -3530,39 +3517,39 @@
       }
     },
     "WP33": {
-      "definitions": "d1dcaf80e3d1d0601f2dd2f0f4db343a56e2a200ccd40428af41fb7c7409b5e4",
+      "definitions": "642a85136f6a09919076b7e4a2599ac6e72f1ec679e5ceca62732c6768eeb227",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     },
     "WP34": {
-      "definitions": "e49f4d97fc4be6056ea47d1bc44a0e3bff7bc07c65a3b16420ecbad432730e1b",
+      "definitions": "c4db9e335fba4b453ddf2139e6616cb605dbf70a2213030ad46a8bccdad33366",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     },
     "WP35": {
-      "definitions": "4e575e8fe24540d6a005031017af77dc2e0e5b2b3ace711a7482f87cc4800308",
+      "definitions": "f1121434744c35aeab3f27ef1b20c30ae327d48b1afc97221d6037a73668335c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     },
     "WP36": {
-      "definitions": "b10e5c1b3c453386cfa422d280529e5b5b8f76d1e957878c232e3484fd9e3b35",
+      "definitions": "23ed4a916d5a3e69016c74e3d383cb5023500097b0462a181e2bbb3ea489362f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-01T14:39:35Z"
       }
     }
   },
@@ -3834,11 +3821,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-01T14:31:44Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-12-01T14:39:35Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T14:31:44Z"
+    "at": "2026-12-01T14:39:35Z"
   },
   "design_history": [
     {
@@ -5160,6 +5151,29 @@
         "turns": 1
       },
       "at": "2026-12-01T14:19:56Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/CLOUDS/design-review.md",
+      "commit": "7b7609eb3c2e9ab4aebf29fa01d9c7e1d5a0456d",
+      "hash": "b781ad89b2826e6f0f2aae3454b76a98325069c7bf516e721d195f1fdb6ee7e7",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 89242,
+        "cached": 1316608,
+        "output": 5066,
+        "turns": 1
+      },
+      "at": "2026-12-01T14:36:32Z"
     }
   ],
   "decisions": [
