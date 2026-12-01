@@ -2722,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "ba323d99d8eb8621995889f150ee53cb19f66de25587cd39a835474149332d67",
+      "definitions": "10c26f8f27cafdfba7149dff36b6af1d68f9e0c9d80e1698072067eb8074761f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-12-01T12:01:42Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP18": {
@@ -3276,12 +3276,12 @@
       }
     },
     "WP25": {
-      "definitions": "d8155ae353ea9e363833b12a3385a08ae8822f65895b91cb0ed54396b23ea6ba",
+      "definitions": "4ba67e40ec93615ca3d517d7748cdaa2dc073040da3ebf770438b2766b265e0b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP26": {
@@ -3476,12 +3476,12 @@
       }
     },
     "WP27": {
-      "definitions": "853428314cd587229fddf4f9fa90c2ee5369ef5447dafdcf1f8c8ac862a2d7ff",
+      "definitions": "a19d9d7f74c8acebf8587755528a1b73dff9b830e20325111418458a9ad5e7ab",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP28": {
@@ -3503,21 +3503,21 @@
       }
     },
     "WP30": {
-      "definitions": "db42384d1c47fe5dcc8a45016c39de0e64facd3a33ec0b8e3f5b5d68e96631ce",
+      "definitions": "16f9393dbe245f59e29547d07ab39e7ed1c1fb3a95a6fc931a3391cade4f2b52",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP31": {
-      "definitions": "b4adaa562e8917e2096d4e0b74c3a0cab67456c150f375ff92a52c9e8df45ed5",
+      "definitions": "d9fa1d775512626bbe36687c2deab7c049bdba6b610fb21c8e1a77af130741ea",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP32": {
@@ -3530,39 +3530,39 @@
       }
     },
     "WP33": {
-      "definitions": "e2633ac28cb20ebecf73507d6396b8392223b7eb169ec7cd2f8799cb0a461c4c",
+      "definitions": "d1dcaf80e3d1d0601f2dd2f0f4db343a56e2a200ccd40428af41fb7c7409b5e4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP34": {
-      "definitions": "b354108b98e06f99acab1be6969e3d5ddaa763745c11e728e78a8c19de823a16",
+      "definitions": "e49f4d97fc4be6056ea47d1bc44a0e3bff7bc07c65a3b16420ecbad432730e1b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP35": {
-      "definitions": "c943598fcff26d7df1beb4b06a5a027f52c78058312b00809b4e124924a72c0b",
+      "definitions": "4e575e8fe24540d6a005031017af77dc2e0e5b2b3ace711a7482f87cc4800308",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     },
     "WP36": {
-      "definitions": "b8b7c075e2f59b218b8c74bbd74576f6977fb59d96fe33009053b66011f82051",
+      "definitions": "b10e5c1b3c453386cfa422d280529e5b5b8f76d1e957878c232e3484fd9e3b35",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
-        "at": "2026-12-01T14:13:22Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-01T14:31:44Z"
       }
     }
   },
@@ -3830,11 +3830,15 @@
     {
       "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for its whole run, including the builder's ordinary build-and-fix turns: no other review, planner, builder turn or main-branch check starts until the run ends. On 1 Dec CLOUDS WP28 held it from 13:13 to 15:05 while building (no measuring), stalling five other modules' reviews and a planner for 45-110 minutes; the lead paused it. CLOUDS marks WP17, WP20, WP25, WP27, WP28 and WP29 alone. Lead's decision: remove \"alone\" from those building work packages and put each precise timing bracket that truly needs a quiet machine into its own short alone work package (or one shared one) that only takes the bracket from an already built checkpoint, so the quiet window lasts minutes, not a build. Measurements that a shared-load screen or a gpu.alone lock can judge should use those instead. Keep WP28's committed work (73a4eb29d Metal update and attribution proof, 5375910b2, 8a6da097c on build/clouds-wp26) and the WP28 -> WP29 -> WP27 sunset order.",
       "at": "2026-12-01T14:13:22Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-01T14:31:44Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T14:13:22Z"
+    "at": "2026-12-01T14:31:44Z"
   },
   "design_history": [
     {
