@@ -1478,7 +1478,121 @@
     },
     "WP3": {
       "definitions": "89661181c60077590af054b1054ec787acaa602f214b0ec825c3efbc77d85276",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "59b6ccebc672b174890f14e847d1c69d8a42a937",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "fail",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "fail",
+            "WP3.5": "fail",
+            "WP3.6": "fail",
+            "WP3.7": "fail",
+            "WP3.8": "fail",
+            "WP3.9": "fail",
+            "WP3.10": "fail"
+          },
+          "findings": [
+            {
+              "name": "The compile-time digest can identify the wrong rules file",
+              "item": "WP3.1",
+              "repeat": false
+            },
+            {
+              "name": "Play receives the first press in a scene that starts in another input context",
+              "item": "WP3.3",
+              "repeat": false
+            },
+            {
+              "name": "A frame function cannot query a published game component",
+              "item": "WP3.4",
+              "repeat": false
+            },
+            {
+              "name": "Screen dressing retains playing clips for despawned entities",
+              "item": "WP3.4",
+              "repeat": false
+            },
+            {
+              "name": "Frame event cursors lose new events across a rewind to the same tick number",
+              "item": "WP3.5",
+              "repeat": false
+            },
+            {
+              "name": "Scene-entry arrivals never reach the frame event reader",
+              "item": "WP3.5",
+              "repeat": false
+            },
+            {
+              "name": "Live play retains an additional, unbounded event history",
+              "item": "WP3.5",
+              "repeat": false
+            },
+            {
+              "name": "Removing the last sheet leaves a stale catalog that passes checking",
+              "item": "WP3.6",
+              "repeat": false
+            },
+            {
+              "name": "Skylark runs and stands in midair on Metal",
+              "item": "WP3.7",
+              "repeat": false
+            },
+            {
+              "name": "Skylark runs and stands in midair in Chrome",
+              "item": "WP3.8",
+              "repeat": false
+            },
+            {
+              "name": "Web play silently ignores the requested starting scene",
+              "item": "WP3.8",
+              "repeat": false
+            },
+            {
+              "name": "The allocation baseline runs the SDK on both sides",
+              "item": "WP3.9",
+              "repeat": false
+            },
+            {
+              "name": "An adjacent publication re-extracts unchanged world rows",
+              "item": "WP3.10",
+              "repeat": false
+            },
+            {
+              "name": "Offscreen shots require a 60 Hz simulation",
+              "repeat": false
+            },
+            {
+              "name": "Shape2d ignores the entity\u2019s turn",
+              "repeat": false
+            },
+            {
+              "name": "The reusable host selects game behavior by Skylark\u2019s name and asset ID",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails. The rules receipt can describe different source from the program Cargo compiled, and Skylark\u2019s frame function cannot read the hero state that the approved platformer uses to select its animation. Both games launch on Metal and Chrome, and the Metal submissions confirm that the retained sprite\u2019s flash, scale, offset and interpolation work across a dropped picture.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 196295,
+            "cached": 12802816,
+            "output": 30322,
+            "turns": 1
+          },
+          "at": "2026-12-01T07:42:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
