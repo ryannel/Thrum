@@ -10,8 +10,9 @@ pub(super) struct SceneView {
 }
 
 impl TestGame {
-    pub(super) fn sync_input_context(&mut self) {
+    pub(super) fn sync_input_state(&mut self) {
         let state = &self.authority.state;
+        self.screen.input.paused(state.paused());
         let scene = (state.scene, state.scene_entered);
         if self.input_scene != Some(scene) {
             let context = self.views[state.scene].context;

@@ -379,7 +379,7 @@ impl Game {
             .map_err(operation_result)?;
         assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
         if let Some(events) = &mut events {
-            events.push(runtime.tick(), rate as usize, &candidate.events);
+            events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
         }
         authority.events.collect(&mut candidate.events);
         *authority.operation.get_mut().expect("operation") = Operation::Tick;
@@ -402,7 +402,7 @@ impl Game {
             hosted: false,
             screen: crate::frame::ScreenState::default(),
         };
-        game.sync_input_context();
+        game.sync_input_state();
         Ok(game)
     }
 }
@@ -731,8 +731,7 @@ impl TestGame {
         self.inputs.roster.clear();
         self.inputs.pause = None;
         self.sampler.finish();
-        self.sync_input_context();
-        self.screen.input.paused(self.authority.state.paused());
+        self.sync_input_state();
         if poll {
             self.screen.input.finish_tick();
         }
@@ -907,18 +906,18 @@ impl TestGame {
         if stepped {
             self.collect_step_events();
             self.sampler.resume(&self.authority.state.input);
-            self.sync_input_context();
+            self.sync_input_state();
         }
         Ok(stepped)
     }
 
     fn collect_step_events(&mut self) {
+        self.collect_frame_events();
         // The entry already published these. They return at the head of the
         // first running tick's events so the scene's rules can read them.
         self.candidate
             .events
             .discard_prefix::<crate::CharacterSpawned>(self.candidate.carried_arrivals);
-        self.collect_frame_events();
         if self.hosted {
             self.candidate.events.clear();
         } else {
@@ -931,8 +930,9 @@ impl TestGame {
             return;
         };
         let tick = self.runtime.tick();
-        if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
-            let before = events.before_scene(tick);
+        let entering = matches!(self.candidate.transition, Some(Transition::Scene(..)));
+        if entering {
+            let before = events.counts_through(tick.checked_sub(1));
             for callback in &mut self.frames[self.authority.state.scene] {
                 callback.enter_scene(tick, &before);
             }
@@ -941,6 +941,20 @@ impl TestGame {
             tick,
             self.authority.program.rate() as usize,
             &self.candidate.events,
+            |kind| {
+                if entering {
+                    // This tick contains outgoing rules as well as scene entry.
+                    self.candidate
+                        .outgoing_events
+                        .iter()
+                        .find(|(outgoing, _)| *outgoing == kind)
+                        .map_or(0, |(_, count)| *count)
+                } else if kind == TypeId::of::<crate::CharacterSpawned>() {
+                    self.candidate.carried_arrivals
+                } else {
+                    0
+                }
+            },
         );
     }
 
@@ -995,15 +1009,17 @@ impl TestGame {
             .map_err(history_error)?;
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {
-            events.truncate(self.runtime.tick());
+            let tick = self.runtime.tick();
+            let lost_counts = events.truncate(tick);
+            let restored = events.counts_through(Some(tick));
             for callback in self.frames.iter_mut().flatten() {
-                callback.rewind(self.runtime.tick());
+                callback.rewind(tick, &restored, lost_counts);
             }
         }
         self.inputs.roster.clear();
         self.inputs.pause = None;
         self.sampler.resume(&self.authority.state.input);
-        self.sync_input_context();
+        self.sync_input_state();
         Ok(())
     }
 
@@ -1339,7 +1355,7 @@ impl TestGame {
         self.authority.events.collect(&mut self.candidate.events);
         if changed {
             self.history = RuntimeHistory::new(&self.runtime, &self.authority, self.history_ticks);
-            self.sync_input_context();
+            self.sync_input_state();
         }
         Ok(())
     }

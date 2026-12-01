@@ -306,6 +306,17 @@ fn rejected(error: impl std::fmt::Display) -> GameError {
     GameError::Rejected(error.to_string())
 }
 
+fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Result<(), FrameError> {
+    if paused {
+        clock.pause();
+    } else if clock.state() != ClockState::Active {
+        clock
+            .resume(now)
+            .map_err(|error| FrameError::World(error.to_string()))?;
+    }
+    Ok(())
+}
+
 pub(super) struct World {
     game: Arc<Mutex<TestGame>>,
     input: SharedInput,
@@ -400,6 +411,7 @@ impl FrameWorld for World {
         let started = Instant::now();
         let mut game = self.game.lock().expect("SDK world");
         game.screen.observed = now;
+        let was_paused = game.authority.state.paused();
         for event in self.input.lock().expect("platform input").drain(..) {
             let input = &mut game.screen.input;
             match event {
@@ -422,6 +434,9 @@ impl FrameWorld for World {
             }
         }
         let paused = game.authority.state.paused();
+        if !self.host_paused && paused != was_paused {
+            sync_clock_pause(&mut self.clock, paused, now)?;
+        }
         let request = game.inputs.pause.is_some();
         let mut completed = 0;
         let mut queued = 0;
@@ -429,13 +444,7 @@ impl FrameWorld for World {
             game.step()
                 .map_err(|error| FrameError::World(error.to_string()))?;
             completed = 1;
-            if game.authority.state.paused() {
-                self.clock.pause();
-            } else if self.clock.state() != ClockState::Active {
-                self.clock
-                    .resume(now)
-                    .map_err(|error| FrameError::World(error.to_string()))?;
-            }
+            sync_clock_pause(&mut self.clock, game.authority.state.paused(), now)?;
         } else if !paused {
             let report = self
                 .clock

@@ -114,6 +114,9 @@ fn frame_reads_entry_once_and_receives_replacement_tick_after_rewind() -> Result
 #[derive(Scene, Default)]
 struct Next;
 
+#[derive(Event)]
+struct SceneMark(bool);
+
 #[test]
 fn the_current_scene_delivers_its_own_arrival_once_on_entry_and_after_stepping() -> Result {
     // Both the immediate test-harness transition and the in-tick request must
@@ -125,38 +128,100 @@ fn the_current_scene_delivers_its_own_arrival_once_on_entry_and_after_stepping()
             .scene(move |scene: &mut Scene| {
                 scene.players().spawn(|| (Transform2d::ORIGIN,));
                 if request_in_rule {
-                    scene.rules(|mut scenes: Scenes<'_>| {
+                    scene.rules(|mut scenes: Scenes<'_>, mut marks: Emit<'_, SceneMark>| {
+                        marks.send(SceneMark(false));
                         assert!(scenes.go_to(Next));
                     });
                 }
             })
             .scene(move |scene: &mut Scene<Next>| {
                 scene.players().spawn(|| (Transform2d::ORIGIN,));
-                scene.each_frame(move |events: Events<'_, CharacterSpawned>| {
-                    log.lock().unwrap().push(
-                        events
-                            .read()
-                            .map(|event| event.character)
-                            .collect::<Vec<_>>(),
-                    );
-                });
+                scene.on_enter(|mut marks: Emit<'_, SceneMark>| marks.send(SceneMark(true)));
+                scene.each_frame(
+                    move |events: Events<'_, CharacterSpawned>,
+                          marks: Events<'_, SceneMark>,
+                          players: Players<'_>| {
+                        for event in events.read() {
+                            assert_eq!(players.character(event.player), Some(event.character));
+                        }
+                        log.lock().unwrap().push((
+                            events
+                                .read()
+                                .map(|event| event.character)
+                                .collect::<Vec<_>>(),
+                            marks.read().map(|mark| mark.0).collect::<Vec<_>>(),
+                        ));
+                    },
+                );
             })
             .test()?;
         let retired = game.character(Player::FIRST)?;
-        if request_in_rule {
+        let joined = if request_in_rule {
+            let joined = game.join()?;
             game.step()?;
+            Some(joined)
         } else {
             game.step_ticks(2)?;
             game.go_to(Next)?;
-        }
+            None
+        };
         let current = game.character(Player::FIRST)?;
         assert_ne!(retired, current);
+        let mut expected = vec![current];
+        if let Some(joined) = joined {
+            expected.push(game.character(joined)?);
+        }
         game.step_ticks(steps_before_draw)?;
         game.screen().advance(seconds(0.01))?;
         game.step()?;
         game.screen().advance(seconds(0.01))?;
-        assert_eq!(*arrivals.lock().unwrap(), [vec![current], vec![]]);
+        assert_eq!(
+            *arrivals.lock().unwrap(),
+            [(expected, vec![true]), (vec![], vec![])],
+        );
     }
+    Ok(())
+}
+
+#[test]
+fn first_picture_after_rewind_counts_overrun_on_the_replacement_branch() -> Result {
+    let receipts = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&receipts);
+    let mut game = Game::new("Replacement event overrun")
+        .tick_rate(4)
+        .scene(move |scene: &mut Scene| {
+            scene.rules(|tick: Tick, mut events: Emit<'_, Dust>| events.send(Dust(tick.number())));
+            scene.each_frame(move |events: Events<'_, Dust>| {
+                log.lock().unwrap().push((
+                    events.read().map(|event| event.0).collect::<Vec<_>>(),
+                    events.missed(),
+                ));
+            });
+        })
+        .test()?;
+    game.step_ticks(6)?;
+    game.screen().advance(seconds(0.01))?;
+    game.rewind(1)?;
+    game.step_ticks(7)?;
+    game.screen().advance(seconds(0.01))?;
+    game.screen().advance(seconds(0.01))?;
+    game.rewind(8)?;
+    game.step_ticks(5)?;
+    game.screen().advance(seconds(0.01))?;
+    let ticks = |first, last| {
+        (first..=last)
+            .map(|tick| Tick::test(tick).number())
+            .collect()
+    };
+    assert_eq!(
+        *receipts.lock().unwrap(),
+        [
+            (ticks(3, 6), 2),
+            (ticks(9, 12), 3),
+            (vec![], 0),
+            (ticks(6, 9), 1)
+        ],
+    );
     Ok(())
 }
 

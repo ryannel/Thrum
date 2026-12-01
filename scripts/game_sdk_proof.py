@@ -611,6 +611,57 @@ def metal_take(log, name, game, mode, scratch):
     raise RuntimeError(f"No {name} {mode} take submitted {minimum} pictures. See {log}")
 
 
+def metal_pause_rewind(log, game, scratch):
+    with tempfile.TemporaryDirectory(prefix="rewind-pause-", dir=scratch) as path:
+        work = Path(path)
+        staging = work / "submitted"
+        plan = work / "capture.json"
+        pause = [{"key": ["Escape", True]}, {"key": ["Escape", False]}]
+        plan.write_text(json.dumps({"cues": {
+            2: [{"key": ["D", True]}], 20: pause, 30: [{"rewind": 5}],
+            52: pause, 58: pause, 60: [{"rewind": 1}], 74: pause,
+            90: [{"key": ["D", False]}],
+        }}))
+        command(log, ["cargo", "play", "--capture-fixed", staging, "--capture-plan", plan], game)
+        take = json.loads((staging / "frames.json").read_text())
+        assert "Apple M3 Max" in take["device"]
+        world = take["world"]
+        before, restored = world[29:31]
+        assert before["paused"] and not restored["paused"]
+        assert restored["commit_tick"] == before["commit_tick"] - 5
+        moved = world[31:36]
+        assert next(row for row in moved if row["commit_tick"] > restored["commit_tick"])[
+            "commit_tick"] == restored["commit_tick"] + 1
+        assert moved[-1]["pose"][0] > restored["pose"][0]
+        pictures = take["pictures"]
+        assert any(p["timeline"] == 1 and p["tick"] == restored["commit_tick"] for p in pictures)
+        assert any(p["timeline"] == 1 and p["tick"] == moved[-1]["commit_tick"] for p in pictures)
+
+        playing, paused = world[59:61]
+        assert not playing["paused"] and paused["paused"]
+        assert paused["commit_tick"] == playing["commit_tick"] - 1
+        assert all(
+            row["paused"] and row["commit_tick"] == paused["commit_tick"]
+            and row["pose"] == paused["pose"]
+            for row in world[61:75]
+        )
+        resumed = world[75]
+        assert not resumed["paused"] and resumed["commit_tick"] == paused["commit_tick"] + 1
+        assert any(p["timeline"] == 2 and p["tick"] == paused["commit_tick"] for p in pictures)
+        assert any(p["timeline"] == 2 and p["tick"] == resumed["commit_tick"] for p in pictures)
+        output = EVIDENCE / "metal-skylark-pause-rewind"
+        shutil.copytree(staging, output, dirs_exist_ok=True)
+        shutil.copy2(plan, output / "capture.json")
+        with log.open("a") as stream:
+            stream.write(
+                f"Pause rewind: {before['commit_tick']} paused to {restored['commit_tick']} playing "
+                f"to {moved[-1]['commit_tick']} with held steering. "
+                f"Reverse: {playing['commit_tick']} playing to {paused['commit_tick']} paused "
+                f"until Escape, then {resumed['commit_tick']} playing. "
+                "Both timelines have submitted pictures.\n"
+            )
+
+
 def play_2d(target):
     log = start_log(f"play-{target}.log", target=target)
     scratch = ROOT / "tmp" / "game-sdk-wp3"
@@ -633,6 +684,7 @@ def play_2d(target):
             for mode in ("fixed", "realtime"):
                 metal_take(log, name, game, mode, scratch)
             if name == "skylark":
+                metal_pause_rewind(log, game, scratch)
                 for label, size in [("wide", "864x360"), ("tall", "400x560")]:
                     command(log, ["cargo", "play", "--shot", EVIDENCE / f"metal-skylark-{label}.png",
                                   "--shot-size", size], game)

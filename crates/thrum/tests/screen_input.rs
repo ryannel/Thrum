@@ -235,6 +235,54 @@ fn local_pause_keeps_frames_running_without_leaking_play_edges() -> Result {
 }
 
 #[test]
+fn restored_pause_gates_shared_presses_before_the_next_step() -> Result {
+    let mut game = Game::new("Rewind pause input")
+        .resource(Seen::default())
+        .scene(|scene: &mut Scene| scene.rules(moves))
+        .test()?;
+    game.screen().key(Key::D, true);
+    game.step()?;
+    game.pause();
+    game.step()?;
+    game.unpause();
+    game.step()?;
+
+    game.rewind(1)?;
+    tap(&mut game, Key::Space);
+    game.step()?;
+    game.unpause();
+    game.step()?;
+    let seen = game.resource::<Seen>()?;
+    assert_eq!(seen.jumps, 0);
+    assert!(seen.walking && !seen.walk_released);
+
+    game.pause();
+    game.step()?;
+    game.rewind(1)?;
+    tap(&mut game, Key::Space);
+    game.step_ticks(2)?;
+    assert_eq!(game.resource::<Seen>()?.jumps, 1);
+    Ok(())
+}
+
+#[test]
+fn replayed_pause_gates_shared_presses_before_the_next_step() -> Result {
+    let mut game = Game::new("Replay pause input")
+        .resource(Seen::default())
+        .scene(|scene: &mut Scene| scene.rules(moves))
+        .test()?;
+    game.pause();
+    game.step()?;
+    game.rewind(1)?;
+    assert!(game.replay_next()?);
+    tap(&mut game, Key::Space);
+    game.unpause();
+    game.step()?;
+    assert_eq!(game.resource::<Seen>()?.jumps, 0);
+    Ok(())
+}
+
+#[test]
 fn scene_context_is_active_before_its_first_input_sample() -> Result {
     use std::sync::{
         Arc,

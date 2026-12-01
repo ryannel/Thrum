@@ -911,6 +911,7 @@ impl Program {
         match candidate.transition.as_ref() {
             Some(Transition::Scene(index, value)) => {
                 crate::runtime::check_value(value.as_ref())?;
+                candidate.outgoing_events.extend(candidate.events.lengths());
                 if matches!(candidate.state.held, Some(Transition::Phase(_))) {
                     candidate.state.held = None;
                 }

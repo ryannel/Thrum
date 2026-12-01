@@ -231,8 +231,8 @@ trait EventsBuffer: Send + Sync {
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn append(&mut self, other: &mut dyn EventsBuffer);
-    fn copy_from(&mut self, other: &dyn EventsBuffer);
-    fn clone_box(&self) -> Box<dyn EventsBuffer>;
+    fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize);
+    fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer>;
 }
 
 impl<E: Event> EventsBuffer for Vec<E> {
@@ -248,16 +248,15 @@ impl<E: Event> EventsBuffer for Vec<E> {
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
-    fn copy_from(&mut self, other: &dyn EventsBuffer) {
-        self.clone_from(
-            other
-                .as_any()
-                .downcast_ref::<Self>()
-                .expect("same event type"),
-        );
+    fn copy_from(&mut self, other: &dyn EventsBuffer, skip: usize) {
+        let events = other
+            .as_any()
+            .downcast_ref::<Self>()
+            .expect("same event type");
+        events[skip..].clone_into(self);
     }
-    fn clone_box(&self) -> Box<dyn EventsBuffer> {
-        Box::new(self.clone())
+    fn clone_box(&self, skip: usize) -> Box<dyn EventsBuffer> {
+        Box::new(self[skip..].to_vec())
     }
     fn append(&mut self, other: &mut dyn EventsBuffer) {
         self.append(
@@ -277,17 +276,18 @@ impl EventBuffers {
         self.0.iter().map(|(kind, events)| (*kind, events.len()))
     }
 
-    pub(crate) fn copy_events(&mut self, source: &Self) {
+    pub(crate) fn copy_events(&mut self, source: &Self, skip: impl Fn(TypeId) -> usize) {
         for (kind, target) in &mut self.0 {
             if let Some((_, events)) = source.0.iter().find(|(source, _)| source == kind) {
-                target.copy_from(events.as_ref());
+                target.copy_from(events.as_ref(), skip(*kind));
             } else {
                 target.clear();
             }
         }
         for (kind, events) in &source.0 {
-            if !self.0.iter().any(|(target, _)| target == kind) {
-                self.0.push((*kind, events.clone_box()));
+            let skip = skip(*kind);
+            if events.len() > skip && !self.0.iter().any(|(target, _)| target == kind) {
+                self.0.push((*kind, events.clone_box(skip)));
             }
         }
     }
@@ -594,6 +594,7 @@ pub(crate) struct Candidate {
     pub(crate) placed: Option<crate::Placed>,
     pub(crate) events: EventBuffers,
     pub(crate) carried_arrivals: usize,
+    pub(crate) outgoing_events: Vec<(TypeId, usize)>,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
@@ -672,6 +673,7 @@ impl TickGame for Authority {
         }
         candidate.events.clear();
         candidate.carried_arrivals = 0;
+        candidate.outgoing_events.clear();
         *candidate.requests.lock().expect("requests lock") = Requests {
             next: if matches!(*self.operation.lock().expect("operation"), Operation::Tick) {
                 candidate.state.held.take()
