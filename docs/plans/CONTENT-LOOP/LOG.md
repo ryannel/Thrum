@@ -222,3 +222,12 @@
 - 2026-12-01 WP7 design review, Must Fix 1. The design and WP7.1 now compare each host's sum of
   `last_frame_copy_bytes` over submitted frames from the first compared submission through the switch.
   This exposes extra bytes submitted on retry even when both swaps report the same planned size.
+
+## WP7 discard comparison
+
+- 2026-12-01 The fixture waits for both mapped-store loaders to fully queue the same edit based on the
+  drawn generation. The completion observation is enabled through the game's test dependency.
+- WP7.1 passed on Apple M3 Max Metal. Both hosts switched on paired submission four on the direct and
+  indirect paths. Each path witnessed the final-copy discard and produced equal submitted copy-byte
+  totals, equal upload frame counts and byte-identical final pixels.
+  [Metal output and source audit](../../../.orchestrate/evidence/CONTENT-LOOP/WP7/README.md)
