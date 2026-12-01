@@ -379,7 +379,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner (GATE-TIME WP22): Not Started · [plan](GATE-TIME/PLAN.md)
 - Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows (GAME-SDK WP22): Not Started · [plan](GAME-SDK/PLAN.md)
-- WP17 receives the integrated frame and its measured cost on both routes (V1-FRAME-COST WP4): In Progress · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP4-review.md)
+- WP17 receives the integrated frame and its measured cost on both routes (V1-FRAME-COST WP4): Ready for Review · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP4-review.md)
 
 ### Recently done
 
@@ -509,8 +509,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A frame's GPU timing is valid, belongs to its frame and allocates nothing, and a resize compiles one graph (REVIEW-RENDER WP5), 24 Nov · review `.orchestrate/evidence/REVIEW-RENDER/WP5-review.md` (cleared)
 - The full workspace check passes when a fast test needs more time on a busy Mac (GATE-TIME WP14), 24 Nov · review `.orchestrate/evidence/GATE-TIME/WP14-review.md` (cleared)
 - A cloud made as content stands in the sky where the weather or the game puts it, lit and shading like the clouds around it, and one grows through its staged keys (CLOUDS WP6), 24 Nov · review `.orchestrate/evidence/CLOUDS/WP6-review.md` (cleared)
-- The submitted craft trail is checked through a minute of ageing in the fast suite (WATERS WP18), 24 Nov · review `.orchestrate/evidence/WATERS/WP18-review.md` (cleared)
-- Corrected replay stays fast and the 100,000-entity run stays covered (REVIEW-ENGINE WP6), 24 Nov · review `.orchestrate/evidence/REVIEW-ENGINE/WP6-review.md` (cleared)
 
 ## All modules
 
@@ -555,4 +553,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | WP22 of 22 · Not Started |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | WP4 of 8 · In Progress |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 | WP4 of 8 · Ready for Review |
