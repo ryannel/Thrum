@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -643,7 +643,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/checked-play.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -661,8 +661,8 @@
           "statement": "Only the active input context receives a key bound in two contexts. Switching while it is down leaves the new action idle until release and a fresh press. A shared button tapped during pause is absent after resume, one tapped after resume is read once, and a direction held across pause is still held with no released edge. A frame function switching between a mouse Heading context and a context without it requests capture, release and recapture. On a browser requiring a gesture the acquiring click does not press a game action. Guard: sampled input frames and local actions across pause and context changes.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -671,8 +671,8 @@
           "statement": "A frame function reads the published pair used for the picture. Tick gives the newer tick's timer and cooldown values observed by a rule. frame.fraction(&cooldown) advances between those ticks and holds through pause. Dressing a sprite with Shown changes this screen, preserves its world component and digest, and requesting the same clip in successive pictures lets it advance. A frame function taking PlayersMut fails compilation. The same game's scenes, looks, cameras and frame functions build with thrum's default features off and no renderer, device, window or network in the dependency closure. Guard: publication, screen state, compiler and headless dependency checks.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_state::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -681,8 +681,8 @@
           "statement": "Events from intervening ticks reach each frame function once in tick order. Drive an encoded picture containing a new event and its burst through a dropped submission, followed by a submitted picture. The event cursor advances on the first run, the next run reads no duplicate, and the burst is still shown in the submitted output. A one-picture tint from the dropped run expires. Guard: cursor and effect lifetime over the host's submitted and dropped outcomes, including missed() when the bounded ring overruns.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_events::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -693,7 +693,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/check-catalog.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -705,7 +705,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/metal-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -715,8 +715,8 @@
           "inspect": "Review the submitted checkpoints, then the realtime sequences at normal play size and speed. 1. Can you follow the ship's response to a change of direction and each rock passing it? 2. Are Skylark's idle, run and jump sprites distinct, and do the ground tiles stay joined and clear as the camera pans? 3. Does changing damping through Screen<Camera2d> change how the rig catches up while it continues following, and does a teleport cut both sprite and camera directly to the destination? 4. Do wide and tall windows show the same marked world rectangle with Camera2d::exactly? 5. Do the submitted views show the edited art and the sheet selected at the rewound tick? 6. On pause, does the actor stay in place until input resumes play?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/chrome-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -728,7 +728,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/offscreen-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -738,88 +738,40 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
-        {
-          "name": "The compile-time digest can identify the wrong rules file",
-          "item": "WP3.1",
-          "repeat": false
-        },
-        {
-          "name": "Play receives the first press in a scene that starts in another input context",
-          "item": "WP3.3",
-          "repeat": false
-        },
-        {
-          "name": "A frame function cannot query a published game component",
-          "item": "WP3.4",
-          "repeat": false
-        },
-        {
-          "name": "Screen dressing retains playing clips for despawned entities",
-          "item": "WP3.4",
-          "repeat": false
-        },
-        {
-          "name": "Frame event cursors lose new events across a rewind to the same tick number",
-          "item": "WP3.5",
-          "repeat": false
-        },
         {
           "name": "Scene-entry arrivals never reach the frame event reader",
           "item": "WP3.5",
-          "repeat": false
+          "repeat": true
         },
         {
-          "name": "Live play retains an additional, unbounded event history",
-          "item": "WP3.5",
-          "repeat": false
-        },
-        {
-          "name": "Removing the last sheet leaves a stale catalog that passes checking",
-          "item": "WP3.6",
-          "repeat": false
-        },
-        {
-          "name": "Skylark runs and stands in midair on Metal",
-          "item": "WP3.7",
-          "repeat": false
-        },
-        {
-          "name": "Skylark runs and stands in midair in Chrome",
+          "name": "Chrome keeps steering after the key is released in another tab",
           "item": "WP3.8",
+          "different": "The airborne clip and the named starting scene now work. This failure occurs when the browser loses keyboard focus.",
           "repeat": false
         },
         {
-          "name": "Web play silently ignores the requested starting scene",
-          "item": "WP3.8",
+          "name": "A shop tap is also counted as a play press after switching contexts",
+          "item": "WP3.3",
+          "different": "The starting context is installed correctly. Two presses in different contexts share a pending count before the next game tick.",
           "repeat": false
         },
         {
-          "name": "The allocation baseline runs the SDK on both sides",
-          "item": "WP3.9",
+          "name": "A tap during pause erases a pending play press",
+          "item": "WP3.3",
+          "different": "The initial context is correct. A second press of the same key during pause masks the earlier eligible press.",
           "repeat": false
         },
         {
-          "name": "An adjacent publication re-extracts unchanged world rows",
-          "item": "WP3.10",
-          "repeat": false
-        },
-        {
-          "name": "Offscreen shots require a 60 Hz simulation",
-          "repeat": false
-        },
-        {
-          "name": "Shape2d ignores the entity\u2019s turn",
-          "repeat": false
-        },
-        {
-          "name": "The reusable host selects game behavior by Skylark\u2019s name and asset ID",
+          "name": "Frame and rule queries accept each other\u2019s transform representation",
+          "item": "WP3.4",
+          "different": "Published component and sampled pose queries now work, and retired clips are pruned. The compiler also accepts the raw transform in a frame and the presentation pose in a rule.",
           "repeat": false
         }
       ]

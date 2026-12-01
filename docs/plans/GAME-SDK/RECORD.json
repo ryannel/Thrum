@@ -1482,7 +1482,7 @@
         {
           "verdict": "fail",
           "commit": "59b6ccebc672b174890f14e847d1c69d8a42a937",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-1.md",
           "items": {
             "WP3.1": "fail",
             "WP3.2": "pass",
@@ -1591,6 +1591,71 @@
             "turns": 1
           },
           "at": "2026-12-01T07:42:13Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "70e7600e365af3d68ae7fa90bbcee936cacf9d38",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "fail",
+            "WP3.5": "fail",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "fail",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Scene-entry arrivals never reach the frame event reader",
+              "item": "WP3.5",
+              "repeat": true
+            },
+            {
+              "name": "Chrome keeps steering after the key is released in another tab",
+              "item": "WP3.8",
+              "different": "The airborne clip and the named starting scene now work. This failure occurs when the browser loses keyboard focus.",
+              "repeat": false
+            },
+            {
+              "name": "A shop tap is also counted as a play press after switching contexts",
+              "item": "WP3.3",
+              "different": "The starting context is installed correctly. Two presses in different contexts share a pending count before the next game tick.",
+              "repeat": false
+            },
+            {
+              "name": "A tap during pause erases a pending play press",
+              "item": "WP3.3",
+              "different": "The initial context is correct. A second press of the same key during pause masks the earlier eligible press.",
+              "repeat": false
+            },
+            {
+              "name": "Frame and rule queries accept each other\u2019s transform representation",
+              "item": "WP3.4",
+              "different": "Published component and sampled pose queries now work, and retired clips are pruned. The compiler also accepts the raw transform in a frame and the presentation pose in a rule.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails four of ten items. A scene change can deliver the retired character\u2019s arrival to the new screen, Chrome can keep steering after the player releases the key in another tab, and the SDK mishandles input across a context switch or pause and accepts the wrong transform type in a query. Both games launched on Metal and Chrome, and the submitted pictures confirm the airborne animation, sheet rewind, camera cut and retained sprite repairs.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 237830,
+            "cached": 10513664,
+            "output": 24086,
+            "turns": 1
+          },
+          "at": "2026-12-01T11:50:48Z"
         }
       ],
       "authorised": {
