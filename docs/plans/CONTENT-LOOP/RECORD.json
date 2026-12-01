@@ -21,7 +21,10 @@
       "output": 4209,
       "turns": 1
     },
-    "at": "2026-11-26T20:27:40Z"
+    "at": "2026-11-26T20:27:40Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -658,6 +661,16 @@
         "checked": "451e612211c3322dc57b20700cb1f8f17de52529",
         "at": "2026-11-26T21:36:06Z"
       }
+    },
+    "WP7": {
+      "definitions": "f133e03d873cdf7debb00f85bb63cd1b69027a690cd533c410ae58bf749eb767",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests is flaky, not broken: on the same commit 920af08721e1 it passed at 15:29 and faile",
+        "at": "2026-12-01T15:04:23Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -688,11 +701,15 @@
     {
       "task": "Unblock SHOWCASE WP7 (Blocked, Needs Dependency; handoff .orchestrate/evidence/SHOWCASE/WP7-handoff.md in the showcase worktree, branch build/showcase at 3714c8495, leave it untouched). Two parts. (1) Add a small CONTENT-LOOP work package that exposes the committed cooked set's manifest hash beside the drawn generation in CookedStats, at the same submission boundary, as the SHOWCASE design and module log ask; make SHOWCASE WP7.2-WP7.4 depend on it. (2) WP7.5's fixed [1,1,1] thresholds on the 32x18 grid cannot hold across different recipes: switching only TAAU to MetalFX gives 5.77 at twilight, and recipe and EDR-to-sRGB differences are otherwise near zero. Lead ruling, by the project's bar (plausible shipped-game look; references diagnose, never gate): WP7.5 should show the three runs are the same scene and look alike, with thresholds set from the measured legitimate differences between upscalers and hosts plus margin, or a per-recipe baseline, not identical pixels. Keep it able to catch a real divergence (wrong scene, missing pass, wrong exposure). Record the reasoning in the SHOWCASE design.",
       "at": "2026-11-26T20:24:53Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests is flaky, not broken: on the same commit 920af08721e1 it passed at 15:29 and failed at 15:42 (log .git/orchestrate/main-checks/workspace-tests/logs/20261201-154252-920af08721e1-37840-047.stderr), under heavy machine load. The only FAIL is v1-game's examples/v1-game/tests/cooked_assets_gpu.rs::discarded_frames_leave_no_trace_on_cooked_uploads, panicking at line 482 'part of the edit was committed': the test assumes one submitted frame copies some of the edit's upload, which depends on timing. The other entries are 10 s GPU TIMEOUTs under load, which the check tolerates. Find why the frame can copy zero bytes (wall-clock upload budget, staging race or a real defect), and plan the fix in the module that owns this test, as its next work package or a plan change: make the test deterministic without weakening what it proves, or fix the code if it is a real bug.",
+      "at": "2026-12-01T15:04:23Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-26T20:24:53Z"
+    "host": "codex",
+    "at": "2026-12-01T15:04:23Z"
   },
   "design_history": [
     {
