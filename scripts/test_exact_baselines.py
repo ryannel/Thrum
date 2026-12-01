@@ -972,7 +972,8 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
         self.assertFalse((state / 'runs').exists())
         self.assertFalse(quiet.exists())
 
-        checks_only = {'pid': os.getpid() + 1, 'role': 'build', 'checks_only': True, 'module': 'CHECKED'}
+        checks_only = {'pid': os.getpid() + 1, 'started_at': 'checks-only start', 'role': 'build', 'checks_only': True,
+                       'module': 'CHECKED'}
         with patch.object(loop, 'live_loops', return_value=([checks_only], [])):
             busy = motion.batch(loop, self.root, profile)
         self.assertIn('checks-only build CHECKED', busy['reason'])
@@ -1005,21 +1006,23 @@ waiting = sys.argv[1] == 'pause'
 if waiting:
     loop.write_atomic(folder / 'runs/earlier.json', {
         'kind': 'tip', 'commit': 'earlier', 'result': 'pass', 'started_s': time.time()})
-    tip = loop.tip
-    def held_at_tip(*args, **kwargs):
-        (store / 'hourly-at-tip').touch()
-        deadline = time.monotonic() + 15
-        while not (store / 'hourly-continue').exists() and time.monotonic() < deadline:
-            time.sleep(0.025)
-        return tip(*args, **kwargs)
-    loop.tip = held_at_tip
+    publish = loop.write_atomic
+    def held_when_scheduled(path, value, *args, **kwargs):
+        publish(path, value, *args, **kwargs)
+        # Hold the runner once it has published its scheduled reservation, before quiet_wait admits it.
+        if Path(path).name == 'current.json' and value.get('state') == 'scheduled':
+            (store / 'hourly-scheduled').touch()
+            deadline = time.monotonic() + 15
+            while not (store / 'hourly-continue').exists() and time.monotonic() < deadline:
+                time.sleep(0.025)
+    loop.write_atomic = held_when_scheduled
 print(json.dumps(loop.main_check_runner(root, profile, name, spec, force=not waiting)))
 """
         hourly_command = [sys.executable, '-c', hourly]
         with subprocess.Popen([*hourly_command, 'pause'], cwd=self.root, stdout=subprocess.PIPE,
                               text=True) as scheduled:
             try:
-                marker = store / 'hourly-at-tip'
+                marker = store / 'hourly-scheduled'
                 deadline = time.monotonic() + 15
                 while not marker.exists() and scheduled.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.025)
@@ -1091,7 +1094,7 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         self.assertEqual(checks.returncode, 0)
         self.assertTrue(started.exists())
         print('registered checks-only work deferred motion; a new checks-only launch waited for publication')
-        print('a scheduled hourly runner paused after quiet_wait deferred motion; a new hourly runner was refused')
+        print('a scheduled hourly runner held before quiet_wait deferred motion; a new hourly runner was refused')
         self.assertEqual((admitted['result'], admitted['revision']), ('pass', first),
                          (admitted, (state / 'runs' / admitted['run'] / 'motion.log').read_text()))
         self.assertFalse(quiet.exists())
@@ -1151,6 +1154,99 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         self.assertEqual(motion.release_check(loop, self.root, first, direct)['result'], 'pass')
         loop.write_atomic(folder / 'runs/matching-revision.json', {'result': 'pass', 'commit': first})
         self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'pass')
+
+    def test_quiet_scheduler_verdict_order(self):
+        import native_motion_schedule as motion
+
+        loop, profile, state = self.quiet_motion_fixture()
+        release = state / 'release-motion'
+        live = state / 'live-motion'
+        tree = state / 'main-checks/native-motion/checkout'
+        motion_state = state / 'native-motion'
+        script = """import sys
+from pathlib import Path
+from native_motion_schedule import batch, orchestrate
+root = Path.cwd()
+loop = orchestrate()
+profile = dict(loop.profile(root), merge='local', branch='main')
+batch(loop, root, profile, release=sys.argv[1])
+"""
+
+        def wait(predicate, description):
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                if predicate():
+                    return
+                time.sleep(0.025)
+            self.fail(f'did not observe {description}')
+
+        def process_state(pid):
+            return subprocess.run(['ps', '-p', str(pid), '-o', 'stat='],
+                                  capture_output=True, text=True, check=False).stdout.strip()
+
+        for order in ('loss during M1', 'confirmed pass', 'legacy pass'):
+            with self.subTest(order=order):
+                self.commit(order)
+                revision = self.git('rev-parse', 'HEAD')
+                live.unlink(missing_ok=True)
+                release.unlink(missing_ok=True)
+                (state / 'fixture-mode').write_text('interrupt-live')
+                before = set(tree.glob(motion.MOTION_RECORD))
+                with subprocess.Popen([sys.executable, '-c', script, revision], cwd=self.root) as scheduler:
+                    supervisor = None
+                    try:
+                        wait(live.is_file, 'M1 stage')
+                        claim = loop.quiet_claim(self.root)
+                        self.assertEqual(claim['scheduler_pid'], scheduler.pid)
+                        run = motion_state / 'runs' / claim['motion_token']
+                        rows = subprocess.check_output(['ps', '-axww', '-o', 'pid=,ppid=,command='], text=True)
+                        supervisor, = [int(cols[0]) for row in rows.splitlines()
+                                       if len(cols := row.split(None, 2)) == 3 and cols[1] == str(scheduler.pid)
+                                       and '--supervise-motion ' in cols[2]]
+                        os.kill(supervisor, signal.SIGSTOP)
+                        wait(lambda: process_state(supervisor).startswith('T'), 'stopped supervisor')
+                        record, = set(tree.glob(motion.MOTION_RECORD)) - before
+                        if order == 'loss during M1':
+                            scheduler.kill()
+                            self.assertEqual(scheduler.wait(timeout=10), -signal.SIGKILL)
+                            self.assertNotIn('seconds', json.loads(record.read_text()))
+                            self.assertTrue(loop.pid_alive(int(live.read_text())))
+                            blocked = motion.batch(loop, self.root, profile, release=revision)
+                            self.assertIn('another quiet reservation', blocked['reason'])
+                        release.touch()
+                        verifier = int((state / 'verifier-pid').read_text())
+                        wait(lambda: process_state(verifier)[:1] in ('', 'Z'), 'verifier exit')
+                        raw = json.loads(record.read_text())
+                        self.assertIn('seconds', raw)
+                        if order != 'loss during M1':
+                            self.assertIs(raw['passed'], True)
+                            if order == 'legacy pass':
+                                # The pre-WP5 verifier wrote these same receipts without the confirmation.
+                                raw.pop('confirmed_motion_run')
+                                guard.save(record, raw)
+                            scheduler.kill()
+                            self.assertEqual(scheduler.wait(timeout=10), -signal.SIGKILL)
+                    finally:
+                        release.touch()
+                        if supervisor is not None:
+                            os.kill(supervisor, signal.SIGCONT)
+                        if scheduler.poll() is None:
+                            scheduler.kill()
+                            scheduler.wait()
+                wait((run / 'dispatch.json').is_file, 'recovered verdict')
+                wait(lambda: not loop.lock_tickets(state / 'locks/merge'), 'release of admission')
+                verdict = json.loads((run / 'dispatch.json').read_text())
+                self.assertEqual((verdict['revision'], verdict['run']), (revision, run.name))
+                passed = order == 'confirmed pass'
+                self.assertEqual(verdict['result'], 'pass' if passed else 'unjudged')
+                self.assertEqual((motion_state / 'passes' / f'{revision}.json').exists(), passed)
+                pending = motion_state / f'release-{revision}-pending.json'
+                self.assertEqual(pending.exists(), not passed)
+                if not passed:
+                    self.assertIn('stopped before publishing', verdict['reason'])
+                    row = json.loads(pending.read_text())
+                    self.assertEqual((row['run'], row['revision'], row['result'], row['reason']),
+                                     (run.name, revision, 'unjudged', verdict['reason']))
 
     def test_quiet_process_loss(self):
         import native_motion_schedule as motion

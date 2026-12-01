@@ -325,6 +325,23 @@ def read_motion_reservation(root, token, revision):
         raise CaptureUnjudged('quiet reservation lost') from error
 
 
+def confirm_motion_scheduler(root, token):
+    """The scheduler alone holds this run's lock while its capture may qualify."""
+    import fcntl
+    from capture_result import CaptureUnjudged
+
+    common = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir', root=root))
+    try:
+        with (common / 'orchestrate/native-motion/runs' / token / 'scheduler.lock').open('rb') as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+    except FileNotFoundError:
+        pass
+    raise CaptureUnjudged('motion scheduler stopped before publishing a result')
+
+
 def verify(root=ROOT):
     return capture(root)
 
@@ -466,7 +483,10 @@ def capture(root, *, motion=False, reservation=None):
         if git('status', '--porcelain', '--untracked-files=all', root=root) or key != content_key(root) or git('rev-parse', 'HEAD', root=root) != report['revision']:
             raise ValueError('checkout changed while verifier ran; run cannot pass')
         check_reservation()
-        if not motion:
+        if motion:
+            confirm_motion_scheduler(root, reservation)
+            report['confirmed_motion_run'] = reservation
+        else:
             shutil.rmtree(web_root)
             report['baselines'] = [entry['id'] for entry in entries]
         report['passed'] = True

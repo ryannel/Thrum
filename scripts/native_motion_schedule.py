@@ -29,7 +29,7 @@ class BusyWindow(ValueError):
 
 
 def busy_work(loop, root, profile):
-    busy = loop.agents_working(root, profile)
+    busy = loop.agents_working(root)
     loops, _ = loop.live_loops(loop.repository_of(loop.git_common_dir(root)), clean=False, processes=False)
     for row in loops:
         if row.get('role') == 'build' and row.get('checks_only') and row.get('pid') != os.getpid():
@@ -45,7 +45,7 @@ def run_checks(loop, root, arguments):
     """Keep the lead's checks-only invocation outside an active quiet batch."""
     with (loop.loop_dir(root) / CHECK_GATE).open('a') as gate:
         fcntl.flock(gate, fcntl.LOCK_SH)
-        loop.quiet_wait(root, loop.profile(root), what='checks-only build')
+        loop.quiet_wait(root)
         return subprocess.run([sys.executable, os.environ['ORCHESTRATE_SCRIPT'], 'run', '--checks-only',
                                *arguments], pass_fds=(gate.fileno(),)).returncode
 
@@ -147,6 +147,9 @@ def recover_motion(tree, revision, folder, pending, daily, result):
         # A scheduler that died during publication may have written only this record.
         record = read(dispatch)
     else:
+        if result['result'] == 'pass' and reservation(folder / 'record.json').get('confirmed_motion_run') != folder.name:
+            # Older release checkouts cannot attest scheduler lifetime at completion.
+            result = {'result': 'unjudged', 'reason': SCHEDULER_STOPPED}
         if result['result'] == 'pass':
             claim = loop.quiet_claim(tree) or {}
             if claim.get('motion_token') != folder.name or claim.get('revision') != revision:
@@ -319,6 +322,7 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             return defer(f'busy quiet window: {error}')
         folder = state / 'runs' / token
         folder.mkdir(parents=True)
+        stack.enter_context(loop.file_lock(folder / 'scheduler.lock'))
         with loop.held('gpu.alone', root, what=f'native motion {revision}') as capacity:
             current = reservation(quiet)
             if current != claim:

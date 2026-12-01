@@ -37,8 +37,8 @@
       "refresh": {
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
-        "milestone": "WP4",
-        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
+        "milestone": "WP5",
+        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
       "pin": "a2a0af1e092647d1f29d9b737f7a88cbdc9d68f2992167bc90cf6afb57d7323c"
     },
@@ -58,8 +58,8 @@
       "refresh": {
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
-        "milestone": "WP4",
-        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
+        "milestone": "WP5",
+        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
       "pin": "48f289f82cac6feeb983b28c279f137f455254049923372db217c4b9203be47d"
     },
@@ -79,8 +79,8 @@
       "refresh": {
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
-        "milestone": "WP4",
-        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
+        "milestone": "WP5",
+        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
       "pin": "bddd1086a573c934b0cd134bd5f5ac8da53dd13117b2d1cd5bed81a3432e0764"
     },
@@ -100,8 +100,8 @@
       "refresh": {
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
-        "milestone": "WP4",
-        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
+        "milestone": "WP5",
+        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
       "pin": "3d715f16fa74396897d034452e99f33e39671ff85a92a947dd64536715aa0148"
     },
@@ -121,8 +121,8 @@
       "refresh": {
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
-        "milestone": "WP4",
-        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
+        "milestone": "WP5",
+        "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
       "pin": "f8badf255e0229fdc4345ba6297857af3b71cb3e3e7187f6044a89b173a2e2f6"
     }
