@@ -1084,8 +1084,8 @@
           "check": "python3 - <<'PY'\nfrom pathlib import Path\nimport re\n\nrecords = Path('.orchestrate/evidence/GATE-TIME/WP22/retry')\ntotals = {}\nfor arm in ('stock', 'corrected'):\n    total = 0\n    for transition in ('whole', 'package'):\n        log = (records / f'{arm}-{transition}.stderr').read_text()\n        dispatch = re.search(r'^\\s*Starting \\d+ tests across', log, re.MULTILINE)\n        if dispatch is None:\n            raise SystemExit(f'{arm} {transition}: missing first dispatch')\n        builds = re.findall(r'^\\s*Compiling (\\S+ v\\S+)', log[:dispatch.start()], re.MULTILINE)\n        count = len(set(builds))\n        print(arm, transition, count)\n        total += count\n    totals[arm] = total\nraise SystemExit(0 if totals['corrected'] < totals['stock'] else 1)\nPY",
           "ask": "Do the matched predecessor, bases, candidates, river product digests and cutover helper establish which change restored reuse? Trace both routes and compare required guards and selected case identities on each transition. From the four original build logs, recount the two rows using the design's Cargo measure. Does the total fall after including the package transition's rebuilds? Are unreached guards, assertions, exhausted retries, supervisor errors and the unlaunched stock repeat retained with their actual outcomes?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md",
           "verdict": "",
           "review": ""
         },
