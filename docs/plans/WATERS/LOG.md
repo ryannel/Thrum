@@ -2658,3 +2658,12 @@
   turn exposed an instantaneous rotation of the aged-foam detail. The integrated correction
   carries streak direction in the stock transport, with stationary breakup detail.
   [Matched prototype and diagnostics](../../../.orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md).
+
+- 2026-12-01 WP30 portable Metal mailbox and cost items passed on `9e9e7082c`.
+  The compact mailbox test kept the four submitted ticks and matched both complete
+  answers against a matching-profile replay of `c31e686e4094`. Its filtered Nextest
+  run took 7.97 s. The capture-off sea and lake pairs repeat the accepted WP10.11
+  route. The sea omitted pass timings, and the lake's pass sum and completion
+  bracket disagreed under higher host load. Each crossed wire is recorded.
+  [Mailbox proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/body.md) ·
+  [Paired cost proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/cost.md).

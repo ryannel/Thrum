@@ -2550,8 +2550,8 @@
           "ask": "Do the expected answers come from the retained checkpoint\u2019s body mailbox, and does the test compare both complete returned point answers with those values after the integrated Gale draw?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/thin-lip/body.md",
           "verdict": "",
           "review": ""
         },
@@ -2562,8 +2562,8 @@
           "ask": "Do the sea and lake records identify the finished build and the accepted WP10.11 run, and explain each tripped cost wire using the corresponding measurements and host load? Timing values are tripwires for investigation.",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/thin-lip/cost.md",
           "verdict": "",
           "review": ""
         }
