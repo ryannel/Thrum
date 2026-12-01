@@ -77,7 +77,8 @@ Stop rules:
 
 ## WP4 The running world commits a tick while its Metal device is unavailable on a busy Mac
 
-Use [the running-world recovery protocol](DESIGN.md#running-world-recovery-under-load-wp4) in
+Use the TEST-SUPPORT WP7 clock and acknowledgement helpers for the running-world loss interval.
+Follow [the running-world recovery protocol](DESIGN.md#running-world-recovery-under-load-wp4) in
 `running_world_advances_while_its_destroyed_gpu_is_replaced`. The test-qualified clock entry point on
 `GameHost` currently requires macOS and `proving`. The native unit test can also reach the private
 threaded-world constructor. Reuse that clock seam while retaining the test's native build coverage.

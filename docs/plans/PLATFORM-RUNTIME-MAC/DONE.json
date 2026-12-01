@@ -168,6 +168,9 @@
     },
     {
       "id": "WP4",
+      "depends_on": [
+        "TEST-SUPPORT:WP7"
+      ],
       "name": "The running world commits a tick while its Metal device is unavailable on a busy Mac",
       "status": "not_started",
       "quality_bar": "One live authoritative world commits during real device loss and draws its committed state on the successor.",

@@ -56,3 +56,9 @@ and is left alone. `HOST` WP3 reworks frame capture, so keep any capture helper 
 already asks for one shape shared with the sea, so this waits for it and starts from what it left. The cooked
 tests are `cooked_assets_gpu.rs` and `cooked_material_gpu.rs` in `examples/v1-game`: their two device openers
 differ on purpose. Time the two binaries before you start.
+
+## WP7 The game’s GPU tests wait for submitted work and advance the world on demand
+
+Use the [GPU test support design](DESIGN.md#gpu-test-progress-wp7) for the sprite and mixed-mesh regressions and their shared fixtures. Retain the named Metal passes and the controlled-delay and error cases in the review record. Run the existing cases with other builders active and record the workload. Exercise pending, success and failure with controlled delivery in the test kit’s `gpu_progress_under_controlled_delay` regression. Hold its clock fixed while polling and step it explicitly. Use the existing inline overload test as the negative control.
+
+CULLING WP4 takes the completion helper into the field flythrough. PLATFORM-RUNTIME-MAC WP4 uses the resident clock for its commit during device loss. CONTENT-LOOP WP7 can land independently and owns the mapped loader’s readiness signal and paired upload comparison.

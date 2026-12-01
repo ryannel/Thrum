@@ -64,6 +64,8 @@ Stop rules, for every work package:
 
 ## WP4 The field flythrough compares every scheduled view even when Metal is busy
 
+Use the TEST-SUPPORT WP7 completion helper for each pending field frame and capture.
+
 Use the shared field harness for the mixed meshes and sprites. Follow [the field wait](DESIGN.md#waiting-for-a-field-frame-wp4).
 Keep the release path through tick 1,930, its scheduled comparisons and its every-tick option.
 For the review record, run each existing case under the shared GPU lock during builder load. The cases
