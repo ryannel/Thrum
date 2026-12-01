@@ -313,7 +313,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 
 ## Rules
 - **Exclusive resources:** simulator (the one booted iPhone simulator; an `ios-sim` check takes it), exact-images-result (the scheduled verifier’s FIFO handoff)
-- **Shared resources:** gpu: 4, chrome: 2  *(lead, 23 Nov 2026, trial for throughput: GPU held 100% and Chrome 82% with 12.7 h and 5.6 h queued over 24 h; owner delegated lock tuning to the lead)*
+- **Shared resources:** gpu: 2, chrome: 2  *(lead, 1 Dec 2026: merges stalled 4 h on GPU tests that fail only under load; halved GPU sharing to cut contention; owner delegated lock tuning to the lead)*
 - **Lock hold limit:** 30 minutes
 - **Main-branch check exact-images:** `git cat-file blob 11dd85ded9eb26b0d98369cbde8e7dc9c35724ae | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"exact-images dispatcher","exec"),scope) if source else sys.exit(75); sys.exit(scope.get("main")(source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
 - **Quiet-batch check native-motion:** `python3 scripts/native_motion_schedule.py due`; daily in the lead’s quiet batch
