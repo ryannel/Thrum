@@ -325,7 +325,7 @@
     {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
