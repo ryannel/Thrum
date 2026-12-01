@@ -413,14 +413,28 @@ def git_range(common, old, new, *, fetch):
             "diff": git(common, "diff", "--no-ext-diff", *diff_mode, old, new), "exclusion": reason}
 
 
-def collect_pushes(common, archive, earliest_s):
+def push_identity(row):
+    return row["previous"], row["commit"], row["pushed_s"]
+
+
+def collect_pushes(common, archive, retained_ranges, *, opened_s=float("-inf")):
     path = archive / "pushes.json"
-    captured = [row for row in read_json(path, []) if row["pushed_s"] >= earliest_s]
-    seen = {(row["previous"], row["commit"], row["pushed_s"]) for row in captured}
+    captured = {push_identity(row): row for row in read_json(path, [])
+                if pinned(row["pushed_s"], retained_ranges)}
+    before = {}
+    pending = []
+    seen = set(captured)
     added_keys = set()
     for row in read_pushes(common):
-        identity = (row["previous"], row["commit"], row["pushed_s"])
-        if identity in seen or row["pushed_s"] < earliest_s:
+        identity = push_identity(row)
+        if identity in captured:
+            if pending:
+                # The reflog supplies publication order, even within a second.
+                before.setdefault(identity, []).extend(pending)
+                pending = []
+            continue
+        if (identity in seen or row["pushed_s"] < opened_s
+                or not pinned(row["pushed_s"], retained_ranges)):
             continue
         old, new = row["previous"], row["commit"]
         if not old.strip("0"):
@@ -428,24 +442,30 @@ def collect_pushes(common, archive, earliest_s):
         row.update(checkout_key=checkout_key(common, new), previous_key=checkout_key(common, old),
                    command=configured_command(common, new),
                    subjects=git(common, "log", "--reverse", "--format=%H %s", f"{old}..{new}").splitlines())
-        captured.append(row)
+        pending.append(row)
         seen.add(identity)
         added_keys.add(row["checkout_key"][:24])
+    ordered = [entry for identity, row in captured.items()
+               for entry in (*before.get(identity, ()), row)] + pending
     prior = None
-    for row in captured:
+    for row in ordered:
         old, new = row["previous"], row["commit"]
-        if prior and prior != old and "preceding_range" not in row:
-            try:
-                row["preceding_range"] = git_range(common, prior, old, fetch=True)
-            except subprocess.CalledProcessError:
-                row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
+        if prior:
+            preceding = row.get("preceding_range", {})
+            if prior == old:
+                row.pop("preceding_range", None)
+            elif (preceding.get("from"), preceding.get("through")) != (prior, old):
+                try:
+                    row["preceding_range"] = git_range(common, prior, old, fetch=True)
+                except subprocess.CalledProcessError:
+                    row["preceding_range"] = {"from": prior, "through": old, "error": "Git range unavailable"}
         if row["checkout_key"] != row["previous_key"] and "settings_range" not in row:
             try:
                 row["settings_range"] = git_range(common, old, new, fetch=False)
             except subprocess.CalledProcessError:
                 row["settings_range"] = None
         prior = new
-    write_json(path, captured)
+    write_json(path, ordered)
     return added_keys
 
 
@@ -491,6 +511,13 @@ def activations(archive):
 
 def pinned(moment, ranges):
     return any(start <= moment <= end for start, end in ranges)
+
+
+def push_retention_ranges(now, activations_and_ends):
+    # Push histories start at their markers. Earlier check evidence has its
+    # own lookback, independent of the push records the reader will score.
+    return [(now - ROUTINE_AGE, float("inf")),
+            *((marker["pushed_s"], end) for _, marker, end in activations_and_ends)]
 
 
 def lock_overlaps(lock, low, high):
@@ -586,6 +613,7 @@ class Collector:
         # already retained while the pin is present.
         timed_cutoff = (protected_s if markers else now) - ROUTINE_AGE - 3600
         opened = self.archive / "opened"
+        opened_s = float("-inf")
         if opened.exists():
             opened_s = int(opened.stat().st_mtime)
             earliest_s = max(earliest_s, opened_s)
@@ -625,21 +653,28 @@ class Collector:
         reflog = self.common / "logs" / MAIN
         new_push = self.changed_since_poll(reflog)
         if new_push:
-            for key in collect_pushes(self.common, self.archive, earliest_s):
+            ranges = push_retention_ranges(now, self.window_ends(markers))
+            for key in collect_pushes(self.common, self.archive, ranges, opened_s=opened_s):
                 self.memo_watch[key] = now + 120
         self.memo_watch = {key: until for key, until in self.memo_watch.items() if until >= now}
         observe_memos(self.state / "checks", self.archive, self.memo_watch.keys(), now, flush=new_push)
         self.collect_ledger("merges", "done_s", earliest_s)
         self.collect_ledger("locks", "released_s", earliest_s, lock="merge")
         if now >= self.next_prune or markers != self.markers:
+            ends = self.window_ends(markers)
             pin_ranges = [
                 (float("-inf") if directory.name == WINDOWS[0] else marker["pushed_s"] - ROUTINE_AGE - 3600,
-                 self.retention_boundary(directory, self.archive))
-                for directory, marker in markers
+                 end)
+                for directory, marker, end in ends
             ]
+            push_ranges = push_retention_ranges(now, ends)
             prune(self.archive, now, pin_ranges)
+            path = self.archive / "pushes.json"
+            rows = read_json(path, [])
+            kept = [row for row in rows if pinned(row["pushed_s"], push_ranges)]
+            if rows != kept:
+                write_json(path, kept)
             for name, clock, age in (("timed", "started_s", ROUTINE_AGE + 3600),
-                                     ("pushes", "pushed_s", ROUTINE_AGE),
                                      ("merges", "done_s", ROUTINE_AGE),
                                      ("locks", "released_s", ROUTINE_AGE)):
                 path = self.archive / f"{name}.json"
@@ -658,6 +693,10 @@ class Collector:
             })
             self.markers = markers
             self.next_prune = now + 3600
+
+    def window_ends(self, markers):
+        return [(directory, marker, self.retention_boundary(directory, self.archive))
+                for directory, marker in markers]
 
 
 def collect(common):

@@ -403,7 +403,7 @@ class MergeWindow(unittest.TestCase):
             git("update-ref", "-m", "fetch", MAIN, fetched)
             planner = commit("ORCHESTRATE.md", settings + "- **Planner host:** codex\n")
             git("update-ref", "-m", "update by push", MAIN, planner)
-            collect_pushes(root / ".git", archive, 0)
+            collect_pushes(root / ".git", archive, [(0, float("inf"))])
             activation, push = read_json(archive / "pushes.json")
             write_json(root / "activation.json", {"commit": start, "pushed_s": activation["pushed_s"],
                                                   "command": COMMAND})
@@ -421,6 +421,78 @@ class MergeWindow(unittest.TestCase):
                 output = Path(destination)
                 output.mkdir(parents=True, exist_ok=True)
                 write_json(output / "git-ranges.json", result)
+
+    def test_reflog_update_keeps_expired_routine_pushes_out_of_the_archive(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            common = root / ".git"
+            archive = archive_path(common)
+            windows = [activation_window(archive, name) for name in ("post-WP21", "post-WP22")]
+            day = 86400
+            now = 40 * day
+            combined = {"pushes.json": [], "timed.json": []}
+            for directory, days_ago in zip(windows, (35, 33), strict=True):
+                make_complete(directory, activated=now - days_ago * day, seed=directory.name)
+                fixture = directory / "archive"
+                archive.mkdir(exist_ok=True)
+                pushes = read_json(fixture / "pushes.json")[:-1]
+                if combined["pushes.json"]:
+                    prior = combined["pushes.json"][-1]
+                    pushes[0].update(previous=prior["commit"], previous_key=prior["checkout_key"])
+                combined["pushes.json"].extend(pushes)
+                combined["timed.json"].extend(read_json(fixture / "timed.json"))
+                for item in fixture.iterdir():
+                    if item.is_dir():
+                        item.rename(archive / item.name)
+
+            def git(*args, stamp=now):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Merge Test", "-c", "user.email=merge@example.invalid", *args],
+                    cwd=root, env={**os.environ, "GIT_COMMITTER_DATE": f"@{stamp} +0000"},
+                    text=True,
+                ).strip()
+
+            def push(title, stamp):
+                git("commit", "--allow-empty", "-qm", title)
+                tip = git("rev-parse", "HEAD")
+                git("update-ref", "-m", "update by push", MAIN, tip, stamp=stamp)
+                return tip
+
+            git("init", "-q")
+            (root / "ORCHESTRATE.md").write_text(f"- **Test command:** {COMMAND}\n")
+            git("add", "ORCHESTRATE.md")
+            git("commit", "-qm", "last protected push")
+            tip = git("rev-parse", "HEAD")
+            final = combined["pushes.json"][-1]
+            final["commit"] = tip
+            stamp = final["pushed_s"]
+            for name, rows in combined.items():
+                write_json(archive / name, rows)
+            git("update-ref", "--create-reflog", "-m", "fetch", MAIN, tip, stamp=stamp)
+            original = [window(directory, archive) for directory in windows]
+            self.assertEqual([("pass", LIMIT)] * 2, [(a["verdict"], a["count"]) for a in original])
+
+            def routine():
+                return [row["commit"] for row in read_json(archive / "pushes.json") if row["pushed_s"] > stamp]
+
+            collector = Collector(common, archive)
+            expired = push("routine push after both windows", stamp + 100)
+            collector.poll(stamp + 110)
+            self.assertEqual([expired], routine())
+            recent = push("recent routine push", now - 60)
+            collector.poll(now - 59)
+            self.assertEqual([recent], routine())
+            newest = push("next routine push", now)
+            collector.poll(now + 1)
+            self.assertEqual([recent, newest], routine())
+            following = push("another routine push in the same second", now)
+            Collector(common, archive).poll(now + 2)
+            self.assertEqual([recent, newest, following], routine())
+            push_history = archive / "pushes.json"
+            write_json(push_history, [row for row in read_json(push_history) if row["commit"] != newest])
+            Collector(common, archive).poll(now + 3)
+            self.assertEqual([recent, newest, following], routine())
+            self.assertEqual(original, [window(directory, archive) for directory in windows])
 
     def test_activation_start_uses_rounded_ledger_and_exact_launcher_bounds(self):
         with tempfile.TemporaryDirectory() as scratch:
