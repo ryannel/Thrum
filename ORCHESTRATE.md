@@ -315,7 +315,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Exclusive resources:** simulator (the one booted iPhone simulator; an `ios-sim` check takes it), exact-images-result (the scheduled verifier’s FIFO handoff)
 - **Shared resources:** gpu: 4, chrome: 2  *(lead, 23 Nov 2026, trial for throughput: GPU held 100% and Chrome 82% with 12.7 h and 5.6 h queued over 24 h; owner delegated lock tuning to the lead)*
 - **Lock hold limit:** 30 minutes
-- **Main-branch check exact-images:** `git cat-file blob 52ef5e728b7d9c725d435c78287ae220904c4d51 | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"exact-images dispatcher","exec"),scope) if source else sys.exit(75); sys.exit(scope.get("main")(source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
+- **Main-branch check exact-images:** `git cat-file blob ce0f33afe378d662865dbc30ba9ec1c2a8903879 | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"exact-images dispatcher","exec"),scope) if source else sys.exit(75); sys.exit(scope.get("main")(source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
 - **Quiet-batch check native-motion:** `python3 scripts/native_motion_schedule.py due`; daily in the lead’s quiet batch
 - **Main-branch check long-tests:** `./dev long-tests`; every 4h; lock gpu; timeout 90m  *(owner, 20 Nov 2026: long tests stay off every merge check; every 4h from 21 Nov, owner, for the same GPU starvation and accepted risk as exact-images)*
 - **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 1h; timeout 15m  *(planner, 20 Nov 2026: the Linux and Windows type-check of the tests runs on main, not in a merge's check)*
@@ -330,15 +330,18 @@ before. The two rules for how a test is written need nothing built: they bind a 
 ## Native motion qualification
 
 The lead runs the daily trigger on main with the installed orchestrate script in `ORCHESTRATE_SCRIPT`.
-The trigger claims the shared quiet
-window, checks for competing work and defers an occupied window with the revision and reason still due.
+The trigger claims the shared quiet window, checks for competing work and defers an occupied window with
+the revision and reason still due. An hourly runner that already holds its run lock makes the window busy,
+including while the runner is waiting for its scheduled start. New hourly runners wait for their next
+trigger when the quiet batch already holds their run locks.
 An admitted batch runs the two realtime matrices on one pinned main revision under the exclusive GPU
-reservation. The ordinary hourly main-check trigger and merge checks run independently of this batch.
+reservation. The capture supervisor keeps the admission and GPU locks until the capture has stopped if the
+scheduler exits early.
 For checks-only builder starts, the lead uses
 `python3 scripts/native_motion_schedule.py checks --module MODULE --worktree WORKTREE` with the same
 installed orchestrate script and the remaining arguments from the scheduler's checks-only invocation.
 This entry waits before starting the scheduler when a quiet motion batch holds the Mac.
-The batch also holds the scheduler's module and merge admission locks through publication.
+The batch holds the scheduler's hourly, module and merge admission locks through publication.
 
 For a release, run `python3 scripts/native_motion_schedule.py release-run --revision "$REVISION"` in the
 reserved quiet batch. Qualify exact images on that revision through the scheduled exact-image check. For a release

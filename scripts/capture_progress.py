@@ -56,7 +56,12 @@ def run_fixed_child(command, *, name, seconds, steps, **options):
             if signal.getsignal(signum) != signal.SIG_IGN:
                 previous[signum] = signal.signal(signum, request_stop)
         if stop is None:
-            with subprocess.Popen(command, start_new_session=True, **options) as process:
+            # A scheduled verifier owns the whole session. Keep each stage in
+            # its own group for the stall watchdog, and in that session so the
+            # scheduler can still find it if this Python process is killed.
+            scope = ({'process_group': 0} if os.environ.get('ORCHESTRATE_CAPTURE_SESSION') == '1'
+                     else {'start_new_session': True})
+            with subprocess.Popen(command, **scope, **options) as process:
                 returncode = None
                 try:
                     deadline = ProgressDeadline(name, seconds, steps)

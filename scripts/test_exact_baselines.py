@@ -511,12 +511,26 @@ class CaptureTiers(RepositoryCase):
         loop = self.load_scheduler()
         project = guard.ROOT
         self.set_fixture_file('ORCHESTRATE.md', (project / 'ORCHESTRATE.md').read_text())
+        self.set_fixture_file('scripts/capture_progress.py', (project / 'scripts/capture_progress.py').read_text())
         self.set_fixture_file('scripts/exact_baselines.py', r"""import os, subprocess, sys
 from pathlib import Path
 common = Path(subprocess.check_output(
     ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True).strip())
 control = common / 'orchestrate'
 wait = 'from pathlib import Path; import sys, time\nwhile not Path(sys.argv[1]).exists(): time.sleep(0.03)'
+if (control / 'supervise-stage').exists():
+    from capture_progress import run_fixed_child
+    stage = '''
+import os, sys
+from pathlib import Path
+marker = Path(sys.argv[2])
+marker.write_text(f'{sys.argv[3]} {os.getpid()}')
+marker.replace(marker.with_name('children'))
+'''
+    raise SystemExit(run_fixed_child([sys.executable, '-c', stage + wait,
+                                    str(control / 'release-child'), str(control / 'children-pending'),
+                                    str(os.getpid())], name='native-build', seconds=180,
+                                    steps={control / 'children': 'build output'}))
 child = subprocess.Popen([sys.executable, '-c', wait, str(control / 'release-child')], start_new_session=True)
 marker = control / 'children-pending'
 marker.write_text(f'{os.getpid()} {child.pid}')
@@ -582,6 +596,33 @@ raise SystemExit(child.wait())
             time.sleep(0.025)
         self.assertFalse(any(loop.lock_tickets(store / 'locks' / name) for name in names))
         print('killed worker left checkout, GPU and Chrome protected until its verifier and capture exited')
+
+        (store / 'children').unlink()
+        (store / 'release-child').unlink()
+        (store / 'supervise-stage').touch()
+        crashed = store / 'crashed-verifier-fixture'
+        crashed.mkdir()
+        (crashed / 'dispatcher.py').write_bytes(source)
+        worker = dispatch.start_worker(crashed, {'revision': revision, 'scheduler_pid': os.getpid(),
+                                                 'common': common}, 1, False)
+        try:
+            verifier, stage = wait_for_children(worker)
+            self.assertNotEqual(os.getpgid(stage), os.getpgid(verifier))
+            self.assertEqual(os.getsid(stage), os.getsid(verifier))
+            self.assertTrue(all(loop.lock_tickets(store / 'locks' / name) for name in names))
+            os.kill(verifier, signal.SIGKILL)
+            deadline = time.monotonic() + 15
+            while not (worker / 'delivery.json').exists() and time.monotonic() < deadline:
+                time.sleep(0.025)
+            result = dispatch.receipt(loop, worker)
+            self.assertEqual(result['exit'], 1, result)
+            self.assertIn('exited -9 without one run record', result['detail'])
+            self.assertFalse(loop.pid_alive(stage))
+            self.assertFalse(any(loop.lock_tickets(store / 'locks' / name) for name in names))
+            print('killed verifier reaped its reparented build group before failure delivery and capacity release')
+        finally:
+            (store / 'release-child').touch()
+            os.waitpid(int((worker / 'pid').read_text()), 0)
 
         folder = loop.main_check_dir(self.root, dispatch.CHECK)
         loop.write_atomic(folder / 'current.json', {'state': 'running', 'commit': revision, 'pid': os.getpid(),
@@ -830,6 +871,51 @@ raise SystemExit(child.wait())
             busy = motion.batch(loop, self.root, profile)
         self.assertIn('CHECKED has a builder or checks-only run', busy['reason'])
 
+        hourly = """
+import json, sys, time
+from pathlib import Path
+from exact_images_dispatch import orchestrate
+loop = orchestrate()
+root = Path.cwd()
+profile = loop.profile(root)
+profile.update(merge='local', setup_command='')
+name = 'workspace-tests'
+store = loop.loop_dir(root)
+folder = loop.main_check_dir(root, name)
+spec = {**profile['main_checks'][name], 'command': 'true', 'every_s': 1}
+waiting = sys.argv[1] == 'pause'
+if waiting:
+    loop.write_atomic(folder / 'runs/earlier.json', {
+        'kind': 'tip', 'commit': 'earlier', 'result': 'pass', 'started_s': time.time()})
+    tip = loop.tip
+    def held_at_tip(*args, **kwargs):
+        (store / 'hourly-at-tip').touch()
+        deadline = time.monotonic() + 15
+        while not (store / 'hourly-continue').exists() and time.monotonic() < deadline:
+            time.sleep(0.025)
+        return tip(*args, **kwargs)
+    loop.tip = held_at_tip
+print(json.dumps(loop.main_check_runner(root, profile, name, spec, force=not waiting)))
+"""
+        hourly_command = [sys.executable, '-c', hourly]
+        with subprocess.Popen([*hourly_command, 'pause'], cwd=self.root, stdout=subprocess.PIPE,
+                              text=True) as scheduled:
+            try:
+                marker = store / 'hourly-at-tip'
+                deadline = time.monotonic() + 15
+                while not marker.exists() and scheduled.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.025)
+                self.assertTrue(marker.exists())
+                folder = loop.main_check_dir(self.root, 'workspace-tests')
+                self.assertEqual(loop.main_check_flight(folder)['state'], 'scheduled')
+                busy = motion.batch(loop, self.root, profile)
+                self.assertIn('main-branch check workspace-tests has a runner', busy['reason'])
+                self.assertFalse((state / 'runs').exists())
+            finally:
+                (store / 'hourly-continue').touch()
+                output, _ = scheduled.communicate(timeout=20)
+            self.assertEqual(json.loads(output)['result'], 'pass')
+
         runner = store / 'record-check-start.py'
         runner.write_text("""import os, sys
 from pathlib import Path
@@ -862,6 +948,8 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
             self.assertTrue(about_to_wait.exists())
             self.assertIsNone(loop.take_file_lock(module_lock))
             self.assertTrue(loop.lock_tickets(store / 'locks/merge'))
+            new_hourly = subprocess.check_output([*hourly_command, 'start'], cwd=self.root, text=True, timeout=15)
+            self.assertEqual(json.loads(new_hourly)['result'], 'ALREADY_RUNNING')
             result = child_call(*args)
             self.assertIsNone(checks.poll())
             self.assertFalse(started.exists())
@@ -882,6 +970,7 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
                     raise
         self.assertTrue(started.exists())
         print('registered checks-only work deferred motion; a new checks-only launch waited for publication')
+        print('a scheduled hourly runner paused after quiet_wait deferred motion; a new hourly runner was refused')
         self.assertEqual((admitted['result'], admitted['revision']), ('pass', first),
                          (admitted, (state / 'runs' / admitted['run'] / 'motion.log').read_text()))
         self.assertFalse(quiet.exists())
@@ -941,6 +1030,67 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         self.assertEqual(motion.release_check(loop, self.root, first, direct)['result'], 'pass')
         loop.write_atomic(folder / 'runs/matching-revision.json', {'result': 'pass', 'commit': first})
         self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'pass')
+        self.motion_scheduler_loss(loop, motion, profile, child, mode)
+
+    def motion_scheduler_loss(self, loop, motion, profile, fixture, mode):
+        state = mode.parent
+        scheduler = """
+import sys
+from pathlib import Path
+from native_motion_schedule import batch, orchestrate, report_code
+loop = orchestrate()
+root = Path.cwd()
+profile = loop.profile(root)
+profile.update(merge='local')
+raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1])))
+"""
+        self.set_fixture_file('scripts/exact_baselines.py', fixture.read_text().replace('    code = 0', '''
+    if name == 'apple_tile_m1' and case == 'kill-scheduler':
+        import subprocess
+        code = """
+import os, signal, sys, time
+from pathlib import Path
+state = Path(sys.argv[1])
+signal.signal(signal.SIGTERM, lambda *_: (state / 'cleaning-motion').touch())
+(state / 'live-motion').write_text(str(os.getpid()))
+while not (state / 'release-motion').exists(): time.sleep(0.02)
+"""
+        with subprocess.Popen([sys.executable, '-c', code, str(state)], process_group=0) as child:
+            child.wait()
+    code = 0'''))
+        self.commit('fixture for scheduler loss with a live matrix group')
+        revision = self.git('rev-parse', 'HEAD')
+        mode.write_text('kill-scheduler')
+        with subprocess.Popen([sys.executable, '-c', scheduler, revision], cwd=self.root) as process:
+            try:
+                live = state / 'live-motion'
+                deadline = time.monotonic() + 15
+                while not live.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.025)
+                stage = int(live.read_text())
+                process.kill()
+                self.assertEqual(process.wait(timeout=10), -signal.SIGKILL)
+                self.assertTrue(loop.pid_alive(stage))
+                for resource in ('gpu', 'merge'):
+                    self.assertTrue(loop.lock_tickets(state / 'locks' / resource))
+                blocked = motion.batch(loop, self.root, profile, release=revision)
+                self.assertEqual(blocked['result'], 'unjudged')
+                self.assertIn('another batch', blocked['reason'])
+                self.assertFalse((state / 'native-motion/passes' / f'{revision}.json').exists())
+            finally:
+                (state / 'release-motion').touch()
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+        deadline = time.monotonic() + 15
+        while loop.lock_tickets(state / 'locks/gpu') and time.monotonic() < deadline:
+            time.sleep(0.025)
+        self.assertFalse(loop.pid_alive(stage))
+        self.assertFalse(loop.lock_tickets(state / 'locks/gpu'))
+        self.assertFalse(loop.lock_tickets(state / 'locks/merge'))
+        mode.write_text('complete')
+        self.assertEqual(motion.batch(loop, self.root, profile, release=revision)['result'], 'pass')
+        print('killed scheduler left GPU and admission held through orphaned matrix cleanup; replacement passed afterward')
 
 
 class ChromeTests(unittest.TestCase):

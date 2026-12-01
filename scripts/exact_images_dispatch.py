@@ -287,15 +287,77 @@ def stop_verifier(loop, child):
             loop.stop_leftovers(group)
 
 
-def capacity_descriptors(common):
-    """Keep the live checkout and device flocks with the verifier if its worker is killed."""
+def legacy_capture_pids(checkout):
+    """Pre-activation stage supervisors can create sessions of their own."""
+    snapshot = subprocess.run(['/usr/sbin/lsof', '-nP', '-a', '-u', str(os.getuid()), '-d', 'cwd', '-Fpn'],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
+    root = str(checkout.resolve())
+    pids = set()
+    pid = None
+    for row in snapshot.stdout.splitlines():
+        if row.startswith('p'):
+            pid = int(row[1:])
+        if row.startswith('n') and (row[1:] == root or row[1:].startswith(root + '/')):
+            pids.add(pid)
+    return pids
+
+
+def capture_processes(session, checkout, legacy):
+    """Find live members even if the verifier exited and its stages were reparented."""
+    legacy_pids = legacy_capture_pids(checkout) if legacy and sys.platform == 'darwin' else set()
+    snapshot = subprocess.check_output(['ps', '-axww', '-o', 'pid=,pgid=,stat=,args='], text=True,
+                                       errors='replace')
+    groups = set()
+    launcher = False
+    scratch = str(checkout.resolve() / 'tmp/baseline-guard') + '/'
+    for row in snapshot.splitlines():
+        fields = row.split(None, 3)
+        if len(fields) < 3 or not fields[0].isdigit() or not fields[1].isdigit():
+            continue
+        pid, group = map(int, fields[:2])
+        if fields[2].startswith('Z'):
+            continue
+        # LaunchServices starts this app outside the capture session. On
+        # socket EOF it reaps its own Chrome group and removes its profile.
+        if len(fields) == 4 and fields[3].startswith(scratch) and '/ThrumCapture.app/Contents/MacOS/Launcher' in fields[3]:
+            launcher = True
+        try:
+            if pid in legacy_pids or os.getsid(pid) == session:
+                groups.add(group)
+        except ProcessLookupError:
+            pass
+    return groups, launcher
+
+
+def drain_capture(child, checkout, *, legacy=False):
+    """Reap session groups and wait for the detached browser supervisor before releasing capacity."""
+    kill_at = time.monotonic() + 3
+    while True:
+        groups, launcher = capture_processes(child.pid, checkout, legacy)
+        if not groups and not launcher:
+            return
+        signum = signal.SIGTERM if time.monotonic() < kill_at else signal.SIGKILL
+        for group in groups:
+            try:
+                os.killpg(group, signum)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.1)
+
+
+def capture_environment():
+    return {**os.environ, 'ORCHESTRATE_CAPTURE_SESSION': '1'}
+
+
+def capacity_descriptors(common, names=(WORKER_LOCK, 'chrome', 'gpu')):
+    """Find held resource and ticket flocks to pass across a supervising process boundary."""
     required = []
     slots = []
-    for name in (WORKER_LOCK, 'chrome', 'gpu'):
+    for name in names:
         queue = common / 'orchestrate' / 'locks' / name
         tickets = list(queue.glob(f'*-{os.getpid()}.hold'))
         if len(tickets) != 1:
-            raise ValueError(f'exact verifier could not find its {name} ticket')
+            raise ValueError(f'capture supervisor could not find its {name} ticket')
         required.extend([common / f'orchestrate-{name}.lock', tickets[0]])
         slots.extend(queue.glob('slot-*.lock'))
 
@@ -319,7 +381,7 @@ def capacity_descriptors(common):
             descriptors.append(fd)
             found.add(identity)
     if not required_inodes <= found:
-        raise ValueError('exact verifier could not inherit its checkout and device locks')
+        raise ValueError('capture supervisor could not inherit its resource locks')
     return descriptors
 
 
@@ -328,9 +390,12 @@ def run_verifier(tree, worker, loop, identity, stopping):
     log = worker / 'verify.log'
     scratch = tree / 'tmp/baseline-guard'
     before = set(scratch.glob('verify-*/record.json'))
+    progress = tree / 'scripts/capture_progress.py'
+    legacy = not progress.is_file() or 'ORCHESTRATE_CAPTURE_SESSION' not in progress.read_text()
     with log.open('w') as stream:
         command = device_command([sys.executable, 'scripts/exact_baselines.py', 'verify', '--full'])
         with subprocess.Popen(command, cwd=tree, start_new_session=True,
+                              env=capture_environment(),
                               pass_fds=capacity_descriptors(Path(identity['common'])),
                               stdout=stream, stderr=subprocess.STDOUT) as child:
             try:
@@ -345,8 +410,7 @@ def run_verifier(tree, worker, loop, identity, stopping):
                 # SIGTERM first so those groups can stop before the worker releases capacity.
                 if child.poll() is None:
                     stop_verifier(loop, child)
-                else:
-                    loop.stop_leftovers(child.pid)
+                drain_capture(child, tree, legacy=legacy and child.returncode != 0)
     records = sorted(set(scratch.glob('verify-*/record.json')) - before)
     if len(records) != 1:
         return 1, f'exact verifier exited {child.returncode} without one run record: {log.read_text()[-3000:]}'

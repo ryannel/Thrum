@@ -9,14 +9,15 @@ import json
 import math
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 import time
 from uuid import uuid4
 
 from exact_baselines import NATIVE_MATRICES, validate_matrix
-from exact_images_dispatch import (CHECK, WORKER_LOCK, device_command, git, orchestrate, prune_archives, put, read,
-                                   validate_pass)
+from exact_images_dispatch import (CHECK, WORKER_LOCK, capacity_descriptors, capture_environment, device_command,
+                                   drain_capture, git, orchestrate, prune_archives, put, read, validate_pass)
 
 CHECK_GATE = 'native-motion-checks.lock'
 
@@ -25,16 +26,12 @@ class BusyWindow(ValueError):
     """A competing check already holds its admission lock."""
 
 
-def busy_work(loop, root, profile, *, starting=True):
+def busy_work(loop, root, profile):
     busy = loop.agents_working(root, profile)
     loops, _ = loop.live_loops(loop.repository_of(loop.git_common_dir(root)), clean=False, processes=False)
     for row in loops:
         if row.get('role') == 'build' and row.get('checks_only') and row.get('pid') != os.getpid():
             busy.append(f"checks-only build {row.get('module') or ''} {row.get('work_package') or ''}".strip())
-    for name in profile['main_checks']:
-        flight = loop.main_check_flight(loop.main_check_dir(root, name))
-        if flight and (flight['state'] == 'retrying' or starting and flight['state'] == 'starting'):
-            busy.append(f"main-branch check {name} ({flight['state']})")
     common = Path(loop.git_common_dir(root)) / 'orchestrate' / 'locks'
     for name in (WORKER_LOCK, 'gpu', 'chrome'):
         if loop.lock_tickets(common / name):
@@ -52,23 +49,29 @@ def run_checks(loop, root, arguments):
 
 
 def hold_check_admission(loop, root, profile, revision, stack):
-    """Close the installed scheduler's early builder and merge paths while quiet."""
+    """Reserve the locks checks take before starting, including scheduled runners."""
     state = loop.loop_dir(root)
     modules = set(loop.modules_at(root, profile, revision)) | set(loop.modules_here(root, profile))
     if main := loop.tip(root, profile, fetch=False):
         if main != revision:
             modules.update(loop.modules_at(root, profile, main))
-    for module in sorted(modules):
-        # run --checks-only takes this lock before it registers or runs item checks.
-        hold = loop.take_file_lock(state / f'run-{module.upper()}.lock')
+    paths = [(state / f'run-{module.upper()}.lock', f'{module} has a builder or checks-only run')
+             for module in sorted(modules)]
+    paths += [(loop.main_check_dir(root, name) / 'run.lock', f'main-branch check {name} has a runner')
+              for name in sorted(profile['main_checks'])]
+    descriptors = []
+    for path, occupied in paths:
+        hold = loop.take_file_lock(path)
         if hold is None:
-            raise BusyWindow(f'{module} has a builder or checks-only run')
+            raise BusyWindow(occupied)
         stack.enter_context(hold)
+        descriptors.append(hold.fileno())
 
     def busy(_message):
         raise BusyWindow('a competing merge check is active or queued')
 
     stack.enter_context(loop.held('merge', root, what='native motion reservation', waiting=busy))
+    return descriptors
 
 
 def reservation(path):
@@ -83,15 +86,34 @@ def report_code(record):
     return {'pass': 0, 'unjudged': 75, 'fail': 1}[record['result']]
 
 
-def motion_child(loop, root, revision, token, folder):
+def supervise_motion(token):
+    """Own capture cleanup even if the scheduler dies with a matrix in flight."""
+    command = device_command([sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token])
+    with subprocess.Popen(command, start_new_session=True, env=capture_environment()) as child:
+        try:
+            while child.poll() is None:
+                # The scheduler keeps this pipe open through its wait.
+                if select.select([sys.stdin], [], [], 0.1)[0]:
+                    return 75
+            return child.returncode
+        finally:
+            drain_capture(child, Path.cwd())
+
+
+def motion_child(loop, root, revision, token, folder, descriptors):
     tree = loop.main_check_tree(root, 'native-motion', revision)
     git(tree, 'clean', '-ffdq')
     pattern = 'tmp/baseline-guard/motion-*/record.json'
     before = set(tree.glob(pattern))
-    command = [sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token]
+    command = [sys.executable, str(Path(__file__).resolve()), '--supervise-motion', token]
     log = folder / 'motion.log'
     with log.open('w') as stream:
-        code = subprocess.run(device_command(command), cwd=tree, stdout=stream, stderr=subprocess.STDOUT).returncode
+        with subprocess.Popen(command, cwd=tree, stdin=subprocess.PIPE, start_new_session=True,
+                              pass_fds=descriptors, stdout=stream, stderr=subprocess.STDOUT) as supervisor:
+            try:
+                code = supervisor.wait()
+            finally:
+                supervisor.stdin.close()
     records = set(tree.glob(pattern)) - before
     if len(records) != 1:
         return {'result': 'fail', 'reason': f'motion exited {code} without one run record: {log.read_text()[-2000:]}'}
@@ -160,10 +182,6 @@ def reserved_batch(loop, root, profile, release, gate, stack):
         update_pending(record)
         return record
 
-    previous_pass = reservation(passed)
-    if previous_pass.get('revision') == revision and previous_pass.get('result') == 'pass':
-        update_pending()
-        return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
     token = uuid4().hex
     claim = {'pid': os.getpid(), 'work_package': 'native motion', 'revision': revision,
              'motion_token': token, 'at': loop.now()}
@@ -174,7 +192,11 @@ def reserved_batch(loop, root, profile, release, gate, stack):
         try:
             fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return defer('busy quiet window: checks-only build is active')
+            return defer('busy quiet window: another batch or checks-only build is active')
+        previous_pass = reservation(passed)
+        if previous_pass.get('revision') == revision and previous_pass.get('result') == 'pass':
+            update_pending()
+            return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
         daily = state / f'admitted-{day}.json'
         if not release and daily.exists():
             admitted = reservation(daily)
@@ -189,7 +211,7 @@ def reserved_batch(loop, root, profile, release, gate, stack):
         if busy := busy_work(loop, root, profile):
             return defer('busy quiet window: ' + ', '.join(busy))
         try:
-            hold_check_admission(loop, root, profile, revision, stack)
+            descriptors = hold_check_admission(loop, root, profile, revision, stack)
         except BusyWindow as error:
             return defer(f'busy quiet window: {error}')
         folder = state / 'runs' / token
@@ -198,22 +220,24 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             current = reservation(quiet)
             if current != claim:
                 return defer('quiet reservation lost before motion')
-            # A competing scheduled check might have passed its admission gate just
-            # before the claim. Recheck after device admission, before running a child.
-            busy = [job for job in busy_work(loop, root, profile, starting=False) if job != 'gpu has competing work']
+            # Main checks cannot pass the runner locks, including while publishing.
+            reserved_profile = {**profile, 'main_checks': {}}
+            busy = [job for job in busy_work(loop, root, reserved_profile) if job != 'gpu has competing work']
             if busy:
                 return defer('busy quiet window: ' + ', '.join(busy))
             defer('motion started; a terminal record is pending')
             if not release:
                 put(daily, {'revision': revision, 'result': 'running', 'run': token})
             try:
-                result = motion_child(loop, root, revision, token, folder)
+                common = Path(loop.git_common_dir(root))
+                inherited = [gate.fileno(), *descriptors, *capacity_descriptors(common, ('merge', 'gpu'))]
+                result = motion_child(loop, root, revision, token, folder, inherited)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 result = {'result': 'fail', 'reason': f'motion child: {error}'}
             current = reservation(quiet)
             if current != claim and result['result'] != 'fail':
                 result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
-            busy = [job for job in busy_work(loop, root, profile, starting=False) if job != 'gpu has competing work']
+            busy = [job for job in busy_work(loop, root, reserved_profile) if job != 'gpu has competing work']
             if busy and result['result'] != 'fail':
                 result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)
                           + '; ' + result['reason']}
@@ -292,4 +316,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--supervise-motion':
+        raise SystemExit(supervise_motion(sys.argv[2]))
     raise SystemExit(main())
