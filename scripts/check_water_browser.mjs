@@ -2409,8 +2409,8 @@ try {
     const timedUnderLight=dive&&process.env.THRUM_WATER_ROUTE==='under-light';
     const routeDuration=lensCrossing||shoreWalk||timedBeach||timedUnderLight ? 5000
       : seaVista ? 2200 : fleetPan||craftPass ? 4000 : 1800;
-    const exportFrames=captureScale!==null&&routeDuration>1800?240:120;
-    const duration=mirrorWind?11000:mirrorPan?6000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
+    const exportFrames=liveQuarterTurn?150:captureScale!==null&&routeDuration>1800?240:120;
+    const duration=mirrorWind?11000:mirrorPan?6000:liveQuarterTurn?12000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
       captureScale!==null?routeDuration:surfInspection?12000:dive?5000:waterMotion?4000:1000;
     const lensDryClearance=2.0;
     // Bound offered frames for a full 1440p take. Each accepted frame still

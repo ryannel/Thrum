@@ -265,6 +265,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         ([2560, 1440], 33.0, 24.0, 800)
     } else if gale_crest {
         ([2560, 1440], 6.5, 24.0, 156)
+    } else if live_quarter_turn {
+        ([2560, 1440], 12.0, 20.0, 240)
     } else if quarter_turn {
         ([2560, 1440], 9.0, 30.0, 270)
     } else if sea_vista && temporal {

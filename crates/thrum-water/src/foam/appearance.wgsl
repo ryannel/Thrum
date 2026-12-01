@@ -36,21 +36,20 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
             rank = 0.61 * textureSampleLevel(foam_pattern, periodic, q, mip).a
                 + 0.39 * textureSampleLevel(foam_pattern, periodic, r, mip + 0.69).a;
         }
-        let wind = normalize(foam_settings.time_wind.zw);
-        let trail = vec2(dot(point, wind), dot(point, vec2(-wind.y, wind.x)));
-        let bend = 0.56 * foam_noise(trail * vec2(0.24, 0.65));
-        let strand = foam_noise(vec2(0.15 * trail.x, 0.72 * trail.y + bend));
-        let drifted = point - 0.19 * foam_settings.time_wind.zw * view.camera_xyz_time.w;
-        let breaks = 0.70 * foam_noise(vec2(0.39 * drifted.x - 0.33 * drifted.y,
-            0.31 * drifted.x + 0.49 * drifted.y)) + 0.30 * rank;
+        let breaks = 0.70 * foam_noise(vec2(0.39 * point.x - 0.33 * point.y,
+            0.31 * point.x + 0.49 * point.y)) + 0.30 * rank;
         let openings = mix(0.27, 1.0, smoothstep(0.27, 0.65, breaks));
         let fresh = openings * (1.0 - exp(-3.2 * stocks.y));
-        let aged = (1.0 - exp(-1.65 * stocks.z)) * mix(0.04, 0.85, smoothstep(0.41, 0.73, strand));
+        // The transported aged stock supplies the direction. Spatial detail
+        // does not rotate pre-existing trails when the live wind changes.
+        let lace = mix(0.16, 0.55, smoothstep(0.32, 0.65, breaks));
+        let aged = lace * smoothstep(0.014, 0.45, stocks.z);
         let film = fresh + (1.0 - fresh) * aged;
         let grains = smoothstep(rank - 0.15, rank + 0.13, 0.12 + film);
         let detail = film * mix(0.29, 1.0, grains);
         let previous_cover = max(cover, smoothstep(0.30, 0.90, stocks.y));
-        let local = mix(detail, 0.68 * cover, smoothstep(0.16, 1.6, footprint));
+        let filtered_cover = max(stocks.y, 0.48 * stocks.z);
+        let local = mix(detail, 0.68 * filtered_cover, smoothstep(0.16, 1.6, footprint));
         return mix(previous_cover, local, exposed_cap * (1.0 - smoothstep(1.0, 6.0, footprint)));
     }
     let rank = pattern_rank(point, footprint);

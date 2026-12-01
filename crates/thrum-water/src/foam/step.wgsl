@@ -26,6 +26,10 @@ fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
     let streak = water.crest_now.anchor_gain.w;
     let wind = foam_settings.time_wind.zw;
     let direction = wind / max(length(wind), 1.0);
+    // Match the physical distance across the two transport levels. The
+    // biased kernel stretches aged parcels downwind over successive steps.
+    let reach = min(0.74, 11.0 * foam_settings.time_wind.x / FOAM_SPACING[level]);
+    let offset = reach * streak * direction;
     let radius = select(2, 3, streak > 0.0 || (level == 0u && foam_settings.time_wind.x > 0.024));
     var sum = vec4(0.0);
     for (var z = -radius; z <= radius; z++) {
@@ -37,12 +41,11 @@ fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
             let weight = kernel(distance.x, source.movement.z) * kernel(distance.y, source.movement.z);
             var arrival = weight * source.stocks;
             if streak > 0.0 {
-                let offset = 0.55 * streak * direction;
                 let fore = distance + offset;
                 let aft = distance - offset;
                 let forward = kernel(fore.x, source.movement.z) * kernel(fore.y, source.movement.z);
                 let backward = kernel(aft.x, source.movement.z) * kernel(aft.y, source.movement.z);
-                arrival.z = source.stocks.z * (0.60 * weight + 0.30 * forward + 0.10 * backward);
+                arrival.z = source.stocks.z * (0.52 * weight + 0.39 * forward + 0.09 * backward);
             }
             sum += arrival;
         }
