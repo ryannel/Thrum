@@ -29,7 +29,7 @@ fn mirror_sharp(
     let size = record.extent.zw;
     let center = clamp(pixel, vec2(0.5), edge);
     let sharp = textureSampleLevel(mirror_colour, mirror_sampler, center / size, slot, 0.0);
-    let contact = 1.0 - smoothstep(0.48, 0.90, depth);
+    let contact = 1.0 - smoothstep(1.25, 1.55, depth);
     if contact == 0.0 {
         return sharp;
     }
@@ -40,6 +40,7 @@ fn mirror_sharp(
     let sight = distance(flat, record.camera.xyz);
     let span = sight / record.extent.y;
     let grazing = abs(flat.y - record.camera.y) / max(sight, 0.05);
+    // At low angles a single mirror texel spans metres along the plane.
     let radius = clamp(3.4 * span / max(0.025, grazing), 0.35, 9.0);
     let up = mirror_uv(record, flat + vec3(0.0, 0.25, 0.0)) * record.extent.xy - pixel;
     let step = 1.25 * up / max(length(up), 0.0001);

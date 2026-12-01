@@ -1924,7 +1924,8 @@ def mirror_cost():
         assert prior['optics_enabled'] and not prior['scene_mirror_enabled']
         assert all(arm['camera'] == prior['camera'] for arm in view['arms']), 'cost camera changed between treatments'
         assert all(not frame['active_levels'] for frame in prior['frames'])
-        assert all('water gather' in frame['passes_ms'] for frame in prior['frames'])
+        assert all(any(name.endswith(': water gather') for name in frame['passes_ms'])
+                   for frame in prior['frames']), 'reference must draw the screen-space gather'
         prior_passes = mirror_pass_medians(prior['frames'])
         prior.update({
             'commit': commit,

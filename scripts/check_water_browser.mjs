@@ -1010,7 +1010,7 @@ try {
   const url=await until(async()=>{
     const transcript=await fs.readFile(path.join(output,'command.log'),'utf8');
     if(command.exitCode!==null)throw Error(`scene command exited ${command.exitCode}: ${transcript.slice(-2500)}`);
-    return /SCENE_URL=(\S+)/.exec(transcript)?.[1];
+    return /^SCENE_URL=(\S+)\r?\n/m.exec(transcript)?.[1];
   },'scene URL',600000);
   const wasm=await fs.readFile(path.join(sceneOutput,'web/scene_bg.wasm'));result.wasm=hash(wasm);
   const profile=path.join(output,'chrome-profile');await fs.mkdir(profile);
@@ -1022,8 +1022,17 @@ try {
     await new Promise((resolve,reject)=>{keepAwake.once('spawn',resolve);keepAwake.once('error',reject);});
   }
   chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[`--user-data-dir=${profile}`,'--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check','--window-size=2560,1600','about:blank'],{stdio:['ignore',chromeLog.fd,chromeLog.fd]});
-  const endpoint=await until(async()=>{try{return(await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).trim().split('\n');}catch{return null;}},'Chrome port');
-  const socket=new WebSocket(`ws://127.0.0.1:${endpoint[0]}${endpoint[1]}`);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});cdp=new Cdp(socket);
+  const endpoint=await until(async()=>{
+    try {
+      const active=await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8');
+      const match=/^(\d+)\r?\n(\/devtools\/browser\/[\da-f-]{36})\s*$/i.exec(active);
+      return match && `ws://127.0.0.1:${match[1]}${match[2]}`;
+    } catch (error) {
+      if (error.code==='ENOENT') return null;
+      throw error;
+    }
+  },'Chrome port');
+  const socket=new WebSocket(endpoint);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j;});cdp=new Cdp(socket);
   result.gpu=(await cdp.call('SystemInfo.getInfo')).gpu;result.browser=await cdp.call('Browser.getVersion');
   assert(/Apple M3 Max/.test(JSON.stringify(result.gpu.devices))&&!/swiftshader|software/i.test(JSON.stringify(result.gpu.devices))&&result.gpu.featureStatus.webgpu==='enabled','hardware WebGPU required');
   const {targetId}=await cdp.call('Target.createTarget',{url:'about:blank'});sid=(await cdp.call('Target.attachToTarget',{targetId,flatten:true})).sessionId;
