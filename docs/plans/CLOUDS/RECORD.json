@@ -21,7 +21,16 @@
       "output": 3096,
       "turns": 1
     },
-    "at": "2026-12-01T12:04:24Z"
+    "at": "2026-12-01T12:04:24Z",
+    "items_owed": [
+      "WP30",
+      "WP31",
+      "WP32",
+      "WP33",
+      "WP34",
+      "WP35",
+      "WP36"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3276,12 +3285,12 @@
       }
     },
     "WP25": {
-      "definitions": "6fefe1c1b77e7a901de7d06b347abe50a387e7d139e88c208523171dda7f5263",
+      "definitions": "d8155ae353ea9e363833b12a3385a08ae8822f65895b91cb0ed54396b23ea6ba",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
-        "at": "2026-12-01T11:48:13Z"
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
       }
     },
     "WP26": {
@@ -3476,12 +3485,12 @@
       }
     },
     "WP27": {
-      "definitions": "76361978c7581dcf7f6007b3a0a43cbff84fa165b0dc26f6ff7e14b7a3bf768c",
+      "definitions": "853428314cd587229fddf4f9fa90c2ee5369ef5447dafdcf1f8c8ac862a2d7ff",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
-        "at": "2026-12-01T12:01:42Z"
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
       }
     },
     "WP28": {
@@ -3494,12 +3503,75 @@
       }
     },
     "WP29": {
-      "definitions": "fc1191f5ed2af11835288b8a3d3a7dc426cf77530d455d2439dc3a4c017dc95b",
+      "definitions": "49be8d6a5f80920235851f6da55e54e206e07134a4ed2a8659f899ecf65f56b0",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
-        "at": "2026-12-01T11:48:13Z"
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP30": {
+      "definitions": "db42384d1c47fe5dcc8a45016c39de0e64facd3a33ec0b8e3f5b5d68e96631ce",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP31": {
+      "definitions": "b4adaa562e8917e2096d4e0b74c3a0cab67456c150f375ff92a52c9e8df45ed5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP32": {
+      "definitions": "3fe3387e86571ab2500728a0fa3781a9062fe4a54ea43a01e7b25f33cad90feb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP33": {
+      "definitions": "e2633ac28cb20ebecf73507d6396b8392223b7eb169ec7cd2f8799cb0a461c4c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP34": {
+      "definitions": "b354108b98e06f99acab1be6969e3d5ddaa763745c11e728e78a8c19de823a16",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP35": {
+      "definitions": "c943598fcff26d7df1beb4b06a5a027f52c78058312b00809b4e124924a72c0b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
+      }
+    },
+    "WP36": {
+      "definitions": "b8b7c075e2f59b218b8c74bbd74576f6977fb59d96fe33009053b66011f82051",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for it",
+        "at": "2026-12-01T14:13:22Z"
       }
     }
   },
@@ -3763,11 +3835,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix findings.",
       "at": "2026-12-01T12:01:42Z"
+    },
+    {
+      "task": "In orchestrate 3.4.0, a work package whose DONE.json entry has \"alone\": true claims the repository's quiet window for its whole run, including the builder's ordinary build-and-fix turns: no other review, planner, builder turn or main-branch check starts until the run ends. On 1 Dec CLOUDS WP28 held it from 13:13 to 15:05 while building (no measuring), stalling five other modules' reviews and a planner for 45-110 minutes; the lead paused it. CLOUDS marks WP17, WP20, WP25, WP27, WP28 and WP29 alone. Lead's decision: remove \"alone\" from those building work packages and put each precise timing bracket that truly needs a quiet machine into its own short alone work package (or one shared one) that only takes the bracket from an already built checkpoint, so the quiet window lasts minutes, not a build. Measurements that a shared-load screen or a gpu.alone lock can judge should use those instead. Keep WP28's committed work (73a4eb29d Metal update and attribution proof, 5375910b2, 8a6da097c on build/clouds-wp26) and the WP28 -> WP29 -> WP27 sunset order.",
+      "at": "2026-12-01T14:13:22Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T12:01:42Z"
+    "at": "2026-12-01T14:13:22Z"
   },
   "design_history": [
     {
