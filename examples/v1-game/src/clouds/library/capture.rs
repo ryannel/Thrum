@@ -54,28 +54,6 @@ impl PlacedSky {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::clouds::CloudSelection;
-    use thrum_asset_gpu::CookedSource;
-
-    #[test]
-    fn local_volumes_keep_the_full_share_weather_windows() {
-        let sky = PlacedSky::new(CookedSource::Store("unused".into()), false)
-            .unwrap()
-            .with_capture_placement("library-only")
-            .unwrap();
-        let columns = CloudSelection::WorldLight.profile(Some(&sky));
-        let volumes = CloudSelection::WorldLightLocalVolumes.profile(Some(&sky));
-
-        assert_eq!(volumes.weather.size, columns.weather.size);
-        assert_eq!(volumes.weather.texels, columns.weather.texels);
-        assert_eq!(volumes.model.pitch.to_bits(), columns.model.pitch.to_bits());
-        assert_ne!(volumes.volume.size, columns.volume.size);
-    }
-}
-
 impl Placement {
     pub(super) fn demo(self) -> Option<PlacementDemo> {
         matches!(self, Self::Growth).then_some(PlacementDemo::Growth)
@@ -185,5 +163,27 @@ impl Placement {
             Self::FullShare | Self::NoShare => unreachable!("hashed placement returns above"),
         }
         Ok(state)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlacedSky;
+    use crate::clouds::CloudSelection;
+    use thrum_asset_gpu::CookedSource;
+
+    #[test]
+    fn local_volumes_keep_the_full_share_weather_windows() {
+        let sky = PlacedSky::new(CookedSource::Store("unused".into()), false)
+            .unwrap()
+            .with_capture_placement("library-only")
+            .unwrap();
+        let columns = CloudSelection::WorldLight.profile(Some(&sky));
+        let volumes = CloudSelection::WorldLightLocalVolumes.profile(Some(&sky));
+
+        assert_eq!(volumes.weather.size, columns.weather.size);
+        assert_eq!(volumes.weather.texels, columns.weather.texels);
+        assert_eq!(volumes.model.pitch.to_bits(), columns.model.pitch.to_bits());
+        assert_ne!(volumes.volume.size, columns.volume.size);
     }
 }
