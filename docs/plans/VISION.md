@@ -43,6 +43,10 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   full-screen 120 Hz (Apple presentation's WP17 and the frame-cost work it rests on); that work carries on straight
   after the exit, and its outstanding run is reported at the exit. The 67% output floor ("Optimise, keep 67%")
   still holds for it.
+- **1 December 2026.** The swarm-survival game is built in its own repository, as an outside user of the game SDK
+  would build it, from a separate session. Asked whether to retire Thrum's own Swarm module so only the new
+  repository builds the game, the owner said: "Yes, retire it". Thrum no longer plans or builds the game; the
+  game's findings about the SDK come back to Thrum as engine requests.
 
 ## Why
 
