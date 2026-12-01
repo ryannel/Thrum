@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-22 of 39 modules done · 17 in progress · 0 to come
+21 of 39 modules done · 18 in progress · 0 to come
 
 ### Needs you now
 
@@ -345,15 +345,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The running world commits a tick while its Metal device is unavailable on a busy Mac (PLATFORM-RUNTIME-MAC WP4): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5): Not Started · [plan](BASELINE-GUARD/PLAN.md)
-- The field flythrough compares every scheduled view even when Metal is busy (CULLING WP4): Not Started · [plan](CULLING/PLAN.md)
 - Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8): Not Started · [plan](SHOWCASE/PLAN.md)
 - In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close (WATERS WP30): In Progress · [plan](WATERS/PLAN.md)
 - The fair valley updates its weather and cloud shadows within the cloud budget (CLOUDS WP28): Not Started · [plan](CLOUDS/PLAN.md)
 - RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: A revised plan must authorize the next waterfall candidate after WP13’s negative result. The lead finds the missing fact, or asks you for it
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
+- TEST-SUPPORT's design: Design Ready for Review · [design](TEST-SUPPORT/DESIGN.md) · [plan](TEST-SUPPORT/PLAN.md)
 - The test supervisor reports the case outcome and exact retries recover under sustained contention (GATE-TIME WP23): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP23-review.md)
 - V1-FRAME-COST's design: Design Ready for Review · [design](V1-FRAME-COST/DESIGN.md) · [plan](V1-FRAME-COST/PLAN.md)
 
@@ -495,7 +494,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | WP4 of 5 · Not Started |
+| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
@@ -503,7 +502,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17 | Done 1 Dec |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP5 of 5 · Not Started |
-| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 | WP4 of 4 · Not Started |
+| 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 | WP7 of 7 · Not Started |
 | 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close | WP8 of 5 · Not Started |
@@ -520,7 +519,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
-| 28 | TEST-SUPPORT | Engine tests get a GPU device and shared fixtures from one place, and a test that needs a GPU says so and is skipped with a reason where there is none | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Done 22 Nov |
+| 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Design Ready for Review |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 30 | HOST | The Mac window, the browser page, the iPhone app, captures and tests get their device and their fault, pause and recovery behaviour from one place, and a game is hosted through one contract | CREATOR WP3, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3, CULLING WP3, REVIEW-ENGINE WP1 and REPO-RULES WP1 | Done 24 Nov |
 | 31 | GAME-SPLIT | The showcase game moves to its own repository and uses only the engine's public API, and the engine proves itself without it | REPO-RULES WP1 and TEST-SUPPORT WP1 to start; REVIEW-ENGINE WP3, CULLING WP3, EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 for the boundary; HOST WP4 to cut the game free; SHOWCASE WP8 for the move; CLOUDS WP12, GAME-UI WP6, PUDDLES WP6, RENDER-2D WP5, ATMOSPHERE WP8, CONTENT-LOOP WP2, SESSION WP6 and TRANSPORT WP2 for the rename | Waiting: On Dependency, SHOWCASE:WP8 |
