@@ -2089,7 +2089,7 @@
     {
       "id": "WP26",
       "name": "The owner accepts the fair-weather sky in both valley pans",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "The accepted 2 m and 40 m seed-39 pans on Metal and portable Chrome WebGPU at 628b0d2d3 set the fair-weather look. Judge the connected crowns, shaded bodies and open sky across the turn against those clips. The Burning Shores and Red Dead Redemption 2 views in DESIGN.md guide the builder\u2019s six-clip assessment in WP26.1.",
       "items": [
@@ -2119,13 +2119,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Local volumes reject the full-share library sky before drawing it",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP17",

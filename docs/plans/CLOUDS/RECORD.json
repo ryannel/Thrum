@@ -3362,7 +3362,7 @@
         {
           "verdict": "fail",
           "commit": "b3688b1fc51bb8236df42469ccfd7eef84c19f84",
-          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review-3.md",
           "items": {
             "WP26.1": "pass",
             "WP26.2": "pass"
@@ -3390,6 +3390,32 @@
             "turns": 1
           },
           "at": "2026-12-01T09:30:57Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f9a08ba9431e02196036ea44d601f3e8aa607cdb",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "summary": "WP26 passes both items. The six replacement clips match the first-look replay, and the owner accepted the four fair-weather pans at `628b0d2d3`. The repaired full-share library sky submits and casts shadows on both targets, so fair weather advances to WP17 and the held sunset remains the baseline for WP27.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 234880,
+            "cached": 13569920,
+            "output": 24916,
+            "turns": 1
+          },
+          "at": "2026-12-01T10:26:50Z"
         }
       ],
       "authorised": {
@@ -3440,6 +3466,13 @@
           "output": 29552,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f9a08ba9431e02196036ea44d601f3e8aa607cdb",
+        "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+        "checked": "f92574d79847cd02ad96de800e33ab628e748c36",
+        "at": "2026-12-01T10:26:50Z"
       }
     },
     "WP27": {
