@@ -21,7 +21,10 @@
       "output": 2315,
       "turns": 1
     },
-    "at": "2026-11-30T21:53:00Z"
+    "at": "2026-11-30T21:53:00Z",
+    "items_owed": [
+      "WP23"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2144,12 +2147,21 @@
       }
     },
     "WP22": {
-      "definitions": "868f0414eccc8ae1131cdee561e820de5410e17d46ce310ba4661e761c611051",
+      "definitions": "4905159772417e4c0047502078a61acba5225d53044ace08641bf82b4327ec4b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-11-30T21:50:46Z"
+        "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",
+        "at": "2026-12-01T05:35:32Z"
+      }
+    },
+    "WP23": {
+      "definitions": "d58d58f649f41b12e9e59b7e48d8b4d4d0a4eb1840100563e85afcdeb47b36bf",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",
+        "at": "2026-12-01T05:35:32Z"
       }
     }
   },
@@ -2257,11 +2269,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-30T21:50:46Z"
+    },
+    {
+      "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at comparable outside load before production cutover. Two repeats on 1 Dec failed that way: the shared Mac ran at one-minute load ~103 while other builders and main-branch checks ran, the stock and corrected whole-workspace arms failed on different load timeouts, and the corrected package arm stopped when the test supervisor returned 'Operation not permitted'. See .orchestrate/evidence/GATE-TIME/WP22-handoff.md on build/gate-time-wp22 (da516e2b0). The lead will not give a ~2 h quiet machine for a whole-workspace A/B; V1-FRAME-COST WP4 just needed 1.5 h for a 30-min window. Revise WP22.2 so the cutover is qualified by evidence that holds on the busy shared machine and is proportional to the risk (owner's bar: proof proportional to risk, no invented gates), for example measures that don't depend on outside load, or many short interleaved pairs, and make the 'Operation not permitted' supervisor failure and the sustained serial-retry timeouts explicit work rather than reasons a comparison can't be judged. Keep WP22.1 and WP22.3's passing evidence.",
+      "at": "2026-12-01T05:35:32Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T21:50:46Z"
+    "at": "2026-12-01T05:35:32Z"
   },
   "design_history": [
     {
