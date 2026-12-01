@@ -13,6 +13,7 @@ import tempfile
 import time
 import uuid
 
+from game_ui_status import wake_window_display
 from play_catalog import asset_cooker, cargo_environment
 
 
@@ -433,15 +434,26 @@ def edited_sheet(log, game, scratch):
 
 def window(log, name, game, scratch):
     event_player = scratch / "window-input"
-    if name == "skylark":
-        command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
+    command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
+    for attempt in range(2):
+        if window_take(log, name, game, event_player):
+            return
+        if attempt == 0:
+            output = EVIDENCE / f"window-{name}.log"
+            output.replace(EVIDENCE / f"window-{name}-occluded.log")
+    raise RuntimeError(f"{name} window remained occluded, see {EVIDENCE / f'window-{name}.log'}")
+
+
+def window_take(log, name, game, event_player):
     witness = EVIDENCE / f"window-{name}.txt"
     witness.unlink(missing_ok=True)
     frame_budget = "480" if name == "skylark" else "120"
     environment = dict(cargo_environment(), CARGO_INCREMENTAL="0",
                        THRUM_FRAMES=frame_budget, THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
-    command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
+    before, at_launch = wake_window_display()
+    with log.open("a") as stream:
+        stream.write(f"{name} console before wake: {before}; at launch: {at_launch}\n")
     with output.open("w") as sink:
         player = subprocess.Popen(["caffeinate", "-d", "-i", "cargo", "play", "--window-witness", witness],
                                   cwd=game, env=environment, stdout=sink, stderr=subprocess.STDOUT,
@@ -452,7 +464,7 @@ def window(log, name, game, scratch):
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Mac game did not enter its window launch path")
                 time.sleep(0.05)
-            if name == "skylark":
+            if player.poll() is None:
                 pid = int(witness.read_text().splitlines()[0].split()[1])
                 command(log, [event_player, str(pid), name], ROOT, "game_pid=")
             if player.wait(timeout=45):
@@ -466,6 +478,10 @@ def window(log, name, game, scratch):
                 if report is None:
                     raise RuntimeError(f"{name} window failed, see {output}")
                 wanted, presented, occluded = map(int, report.groups())
+                if presented == 0 and occluded >= wanted:
+                    with log.open("a") as stream:
+                        stream.write(f"{name} presented no frames ({occluded} occluded callbacks).\n")
+                    return False
                 if not 0 < presented < wanted or occluded < wanted - presented:
                     raise RuntimeError(f"{name} window did not give a presentation witness, see {output}")
                 with log.open("a") as stream:
@@ -477,6 +493,7 @@ def window(log, name, game, scratch):
     if name == "skylark":
         pointer = [line for line in witness.read_text().splitlines() if line.startswith("pointer")]
         assert ["pointer true", "pointer false", "pointer true"] == pointer[:3], pointer
+    return True
 
 
 def browser(log, name, game, output, profile):
