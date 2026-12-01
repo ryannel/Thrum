@@ -2350,7 +2350,7 @@
     {
       "id": "WP31",
       "name": "The powered craft stays in contact with the open sea through a ten-minute gale",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "WP5.4's full Metal fleet run and WP10's powered-craft stability bounds both hold with the same game-owned forces.",
       "items": [
         {
@@ -2359,16 +2359,16 @@
           "check": "bash -o pipefail -c 'THRUM_REQUIRE_GPU=1 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p water-scene --test floating_gpu -- --ignored --exact actual_gale_keeps_the_fleet_in_contact_on_metal | tee /dev/stderr | grep -Fx \"test actual_gale_keeps_the_fleet_in_contact_on_metal ... ok\"'",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP31/WP31.1-metal.log"
         },
         {
           "id": "WP31.2",
           "statement": "At 12 m/s the powered craft recovers its commanded course and upright attitude after yaw and roll. Both signs of the steep wake gradient keep the vertical drag response bounded while it damps the hull's own vertical motion. The existing ten-minute CPU fleet runs at rest, 5 and 15 m/s retain their energy and contact bounds. Record: the two WP10 force cases and the three WP29 gale cases on the repair.",
           "check": "bash -o pipefail -c 'CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true rustup run stable cargo test --locked --offline --release -p water-scene --test floating_gpu -- --include-ignored powered_craft_recovers_its_course_after_yaw_and_roll steep_wake_cannot_impart_unbounded_vertical_drag ten_minutes_of_gale_stay_bounded_ | tee /dev/stderr | grep -F \"test result: ok. 5 passed; 0 failed;\"'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP31/WP31.2-cpu.log"
         }
       ],
       "failed_reviews": 0,

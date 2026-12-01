@@ -2605,3 +2605,9 @@
 - 2026-12-01 WP31 precedes WP14. At 15 m/s, lifting the encounter-rate limit from `a967f29a4`
   changed contact at tick 12,555 from −0.0016 m to +0.3892 m with steering and ballast active.
   [Controlled Metal runs and CPU results](../../../.orchestrate/evidence/WATERS/WP31-diagnosis/contact-at-tick-12555.md)
+
+- 2026-12-01 WP31. The wetted keel follows a falling wave face with more downward drag. The extra response
+  fades on steep gradients and the hull's own vertical damping stays active. The full Metal fleet passed all
+  36,000 ticks at each of 15, 5 and 0 m/s, and all five CPU cases passed. The 12 m/s Trade craft pass was
+  retaken on portable Metal and hardware Chrome.
+  [Target proofs and Trade captures](../../../.orchestrate/evidence/WATERS/WP31/README.md).
