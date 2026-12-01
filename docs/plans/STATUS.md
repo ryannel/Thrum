@@ -345,7 +345,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows (ATMOSPHERE WP18): Not Started · [plan](ATMOSPHERE/PLAN.md)
+- ATMOSPHERE WP18 The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows: Blocked: Needs Dependency: SHOWCASE needs to make the west lookout’s drop and the dune relief visible at the sunset stop. A planner adds it to the module that owns it
 - A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5): Not Started · [plan](BASELINE-GUARD/PLAN.md)
 - Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close (WATERS WP30): In Progress · [plan](WATERS/PLAN.md)
@@ -483,7 +483,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Players on a Mac, in Chrome and on an iPhone simulator play one match over real connections, through delay, jitter and loss (SESSION WP5), 24 Nov · review `.orchestrate/evidence/SESSION/WP5-review.md` (cleared)
 - Small hot-reload checks prove which material the device draws (CREATOR WP4), 24 Nov · review `.orchestrate/evidence/CREATOR/WP4-review.md` (cleared)
 - A failure in the shells can be matched and printed: `thrum-app`'s public functions return typed errors (HOST WP5), 24 Nov · review `.orchestrate/evidence/HOST/WP5-review.md` (cleared)
-- The repository gate passes with migrated plans (REPO-RULES WP5), 24 Nov
 
 ## All modules
 
@@ -496,7 +495,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 | Done 30 Nov |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 | Waiting: On Dependency, V1-FRAME-COST:WP10 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 for its WP18 | WP18 of 16 · Not Started |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 for its WP18 | WP18 of 16 · Blocked: Needs Dependency |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | WP5 of 5 · Not Started |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Waiting: On Dependency, TEST-SUPPORT:WP7 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
