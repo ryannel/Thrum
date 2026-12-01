@@ -352,3 +352,7 @@
   pass after scheduler loss. A verifier that finished after the kill could satisfy both checks.
   [Merge-gate failure](../../../.orchestrate/evidence/GAME-SDK/WP3/round3-exact-baseline-current-main.log) ·
   [Controlled reproduction](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-loss-main.log)
+
+- 2026-12-01 WP5 design review, Must Fix 1. WP5.3 adds the merge gate's quiet-dispatch test to the
+  handoff. A disposable trial passed with the 3.5.0 quiet-wait call, the builder's PID and start time,
+  and the hourly runner paused when it published `scheduled`. The test observed both admission orders.

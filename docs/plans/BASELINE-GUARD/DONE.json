@@ -277,6 +277,14 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "With the installed orchestrate 3.5.0 scheduler, an active checks-only builder defers the motion batch. In the reverse order, a checks-only command requested during an admitted motion run stays unstarted through publication and starts successfully after the batch releases admission.",
+          "check": "test -f \"$ORCHESTRATE_SCRIPT\" && PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,

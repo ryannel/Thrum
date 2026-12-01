@@ -208,6 +208,11 @@ A passing verifier record alone from that checkout cannot establish the order, s
 revision pending. The quiet claim, module locks and device and merge tickets stay held through cleanup
 and publication in either order.
 
+The checks-only builder entry in `scripts/native_motion_schedule.py` shares admission with the motion
+batch. An active checks-only builder makes the batch defer. A checks-only request arriving during
+an admitted batch waits at the shared gate through publication and release, then uses the installed
+orchestrate 3.5.0 scheduler's `quiet_wait(worktree)` before launching `run --checks-only`.
+
 ### The Wasm a Chrome capture runs
 
 Since `GAME-SPLIT` WP3 the browser build is two bundles. `examples/v1-game/web/build.sh` builds the **normal

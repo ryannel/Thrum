@@ -83,3 +83,10 @@ paths. Exercise both orders with real child processes and explicit barriers in t
 tests. The [candidate patch](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-lifetime.patch)
 and [replay](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/replay.py) are starting points.
 The [tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion) covers the verifier pin update.
+
+For WP5.3, use the installed orchestrate 3.5.0 script in `ORCHESTRATE_SCRIPT`. In
+`test_quiet_dispatch_and_verdict`, give the active checks-only builder row its `started_at` alongside
+its PID, as the scheduler reads both. Hold the hourly runner when it publishes `scheduled` so the
+fixture observes its reservation in that state. In 3.5.0, tip lookup already runs after admission.
+Exercise the production `run_checks` entry with the installed quiet-wait API. The fixture's child
+records when the checks-only command actually starts.
