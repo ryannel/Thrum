@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-SPLIT/design-review.md",
-    "commit": "50d57a11fcdae9e5fa2e0b51976d0656d803ab93",
-    "hash": "e960c6136f3be4bee16a3c2a9f023d835a84080a4cdd0fb173338bedbd2e19a0",
+    "commit": "746cddf1f6e99fbf81d034f1fd68e35c06b18f11",
+    "hash": "44eb5ba51bec9e484ab4314b94a8dbe60723385b7610a777b1036da87908fe52",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6-astra",
+    "model": "gpt-6.2-astra",
     "effort": "high",
     "observed": {
-      "model": "gpt-6-astra",
+      "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.169.0-alpha.11.1",
+    "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 68168,
-      "cached": 673024,
-      "output": 3610,
+      "input": 85166,
+      "cached": 1740416,
+      "output": 4631,
       "turns": 1
     },
-    "at": "2026-11-14T23:37:07Z"
+    "at": "2026-12-01T17:29:10Z"
   },
   "work_packages": {
     "WP1": {
@@ -545,6 +545,29 @@
         "turns": 1
       },
       "at": "2026-11-14T23:30:32Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SPLIT/design-review-3.md",
+      "commit": "50d57a11fcdae9e5fa2e0b51976d0656d803ab93",
+      "hash": "e960c6136f3be4bee16a3c2a9f023d835a84080a4cdd0fb173338bedbd2e19a0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.169.0-alpha.11.1",
+      "path": "headless",
+      "usage": {
+        "input": 68168,
+        "cached": 673024,
+        "output": 3610,
+        "turns": 1
+      },
+      "at": "2026-11-14T23:37:07Z"
     }
   ]
 }
