@@ -189,6 +189,14 @@ def reserved_batch(loop, root, profile, release, gate, stack):
         update_pending(record)
         return record
 
+    def completed():
+        previous = reservation(passed)
+        if previous.get('revision') == revision and previous.get('result') == 'pass':
+            update_pending()
+            return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
+
+    if record := completed():
+        return record
     token = uuid4().hex
     claim = {'pid': os.getpid(), 'work_package': 'native motion', 'revision': revision,
              'motion_token': token, 'at': loop.now()}
@@ -200,10 +208,8 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return defer('busy quiet window: another batch or checks-only build is active')
-        previous_pass = reservation(passed)
-        if previous_pass.get('revision') == revision and previous_pass.get('result') == 'pass':
-            update_pending()
-            return {'result': 'pass', 'revision': revision, 'reason': 'revision already passed'}
+        if record := completed():
+            return record
         daily = state / f'admitted-{day}.json'
         if not release and daily.exists():
             admitted = reservation(daily)

@@ -335,3 +335,11 @@
   reference blobs, the current pins, and the eight realtime arms dispatched by the Mac fixture.
   [Clean run](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/candidate-record.json) ·
   [Coverage audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/coverage.log)
+
+- 2026-12-01 WP4 review repairs verified on the Mac. The quiet batch reserves the hourly runner locks
+  through publication. A detached supervisor keeps its admission and GPU locks until both the capture and
+  its subprocesses stop after scheduler loss. The exact worker drains stage groups before releasing checkout,
+  Chrome and GPU capacity when its verifier crashes. The fixtures cover the scheduled-to-running transition,
+  SIGTERM and SIGKILL during motion, and a killed exact verifier with a live build group.
+  [Configured checks](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/lifetime/item-checks.json) ·
+  [Legacy verifier crash](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/lifetime/legacy-verifier-crash.log)
