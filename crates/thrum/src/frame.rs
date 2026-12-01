@@ -286,7 +286,8 @@ pub struct FrameCallback {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this function takes a parameter unavailable to a frame function",
-    note = "A frame function can read the published world and edit the screen. Move world writes to rules."
+    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
+    note = "For a 2D transform in a frame query, ask for `&Pose2d`."
 )]
 pub trait FrameFunction<M> {
     /// Compile the argument loans.
@@ -316,6 +317,7 @@ pub(crate) struct FrameContext<'a> {
 pub(crate) struct EventCursor {
     last_tick: Option<u64>,
     branch: u64,
+    before_scene: Option<std::sync::Arc<EventCounts>>,
 }
 
 pub(crate) trait FrameArgument {
@@ -459,7 +461,15 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         cursor: &EventCursor,
     ) -> Result<Events<'a, E>> {
         if scratch.branch != cursor.branch {
-            scratch.tick = None;
+            if let Some(counts) = &cursor.before_scene {
+                scratch.tick = cursor.last_tick;
+                scratch.read = counts
+                    .get(&std::any::TypeId::of::<E>())
+                    .copied()
+                    .unwrap_or(0);
+            } else {
+                scratch.tick = None;
+            }
             scratch.branch = cursor.branch;
         }
         let missed = context
@@ -470,10 +480,19 @@ impl<E: Event> FrameArgument for Events<'_, E> {
 }
 
 impl FrameCallback {
+    pub(crate) fn enter_scene(&mut self, tick: u64, before: &std::sync::Arc<EventCounts>) {
+        if self.reads_events {
+            self.cursor.last_tick = tick.checked_sub(1);
+            self.cursor.branch = self.cursor.branch.wrapping_add(1);
+            self.cursor.before_scene = Some(std::sync::Arc::clone(before));
+        }
+    }
+
     pub(crate) fn rewind(&mut self, tick: u64) {
         if self.cursor.last_tick.is_some_and(|last| last > tick) {
             self.cursor.last_tick = Some(tick);
             self.cursor.branch = self.cursor.branch.wrapping_add(1);
+            self.cursor.before_scene = None;
         }
     }
 }
@@ -530,11 +549,34 @@ functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
 pub(crate) struct EventRing {
     ticks: VecDeque<(u64, EventBuffers)>,
     overwritten_through: Option<u64>,
-    overwritten: HashMap<std::any::TypeId, u64>,
+    overwritten: EventCounts,
 }
 
+type EventCounts = HashMap<std::any::TypeId, u64>;
+
 impl EventRing {
+    pub(crate) fn before_scene(&self, tick: u64) -> std::sync::Arc<EventCounts> {
+        let mut counts = self.overwritten.clone();
+        for (_, events) in self
+            .ticks
+            .iter()
+            .take_while(|(recorded, _)| *recorded < tick)
+        {
+            for (kind, count) in events.lengths().filter(|(_, count)| *count != 0) {
+                let total = counts.entry(kind).or_default();
+                *total = total.saturating_add(count as u64);
+            }
+        }
+        std::sync::Arc::new(counts)
+    }
+
     pub(crate) fn push(&mut self, tick: u64, capacity: usize, events: &EventBuffers) {
+        if let Some((latest, buffers)) = self.ticks.back_mut()
+            && *latest == tick
+        {
+            buffers.copy_events(events);
+            return;
+        }
         let mut reusable = if self.ticks.len() == capacity {
             let (oldest, buffers) = self.ticks.pop_front().expect("full event ring");
             self.overwritten_through = Some(oldest);
@@ -683,6 +725,7 @@ impl ScreenState {
             };
             (callback.call)(&context, &mut callback.cursor)?;
             callback.cursor.last_tick = Some(tick);
+            callback.cursor.before_scene = None;
         }
         let value = self.values[&kind].borrow();
         self.input

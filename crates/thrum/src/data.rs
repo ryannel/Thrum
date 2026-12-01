@@ -151,6 +151,15 @@ macro_rules! marker {
 /// ```
 pub trait Component: Data + Copy {}
 
+/// A component that a frame query can read directly from the published row.
+/// ```
+/// #[derive(thrum::Component)] struct Health(u32);
+/// fn published<T: thrum::__derive::FrameComponent>() {}
+/// published::<Health>();
+/// ```
+#[doc(hidden)]
+pub trait FrameComponent: Component {}
+
 /// An ordinary component a game can write.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(

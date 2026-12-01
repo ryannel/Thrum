@@ -407,18 +407,27 @@ def frame_guards():
         external_game(fixture, "sdk-frame-compiler-proof")
         manifest = fixture / "Cargo.toml"
         manifest.write_text(manifest.read_text().replace(" }", ", default-features = false }"))
-        probe = """use thrum::prelude::*;
-fn main() {
-    let _ = Game::new("Frame access").scene(|scene: &mut Scene| {
-        scene.each_frame(|_: PlayersMut<'_>| {});
-    });
-}
+        probes = [
+            ("players-mut", "each_frame", "PlayersMut<'_>", "parameter unavailable to a frame function"),
+            ("world-transform", "each_frame", "Single<&Transform2d>", "ask for `&Pose2d`"),
+            ("optional-transform-in-tuple", "each_frame",
+             "Query<(Entity, Option<&Transform2d>)>", "ask for `&Pose2d`"),
+            ("screen-pose-in-rule", "rules", "Query<(Entity, &Pose2d)>", "Rules<"),
+        ]
+        for index, (label, registration, argument, diagnostic) in enumerate(probes):
+            probe = f"""use thrum::prelude::*;
+fn main() {{
+    let _ = Game::new("Frame access").scene(|scene: &mut Scene| {{
+        scene.{registration}(|_: {argument}| {{}});
+    }});
+}}
 """
-        (fixture / "src/main.rs").write_text(probe)
-        (EVIDENCE / "frame-players-mut.rs").write_text(probe)
-        command(log, ["cargo", "generate-lockfile", "--offline"], fixture)
-        command(log, ["cargo", "check", "--locked", "--offline"], fixture,
-                "E0277", "parameter unavailable to a frame function", refused=True)
+            (fixture / "src/main.rs").write_text(probe)
+            (EVIDENCE / f"frame-{label}.rs").write_text(probe)
+            if index == 0:
+                command(log, ["cargo", "generate-lockfile", "--offline"], fixture)
+            command(log, ["cargo", "check", "--locked", "--offline"], fixture,
+                    "E0277", diagnostic, refused=True)
     print(log.relative_to(ROOT))
 
 

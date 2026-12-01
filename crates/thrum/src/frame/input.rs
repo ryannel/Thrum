@@ -116,6 +116,8 @@ struct KeyState {
     epoch: u64,
     shared: bool,
     frames: usize,
+    context_frames: usize,
+    shared_frames: usize,
     ticks: usize,
     released: bool,
 }
@@ -175,7 +177,9 @@ impl ScreenInput {
             entry.epoch = self.epoch;
             entry.shared = !self.paused;
             entry.frames = entry.frames.saturating_add(1);
+            entry.context_frames = entry.context_frames.saturating_add(1);
             if entry.shared {
+                entry.shared_frames = entry.shared_frames.saturating_add(1);
                 entry.ticks = entry.ticks.saturating_add(1);
             }
         } else if !pressed && entry.held {
@@ -188,6 +192,11 @@ impl ScreenInput {
         if self.context != context {
             self.epoch = self.epoch.wrapping_add(1);
             self.context = context;
+            for key in &mut self.keys {
+                key.context_frames = 0;
+                key.shared_frames = 0;
+                key.ticks = 0;
+            }
         }
     }
 
@@ -198,6 +207,8 @@ impl ScreenInput {
     pub(crate) fn finish_frame(&mut self) {
         for key in &mut self.keys {
             key.frames = 0;
+            key.context_frames = 0;
+            key.shared_frames = 0;
             key.released = false;
         }
     }
@@ -229,12 +240,7 @@ impl ScreenInput {
     }
 
     pub(crate) fn release_all(&mut self) {
-        for key in &mut self.keys {
-            key.held = false;
-            key.frames = 0;
-            key.ticks = 0;
-            key.released = false;
-        }
+        self.keys.fill(KeyState::default());
     }
 
     pub(crate) fn movement(&mut self, delta: [f32; 2]) {
@@ -297,15 +303,24 @@ impl<'a> DeviceInput<'a> {
         let Some(key) = Key::named(name) else {
             return KeyState::default();
         };
-        let state = self.screen.keys[key as usize];
-        if self.active()
-            && (self.context.is_none() || state.epoch == self.screen.epoch)
-            && (self.local || state.shared)
-        {
-            state
-        } else {
-            KeyState::default()
+        if !self.active() {
+            return KeyState::default();
         }
+        let mut state = self.screen.keys[key as usize];
+        state.frames = if !self.local {
+            state.shared_frames
+        } else if self.context.is_some() {
+            state.context_frames
+        } else {
+            state.frames
+        };
+        if (self.context.is_some() && state.epoch != self.screen.epoch)
+            || (!self.local && !state.shared)
+        {
+            state.held = false;
+            state.released = false;
+        }
+        state
     }
 
     fn held(&self, key: &str) -> i32 {

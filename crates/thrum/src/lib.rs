@@ -229,7 +229,9 @@ pub mod __derive {
     pub use crate::level::{GlyphSpawn, TileSpawn};
     pub use crate::rule::PhaseSelection;
 
-    pub use crate::data::{DataReader, DataWriter, InvalidData, WritableComponent, schema_id};
+    pub use crate::data::{
+        DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,
+    };
     pub use crate::entity::{Changes, family::FamilyRows};
     pub use crate::frame::input::{BoundField, DeviceInput, ScreenActions};
     pub use crate::frame::{FrameCallback, FrameFunction, FrameTime};

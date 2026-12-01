@@ -38,6 +38,7 @@ impl Player {
 }
 
 impl Component for Player {}
+impl crate::data::FrameComponent for Player {}
 
 /// A bounded UTF-8 value.
 #[derive(Data, Copy, Eq)]

@@ -710,7 +710,6 @@ impl TestGame {
         self.candidate
             .level_cache
             .discard_before(self.history.oldest_tick());
-        let carried_arrivals = self.authority.state.entry_characters.len();
         let poll = self.screen.input.physical
             && !self
                 .inputs
@@ -728,7 +727,7 @@ impl TestGame {
         );
         self.candidate.end_motion();
         stepped.map_err(history_error)?;
-        self.collect_step_events(carried_arrivals);
+        self.collect_step_events();
         self.inputs.roster.clear();
         self.inputs.pause = None;
         self.sampler.finish();
@@ -900,38 +899,49 @@ impl TestGame {
         self.candidate
             .level_cache
             .discard_before(self.history.oldest_tick());
-        let carried_arrivals = self.authority.state.entry_characters.len();
         let stepped =
             self.history
                 .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate);
         self.candidate.end_motion();
         let stepped = stepped.map_err(history_error)?;
         if stepped {
-            self.collect_step_events(carried_arrivals);
+            self.collect_step_events();
             self.sampler.resume(&self.authority.state.input);
             self.sync_input_context();
         }
         Ok(stepped)
     }
 
-    fn collect_step_events(&mut self, carried_arrivals: usize) {
-        // The landing already delivered these to the harness. They return at
-        // the head of the first tick's events so the scene's rules can read them.
+    fn collect_step_events(&mut self) {
+        // The entry already published these. They return at the head of the
+        // first running tick's events so the scene's rules can read them.
         self.candidate
             .events
-            .discard_prefix::<crate::CharacterSpawned>(carried_arrivals);
-        if let Some(events) = &mut self.frames_events {
-            events.push(
-                self.runtime.tick(),
-                self.authority.program.rate() as usize,
-                &self.candidate.events,
-            );
-        }
+            .discard_prefix::<crate::CharacterSpawned>(self.candidate.carried_arrivals);
+        self.collect_frame_events();
         if self.hosted {
             self.candidate.events.clear();
         } else {
             self.authority.events.collect(&mut self.candidate.events);
         }
+    }
+
+    fn collect_frame_events(&mut self) {
+        let Some(events) = &mut self.frames_events else {
+            return;
+        };
+        let tick = self.runtime.tick();
+        if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
+            let before = events.before_scene(tick);
+            for callback in &mut self.frames[self.authority.state.scene] {
+                callback.enter_scene(tick, &before);
+            }
+        }
+        events.push(
+            tick,
+            self.authority.program.rate() as usize,
+            &self.candidate.events,
+        );
     }
 
     #[doc = harness_example!("Advance the game by the requested number of ticks.", "game.step_ticks(3).unwrap();", "assert_eq!(game.events::<Point>().len(), 3);")]
@@ -1323,6 +1333,9 @@ impl TestGame {
         *self.authority.operation.get_mut().expect("operation") = Operation::Tick;
         self.candidate.reserved_seats.fill(false);
         let changed = result.map_err(operation_result)?;
+        if matches!(self.candidate.transition, Some(Transition::Scene(..))) {
+            self.collect_frame_events();
+        }
         self.authority.events.collect(&mut self.candidate.events);
         if changed {
             self.history = RuntimeHistory::new(&self.runtime, &self.authority, self.history_ticks);

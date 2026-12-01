@@ -400,7 +400,10 @@ fn expand_data_with(
                 parameter.bounds.push(syn::parse_quote!(::core::marker::Copy));
             }
             let (parameters, args, requirements) = generics.split_for_impl();
-            writable = Some(quote!(impl #parameters ::thrum::__derive::WritableComponent for #name #args #requirements {}));
+            writable = Some(quote! {
+                impl #parameters ::thrum::__derive::WritableComponent for #name #args #requirements {}
+                impl #parameters ::thrum::__derive::FrameComponent for #name #args #requirements {}
+            });
         }
         let (implementation_generics, use_generics, requirements) = generics.split_for_impl();
         let scene = (marker == "SceneType").then(|| scene_authored(input)).flatten();

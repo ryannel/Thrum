@@ -1026,6 +1026,7 @@ impl Program {
         let state = &mut call.candidate.state;
         state.resources.update_players(&state.roster, true);
         if !paused {
+            call.candidate.carried_arrivals = state.entry_characters.len();
             call.candidate
                 .events
                 .extend(state.entry_characters.drain(..));

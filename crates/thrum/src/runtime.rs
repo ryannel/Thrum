@@ -593,6 +593,7 @@ pub(crate) struct Candidate {
     pub(crate) glyphs: Vec<crate::Placed>,
     pub(crate) placed: Option<crate::Placed>,
     pub(crate) events: EventBuffers,
+    pub(crate) carried_arrivals: usize,
     pub(crate) requests: Arc<Mutex<Requests>>,
     pub(crate) transition: Option<Transition>,
     pub(crate) resumed: bool,
@@ -670,6 +671,7 @@ impl TickGame for Authority {
                 .clear();
         }
         candidate.events.clear();
+        candidate.carried_arrivals = 0;
         *candidate.requests.lock().expect("requests lock") = Requests {
             next: if matches!(*self.operation.lock().expect("operation"), Operation::Tick) {
                 candidate.state.held.take()

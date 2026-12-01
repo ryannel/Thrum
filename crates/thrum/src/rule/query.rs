@@ -8,7 +8,7 @@ use thrum_core::{
 
 use crate::{
     Component, Entity, Error, Pose2d, Result, Transform2d,
-    data::{Stored, WritableComponent},
+    data::{FrameComponent, Stored, WritableComponent},
     entity::family::Tree,
     frame::{EventCursor, FrameArgument, FrameContext},
 };
@@ -598,6 +598,7 @@ fn journal_component<T: Component, R>(
 macro_rules! component_data {
     ([$($projection:tt)*]; $component:ident; $write:literal; $required:literal; $owned:ty;
         $read:ty; $item:ty; $read_expr:expr $(, $borrow:ident)?; $item_expr:expr; $($journal:item)?) => {
+        impl<T: $component> RuleProjection for $($projection)* {}
         impl<T: $component> QueryData for $($projection)* {
             type RowData = $owned;
             type Read<'a> = $read;
@@ -687,6 +688,8 @@ fn read_writable_required<'a, T: Component>(
 
 macro_rules! row_value {
     ($ty:ty, $value:expr) => {
+        impl RuleProjection for $ty {}
+        impl RuleReadProjection for $ty {}
         impl QueryData for $ty {
             type RowData = ();
             type Read<'a> = Self;
@@ -719,6 +722,8 @@ row_value!((), |_| ());
 
 macro_rules! tuples {
     ($(($($ty:ident $index:tt),+)),+ $(,)?) => {$(
+        impl<$($ty: RuleProjection),+> RuleProjection for ($($ty,)+) {}
+        impl<$($ty: RuleReadProjection),+> RuleReadProjection for ($($ty,)+) {}
         impl<$($ty: QueryData),+> QueryData for ($($ty,)+) {
             type RowData = ($($ty::RowData,)+);
             type Read<'a> = ($($ty::Read<'a>,)+);
@@ -929,7 +934,7 @@ impl HierarchyRows {
 
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
 #[expect(unsafe_code, reason = "trusted scoped query projection")]
-unsafe impl<D: QueryData, F: Filter + 'static> Param for Query<'_, D, F> {
+unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Query<'_, D, F> {
     type State = Rows<D::RowData>;
     type Item<'t> = Query<'t, D::For<'t>, F>;
     fn describe(name: &str, list: &mut ParameterList) {
@@ -962,7 +967,7 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Query<'_, D, F> {
 
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
 #[expect(unsafe_code, reason = "trusted scoped query projection")]
-unsafe impl<D: QueryData, F: Filter + 'static> Param for Single<'_, D, F> {
+unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Single<'_, D, F> {
     type State = Rows<D::RowData>;
     type Item<'t> = Single<'t, D::For<'t>, F>;
     fn describe(name: &str, list: &mut ParameterList) {
@@ -1001,7 +1006,7 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Single<'_, D, F> {
 
 // SAFETY: This adapter prepares, lends and journals exactly its declared rows.
 #[expect(unsafe_code, reason = "trusted scoped query projection")]
-unsafe impl<D: QueryData, F: Filter + 'static> Param for Option<Single<'_, D, F>> {
+unsafe impl<D: RuleProjection, F: Filter + 'static> Param for Option<Single<'_, D, F>> {
     type State = Rows<D::RowData>;
     type Item<'t> = Option<Single<'t, D::For<'t>, F>>;
 
@@ -1039,6 +1044,13 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Option<Single<'_, D, F>
     }
 }
 
+trait RuleProjection: QueryData {}
+
+trait RuleReadProjection: RuleProjection {}
+
+impl<T: Component> RuleReadProjection for &T {}
+impl<T: Component> RuleReadProjection for Option<&T> {}
+
 trait ReadProjection: QueryData {
     fn bind_frame(page: &PublicationPage) -> Self::Columns;
     fn sample(_: &FrameContext<'_>, _: Handle, _: Entity) -> Option<Self::Owned> {
@@ -1046,7 +1058,7 @@ trait ReadProjection: QueryData {
     }
 }
 
-impl<T: Component> ReadProjection for &T {
+impl<T: FrameComponent> ReadProjection for &T {
     fn bind_frame(page: &PublicationPage) -> Self::Columns {
         page.projection_column::<Stored<T>>()
             .expect("selected frame column")
@@ -1056,7 +1068,7 @@ impl<T: Component> ReadProjection for &T {
         context.page.component::<Stored<T>>(handle).map(|_| ())
     }
 }
-impl<T: Component> ReadProjection for Option<&T> {
+impl<T: FrameComponent> ReadProjection for Option<&T> {
     fn bind_frame(page: &PublicationPage) -> Self::Columns {
         <&T as ReadProjection>::bind_frame(page)
     }
@@ -1085,7 +1097,7 @@ impl sealed::Data for &Pose2d {
     }
     fn presence<'a>(_: &'a WorldRead<'_>, _: &'a Bindings) {}
     fn matches((): &(), _: u32) -> bool {
-        false
+        unreachable!("a screen pose has no world row")
     }
     fn bind(_: &Loans) {}
     fn read<'a>(
@@ -1258,9 +1270,9 @@ frame_single!(
     Option<Single<'a, D::For<'a>, F>>,
     |rows, context| { one_frame_row::<D, F>(rows, context, true) }
 );
-impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Query<'_, D, F> {}
-impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Single<'_, D, F> {}
-impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Option<Single<'_, D, F>> {}
+impl<D: RuleReadProjection, F: Filter + 'static> ReadOnly for Query<'_, D, F> {}
+impl<D: RuleReadProjection, F: Filter + 'static> ReadOnly for Single<'_, D, F> {}
+impl<D: RuleReadProjection, F: Filter + 'static> ReadOnly for Option<Single<'_, D, F>> {}
 
 pub(crate) fn matching<F: Filter>(
     world: &WorldRead<'_>,

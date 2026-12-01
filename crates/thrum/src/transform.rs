@@ -435,7 +435,7 @@ impl Mul for Rot3 {
 }
 
 /// The local position, turn and uniform scale of a 2D entity.
-#[derive(Component)]
+#[derive(Data, Copy)]
 /// ```
 /// use thrum::prelude::*;
 /// let at = Transform2d::at(1, 2).scaled(2);
@@ -461,6 +461,9 @@ pub struct Transform2d {
     /// ```
     pub scale: Num,
 }
+
+impl Component for Transform2d {}
+impl crate::data::WritableComponent for Transform2d {}
 
 /// The local position, rotation and uniform scale of a 3D entity.
 #[derive(Component)]

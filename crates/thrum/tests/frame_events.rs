@@ -110,3 +110,93 @@ fn frame_reads_entry_once_and_receives_replacement_tick_after_rewind() -> Result
     );
     Ok(())
 }
+
+#[derive(Scene, Default)]
+struct Next;
+
+#[test]
+fn the_current_scene_delivers_its_own_arrival_once_on_entry_and_after_stepping() -> Result {
+    // Both the immediate test-harness transition and the in-tick request must
+    // work when the old scene has never had a picture.
+    for (request_in_rule, steps_before_draw) in [(false, 0), (false, 1), (false, 2), (true, 0)] {
+        let arrivals = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&arrivals);
+        let mut game = Game::new("Scene arrivals")
+            .scene(move |scene: &mut Scene| {
+                scene.players().spawn(|| (Transform2d::ORIGIN,));
+                if request_in_rule {
+                    scene.rules(|mut scenes: Scenes<'_>| {
+                        assert!(scenes.go_to(Next));
+                    });
+                }
+            })
+            .scene(move |scene: &mut Scene<Next>| {
+                scene.players().spawn(|| (Transform2d::ORIGIN,));
+                scene.each_frame(move |events: Events<'_, CharacterSpawned>| {
+                    log.lock().unwrap().push(
+                        events
+                            .read()
+                            .map(|event| event.character)
+                            .collect::<Vec<_>>(),
+                    );
+                });
+            })
+            .test()?;
+        let retired = game.character(Player::FIRST)?;
+        if request_in_rule {
+            game.step()?;
+        } else {
+            game.step_ticks(2)?;
+            game.go_to(Next)?;
+        }
+        let current = game.character(Player::FIRST)?;
+        assert_ne!(retired, current);
+        game.step_ticks(steps_before_draw)?;
+        game.screen().advance(seconds(0.01))?;
+        game.step()?;
+        game.screen().advance(seconds(0.01))?;
+        assert_eq!(*arrivals.lock().unwrap(), [vec![current], vec![]]);
+    }
+    Ok(())
+}
+
+#[test]
+fn first_picture_after_a_scene_change_counts_only_that_scenes_missed_events() -> Result {
+    let receipts = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&receipts);
+    let mut game = Game::new("Scene event overrun")
+        .tick_rate(4)
+        .scene(|scene: &mut Scene| {
+            scene.players().spawn(|| (Transform2d::ORIGIN,));
+            scene.rules(|tick: Tick, mut events: Emit<'_, Dust>| events.send(Dust(tick.number())));
+        })
+        .scene(move |scene: &mut Scene<Next>| {
+            scene.players().spawn(|| (Transform2d::ORIGIN,));
+            scene.rules(|tick: Tick, mut events: Emit<'_, Dust>| events.send(Dust(tick.number())));
+            scene.each_frame(
+                move |dust: Events<'_, Dust>, entry: Events<'_, CharacterSpawned>| {
+                    log.lock().unwrap().push((
+                        dust.read().map(|event| event.0).collect::<Vec<_>>(),
+                        dust.missed(),
+                        entry.read().len(),
+                        entry.missed(),
+                    ));
+                },
+            );
+        })
+        .test()?;
+    game.step_ticks(3)?;
+    game.go_to(Next)?;
+    game.step_ticks(6)?;
+    game.screen().advance(seconds(0.01))?;
+    assert_eq!(
+        *receipts.lock().unwrap(),
+        [(
+            (6..=9).map(|tick| Tick::test(tick).number()).collect(),
+            2,
+            0,
+            1,
+        )]
+    );
+    Ok(())
+}

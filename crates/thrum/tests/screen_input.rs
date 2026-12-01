@@ -1,3 +1,8 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
 use thrum::{PointerCapture, prelude::*};
 
 const SHOP: InputContext = InputContext::new("shop");
@@ -47,6 +52,77 @@ fn moves(keys: Inputs<'_, PlayKeys>, mut seen: ResMut<'_, Seen>) {
     seen.fired += u32::from(keys.fire.presses);
     seen.walking = keys.walk.held;
     seen.walk_released = keys.walk.released;
+}
+
+fn tap(game: &mut thrum::TestGame, key: Key) {
+    game.screen().key(key, true);
+    game.screen().key(key, false);
+}
+
+#[test]
+fn a_shop_tap_is_not_counted_again_after_switching_to_play_before_the_tick() -> Result {
+    let purchases = Arc::new(AtomicUsize::new(0));
+    let log = Arc::clone(&purchases);
+    let mut game = Game::new("One purchase and one jump")
+        .tick_rate(10)
+        .resource(Seen::default())
+        .scene(move |scene: &mut Scene| {
+            scene.input_context(SHOP);
+            scene.rules(moves);
+            scene.each_frame(
+                move |menu: MyInput<'_, Menu>,
+                      shop: MyInput<'_, ShopKeys>,
+                      mut context: Screen<'_, InputContext>| {
+                    log.fetch_add(usize::from(shop.buy.presses), Ordering::Relaxed);
+                    if menu.switch.pressed {
+                        *context = InputContext::PLAY;
+                    }
+                },
+            );
+        })
+        .test()?;
+    tap(&mut game, Key::Space);
+    tap(&mut game, Key::Tab);
+    game.screen().advance(seconds(0.01))?;
+    tap(&mut game, Key::Space);
+    game.step_ticks(2)?;
+    assert_eq!(purchases.load(Ordering::Relaxed), 1);
+    assert_eq!(game.resource::<Seen>()?.jumps, 1);
+    Ok(())
+}
+
+#[test]
+fn a_paused_tap_does_not_erase_a_pending_play_press() -> Result {
+    for tap_while_paused in [false, true] {
+        let mut game = Game::new("One pending play press")
+            .tick_rate(10)
+            .resource(Seen::default())
+            .scene(|scene: &mut Scene| {
+                scene.rules(moves);
+                scene.each_frame(|menu: MyInput<'_, Menu>, pause: Pause<'_>| {
+                    if menu.pause.pressed {
+                        pause.toggle();
+                    }
+                });
+            })
+            .test()?;
+        tap(&mut game, Key::Space);
+        tap(&mut game, Key::Escape);
+        game.screen().advance(seconds(0.01))?;
+        game.step()?;
+        if tap_while_paused {
+            tap(&mut game, Key::Space);
+        }
+        game.step()?;
+        tap(&mut game, Key::Escape);
+        game.screen().advance(seconds(0.01))?;
+        game.step()?;
+        assert_eq!(game.resource::<Seen>()?.jumps, 1);
+        tap(&mut game, Key::Space);
+        game.step_ticks(2)?;
+        assert_eq!(game.resource::<Seen>()?.jumps, 2);
+    }
+    Ok(())
 }
 
 #[test]
