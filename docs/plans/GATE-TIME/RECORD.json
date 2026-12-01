@@ -2299,6 +2299,32 @@
         "by": "plan",
         "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",
         "at": "2026-12-01T05:35:32Z"
+      },
+      "ready_for_review": {
+        "commit": "5ebf7207004d607aefaa821d70d8364927d417d4",
+        "checked": "5ebf7207004d607aefaa821d70d8364927d417d4",
+        "at": "2026-12-01T13:13:31Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 277842,
+          "cached": 44943232,
+          "output": 78847,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 277842,
+          "cached": 44943232,
+          "output": 78847,
+          "turns": 1
+        }
       }
     }
   },

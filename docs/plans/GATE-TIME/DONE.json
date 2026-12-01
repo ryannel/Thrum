@@ -1107,7 +1107,7 @@
     {
       "id": "WP23",
       "name": "The test supervisor reports the case outcome and exact retries recover under sustained contention",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP23.1",
