@@ -1477,7 +1477,7 @@
       }
     },
     "WP3": {
-      "definitions": "89661181c60077590af054b1054ec787acaa602f214b0ec825c3efbc77d85276",
+      "definitions": "9b50fc4a5762806482e21f62ab610b46cab4d413ee167ee8e6084c304d68d9e7",
       "reviews": [
         {
           "verdict": "fail",
@@ -1718,45 +1718,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix ",
-        "at": "2026-11-30T12:34:40Z"
-      },
-      "ready_for_review": {
-        "commit": "22d306a2c914fc9a1c583f5fe8ad41bebbaf2866",
-        "checked": "22d306a2c914fc9a1c583f5fe8ad41bebbaf2866",
-        "at": "2026-12-01T12:55:44Z",
-        "reused": [
-          "WP3.1",
-          "WP3.2",
-          "WP3.3",
-          "WP3.4",
-          "WP3.5",
-          "WP3.6",
-          "WP3.7",
-          "WP3.8",
-          "WP3.9"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 310614,
-          "cached": 39389312,
-          "output": 47102,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 1088362,
-          "cached": 120584704,
-          "output": 212029,
-          "turns": 4
-        }
+        "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests tes",
+        "at": "2026-12-01T16:40:42Z"
       }
     },
     "WP20": {
@@ -2057,11 +2020,15 @@
     {
       "task": "The main-branch check workspace-tests fails on aa91bae15 (twice) in six thrum::it compile-error tests (level_content::refuses_raw_float_fields, mistakes::*, mistakes_input::*, mistakes_prefabs::*, numbers::a_float_literal_alone_cannot_initialize_a_num) with 'run rustc for the linked game: Os { code: 7, kind: ArgumentListTooLong }' at crates/thrum/tests/prefabs.rs:63. No commit broke it: compiler_dependencies() in crates/thrum/tests/mistakes.rs passes one '-L dependency=<unit>/out' per build unit under the Cargo build directory, and the long-lived main-check checkout had 6,363 debug units, so the command line exceeded ARG_MAX. The lead cleared that target, so the next run should pass, but it will recur as the build directory grows. Plan a small fix in GAME-SDK (the owner of crates/thrum) as its next work package: the fixture compile must not scale its command line with the build directory (for example only the units thrum actually links, or a rustc @argfile), with a check that holds with thousands of stale units present.",
       "at": "2026-12-01T02:41:26Z"
+    },
+    {
+      "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests test_exact_baselines.CaptureTiers.test_quiet_process_loss (victim='scheduler', signal='SIGKILL') expects result 'unjudged' but gets 'pass': after the exact-baseline scheduler is SIGKILLed mid-capture, the run reports pass. The reproduction log is .claude/worktrees/game-sdk/.orchestrate/evidence/GAME-SDK/WP3/round3-exact-baseline-current-main.log. Find whether the scheduler genuinely loses the kill (a real defect: a killed scheduler must never yield pass) or the test is timing-dependent (the kill lands after the work ends), and plan the fix in the module that owns the exact-baseline scheduler (likely BASELINE-GUARD) as its next work package. Fix the code if it is a real defect; make the test deterministic without weakening it otherwise.",
+      "at": "2026-12-01T16:40:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T02:41:26Z"
+    "at": "2026-12-01T16:40:42Z"
   },
   "design_history": [
     {

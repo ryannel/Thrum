@@ -8,7 +8,10 @@
       ".orchestrate/evidence/BASELINE-GUARD/design-review-1.md",
       ".orchestrate/evidence/BASELINE-GUARD/design-review.md"
     ],
-    "at": "2026-11-29T13:56:24Z"
+    "at": "2026-11-29T13:56:24Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -491,6 +494,16 @@
         "checked": "dfec7b20506e634c33f0dfd3d68e3b890994eada",
         "at": "2026-12-01T14:07:28Z"
       }
+    },
+    "WP5": {
+      "definitions": "cec7129faaab9ea6304a620c201769cac4532a5afdf122f87a25091dc42701ff",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests tes",
+        "at": "2026-12-01T16:40:42Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -549,11 +562,15 @@
     {
       "task": "BASELINE-GUARD WP4 has failed WP4.2 in three reviews in a row (1 Dec), each time on a new process-kill ordering: hourly runner paused inside the quiet check, SIGTERM to the quiet scheduler, SIGTERM to the motion supervisor, verifier crash. The latest review (.orchestrate/evidence/BASELINE-GUARD/WP4-review.md on build/baseline-guard-wp4) has three verified findings: (1) scheduler loss turns a recorded M2 digest failure into 'unjudged'; (2) a motion-supervisor exit releases the quiet claim and GPU/merge tickets while its capture child (own session) still runs; (3) outside the items, legacy cleanup (capture_processes(..., legacy=True) / drain_capture) selects unrelated process groups by working directory and SIGTERM/SIGKILLs them. Lead's decision within the approved scope, proportional to risk: keep WP4.2, but bound it. It must hold (a) a recorded terminal verdict survives loss of any one scheduling process, and (b) capacity and the quiet claim are held until every process the run started has exited, whichever process exits first; tested by killing each of the scheduler, supervisor and verifier once. Further kill orders and timing permutations beyond those three are out of scope. Add an item for finding 3: cleanup only signals processes this run started (by recorded pid/process group), never by working directory. The builder fixes all three; the next review judges against the bounded item.",
       "at": "2026-12-01T08:51:05Z"
+    },
+    {
+      "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests test_exact_baselines.CaptureTiers.test_quiet_process_loss (victim='scheduler', signal='SIGKILL') expects result 'unjudged' but gets 'pass': after the exact-baseline scheduler is SIGKILLed mid-capture, the run reports pass. The reproduction log is .claude/worktrees/game-sdk/.orchestrate/evidence/GAME-SDK/WP3/round3-exact-baseline-current-main.log. Find whether the scheduler genuinely loses the kill (a real defect: a killed scheduler must never yield pass) or the test is timing-dependent (the kill lands after the work ends), and plan the fix in the module that owns the exact-baseline scheduler (likely BASELINE-GUARD) as its next work package. Fix the code if it is a real defect; make the test deterministic without weakening it otherwise.",
+      "at": "2026-12-01T16:40:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T08:51:05Z"
+    "at": "2026-12-01T16:40:42Z"
   },
   "design_history": [
     {
