@@ -1363,9 +1363,21 @@ package builds and identifies the executable and form digest, cooks the valley, 
 modes, verifies the display and rehearses the launch settings. Keep those inputs available by
 checkpoint across worktrees. A timing sitting lasts only the warmed arms and the protocol's bounded
 repeat. WP30–31 and WP33–35 use the GPU receipts to check the budgets and identify window peaks
-that trigger a timing-off bracket. At the end of the sitting, verify that each
-required timing-off arm produced a native trace and matching game log with release, settings and interval markers.
-WP36 checks these records for its eleven consecutive wind arms. A missing input, inconclusive GPU
+that trigger a timing-off bracket.
+
+**Timing-off recording handoff.** For each arm, WP30–31, WP33–35 and WP36 retain the inputs
+the prepared Mac witness uses to recover presented times after the sitting. With the scoped
+Instruments recorder, keep the arm’s `cadence.trace` bundle for signposts and source events,
+its matching recorder-owned `.ktrace` for the OS presented-time table, and its launch and
+marked game records for the release, settings, game process, submissions and measured interval.
+Identify the kernel recording from the recorder’s or its descendants’ open descriptors while
+the recorder is alive. At finalization, verify its device and inode against that observation
+and retain the file with the same arm’s evidence. Before releasing the quiet window, confirm
+the paired files and game records are present for each required arm and available to the
+offline reviewer. WP17.7 (fair), WP27.2 (sunset trial) and WP25.1 (wind) use the retained
+inputs for export, interval coverage and cadence scoring.
+
+A missing input, inconclusive GPU
 baseline or confirmed GPU miss ends the sitting with the available evidence and a `BLOCKED` handoff.
 Diagnosis, code changes, rebuilding, offline trace export, fixture refresh, visual review and
 owner decisions run outside the reservation.
@@ -2646,8 +2658,8 @@ a `realtime` inspection judges where frames put the clouds and not whether each 
 WP27 prepares the accepted release binary, cooked content and Instruments witness and verifies
 display access under ordinary load. The existing `hold --scene wind` entry builds and cooks
 in its setup. Provide a capture-only entry to the same eleven-arm protocol with those prepared
-inputs. WP36 takes one series with no other agent working and retains the eleven native traces,
-launch records and marked game logs in its evidence folder. In WP25 review, match the series to
+inputs. WP36 takes one series with no other agent working and applies the timing-off recording
+handoff to all eleven arms in order. In WP25 review, match the series to
 the accepted binary and refreshed form digest, export the traces with the existing presented-time
 witness and verify coverage of every marked 20-second interval. Recompute the five comparisons
 from the joined OS times, pairing each wind arm with its two immediate off neighbours. WP19.4's

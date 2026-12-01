@@ -2193,7 +2193,7 @@
         {
           "id": "WP30.1",
           "statement": "At 2 m the prebuilt WP29 release meets both GPU budgets in the comparison window and at actual full screen. WP17 receives the full-screen timing-off bracket and any window bracket triggered by recurring refresh peaks.",
-          "ask": "Do the warmed off/on/off GPU receipts at 2 m identify the WP29 binary and form digest, 67% scale, production effects and fitting GPU off flanks at each extent? Do complete cycles including shared work meet both GPU limits under the bounded repeat and peak rules? For actual full screen (game request and panel both 120 Hz) and each triggered window witness, are the three timing-off native traces and matching game logs present, with the required settings and interval markers?",
+          "ask": "Do the warmed off/on/off GPU receipts at 2 m identify the WP29 binary and form digest, 67% scale, production effects and fitting GPU off flanks at each extent? Do complete cycles including shared work meet both GPU limits under the bounded repeat and peak rules? For actual full screen (game request and panel both 120 Hz) and each triggered window witness, does each of the three arms retain the matched witness inputs specified in DESIGN.md under \u201cTiming-off recording handoff\u201d?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2215,7 +2215,7 @@
         {
           "id": "WP31.1",
           "statement": "At 40 m the prebuilt WP29 release meets both GPU budgets in the comparison window and at actual full screen. WP17 receives the full-screen timing-off bracket and any window bracket triggered by recurring refresh peaks.",
-          "ask": "Do the warmed off/on/off GPU receipts at 40 m identify the WP29 binary and form digest, 67% scale, production effects and fitting GPU off flanks at each extent? Do complete cycles including shared work meet both GPU limits under the bounded repeat and peak rules? For actual full screen (game request and panel both 120 Hz) and each triggered window witness, are the three timing-off native traces and matching game logs present, with the required settings and interval markers?",
+          "ask": "Do the warmed off/on/off GPU receipts at 40 m identify the WP29 binary and form digest, 67% scale, production effects and fitting GPU off flanks at each extent? Do complete cycles including shared work meet both GPU limits under the bounded repeat and peak rules? For actual full screen (game request and panel both 120 Hz) and each triggered window witness, does each of the three arms retain the matched witness inputs specified in DESIGN.md under \u201cTiming-off recording handoff\u201d?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2371,7 +2371,7 @@
         {
           "id": "WP33.1",
           "statement": "For held sunset at 2 m and 40 m, the WP32 trial supplies passing GPU brackets at both extents and the timing-off recordings required by WP27.2.",
-          "ask": "For held sunset at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Does each arm hold the WP26 framing at solar hour 17.9? For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, are the three timing-off native traces and matching game logs present with their settings and interval markers?",
+          "ask": "For held sunset at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Does each arm hold the WP26 framing at solar hour 17.9? For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, does each of the three arms retain the matched witness inputs specified in DESIGN.md under \u201cTiming-off recording handoff\u201d?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2393,7 +2393,7 @@
         {
           "id": "WP34.1",
           "statement": "For twilight descent at 2 m and 40 m, the WP32 trial supplies passing GPU brackets at both extents and the timing-off recordings required by WP27.2.",
-          "ask": "For twilight descent at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Do the GPU and timing-off arms replay the same scene ticks from +3\u00b0 through 0\u00b0 to \u22126\u00b0, with tile and environment updates charged in the GPU on arm? For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, are the three timing-off native traces and matching game logs present with their settings and interval markers?",
+          "ask": "For twilight descent at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Do the GPU and timing-off arms replay the same scene ticks from +3\u00b0 through 0\u00b0 to \u22126\u00b0, with tile and environment updates charged in the GPU on arm? For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, does each of the three arms retain the matched witness inputs specified in DESIGN.md under \u201cTiming-off recording handoff\u201d?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2415,7 +2415,7 @@
         {
           "id": "WP35.1",
           "statement": "For fair noon at 2 m and 40 m, the WP32 trial supplies fresh window receipts and either qualified fair receipts or fresh full-screen brackets for WP27.2.",
-          "ask": "For fair noon at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Are both window brackets fresh? For each full-screen height, use WP30 or WP31 GPU and cadence receipts only where WP32 established equivalent fair work and settings. Verify fresh brackets on the trial at the other heights. For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, are the three timing-off native traces and matching game logs present with their settings and interval markers?",
+          "ask": "For fair noon at each height and extent, do the warmed off/on/off GPU receipts identify the binary and form digest, 67% scale, production effects and fitting GPU off flanks? Does the complete-cycle cloud mean including shared work stay \u22641.00 ms and the whole-frame GPU median \u22648.33 ms under WP17.7\u2019s bounded repeat and peak rules? Are both window brackets fresh? For each full-screen height, use WP30 or WP31 GPU and cadence receipts only where WP32 established equivalent fair work and settings. Verify fresh brackets on the trial at the other heights. For each fresh full-screen bracket (game request and panel both 120 Hz) and each triggered window witness, does each of the three arms retain the matched witness inputs specified in DESIGN.md under \u201cTiming-off recording handoff\u201d?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2491,8 +2491,8 @@
       "items": [
         {
           "id": "WP36.1",
-          "statement": "One quiet sitting records the eleven consecutive WP20 wind arms on the accepted WP27 release, with a native trace and marked game interval for each arm.",
-          "ask": "Do the native traces, launch records and game logs identify the prepared binary and cooked valley for all five wind arms and their six off flanks in order? Verify the ordinary 1920\u00d71080 Apple TAAU window at 120 Hz, timing off, zero occlusion and start and end markers for each measured interval.",
+          "statement": "One quiet sitting records the eleven consecutive WP20 wind arms on the accepted WP27 release and retains the matched witness inputs for each arm.",
+          "ask": "For the five wind arms and six off flanks in order, does each arm meet the \u201cTiming-off recording handoff\u201d in DESIGN.md? Verify the prepared binary and cooked valley, ordinary 1920\u00d71080 Apple TAAU window at 120 Hz, timing off, zero occlusion and start and end markers for each measured interval.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
