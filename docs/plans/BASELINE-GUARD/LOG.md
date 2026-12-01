@@ -365,5 +365,9 @@
   repinned under refresh milestone WP5. Verified on the Mac: all three item checks and the 28-test
   `test_exact_baselines.py` suite pass. That suite also failed on main before this change, because
   `test_scheduled_exact_verdict` seeded a pass without the `command` that 3.5.0 needs to bisect from it;
-  the seed now carries it. Evidence is in the builder worktree's `tmp/baseline-guard-wp5/`, because
+  the seed now carries it. A first full check caught WP5.2 failing about one run in five: macOS `killpg`
+  raised EPERM for an exiting capture group, so the supervisor died before publishing. The motion
+  supervisor and scheduler now retry that drain; WP5.2 then passed 10 of 10 and WP5.1 5 of 5. The pinned
+  exact-images worker calls the same `drain_capture` and probably has the same exposure (not changed,
+  since its blob is pinned in the project settings). Evidence is in the builder worktree's `tmp/baseline-guard-wp5/`, because
   this host refused writes into the shared working folder.

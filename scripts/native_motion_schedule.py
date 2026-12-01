@@ -196,6 +196,16 @@ def quiet_claim_process(loop, quiet, claim, descriptors):
             keeper.stdin.close()
 
 
+def drain_motion(session, tree, owner):
+    """macOS killpg reports EPERM for a group whose members are exiting. Retry until the group is gone,
+    because a supervisor that dies here never publishes the run it still holds admission for."""
+    while True:
+        try:
+            return drain_capture(session, tree, owner=owner)
+        except PermissionError:
+            time.sleep(0.1)
+
+
 def supervise_motion(revision, folder, pending, daily):
     """Keep admission until cleanup and publication, even after losing the scheduler."""
     tree = Path.cwd()
@@ -211,7 +221,7 @@ def supervise_motion(revision, folder, pending, daily):
                     code = child.poll()
                     break
         finally:
-            drain_capture(os.getsid(0), tree, owner=folder.name)
+            drain_motion(os.getsid(0), tree, folder.name)
     result = motion_result(tree, revision, folder, before, code)
     put(folder / 'supervisor-result.json', result)
     # EOF without an acknowledgement transfers publication to the supervisor.
@@ -238,7 +248,7 @@ def motion_child(loop, root, revision, folder, pending, daily, descriptors):
                     yield read(receipt)
                 else:
                     # The supervisor can exit before reporting any child PIDs.
-                    drain_capture(supervisor.pid, tree, owner=folder.name)
+                    drain_motion(supervisor.pid, tree, folder.name)
                     yield motion_result(tree, revision, folder, before, supervisor.returncode, supervisor_lost=True)
                 with suppress(BrokenPipeError):
                     supervisor.stdin.write(b'1')
