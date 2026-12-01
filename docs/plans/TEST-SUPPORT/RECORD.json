@@ -651,12 +651,12 @@
       }
     },
     "WP7": {
-      "definitions": "0772b623705dbb5582683ef88d366dac17771e8b699f27f4a9879bfbaaded47e",
+      "definitions": "3a69d371aadce0d55f008a8e6a8961376fa692fc949b1e1a9ac2fbe41c4db75e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
-        "at": "2026-12-01T18:35:33Z"
+        "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 2 M",
+        "at": "2026-12-01T19:03:21Z"
       },
       "ends_stretch": true
     }
@@ -697,11 +697,15 @@
     {
       "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in .git/orchestrate/main-checks/workspace-tests/logs/, 1 Dec): sprite_sheets_gpu::sheet_that_exceeds_the_device_layers_keeps_the_last_good_sheet (20261201-191738-5fe0414f0bdc-37840-629) and host::tests::recovery_gpu::mixed_mesh_field_keeps_its_meshes_through_gpu_replacement (20261201-182746-1c9a11128aaf-37840-719), besides the cooked-uploads, field-occlusion and running-world tests already being fixed. Treat this as one pattern: find the shared cause in v1-game's GPU tests and their support (wall-clock GPU waits, frame budgets that read real time, overload rules) and plan one fix that makes the GPU tests deterministic on a busy machine without weakening what they prove, in the module that owns that support, coordinated with the fixes already planned for the other three.",
       "at": "2026-12-01T18:35:33Z"
+    },
+    {
+      "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-01T19:03:21Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T18:35:33Z"
+    "at": "2026-12-01T19:03:21Z"
   },
   "design_history": [
     {
