@@ -1585,3 +1585,8 @@ The cost record calls for an isolated ground pass with matching slice values.
   shader layout test. The test now uses the runtime prelude generator to
   validate both weather-key modes for the plain, placed and ground-reference
   shaders.
+- 2026-12-01. The plume weather map now uses the CPU field's occupied segments
+  and upper-sum optical depth. Initial game setup and cooked attachment
+  construct the selected Shade through the same path. The refresh-age overlay
+  decodes sparse sky ages and displays current surface stops at age zero.
+  [Review fixes and target evidence](../../../.orchestrate/evidence/CLOUDS/WP26/review-fixes/README.md)

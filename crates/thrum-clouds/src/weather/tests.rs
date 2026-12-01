@@ -233,8 +233,10 @@ fn check_plume_columns() {
         };
         map.upload(&gpu.queue, time, &state, [0.0, 16.0])
             .expect("weather upload");
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        map.encode(&mut encoder.begin_compute_pass(&Default::default()));
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        map.encode(&mut encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default()));
         gpu.queue.submit([encoder.finish()]);
         map.submitted();
         let columns = texture(
