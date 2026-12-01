@@ -237,6 +237,55 @@ try {
     }
   }
   await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify({ game, url, input, images }, null, 2));
+  if (game === 'rockfall') {
+    const focusStates = [];
+    const observe = async (label) => {
+      const state = await evaluate(`({
+        focus: document.hasFocus(),
+        hidden: document.hidden,
+        world: JSON.parse(window.thrum.witness())
+      })`);
+      focusStates.push({ label, ...state });
+      return state;
+    };
+    const advance = async (steps) => {
+      for (let step = 0; step < steps; step += 1) {
+        timestamp += 1000 / 60;
+        await waitFor(() => evaluate(`window.thrum.frame(${timestamp})`), 'focus probe submission');
+      }
+    };
+    const start = await observe('before steering');
+    await key('KeyD', true, 'before hiding');
+    await advance(4);
+    const held = await observe('D held in the game');
+    const other = await call('Target.createTarget', { url: 'about:blank' });
+    try {
+      const tab = await call('Target.attachToTarget', { targetId: other.targetId, flatten: true });
+      await call('Page.bringToFront', {}, tab.sessionId);
+      await waitFor(() => evaluate('document.hidden && !document.hasFocus()'), 'game tab loses focus');
+      await observe('game hidden');
+      await call('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyD', key: 'd' }, tab.sessionId);
+      await run('Page.bringToFront');
+      await waitFor(() => evaluate('!document.hidden && document.hasFocus()'), 'game tab regains focus');
+      timestamp = Math.max(timestamp, await evaluate('performance.now()'));
+      await advance(2);
+      const returned = await observe('back in the game with D up');
+      await advance(6);
+      const idle = await observe('six more ticks without a new key');
+      await key('KeyD', true, 'fresh press after returning');
+      await advance(4);
+      const fresh = await observe('D pressed again in the game');
+      await key('KeyD', false, 'focus probe complete');
+      await fs.writeFile(path.join(output, 'blur.json'), JSON.stringify(focusStates, null, 2));
+      assert.ok(held.world.pose[0] > start.world.pose[0], 'the first press steers the ship');
+      assert.equal(returned.world.pose[0], held.world.pose[0], 'the hidden tab clears held steering');
+      assert.ok(idle.world.commit_tick >= returned.world.commit_tick + 5, 'the returned game advances');
+      assert.equal(idle.world.pose[0], returned.world.pose[0], 'the ship holds until a fresh press');
+      assert.ok(fresh.world.pose[0] > idle.world.pose[0], 'a fresh press restores steering');
+    } finally {
+      await call('Target.closeTarget', { targetId: other.targetId });
+    }
+  }
   }
 } catch (error) {
   status = 1;

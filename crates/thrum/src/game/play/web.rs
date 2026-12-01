@@ -117,6 +117,11 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     );
     set(&api, "key", &key.into_js_value());
     let state = Rc::clone(&page);
+    let release = Closure::<dyn FnMut() -> std::result::Result<(), JsValue>>::new(move || {
+        PageRuntime::focus_lost(&mut *state.borrow_mut())
+    });
+    set(&api, "focusLost", &release.into_js_value());
+    let state = Rc::clone(&page);
     let witness = Closure::<dyn FnMut() -> std::result::Result<String, JsValue>>::new(move || {
         let page = state.borrow();
         let report = page.shell.host().world().witness();

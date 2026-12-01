@@ -54,6 +54,11 @@ for (const [name, down] of [["keydown", true], ["keyup", false]]) {
     });
 }
 let acquiringButton;
+function releaseInput() {
+    acquiringButton = undefined;
+    window.thrum?.focusLost();
+}
+addEventListener("blur", releaseInput);
 canvas.addEventListener("mousedown", (event) => {
     if (window.thrum?.wantsPointer() && document.pointerLockElement !== canvas) {
         acquiringButton = event.button;
@@ -77,8 +82,10 @@ canvas.addEventListener("mousemove", (event) => {
     window.thrum?.pointer(0, event.offsetX * devicePixelRatio, event.offsetY * devicePixelRatio);
     if (document.pointerLockElement === canvas) window.thrum?.pointer(1, event.movementX, event.movementY);
 });
-document.addEventListener("visibilitychange", () =>
-    window.thrum?.visible(!document.hidden, performance.now()));
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseInput();
+    window.thrum?.visible(!document.hidden, performance.now());
+});
 </script>
 </html>
 """
