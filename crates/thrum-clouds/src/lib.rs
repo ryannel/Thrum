@@ -32,6 +32,7 @@ pub fn form_digest() -> &'static str {
             far_form(),
             include_str!("weather.rs"),
             include_str!("weather.wgsl"),
+            include_str!("weather/plume_column.wgsl"),
             include_str!("weather_volume/geometry.rs"),
             include_str!("weather_volume/plume.wgsl"),
             include_str!("weather_volume/fill.wgsl"),

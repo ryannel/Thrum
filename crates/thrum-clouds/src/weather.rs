@@ -85,6 +85,10 @@ pub struct WeatherMap {
     last_stamp: Option<RowStamp>,
 }
 
+fn weather_shader(form: HeapedForm) -> String {
+    geometry::shader(include_str!("weather.wgsl"), form) + include_str!("weather/plume_column.wgsl")
+}
+
 impl WeatherMap {
     pub(crate) fn set_maximum_age(&mut self, age: f64) {
         self.profile.maximum_age = age;
@@ -243,7 +247,7 @@ impl WeatherMap {
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("weather field"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("weather.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(weather_shader(form).into()),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),

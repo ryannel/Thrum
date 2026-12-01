@@ -13,7 +13,7 @@ struct Params {
 @group(0) @binding(2) var optical: texture_storage_2d_array<rgba32float,write>;
 @group(0) @binding(3) var identities: texture_storage_2d_array<rgba32uint,write>;
 @group(0) @binding(4) var<storage,read> axes: array<vec2<u32>>;
-@group(0) @binding(5) var<storage,read> puffs: array<vec4<u32>>;
+@group(0) @binding(5) var<storage,read> geometry: array<vec4<u32>>;
 
 fn hash(i: u32, j: u32, g: u32, stream: u32) -> u32 {
     var x = i * 0x9e3779b1u + j * 0x85ebca77u + g * 0xc2b2ae3du +
@@ -107,12 +107,12 @@ struct Chord {
 };
 
 fn chord_at(column: vec2<f32>, lane: u32, indices: u32) -> Chord {
-    let index = puffs[indices + lane / 4u][lane % 4u];
-    let geometry = puffs[index];
-    let attributes = puffs[index + 1u];
-    let sphere = bitcast<vec4<f32>>(geometry);
+    let index = geometry[indices + lane / 4u][lane % 4u];
+    let transform = geometry[index];
+    let attributes = geometry[index + 1u];
+    let sphere = bitcast<vec4<f32>>(transform);
     let source = bitcast<vec2<f32>>(attributes.xy);
-    let whole = vec2<i32>(floor(column)) - bitcast<vec2<i32>>(geometry.xz);
+    let whole = vec2<i32>(floor(column)) - bitcast<vec2<i32>>(transform.xz);
     let fraction = vec2<i32>(round(fract(column) * 65536.0)) - vec2<i32>(attributes.zw);
     var delta = vec2<f32>(whole) + vec2<f32>(fraction) / 65536.0;
     if all(abs(whole) < vec2(32767)) {
@@ -288,7 +288,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var heap = vec4(0.0);
     if p.regions.z != 0u {
         let bin = vec2<u32>(floor(column / p.grid.y));
-        heap = heap_at(column, puffs[offset + bin.x + bin.y * p.regions.z].xy, deck);
+        let range = geometry[offset + bin.x + bin.y * p.regions.z].xy;
+        if HEAPED_PLUMES {
+            heap = plume_heap_at(column, range, deck);
+        } else {
+            heap = heap_at(column, range, deck);
+        }
     }
     let q = vec2<i32>(i32(id.x), i32(row));
     let layer = i32(p.rows.w);

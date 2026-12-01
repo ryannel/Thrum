@@ -76,6 +76,8 @@ pub struct SkyProducts {
     pub hemisphere_light: wgpu::Buffer,
     /// Whether this submission accepted the layer's previous history.
     pub history_valid: bool,
+    /// Whether this submission used the local density volume form.
+    pub local_volumes: bool,
     /// Layer texels per side of a refresh block.
     pub refresh_stride: u32,
     /// Layer texels per side actually used by the last submitted trace.
@@ -159,6 +161,7 @@ pub(crate) struct Layer {
     stops: Stops,
     profile_extent: [u32; 2],
     follows_extent: bool,
+    local_volumes: bool,
     render_extent: [u32; 2],
     overlay: Option<overlay::Overlay>,
 }
@@ -632,6 +635,7 @@ impl Layer {
             phase_tables: self.lighting.phase.clone(),
             hemisphere_light: self.lighting.ambient.clone(),
             history_valid: self.committed.is_some_and(|s| s.history_valid),
+            local_volumes: self.local_volumes,
             refresh_stride: self.quality.stride,
             trace_stride: self.committed.map_or(1, |s| s.trace_stride),
             active_extent: self.committed.map_or([0; 2], |s| s.active_extent),

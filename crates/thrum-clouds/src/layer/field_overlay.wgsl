@@ -35,7 +35,16 @@ fn field_colour(field:u32,uv:vec2<f32>)->vec4<f32> {
         }
         case 7u: {
             let pixel=vec2<i32>(uv*vec2<f32>(cloud.active_extent));
-            value=textureLoad(front,pixel,0,0).w/max(1.0,f32(cloud.temporal.z*cloud.temporal.z-1u));
+            let metadata=textureLoad(front,pixel,0,0).w;
+            var age=metadata;
+            if cloud.sparse_stops!=0u {
+                // All-sky blocks encode age below zero. Mixed blocks are traced
+                // every frame and store the exact stop distance instead.
+                age=max(0.0,-1.0-metadata);
+            } else if cloud.per_pixel_stops!=0u {
+                age=0.0;
+            }
+            value=age/max(1.0,f32(cloud.temporal.z*cloud.temporal.z-1u));
             if cloud.temporal.w!=0u { value=0.0; }
         }
         case 8u, 9u, 10u: { value=ground_field_value(field,uv); }

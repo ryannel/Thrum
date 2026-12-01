@@ -80,6 +80,7 @@ fn portable_metal_publishes_the_authored_weather_within_the_shared_tolerance() {
                 &queue,
                 &config,
                 WeatherSnapshot {
+                    form: thrum_cloud_model::HeapedForm::Puffs,
                     textures: map.textures(),
                     origins: map.origins(),
                     rows: map.row_stamps(),

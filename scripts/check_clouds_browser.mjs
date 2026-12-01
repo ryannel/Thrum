@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-export const cloudCases = ['clouds-first-frame', 'clouds-state', 'clouds-placed', 'clouds-controls', 'clouds-ground-controls'];
+export const cloudCases = ['clouds-first-frame', 'clouds-local-volumes', 'clouds-state', 'clouds-placed', 'clouds-controls', 'clouds-ground-controls'];
 
 export function cloudObserver(mode) {
   const ground = mode === 'clouds-state';
@@ -81,19 +81,25 @@ export async function qualifyClouds({ cdp, sessionId, targetId, mode, poll, game
     const final = await read();
     return { target: 'chrome-webgpu', resident, visible: visible.frames.at(-1), gpuErrors: final.gpuErrors };
   }
+  const localVolumes = mode === 'clouds-local-volumes';
   const cleanFrame = row =>
     row.weather_texels[0] > 0 && row.weather_texels[1] > 0 && row.weather_rows.length === 4 &&
-    row.weather_volume?.key_ticks.length === 30 && row.weather_volume.samples > 0;
+    row.weather_volume?.key_ticks.length > 0 && row.weather_volume.samples > 0 &&
+    (localVolumes || row.weather_volume.key_ticks.length === 30);
   const initial = await until(value => value.frames.length > 0, 'first submitted cloud frame');
   const first = initial.frames[0];
   if (first.presented !== 1 || first.generation !== 1 || first.tick !== 0 || !cleanFrame(first)) {
     throw new Error(`First submission was not a verified cloud frame: ${JSON.stringify(first)}`);
   }
-  if (mode === 'clouds-first-frame') {
+  if (mode === 'clouds-first-frame' || localVolumes) {
     if (!(first.visible_trace_texels > 0)) throw new Error('First submission has no visible cloud trace texels');
     await game.invoke('thrumCloudCheck.hold = true;');
     const final = await until(state => state.frames.length === state.presented, 'first-frame readbacks drained');
-    return {first, gpuErrors: final.gpuErrors, scope: 'Visible cloud trace and whole submitted weather map, including exact lattice identities and comparison against the CPU field at the Metal tolerance'};
+    const active = await game.invoke("return JSON.parse(game.cloud_capture_settings() ?? 'null');");
+    if (localVolumes && (!active?.form_digest || active.cloud_refresh_stride !== 2 || !active.world_light)) {
+      throw new Error(`The plain game did not submit local volumes: ${JSON.stringify(active)}`);
+    }
+    return {first, active, gpuErrors: final.gpuErrors, scope: 'Visible cloud trace and whole submitted weather map, including exact lattice identities and comparison against the CPU field at the Metal tolerance'};
   }
   const before = await until(({frames}) => frames.length >= 3 && frames.every(row => row.tick === first.tick), 'repeated submitted tick');
   await game.invoke('game.set_paused(false, performance.now());');

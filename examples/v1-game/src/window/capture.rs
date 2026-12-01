@@ -1536,14 +1536,15 @@ fn write_runtime_report(
         json!(capabilities.limits().max_sampled_textures_per_shader_stage);
     let setup = crate::selected_setup()?;
     result["diagnostic_clouds"] = json!(setup.diagnostic_clouds);
-    if setup.clouds.local_volumes() {
+    if let Some(layer) = driver.host().cloud_sky_products()
+        && layer.local_volumes
+        && layer.submitted_frames > 0
+    {
         result["far_form"] = json!(thrum_clouds::far_form());
         result["form_digest"] = json!(crate::clouds::form_digest());
-        if let Some(layer) = driver.host().cloud_sky_products() {
-            result["cloud_layer_extent"] = json!(layer.active_extent);
-            result["cloud_trace_stride"] = json!(layer.trace_stride);
-            result["cloud_refresh_stride"] = json!(layer.refresh_stride);
-        }
+        result["cloud_layer_extent"] = json!(layer.active_extent);
+        result["cloud_trace_stride"] = json!(layer.trace_stride);
+        result["cloud_refresh_stride"] = json!(layer.refresh_stride);
     }
     if setup.clouds != crate::CloudSelection::Off {
         result["cloud_selection"] = json!({

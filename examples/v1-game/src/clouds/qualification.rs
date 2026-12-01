@@ -1,7 +1,7 @@
 //! The CPU weather oracle shared by the game's portable Metal and Chrome proofs.
 
 use crate::effect::qualification::read_texture_bytes;
-use thrum_cloud_model::Field;
+use thrum_cloud_model::{Field, HeapedForm};
 use thrum_clouds::{RowStamp, ShadeConfig};
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
@@ -29,6 +29,8 @@ pub(crate) fn placed_capture_report(
 /// The committed axes, rows and products of a submitted Weather Map.
 #[derive(Clone, Copy)]
 pub struct WeatherSnapshot<'a> {
+    /// Form encoded by the submitted weather map.
+    pub form: HeapedForm,
     /// Column, optical and exact integer-identity textures.
     pub textures: &'a [wgpu::Texture; 3],
     /// Air-frame origin of each level.
@@ -82,7 +84,8 @@ pub async fn inspect_weather(
     frame: WeatherSnapshot<'_>,
 ) -> Result<WeatherCheck, WeatherCheckError> {
     let field = Field::new(config.seed, config.model, config.types.clone())
-        .map_err(WeatherCheckError::Model)?;
+        .map_err(WeatherCheckError::Model)?
+        .with_heaped_form(frame.form);
     let mut weather = Vec::new();
     for texture in frame.textures {
         weather.push(
@@ -112,6 +115,12 @@ pub async fn inspect_weather(
         scale,
     )
     .map_err(WeatherCheckError::Comparison)
+}
+
+fn plume_depth_bound(depth: f64) -> f64 {
+    // The upper sum merges independently rounded f32 endpoints from several
+    // rotated profiles. Allow endpoint rounding and accumulated relative error.
+    0.000_5 + 6e-6 * depth
 }
 
 fn word(bytes: &[u8; 16], channel: usize) -> u32 {
@@ -190,10 +199,12 @@ fn weather_error(
                 for i in 0..values.len() {
                     let raw = (values[i] - reference[i]).abs();
                     let error = raw / scales[i];
-                    let bound = if i == 4 && values[i] > 0.0 && reference[i] > 0.0 {
-                        1e-5
-                    } else {
-                        LIMITS[i]
+                    let bound = match i {
+                        4 if values[i] > 0.0 && reference[i] > 0.0 => 1e-5,
+                        5 if matches!(frame.form, HeapedForm::Plumes) => {
+                            plume_depth_bound(reference[i]) / scales[i]
+                        }
+                        _ => LIMITS[i],
                     };
                     if !error.is_finite() || error > bound {
                         return Err(format!(
@@ -222,6 +233,11 @@ fn weather_error(
                 .into_iter()
                 .enumerate()
                 {
+                    let limit = if channel == 3 && matches!(frame.form, HeapedForm::Plumes) {
+                        plume_depth_bound(expected)
+                    } else {
+                        limit
+                    };
                     let actual = f64::from(f32::from_bits(word(&optical[count + at], channel)));
                     if (actual - expected).abs() > limit || !actual.is_finite() {
                         return Err(format!(

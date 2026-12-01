@@ -32,6 +32,8 @@ pub struct CloudSubmission {
     pub generation: u64,
     /// Authoritative state the submission selected.
     pub state: Arc<thrum_cloud_model::State>,
+    /// Heaped form used by the submitted weather products.
+    pub heaped_form: thrum_cloud_model::HeapedForm,
     /// The weather textures, in column, optical and identity order.
     pub weather: [wgpu::Texture; 3],
     /// Air-frame origin of each submitted weather level.
@@ -139,6 +141,11 @@ impl Mailbox {
                 queue: gpu.queue.clone(),
                 generation,
                 state,
+                heaped_form: if gpu.weather.volume.local_volumes() {
+                    thrum_cloud_model::HeapedForm::Plumes
+                } else {
+                    thrum_cloud_model::HeapedForm::Puffs
+                },
                 weather: gpu.weather.textures().clone(),
                 weather_origins: gpu.weather.origins().to_vec(),
                 weather_rows: gpu.weather.row_stamps().to_vec(),

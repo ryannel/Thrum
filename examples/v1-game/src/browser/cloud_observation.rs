@@ -34,9 +34,11 @@ impl BrowserGame {
     /// The caller waits for the result before allowing another frame to write them.
     pub fn inspect_cloud_submission(&self) -> Option<js_sys::Promise> {
         let frame = game::cloud_input(&self.page.shell)?.take_submission()?;
+        let selection = game::cloud_selection(&self.page.shell);
+        let config = selection.profile(game::cloud_shapes(&self.page.shell));
         let previous = self.cloud_observation.as_ref().map(Rc::clone);
         Some(wasm_bindgen_futures::future_to_promise(async move {
-            let record = inspect(frame, previous.as_deref())
+            let record = inspect(frame, &config, previous.as_deref())
                 .await
                 .map_err(js_error)?;
             Ok(JsValue::from_str(&record.to_string()))
@@ -46,9 +48,9 @@ impl BrowserGame {
 
 async fn inspect(
     frame: CloudSubmission,
+    config: &thrum_clouds::ShadeConfig,
     previous: Option<&RefCell<PreviousSun>>,
 ) -> Result<serde_json::Value, String> {
-    let config = crate::clouds::shade_config();
     let weather_ages = row_ages(
         &frame,
         &frame.weather_rows,
@@ -58,8 +60,9 @@ async fn inspect(
     let weather = crate::clouds::qualification::inspect_weather(
         &frame.device,
         &frame.queue,
-        &config,
+        config,
         crate::clouds::qualification::WeatherSnapshot {
+            form: frame.heaped_form,
             textures: &frame.weather,
             origins: &frame.weather_origins,
             rows: &frame.weather_rows,
@@ -67,7 +70,7 @@ async fn inspect(
     )
     .await
     .map_err(|error| error.to_string())?;
-    let volume = volume_error(&frame, &config).await?;
+    let volume = volume_error(&frame, config).await?;
     let ground = if let Some(previous) = previous {
         let limits = config.sun.levels.map(|level| level.maximum_age);
         let ages = row_ages(&frame, &frame.sun_rows, &limits, config.sun.size)?;
@@ -120,7 +123,8 @@ async fn volume_error(
     config: &thrum_clouds::ShadeConfig,
 ) -> Result<serde_json::Value, String> {
     let field = thrum_cloud_model::Field::new(config.seed, config.model, config.types.clone())
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())?
+        .with_heaped_form(frame.heaped_form);
     let bytes = crate::effect::qualification::read_buffer_bytes(
         &frame.device,
         &frame.queue,

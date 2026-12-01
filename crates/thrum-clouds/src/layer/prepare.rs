@@ -337,6 +337,7 @@ impl Layer {
                 stops,
                 profile_extent: profile.extent,
                 follows_extent,
+                local_volumes,
                 render_extent: render_capacity,
                 overlay,
             },

@@ -108,8 +108,6 @@ pub struct BrowserGame {
     page: PageGame<HostedGame<game::PageGame>>,
     cloud_sky: Option<thrum_clouds::SkyProfile>,
     #[cfg(feature = "proving")]
-    local_cloud_volumes: bool,
-    #[cfg(feature = "proving")]
     haze_take: Option<HazeTake>,
     #[cfg(feature = "proving")]
     cloud_observation: Option<Rc<RefCell<cloud_observation::PreviousSun>>>,
@@ -601,8 +599,6 @@ async fn create_game_with_content(
             == thrum_render::synthetic::DisplayOverlay::TemporalInputs,
         page,
         cloud_sky,
-        #[cfg(feature = "proving")]
-        local_cloud_volumes: setup.clouds.local_volumes(),
         #[cfg(feature = "proving")]
         haze_take: None,
         #[cfg(feature = "proving")]
@@ -1415,7 +1411,8 @@ impl BrowserGame {
     #[cfg(feature = "proving")]
     pub fn cloud_capture_settings(&self) -> Option<String> {
         let layer = game::cloud_input(&self.page.shell)?.sky_products()?;
-        let form = self.local_cloud_volumes.then(crate::clouds::form_digest);
+        let form =
+            (layer.local_volumes && layer.submitted_frames > 0).then(crate::clouds::form_digest);
         Some(
             serde_json::json!({
                 "form_digest": form,
@@ -1423,7 +1420,7 @@ impl BrowserGame {
                 "cloud_layer_extent": layer.active_extent,
                 "cloud_trace_stride": layer.trace_stride,
                 "cloud_refresh_stride": layer.refresh_stride,
-                "world_light": self.local_cloud_volumes,
+                "world_light": game::cloud_selection(&self.page.shell).world_light(),
             })
             .to_string(),
         )

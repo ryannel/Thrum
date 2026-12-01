@@ -740,7 +740,17 @@ impl GameSetup {
             WorldDriver::for_setup(&setup, weather, weather_edits.clone(), rain_world)
                 .map_err(FrameError::World)?,
         )));
-        let shade = cloud_shade(setup.clouds, shapes.as_ref(), cloud_sky, ground.as_ref())?;
+        let shade = (setup.clouds != crate::CloudSelection::Off)
+            .then(|| {
+                crate::clouds::prepare_shade(
+                    setup.clouds,
+                    cloud_sky,
+                    shapes.as_ref(),
+                    ground.as_ref(),
+                )
+            })
+            .transpose()
+            .map_err(|error| FrameError::Scene(error.to_string()))?;
         if let Some(shade) = &shade {
             scene.sun_optical_depth = Some(shade.provider()?);
         }
@@ -941,32 +951,6 @@ fn clouded_weather(
             Ok(Some(weather))
         })
         .map_err(|error| runtime::FrameError::World(error.to_string()))
-}
-
-fn cloud_shade(
-    selection: crate::CloudSelection,
-    shapes: Option<&crate::PlacedSky>,
-    sky: Option<thrum_clouds::SkyProfile>,
-    ground: Option<&thrum_clouds::GroundConfig>,
-) -> Result<Option<thrum_clouds::Shade>, runtime::FrameError> {
-    if selection == crate::CloudSelection::Off {
-        return Ok(None);
-    }
-    let config = selection.profile(shapes);
-    let shade = thrum_clouds::Shade::new(config)
-        .map_err(|error| runtime::FrameError::Scene(error.to_string()))?;
-    let shade = if let Some(ground) = ground {
-        shade.with_ground(ground.clone())
-    } else {
-        shade
-    };
-    let Some(sky) = sky else {
-        return Ok(Some(shade));
-    };
-    shade
-        .with_sky(sky)
-        .map(Some)
-        .map_err(|error| runtime::FrameError::Scene(error.to_string()))
 }
 
 /// The game's own operations on the engine's frame host: its solar day, camera, moving route,

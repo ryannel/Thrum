@@ -307,6 +307,30 @@ pub(crate) fn form_digest() -> &'static str {
     })
 }
 
+pub(crate) fn prepare_shade(
+    selection: CloudSelection,
+    sky: Option<thrum_clouds::SkyProfile>,
+    shapes: Option<&PlacedSky>,
+    ground: Option<&thrum_clouds::GroundConfig>,
+) -> Result<thrum_clouds::Shade, thrum_clouds::Error> {
+    let shade = thrum_clouds::Shade::new(selection.profile(shapes))?;
+    let shade = if selection.local_volumes() {
+        shade.with_heaped_form(HEAPED_FORM)
+    } else {
+        shade
+    };
+    let shade = match sky {
+        Some(profile) if selection.local_volumes() => shade.with_sky_following_extent(profile)?,
+        Some(profile) => shade.with_sky(profile)?,
+        None => shade,
+    };
+    Ok(if let Some(ground) = ground {
+        shade.with_ground(ground.clone())
+    } else {
+        shade
+    })
+}
+
 pub(crate) fn with_shade(
     contribution: Box<dyn thrum_render::contribution::SceneContribution>,
     input: Option<&thrum_clouds::WeatherInput>,
@@ -318,27 +342,9 @@ pub(crate) fn with_shade(
     let Some(input) = input else {
         return Ok(contribution);
     };
-    let profile = selection.profile(shapes);
-    let shade = thrum_clouds::Shade::new(profile)
+    let shade = prepare_shade(selection, sky, shapes, ground)
         .map_err(|error| error.to_string())?
-        .with_heaped_form(if selection.local_volumes() {
-            HEAPED_FORM
-        } else {
-            thrum_cloud_model::HeapedForm::default()
-        })
         .with_input(input.clone());
-    let shade = match sky {
-        Some(profile) if selection.local_volumes() => shade
-            .with_sky_following_extent(profile)
-            .map_err(|error| error.to_string())?,
-        Some(profile) => shade.with_sky(profile).map_err(|error| error.to_string())?,
-        None => shade,
-    };
-    let shade = if let Some(ground) = ground {
-        shade.with_ground(ground.clone())
-    } else {
-        shade
-    };
     let members = if let Some(shapes) = shapes {
         let (assets, shade) = shapes.shade(shade)?;
         vec![contribution, Box::new(assets), Box::new(shade)]
