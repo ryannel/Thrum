@@ -8,6 +8,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
+import tarfile
+import tempfile
 
 import run_v1_showcase as showcase
 from showcase_cost import BUILDS, PAIR_ARMS, UNMEASURED_VALLEY, check_arm, distribution, read, require
@@ -84,6 +87,34 @@ def compare(row, recipe, scene):
     return result
 
 
+def verify_release_manifest(label, build):
+    manifest = json.dumps(build, sort_keys=True, separators=(',', ':')).encode()
+    require(hashlib.sha256(manifest).hexdigest() == RELEASE_MANIFESTS[label],
+            f'{label}: the release or shader manifest differs from the measured build')
+
+
+def stage_release_cooker(label, stage, measured_manifest, release_archive):
+    """Stage the measured cooker after validating all other rebuilt release inputs."""
+    manifest_path = stage / 'artifacts.json'
+    rebuilt = read(manifest_path)
+    digest = read(measured_manifest)['thrum_cook_sha256']
+    normalized = {**rebuilt, 'thrum_cook_sha256': digest}
+    verify_release_manifest(label, normalized)
+    cooker = stage / 'thrum-cook'
+    require(showcase.sha256(cooker) == rebuilt['thrum_cook_sha256'],
+            f'{label}: rebuilt cooker differs from its manifest')
+    with tempfile.TemporaryDirectory(dir=stage) as scratch:
+        retained = Path(scratch) / 'thrum-cook'
+        with tarfile.open(release_archive, 'r:gz') as archive:
+            with archive.extractfile('thrum-cook') as source, retained.open('wb') as output:
+                shutil.copyfileobj(source, output)
+        require(showcase.sha256(retained) == digest, f'{label}: retained cooker differs from measured identity')
+        retained.chmod(cooker.stat().st_mode & 0o777)
+        retained.replace(cooker)
+    showcase.write_json(manifest_path, normalized)
+    return rebuilt['thrum_cook_sha256'], digest
+
+
 def verify_identity(data):
     require(data['stage'] == 'integrated', 'Expected the integrated comparison')
     require(set(data['rows']) == {'/'.join(row) for row in ROWS}, 'Missing a complete route or recipe')
@@ -93,9 +124,7 @@ def verify_identity(data):
     require(baseline['commit'] == BASELINE and shipping['commit'] == SHIPPING,
             'Unexpected WP1 source or post-WP7 shipping release')
     for label, build in builds.items():
-        manifest = json.dumps(build, sort_keys=True, separators=(',', ':')).encode()
-        require(hashlib.sha256(manifest).hexdigest() == RELEASE_MANIFESTS[label],
-                f'{label}: the release or shader manifest differs from the measured build')
+        verify_release_manifest(label, build)
     identity = data['identity']
     before, after = (identity[key] for key in ('host_before', 'host_after'))
     matched = ('os', 'machine', 'gpu_displays', 'chrome')

@@ -73,6 +73,14 @@ def sample_load(stop, path):
             stop.wait(1)
 
 
+def iostat_idle_samples(lines):
+    """Yield one idle value per interval, omitting headers and the since-boot row."""
+    measurements = (fields for line in lines if len(fields := line.split()) >= 6
+                    and all(value.isdigit() for value in fields[-6:-3]))
+    next(measurements, None)
+    return (int(fields[-4]) for fields in measurements)
+
+
 def paired_host_samples(folder):
     """Keep the one-second idle and unrelated build/device activity seen by a take."""
     host = json.loads((folder / 'host-load.json').read_text())
@@ -89,13 +97,9 @@ def paired_host_samples(folder):
             raise ValueError(f'{folder.name}: no browser clock for the host-load window')
         start, end = ((clock + bound) / 1000 for bound in (raf[0], raf[-1]))
     observed_start = datetime.fromisoformat(host['start']).timestamp()
-    idle = []
-    # After the since-boot row, iostat reports consecutive one-second intervals.
-    for index, line in enumerate((folder / 'system-iostat.txt').read_text().splitlines()[3:]):
-        fields = line.split()
-        if ((start is None or start <= observed_start + index + 0.5 <= end) and
-                len(fields) >= 6 and all(value.isdigit() for value in fields[-6:-3])):
-            idle.append(int(fields[-4]))
+    measurements = iostat_idle_samples((folder / 'system-iostat.txt').read_text().splitlines())
+    idle = [value for index, value in enumerate(measurements)
+            if start is None or start <= observed_start + index + 0.5 <= end]
     jobs = []
     native = launch['command'][0] if launch['row'] != 'chrome' else None
     process_rows = (folder / 'process-load.jsonl').read_text().splitlines()
