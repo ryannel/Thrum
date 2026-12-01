@@ -117,6 +117,17 @@ impl Shade {
         initialization: &mut Vec<wgpu::CommandBuffer>,
     ) -> Result<Prepared, FrameError> {
         let device = surface.device;
+        // The browser's submitted weather observer reads total optical depth.
+        // Native local-volume readers use the map's deck and the published
+        // profiles independently, so the heaped chord has no consumer there.
+        use crate::weather::ColumnOpticalDepth;
+        let depth = if cfg!(target_arch = "wasm32")
+            || self.heaped_form != thrum_cloud_model::HeapedForm::Plumes
+        {
+            ColumnOpticalDepth::Complete
+        } else {
+            ColumnOpticalDepth::DeckOnly
+        };
         let mut weather = WeatherMap::new_with_heaped_form(
             device,
             self.config.seed,
@@ -124,7 +135,7 @@ impl Shade {
             self.config.types.clone(),
             self.config.weather.clone(),
             self.config.volume.clone(),
-            self.heaped_form,
+            (self.heaped_form, depth),
         )
         .map_err(|error| frame_prepare_error(&error))?;
         weather.rebuild(surface.generation, 1);
@@ -410,6 +421,12 @@ impl Prepared {
             })
             .collect();
         resources.extend(self.weather.volume.resource_bytes());
+        resources.extend(
+            self.sun
+                .clear_columns()
+                .iter()
+                .map(|buffer| ("cloud Sun clear columns".into(), buffer.size())),
+        );
         resources.push(("cloud shape noise".into(), self.sun.shape_noise.bytes()));
         if let Some(map) = &self.placed_map {
             resources.extend([

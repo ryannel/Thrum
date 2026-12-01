@@ -109,7 +109,7 @@ fn coherent_global_ramp_does_not_leave_half_second_old_rows() {
 #[test]
 fn shader_validates_and_uniform_offsets_match_rust() {
     use wgpu::naga;
-    let source = weather_shader(HeapedForm::Plumes);
+    let source = weather_shader(HeapedForm::Plumes, super::ColumnOpticalDepth::Complete);
     let module = naga::front::wgsl::parse_str(&source).expect("weather WGSL");
     naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
@@ -202,7 +202,7 @@ fn check_plume_columns() {
             parts: [1, 1],
             key_interval: 2,
         },
-        HeapedForm::Plumes,
+        (HeapedForm::Plumes, super::ColumnOpticalDepth::Complete),
     )
     .expect("plume map");
     map.rebuild(1, 1);

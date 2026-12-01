@@ -110,7 +110,19 @@ pub(super) fn declaration(
         async_eligible: true,
         accesses: weather,
     }];
-    for i in 0..3 {
+    for (i, clear) in gpu.sun.clear_columns().iter().enumerate() {
+        let cache = resources.len();
+        resources.push((
+            D::Buffer {
+                bytes: clear.size(),
+                usage: clear.usage(),
+            },
+            S::Persistent {
+                owner: 111 + i as u64,
+                epoch,
+                initialized: true,
+            },
+        ));
         passes.push(EffectPass {
             name: crate::sun_path::PATH_PASSES[i].into(),
             cadence: EffectCadence::TimeSliced,
@@ -124,6 +136,7 @@ pub(super) fn declaration(
                     A::StorageWrite,
                 ),
                 access(12 + i, 0..gpu.sun.uniforms()[i].size(), A::UniformRead),
+                access(cache, 0..clear.size(), A::StorageReadWrite),
                 gpu.sun.shape_noise.read(shape_noise),
             ],
         });

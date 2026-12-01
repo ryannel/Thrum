@@ -44,14 +44,15 @@ thrum_test_support::macos_gpu_test! {
             .expect("model");
         let elevation = 20.0_f32.to_radians();
         let sun = [elevation.cos(), elevation.sin(), 0.0];
-        let (_host, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, true, sun));
+        let (mut host, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, true, sun));
         compare_sun(&gpu, &input, &fixture, &field, sun, 1.0);
         compare_trace(&gpu, &input, &field, &fixture, 1.0);
 
         let mut clear = State::new(fixture.state.parameters(), 0.5, 16).expect("clear state");
         clear.step(1, 1.0).expect("match the placed tick");
-        fixture.state = Arc::new(clear);
-        let (_empty, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, false, sun));
+        input.publish(Arc::new(clear)).expect("clear the held caster");
+        let output = placed_fixture::output(&gpu);
+        placed_fixture::frame(&gpu, &mut host, &output, std::time::Duration::from_secs(2));
         let depth = placed_fixture::ground(&gpu, &input);
         assert!(depth.as_chunks::<8>().0.iter().all(|texel| texel[..2] == [0, 0]));
         let sky = input.sky_products().expect("replacement trace");
@@ -64,6 +65,10 @@ thrum_test_support::macos_gpu_test! {
         );
         let clear_transmission = 0x3c00_u16.to_le_bytes();
         assert!(bytes.as_chunks::<8>().0.iter().all(|texel| texel[6..8] == clear_transmission));
+        host.source_mut().view = placed_fixture::column_view(180.0);
+        placed_fixture::frame(&gpu, &mut host, &output, std::time::Duration::from_secs(3));
+        let moved = placed_fixture::ground(&gpu, &input);
+        assert_eq!(moved, depth, "moving the window revived a cleared caster");
     }
 }
 thrum_test_support::macos_gpu_test! {

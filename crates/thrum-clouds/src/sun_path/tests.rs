@@ -2,6 +2,31 @@ use super::Uniform;
 use crate::weather_volume::key_shader;
 
 #[test]
+fn batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound() {
+    let stamp = |tick| crate::RowStamp {
+        tick,
+        time: f64::from(u32::try_from(tick).expect("short test")) / 60.0,
+        parameters: thrum_cloud_model::Parameters {
+            coverage: 0.5,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        procedural_share: 1.0,
+    };
+    let mut rows = [stamp(0); 96];
+    let mut batches = 0;
+    for tick in (1..96).filter(|tick| tick % 7 != 0 && tick % 11 != 0) {
+        let next = stamp(tick);
+        let age = if tick < 40 { 16.0 / 60.0 } else { 6.0 / 60.0 };
+        let (_, count) = super::batch_sun_rows(&mut rows, next, age);
+        batches += u32::from(count > 0);
+        assert!(rows.iter().all(|row| next.time - row.time < age));
+    }
+    assert!((1..65).contains(&batches));
+}
+
+#[test]
 fn sun_shader_and_uniform_layout_validate() {
     let plain = format!("{}\n{}", super::SHADER, include_str!("without_placed.wgsl"));
     let shaped = super::shaped_shader();

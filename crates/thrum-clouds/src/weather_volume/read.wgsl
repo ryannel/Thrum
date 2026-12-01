@@ -181,6 +181,10 @@ fn weather_far_heaped(point: vec3<f32>, footprint: f32, threshold: f32) -> f32 {
 // Conservative distance to the next formation or horizontal bin boundary.
 // Pad for near-volume filtering so both representations can share traversal.
 fn weather_ray_interval(point: vec3<f32>, ray: vec3<f32>, deck: f32) -> vec2<f32> {
+    return weather_ray_interval_with_apron(point, ray, deck, weather_volume.far_grid.w);
+}
+
+fn weather_ray_interval_with_apron(point: vec3<f32>, ray: vec3<f32>, deck: f32, apron: f32) -> vec2<f32> {
     if weather_volume.far_index.x == 0u || max(deck, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) > 0.0 {
         return vec2(0.0, 1e20);
     }
@@ -194,7 +198,6 @@ fn weather_ray_interval(point: vec3<f32>, ray: vec3<f32>, deck: f32) -> vec2<f32
     let boundary = max(0.5, min(exit.x, exit.y));
     var next = boundary;
     var occupied_until = 0.0;
-    let apron = weather_volume.far_grid.w;
     let last = select(1u, 2u, weather_volume.far_index.y != weather_volume.far_index.z);
     for (var key = 0u; key < last; key++) {
         let range = far_cloud_range(bin, key);

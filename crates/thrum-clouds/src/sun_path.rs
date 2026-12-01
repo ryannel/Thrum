@@ -88,6 +88,7 @@ struct Uniform {
 pub struct SunPath {
     profile: SunProfile,
     products: [wgpu::Texture; 3],
+    clear_columns: [wgpu::Buffer; 3],
     ground: wgpu::Texture,
     mapping: wgpu::Buffer,
     params: Vec<wgpu::Buffer>,
@@ -167,6 +168,14 @@ impl SunPath {
         };
         let products = std::array::from_fn(|i| {
             texture("cloud Sun path", profile.size, profile.levels[i].slices / 4)
+        });
+        let clear_columns = std::array::from_fn(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("cloud Sun clear columns"),
+                size: u64::from(profile.size).pow(2) * size_of::<u32>() as u64,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            })
         });
         let (ground, mapping) = if let Some((ground, mapping)) = target {
             validate_target(&profile, &ground, &mapping)?;
@@ -259,6 +268,10 @@ impl SunPath {
                     ]
                     .into_iter()
                     .chain(weather.volume.read_entries(11, 12))
+                    .chain([wgpu::BindGroupEntry {
+                        binding: 13,
+                        resource: clear_columns[i].as_entire_binding(),
+                    }])
                     .collect::<Vec<_>>(),
                 }),
             );
@@ -275,6 +288,7 @@ impl SunPath {
         Ok(Self {
             profile,
             products,
+            clear_columns,
             ground,
             mapping,
             params,
@@ -415,11 +429,27 @@ impl SunPath {
             elevation.sin() as f32,
             (azimuth[1] * elevation.cos()) as f32,
         ];
+        let steady_high = weather.volume.local_volumes()
+            && self.pending_direction[1].min(self.direction[1]) >= 0.55
+            && !cut
+            && !time.capture;
+        let tolerance = if steady_high {
+            // A live submission can cross several committed ticks. Bound
+            // the steady high-Sun change per tick instead of treating a
+            // delayed submission as a light edit. Grazing paths retain
+            // the tighter threshold because small rotations shear them far.
+            let ticks = self
+                .last_stamp
+                .map_or(1, |stamp| time.tick.saturating_sub(stamp.tick).clamp(1, 4));
+            0.0005 * f32::from(u8::try_from(ticks).expect("at most four ticks"))
+        } else {
+            0.0005
+        };
         let jumped = self
             .pending_direction
             .iter()
             .zip(self.direction)
-            .any(|(a, b)| (*a - b).abs() > 0.0005);
+            .any(|(a, b)| (*a - b).abs() > tolerance);
         self.pending_origins = std::array::from_fn(|i| {
             let width = self.profile.levels[i].texel * f64::from(self.profile.size);
             let block = width / 4.0;
@@ -439,7 +469,9 @@ impl SunPath {
             || step != EffectStep::Keep
             || placed_changed
             || jumped
-            || (shapes.is_some() && !time.capture && moved.contains(&true));
+            || (!time.capture
+                && (shapes.is_some() || weather.volume.local_volumes())
+                && moved.contains(&true));
         if self.runs {
             let stamp = RowStamp {
                 tick: time.tick,
@@ -460,13 +492,12 @@ impl SunPath {
                 rows.clone_from(&self.stamps[i]);
                 rows.resize(self.profile.size as usize, stamp);
                 let reset = step == EffectStep::Reset || placed_changed || jumped || moved;
-                let (start, count) = super::weather::update_rows(
-                    rows,
-                    stamp,
-                    elapsed,
-                    self.profile.levels[i].maximum_age.min(ramp_age),
-                    reset,
-                );
+                let age = self.profile.levels[i].maximum_age.min(ramp_age);
+                let (start, count) = if steady_high && kind.deck <= 0.0 && i > 0 && !reset {
+                    batch_sun_rows(rows, stamp, age)
+                } else {
+                    super::weather::update_rows(rows, stamp, elapsed, age, reset)
+                };
                 self.ranges[i] = (start, count);
                 let mut w = [[0.0; 4]; 4];
                 for (j, entry) in w.iter_mut().enumerate() {
@@ -638,11 +669,9 @@ impl SunPath {
             pass.set_bind_group(1, &shapes.group, &[]);
         }
         match index {
-            0..=2 => pass.dispatch_workgroups(
-                self.profile.size.div_ceil(8),
-                self.ranges[index].1.div_ceil(8),
-                1,
-            ),
+            0..=2 => {
+                pass.dispatch_workgroups(self.profile.size.div_ceil(32), self.ranges[index].1, 1)
+            }
             3 => pass.dispatch_workgroups(
                 self.profile.ground_size.div_ceil(8),
                 self.profile.ground_size.div_ceil(8),
@@ -680,7 +709,15 @@ impl SunPath {
 
     /// Whether this pass has work in the current recording.
     pub fn runs(&self, index: usize) -> bool {
-        index < self.groups.len() && self.runs && (index >= 3 || self.ranges[index].1 > 0)
+        if !self.runs {
+            return false;
+        }
+        match index {
+            0..=2 => self.ranges[index].1 > 0,
+            3 => self.ground_needs_refresh || self.ranges.iter().any(|range| range.1 > 0),
+            4 => self.ground_needs_refresh || self.ranges[2].1 > 0,
+            _ => false,
+        }
     }
     /// Last submitted tick and weather time of each level's rows.
     pub fn row_stamps(&self) -> &[Vec<RowStamp>; 3] {
@@ -702,6 +739,28 @@ impl SunPath {
     pub fn mapping(&self) -> &wgpu::Buffer {
         &self.mapping
     }
+
+    pub(crate) fn clear_columns(&self) -> &[wgpu::Buffer; 3] {
+        &self.clear_columns
+    }
+}
+
+fn batch_sun_rows(rows: &mut [RowStamp], stamp: RowStamp, age: f64) -> (u32, u32) {
+    let size = u32::try_from(rows.len()).expect("texture row count");
+    let newest = rows.iter().map(|row| row.time).fold(0.0, f64::max);
+    let elapsed = (stamp.time - newest).max(0.0);
+    let due = rows
+        .iter()
+        .filter(|row| stamp.time - row.time >= age)
+        .count();
+    if due == 0 && elapsed + 1e-9 < age * 0.25 {
+        return (0, 0);
+    }
+    // The usual rotating quota amortizes dispatches. A shorter age or an
+    // irregular submission must also catch up every already due row.
+    let due = u32::try_from(due).expect("at most the texture row count");
+    let count = super::weather::rows_to_update(elapsed, age, size).max(due);
+    super::weather::write_oldest_rows(rows, stamp, count)
 }
 
 #[cfg(test)]
@@ -755,6 +814,7 @@ fn shaped_path_layout(
             binding::sampler(10, stage, SamplerBindingType::Filtering),
             crate::WeatherVolume::read_layout(11, 12)[0],
             crate::WeatherVolume::read_layout(11, 12)[1],
+            binding::storage(13, stage, false, 0),
         ],
     });
     device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -801,6 +861,11 @@ fn validate_profile(
             .any(|level| level.slices / 4 > limits.max_texture_array_layers)
     {
         return Err(Error::DeviceLimit("Sun path texture limits"));
+    }
+    let cache_bytes = u64::from(profile.size).pow(2) * size_of::<u32>() as u64;
+    if cache_bytes > limits.max_storage_buffer_binding_size || cache_bytes > limits.max_buffer_size
+    {
+        return Err(Error::DeviceLimit("Sun path clear column cache"));
     }
     Ok(())
 }

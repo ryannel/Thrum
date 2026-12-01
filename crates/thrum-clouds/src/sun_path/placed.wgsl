@@ -1,3 +1,11 @@
+fn sun_path_placed(start: vec3<f32>, end: vec3<f32>) -> bool {
+    let shift = p.weather[0].xy;
+    let lo = min(start.xz, end.xz) - shift - vec2(1.0);
+    let hi = max(start.xz, end.xz) - shift + vec2(1.0);
+    let bounds = placed_instances.bounds;
+    return placed_instances.count.x != 0u && all(hi >= bounds.xy) && all(lo <= bounds.zw);
+}
+
 fn placed_sun_depth(midpoint: vec3<f32>, height_span: f32) -> f32 {
     let centre = midpoint - vec3(p.weather[0].x, 0.0, p.weather[0].y);
     let span = height_span / p.direction.y;

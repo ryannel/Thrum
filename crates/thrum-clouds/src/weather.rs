@@ -85,8 +85,18 @@ pub struct WeatherMap {
     last_stamp: Option<RowStamp>,
 }
 
-fn weather_shader(form: HeapedForm) -> String {
-    geometry::shader(include_str!("weather.wgsl"), form) + include_str!("weather/plume_column.wgsl")
+#[derive(Clone, Copy)]
+pub(crate) enum ColumnOpticalDepth {
+    Complete,
+    DeckOnly,
+}
+
+fn weather_shader(form: HeapedForm, depth: ColumnOpticalDepth) -> String {
+    use std::fmt::Write as _;
+    let mut source = geometry::shader(include_str!("weather.wgsl"), form);
+    let complete = matches!(depth, ColumnOpticalDepth::Complete);
+    writeln!(source, "\nconst HEAPED_COLUMN_DEPTH: bool = {complete};").expect("write to string");
+    source + include_str!("weather/plume_column.wgsl")
 }
 
 impl WeatherMap {
@@ -174,7 +184,7 @@ impl WeatherMap {
             types,
             profile,
             volume,
-            HeapedForm::default(),
+            (HeapedForm::default(), ColumnOpticalDepth::Complete),
         )
     }
 
@@ -185,8 +195,9 @@ impl WeatherMap {
         types: Vec<Type>,
         profile: WeatherProfile,
         volume: WeatherVolumeProfile,
-        form: HeapedForm,
+        product: (HeapedForm, ColumnOpticalDepth),
     ) -> Result<Self, Error> {
+        let (form, depth) = product;
         let volume =
             WeatherVolume::new_with_heaped_form(device, seed, model, types.clone(), volume, form)?;
         let field = Field::new(seed, model, types.clone())
@@ -247,7 +258,7 @@ impl WeatherMap {
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("weather field"),
-            source: wgpu::ShaderSource::Wgsl(weather_shader(form).into()),
+            source: wgpu::ShaderSource::Wgsl(weather_shader(form, depth).into()),
         });
         let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(PASS),
@@ -400,7 +411,7 @@ impl WeatherMap {
         let step = self.clock.begin(time, u64::MAX, [0; 2]);
         self.pending.stamp = None;
         self.source_bytes = 0;
-        if step == EffectStep::Keep {
+        if time.capture || (step == EffectStep::Keep && !self.volume.local_volumes()) {
             return Ok(());
         }
         let stamp = RowStamp {
@@ -424,6 +435,11 @@ impl WeatherMap {
             });
             self.pending.origins[level] = origin;
             let reset = step == EffectStep::Reset || !same_origin(self.origins[level], origin);
+            if step == EffectStep::Keep && !reset {
+                self.pending.ranges[level] = (0, 0);
+                self.pending.stamps[level].clone_from(&self.stamps[level]);
+                continue;
+            }
             if reset {
                 let axes = texel_axes(origin, *texel, self.model, self.profile.size)?;
                 self.source_bytes += (axes.len() * size_of::<u32>()) as u64;
@@ -502,7 +518,9 @@ impl WeatherMap {
             }
             queue.write_buffer(&self.uniforms[level], 0, bytemuck::bytes_of(&uniform));
         }
-        self.pending.stamp = Some(stamp);
+        if self.pending.ranges.iter().any(|&(_, count)| count != 0) {
+            self.pending.stamp = Some(stamp);
+        }
         Ok(())
     }
 
@@ -624,6 +642,21 @@ pub(crate) fn update_rows(
 ) -> (u32, u32) {
     let size =
         u32::try_from(rows.len()).expect("row count is bounded by the admitted texture extent");
+    let count = if reset || elapsed >= maximum_age {
+        size
+    } else {
+        rows_to_update(elapsed, maximum_age, size)
+    };
+    write_oldest_rows(rows, stamp, count)
+}
+
+pub(crate) fn write_oldest_rows(rows: &mut [RowStamp], stamp: RowStamp, count: u32) -> (u32, u32) {
+    let size =
+        u32::try_from(rows.len()).expect("row count is bounded by the admitted texture extent");
+    if count == size {
+        rows.fill(stamp);
+        return (0, count);
+    }
     // A refresh wave can straddle the end of the wrapping texture. Start at
     // its circular boundary, rather than the lowest array index of the wave;
     // the latter skips its tail after enough revolutions and violates age.
@@ -635,14 +668,7 @@ pub(crate) fn update_rows(
             row.tick == oldest && rows[(i + rows.len() - 1) % rows.len()].tick != oldest
         })
         .unwrap_or(0);
-    let (start, count) = if reset || elapsed >= maximum_age {
-        (0, size)
-    } else {
-        (
-            u32::try_from(first).expect("selected row belongs to the admitted extent"),
-            rows_to_update(elapsed, maximum_age, size),
-        )
-    };
+    let start = u32::try_from(first).expect("selected row belongs to the admitted extent");
     for i in 0..count {
         rows[((start + i) % size) as usize] = stamp;
     }

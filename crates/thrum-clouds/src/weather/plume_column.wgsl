@@ -133,6 +133,9 @@ fn plume_heap_at(column: vec2<f32>, range: vec2<u32>, deck: vec2<f32>) -> vec4<f
             age = source.age;
         }
     }
+    // The local-volume recipe obtains heap extinction from its published
+    // profiles. Its column consumers use bounds, coverage, age and the deck.
+    if !HEAPED_COLUMN_DEPTH { return vec4(top, coverage, age, 0.0); }
 
     var height = 0.0;
     var area = 0.0;
