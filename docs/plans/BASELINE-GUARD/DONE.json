@@ -233,7 +233,7 @@
           "check": "python3 .orchestrate/evidence/BASELINE-GUARD/WP4/check_coverage.py",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/coverage.log",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/coverage.log",
           "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"

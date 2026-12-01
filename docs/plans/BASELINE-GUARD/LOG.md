@@ -330,3 +330,8 @@
   identity difference was tick 364 with alpha 1 in place of tick 365 with alpha 0.
   [Stalled-tick record](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/stalled-tick/record.json) ·
   [Identity audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/stalled-tick/identity-audit.json)
+- Clean candidate `ae9990ddb` then passed the full verifier with 42 native comparisons and 1,924
+  Chrome samples. All four Chrome receipts matched the proving Wasm. The audit verified 55 retained
+  reference blobs, the current pins, and the eight realtime arms dispatched by the Mac fixture.
+  [Clean run](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/candidate-record.json) ·
+  [Coverage audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/coverage.log)
