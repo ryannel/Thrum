@@ -3330,7 +3330,7 @@
         {
           "verdict": "fail",
           "commit": "db03c983ec0c5041c3919a7337b6a6da2008c7ee",
-          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review-2.md",
           "items": {
             "WP26.1": "pass",
             "WP26.2": "pass"
@@ -3358,6 +3358,38 @@
             "turns": 1
           },
           "at": "2026-12-01T05:40:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "b3688b1fc51bb8236df42469ccfd7eef84c19f84",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Local volumes reject the full-share library sky before drawing it",
+              "repeat": false
+            }
+          ],
+          "summary": "Both WP26 items pass. The six clips support the comparison, and the owner accepted the four fair-weather pans at `628b0d2d3` and sent the sunset to WP27. WP26 fails because enabling local volumes prevents the previously working full-share library sky from submitting a frame on both Metal and portable Chrome WebGPU.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 271261,
+            "cached": 13155328,
+            "output": 34575,
+            "turns": 1
+          },
+          "at": "2026-12-01T09:30:57Z"
         }
       ],
       "authorised": {
