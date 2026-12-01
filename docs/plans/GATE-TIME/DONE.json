@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "items": [
         {
           "id": "WP22.1",
