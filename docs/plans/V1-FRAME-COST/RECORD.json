@@ -413,7 +413,7 @@
         {
           "verdict": "fail",
           "commit": "6366522202a8a7c1dda872e5a8f522b0ae6a877c",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review-2.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -464,6 +464,49 @@
             "turns": 1
           },
           "at": "2026-12-01T03:35:20Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "91bb766ab280621ba05b903d7373c8d987801c2a",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "The Mac repeat spread compares different host loads across orders",
+              "item": "WP4.1",
+              "different": "The earlier defect compared control with detailed observation on one binary within one order. This compares the same binary and observer between the two orders used for repeat spread.",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome repeat spread compares different host loads across orders",
+              "item": "WP4.2",
+              "different": "The within-order observer comparisons and iostat clock are repaired. The same Wasm and observer still cross materially different host loads between the orders used for repeat spread.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails the matched-host requirement for repeat spread on Mac and Chrome. The baseline and shipping builds now match within each observer arm, and the control and detailed arms match within each order. On the Apple tile exit, the reported 58.710 ms p95 repeat spread compares the same executable at 0% and 70% median host idle.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 148976,
+            "cached": 11356160,
+            "output": 22814,
+            "turns": 1
+          },
+          "at": "2026-12-01T09:48:36Z"
         }
       ],
       "authorised": {
