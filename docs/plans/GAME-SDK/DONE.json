@@ -605,7 +605,7 @@
     {
       "id": "WP22",
       "name": "Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The six existing diagnostic tests pass on a build tree as crowded as the failing main check. The regression detects argument growth even on a host where the old command line still fits.",
       "items": [
         {

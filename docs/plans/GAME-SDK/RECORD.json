@@ -1620,6 +1620,38 @@
         "by": "plan",
         "task": "The main-branch check workspace-tests fails on aa91bae15 (twice) in six thrum::it compile-error tests (level_content::re",
         "at": "2026-12-01T02:41:26Z"
+      },
+      "ready_for_review": {
+        "commit": "5ad6df8c92f65be892770f31bac4011902c19786",
+        "checked": "5ad6df8c92f65be892770f31bac4011902c19786",
+        "at": "2026-12-01T07:07:17Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 386181,
+          "cached": 54814720,
+          "output": 50528,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 386181,
+          "cached": 54814720,
+          "output": 50528,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "5ad6df8c92f65be892770f31bac4011902c19786",
+        "checked": "5ad6df8c92f65be892770f31bac4011902c19786",
+        "at": "2026-12-01T07:07:17Z"
       }
     }
   },
