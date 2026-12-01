@@ -3266,7 +3266,7 @@
         {
           "verdict": "fail",
           "commit": "827bf95924185e7e8eda920ef8747c98b64f4724",
-          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP14-review-3.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "pass",
@@ -3303,6 +3303,47 @@
             "turns": 1
           },
           "at": "2026-12-01T11:52:00Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "b7526d52f51012837e4e634ad7c1180da50776dd",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "fail",
+            "WP14.7": "pass",
+            "WP14.8": "pass",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "The reflected ridge shimmers under TAAU",
+              "item": "WP14.6",
+              "repeat": true
+            }
+          ],
+          "summary": "Nine of ten items pass. On Metal and in Chrome the lake holds the far shore, ridge and trees after their sources leave the screen, and wind breaks their reflections into ripples that stay attached to the bank. WP14.6 still fails on portable Metal at 67% render scale. Two uninterrupted holds showed **3.33 and 3.23 output pixels** of movement on the stationary ridge beside the passing craft, above the allowance of less than two.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 152139,
+            "cached": 6335744,
+            "output": 19480,
+            "turns": 1
+          },
+          "at": "2026-12-01T14:13:36Z"
         }
       ],
       "authorised": {
