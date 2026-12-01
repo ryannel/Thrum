@@ -1,18 +1,5 @@
 use super::*;
-use std::{
-    os::unix::process::CommandExt,
-    process::Command,
-    thread,
-    time::{Duration, Instant},
-};
-
-fn wait_for_exit(child: &ChildGroup) {
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while !child.exited().expect("waitid") {
-        assert!(Instant::now() < deadline, "leader did not exit");
-        thread::yield_now();
-    }
-}
+use std::{os::unix::process::CommandExt, process::Command};
 
 #[test]
 fn merge_test_capacity_recovers_real_darwin_zombie_group_permission_error() {
@@ -25,7 +12,7 @@ fn merge_test_capacity_recovers_real_darwin_zombie_group_permission_error() {
         let mut child = ChildGroup::new(child).expect("group");
         // Model the stale running observation at the deadline by letting the
         // leader exit before the signal, while preserving its waitable status.
-        wait_for_exit(&child);
+        assert!(child.observe_exit(0).expect("wait for exit"));
         let status = child
             .stop_with("exited-case", |group| {
                 let error = signal_group(group).expect_err("Darwin zombie group denies signal");
@@ -65,7 +52,7 @@ fn merge_test_capacity_rejects_permission_denial_with_an_exited_leader_and_live_
         .spawn()
         .expect("spawn descendant");
     let mut child = ChildGroup::new(child).expect("group");
-    wait_for_exit(&child);
+    assert!(child.observe_exit(0).expect("wait for exit"));
     let result = child.stop_with("descendant-case", |_| {
         Err(io::Error::from_raw_os_error(libc::EPERM))
     });

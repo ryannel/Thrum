@@ -16,11 +16,15 @@ impl ChildGroup {
 
     /// Keep the group leader unreaped until after signaling its descendants. Its PID cannot
     /// be reused for a different group while it remains waitable.
+    pub(crate) fn exited(&self) -> io::Result<bool> {
+        self.observe_exit(libc::WNOHANG)
+    }
+
     #[expect(
         unsafe_code,
         reason = "waitid with WNOWAIT observes exit without reaping the leader"
     )]
-    pub(crate) fn exited(&self) -> io::Result<bool> {
+    fn observe_exit(&self, options: libc::c_int) -> io::Result<bool> {
         loop {
             // SAFETY: zero is a valid initial siginfo_t and waitid writes to the whole buffer.
             let mut info: libc::siginfo_t = unsafe { mem::zeroed() };
@@ -30,7 +34,7 @@ impl ChildGroup {
                     libc::P_PID,
                     self.child.id(),
                     &raw mut info,
-                    libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+                    libc::WEXITED | libc::WNOWAIT | options,
                 )
             };
             if waited == 0 {
