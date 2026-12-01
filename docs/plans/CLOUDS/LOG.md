@@ -1597,3 +1597,10 @@ The cost record calls for an isolated ground pass with matching slice values.
   again on Metal and portable Chrome WebGPU. A Metal readback matches the
   placed body against the CPU field and clears both products when the body is
   removed. [Gallery captures and readback](../../../.orchestrate/evidence/CLOUDS/WP26/gallery-repair/README.md)
+- 2026-12-01. Local volumes retain the authored weather windows for the
+  full-share library sky. At the gallery camera the placed-block table covers
+  1,156 blocks with the authored window, within its 4,096-block limit.
+  Metal and portable Chrome WebGPU both submit the 2 m noon view at tick 300
+  with 16 library volumes and zero procedural share. The near body, horizon
+  clouds and valley shadows are visible alongside the WorldLight controls.
+  [Full-share gallery proof](../../../.orchestrate/evidence/CLOUDS/WP26/full-share/README.md)
