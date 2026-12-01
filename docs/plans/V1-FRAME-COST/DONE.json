@@ -325,7 +325,7 @@
     {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -335,8 +335,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/amended/README.md#wp41-mac-metal",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -345,8 +345,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/amended/README.md#wp42-hardware-chrome-webgpu",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -355,8 +355,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#mac-metal-visual-inspection",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
         {
           "id": "WP4.4",
@@ -365,8 +365,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#hardware-chrome-visual-inspection",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
         {
           "id": "WP4.5",
@@ -375,8 +375,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/handoff.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -511,7 +511,7 @@
         {
           "verdict": "fail",
           "commit": "a819935c491106b0716ef0fe04a94a42aaa34c94",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review-4.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -550,6 +550,35 @@
             "turns": 1
           },
           "at": "2026-12-01T11:50:11Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "d84bb970787f7fa141df42d3cfe8a397bcd6919e",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass"
+          },
+          "summary": "WP4 passes all five items under the approved amendment. The six-row account reproduces from the raw captures, both Apple tile routes have measured repeat spread, and the integrated release preserves the approved look on Mac and hardware Chrome. WP17 can use this release for its quiet sitting. WP8 receives the four unavailable Portable spreads, three failed native launches and Apple tile p95 shortfalls of 18.510\u201340.064 ms.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 194526,
+            "cached": 19019648,
+            "output": 31146,
+            "turns": 1
+          },
+          "at": "2026-12-01T14:37:12Z"
         }
       ],
       "authorised": {
@@ -586,6 +615,13 @@
           "output": 76454,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d84bb970787f7fa141df42d3cfe8a397bcd6919e",
+        "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+        "checked": "7b3b560dfea69103d6afcb47df5a22b917e774f0",
+        "at": "2026-12-01T14:37:12Z"
       }
     },
     "WP5": {
