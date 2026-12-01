@@ -46,7 +46,7 @@ const cloudRoute = cloudSelection === 'matrix' ? cloudMatrix[0][1]
   : cloudReflection ? '?clouds=fair&cloud-height=40' : cloudSelection;
 const cloudMotion = mode === 'realtime' && Boolean(cloudRoute);
 const [width,height] = mode === 'under-light' || mode === 'mirror' ? [320,180] : ['under','controls'].includes(mode) ? [64,36]
-  : mirrorMotion || cloudMotion || (captureScale === null && mode === 'realtime' && diveRoute && !['under-light','caustic-window'].includes(process.env.THRUM_WATER_ROUTE)
+  : cloudMotion || (captureScale === null && mode === 'realtime' && diveRoute && !['under-light','caustic-window'].includes(process.env.THRUM_WATER_ROUTE)
       && process.env.THRUM_WATER_DIVE_TRAVEL===undefined) ? [1280,720]
   : mode === 'clouds' && (!cloudRoute || cloudControls || cloudReflection) ? [640,360]
   : ['fall','rain-rings','rain-footfall','rain-ground'].includes(mode) ? [960,540]

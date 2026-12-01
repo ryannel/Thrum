@@ -1063,7 +1063,7 @@ fn build_island(
                 12 if mirror => crate::channel::VIEWS[0],
                 13 if mirror => Camera::look_at([-165.0, 2.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
                 14 if mirror => Camera::look_at([-430.0, 40.0, 15.0], [-85.0, 4.0, 20.0], 34.0),
-                15 if mirror => Camera::look_at([183.0, 29.0, 64.0], [163.0, 11.0, 42.0], 83.0),
+                15 if mirror => Camera::look_at([183.0, 29.0, 64.0], [186.0, 11.0, 11.0], 70.0),
                 16 if mirror => Camera::look_at([417.0, 40.0, 25.0], [273.0, 6.0, 6.0], 62.0),
                 11 => Camera::look_at([170.0, 14.0, 18.0], [195.0, 12.0, -8.0], 65.0),
                 8..=10 => SHALLOWS[index - 8],
