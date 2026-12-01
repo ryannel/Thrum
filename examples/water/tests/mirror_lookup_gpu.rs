@@ -13,7 +13,6 @@ use wgpu::util::DeviceExt;
 const PROBE: &str = include_str!("fixtures/mirror_projection.wgsl");
 
 thrum_test_support::macos_gpu_test! {
-#[expect(clippy::too_many_lines, reason = "one shared Metal and WebGPU texture fixture")]
 fn flat_scenery_projects_through_the_jittered_mirror() {
     let Some(gpu) = thrum_test_support::gpu("flat mirror texel", Some(wgpu::Backend::Metal)) else { return };
     let (device, queue) = gpu.device(thrum_test_support::Profile::Portable, &thrum_test_support::Restriction::default());
