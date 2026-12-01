@@ -1882,12 +1882,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .inspection_plan(capture, self.sprite_sdr_capture_enabled())
                 .clone());
         }
-        // A slot that has not submitted since a cooked visual publication
-        // can still carry the previous frame revision.
-        let mut slots = self.slots.iter();
-        slots
+        // Prefer the graph selected for the latest ordinary frame, including its
+        // day or night variant. A detached endpoint draw can advance the frame
+        // revision of the renderer before any ordinary slot has recorded a view.
+        self.slots
+            .iter()
             .find_map(|slot| self.prepared.graph(&slot.target, capture).ok())
-            .ok_or_else(|| FrameError::gpu("graph inspection", RenderError::StaleTarget))
+            .map_or_else(
+                || {
+                    self.prepared
+                        .inspect_owned_graph(&self.slots[0].target, capture)
+                        .map_err(|error| FrameError::gpu("graph inspection", error))
+                },
+                Ok,
+            )
     }
     /// Read-only reconstruction witness of the latest submitted frame, before report retirement.
     /// This texture is queue ordered after that frame. With reconstruction enabled, select

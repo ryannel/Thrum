@@ -52,6 +52,55 @@ fn verify(host: &mut Host, extent: [u32; 2]) {
 }
 
 #[test]
+fn portable_launch_graph_survives_endpoint_warmup_and_retired_first_target() {
+    pollster::block_on(async {
+        let Some(test_gpu) = thrum_test_support::gpu(
+            "portable_launch_graph_survives_endpoint_warmup_and_retired_first_target",
+            None,
+        ) else {
+            return;
+        };
+        let (capabilities, queue) = gpu(&test_gpu, 7).await;
+        let mut host = host(&capabilities, &queue, Policy::default()).await;
+        let startup_graph = host.scene_graph().expect("initial graph");
+        host.render_once().expect("cook residency endpoint draw");
+        let retired = host
+            .advance(Duration::ZERO)
+            .expect("first display callback")
+            .skip()
+            .expect("retire its expired display target");
+        assert!(!retired.submitted);
+        assert_eq!(host.last_submission(), None);
+        assert_eq!(
+            host.scene_graph()
+                .expect("launch identity before the first live submission")
+                .pass_names()
+                .collect::<Vec<_>>(),
+            startup_graph.pass_names().collect::<Vec<_>>(),
+        );
+        assert!(host.scene_graph_variant(true).is_ok());
+        let [width, height] = host.render_extent;
+        let pixels = host.capture_pixels().expect("validated endpoint readback");
+        assert_eq!(pixels.len(), (width * height * 4) as usize);
+        let encoded = host
+            .advance(Duration::ZERO)
+            .expect("next display callback")
+            .encode_scene()
+            .expect("prepare the first live frame");
+        assert_eq!(
+            encoded.frame_extent().unwrap().attachments,
+            [[width, height]; 4]
+        );
+        assert!(
+            encoded
+                .submit(None)
+                .expect("first live submission")
+                .submitted
+        );
+    });
+}
+
+#[test]
 fn coupled_extent_changes_real_targets_projection_and_history_atomically() {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());

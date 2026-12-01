@@ -153,6 +153,15 @@ impl PreparedSynthetic {
         self.check_target(target)?;
         Ok(target.graph(readback).plan().clone())
     }
+
+    pub(crate) fn inspect_owned_graph(
+        &self,
+        target: &super::OffscreenTarget,
+        readback: bool,
+    ) -> Result<CompiledGraph, RenderError> {
+        self.check_owner(target)?;
+        Ok(target.graph(readback).plan().clone())
+    }
 }
 
 impl super::SyntheticTargetInputs {
