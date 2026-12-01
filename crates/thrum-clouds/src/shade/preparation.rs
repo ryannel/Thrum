@@ -7,6 +7,7 @@ use crate::{
     ground::{GroundGpu, GroundTargets},
     layer::Layer,
     sun_path::SunTarget,
+    weather::ColumnOpticalDepth,
 };
 use std::sync::PoisonError;
 
@@ -120,7 +121,6 @@ impl Shade {
         // The browser's submitted weather observer reads total optical depth.
         // Native local-volume readers use the map's deck and the published
         // profiles independently, so the heaped chord has no consumer there.
-        use crate::weather::ColumnOpticalDepth;
         let depth = if cfg!(target_arch = "wasm32")
             || self.heaped_form != thrum_cloud_model::HeapedForm::Plumes
         {

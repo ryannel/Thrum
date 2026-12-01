@@ -670,7 +670,7 @@ impl SunPath {
         }
         match index {
             0..=2 => {
-                pass.dispatch_workgroups(self.profile.size.div_ceil(32), self.ranges[index].1, 1)
+                pass.dispatch_workgroups(self.profile.size.div_ceil(32), self.ranges[index].1, 1);
             }
             3 => pass.dispatch_workgroups(
                 self.profile.ground_size.div_ceil(8),
