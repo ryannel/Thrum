@@ -26,6 +26,47 @@ thrum_test_support::macos_gpu_test! {
     }
 }
 thrum_test_support::macos_gpu_test! {
+    fn local_volume_traversal_keeps_placed_cloud_and_shadow_in_clear_weather() {
+        use std::sync::Arc;
+        use thrum_cloud_model::{Field, HeapedForm, State};
+
+        let Some(gpu) = thrum_test_support::open(
+            "placed cloud in empty procedural bins",
+            Some(wgpu::Backend::Metal),
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+        ) else {
+            return;
+        };
+        let mut fixture = placed_fixture::Fixture::new();
+        fixture.heaped_form = HeapedForm::Plumes;
+        let field = Field::new(fixture.config.seed, fixture.config.model, fixture.config.types.clone())
+            .expect("model");
+        let elevation = 20.0_f32.to_radians();
+        let sun = [elevation.cos(), elevation.sin(), 0.0];
+        let (_host, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, true, sun));
+        compare_sun(&gpu, &input, &fixture, &field, sun, 1.0);
+        compare_trace(&gpu, &input, &field, &fixture, 1.0);
+
+        let mut clear = State::new(fixture.state.parameters(), 0.5, 16).expect("clear state");
+        clear.step(1, 1.0).expect("match the placed tick");
+        fixture.state = Arc::new(clear);
+        let (_empty, input) = pollster::block_on(fixture.submit(&gpu, [25.0, 40.0], true, false, sun));
+        let depth = placed_fixture::ground(&gpu, &input);
+        assert!(depth.as_chunks::<8>().0.iter().all(|texel| texel[..2] == [0, 0]));
+        let sky = input.sky_products().expect("replacement trace");
+        let bytes = thrum_test_support::readback::texture(
+            &gpu.device,
+            &gpu.queue,
+            &sky.fresh_transport,
+            thrum_test_support::readback::Mip::level(0),
+            ..,
+        );
+        let clear_transmission = 0x3c00_u16.to_le_bytes();
+        assert!(bytes.as_chunks::<8>().0.iter().all(|texel| texel[6..8] == clear_transmission));
+    }
+}
+thrum_test_support::macos_gpu_test! {
     fn paused_camera_uses_the_current_placed_form_and_sun_windows() {
         use placed_fixture::{Fixture, column_view, frame, ground, output};
         use std::time::Duration;

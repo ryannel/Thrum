@@ -424,9 +424,14 @@ fn layer_shader(
 // from the same code used by the overlay.
 pub(crate) fn placed_source(group: u32, shapes: bool, detailed: bool, coarse: bool) -> String {
     let mut source = if shapes {
-        crate::shapes::shader(group)
+        format!(
+            "{}\nfn cloud_placed_interval(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {{
+                return placed_ray_interval(point.xz - cloud.weather[0].xy, ray.xz);
+            }}",
+            crate::shapes::shader(group)
+        )
     } else {
-        String::new()
+        "fn cloud_placed_interval(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> { return vec2(1e20); }".into()
     };
     let variants = [
         (

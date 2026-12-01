@@ -64,9 +64,12 @@ fn path(@builtin(global_invocation_id) id:vec3<u32>) {
                 if width <= 0.0 { break; }
                 let point = start - p.direction.xyz * (distance + 0.5 * width);
                 tau += density(point, footprint) * width;
-                tau += placed_sun_depth(point, width * p.direction.y);
                 distance += width;
             }
+            // Sparse traversal only indexes procedural weather. Integrate every
+            // placed shape over the complete height slice, including skipped bins.
+            let midpoint = start - p.direction.xyz * (end - 0.5 * dh / p.direction.y);
+            tau += placed_sun_depth(midpoint, dh);
         } else if slice>0u {
             // Stored height nodes are not integration steps. At low Sun their
             // ray intervals are long enough to skip whole shape-noise lobes.

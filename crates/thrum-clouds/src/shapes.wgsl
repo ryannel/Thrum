@@ -71,6 +71,25 @@ fn placed_inside_bounds(point: vec2<f32>) -> bool {
         && all(point >= bounds.xy) && all(point <= bounds.zw);
 }
 
+// The same conservative footprint that gates placed_sample also bounds any
+// span the procedural traversal must visit. The caller clips the cloud heights.
+fn placed_ray_interval(point: vec2<f32>, ray: vec2<f32>) -> vec2<f32> {
+    let bounds = placed_instances.bounds;
+    let parallel = abs(ray) < vec2(1e-7);
+    if placed_instances.count.x == 0u ||
+        any(parallel & ((point < bounds.xy) | (point > bounds.zw))) {
+        return vec2(1e20);
+    }
+    let direction = max(abs(ray), vec2(1e-7)) * select(vec2(-1.0), vec2(1.0), ray >= vec2(0.0));
+    let a = (bounds.xy - point) / direction;
+    let b = (bounds.zw - point) / direction;
+    let enter = select(min(a, b), vec2(-1e20), parallel);
+    let leave = select(max(a, b), vec2(1e20), parallel);
+    let first = max(0.0, max(enter.x, enter.y));
+    let end = min(leave.x, leave.y);
+    return select(vec2(1e20), vec2(first, end), first < end);
+}
+
 fn placed_candidates(point: vec2<f32>) -> vec2<u32> {
     let count = placed_instances.count;
     if count.y == 0u {

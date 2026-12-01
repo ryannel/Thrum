@@ -5,6 +5,18 @@ fn cloud_density(point:vec3<f32>,footprint:f32)->f32 {
     return cloud_full_column(point, footprint).x + cloud_placed(point, footprint).x;
 }
 
+fn cloud_ray_interval(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
+    let offset = vec3(cloud.volume.x, 0.0, cloud.volume.y);
+    let weather = weather_ray_interval(point + offset, ray, cloud.bank_noise.w);
+    let placed = cloud_placed_interval(point, ray);
+    // Both densities are sampled in every visited span. When the spans touch,
+    // merge them so the march can sample past the intervening boundary.
+    if placed.x <= weather.y && weather.x <= placed.y {
+        return vec2(min(weather.x, placed.x), max(weather.y, placed.y));
+    }
+    return select(weather, placed, placed.x < weather.x);
+}
+
 fn cloud_full_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     let detail_uv = point / 800.0 + vec3(cloud.noise.z, 0.0, cloud.noise.w);
     let detail = textureSampleLevel(detail_noise, noise_sampler, detail_uv, erosion_mip(footprint, 12.5)).r;
@@ -42,18 +54,18 @@ fn cloud_bank_segment(point: vec3<f32>, direction: vec3<f32>, reach: f32,
     var marched = 0.0;
     var depth = 0.0;
     var occupied_until = 0.0;
-    let air_offset = vec3(cloud.volume.x, 0.0, cloud.volume.y);
     for (var i = 0u; i < 56u && marched < reach && depth < 72.0; i++) {
         if marched >= occupied_until {
-            let interval = weather_ray_interval(point + direction * marched + air_offset,
-                                                direction, cloud.bank_noise.w);
+            let interval = cloud_ray_interval(point + direction * marched, direction);
             occupied_until = marched + interval.y;
             marched = min(reach, marched + interval.x);
             if interval.x == interval.y || marched >= reach { continue; }
         }
         let width = min(min(reach, occupied_until) - marched, max(step, 0.08 * marched));
         let sample = point + direction * (marched + 0.5 * width);
-        depth += cloud_coarse_column(sample, max(footprint, 0.5 * width)).x * width;
+        let sample_footprint = max(footprint, 0.5 * width);
+        depth += (cloud_coarse_column(sample, sample_footprint).x
+                + cloud_placed(sample, sample_footprint).x) * width;
         marched += width;
     }
     return vec2(marched, depth);

@@ -100,7 +100,7 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
             continue;
         }
         if sparse && in_cloud && !in_ground && distance >= occupied_until {
-            let span = weather_ray_interval(air_camera + ray * distance, ray, cloud.bank_noise.w);
+            let span = cloud_ray_interval(air_camera + ray * distance, ray);
             if span.x > 0.25 {
                 distance = min(end, distance + span.x);
             }

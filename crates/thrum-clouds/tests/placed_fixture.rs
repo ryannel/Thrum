@@ -2,7 +2,8 @@ use std::{fs, sync::Arc, time::Duration};
 use thrum_asset::Profile as AssetProfile;
 use thrum_asset_gpu::{CookedAssets, CookedConfig, LeaseRequest, ProductLease};
 use thrum_cloud_model::{
-    Directed, Parameters, PlacedLibrary, PlacedSlab, Profile, Shape, ShapeSource, State, Type,
+    Directed, HeapedForm, Parameters, PlacedLibrary, PlacedSlab, Profile, Shape, ShapeSource,
+    State, Type,
 };
 use thrum_clouds::{
     Shade, ShadeConfig, ShapesConfig, SkyProfile, SunLevel, SunProfile, WeatherInput,
@@ -29,6 +30,7 @@ pub(super) struct Fixture {
     pub(super) shape: Shape,
     library: Arc<PlacedLibrary>,
     pub(super) state: Arc<State>,
+    pub(super) heaped_form: HeapedForm,
 }
 
 impl Fixture {
@@ -123,6 +125,7 @@ impl Fixture {
             shape,
             library,
             state: Arc::new(state),
+            heaped_form: HeapedForm::default(),
         }
     }
 
@@ -138,6 +141,7 @@ impl Fixture {
     pub(super) fn shade(&self, lease: ProductLease, range: [f64; 2], sky: bool) -> Shade {
         let shade = Shade::new(self.config.clone())
             .expect("weather config")
+            .with_heaped_form(self.heaped_form)
             .with_shapes(ShapesConfig {
                 library: Arc::clone(&self.library),
                 lease,
