@@ -643,33 +643,22 @@ impl Source {
                 .and_then(|entry| entry.character),
             Target::Entity(entity) => Some(entity),
         };
-        if let Some(target) = target {
-            page.visit(|handle, stable| {
-                if stable.0 == target.0
-                    && let Some(at) = page.component::<Stored<Transform2d>>(handle)
-                {
-                    let previous = page
-                        .previous_component::<Stored<Transform2d>>(handle)
-                        .map_or(at.0, |previous| previous.0);
-                    let p = if game.authority.state.cuts.contains(&target) {
-                        [at.0.position.x.float(), at.0.position.y.float()]
-                    } else {
-                        sample(at.0, previous, alpha)
-                    };
-                    let damping = camera.damping.num().float();
-                    let follow = if entering
-                        || damping <= 0.0
-                        || game.authority.state.cuts.contains(&target)
-                    {
-                        1.0
-                    } else {
-                        1.0 - (-dt / damping).exp()
-                    };
-                    for (centre, to) in camera.centre.iter_mut().zip(p) {
-                        *centre += (to - *centre) * follow;
-                    }
-                }
-            });
+        if let Some(target) = target
+            && let Some(handle) = game.runtime.handle(target.stable())
+            && let Some(at) = page.component::<Stored<Transform2d>>(handle)
+        {
+            let previous = page.previous_component::<Stored<Transform2d>>(handle);
+            let cut = game.authority.state.cuts.contains(&target);
+            let p = crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, entering);
+            let damping = camera.damping.num().float();
+            let follow = if entering || damping <= 0.0 || cut {
+                1.0
+            } else {
+                1.0 - (-dt / damping).exp()
+            };
+            for (centre, to) in camera.centre.iter_mut().zip(p.position) {
+                *centre += (to - *centre) * follow;
+            }
         }
         game.screen.set_value(camera);
         let extent = extent.map(|axis| axis as f32);
@@ -766,12 +755,6 @@ fn camera_view(camera: Camera2d, extent: [u32; 2]) -> SpriteView {
         centre: camera.centre.map(f64::from),
         pixels_per_unit: camera.bounds(extent.map(|axis| axis as f32)).0,
     }
-}
-
-fn sample(new: Transform2d, previous: Transform2d, alpha: f32) -> [f32; 2] {
-    let from = [previous.position.x.float(), previous.position.y.float()];
-    let to = [new.position.x.float(), new.position.y.float()];
-    [0, 1].map(|axis| from[axis] + alpha * (to[axis] - from[axis]))
 }
 
 fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> SpriteRow {

@@ -27,6 +27,8 @@ pub(super) struct Retained {
     tiles: TileRows,
     #[cfg(all(test, target_os = "macos"))]
     pub(super) work: [usize; 3],
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) patch: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -50,6 +52,8 @@ impl Retained {
             tiles: TileRows::new(shapes + sprites, tiles),
             #[cfg(all(test, target_os = "macos"))]
             work: [0; 3],
+            #[cfg(all(test, target_os = "macos"))]
+            patch: false,
         }
     }
 
@@ -119,6 +123,7 @@ impl Retained {
         self.tiles.extract(sink, game, assets, patch);
         #[cfg(all(test, target_os = "macos"))]
         {
+            self.patch = patch;
             self.work = [
                 if patch {
                     self.changed.len()

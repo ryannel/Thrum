@@ -195,7 +195,7 @@ impl SpriteSink<'_> {
     #[must_use]
     pub fn retain_unchanged(&mut self, baseline: SourceTick) -> bool {
         let adjacent = self.world.source == Some(baseline)
-            && self.world.ordered_revision == self.world.revision
+            && self.world.ordered_revision.checked_add(1) == Some(self.world.revision)
             && baseline.epoch == self.source.epoch
             && baseline.timeline == self.source.timeline
             && baseline.tick.checked_add(1) == Some(self.source.tick);

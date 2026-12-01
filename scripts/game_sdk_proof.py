@@ -325,6 +325,16 @@ def offscreen():
                 assert abs(centroid[0] - pivot[0]) < 2 and centroid[1] > pivot[1] + 2
             with log.open("a") as output:
                 output.write(f"30 Hz {label} tick={shot['tick']} centroid={centroid}, pivot={pivot}; PNG matches T2\n")
+    allocation_comparison(log)
+    print(log.relative_to(ROOT))
+
+
+def allocation_comparison(log=None):
+    standalone = log is None
+    if standalone:
+        log = start_log("review-allocations.log")
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
     command(log, ["uptime"], ROOT)
     with tempfile.TemporaryDirectory(prefix="allocations-", dir=scratch) as directory:
         fixture = Path(directory)
@@ -347,7 +357,8 @@ def offscreen():
         command(log, ["cargo", "test", "--locked", "--offline", "actual_rockfall_and_direct_engine",
                       "--", "--nocapture"], fixture,
                 "device=Apple M3 Max", "ticks=120 sdk=", "submitted_frames=120 sdk=")
-    print(log.relative_to(ROOT))
+    if standalone:
+        print(log.relative_to(ROOT))
 
 
 def sprite_appearance():
@@ -576,4 +587,4 @@ def play_2d(target):
 
 if __name__ == "__main__":
     {"checked": checked_play, "catalog": check_catalog, "offscreen": offscreen, "play": play_2d,
-     "appearance": sprite_appearance, "frame-guards": frame_guards}[sys.argv[1]](*sys.argv[2:])
+     "appearance": sprite_appearance, "frame-guards": frame_guards, "allocations": allocation_comparison}[sys.argv[1]](*sys.argv[2:])

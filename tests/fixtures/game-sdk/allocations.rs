@@ -2,7 +2,7 @@
 // The direct route consumes the starter's authored random inputs recorded
 // before counting, then independently drives control, fall and lifecycle.
 
-use std::{convert::Infallible, sync::Arc, time::Duration};
+use std::{convert::Infallible, result::Result, sync::Arc, time::Duration};
 
 use thrum::TestGame;
 use thrum_app::{Edits, Game as App, GameError, Gpu, Prepared, offscreen::Offscreen};

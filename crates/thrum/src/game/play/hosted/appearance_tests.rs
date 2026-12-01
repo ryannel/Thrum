@@ -362,13 +362,14 @@ fn prove_sparse_extraction(
         let report = host.step_at(Duration::from_millis(tick * 100))?;
         assert!(report.submitted);
         super::super::mac::wait_frames(&mut host)?;
-        let work = host.host().source().retained.borrow().work;
+        let retained = host.host().source().retained.borrow();
+        let work = retained.work;
+        println!(
+            "tick={tick} patch={} entity_slots_visited={} loaded_tile_layers={} tile_layers_extracted={}",
+            retained.patch, work[0], work[1], work[2]
+        );
         assert_eq!(work, expected, "tick {tick}");
         assert_eq!(host.host().sprite_world_order().unwrap().len(), 5);
-        println!(
-            "tick={tick} entity_slots_visited={} loaded_tile_layers={} tile_layers_extracted={}",
-            work[0], work[1], work[2]
-        );
     }
     Ok(())
 }
