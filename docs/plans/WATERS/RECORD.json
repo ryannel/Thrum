@@ -21,7 +21,10 @@
       "output": 5611,
       "turns": 1
     },
-    "at": "2026-12-01T01:25:33Z"
+    "at": "2026-12-01T01:25:33Z",
+    "items_owed": [
+      "WP32"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -3134,7 +3137,7 @@
       }
     },
     "WP14": {
-      "definitions": "8ee644ede053868511b4b07bb3c20f50b5fe68e43ea6ce2eef688358f08c1ff0",
+      "definitions": "9cd38ee72e636fc8d66b0ddaf548e7da746b70a4ed002a964a73b2aa4c7f5ed8",
       "reviews": [
         {
           "verdict": "fail",
@@ -3348,34 +3351,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP14.6 has failed two reviews on the same finding: under TAAU on the Mac portable recipe, a held 2 m dawn view sh",
-        "at": "2026-12-01T10:06:58Z"
-      },
-      "ready_for_review": {
-        "commit": "dfec7b20506e634c33f0dfd3d68e3b890994eada",
-        "checked": "1c3ba5a1a634d535dd05ef32755b520f1313e51a",
-        "at": "2026-12-01T13:09:51Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 289951,
-          "cached": 39839744,
-          "output": 61853,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 1058026,
-          "cached": 191560832,
-          "output": 220218,
-          "turns": 5
-        }
+        "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today",
+        "at": "2026-12-01T14:25:22Z"
       }
     },
     "WP16": {
@@ -4711,6 +4688,15 @@
         "checked": "d791529b40b805c7768e101d911a491f11c92661",
         "at": "2026-12-01T05:45:51Z"
       }
+    },
+    "WP32": {
+      "definitions": "5416a838a6d6a4f0a2d7ba9bb9bf79e250558e70583ed17ad7ac79f3a4c7ea2e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today",
+        "at": "2026-12-01T14:25:22Z"
+      }
     }
   },
   "tasks": [
@@ -5045,11 +5031,15 @@
     {
       "task": "WATERS WP14.6 has failed two reviews on the same finding: under TAAU on the Mac portable recipe, a held 2 m dawn view shows the reflected ridge's lower edge crawling by about 1.4 px at 67% render scale (colour crossing at column 900 moving 859.72 -> 858.33 -> 859.53), fainter at native resolution. Craft ghosting, pan registration and the cut reset all pass (.orchestrate/evidence/WATERS/WP14-review.md, finding 3). The lead judged the whole look from mac-fast-hold.jpg: the calm-lake mirror of the ridge, trees and craft reads as a shipped game's at normal viewing, and the crawl only shows in 1:1 crops. Owner's bar: plausible shipped-game look, proof proportional to risk. Lead's decision within the approved scope: amend WP14.6 so the reflected skyline must be steady at 1x playback of the realtime sequence, with residual sub-2-pixel edge crawl on a held reflected silhouette at the 67% render scale accepted as ordinary TAAU behaviour, while the ghost, swim and cut-reset parts stay as they are. Keep the builder's evidence.",
       "at": "2026-12-01T10:06:58Z"
+    },
+    {
+      "task": "WATERS WP14.6 failed again (WP14-review.md, 1 Dec 15:12) only on the numeric crop allowance the lead added earlier today: the reviewer judged the held reflected skyline steady as a whole at normal size, and the craft ghost, pan registration and cut reset all pass, but a 1:1 crop at 67% shows a 3.3 px staircase moving on the stationary ridge (allowance <2 px). That pixel allowance was an invented gate, against the owner's bar (plausible shipped-game look at normal viewing; references diagnose, never gate). Lead's decision: amend WP14.6 to judge the held reflection at 1x playback of the realtime sequence, with no crop-pixel threshold, keeping the ghost, swim and cut-reset parts; record the remaining still-water silhouette staircase under TAAU as a named defect in a later WATERS work package (temporal polish), not in WP14. Keep all WP14 evidence so WP14 can close on its existing proofs.",
+      "at": "2026-12-01T14:25:22Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T10:06:58Z"
+    "at": "2026-12-01T14:25:22Z"
   },
   "design_history": [
     {
