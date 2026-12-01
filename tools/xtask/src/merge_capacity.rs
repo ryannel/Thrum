@@ -22,6 +22,9 @@ use crate::nextest::{FAST_TEST_LIMIT, FIRST_REPORT};
 use process::{ChildGroup, case_error};
 
 const CAPACITY: usize = 14;
+// Concurrent Metal pipeline creation can exhaust a retry even after it starts.
+// Leave one slot for other work while the serial retry holds the remainder.
+const RETRY_WEIGHT: usize = CAPACITY - 1;
 const ADMISSION_POLL: Duration = Duration::from_millis(10);
 const EXECUTION_POLL: Duration = Duration::from_millis(2);
 const WEIGHT_ARG: &str = "--thrum-merge-weight=";
@@ -295,6 +298,14 @@ fn case_name(command: &[String]) -> String {
     }
 }
 
+fn admission_weight(configured: usize, retry: bool) -> usize {
+    if retry {
+        configured.max(RETRY_WEIGHT)
+    } else {
+        configured
+    }
+}
+
 pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::TaskResult {
     let case = case_name(command);
     trap_cancellation().map_err(|error| case_error(&case, "sigaction (supervisor)", &error))?;
@@ -317,6 +328,7 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
         .ok()
         .map(|gate| gate.parse())
         .transpose()?;
+    let weight = admission_weight(weight, retry_gate.is_some());
     let queued = timestamp()?;
     let queued_at = Instant::now();
     let lease = Queue::open(PathBuf::from(directory))

@@ -14,6 +14,33 @@ fn ticket(id: u128, run: &str, weight: usize, active: bool) -> Ticket {
 }
 
 #[test]
+fn merge_timeout_policy_reserves_capacity_for_the_exact_retry_until_it_finishes() {
+    assert_eq!(admission_weight(1, false), 1);
+    assert_eq!(admission_weight(CAPACITY, true), CAPACITY);
+    let mut tickets: Vec<_> = (1..=13).map(|id| ticket(id, "a", 1, true)).collect();
+    tickets.push(ticket(14, "b", admission_weight(1, true), false));
+    tickets.push(ticket(15, "a", 1, false));
+    assert_eq!(next_ticket(&tickets, CAPACITY), None);
+
+    let retry = tickets
+        .iter()
+        .find(|ticket| ticket.id == 14)
+        .expect("retry");
+    assert_eq!(retry.weight, CAPACITY - 1);
+    tickets.retain(|ticket| ticket.id == 1 || !ticket.active);
+    assert_eq!(next_ticket(&tickets, CAPACITY), Some(14));
+    tickets
+        .iter_mut()
+        .find(|ticket| ticket.id == 14)
+        .expect("retry")
+        .active = true;
+    assert_eq!(next_ticket(&tickets, CAPACITY), None);
+
+    tickets.retain(|ticket| ticket.id != 14);
+    assert_eq!(next_ticket(&tickets, CAPACITY), Some(15));
+}
+
+#[test]
 fn merge_test_capacity_reserves_released_slots_for_the_late_heavy_case() {
     let mut cases = vec![
         ticket(1, "a", 4, true),
