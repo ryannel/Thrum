@@ -38,18 +38,6 @@ impl History {
         }
         history
     }
-
-    #[cfg(test)]
-    pub(super) fn assert_layout((size, offsets): (u64, Vec<usize>)) {
-        assert_eq!(size, size_of::<Self>() as u64);
-        assert_eq!(
-            offsets,
-            [
-                std::mem::offset_of!(Self, state),
-                std::mem::offset_of!(Self, hulls),
-            ]
-        );
-    }
 }
 
 fn project_hull(
@@ -97,4 +85,53 @@ fn project_hull(
     min = (min - pad).max(Vec2::ZERO);
     max = (max + pad).min(extent);
     min.cmplt(max).all().then_some([min.x, min.y, max.x, max.y])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{MirrorInputs, STATE_BYTES, records};
+    use super::*;
+    use thrum_render::contribution::SecondaryView;
+
+    #[test]
+    fn history_input_layout_matches_shader() {
+        let source = SecondaryView::record_wgsl().to_owned() + &records();
+        let module = wgpu::naga::front::wgsl::parse_str(&source).expect("mirror records WGSL");
+        let layout = |name| {
+            let (_, ty) = module
+                .types
+                .iter()
+                .find(|(_, ty)| ty.name.as_deref() == Some(name))
+                .expect("mirror record");
+            let wgpu::naga::TypeInner::Struct { members, span } = &ty.inner else {
+                panic!("mirror record must be a struct");
+            };
+            (
+                u64::from(*span),
+                members
+                    .iter()
+                    .map(|member| member.offset as usize)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let (size, offsets) = layout("WaterMirrors");
+        assert_eq!(size, STATE_BYTES);
+        assert_eq!(
+            offsets,
+            [
+                std::mem::offset_of!(MirrorInputs, levels),
+                std::mem::offset_of!(MirrorInputs, history),
+                size_of::<MirrorInputs>(),
+            ]
+        );
+        let (size, offsets) = layout("MirrorHistory");
+        assert_eq!(size, size_of::<History>() as u64);
+        assert_eq!(
+            offsets,
+            [
+                std::mem::offset_of!(History, state),
+                std::mem::offset_of!(History, hulls),
+            ]
+        );
+    }
 }

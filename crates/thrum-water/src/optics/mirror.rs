@@ -515,40 +515,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn history_input_layout_matches_shader() {
-        let source = SecondaryView::record_wgsl().to_owned() + &records();
-        let module = wgpu::naga::front::wgsl::parse_str(&source).expect("mirror records WGSL");
-        let layout = |name| {
-            let (_, ty) = module
-                .types
-                .iter()
-                .find(|(_, ty)| ty.name.as_deref() == Some(name))
-                .expect("mirror record");
-            let wgpu::naga::TypeInner::Struct { members, span } = &ty.inner else {
-                panic!("mirror record must be a struct");
-            };
-            (
-                u64::from(*span),
-                members
-                    .iter()
-                    .map(|member| member.offset as usize)
-                    .collect::<Vec<_>>(),
-            )
-        };
-        let (size, offsets) = layout("WaterMirrors");
-        assert_eq!(size, STATE_BYTES);
-        assert_eq!(
-            offsets,
-            [
-                std::mem::offset_of!(MirrorInputs, levels),
-                std::mem::offset_of!(MirrorInputs, history),
-                size_of::<MirrorInputs>(),
-            ]
-        );
-        History::assert_layout(layout("MirrorHistory"));
-    }
-
-    #[test]
     fn ridge_hides_only_the_water_beyond_it() {
         let bed = Bed::new(
             [0.0, 0.0],
