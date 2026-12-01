@@ -1479,3 +1479,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   The clean source build's Wasm hash matched the instantiated receipt. BASELINE-GUARD WP4 takes the landed
   repair through the full integrated verifier.
   [WP17.1 evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP17/README.md)
+
+- 2026-12-01 Planned WP18 from SHOWCASE WP8's three-row review at `97e0be2b93c2`. ATMOSPHERE owns the noon
+  and night sky, light and air on balloons, sunset terrain lighting and the Mac portable Sun disk. SHOWCASE WP10
+  takes the reviewed lighting into its new cook. [Baseline ruling](../ARCHITECTURE.md#ruling-on-the-exit-light)

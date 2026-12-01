@@ -9,12 +9,12 @@
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17 |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 for its WP18 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close |
+| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; ATMOSPHERE WP18 for WP10 and the final look; BASELINE-GUARD WP5 for the main check repair, PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
@@ -1231,6 +1231,28 @@ and in every exact test of the default.
 - **Everyone else.** Nothing is owed: the run on main after the landing compares with the new references. Exact
   tests that compare a run with itself need no change, and stop
   varying under load once they are built on it.
+
+<a id="ruling-on-the-exit-light"></a>
+
+**Exit lighting and content, 1 December 2026.** ATMOSPHERE WP18 owns the noon and night sky, the light and
+aerial perspective on balloons, the terrain lighting at the sunset edge and the clear Sun disk. It follows
+the Mac portable disk through the shared sky draw and the portable recipe to submitted output, using Mac
+Apple and hardware Chrome as controls. APPLE-TILE owns recipe integration and its retained exact sets.
+SHOWCASE WP10 owns the scatter, balloon geometry, materials and layout. Its changed cook precedes WP8.
+
+Under rule 2, ATMOSPHERE WP18 may refresh APPLE-TILE's native and four Chrome sets where the reviewed light
+changes registered pixels. Compare the candidate at matching sample identities, inspect what moved, and
+regenerate the affected references with the owner's tools. Verify the candidate with `verify --full` under the GPU lock, then land the code,
+references and registry together. For each affected set record the computed `pin` and `refresh` naming
+`ruling-on-the-exit-light`, `ATMOSPHERE` and `WP18`. Both modules' logs give the cause, old and new SHA-256
+for each moved reference, and the sets reproduced byte for byte. Preserve comparator code, sample identities,
+registry definitions and exact equality.
+
+SHOWCASE WP10 owns the thresholded bare-valley and exit comparisons. It may refresh bare-valley grids for
+the reviewed lighting at fixed thresholds and calibrate the exit for its new root by WP7's rule. The content
+change is confined to the populated exit and carries fresh three-row culling receipts. BASELINE-GUARD WP5
+delivers the fixture repair that blocked the WP8 branch from merging. The integrated main check precedes
+the WP8 captures and attended sitting.
 
 <a id="ruling-on-the-valley-fix"></a>
 
@@ -3969,3 +3991,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-11-29 Row 40 adds the [shipped V1 frame cost pass](#v1-frame-cost) ahead of the new WP17 sitting, following the owner's direction of 28 November.
 - 2026-12-01 The owner retired SWARM. Track 3 keeps its five engine modules. The swarm-survival game is an
   external consumer of the public SDK. GAME-SPLIT's local game gate and repository move serve the V1 showcase.
+
+- 2026-12-01 Placed the [exit light and content repairs](#ruling-on-the-exit-light) ahead of SHOWCASE WP8 after the six stops failed whole-look review on all three rows.

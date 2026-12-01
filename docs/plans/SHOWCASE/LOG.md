@@ -245,3 +245,7 @@
 - 2026-12-01 Design review, Must Fix 1. WP8.6 now checks both existing takes against the ordinary V1 window.
   Each must report 1920×1080 backing and drawable extents at unforced 100% output scale throughout the route.
   The governor still chooses the internal render scale. WP8.8 cites this proof for the windowed exit claim.
+
+- 2026-12-01 Planned WP10 before WP8 from the builder checkpoint `97e0be2b93c2`. WP10 places the scatter
+  and balloon work after ATMOSPHERE WP18 and supplies new-root equality receipts. WP8 resumes the day sweep
+  after the main check repair in BASELINE-GUARD WP5 and covers the pruned WP7 timings in its existing sitting.

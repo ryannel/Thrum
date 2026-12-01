@@ -1,7 +1,7 @@
 # SHOWCASE plan
 
 Closes gate G7 and the V1 exit: the exit scene on the Mac's two recipes and in Chrome, reviewed, with its closing
-record. Work packages run in the order WP5, WP6, WP9, WP7, WP8. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
+record. Work packages run in the order WP5, WP6, WP9, WP7, WP10, WP8. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md)
 
 The launch, the six stops and the route check were built before the loop as work packages M1 to M4
@@ -58,15 +58,35 @@ WP7.10 again from their evidence, renewing only what has changed. Two things are
   rows' stills at every stop against [what each stop must show](DESIGN.md#what-each-stop-must-show): a cue all
   three rows lack would be calibrated in. Log the calibration's measured values and the baseline file's hashes.
 
+## WP10 Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it
+
+Use the [exit content design](DESIGN.md#readable-scatter-and-balloons-wp10) on the reviewed ATMOSPHERE WP18
+lighting. Keep the saved WP8 day-sweep change available for the sitting. WP10 supplies the new-root
+comparisons and culling receipts that WP8.8 will cite.
+
 ## WP8 The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written
 
-The order is part of this work package. First do everything that needs neither a quiet machine nor the display.
-Then end `BLOCKED` asking the lead for the sitting with the other builders paused, as the project settings say.
+Resume the useful day-sweep implementation from `347e88f58` on `build/showcase` (saved tip
+`97e0be2b93c2`) on top of the landed plan and fixes. Preserve the sweep through integration and exercise
+both native and browser captures on the new exit root. The 18 earlier stills and the storage record are
+available in the builder worktree under `tmp/showcase-WP8/evidence/`. The stills document the failed look.
+
+The handoff identifies main's failing `scripts/test_exact_baselines.py` bisect fixture at `52b6e34e4`.
+BASELINE-GUARD WP5 already carries the repair. Before taking exit evidence, confirm its landing and the
+passing `THRUM_MERGE_VERIFY=1 ./dev check` on integrated main, including the sweep, lighting and content.
+Use the ordinary merge and release checks in the project settings. Start with fixed stills on the three rows
+and the other work that needs neither a quiet machine nor the display.
+Then request the one `BLOCKED needs_access` sitting from the lead for WP8.6, WP8.7 and WP8.14.
+Wake the built-in display and hold it awake for the sitting, with the other builders paused.
 In that one sitting take the real-time captures of WP8.2, WP8.3 and WP8.5, the three attended records of WP8.6,
-WP8.7 and WP8.14 on the unlocked built-in display, and what WP8.13's carried entries need. Read
+WP8.7 and WP8.14 on the unlocked built-in display, and WP8.13's complete capture-off timing records.
+Match surviving WP7 entries by row and route position. The WP7 evidence folder was pruned. State the gap as
+[the frame-record design](DESIGN.md#frame-records-startup-and-hitches) describes. Read
 [motion on the built-in display](DESIGN.md#motion-on-the-built-in-display) for the windowed 120 Hz proof
 and the two recipes' full-screen cadence at the shipping settings. The exit record lists the full-screen
-120 Hz run owed after V1. Before the first day-cycle take,
-write the storage record that [the design's open questions](DESIGN.md#open-questions) name. Get a fresh opinion
+120 Hz run owed after V1. Update the existing storage record with the new cook, capture extents and
+[storage allowance](DESIGN.md#open-questions) before the first day-cycle take.
+
+Get a fresh opinion
 against WP8.1 to WP8.5, fix what it finds, and repeat while it finds things that matter. Last, write
 [the exit record](DESIGN.md#the-exit-record) and bring the maturity ledger's G7 rows and the README to match it.

@@ -160,6 +160,29 @@ entities in view, on both Mac recipes, in two separate runs. Ship the richest me
 p95 stays under the panel's 8.33 ms interval in both. If none fits, ship the lightest and record the gap. Chrome's
 rows are recorded and size nothing. The chosen rows are this module's cost baseline.
 
+### Readable scatter and balloons (WP10)
+
+The six-stop review found that 8,500 props counted as present read as specks and the nearby ground looked
+empty. Frame the existing rock, scrub and cactus meshes in patches just beyond the lookout and camera
+clearances, with open ground between patches. Choose size and placement using the projected silhouette
+at the player's camera on the actual stops and flythrough. Keep the sphere, rock and their shadow cues
+in view at the authored stops. Sample the shipped terrain triangles for footing.
+
+Vary the positions and heights of the bounded balloon loops in loose groups with clear sky between them.
+Give the closest envelopes enough curvature and a legible hanging basket at the ordinary view distance.
+Distance, backlight and darkness come from the shared environment. Keep the 1,500 translating movers,
+existing cooked mesh rows and deterministic generator. Apply the existing mesh sizing rule to changed
+detail and record the cost on the two Mac recipes with the Chrome row alongside.
+
+Recook the exit and update the root and generation of its flythrough, held and fast-yaw routes. Retain
+the six presets and the bare valley's cook. Review the stop cues before staging the bare-default exit
+calibration and `exit --calibrate-comparison` for the configured rows. Run `check --exit` and
+`exit --compare` against the retained result and log old and new hashes. Run the bare valley's canonical
+`check`; if the reviewed lighting moved its grids, refresh those at the same identity and thresholds,
+with the cause and hashes. Rerun the two exit culling equality commands on the new cook and retain the
+compact receipts, including the observed publication, until WP8 closes.
+[Calibration](#what-the-three-rows-are-held-to-wp75) · [Culling](#culling-on-the-assembled-scene)
+
 ### Movers translate on closed loops under one registered rule
 
 The tick page carries an entity's position and material, not its orientation, and the existing rule adds a
@@ -503,6 +526,11 @@ whose cooked root is the one the claimed commit cooks, and WP8.8 asks for that.
   is listed as **unresolved under load**, with the evidence read, and carried to WP8. Load is never a cause by
   itself. It is the reason a cause could not be established. WP8.13 answers every carried frame from the sitting
   with the other builders paused: it did not recur at that place, or it recurred and gets a cause there.
+  WP7's per-frame evidence folder was pruned before the WP8 handoff. Recover identifiable entries from the
+  surviving review and records. For the missing rows or positions, cover the full flythrough and day cycle
+  on each row at the final root with capture off during the sitting. Give every observed miss its row,
+  tick or solar time, clock and investigation. Record the historical gap explicitly. A clean interval
+  supports a non-recurrence claim only for a carry whose row and position survived.
 - **On the built-in display (WP8, attended setup).** The Mac's presented-time witness, as `PLATFORM-RUNTIME-MAC`
   qualifies it, over the windowed Apple flythrough, the full-screen flythrough on both recipes with capture off,
   and windowed startup on both. [Motion on the built-in display](#motion-on-the-built-in-display) gives the
@@ -695,6 +723,8 @@ before it trusts any frame.
   exit's may be replaced once in WP5 for that cause, by
   [the refresh](#the-route-check-sees-a-missing-prop), which keeps its identity and thresholds. WP9 calibrates
   both again for the new roots, and from then the bare valley's canonical check fails without its baseline.
+  [WP10](#readable-scatter-and-balloons-wp10) calibrates the new populated root and refreshes the existing
+  bare-valley grids where the reviewed lighting moved them.
 
 ## Limits for every work package
 

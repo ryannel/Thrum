@@ -464,12 +464,88 @@
       "quality_bar": "As truthful as a shipped game's benchmark mode, such as Forza Horizon 5's or Shadow of the Tomb Raider's: one command per target, the same scene and controls on each, a report of the settings that actually ran, and a frame record that shows every hitch. Across the three rows, the picture that benchmark gives when only its anti-aliasing or upscaler option is changed: one scene, one lighting and one exposure, differing in how edges and fine detail are resolved."
     },
     {
+      "id": "WP10",
+      "name": "Desert plants and rocks fill the near valley and hot-air balloons drift in groups over it",
+      "status": "not_started",
+      "depends_on": [
+        "ATMOSPHERE:WP18"
+      ],
+      "quality_bar": "Desert scatter readable at the player's distance as in Red Dead Redemption 2, and hot-air balloons with the silhouettes, spacing and sense of drift seen over Mexico in Forza Horizon 5. Judge the whole vista on each exit row.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "The generator reproduces the shipped layout of 8,500 grounded still props and 1,500 balloons on bounded loops with the lookout and camera path clear. Guard: the existing exit layout check.",
+          "check": "python3 scripts/run_v1_showcase.py layout",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "The near ground has recognisable desert scatter, and balloons read individually nearby and as drifting groups farther off.",
+          "inspect": "At the six fixed stops and in a fixed sequence from the populated flythrough, look first at ordinary playback size, then at native-size crops. 1. Does the populated valley read as a desert vista with balloons adrift? 2. In the daylight views can a player distinguish the scrub, cactus and rock silhouettes in the near ground across the route, with groups and gaps continuing into the middle distance? 3. Do the nearest balloons have rounded envelopes tapering to suspended baskets, with separated groups at several depths? 4. Do consecutive frames show the groups moving smoothly past the terrain, with the six stop cues still visible? Judge both Mac recipes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "The near ground has recognisable desert scatter, and balloons read individually nearby and as drifting groups farther off.",
+          "inspect": "At the six fixed stops and in a fixed sequence from the populated flythrough, look first at ordinary playback size, then at native-size crops. 1. Does the populated valley read as a desert vista with balloons adrift? 2. In the daylight views can a player distinguish the scrub, cactus and rock silhouettes in the near ground across the route, with groups and gaps continuing into the middle distance? 3. Do the nearest balloons have rounded envelopes tapering to suspended baskets, with separated groups at several depths? 4. Do consecutive frames show the groups moving smoothly past the terrain, with the six stop cues still visible? Judge the hardware Chrome row.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.4",
+          "statement": "The three exit routes and both exit comparisons name the new cooked root. The six stops pass the bare-default exit and the three configured rows' comparisons with their controls. Record: root pins and calibration runs.",
+          "check": "python3 -c 'import json; from pathlib import Path; g=Path(\"examples/v1-game\"); data=lambda path: json.loads(path.read_text()); root=data(g/\"routes/exit-flythrough.json\")[\"cooked_root\"]; baseline=data(g/\"tests/fixtures/showcase/exit-baseline.json\"); assert len(root)==64 and root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"; assert all(data(g/\"routes\"/name)[\"cooked_root\"]==root for name in (\"exit-fast-yaw.json\",\"exit-held.json\")); assert baseline[\"identity\"][\"source_root\"]==baseline[\"exit_comparison\"][\"identity\"][\"source_root\"]==root'",
+          "ask": "Did the bare-default and configured-row comparisons pass on the publication the game reported drawing? Check the staging and repeat records, all six stop cues, the diagnostic, retinted and no-entities controls, and the logged baseline hashes against the existing calibration rules. Does the bare valley comparison still pass at its existing identity and thresholds?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.5",
+          "statement": "On both Mac recipes the two culled draws match bucket-ordered Direct on every submitted flythrough frame. Record: the equality receipt for the new exit root, with the build and route identity, retained for WP8.8.",
+          "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target mac-metal",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.6",
+          "statement": "In hardware Chrome the default, Frustum and Occlusion draws match Direct at every exit flythrough checkpoint. Record: the equality receipt for the new exit root, with the build and route identity, retained for WP8.8.",
+          "check": "python3 -c 'import json; root=json.load(open(\"examples/v1-game/routes/exit-flythrough.json\"))[\"cooked_root\"]; assert root!=\"1f4b9e382742303251cb4106981b68047e9acb267deb08f9a88d4de84b6e48e3\", \"new exit cook required\"' && python3 scripts/run_v1_showcase.py culling --exit --target chrome-webgpu",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP8",
       "name": "The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written",
       "depends_on": [
         "PLATFORM-RUNTIME-MAC:WP3",
         "CREATOR:WP3",
-        "APPLE-PRESENTATION:WP18"
+        "APPLE-PRESENTATION:WP18",
+        "ATMOSPHERE:WP18",
+        "BASELINE-GUARD:WP5"
       ],
       "items": [
         {
@@ -582,8 +658,8 @@
         },
         {
           "id": "WP8.12",
-          "statement": "The closing records mark these V1 exit prerequisites Done: PLATFORM-RUNTIME-IOS WP7, PLATFORM-RUNTIME-MAC WP3, T2-CAPTURE WP2, COOKED-DRAW WP1, APPLE-TILE WP12, CREATOR WP3, APPLE-PRESENTATION WP11 (the paired proof) and WP18 (output-scale reporting), ATMOSPHERE WP6 (G3s), BASELINE-GUARD WP1, CULLING WP3 and CONTENT-LOOP WP3.",
-          "check": "python3 -c 'import json,sys; L=lambda m,f: json.load(open(\"docs/plans/\"+m+\"/\"+f)); need=[(\"PLATFORM-RUNTIME-IOS\",\"WP7\"),(\"PLATFORM-RUNTIME-MAC\",\"WP3\"),(\"T2-CAPTURE\",\"WP2\"),(\"COOKED-DRAW\",\"WP1\"),(\"APPLE-TILE\",\"WP12\"),(\"CREATOR\",\"WP3\"),(\"APPLE-PRESENTATION\",\"WP11\"),(\"APPLE-PRESENTATION\",\"WP18\"),(\"ATMOSPHERE\",\"WP6\"),(\"BASELINE-GUARD\",\"WP1\"),(\"CULLING\",\"WP3\"),(\"CONTENT-LOOP\",\"WP3\")]; ok=lambda m,i: any(x[\"id\"]==i and x.get(\"status\")==\"done\" for x in L(m,\"DONE.json\")[\"work_packages\"]) and bool((L(m,\"RECORD.json\")[\"work_packages\"].get(i) or {}).get(\"done\")); bad=[m+\":\"+i for m,i in need if not ok(m,i)]; print(\"not Done:\",bad); sys.exit(1 if bad else 0)'",
+          "statement": "The closing records mark these V1 exit prerequisites Done: PLATFORM-RUNTIME-IOS WP7, PLATFORM-RUNTIME-MAC WP3, T2-CAPTURE WP2, COOKED-DRAW WP1, APPLE-TILE WP12, CREATOR WP3, APPLE-PRESENTATION WP11 (the paired proof) and WP18 (output-scale reporting), ATMOSPHERE WP6 (G3s), BASELINE-GUARD WP1, CULLING WP3, CONTENT-LOOP WP3, ATMOSPHERE WP18 (exit lighting), SHOWCASE WP10 (exit content) and BASELINE-GUARD WP5 (main check repair).",
+          "check": "python3 -c 'import json,sys; L=lambda m,f: json.load(open(\"docs/plans/\"+m+\"/\"+f)); need=[(\"PLATFORM-RUNTIME-IOS\",\"WP7\"),(\"PLATFORM-RUNTIME-MAC\",\"WP3\"),(\"T2-CAPTURE\",\"WP2\"),(\"COOKED-DRAW\",\"WP1\"),(\"APPLE-TILE\",\"WP12\"),(\"CREATOR\",\"WP3\"),(\"APPLE-PRESENTATION\",\"WP11\"),(\"APPLE-PRESENTATION\",\"WP18\"),(\"ATMOSPHERE\",\"WP6\"),(\"BASELINE-GUARD\",\"WP1\"),(\"CULLING\",\"WP3\"),(\"CONTENT-LOOP\",\"WP3\"),(\"ATMOSPHERE\",\"WP18\"),(\"SHOWCASE\",\"WP10\"),(\"BASELINE-GUARD\",\"WP5\")]; ok=lambda m,i: any(x[\"id\"]==i and x.get(\"status\")==\"done\" for x in L(m,\"DONE.json\")[\"work_packages\"]) and bool((L(m,\"RECORD.json\")[\"work_packages\"].get(i) or {}).get(\"done\")); bad=[m+\":\"+i for m,i in need if not ok(m,i)]; print(\"not Done:\",bad); sys.exit(1 if bad else 0)'",
           "target": "mac-metal",
           "evidence": "",
           "builder_result": "open",
@@ -592,8 +668,8 @@
         },
         {
           "id": "WP8.13",
-          "statement": "Every late frame and long interval that WP7.9 and WP7.10 carried as unresolved under load is answered from the records and takes of the sitting with the other builders paused, at the place on the flythrough or in the day cycle where it occurred: it did not recur there, or it recurred and has a cause that is fixed, proposed to its owning module, or shown to lie outside the game or the page.",
-          "ask": "Take the carried entries one at a time. Does a record or take from the paused sitting cover the place each occurred, on the row it occurred on? Is each answered as not recurring, or with a cause?",
+          "statement": "The paused sitting accounts for late frames and long intervals over the complete exit flythrough and day cycle on all three rows. Each recoverable WP7 carry is matched by row and route position. Where the original entries were pruned, the record identifies the gap and accounts for every miss in the replacement coverage.",
+          "ask": "Do the capture-off records cover startup where WP7 carried it, and every flythrough and day-cycle interval on each row, with the exit root, route span and load? Does each surviving carry have a matching quiet interval? For each miss in those records is the cause fixed, proposed to its owner or shown to lie outside the game or page? Does the record identify the historical entries it could not recover and limit recurrence claims to identifiable entries?",
           "target": "mac-metal",
           "evidence": "",
           "verdict": "",

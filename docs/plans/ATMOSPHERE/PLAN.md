@@ -76,3 +76,10 @@ routes and keep the group of passes for each long submission together. [Producer
 Start from the [controlled Sun filter comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md).
 Build the correction in the [shared mapped Sun lookup](DESIGN.md#the-portable-mapped-sun-filter-wp17).
 Hand BASELINE-GUARD the landed revision and the 481-record hardware Chrome comparison.
+
+## WP18 The exit valley has a daylight sky, a dark night, balloons that recede into haze and a clear setting Sun on all three rows
+
+Use the landed exit configuration on its existing cook to separate renderer defects from the upcoming content change.
+The six-stop review at `build/showcase` checkpoint `97e0be2b93c2` names the affected views. WP18 owns the visible
+Sun on the Mac portable row through diagnosis and repair. WP17's mapped Sun filter concerns shadows on receivers.
+Hand SHOWCASE the reviewed commit and the affected stops. [Exit lighting](DESIGN.md#light-on-the-populated-exit-wp18)

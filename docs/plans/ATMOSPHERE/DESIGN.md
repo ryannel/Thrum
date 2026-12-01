@@ -2881,3 +2881,30 @@ Keep the clean revision, bundle hash, capture manifest and comparison report tog
 [planning comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md)
 gives the failing coordinates and a controlled scalar result. BASELINE-GUARD WP4 owns the subsequent
 full integrated Metal and Chrome run.
+
+## Light on the populated exit (WP18)
+
+The WP8 fixed captures of the same cooked valley show dark navy at noon, grey sky at night, distant balloons
+that retain their colour, and a horizontal split across the foreground at `sunset-sun`. At
+`sunset-clear-sun` the Mac portable disk has black corners. The Apple and Chrome disks at the same stop
+provide controls. The capture shows where the defect appears. Isolate where it enters the image before tuning.
+
+Follow the existing environment products from the sky-view lookup and analytic disk through the submitted
+scene-linear image, exposure and reconstruction to the display-encoded stop. Match the solar time, camera,
+extent, submitted history and resolved selections across rows. For the portable disk, compare native-size crops
+before and after reconstruction at the same pose, including adjacent submissions. Correct the first stage that
+breaks the disk using its existing recipe path. Preserve the angular radius and the west ridge's occlusion.
+If the fault requires changing a presentation interface, send the isolated input and output to its owner.
+
+Trace a near and a far balloon and the adjoining terrain through direct and diffuse light, world position and
+the forward pass's aerial lookup. Both surface paths compose the lit surface with transmittance and in-scatter
+once, at its own distance, and use the same submitted pre-exposure. Inspect the material input for emission.
+Use the sky and terrain together to locate the noon and night faults, preserving the incident meter and the
+night stars. At 17.9 h compare depth, normal and Sun visibility across the line and through neighbouring
+views. Preserve the depth jump at the lookout and a ridge's moving cast shadow. Correct the lighting that
+makes it read as a horizontal cut. A source mesh fault goes to SHOWCASE with the two surface samples.
+
+Reuse the shared light and air products for terrain and instances. Record the affected GPU pass costs on a
+matched exit run if the correction adds per-fragment work. The registered references follow the
+[exit light ruling](../ARCHITECTURE.md#ruling-on-the-exit-light). WP8 judges the final assembled vista and its
+real-time motion after the new content lands.
