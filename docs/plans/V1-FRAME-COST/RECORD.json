@@ -468,7 +468,7 @@
         {
           "verdict": "fail",
           "commit": "91bb766ab280621ba05b903d7373c8d987801c2a",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review-3.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -507,6 +507,49 @@
             "turns": 1
           },
           "at": "2026-12-01T09:48:36Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "a819935c491106b0716ef0fe04a94a42aaa34c94",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Both Mac Portable routes lack measured repeat spread",
+              "item": "WP4.1",
+              "different": "The earlier calculation published numeric spreads from incompatible host loads. Apple tile now has matched repeats. Mac Portable suppresses the incompatible spreads and passes with no replacement measurements on either route.",
+              "repeat": false
+            },
+            {
+              "name": "Both Chrome routes lack measured repeat spread",
+              "item": "WP4.2",
+              "different": "The earlier calculation subtracted measurements taken under different host loads. The corrected calculation leaves both browser spreads unavailable, and the target check accepts that omission after three refused attempts per route.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails two cost items. Both Apple tile routes now have matched repeats and support the 67% handoff, but both Mac Portable routes and both Chrome routes still lack measured repeat spread. The evaluator reports success with those four rows explicitly marked unavailable.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 160128,
+            "cached": 9375488,
+            "output": 20335,
+            "turns": 1
+          },
+          "at": "2026-12-01T11:50:11Z"
         }
       ],
       "authorised": {
