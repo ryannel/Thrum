@@ -345,7 +345,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- PLATFORM-RUNTIME-MAC's design: Design Ready for Review · [design](PLATFORM-RUNTIME-MAC/DESIGN.md) · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
+- The running world commits a tick while its Metal device is unavailable on a busy Mac (PLATFORM-RUNTIME-MAC WP4): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - A scheduler killed during native motion leaves the release revision pending (BASELINE-GUARD WP5): Not Started · [plan](BASELINE-GUARD/PLAN.md)
 - CULLING's design: Design Ready for Review · [design](CULLING/DESIGN.md) · [plan](CULLING/PLAN.md)
 - Discarded frames leave a partially uploaded edit unchanged (CONTENT-LOOP WP7): Not Started · [plan](CONTENT-LOOP/PLAN.md)
@@ -495,7 +495,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | Design Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The game recovers from graphics loss on the Mac, and its motion is proved smooth on the built-in 120 Hz display | T2-CAPTURE WP0, APPLE-TILE WP3 | WP4 of 5 · Not Started |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 | Done 9 Nov |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 | Done 30 Nov |
