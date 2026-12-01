@@ -112,7 +112,7 @@ try {
     if (state.error) throw new Error(`game refused: ${state.error}`);
     return state.ready;
   }, `${game} WASM game`, 60000);
-  await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now()); window.thrum.capture()');
+  await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now())');
   const frameTime = await evaluate('performance.now()');
   await evaluate('window.thrum.frame(' + frameTime + ')');
   if (game === 'named-scene') {
@@ -120,6 +120,7 @@ try {
     assert.deepEqual(world.scene_references, ['foundry']);
     await fs.writeFile(path.join(output, 'scene.json'), JSON.stringify(world, null, 2));
   } else {
+  await evaluate('window.thrum.capture()');
   const images = [];
   const input = [];
   const key = async (code, pressed, step) => {
@@ -128,10 +129,10 @@ try {
     input.push({ code, pressed, step });
   };
   const toggle = async (code, step) => { await key(code, true, step); await key(code, false, step); };
-  const image = async (label) => {
+  const image = async (label, extent = [640, 360]) => {
     const raw = await waitFor(() => evaluate(`(() => {
       const picture = window.thrum.poll();
-      if (!picture) return null;
+      if (!picture || picture.width !== ${extent[0]} || picture.height !== ${extent[1]}) return null;
       const { pixels, ...meta } = picture;
       let bytes = '';
       for (let index = 0; index < pixels.length; index += 8192)
@@ -146,6 +147,7 @@ try {
       if (bytes[i] > 155 && bytes[i + 1] < 95 && bytes[i + 2] > 155) editedPixels += 1;
     }
     const world = await evaluate('window.thrum.witness ? JSON.parse(window.thrum.witness()) : null');
+    assert.equal(raw.meta.tick, world.commit_tick, 'the readback matches this submitted publication');
     images.push({ ...raw.meta, world, file, editedPixels, mode: label, rgba_sha256: createHash('sha256').update(bytes).digest('hex') });
   };
   const click = async () => {
@@ -225,7 +227,7 @@ try {
     await toggle('KeyT', images.length);
     timestamp += 1000 / 60;
     await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), label + ' frame submission');
-    await image(label);
+    await image(label, [width, height]);
     const current = images.at(-1);
     assert.deepEqual([current.width, current.height], [width, height]);
     assert.equal(current.world.cut, true, 'the checkpoint cuts the camera at this extent');

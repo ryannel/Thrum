@@ -506,7 +506,7 @@ def browser(log, name, game, output, profile):
             command(log, ["caffeinate", "-u", "-t", "3"], ROOT)
             staging = Path(profile) / "submitted"
             staging.mkdir()
-            command(log, ["caffeinate", "-d", "-i", "node", ROOT / "scripts/game_sdk_chrome.mjs",
+            command(log, ["caffeinate", "-d", "-i", "node", "--no-concurrent-sparkplug", ROOT / "scripts/game_sdk_chrome.mjs",
                           urls[-1], staging, name, profile, *browser_args], ROOT)
             shutil.copytree(staging, output, dirs_exist_ok=True)
         finally:
