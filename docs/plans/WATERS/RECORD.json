@@ -3215,7 +3215,7 @@
         {
           "verdict": "fail",
           "commit": "8e5f892a8a41a90cbfabcd0ee0b03b9d2002c8fa",
-          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP14-review-2.md",
           "items": {
             "WP14.1": "fail",
             "WP14.2": "pass",
@@ -3262,6 +3262,47 @@
             "turns": 1
           },
           "at": "2026-12-01T10:02:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "827bf95924185e7e8eda920ef8747c98b64f4724",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "fail",
+            "WP14.7": "pass",
+            "WP14.8": "pass",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "The reflected ridge shimmers under TAAU",
+              "item": "WP14.6",
+              "repeat": false
+            }
+          ],
+          "summary": "Nine of ten items pass. Metal and Chrome now keep shallow-bank samples within one mirror texel, and the lake holds the ridge and trees as their sources leave the screen. WP14.6 fails because, at 67% portable TAAU, part of the reflected ridge travels 2.58 output pixels with the camera held still, beyond the amended allowance of less than two.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 166082,
+            "cached": 10992512,
+            "output": 28672,
+            "turns": 1
+          },
+          "at": "2026-12-01T11:52:00Z"
         }
       ],
       "authorised": {

@@ -2377,8 +2377,8 @@
     {
       "id": "WP14",
       "name": "Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 0,
+      "status": "in_progress",
+      "failed_reviews": 1,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [
@@ -2395,8 +2395,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.2",
@@ -2407,8 +2407,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.3",
@@ -2417,8 +2417,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.4",
@@ -2427,8 +2427,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.5",
@@ -2439,18 +2439,18 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.6",
           "statement": "Under TAAU on the Mac's portable recipe, the ridge's reflected skyline looks steady at 1x playback of the realtime sequence. At 67% render scale, a held reflected silhouette may show less than 2 output pixels of residual edge crawl in a crop if it looks steady in the full view. The craft's reflection leaves no ghost, the reflection stays registered as the camera pans, and a camera cut resets history in one frame.",
           "inspect": "Play the full `realtime` sequences of the calm lake at dawn at 1x speed with portable TAAU selected. 1. In the held 2 m view, does the ridge's reflected skyline look steady at normal viewing size? At 67% render scale, residual edge travel of less than 2 output pixels on the held silhouette is acceptable when the skyline looks steady in playback. 2. As the craft crosses at 3 m/s, is its reflection free of a trailing ghost? 3. Through the pan, does the reflection stay registered with the scenery? 4. Does the first frame after the camera cut clear the previous view's history?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.7",
@@ -2460,8 +2460,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.8",
@@ -2471,8 +2471,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.9",
@@ -2481,8 +2481,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
           "id": "WP14.10",
@@ -2492,8 +2492,15 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/texel-repair/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md"
+        }
+      ],
+      "findings": [
+        {
+          "name": "The reflected ridge shimmers under TAAU",
+          "item": "WP14.6",
+          "repeat": false
         }
       ]
     },
