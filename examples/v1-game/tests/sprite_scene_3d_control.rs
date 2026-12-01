@@ -268,7 +268,21 @@ fn snapshot(
                 graph.attachment_storage
             );
             let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
-            let storage = chart.resource_indices(&storage);
+            let is_sun_path = |name: &str| {
+                name.split_once(": ").is_some_and(|(_, effect)| {
+                    matches!(
+                        effect,
+                        "cloud Sun path near" | "cloud Sun path middle" | "cloud Sun path far"
+                    )
+                })
+            };
+            let clear_columns: Vec<_> =
+                thrum_render::registry_audit::persistent_read_writes(&graph, is_sun_path).collect();
+            assert_eq!(
+                clear_columns.len(),
+                graph.pass_names().filter(|name| is_sun_path(name)).count()
+            );
+            let storage = chart.resource_indices_excluding(&storage, clear_columns.into_iter());
             if historical {
                 let light = thrum_test_support::BeforeLightSplit::new(&graph);
                 records.push_str(&light.resource_indices(&storage));

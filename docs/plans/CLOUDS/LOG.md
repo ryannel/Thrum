@@ -1632,3 +1632,6 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
   In the seed-39 fair valley the combined updates averaged 0.699 and 0.723 ms on two warmed
   AppleTile release runs, against 3.380 ms landed. The Metal controls covered the column recipe and
   checked a moved window and a placed caster cleared on the existing renderer. [Timing, images and controls](../../../.orchestrate/evidence/CLOUDS/WP28/README.md#wp282--weather-and-shade)
+- The five historical V1 graph comparisons passed on Metal after projecting out the clear-column
+  buffer owned by each live Sun-path pass. The original snapshots still check pass order, attachment
+  storage and transient lifetimes. [Metal graph comparisons](../../../.orchestrate/evidence/CLOUDS/WP28/resume-graph-metal-final.log)

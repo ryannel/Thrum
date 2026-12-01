@@ -2,6 +2,8 @@
 //! compiled pass declared, and what its key says it should have declared.
 //! Not part of the renderer's interface.
 
+#[cfg(feature = "test-support")]
+use crate::graph::{AccessKind, ResourceId};
 use crate::graph::{CompiledGraph, ResourceScope};
 use crate::pass_key::{AtmosphereStage, PassKey, SecondaryStage};
 use crate::timing::TimingCategory;
@@ -54,7 +56,7 @@ pub fn pipeline_pass_count(graph: &CompiledGraph) -> usize {
 
 /// The retained chart input buffer, for comparing pre-cadence graph fixtures.
 #[cfg(feature = "test-support")]
-pub fn atmosphere_chart_snapshot(graph: &CompiledGraph) -> Option<&crate::graph::ResourceId> {
+pub fn atmosphere_chart_snapshot(graph: &CompiledGraph) -> Option<&ResourceId> {
     graph.lifetimes.iter().find_map(|life| {
         matches!(
             graph.resource_scope(&life.resource),
@@ -65,6 +67,26 @@ pub fn atmosphere_chart_snapshot(graph: &CompiledGraph) -> Option<&crate::graph:
         )
         .then_some(&life.resource)
     })
+}
+
+/// Persistent storage read-writes on matching passes, for historical graph comparisons.
+#[cfg(feature = "test-support")]
+pub fn persistent_read_writes(
+    graph: &CompiledGraph,
+    matches_pass: impl Fn(&str) -> bool,
+) -> impl Iterator<Item = &ResourceId> {
+    graph
+        .pass_bindings()
+        .filter(move |(_, pass)| matches_pass(&pass.name))
+        .flat_map(|(_, pass)| &pass.reads)
+        .filter_map(move |access| {
+            (access.kind == AccessKind::StorageReadWrite
+                && matches!(
+                    graph.resource_scope(&access.resource),
+                    Some(ResourceScope::Persistent { .. })
+                ))
+            .then_some(&access.resource)
+        })
 }
 
 /// Metadata supplied by an atmosphere stage key before device preparation.

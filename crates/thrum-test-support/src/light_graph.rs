@@ -83,18 +83,18 @@ impl BeforeLightSplit {
     /// # Panics
     /// Panics for malformed indices or a remaining reference to the extra buffer.
     pub fn resource_indices(&self, record: &str) -> String {
-        without_resource_index(record, self.environment)
+        without_resource_indices(record, &[self.environment])
     }
 }
 
-fn without_resource_index(record: &str, removed: usize) -> String {
+fn without_resource_indices(record: &str, removed: &[usize]) -> String {
     let mut parts = record.split(RESOURCE);
     let mut historical = parts.next().unwrap_or_default().to_owned();
     for part in parts {
         let (id, rest) = part.split_once(',').expect("resource index separator");
         let id: usize = id.parse().expect("graph resource index");
-        assert_ne!(id, removed);
-        let historical_id = id - usize::from(id > removed);
+        assert!(!removed.contains(&id));
+        let historical_id = id - removed.partition_point(|&removed| removed < id);
         write!(historical, "{RESOURCE}{historical_id},{rest}").expect("snapshot string");
     }
     historical
@@ -127,8 +127,27 @@ impl<'a> BeforeChartSnapshot<'a> {
     pub fn resource_indices(&self, record: &str) -> String {
         self.resource.map_or_else(
             || record.to_owned(),
-            |resource| without_resource_index(record, index(resource)),
+            |resource| without_resource_indices(record, &[index(resource)]),
         )
+    }
+
+    /// Also project out additional buffers from the same unprojected graph.
+    /// # Panics
+    /// Panics if the snapshot still refers to a removed resource.
+    pub fn resource_indices_excluding<'b>(
+        &self,
+        record: &str,
+        additional: impl Iterator<Item = &'b ResourceId>,
+    ) -> String {
+        let mut removed: Vec<_> = self
+            .resource
+            .into_iter()
+            .map(index)
+            .chain(additional.map(index))
+            .collect();
+        removed.sort_unstable();
+        removed.dedup();
+        without_resource_indices(record, &removed)
     }
 
     /// Number of retained chart input buffers excluded from the comparison.
