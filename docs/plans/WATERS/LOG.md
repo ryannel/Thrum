@@ -2620,3 +2620,11 @@
   the first two frames after a cut. Paired 1440p Metal timings use eligible lake and offshore
   cameras and a reconstructed screen-space optics reference at each camera.
   [Repair proofs](../../../.orchestrate/evidence/WATERS/WP14/repaired/README.md).
+
+- 2026-12-01 WP14 second review repair. Flat-water bank recovery now stays within one texel of the
+  jittered projected ray. The Metal and hardware Chrome checks sample colour through the production
+  shader, and the previous search reads the marked off-ray texel on Chrome at both heights. The
+  dawn and noon retakes retain bank contact. Under the amended WP14.6, the 67% TAAU crop shows
+  1.67 output pixels of residual travel at column 900, with a steady whole view and no craft ghost.
+  The first submitted frame after the public camera cut clears water history.
+  [Target proofs](../../../.orchestrate/evidence/WATERS/WP14/texel-repair/README.md).
