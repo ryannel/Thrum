@@ -1095,8 +1095,8 @@
           "check": "cd scripts && python3 -m unittest test_merge_window",
           "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/retention-proof.md",
           "verdict": "",
           "review": ""
         }
