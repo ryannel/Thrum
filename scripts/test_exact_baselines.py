@@ -647,6 +647,114 @@ raise SystemExit(child.wait())
                 with contextlib.suppress(ChildProcessError):
                     os.waitpid(int(path.read_text()), 0)
 
+    def test_legacy_capture_cleanup(self):
+        import exact_images_dispatch as dispatch
+
+        loop = self.load_scheduler()
+        project = guard.ROOT
+        self.set_fixture_file('ORCHESTRATE.md', (project / 'ORCHESTRATE.md').read_text())
+        self.set_fixture_file(guard.REGISTRY, json.dumps(guard.registry()))
+        watch = """
+import os, signal, sys, time
+from pathlib import Path
+marker = Path(sys.argv[1])
+def terminated(*_):
+    marker.with_suffix('.signal').touch()
+    if marker.name == 'stage' and not (marker.parent / 'crash').exists():
+        raise SystemExit(0)
+signal.signal(signal.SIGTERM, terminated)
+ready = marker.with_suffix('.tmp')
+ready.write_text(str(os.getpid()))
+ready.replace(marker)
+while not (marker.parent / 'release-watchers').exists(): time.sleep(0.02)
+"""
+        self.set_fixture_file('scripts/exact_baselines.py', 'WATCH = ' + repr(watch) + '''
+import json, os, subprocess, sys, time
+from pathlib import Path
+assert sys.argv[1:] == ['verify', '--full']
+assert not Path('scripts/capture_progress.py').exists()
+control = Path(subprocess.check_output(
+    ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True).strip()) / 'orchestrate'
+environment = {key: value for key, value in os.environ.items() if not key.startswith('THRUM_')}
+stage = subprocess.Popen([sys.executable, '-c', WATCH, str(control / 'stage')],
+                         start_new_session=True, env=environment)
+while not (control / 'release-verifier').exists(): time.sleep(0.02)
+revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+native, *browser = json.loads(Path('.config/exact-baselines.json').read_text())['baselines']
+comparisons = {Path(path).stem: {'passed': True, 'comparisons': 1} for path in native['comparisons']}
+comparisons.update({row['id']: {'passed': True, 'records': row['records']} for row in browser})
+record = Path('tmp/baseline-guard/verify-legacy/record.json')
+record.parent.mkdir(parents=True, exist_ok=True)
+record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision,
+                              'baselines': [row['id'] for row in (native, *browser)],
+                              'comparisons': comparisons}))
+''')
+        self.commit('legacy verifier starts a separate capture session')
+        revision = self.git('rev-parse', 'HEAD')
+        store = loop.loop_dir(self.root)
+        common = loop.git_common_dir(self.root)
+        tree = store / 'main-checks/exact-images-worker/checkout'
+        stage_file, observer_file = (store / name for name in ('stage', 'observer'))
+        release_verifier, release_watchers = (store / name for name in ('release-verifier', 'release-watchers'))
+        names = ('gpu', 'chrome', dispatch.WORKER_LOCK)
+
+        def wait(predicate, message):
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                if predicate():
+                    return
+                time.sleep(0.025)
+            self.fail(message)
+
+        for outcome in ('normal', 'crash'):
+            with self.subTest(outcome=outcome):
+                for marker in (stage_file, observer_file, stage_file.with_suffix('.signal'),
+                               observer_file.with_suffix('.signal'), release_verifier, release_watchers):
+                    marker.unlink(missing_ok=True)
+                directory = store / outcome
+                directory.mkdir()
+                (directory / 'dispatcher.py').write_bytes((project / 'scripts/exact_images_dispatch.py').read_bytes())
+                if outcome == 'crash':
+                    (store / 'crash').touch()
+                worker = dispatch.start_worker(directory, {'revision': revision, 'scheduler_pid': os.getpid(),
+                                                            'common': common}, 1, False)
+                try:
+                    wait(stage_file.is_file, 'legacy verifier did not launch its stage')
+                    stage = int(stage_file.read_text())
+                    self.assertTrue(loop.pid_alive(stage))
+                    verifier = int(subprocess.check_output(['ps', '-p', str(stage), '-o', 'ppid='], text=True))
+                    self.assertGreater(verifier, 1)
+                    self.assertNotEqual(os.getsid(stage), os.getsid(verifier))
+                    with subprocess.Popen([sys.executable, '-c', watch, str(observer_file)], cwd=tree,
+                                          start_new_session=True) as observer:
+                        try:
+                            wait(observer_file.is_file, 'independent observer did not start')
+                            self.assertTrue(all(loop.lock_tickets(store / 'locks' / name) for name in names))
+                            if outcome == 'crash':
+                                os.kill(verifier, signal.SIGKILL)
+                            else:
+                                release_verifier.touch()
+                            wait(stage_file.with_suffix('.signal').is_file, 'legacy stage received no cleanup signal')
+                            if outcome == 'crash':
+                                self.assertTrue(all(loop.lock_tickets(store / 'locks' / name) for name in names))
+                            wait((worker / 'delivery.json').is_file, 'legacy verifier did not publish')
+                            result = dispatch.receipt(loop, worker)
+                            self.assertEqual(result['exit'], 0 if outcome == 'normal' else 1, result)
+                            if outcome == 'crash':
+                                self.assertIn('exited -9 without one run record', result['detail'])
+                            self.assertFalse(loop.pid_alive(stage))
+                            self.assertIsNone(observer.poll())
+                            self.assertFalse(observer_file.with_suffix('.signal').exists())
+                            self.assertFalse(any(loop.lock_tickets(store / 'locks' / name) for name in names))
+                            print(f'legacy {outcome}: drained owned group {stage}; '
+                                  f'independent group {observer.pid} survived without SIGTERM or SIGKILL')
+                        finally:
+                            release_watchers.touch()
+                finally:
+                    release_verifier.touch()
+                    release_watchers.touch()
+                    os.waitpid(int((worker / 'pid').read_text()), 0)
+
     def archive_retention(self):
         import exact_images_dispatch as dispatch
 
@@ -825,11 +933,8 @@ raise SystemExit(child.wait())
                 print(json.dumps({'scenario': mode, 'deliveries': deliveries}))
 
 
-    def test_quiet_dispatch_and_verdict(self):
+    def quiet_motion_fixture(self):
         loop = self.load_scheduler()
-        import fcntl
-        import native_motion_schedule as motion
-
         project = guard.ROOT
         settings = (project / 'ORCHESTRATE.md').read_text()
         self.assertIn('python3 scripts/native_motion_schedule.py due', settings)
@@ -842,16 +947,22 @@ raise SystemExit(child.wait())
         child = project / 'tests/fixtures/baseline-guard/quiet-motion.py'
         self.set_fixture_file('scripts/exact_baselines.py', child.read_text())
         self.commit('fixture motion runner')
-        first = self.git('rev-parse', 'HEAD')
         profile = loop.profile(self.root)
         profile.update(merge='local', branch='main')
-        store = loop.loop_dir(self.root)
-        quiet = store / loop.QUIET_FILE
-        state = store / 'native-motion'
-        mode = store / 'fixture-mode'
         env = patch.dict(os.environ, {'PYTHONPATH': str(project / 'scripts'), 'ORCHESTRATE_NO_SUPERVISOR': '1'})
         env.start()
         self.addCleanup(env.stop)
+        return loop, profile, loop.loop_dir(self.root)
+
+    def test_quiet_dispatch_and_verdict(self):
+        import fcntl
+        import native_motion_schedule as motion
+
+        loop, profile, store = self.quiet_motion_fixture()
+        first = self.git('rev-parse', 'HEAD')
+        quiet = store / loop.QUIET_FILE
+        state = store / 'native-motion'
+        mode = store / 'fixture-mode'
         with patch.object(loop, 'agents_working', return_value=['builder on the Mac']):
             busy = motion.batch(loop, self.root, profile)
         self.assertEqual((busy['result'], busy['revision']), ('unjudged', first))
@@ -943,6 +1054,7 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         child_call = motion.motion_child
         checks = None
 
+        @contextlib.contextmanager
         def while_reserved(*args):
             nonlocal checks
             checks = subprocess.Popen([sys.executable, '-c', launch, str(self.root), str(about_to_wait),
@@ -956,10 +1068,12 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
             self.assertTrue(loop.lock_tickets(store / 'locks/merge'))
             new_hourly = subprocess.check_output([*hourly_command, 'start'], cwd=self.root, text=True, timeout=15)
             self.assertEqual(json.loads(new_hourly)['result'], 'ALREADY_RUNNING')
-            result = child_call(*args)
-            self.assertIsNone(checks.poll())
-            self.assertFalse(started.exists())
-            return result
+            with child_call(*args) as result:
+                self.assertIsNone(checks.poll())
+                self.assertFalse(started.exists())
+                yield result
+                self.assertIsNone(checks.poll())
+                self.assertFalse(started.exists())
 
         # Drain the fixture and let the production child dispatch both selections.
         mode.write_text('complete')
@@ -1037,10 +1151,12 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         self.assertEqual(motion.release_check(loop, self.root, first, direct)['result'], 'pass')
         loop.write_atomic(folder / 'runs/matching-revision.json', {'result': 'pass', 'commit': first})
         self.assertEqual(motion.release_check(loop, self.root, first)['result'], 'pass')
-        self.motion_scheduler_loss(loop, motion, profile, child, mode)
 
-    def motion_scheduler_loss(self, loop, motion, profile, fixture, mode):
-        state = mode.parent
+    def test_quiet_process_loss(self):
+        import native_motion_schedule as motion
+
+        loop, profile, state = self.quiet_motion_fixture()
+        mode = state / 'fixture-mode'
         scheduler = """
 import sys
 from pathlib import Path
@@ -1048,67 +1164,105 @@ from native_motion_schedule import batch, orchestrate, report_code
 loop = orchestrate()
 root = Path.cwd()
 profile = loop.profile(root)
-profile.update(merge='local')
-raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1])))
+profile.update(merge='local', branch='main')
+raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or None)))
 """
-        self.set_fixture_file('scripts/exact_baselines.py', fixture.read_text().replace('    code = 0', '''
-    if name == 'apple_tile_m1' and case == 'kill-scheduler':
-        import subprocess
-        code = """
-import os, signal, sys, time
-from pathlib import Path
-state = Path(sys.argv[1])
-signal.signal(signal.SIGTERM, lambda *_: (state / 'cleaning-motion').touch())
-marker = state / 'live-motion-pid'
-marker.write_text(str(os.getpid()))
-marker.replace(state / 'live-motion')
-while not (state / 'release-motion').exists(): time.sleep(0.02)
-"""
-        with subprocess.Popen([sys.executable, '-c', code, str(state)], process_group=0) as child:
-            child.wait()
-    code = 0'''))
-        self.commit('fixture for scheduler loss with a live matrix group')
         revision = self.git('rev-parse', 'HEAD')
-        mode.write_text('kill-scheduler')
         live = state / 'live-motion'
         release = state / 'release-motion'
-        pending = state / 'native-motion' / f'release-{revision}-pending.json'
-        for signum in (signal.SIGTERM, signal.SIGKILL):
-            with self.subTest(signal=signum.name):
-                with subprocess.Popen([sys.executable, '-c', scheduler, revision], cwd=self.root) as process:
+        cleaning = state / 'cleaning-motion'
+        motion_state = state / 'native-motion'
+        quiet = state / loop.QUIET_FILE
+        pending = motion_state / f'release-{revision}-pending.json'
+        resources = [state / 'locks' / name for name in ('gpu', 'merge')]
+
+        def wait(predicate, description, timeout=15):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if result := predicate():
+                    return result
+                time.sleep(0.025)
+            self.fail(f'did not observe {description}')
+
+        for victim, signum in (('publisher', signal.SIGTERM), ('supervisor', signal.SIGTERM),
+                              ('verifier', signal.SIGKILL), ('scheduler', signal.SIGKILL)):
+            with self.subTest(victim=victim, signal=signum.name):
+                for marker in (live, release, cleaning):
+                    marker.unlink(missing_ok=True)
+                mode.write_text('orphan-corrupt' if victim == 'publisher' else 'interrupt-live')
+                runner_revision = '' if victim == 'publisher' else revision
+                tree = state / 'main-checks/native-motion/checkout'
+                before = set(tree.glob(motion.MOTION_RECORD))
+                with subprocess.Popen([sys.executable, '-c', scheduler, runner_revision],
+                                      cwd=self.root) as process:
                     try:
-                        deadline = time.monotonic() + 15
-                        while not live.exists() and process.poll() is None and time.monotonic() < deadline:
-                            time.sleep(0.025)
+                        wait(live.is_file, 'live matrix group')
                         stage = int(live.read_text())
-                        process.send_signal(signum)
-                        self.assertEqual(process.wait(timeout=10), -signum)
+                        claim = json.loads(quiet.read_text())
+                        run = motion_state / 'runs' / claim['motion_token']
+                        if victim == 'publisher':
+                            wait(cleaning.is_file, 'terminal M2 failure with cleanup in flight')
+                            record_path, = set(tree.glob(motion.MOTION_RECORD)) - before
+                            raw = json.loads(record_path.read_text())
+                            self.assertIs(raw['passed'], False)
+                            self.assertIn('producer frame digest differs', raw['error'])
+                        if victim == 'supervisor':
+                            processes = subprocess.check_output(['ps', '-axww', '-o', 'pid=,ppid=,command='], text=True)
+                            supervisor, = [int(cols[0]) for row in processes.splitlines()
+                                           if len(cols := row.split(None, 2)) == 3 and cols[1] == str(process.pid)
+                                           and '--supervise-motion ' in cols[2]]
+                            os.kill(supervisor, signum)
+                            wait(cleaning.is_file, 'scheduler draining the supervisor session')
+                            self.assertIsNone(process.poll())
+                        elif victim == 'verifier':
+                            verifier = int((state / 'verifier-pid').read_text())
+                            self.assertTrue(loop.pid_alive(verifier))
+                            os.kill(verifier, signum)
+                            wait(cleaning.is_file, 'supervisor draining after verifier exit')
+                            self.assertIsNone(process.poll())
+                        else:
+                            process.send_signal(signum)
+                            self.assertEqual(process.wait(timeout=10), -signum)
                         self.assertTrue(loop.pid_alive(stage))
-                        for resource in ('gpu', 'merge'):
-                            self.assertTrue(loop.lock_tickets(state / 'locks' / resource))
-                        if signum == signal.SIGKILL:
-                            blocked = motion.batch(loop, self.root, profile, release=revision)
-                            self.assertEqual(blocked['result'], 'unjudged')
-                            self.assertIn('another batch', blocked['reason'])
-                        self.assertFalse((state / 'native-motion/passes' / f'{revision}.json').exists())
+                        self.assertTrue(all(loop.lock_tickets(path) for path in resources))
+                        self.assertIsNone(loop.take_file_lock(state / 'run-CHECKED.lock'))
+                        self.assertFalse((run / 'dispatch.json').exists())
+                        self.assertEqual(loop.quiet_claim(self.root), claim)
+                        blocked = motion.batch(loop, self.root, profile, release=revision)
+                        self.assertEqual(blocked['result'], 'unjudged')
+                        self.assertIn('another quiet reservation', blocked['reason'])
+                        self.assertFalse((motion_state / 'passes' / f'{revision}.json').exists())
+                        release.touch()
+                        if victim in ('supervisor', 'verifier'):
+                            self.assertEqual(process.wait(timeout=10), 1)
                     finally:
                         release.touch()
                         if process.poll() is None:
                             process.kill()
                             process.wait()
-                deadline = time.monotonic() + 15
-                while loop.lock_tickets(state / 'locks/gpu') and time.monotonic() < deadline:
-                    time.sleep(0.025)
+                        wait(lambda: not any(loop.lock_tickets(path) for path in resources), 'capacity release')
                 self.assertFalse(loop.pid_alive(stage))
-                self.assertFalse(loop.lock_tickets(state / 'locks/gpu'))
-                self.assertFalse(loop.lock_tickets(state / 'locks/merge'))
-                if signum == signal.SIGTERM:
-                    self.assertIn('stopped before publishing', json.loads(pending.read_text())['reason'])
-                live.unlink()
-                release.unlink()
+                self.assertIsNone(loop.quiet_claim(self.root))
+                self.assertFalse(quiet.exists())
+                result = json.loads((run / 'dispatch.json').read_text())
+                self.assertEqual((result['revision'], result['run']), (revision, run.name))
+                if victim == 'scheduler':
+                    self.assertEqual(result['result'], 'unjudged')
+                    self.assertIn('stopped before publishing', result['reason'])
+                    self.assertEqual(json.loads(pending.read_text())['reason'], result['reason'])
+                elif victim in ('supervisor', 'verifier'):
+                    self.assertEqual(result['result'], 'fail')
+                    self.assertIn(f'motion exited {-signum}', result['reason'])
+                else:
+                    self.assertEqual(result['result'], 'fail')
+                    self.assertIn('producer frame digest differs', result['reason'])
+                    self.assertEqual(motion.batch(loop, self.root, profile), result)
+                    self.assertFalse((motion_state / 'pending.json').exists())
+                print(f'{victim} {signum.name}: held admission through capture cleanup; '
+                      f'{json.dumps(result)}')
         mode.write_text('complete')
         self.assertEqual(motion.batch(loop, self.root, profile, release=revision)['result'], 'pass')
-        print('SIGTERM and SIGKILL left GPU and admission held through orphaned matrix cleanup; replacement passed afterward')
+        print('a new release run passed after the interrupted runs released the quiet claim and capacity')
 
 
 class ChromeTests(unittest.TestCase):

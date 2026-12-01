@@ -1,8 +1,11 @@
 """Exercise the production motion CLI contract with controlled build and matrix stages."""
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -18,9 +21,29 @@ claim = json.loads(quiet.read_text())
 assert claim['motion_token'] == token
 assert (state / 'locks/gpu').is_dir()
 holds = [json.loads(path.read_text()) for path in (state / 'locks/gpu').glob('*.hold')]
-assert any(row['pid'] == claim['pid'] and row['use'] == 'alone' for row in holds)
+assert any(row['pid'] == claim['scheduler_pid'] and row['use'] == 'alone' for row in holds)
 case = (state / 'fixture-mode').read_text()
 assert verifier.git('rev-parse', 'HEAD', root=root) == claim['revision']
+
+
+def cleanup_stage():
+    (state / 'verifier-pid').write_text(str(os.getpid()))
+    command = """
+import os, signal, sys, time
+from pathlib import Path
+state = Path(sys.argv[1])
+signal.signal(signal.SIGTERM, lambda *_: (state / 'cleaning-motion').touch())
+marker = state / 'live-motion-pid'
+marker.write_text(str(os.getpid()))
+marker.replace(state / 'live-motion')
+while not (state / 'release-motion').exists(): time.sleep(0.02)
+"""
+    child = subprocess.Popen([sys.executable, '-c', command, str(state)], process_group=0)
+    deadline = time.monotonic() + 10
+    while not (state / 'live-motion').exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert (state / 'live-motion').exists()
+    return child
 
 
 def stage(command, *, root, environment, stream, name, output, baseline, motion):
@@ -40,10 +63,14 @@ def stage(command, *, root, environment, stream, name, output, baseline, motion)
                 'revision': claim['revision'], 'binary_sha256': verifier.sha(root / 'target/release/v1-game'),
                 'diff_sha256': hashlib.sha256(b'').hexdigest()}
     code = 0
+    if name == 'apple_tile_m1' and case == 'interrupt-live':
+        cleanup_stage().wait()
     if name == 'apple_tile_m2':
         if case in ('interrupted', 'interrupted-corrupt'):
             quiet.unlink()
-        if case in ('corrupt', 'interrupted-corrupt'):
+        if case in ('corrupt', 'interrupted-corrupt', 'orphan-corrupt'):
+            if case == 'orphan-corrupt':
+                cleanup_stage()
             print('render-stall-motion: producer frame digest differs', file=stream)
             code = 1
         if case in ('incomplete', 'contradictory-unjudged', 'incomplete-wrong-revision'):

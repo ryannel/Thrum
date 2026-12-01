@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the lead's quiet native-motion batch or check the records for a release."""
 import argparse
-from contextlib import ExitStack
+from contextlib import contextmanager, ExitStack, suppress
 from datetime import datetime, timezone
 import fcntl
 import gzip
@@ -20,6 +20,8 @@ from exact_images_dispatch import (CHECK, WORKER_LOCK, capacity_descriptors, cap
                                    drain_capture, git, orchestrate, prune_archives, put, read, validate_pass)
 
 CHECK_GATE = 'native-motion-checks.lock'
+MOTION_RECORD = 'tmp/baseline-guard/motion-*/record.json'
+SCHEDULER_STOPPED = 'motion scheduler stopped before publishing a result'
 
 
 class BusyWindow(ValueError):
@@ -86,55 +88,36 @@ def report_code(record):
     return {'pass': 0, 'unjudged': 75, 'fail': 1}[record['result']]
 
 
-def supervise_motion(token, pending):
-    """Own capture cleanup even if the scheduler dies with a matrix in flight."""
-    command = device_command([sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token])
-    with subprocess.Popen(command, start_new_session=True, env=capture_environment(),
-                          stdin=subprocess.DEVNULL) as child:
-        try:
-            while child.poll() is None:
-                # The scheduler keeps this pipe open through its wait.
-                if select.select([sys.stdin], [], [], 0.1)[0]:
-                    break
-        finally:
-            drain_capture(child, Path.cwd())
-        if not select.select([sys.stdin], [], [], 0)[0]:
-            return child.returncode
-    with orchestrate().file_lock(pending.with_suffix('.lock')):
-        row = reservation(pending)
-        if row.get('run') == token:
-            put(pending, {**row, 'reason': 'motion scheduler stopped before publishing a result'})
-    return 75
-
-
-def motion_child(loop, root, revision, token, folder, pending, descriptors):
-    tree = loop.main_check_tree(root, 'native-motion', revision)
-    git(tree, 'clean', '-ffdq')
-    pattern = 'tmp/baseline-guard/motion-*/record.json'
-    before = set(tree.glob(pattern))
-    command = [sys.executable, str(Path(__file__).resolve()), '--supervise-motion', token, str(pending)]
-    log = folder / 'motion.log'
-    with log.open('w') as stream:
-        with subprocess.Popen(command, cwd=tree, stdin=subprocess.PIPE, start_new_session=True,
-                              pass_fds=descriptors, stdout=stream, stderr=subprocess.STDOUT) as supervisor:
-            try:
-                code = supervisor.wait()
-            finally:
-                supervisor.stdin.close()
-    records = set(tree.glob(pattern)) - before
+def motion_result(tree, revision, folder, before, code, *, supervisor_lost=False):
+    records = set(tree.glob(MOTION_RECORD)) - before
+    stopped = {'result': 'unjudged', 'reason': SCHEDULER_STOPPED}
+    interrupted = code is None or code < 0 or supervisor_lost
     if len(records) != 1:
-        return {'result': 'fail', 'reason': f'motion exited {code} without one run record: {log.read_text()[-2000:]}'}
+        if code is None and not records:
+            return stopped
+        log = (folder / 'motion.log').read_text()[-2000:]
+        return {'result': 'fail', 'reason': f'motion exited {code} without one run record: {log}'}
     path = records.pop()
     try:
-        record = read(path)
+        try:
+            record = read(path)
+        except json.JSONDecodeError:
+            # Interruption can cut a checkpoint write short. Without the
+            # verifier's exit or a readable record there is no verdict.
+            if code is None:
+                return stopped
+            raise
         seconds = record.get('seconds')
-        if (record.get('revision') != revision or record.get('selection') != 'realtime'
-                or type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
-            raise ValueError('wrong revision, selection or incomplete record')
+        if record.get('revision') != revision or record.get('selection') != 'realtime':
+            raise ValueError('wrong revision or selection')
         for captured in path.parent.iterdir():
             if captured.is_file() and captured.suffix in ('.gz', '.log', '.json'):
                 (folder / captured.name).write_bytes(captured.read_bytes())
-        if code == 0 and record.get('passed') is True:
+        if code is None and 'seconds' not in record:
+            return stopped
+        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
+            raise ValueError(f'motion exited {code} without a terminal record')
+        if (code == 0 or interrupted) and record.get('passed') is True:
             if record.get('error') or record.get('could_not_judge') or record.get('incomplete_capture'):
                 raise ValueError('contradictory passing motion verdict')
             expected = {}
@@ -146,13 +129,121 @@ def motion_child(loop, root, revision, token, folder, pending, descriptors):
             if record.get('comparisons') != expected:
                 raise ValueError('passing motion record differs from realtime matrix receipts')
             return {'result': 'pass', 'reason': 'both realtime matrices passed'}
-        if code == 75 and record.get('passed') is False and record.get('could_not_judge') is True:
+        if ((code == 75 or interrupted)
+                and record.get('passed') is False and record.get('could_not_judge') is True):
             condition = record.get('incomplete_capture')
             if isinstance(condition, str) and condition.strip() and record.get('error') == condition:
                 return {'result': 'unjudged', 'reason': condition}
         return {'result': 'fail', 'reason': record.get('error') or f'inconsistent motion verdict (exit {code})'}
     except (OSError, EOFError, ValueError, AttributeError, KeyError, TypeError) as error:
         return {'result': 'fail', 'reason': f'unreadable motion record: {error}'}
+
+
+def recover_motion(tree, revision, folder, pending, daily, result):
+    """Publish on scheduler loss while the supervisor still holds admission."""
+    loop = orchestrate()
+    dispatch = folder / 'dispatch.json'
+    if dispatch.is_file():
+        # A scheduler that died during publication may have written only this record.
+        record = read(dispatch)
+    else:
+        if result['result'] == 'pass':
+            claim = loop.quiet_claim(tree) or {}
+            if claim.get('motion_token') != folder.name or claim.get('revision') != revision:
+                result = {'result': 'unjudged', 'reason': 'quiet reservation lost'}
+        if result['result'] == 'unjudged' and result['reason'] != SCHEDULER_STOPPED:
+            result = {**result, 'reason': f'{SCHEDULER_STOPPED}; {result["reason"]}'}
+        record = {**result, 'revision': revision, 'at': loop.now(), 'run': folder.name}
+        put(dispatch, record)
+    if daily is not None:
+        put(daily, record)
+    if record['result'] == 'pass':
+        put(pending.parent / 'passes' / f'{revision}.json', record)
+    with loop.file_lock(pending.with_suffix('.lock')):
+        row = reservation(pending)
+        if row.get('revision') == revision and row.get('run', folder.name) == folder.name:
+            if record['result'] == 'unjudged':
+                put(pending, {**row, **record})
+            else:
+                pending.unlink()
+
+
+def hold_quiet_claim(quiet, token):
+    """Keep the live claim while either the scheduler or supervisor has the pipe."""
+    sys.stdin.buffer.read()
+    with orchestrate().file_lock(quiet.with_suffix('.json.lock')):
+        claim = reservation(quiet)
+        if claim.get('pid') == os.getpid() and claim.get('motion_token') == token:
+            quiet.unlink()
+
+
+@contextmanager
+def quiet_claim_process(loop, quiet, claim, descriptors):
+    command = [sys.executable, str(Path(__file__).resolve()), '--hold-quiet', str(quiet), claim['motion_token']]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, start_new_session=True, pass_fds=descriptors) as keeper:
+        try:
+            with loop.file_lock(quiet.with_suffix('.json.lock')):
+                if reservation(quiet) != claim:
+                    raise ValueError('quiet reservation changed before capture')
+                held_claim = {**claim, 'scheduler_pid': claim['pid'], 'pid': keeper.pid}
+                put(quiet, held_claim)
+                claim.update(held_claim)
+            yield keeper.stdin.fileno()
+        finally:
+            keeper.stdin.close()
+
+
+def supervise_motion(revision, folder, pending, daily):
+    """Keep admission until cleanup and publication, even after losing the scheduler."""
+    tree = Path.cwd()
+    before = set(tree.glob(MOTION_RECORD))
+    command = device_command([sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', folder.name])
+    # Share the supervisor's session, so either surviving process can identify
+    # and drain every capture group even if its original parent has exited.
+    with subprocess.Popen(command, process_group=0, env=capture_environment(),
+                          stdin=subprocess.DEVNULL) as child:
+        try:
+            while (code := child.poll()) is None:
+                if select.select([sys.stdin], [], [], 0.1)[0]:
+                    code = child.poll()
+                    break
+        finally:
+            drain_capture(os.getsid(0), tree)
+    result = motion_result(tree, revision, folder, before, code)
+    put(folder / 'supervisor-result.json', result)
+    # EOF without an acknowledgement transfers publication to the supervisor.
+    if not sys.stdin.buffer.read(1):
+        recover_motion(tree, revision, folder, pending, daily, result)
+    return report_code(result)
+
+
+@contextmanager
+def motion_child(loop, root, revision, folder, pending, daily, descriptors):
+    tree = loop.main_check_tree(root, 'native-motion', revision)
+    git(tree, 'clean', '-ffdq')
+    before = set(tree.glob(MOTION_RECORD))
+    command = [sys.executable, str(Path(__file__).resolve()), '--supervise-motion',
+               revision, str(folder), str(pending), str(daily) if daily else '']
+    receipt = folder / 'supervisor-result.json'
+    with (folder / 'motion.log').open('w') as stream:
+        with subprocess.Popen(command, cwd=tree, stdin=subprocess.PIPE, start_new_session=True,
+                              pass_fds=descriptors, stdout=stream, stderr=subprocess.STDOUT) as supervisor:
+            try:
+                while not receipt.is_file() and supervisor.poll() is None:
+                    time.sleep(0.1)
+                if receipt.is_file():
+                    yield read(receipt)
+                else:
+                    # The supervisor exited before reporting cleanup. Its PID
+                    # is also the capture session ID, including before receipt.
+                    drain_capture(supervisor.pid, tree)
+                    yield motion_result(tree, revision, folder, before, supervisor.returncode, supervisor_lost=True)
+                with suppress(BrokenPipeError):
+                    supervisor.stdin.write(b'1')
+                    supervisor.stdin.flush()
+            finally:
+                with suppress(BrokenPipeError):
+                    supervisor.stdin.close()
 
 
 def batch(loop, root, profile, release=None):
@@ -241,31 +332,30 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             defer('motion started; a terminal record is pending', run=token)
             if not release:
                 put(daily, {'revision': revision, 'result': 'running', 'run': token})
-            try:
-                common = Path(loop.git_common_dir(root))
-                inherited = [gate.fileno(), *descriptors, *capacity_descriptors(common, ('merge', 'gpu'))]
-                result = motion_child(loop, root, revision, token, folder, pending, inherited)
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                result = {'result': 'fail', 'reason': f'motion child: {error}'}
-            current = reservation(quiet)
-            if current != claim and result['result'] != 'fail':
-                result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
-            busy = [job for job in busy_work(loop, root, reserved_profile) if job != 'gpu has competing work']
-            if busy and result['result'] != 'fail':
-                result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)
-                          + '; ' + result['reason']}
-            record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
-            capacity['exit'] = report_code(record)
-            put(folder / 'dispatch.json', record)
-            if not release:
-                put(daily, record)
-            if record['result'] == 'pass':
-                put(passed, record)
-                update_pending()
-            elif record['result'] == 'unjudged':
-                update_pending(record)
-            else:
-                update_pending()
+            with ExitStack() as capture:
+                try:
+                    common = Path(loop.git_common_dir(root))
+                    inherited = [gate.fileno(), *descriptors, *capacity_descriptors(common, ('merge', 'gpu'))]
+                    claim_pipe = capture.enter_context(quiet_claim_process(loop, quiet, claim, inherited))
+                    result = capture.enter_context(motion_child(
+                        loop, root, revision, folder, pending, None if release else daily, [*inherited, claim_pipe]))
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    result = {'result': 'fail', 'reason': f'motion child: {error}'}
+                current = reservation(quiet)
+                if current != claim and result['result'] != 'fail':
+                    result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
+                busy = [job for job in busy_work(loop, root, reserved_profile) if job != 'gpu has competing work']
+                if busy and result['result'] != 'fail':
+                    result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)
+                              + '; ' + result['reason']}
+                record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
+                capacity['exit'] = report_code(record)
+                put(folder / 'dispatch.json', record)
+                if not release:
+                    put(daily, record)
+                if record['result'] == 'pass':
+                    put(passed, record)
+                update_pending(record if record['result'] == 'unjudged' else None)
             prune_archives((state / 'runs').glob('*/dispatch.json'), 'result', failure='fail', unjudged='unjudged')
             return record
     finally:
@@ -329,6 +419,10 @@ def main():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 4 and sys.argv[1] == '--supervise-motion':
-        raise SystemExit(supervise_motion(sys.argv[2], Path(sys.argv[3])))
+    if len(sys.argv) == 4 and sys.argv[1] == '--hold-quiet':
+        hold_quiet_claim(Path(sys.argv[2]), sys.argv[3])
+        raise SystemExit(0)
+    if len(sys.argv) == 6 and sys.argv[1] == '--supervise-motion':
+        revision, folder, pending, daily = sys.argv[2:]
+        raise SystemExit(supervise_motion(revision, Path(folder), Path(pending), Path(daily) if daily else None))
     raise SystemExit(main())
