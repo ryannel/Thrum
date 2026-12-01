@@ -320,5 +320,9 @@ mismatch. Verify the failing condition against the fix with the identity checks 
 When the shared Mac supports comparable orders, measure the valley and exit spread for each
 build and arm on Mac Portable and hardware Chrome. Apply WP4’s cross-order host screen and
 identify the release used on each side, including any change needed for the launch fix.
+For each Chrome route, compare the baseline Wasm across orders and the shipping Wasm across
+orders. For each build and arm, report the absolute difference between the two p50 values and
+between the two p95 values. Use intervals between presented submissions for the control and
+completed GPU spans for the detailed and fixed-workload arms. WP4.2 reports callback spacing separately.
 These measurements remain pending while the host screen refuses the repeats. The Apple tile
 stopping rule applies only to its tail investigation.

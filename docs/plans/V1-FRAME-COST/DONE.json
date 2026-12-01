@@ -441,8 +441,8 @@
         },
         {
           "id": "WP8.6",
-          "statement": "When host conditions permit a matched repeat, the hardware Chrome WebGPU Portable valley and exit rows handed over by WP4 have measured baseline and shipping repeat spread in the control, detailed and fixed-workload arms. The account identifies the compared Wasm builds and retains the receipts and host traces for both orders.",
-          "ask": "Can the reviewer reproduce each route's callback or GPU timing spread from the corresponding receipts for the same Wasm build and arm in opposite orders? Do their host traces pass the WP4 cross-order screen?",
+          "statement": "For valley and exit on hardware Chrome WebGPU Portable, the account gives p50 and p95 repeat spread for each identified Wasm build (baseline and shipping) once the opposite orders pass WP4's host screen. It measures intervals between presented submissions in the control arm and completed GPU spans in the detailed and fixed-workload arms. It retains both orders' receipts and host traces.",
+          "ask": "For each route and build, can the reviewer reproduce the absolute differences between orders at p50 and at p95 from presented-submission intervals in the control receipts and from completed GPU spans in the detailed and fixed-workload receipts, comparing each arm with itself? Do the paired host traces pass WP4's cross-order screen for each comparison?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
