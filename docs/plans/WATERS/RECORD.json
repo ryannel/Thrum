@@ -3310,7 +3310,7 @@
         {
           "verdict": "fail",
           "commit": "b7526d52f51012837e4e634ad7c1180da50776dd",
-          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP14-review-4.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "pass",
@@ -3347,6 +3347,40 @@
             "turns": 1
           },
           "at": "2026-12-01T14:13:36Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "1c340915a188e5288a8bf1d65ed8aecff1a2e075",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "pass",
+            "WP14.7": "pass",
+            "WP14.8": "pass",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "summary": "All ten items pass. On Metal and in Chrome the bank, ridge and trees stay in the calm water when their sources leave the frame, and the first ripples stretch their reflections beneath the same shoreline. The whole reflected ridge looks steady through the dawn craft crossing at 67% render scale. WP32 tracks the small moving staircase on its right slope.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 176289,
+            "cached": 6718976,
+            "output": 16862,
+            "turns": 1
+          },
+          "at": "2026-12-01T15:35:07Z"
         }
       ],
       "authorised": {
@@ -3383,6 +3417,13 @@
           "output": 258121,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "1c340915a188e5288a8bf1d65ed8aecff1a2e075",
+        "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+        "checked": "d8728f031733c3244b05f6f9ea670ad4bae59a06",
+        "at": "2026-12-01T15:35:07Z"
       }
     },
     "WP16": {
