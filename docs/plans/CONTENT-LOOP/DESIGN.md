@@ -649,6 +649,9 @@ progress. This leaves the production recorder free to take whatever is ready on 
 With the same edit ready on both hosts, drive their clocks and submissions together. Establish positive
 committed bytes on both while the old generation is still drawn. Then one host repeatedly encodes and
 discards while the other advances without rendering. Use `recorded_last_copy` to witness a discarded
-final copy of this edit before retrying it. Compare the drawn generation on each paired submission,
-the swap's upload frames and bytes, and the final pixels. This tests the real copy cursor and submission
-boundary on both indexed paths even when one loader finishes much later than the other.
+final copy of this edit before retrying it. Compare the drawn generation on each paired submission.
+For each host, sum `CookedStats::last_frame_copy_bytes` once after each submission, from the first
+compared submission through the one that switches to the edit, inclusive. Discards and clock advances
+without rendering contribute no sample. Compare those totals, the swap's `upload_frames` and the final
+pixels on both indexed paths. A retry that submits a copy twice adds bytes to the discard host's total
+even when the planned size in `SwapRecord::uploaded_bytes` and the final pixels agree.

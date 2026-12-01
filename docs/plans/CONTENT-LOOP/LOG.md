@@ -218,3 +218,7 @@
   at “part of the edit was committed”. The revision changed only the status page. The native loader
   reports the generation before posting and filling it, so a submitted frame can legally copy zero bytes.
   WP7 synchronizes both fixtures on filled staging before comparing the discard and control hosts.
+
+- 2026-12-01 WP7 design review, Must Fix 1. The design and WP7.1 now compare each host's sum of
+  `last_frame_copy_bytes` over submitted frames from the first compared submission through the switch.
+  This exposes extra bytes submitted on retry even when both swaps report the same planned size.
