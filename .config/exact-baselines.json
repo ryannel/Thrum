@@ -40,7 +40,7 @@
         "milestone": "WP5",
         "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
-      "pin": "a2a0af1e092647d1f29d9b737f7a88cbdc9d68f2992167bc90cf6afb57d7323c"
+      "pin": "2ae9b0181f269ebf7be3fc8ebae2596f047cd833c4b0638bb958886e066da73c"
     },
     {
       "id": "chrome-day-sdr",
@@ -61,7 +61,7 @@
         "milestone": "WP5",
         "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
-      "pin": "48f289f82cac6feeb983b28c279f137f455254049923372db217c4b9203be47d"
+      "pin": "780e2f2417bf85be0cd5269677c0200d6f2c2671f96493f6f648637b0fcd98dd"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -82,7 +82,7 @@
         "milestone": "WP5",
         "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
-      "pin": "bddd1086a573c934b0cd134bd5f5ac8da53dd13117b2d1cd5bed81a3432e0764"
+      "pin": "5c2a749f5b90142e9bad155dcda3f65949b86f79ebb1db75d786146e1b923ade"
     },
     {
       "id": "chrome-night-sdr",
@@ -103,7 +103,7 @@
         "milestone": "WP5",
         "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
-      "pin": "3d715f16fa74396897d034452e99f33e39671ff85a92a947dd64536715aa0148"
+      "pin": "9c32467988bff3abcf9c31e7c20653de965974e1a0679798d195d62d16f6718c"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -124,7 +124,7 @@
         "milestone": "WP5",
         "reason": "Confirm the motion scheduler outlived the realtime capture before a pass"
       },
-      "pin": "f8badf255e0229fdc4345ba6297857af3b71cb3e3e7187f6044a89b173a2e2f6"
+      "pin": "2cf70f55f3b6dc29c7995e239b217cae9e07a4473b4fff82793ca3059baefb39"
     }
   ],
   "retired": []
