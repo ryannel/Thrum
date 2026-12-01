@@ -380,21 +380,21 @@ impl Loader {
                 std::thread::park_timeout(self.config.poll_interval);
                 continue;
             };
-            match filler.fill_until(stop, Instant::now() + self.config.poll_interval) {
+            let progress = filler.fill_until(stop, Instant::now() + self.config.poll_interval);
+            // Done is reached after the final filled chunk is queued and its lock released.
+            #[cfg(feature = "staging-probe")]
+            if progress == Progress::Done {
+                report(&self.stats, stop, |stats| {
+                    stats.filled_staging = filling_publication;
+                });
+            }
+            match progress {
                 Progress::Waiting => {}
                 Progress::Failed(reason) => {
                     self.fail(stop, &reason);
                     filling = None;
                 }
-                Progress::Done => {
-                    // Done is reached after the final filled chunk is queued and its lock released.
-                    #[cfg(feature = "staging-probe")]
-                    report(&self.stats, stop, |stats| {
-                        stats.filled_staging = filling_publication;
-                    });
-                    filling = None;
-                }
-                Progress::Stopped => filling = None,
+                Progress::Done | Progress::Stopped => filling = None,
             }
         }
     }

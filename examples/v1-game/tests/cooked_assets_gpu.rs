@@ -364,17 +364,24 @@ fn wait_filled_staging(
         Duration::from_secs(30),
         || {
             device.poll(wgpu::PollType::Poll).expect("GPU progress");
-            let stats = stats.lock().expect("stats");
-            assert!(stats.errors.is_empty(), "loader errors: {:?}", stats.errors);
-            let progress = (stats.staged, stats.filled_staging, stats.staging_bytes);
+            let progress = {
+                let stats = stats.lock().expect("stats");
+                assert!(stats.errors.is_empty(), "loader errors: {:?}", stats.errors);
+                (
+                    stats.drawn,
+                    stats.staged,
+                    stats.filled_staging,
+                    stats.staging_bytes,
+                )
+            };
             if previous_progress != Some(progress) {
+                let (drawn, staged, filled, bytes) = progress;
                 eprintln!(
-                    "Waiting for generation {generation} based on {base}: drawn {:?}, staged {:?}, last fully queued {:?}, staging allocation {} bytes",
-                    stats.drawn, progress.0, progress.1, progress.2,
+                    "Waiting for generation {generation} based on {base}: drawn {drawn:?}, staged {staged:?}, last fully queued {filled:?}, staging allocation {bytes} bytes",
                 );
                 previous_progress = Some(progress);
             }
-            (stats.filled_staging == Some((generation, Some(base)))).then_some(())
+            (progress.2 == Some((generation, Some(base)))).then_some(())
         },
     );
 }
