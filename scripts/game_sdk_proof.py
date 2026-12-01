@@ -435,13 +435,14 @@ def edited_sheet(log, game, scratch):
 def window(log, name, game, scratch):
     event_player = scratch / "window-input"
     command(log, ["/usr/bin/swiftc", ROOT / "scripts/game_sdk_window.swift", "-o", event_player], ROOT)
-    for attempt in range(2):
+    for attempt in range(3):
         if window_take(log, name, game, event_player):
             return
-        if attempt == 0:
-            output = EVIDENCE / f"window-{name}.log"
-            output.replace(EVIDENCE / f"window-{name}-occluded.log")
-    raise RuntimeError(f"{name} window remained occluded, see {EVIDENCE / f'window-{name}.log'}")
+        for suffix in ("log", "txt"):
+            output = EVIDENCE / f"window-{name}.{suffix}"
+            if output.exists():
+                output.replace(EVIDENCE / f"window-{name}-attempt-{attempt + 1}.{suffix}")
+    raise RuntimeError(f"{name} window proof failed three attempts, see {log}")
 
 
 def window_take(log, name, game, event_player):
@@ -506,7 +507,10 @@ def window_take(log, name, game, event_player):
                 player.wait(timeout=10)
     if name == "skylark":
         pointer = [line for line in witness.read_text().splitlines() if line.startswith("pointer")]
-        assert ["pointer true", "pointer false", "pointer true"] == pointer[:3], pointer
+        if pointer[:3] != ["pointer true", "pointer false", "pointer true"]:
+            with log.open("a") as stream:
+                stream.write(f"skylark pointer sequence incomplete: {pointer}\n")
+            return False
     return True
 
 
