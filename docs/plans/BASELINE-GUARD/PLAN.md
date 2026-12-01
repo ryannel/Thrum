@@ -66,3 +66,8 @@ passing record with both native fixed matrices, four complete 481-sample Chrome 
 matching proving Wasm receipts for WP4.3. The [builder's handoff](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md)
 locates the passing dispatch fixtures and the failed run. The lead owns the stale scheduled checkout.
 [Chrome day ruling](../ARCHITECTURE.md#ruling-on-the-chrome-day-sun-filter)
+
+For the [1 December review](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-review.md), fix all three
+findings on the WP4 branch. WP4.2 bounds the next review to one loss each of the quiet scheduler, motion
+supervisor and verifier. Further kill orders and timing permutations are outside its acceptance criteria.
+WP4.4 covers legacy exact-verifier cleanup after normal exit and crash.

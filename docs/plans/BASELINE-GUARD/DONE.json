@@ -218,12 +218,12 @@
         },
         {
           "id": "WP4.2",
-          "statement": "The recurring quiet job defers a busy window before device work, admits a drained and reserved window once, and runs both realtime selections on one main revision. Complete, explicitly incomplete and corrupt results produce respectively a pass, an unjudged record with the condition, and a failure. Losing the reservation leaves timing unjudged and never masks a known integrity failure. Release qualification requires exact and motion passes on its own revision. Guard: scheduler and runner tests drive busy, admitted, interrupted, incomplete, corrupt, and wrong-revision cases with a controlled scheduler and child.",
-          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
+          "statement": "A busy quiet window leaves the main revision due before device work starts. A drained, reserved window runs both realtime selections once on that revision. Complete motion passes, explicitly incomplete motion is unjudged with its condition, and corrupt motion fails. Reservation loss before a terminal verdict leaves timing unjudged. A recorded terminal verdict survives loss of any one scheduling process and is published with its reason for the same run and revision. The quiet claim and GPU and merge capacity remain held until the last process started by the run exits, whichever process exits first. Release qualification requires exact and motion passes on the release revision.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_quiet_process_loss",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "ask": "Trace the recurring trigger from the lead's schedule through reservation, child invocation and result publication. Does it drain competing work and exclude new starts for the run, leave a missed window due, and release capacity on exit? Can either ordinary check accidentally start or claim this motion run?",
+          "ask": "Read the controlled quiet-job tests for three independent runs. In the first, the scheduler receives SIGTERM after M2 records a digest failure, while a stage is draining. Does the published verdict retain the failure and its reason on the original run and revision? In the second, the motion supervisor receives SIGTERM while its capture lives in its own session. In the third, the verifier is killed while a stage it started is alive. In each run, do the quiet claim and the GPU and merge tickets exclude competing work while the surviving child or stage lives, then become available after it exits? Do the admission fixtures show that a missed window stays due and neither ordinary check can start or claim motion coverage?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         },
@@ -237,6 +237,15 @@
           "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
+        },
+        {
+          "id": "WP4.4",
+          "statement": "After a pre-WP4 exact verifier exits normally or crashes, cleanup drains its surviving capture stages. It sends SIGTERM or SIGKILL only to PIDs or process groups recorded as started by that run. An independent observer in its own process group in the same checkout receives neither signal and remains alive.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_legacy_capture_cleanup",
+          "ask": "On both legacy exit paths, can each cleanup signal target be traced to a PID or process group the run started? Does the fixture observe an owned stage exit and the independent observer survive without a signal in the same working directory? Check that working directory is never used to select a signal target.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 3,
