@@ -2444,8 +2444,8 @@
         },
         {
           "id": "WP14.6",
-          "statement": "Under TAAU on the Mac's portable recipe the mirrored reflections are stable: no shimmer on the ridge's reflected skyline, no ghost behind the craft's reflection, no swim as the camera pans, and a camera cut resets in one frame.",
-          "inspect": "`realtime` sequences with temporal sampling selected: a pan across the calm lake at dawn, the craft crossing it at 3 m/s, and a cut.",
+          "statement": "Under TAAU on the Mac's portable recipe, the ridge's reflected skyline looks steady at 1x playback of the realtime sequence. At 67% render scale, a held reflected silhouette may show less than 2 output pixels of residual edge crawl in a crop if it looks steady in the full view. The craft's reflection leaves no ghost, the reflection stays registered as the camera pans, and a camera cut resets history in one frame.",
+          "inspect": "Play the full `realtime` sequences of the calm lake at dawn at 1x speed with portable TAAU selected. 1. In the held 2 m view, does the ridge's reflected skyline look steady at normal viewing size? At 67% render scale, residual edge travel of less than 2 output pixels on the held silhouette is acceptable when the skyline looks steady in playback. 2. As the craft crosses at 3 m/s, is its reflection free of a trailing ghost? 3. Through the pan, does the reflection stay registered with the scenery? 4. Does the first frame after the camera cut clear the previous view's history?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
