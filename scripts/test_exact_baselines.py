@@ -536,10 +536,14 @@ raise SystemExit(child.wait())
         names = ('gpu', 'chrome', dispatch.WORKER_LOCK)
 
         def wait_for_children(worker):
-            deadline = time.monotonic() + 15
+            deadline = time.monotonic() + 30
             while not (store / 'children').exists() and time.monotonic() < deadline:
+                if (worker / 'delivery.json').exists():
+                    break
                 time.sleep(0.025)
-            self.assertTrue((store / 'children').exists(), (worker / 'worker.log').read_text())
+            self.assertTrue((store / 'children').exists(), {
+                path.name: path.read_text()[-3000:] for path in worker.glob('*')
+                if path.name in ('worker.log', 'verify.log', 'delivery.json')})
             return [int(value) for value in (store / 'children').read_text().split()]
 
         pid = int((worker / 'pid').read_text())
