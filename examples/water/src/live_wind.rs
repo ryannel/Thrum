@@ -109,6 +109,13 @@ pub(super) enum Route {
 }
 
 impl Route {
+    fn response_seconds(self) -> f64 {
+        match self {
+            Self::IslandMirrors => 2.4,
+            Self::OpenSea | Self::HighLakeCraft => RESPONSE_SECONDS,
+        }
+    }
+
     pub(super) fn spectrum(self, target: Target, forcing: &Forcing) -> Result<Spectrum, SeaError> {
         let mut spectrum = Spectrum::build(forcing)?;
         if self == Self::HighLakeCraft {
@@ -597,6 +604,7 @@ pub(super) fn install_run(
     let mut committed_revision = 0;
     let mut initial_spectrum = Some(initial_spectrum);
     let mut source = None;
+    let response = controls.route.response_seconds();
     let keys = if stages.1.is_some() {
         &KEYS[..]
     } else {
@@ -621,15 +629,9 @@ pub(super) fn install_run(
             let request = pending.lock().expect("water edits").take();
             if let Some(initial) = initial_spectrum.take() {
                 let (sea, shelter) = initial.into_parts();
-                let initial = LiveForcing::new(
-                    endpoint,
-                    sea,
-                    shelter,
-                    step,
-                    HISTORY_TICKS,
-                    RESPONSE_SECONDS,
-                )
-                .expect("validated initial sea field");
+                let initial =
+                    LiveForcing::new(endpoint, sea, shelter, step, HISTORY_TICKS, response)
+                        .expect("validated initial sea field");
                 *field = Some(if controls.route == Route::IslandMirrors {
                     initial.with_authored_attenuation()
                 } else {
@@ -643,7 +645,7 @@ pub(super) fn install_run(
                             revision: 0,
                             stage: current_stages(&map),
                         },
-                        response: Some(RESPONSE_SECONDS),
+                        response: Some(response),
                     });
                 }
             }
@@ -683,9 +685,9 @@ pub(super) fn install_run(
             if let Some((request, result)) = worker.take_ready(endpoint.tick)
                 && request.revision > committed_revision
             {
-                match result.and_then(|target| {
-                    commit_target(field, endpoint, request, target, RESPONSE_SECONDS)
-                }) {
+                match result
+                    .and_then(|target| commit_target(field, endpoint, request, target, response))
+                {
                     Ok(()) => {
                         current = request.target;
                         committed_revision = request.revision;
@@ -700,7 +702,7 @@ pub(super) fn install_run(
                             capture.record(replay::Admission {
                                 source: endpoint,
                                 request,
-                                response: Some(RESPONSE_SECONDS),
+                                response: Some(response),
                             });
                         }
                     }

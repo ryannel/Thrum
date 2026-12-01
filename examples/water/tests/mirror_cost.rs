@@ -8,17 +8,20 @@ const EXTENT: [u32; 2] = [2560, 1440];
 
 pub(super) fn run(gpu: &thrum_test_support::Gpu, output: &Path) {
     let views: Vec<_> = [
-        ("lake", 15, Wind::Calm),
-        ("sea-under-island", 16, Wind::Trade),
+        ("lake", 15, Wind::Calm, [12.0, 0.0]),
+        ("sea-under-island", 16, Wind::Trade, [0.0, 12.0]),
     ]
     .into_iter()
-    .map(|(name, view, wind)| {
+    .map(|(name, view, wind, levels)| {
         let prior = arm(gpu, view, wind, None);
         let arms: Vec<_> = (0..=2)
             .map(|count| arm(gpu, view, wind, Some(count)))
             .collect();
         assert!(arms.iter().all(|arm| arm["camera"] == prior["camera"]));
-        json!({"name":name, "view":view, "wind":format!("{wind:?}"), "prior":prior, "arms":arms})
+        json!({
+            "name":name, "view":view, "wind":format!("{wind:?}"),
+            "levels":levels, "prior":prior, "arms":arms
+        })
     })
     .collect();
     let record = json!({

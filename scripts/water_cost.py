@@ -1928,7 +1928,7 @@ def mirror_cost():
         prior_passes = mirror_pass_medians(prior['frames'])
         prior.update({
             'commit': commit,
-            'treatment': 'Same authored view with the pre-mirror screen-space optics path enabled',
+            'treatment': 'Pre-mirror screen-space optics reconstructed on this revision at the same camera',
             'main_opaque_median_ms': prior_passes['synthetic forward opaque'],
             'pass_medians_ms': prior_passes,
         })
@@ -1940,6 +1940,9 @@ def mirror_cost():
             assert frames and all(frame['passes_ms'] for frame in frames), 'missing GPU timestamps'
             expected = arm['count']
             actual = {len(frame['active_levels']) for frame in frames}
+            assert all(sorted(frame['active_levels']) == sorted(view['levels'][:expected]) for frame in frames), (
+                f'{view["name"]}: mismatched active water levels with count {expected}'
+            )
             pass_medians = mirror_pass_medians(frames)
             by_phase = {}
             for name, advances in [('tick', True), ('repeat', False)]:
@@ -1973,8 +1976,8 @@ def mirror_cost():
                         'tripwire': 'pass cost at least 25% above the prior view',
                         'pass': name, 'arm': expected, 'previous_ms': previous_ms,
                         'current_ms': reading, 'zero_view_ms': zero_passes.get(name),
-                        'finding': ('The same-batch zero-view median also exceeds the prior run. The older '
-                                    'capture and the current shared-load scene cannot isolate this change.'
+                        'finding': ('The same-batch zero-view median also exceeds the reconstructed reference. '
+                                    'This comparison includes mirror capability setup and shared machine load.'
                                     if zero_passes.get(name, 0) >= 1.25 * previous_ms else
                                     'This pass is higher with mirrors active in this shared-load take. The '
                                     'pass values and interval overlaps are retained for a quiet repeat.'),
@@ -1986,8 +1989,10 @@ def mirror_cost():
                     'secondary_opaque_ms': summary['secondary_opaque_median_ms'],
                     'mirror_filter_ms': summary['filter_median_ms'],
                     'five_largest_passes_ms': sorted(pass_medians.items(), key=lambda row: -row[1])[:5],
-                    'finding': ('The same scene without mirror work also exceeds the interval. The pass '
-                                'breakdown isolates the named secondary draws and filter from the rest of the window.'),
+                    'finding': ('The same scene without mirror work also exceeds the interval. '
+                                if view['summary'][0]['total_median_ms'] > 1000 / 120 else
+                                'The interval is exceeded with mirror work active. ')
+                    + 'The pass breakdown records the secondary draws and filter beside main-frame work.',
                 })
         _, one, two = view['summary']
         for field in ('secondary_opaque_median_ms', 'filter_median_ms'):

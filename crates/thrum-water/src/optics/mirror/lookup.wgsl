@@ -15,47 +15,64 @@ fn mirror_inside(uv: vec2<f32>) -> bool {
     return all(uv >= vec2(0.0)) && all(uv < vec2(1.0));
 }
 
-fn mirror_sharp(record: SecondaryViewRecord, slot: i32, flat: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
+fn mirror_hit(record: SecondaryViewRecord, slot: i32, texel: vec2<i32>) -> vec4<f32> {
+    let depth = textureLoad(mirror_depth, texel, slot, 0).x;
+    let ndc = ((vec2<f32>(texel) + 0.5) / record.extent.xy) * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+    let hit = record.inverse_view_proj * vec4(ndc, depth, 1.0);
+    return vec4(hit.xyz / hit.w, depth);
+}
+
+fn mirror_sharp(
+    record: SecondaryViewRecord, slot: i32, flat: vec3<f32>, pixel: vec2<f32>, depth: f32,
+) -> vec4<f32> {
     let edge = record.extent.xy - 0.5;
     let size = record.extent.zw;
     let center = clamp(pixel, vec2(0.5), edge);
     let sharp = textureSampleLevel(mirror_colour, mirror_sampler, center / size, slot, 0.0);
-    if sharp.a >= 1.0 {
+    let contact = 1.0 - smoothstep(0.48, 0.90, depth);
+    if contact == 0.0 {
         return sharp;
     }
 
-    // The projected foot of a clipped bank can fall between raster samples.
-    // Complete just that foot from the next sample above the plane. A distant
-    // silhouette has depth too, but its height above the plane excludes it.
+    // At a shallow contact a subpixel strip of the nearest bank may be absent
+    // from the mirror raster, exposing lit terrain behind it. Recover the
+    // bank from nearby samples just above the plane, within its local footprint.
+    let sight = distance(flat, record.camera.xyz);
+    let span = sight / record.extent.y;
+    let grazing = abs(flat.y - record.camera.y) / max(sight, 0.05);
+    let radius = clamp(3.4 * span / max(0.025, grazing), 0.35, 9.0);
     let up = mirror_uv(record, flat + vec3(0.0, 0.25, 0.0)) * record.extent.xy - pixel;
-    let shore_pixel = clamp(center + 1.25 * up / max(length(up), 0.0001), vec2(0.5), edge);
-    let neighbour = vec2<i32>(shore_pixel);
-    let depth = textureLoad(mirror_depth, neighbour, slot, 0).x;
-    if depth > 0.0 {
-        let ndc = ((vec2<f32>(neighbour) + 0.5) / record.extent.xy) * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
-        let hit = record.inverse_view_proj * vec4(ndc, depth, 1.0);
-        let point = hit.xyz / hit.w;
-        let height = point.y - flat.y;
-        let foot = min(0.5, 3.0 * distance(point, record.camera.xyz) / record.extent.y);
-        let coverage = 1.0 - smoothstep(0.6 * foot, foot, height);
-        let covered = textureLoad(mirror_colour, neighbour, slot, 0);
-        return sharp + covered * (coverage * (1.0 - sharp.a));
+    let step = 1.25 * up / max(length(up), 0.0001);
+    for (var i = 0u; i <= 3u; i++) {
+        let candidate = vec2<i32>(clamp(center + f32(i) * step, vec2(0.5), edge));
+        let hit = mirror_hit(record, slot, candidate);
+        let separation = distance(hit.xyz, flat);
+        if hit.w > 0.0 && separation < radius && hit.y - flat.y < max(0.10, 7.0 * span) {
+            let support = 1.0 - smoothstep(0.82 * radius, radius, separation);
+            return mix(sharp, textureLoad(mirror_colour, candidate, slot, 0), contact * support);
+        }
     }
     return sharp;
 }
 
 fn mirror_light(
-    slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, covariance: vec3<f32>,
+    slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, moments: vec3<f32>, depth: f32,
 ) -> vec4<f32> {
     let record = mirrors.records[u32(slot)];
     let level = mirrors.levels[u32(slot)];
     let flat = vec3(surface.x, level, surface.z);
-    let slope = sqrt(max(0.0, covariance.x + covariance.z));
+    let rms = sqrt(max(0.0, moments.x + moments.z));
+    // At the onset of a ripple, a full ray correction can cross the entire
+    // reflected skyline at once. Introduce the angular spread and resolved
+    // tilt together as the optical footprint grows.
+    let ripple = smoothstep(0.001, 0.035, max(rms, length(surface_normal.xz)));
+    let slope = rms * ripple;
+    let covariance = moments * (ripple * ripple);
     // Once the footprint spans many wave normals, centre its broad lobe
     // close to the level reflection. Keep the resolved ray in the breeze.
     let broad = smoothstep(0.045, 0.18, slope);
-    let n = normalize(mix(surface_normal, vec3(0.0, 1.0, 0.0), 0.92 * broad));
-    let world = mix(surface, flat, 0.86 * broad);
+    let n = normalize(mix(vec3(0.0, 1.0, 0.0), surface_normal, ripple * (1.0 - 0.92 * broad)));
+    let world = mix(flat, surface, ripple * (1.0 - 0.86 * broad));
     let incident = normalize(world - view.camera_xyz_time.xyz);
     let ray = reflect(incident, n);
     if ray.y <= 0.0 { return vec4(0.0); }
@@ -78,7 +95,7 @@ fn mirror_light(
 
     let pixel = uv * record.extent.xy;
     if slope <= 0.00001 {
-        let sharp = mirror_sharp(record, slot, flat, pixel);
+        let sharp = mirror_sharp(record, slot, flat, pixel, depth);
         return vec4(sharp.rgb / environment_storage_scale(), sharp.a);
     }
     // Project the reflected ray's local slope derivatives into the mirror.
