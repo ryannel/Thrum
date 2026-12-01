@@ -3416,9 +3416,9 @@
         }
       ],
       "ready_for_review": {
-        "commit": "01eea1bacab4cb8d32c0e1f3ae734ae8dad16c54",
-        "checked": "01eea1bacab4cb8d32c0e1f3ae734ae8dad16c54",
-        "at": "2026-12-01T09:03:01Z",
+        "commit": "f92574d79847cd02ad96de800e33ab628e748c36",
+        "checked": "f92574d79847cd02ad96de800e33ab628e748c36",
+        "at": "2026-12-01T10:01:55Z",
         "host": "codex",
         "model": "gpt-6.2-sol",
         "effort": "medium",
@@ -3429,16 +3429,16 @@
         "cli": "codex-cli 0.171.0-alpha.13.2",
         "path": "headless",
         "usage": {
-          "input": 331750,
-          "cached": 55229952,
-          "output": 75465,
+          "input": 201932,
+          "cached": 17234432,
+          "output": 29552,
           "turns": 1
         },
         "session_usage": {
-          "input": 1954709,
-          "cached": 338071936,
-          "output": 443663,
-          "turns": 6
+          "input": 201932,
+          "cached": 17234432,
+          "output": 29552,
+          "turns": 1
         }
       }
     },
