@@ -660,12 +660,12 @@
       }
     },
     "WP7": {
-      "definitions": "f133e03d873cdf7debb00f85bb63cd1b69027a690cd533c410ae58bf749eb767",
+      "definitions": "7a4216bde806e12ed6aa6cb97a907e1bc9beca0827d325996d9038f9aa57d358",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch check workspace-tests is flaky, not broken: on the same commit 920af08721e1 it passed at 15:29 and faile",
-        "at": "2026-12-01T15:04:23Z"
+        "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 M",
+        "at": "2026-12-01T15:12:14Z"
       },
       "ends_stretch": true
     }
@@ -702,11 +702,15 @@
     {
       "task": "The main-branch check workspace-tests is flaky, not broken: on the same commit 920af08721e1 it passed at 15:29 and failed at 15:42 (log .git/orchestrate/main-checks/workspace-tests/logs/20261201-154252-920af08721e1-37840-047.stderr), under heavy machine load. The only FAIL is v1-game's examples/v1-game/tests/cooked_assets_gpu.rs::discarded_frames_leave_no_trace_on_cooked_uploads, panicking at line 482 'part of the edit was committed': the test assumes one submitted frame copies some of the edit's upload, which depends on timing. The other entries are 10 s GPU TIMEOUTs under load, which the check tolerates. Find why the frame can copy zero bytes (wall-clock upload budget, staging race or a real defect), and plan the fix in the module that owns this test, as its next work package or a plan change: make the test deterministic without weakening what it proves, or fix the code if it is a real bug.",
       "at": "2026-12-01T15:04:23Z"
+    },
+    {
+      "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-01T15:12:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T15:04:23Z"
+    "at": "2026-12-01T15:12:14Z"
   },
   "design_history": [
     {
