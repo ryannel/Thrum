@@ -2611,3 +2611,12 @@
   36,000 ticks at each of 15, 5 and 0 m/s, and all five CPU cases passed. The 12 m/s Trade craft pass was
   retaken on portable Metal and hardware Chrome.
   [Target proofs and Trade captures](../../../.orchestrate/evidence/WATERS/WP31/README.md).
+
+- 2026-12-01 WP14 review repair. Terrain occlusion now informs the mirror selector, and shallow
+  bank pixels recover nearby mirror texels across the grazing footprint. The lake and outlet use
+  live wind with a gradual ripple onset. Selecting a different island camera resets TAAU through
+  the public scene control. Portable Metal and hardware Chrome item checks passed. Submitted
+  target captures cover the dawn shoreline, live Calm to Breeze to Trade, the hill handoff and
+  the first two frames after a cut. Paired 1440p Metal timings use eligible lake and offshore
+  cameras and a reconstructed screen-space optics reference at each camera.
+  [Repair proofs](../../../.orchestrate/evidence/WATERS/WP14/repaired/README.md).

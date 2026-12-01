@@ -2394,7 +2394,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/README.md",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2406,7 +2406,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/README.md",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2415,8 +2415,8 @@
           "statement": "On the calm lake at dawn and at noon, with the camera looking down so that the far shore, the ridge and the tree are above the frame, and panning so that they leave its side, their reflections stay whole and do not change. Each joins its foot at the waterline, and nothing fades, stretches or ends at the screen's edge.",
           "inspect": "`fixed` stills from 2 m and 10 m looking down at the lake with its far shore out of frame, and a `realtime` pan and tilt that takes the shore, the ridge and the tree on and off the screen: each reflection, the waterline and the screen's edges.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2425,8 +2425,8 @@
           "statement": "As the wind rises from a calm through a breeze to a trade wind the lake's reflection softens, stretches down the water and passes into the sky's with no step, edge or flicker. While a reflection can still be made out it stays joined to its foot at the waterline, neither sliding off it nor doubling. Under the island in a trade wind the sea carries the island's blurred reflection.",
           "inspect": "A `realtime` sequence of the lake from 2 m as the wind control rises, with the foot of the tree and of the far shore in view, and `fixed` stills of the sea under the island from 2 m and 40 m in a calm and a trade wind.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2437,8 +2437,8 @@
           "inspect": "A `realtime` sequence from the hill with the camera moved so that the ranking of the three waters changes: the frames in which a level gains or loses its view, and the channel's source end.",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2447,8 +2447,8 @@
           "statement": "Under TAAU on the Mac's portable recipe the mirrored reflections are stable: no shimmer on the ridge's reflected skyline, no ghost behind the craft's reflection, no swim as the camera pans, and a camera cut resets in one frame.",
           "inspect": "`realtime` sequences with temporal sampling selected: a pan across the calm lake at dawn, the craft crossing it at 3 m/s, and a cut.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2459,7 +2459,7 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/README.md",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2470,7 +2470,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/README.md",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2479,8 +2479,8 @@
           "statement": "In Chrome the lake passes WP14.3's and WP14.4's lists at noon.",
           "inspect": "`fixed` stills and `realtime` sequences in Chrome at those items' views at noon, judged by their lists and against the Mac's portable recipe.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2490,8 +2490,8 @@
           "check": "python3 scripts/water_cost.py check --scene mirror",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         }
