@@ -231,7 +231,7 @@
       }
     },
     "WP4": {
-      "definitions": "c354013eea410a2348453079c6d4665ef8bb68c05242f9a2c2a42ae6c9b4aa49",
+      "definitions": "17f465d283aaeeddb6adcc0e96f7b5d355f5d37c8665effcf1487f3d88d694ce",
       "reviews": [
         {
           "verdict": "fail",
@@ -391,36 +391,10 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch",
-        "at": "2026-11-30T22:30:06Z"
+        "task": "BASELINE-GUARD WP4 has failed WP4.2 in three reviews in a row (1 Dec), each time on a new process-kill ordering: hourly ",
+        "at": "2026-12-01T08:51:05Z"
       },
-      "ends_stretch": true,
-      "ready_for_review": {
-        "commit": "99d865222167cd049ddb901ae467e0bae5adbb39",
-        "checked": "99d865222167cd049ddb901ae467e0bae5adbb39",
-        "at": "2026-12-01T08:33:49Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 333909,
-          "cached": 68697088,
-          "output": 98750,
-          "turns": 1
-        },
-        "session_usage": {
-          "input": 1263882,
-          "cached": 219712768,
-          "output": 287629,
-          "turns": 4
-        }
-      }
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -475,11 +449,15 @@
     {
       "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch under the repository\u2019s exact-image ruling, then obtain one complete passing candidate run. The builder's handoff, .orchestrate/evidence/BASELINE-GUARD/WP4-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/baseline-guard-wp4 at 3a0632fe94d6, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP BASELINE-GUARD WP4: builder: <where the plan provides it>`.",
       "at": "2026-11-30T22:30:06Z"
+    },
+    {
+      "task": "BASELINE-GUARD WP4 has failed WP4.2 in three reviews in a row (1 Dec), each time on a new process-kill ordering: hourly runner paused inside the quiet check, SIGTERM to the quiet scheduler, SIGTERM to the motion supervisor, verifier crash. The latest review (.orchestrate/evidence/BASELINE-GUARD/WP4-review.md on build/baseline-guard-wp4) has three verified findings: (1) scheduler loss turns a recorded M2 digest failure into 'unjudged'; (2) a motion-supervisor exit releases the quiet claim and GPU/merge tickets while its capture child (own session) still runs; (3) outside the items, legacy cleanup (capture_processes(..., legacy=True) / drain_capture) selects unrelated process groups by working directory and SIGTERM/SIGKILLs them. Lead's decision within the approved scope, proportional to risk: keep WP4.2, but bound it. It must hold (a) a recorded terminal verdict survives loss of any one scheduling process, and (b) capacity and the quiet claim are held until every process the run started has exited, whichever process exits first; tested by killing each of the scheduler, supervisor and verifier once. Further kill orders and timing permutations beyond those three are out of scope. Add an item for finding 3: cleanup only signals processes this run started (by recorded pid/process group), never by working directory. The builder fixes all three; the next review judges against the bounded item.",
+      "at": "2026-12-01T08:51:05Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T22:30:06Z"
+    "at": "2026-12-01T08:51:05Z"
   },
   "design_history": [
     {

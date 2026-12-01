@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "in_progress",
+      "status": "not_started",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
@@ -211,10 +211,10 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
           "ask": "Follow the configured command through orchestrate's lock queue, watchdog, three-attempt verdict and bisect in the CPU fixture. Is each worker queued before the waiter releases the resource, with its own pinned checkout and device capacity through cleanup? Do the two failure records identify distinct captures on the original SHA? At the good midpoint, does the same configured dispatcher invoke the legacy-only checkout's verifier and compare that revision's bytes under its caller-held locks?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/lifetime/item-checks.json",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.2",
@@ -224,19 +224,19 @@
           "builder_result": "open",
           "evidence": "",
           "ask": "Read the controlled quiet-job tests for three independent runs. In the first, the scheduler receives SIGTERM after M2 records a digest failure, while a stage is draining. Does the published verdict retain the failure and its reason on the original run and revision? In the second, the motion supervisor receives SIGTERM while its capture lives in its own session. In the third, the verifier is killed while a stage it started is alive. In each run, do the quiet claim and the GPU and merge tickets exclude competing work while the surviving child or stage lives, then become available after it exits? Do the admission fixtures show that a missed window stays due and neither ordinary check can start or claim motion coverage?",
-          "verdict": "fail",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.3",
           "statement": "One clean candidate's fixed-only verifier record contains the native comparisons and all 481 records in each of the four Chrome sets, bound to the proving Wasm. Its log and the quiet schedule's dispatch record account for every prior matrix arm. The registered reference blobs and equality rules survive both landings. Record: one candidate exact run, the selected commands for an admitted quiet batch on a fixture, and the reference guard's pin audit.",
           "check": "python3 .orchestrate/evidence/BASELINE-GUARD/WP4/check_coverage.py",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/coverage.log",
+          "builder_result": "open",
+          "evidence": "",
           "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
-          "verdict": "pass",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP4.4",
@@ -245,29 +245,13 @@
           "ask": "On both legacy exit paths, can each cleanup signal target be traced to a PID or process group the run started? Does the fixture observe an owned stage exit and the independent observer survive without a signal in the same working directory? Check that working directory is never used to select a signal target.",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Scheduler loss masks a recorded motion integrity failure",
-          "item": "WP4.2",
-          "different": "The prior scheduler-loss finding concerned a live child and early release. Here cleanup finishes under reservation, but the supervisor publishes unjudged after the verifier has recorded a terminal digest failure.",
-          "repeat": false
-        },
-        {
-          "name": "A motion supervisor exit frees capacity while its capture is alive",
-          "item": "WP4.2",
-          "different": "The scheduling parent stays alive and publishes a failure. The detached supervisor exits, leaving its separate capture session alive after the parent releases admission and GPU capacity.",
-          "repeat": false
-        },
-        {
-          "name": "Legacy capture cleanup targets unrelated process groups by working directory",
-          "repeat": false
-        }
-      ]
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
