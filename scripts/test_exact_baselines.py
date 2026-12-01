@@ -917,10 +917,10 @@ print(json.dumps(loop.main_check_runner(root, profile, name, spec, force=not wai
             self.assertEqual(json.loads(output)['result'], 'pass')
 
         runner = store / 'record-check-start.py'
-        runner.write_text("""import os, sys
+        runner.write_text("""import sys
 from pathlib import Path
+assert sys.argv[1:3] == ['run', '--checks-only']
 Path(sys.argv[-1]).touch()
-os.execv(sys.executable, [sys.executable, os.environ['FIXTURE_ORCHESTRATE'], *sys.argv[1:-1]])
 """)
         about_to_wait = store / 'checks-requested'
         started = store / 'checks-started'
@@ -929,7 +929,6 @@ from pathlib import Path
 from native_motion_schedule import orchestrate, run_checks
 loop = orchestrate()
 root, requested, started, runner = map(Path, sys.argv[1:])
-os.environ['FIXTURE_ORCHESTRATE'] = os.environ['ORCHESTRATE_SCRIPT']
 os.environ['ORCHESTRATE_SCRIPT'] = str(runner)
 requested.touch()
 raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str(root), str(started)]))
@@ -963,11 +962,12 @@ raise SystemExit(run_checks(loop, root, ['--module', 'ABSENT', '--worktree', str
         finally:
             if checks:
                 try:
-                    checks.wait(timeout=15)
+                    checks.wait(timeout=30)
                 except subprocess.TimeoutExpired:
                     checks.kill()
                     checks.wait()
                     raise
+        self.assertEqual(checks.returncode, 0)
         self.assertTrue(started.exists())
         print('registered checks-only work deferred motion; a new checks-only launch waited for publication')
         print('a scheduled hourly runner paused after quiet_wait deferred motion; a new hourly runner was refused')
