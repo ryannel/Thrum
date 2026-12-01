@@ -312,3 +312,11 @@
   [Pin audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/pin-audit.log) ·
   [Candidate failure](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/record.json) ·
   [Diagnostic comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/diagnosis.json)
+
+- 2026-12-01 WP4 resumed after ATMOSPHERE WP17 landed the Browser WebGPU mapped Sun filter repair.
+  Clean candidate `9096c096e` passed 42 native fixed comparisons and all four 481-sample Chrome sets,
+  including day scene-linear samples 107 and 312. All four Chrome receipts matched the proving Wasm.
+  The coverage audit accounted for the eight realtime arms through the quiet-dispatch fixture and verified
+  all 55 retained reference blobs and five registry definitions and pins.
+  [Candidate record](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/candidate-record.json) ·
+  [Coverage audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/coverage.log)

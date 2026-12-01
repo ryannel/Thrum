@@ -232,8 +232,8 @@
           "statement": "One clean candidate's fixed-only verifier record contains the native comparisons and all 481 records in each of the four Chrome sets, bound to the proving Wasm. Its log and the quiet schedule's dispatch record account for every prior matrix arm. The registered reference blobs and equality rules survive both landings. Record: one candidate exact run, the selected commands for an admitted quiet batch on a fixture, and the reference guard's pin audit.",
           "check": "python3 .orchestrate/evidence/BASELINE-GUARD/WP4/check_coverage.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/coverage.log",
           "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
           "verdict": "",
           "review": ""
