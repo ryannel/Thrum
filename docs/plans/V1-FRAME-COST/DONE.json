@@ -333,8 +333,8 @@
           "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable in baseline-first and shipping-first order. Each of the four rows retains host-matched within-order build and observer comparisons, release, shader and content identities, executed pass and feature counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states and affected consumers. Both Apple tile routes require measured repeat spread for each build and arm from host-matched opposite orders. At 67% output each reconciles recovery with the original median deficit (2.08 ms valley, 4.30 ms exit) and reports signed GPU-span headroom at p50 and p95 by order, the worst hitch and ordinary misses attributed to frame, host or unresolved causes. WP8 receives any remaining deficits. Each Mac Portable route reports same-build, same-arm spread from host-matched opposite orders, or explicitly reports it unavailable after three unsuccessful replacement attempts for that route on the shared Mac. An unavailable row retains its per-order measurements, host traces, attempt records and refusal or launch logs for WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated && python3 -c \"import gzip, json, sys; blocks = json.load(gzip.open('tests/fixtures/v1-frame-cost/integrated.json.gz'))['identity']['repeat_blocks']; sys.exit(0 if all(blocks['mac-apple/' + route]['matched'] for route in ('valley', 'exit')) else 'Both Apple tile routes require measured repeat spread')\"",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/amended/README.md#wp41-mac-metal",
           "verdict": "",
           "review": ""
         },
@@ -343,8 +343,8 @@
           "statement": "The integrated release and rebuilt WP1 baseline cover the complete valley and exit on hardware Chrome WebGPU Portable in both build orders of the six-row comparison. Each row retains host-matched within-order build and observer comparisons, release, shader and content identities, executed pass and feature counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states and affected consumers. The account identifies callback spacing and GPU timestamp resolution and retains the fixed-workload comparisons for differing governed workloads. Each route reports repeat spread for baseline and shipping from host-matched opposite orders of the same arm, or explicitly reports it unavailable after three unsuccessful replacement attempts for that route on the shared Mac. An unavailable row retains its per-order measurements, host traces, attempt records and refusal reasons for WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/amended/README.md#wp42-hardware-chrome-webgpu",
           "verdict": "",
           "review": ""
         },
@@ -353,8 +353,8 @@
           "statement": "The integrated release preserves the approved look on both authored routes for Apple tile and Portable on the Mac.",
           "inspect": "Watch both routes in T2 realtime on each Mac recipe beside the matched shipping reference. 1. Does the whole scene hold the approved look in motion at 1x? 2. Do the Sun and its shadows stay attached and stable, and the sky, silhouettes, stars and moving props retain their detail? 3. Do the affected features pass their owners' named cues through their worst recorded cost window and through transitions? Identify the windows and use matched fixed frames for detail.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#mac-metal-visual-inspection",
           "verdict": "",
           "review": ""
         },
@@ -363,8 +363,8 @@
           "statement": "The integrated Portable release preserves the approved look on both routes in the hardware WebGPU browser.",
           "inspect": "Watch both routes in T2 realtime in Chrome against its own shipping reference. 1. At 1x does each still read as the approved showcase? 2. Do visible props, moving shadow edges, depth silhouettes and reconstructed fine detail hold through camera motion? 3. Do the features changed by the pass retain the cues in their owners' reviews on the integrated Wasm? Identify the sequence and matched frames.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/visual-review.md#hardware-chrome-visual-inspection",
           "verdict": "",
           "review": ""
         },
@@ -373,8 +373,8 @@
           "statement": "WP17 receives the reproducible release that ships after WP7, its admission path and both cooked routes, all six cost rows, trial dispositions and the measured headroom or shortfall at 67%. The handoff identifies remaining frame-side misses and uncertainties for WP8.",
           "ask": "Can WP17 rebuild the identified release and trace both Apple witnesses to that release? Do the reported deltas, signed headroom, tails, spread and ordinary misses support the credited recovery and the deficits assigned to WP8? Does WP4 hand off at either sign of headroom, with the sitting and scale decision reserved for WP17? Are temporary profiling controls and intermediate record-only inputs retired with reproducible evidence retained?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/handoff.md",
           "verdict": "",
           "review": ""
         }
