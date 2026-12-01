@@ -2089,7 +2089,7 @@
     {
       "id": "WP26",
       "name": "The owner accepts the fair-weather sky in both valley pans",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The accepted 2 m and 40 m seed-39 pans on Metal and portable Chrome WebGPU at 628b0d2d3 set the fair-weather look. Judge the connected crowns, shaded bodies and open sky across the turn against those clips. The Burning Shores and Red Dead Redemption 2 views in DESIGN.md guide the builder\u2019s six-clip assessment in WP26.1.",
       "items": [
@@ -2098,10 +2098,10 @@
           "statement": "The owner can compare one replacement checkpoint and form digest with the first look in six matching, unmarked player clips, accompanied by the builder\u2019s whole-look assessment.",
           "inspect": "Would this whole cloudscape pass in a shipped high-end game seen from the valley floor at normal speed? Record the builder\u2019s answer first. Explain what the seed-39 fair turns show about relief on the near crown, crown shape and connected shoulders in the direction of the old pointed tower, and the spacing of banks and clearings across the ridge. In the held sunset, describe the lit shoulders, shaded cores and any surviving bands on the lower or distant clouds. Verify that the 2 m and 40 m fair pans and the held 2 m sunset on Metal and portable Chrome WebGPU identify one replacement checkpoint and form digest and match the first look\u2019s replay, player framing, 1\u00d7 playback, TAAU, WorldLight and cloud shadows. Check the 67% Metal floor (1920\u00d71080 output, 1286\u00d7724 draw, 643\u00d7362 cloud layer). The six comparable clips and this assessment pass WP26.1 with either recommendation. Present them for WP26.2.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP26/replacement/README.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md"
         },
         {
           "id": "WP26.2",
@@ -2112,14 +2112,28 @@
             "type": "human_feedback",
             "what": "The owner\u2019s fair-weather decision on these four clips is already recorded under WP26.2 for 628b0d2d3."
           },
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CLOUDS/WP26/fair-weather-acceptance.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The local-volume weather map publishes sphere columns for plume banks",
+          "repeat": false
+        },
+        {
+          "name": "Selecting local volumes prepares puff clouds until cooked content attaches",
+          "repeat": false
+        },
+        {
+          "name": "Layer refresh age displays surface distance and flattens every sky age to zero",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP17",

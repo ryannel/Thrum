@@ -3286,7 +3286,48 @@
     },
     "WP26": {
       "definitions": "0c527b7b19931bd4f027cf6cd9b3195537f7c70a0fc6464932ae811fd04b4f2a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "c39025ab8be2f23b0b4db3a61dddafdea92a4c61",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "The local-volume weather map publishes sphere columns for plume banks",
+              "repeat": false
+            },
+            {
+              "name": "Selecting local volumes prepares puff clouds until cooked content attaches",
+              "repeat": false
+            },
+            {
+              "name": "Layer refresh age displays surface distance and flattens every sky age to zero",
+              "repeat": false
+            }
+          ],
+          "summary": "Both WP26 items pass. The six clips support a like-for-like comparison, and the owner accepted the four fair-weather pans at `628b0d2d3` and asked for more work on sunset. WP26 fails overall because the replacement publishes incorrect weather columns, can report the accepted cloud form while rendering puffs, and breaks the layer refresh-age overlay.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 285397,
+            "cached": 18585088,
+            "output": 37345,
+            "turns": 1
+          },
+          "at": "2026-12-01T02:12:45Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner judged CLOUDS WP26's replacement look (trial/clouds-wp26-replacement at 628b0d2d3, form digest a0ba7187...). A",
