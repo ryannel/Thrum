@@ -3134,7 +3134,7 @@
       }
     },
     "WP14": {
-      "definitions": "12a0188ae6676c9fde7b471277685a116041543024c3eceb5777b6f898c7d134",
+      "definitions": "8ee644ede053868511b4b07bb3c20f50b5fe68e43ea6ce2eef688358f08c1ff0",
       "reviews": [
         {
           "verdict": "fail",
@@ -3266,34 +3266,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "WATERS WP10 needs something no plan provides yet. The builder wrote: Move the mirror-view count and extent proof to WP14",
-        "at": "2026-11-29T23:24:24Z"
-      },
-      "ready_for_review": {
-        "commit": "2aa41b8ee31cc7a12fe4f5ebd4bbbbd87f0b32a3",
-        "checked": "2aa41b8ee31cc7a12fe4f5ebd4bbbbd87f0b32a3",
-        "at": "2026-12-01T09:46:11Z",
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 592969,
-          "cached": 109538048,
-          "output": 103497,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 592969,
-          "cached": 109538048,
-          "output": 103497,
-          "turns": 2
-        }
+        "task": "WATERS WP14.6 has failed two reviews on the same finding: under TAAU on the Mac portable recipe, a held 2 m dawn view sh",
+        "at": "2026-12-01T10:06:58Z"
       }
     },
     "WP16": {
@@ -4959,11 +4933,15 @@
     {
       "task": "The main-branch check long-tests fails deterministically on 8a62865f0 (twice, identical): water-scene floating_gpu actual_gale_keeps_the_fleet_in_contact_on_metal panics at examples/water/tests/floating_gpu.rs:95 with 'body 0 lost all contact at tick 12555 at 15 m/s: -0.0016 m'. It passed at 9c9fa8749. The only floating-craft changes in between are WATERS WP10's commits 01283c387 (buoyancy rights the ballasted craft), 1fdbaa5a6 (damp steering) and a967f29a4 (powered craft on course in its wake). Confirm the cause and plan the fix in WATERS, as its next work package or in its plan, so it lands before further Waters work merges. The other two failures in that run (field_occlusion_gpu 'GPU wait: Timeout', recovery_gpu 'Overload(10)') are machine-load timeouts at load ~60; leave them out.",
       "at": "2026-12-01T01:20:20Z"
+    },
+    {
+      "task": "WATERS WP14.6 has failed two reviews on the same finding: under TAAU on the Mac portable recipe, a held 2 m dawn view shows the reflected ridge's lower edge crawling by about 1.4 px at 67% render scale (colour crossing at column 900 moving 859.72 -> 858.33 -> 859.53), fainter at native resolution. Craft ghosting, pan registration and the cut reset all pass (.orchestrate/evidence/WATERS/WP14-review.md, finding 3). The lead judged the whole look from mac-fast-hold.jpg: the calm-lake mirror of the ridge, trees and craft reads as a shipped game's at normal viewing, and the crawl only shows in 1:1 crops. Owner's bar: plausible shipped-game look, proof proportional to risk. Lead's decision within the approved scope: amend WP14.6 so the reflected skyline must be steady at 1x playback of the realtime sequence, with residual sub-2-pixel edge crawl on a held reflected silhouette at the 67% render scale accepted as ordinary TAAU behaviour, while the ghost, swim and cut-reset parts stay as they are. Keep the builder's evidence.",
+      "at": "2026-12-01T10:06:58Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T01:20:20Z"
+    "at": "2026-12-01T10:06:58Z"
   },
   "design_history": [
     {
