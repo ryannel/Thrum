@@ -688,7 +688,7 @@
     {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
-      "status": "in_progress",
+      "status": "blocked",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "diagnoses": 1,
@@ -842,7 +842,17 @@
           "review": ""
         }
       ],
-      "diagnosed_for_planner_finding": true
+      "diagnosed_for_planner_finding": true,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "A revised plan must authorize the next waterfall candidate after WP13\u2019s negative result.",
+        "work": {
+          "commit": "6e8b9cbb240caa3a883fcd61d90ee5ba3be699eb",
+          "branch": "build/rivers-wp13",
+          "pushed": false
+        },
+        "handoff": ".orchestrate/evidence/RIVERS/WP6-handoff.md"
+      }
     },
     {
       "id": "WP11",
