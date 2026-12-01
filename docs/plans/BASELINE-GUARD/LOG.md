@@ -300,18 +300,9 @@
 - 2026-11-30 WP4 now waits for ATMOSPHERE WP17 to restore the portable mapped Sun output. The original
   failure remains recorded. WP4.3 takes its complete fixed-only run on the rebased verifier candidate.
   [Controlled comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-plan-chrome/diagnosis.md)
-- 2026-11-30 WP4 builder checks passed on the Mac for the scheduled exact-image handoffs and the quiet-motion
-  dispatch fixture. The guard audit matched all 55 retained reference blobs. The clean candidate
-  `3507cd2ec` passed both native fixed matrices and Chrome day SDR. Chrome day scene-linear differed at
-  samples 107 and 312, with all sample identities and its Wasm receipt matching. A standalone Chrome
-  capture from the same proving bundle reproduced both candidate digests. WP4.3 remains open.
-  A planner needs the retained comparison failure to settle the Chrome exact-image result under the
-  [post-coverage ruling](../ARCHITECTURE.md#a-frame-that-varies-under-load).
-  [Exact dispatch](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/exact-dispatch.log) ·
-  [Quiet dispatch](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/quiet-dispatch.log) ·
-  [Pin audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/pin-audit.log) ·
-  [Candidate failure](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/record.json) ·
-  [Diagnostic comparison](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/failed-candidate/diagnosis.json)
+- 2026-11-30 WP4 dispatch checks and the pin audit passed on the Mac. Chrome day scene-linear differed
+  at samples 107 and 312 on `3507cd2ec`, leaving WP4.3 open for a [planner ruling](../ARCHITECTURE.md#a-frame-that-varies-under-load).
+  [Builder checks and capture evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/2026-11-30-builder-checks.md)
 
 - 2026-12-01 WP4 resumed after ATMOSPHERE WP17 landed the Browser WebGPU mapped Sun filter repair.
   Clean candidate `9096c096e` passed 42 native fixed comparisons and all four 481-sample Chrome sets,
@@ -355,3 +346,9 @@
   identifies the detached stage by the inherited run token and holds the quiet claim and GPU and merge
   tickets through its exit before publishing the supervisor failure. All four configured checks passed
   on the Mac. [Target evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/README.md)
+
+- 2026-12-01 WP5 planned after GAME-SDK WP3 reproduced a false motion pass on main at `ff151c16d`.
+  WP4 commit `e84077ffe` put the keeper PID in the quiet claim and allowed recovery to accept a terminal
+  pass after scheduler loss. A verifier that finished after the kill could satisfy both checks.
+  [Merge-gate failure](../../../.orchestrate/evidence/GAME-SDK/WP3/round3-exact-baseline-current-main.log) ·
+  [Controlled reproduction](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-loss-main.log)

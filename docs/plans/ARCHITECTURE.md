@@ -1507,7 +1507,9 @@ the native comparison files it changes. WP4 may repin the verifier and its adapt
 wire the quiet job into the project's schedule, and adapt the verifier dispatch fixture in T2's suite
 for the two callers. Each landing records this anchor, its module and its own work package against
 each affected pin. All five baseline definitions, reference bytes, checkpoint selections and equality
-rules remain binding. The [capture verdicts](#ruling-on-a-capture-that-drops-frames) apply in both tiers.
+rules remain binding. BASELINE-GUARD WP5 may repin `scripts/exact_baselines.py` for its scheduler
+lifetime check at realtime completion. Its refresh uses this anchor and WP5 for each affected pin.
+The [capture verdicts](#ruling-on-a-capture-that-drops-frames) apply in both tiers.
 
 <a id="ruling-on-the-wasm-a-chrome-capture-runs"></a>
 
@@ -3096,7 +3098,7 @@ No work package on the road to the exit waits on this module: none of `APPLE-PRE
 | `GAME-SDK` work package | Waits for | Because |
 |---|---|---|
 | WP1, WP11, WP20, WP2, WP12 | `SIM-2D:WP3`, Done. The owner approved the design on 27 November 2026 | New crates, with additions in `thrum-core`, `thrum-sim2d` and the rules profile. No V1 builder works there |
-| WP3 | `RENDER-2D:WP7` | The renderer applies the appearance chosen by a frame function to the same retained row whose pose the GPU interpolates |
+| WP3 | `RENDER-2D:WP7`, `BASELINE-GUARD:WP5` | The renderer applies the frame function’s appearance to the interpolated row. WP5 repairs the merge gate’s false pass after scheduler loss during native motion |
 | WP4 | For its change to the 3D scene's instance passes (ruling 8), the V1 work packages that hold those passes, their motion vectors or their compiled shaders: today `APPLE-PRESENTATION` WP8 to WP12, `RAY-TRACING` WP6 and `MESH-SHADING` WP3 | It uses `CONTENT-LOOP`, `ATMOSPHERE`, `CREATOR` and `HOST` as built, and a model that turns between ticks needs the passes changed |
 | WP5 | `SESSION:WP7` | A game in a match is stepped by a driven world |
 | WP14 | Its own WP4 and WP5 | A 3D match on screen needs the 3D starter and the match |

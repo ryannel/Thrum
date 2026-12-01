@@ -192,6 +192,22 @@ processes. The first scheduled live motion record is owned by the lead's batch a
 The [tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion) authorizes this scheduling
 change. Keep comparison pins current and preserve the existing reference, disk-space and failed-capture guards.
 
+### Scheduler loss during native motion (WP5)
+
+The quiet-claim keeper owns admission through cleanup. Its PID can still be live after the scheduler
+has died. Only the scheduler holds a separate lifetime lock for the admitted run. After validating both
+realtime matrices, the verifier checks that lock and records the run token with the terminal pass. This
+check orders completion against scheduler exit even if the operating system pauses the supervisor.
+Recovery may publish that pass after scheduler exit. If the scheduler died during capture, recovery
+publishes `unjudged` for the same run and revision, records the scheduler-loss reason and leaves the
+revision pending. A pre-existing terminal comparison failure still carries its original reason.
+
+A release may select an older checkout whose verifier does not supply this confirmation. The live scheduler
+can publish its validated pass. During recovery an already published dispatch remains authoritative.
+A passing verifier record alone from that checkout cannot establish the order, so recovery leaves the
+revision pending. The quiet claim, module locks and device and merge tickets stay held through cleanup
+and publication in either order.
+
 ### The Wasm a Chrome capture runs
 
 Since `GAME-SPLIT` WP3 the browser build is two bundles. `examples/v1-game/web/build.sh` builds the **normal

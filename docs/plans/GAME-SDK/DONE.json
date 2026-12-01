@@ -630,7 +630,8 @@
         "CONTENT-LOOP:WP1",
         "HOST:WP4",
         "CREATOR:WP1",
-        "T2-CAPTURE:WP1"
+        "T2-CAPTURE:WP1",
+        "BASELINE-GUARD:WP5"
       ],
       "quality_bar": "Worked examples A and D set what the player controls and what the game author writes. Use RENDER-2D's Celeste bar for Skylark's moving pixel art: distinct sprite frames, stable silhouettes and tile edges during a pan. Judge Rockfall by whether the ship and the falling hazards stay easy to distinguish and steer around. Compare the submitted game views at normal play speed on both targets.",
       "items": [

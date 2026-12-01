@@ -71,3 +71,15 @@ For the [1 December review](../../../.orchestrate/evidence/BASELINE-GUARD/WP4-re
 findings on the WP4 branch. WP4.2 bounds the next review to one loss each of the quiet scheduler, motion
 supervisor and verifier. Further kill orders and timing permutations are outside its acceptance criteria.
 WP4.4 covers legacy exact-verifier cleanup after normal exit and crash.
+
+## WP5 A scheduler killed during native motion leaves the release revision pending
+
+The GAME-SDK WP3 gate exposed a false release pass on main at `ff151c16d`. In the controlled replay
+the scheduler had exited with `-SIGKILL` while M1 was held. Both matrices finished later. Recovery wrote
+a pass receipt and cleared the pending revision. [Main replay](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-loss-main.log)
+
+Apply the [scheduler lifetime rule](DESIGN.md#scheduler-loss-during-native-motion-wp5) to the daily and release
+paths. Exercise both orders with real child processes and explicit barriers in the tracked quiet-process
+tests. The [candidate patch](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/scheduler-lifetime.patch)
+and [replay](../../../.orchestrate/evidence/BASELINE-GUARD/WP5-planning/replay.py) are starting points.
+The [tier ruling](../ARCHITECTURE.md#ruling-on-exact-images-and-realtime-motion) covers the verifier pin update.
