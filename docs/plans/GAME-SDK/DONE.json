@@ -641,8 +641,8 @@
           "ask": "Trace the passing digest from WP2's profile check to the program compiled by bare Cargo and the program shipped by cargo play --web. What fixes the rules-and-profile digest at compile time, and where does each program obtain the matching pass when it starts? Can the one-file starter use the same main under cargo run?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/checked-play.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -652,7 +652,7 @@
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^solo_pause::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-guards-current.log",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -661,8 +661,8 @@
           "statement": "Only the active input context receives a key bound in two contexts. Switching while it is down leaves the new action idle until release and a fresh press. A shared button tapped during pause is absent after resume, one tapped after resume is read once, and a direction held across pause is still held with no released edge. A frame function switching between a mouse Heading context and a context without it requests capture, release and recapture. On a browser requiring a gesture the acquiring click does not press a game action. Guard: sampled input frames and local actions across pause and context changes.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -671,8 +671,8 @@
           "statement": "A frame function reads the published pair used for the picture. Tick gives the newer tick's timer and cooldown values observed by a rule. frame.fraction(&cooldown) advances between those ticks and holds through pause. Dressing a sprite with Shown changes this screen, preserves its world component and digest, and requesting the same clip in successive pictures lets it advance. A frame function taking PlayersMut fails compilation. The same game's scenes, looks, cameras and frame functions build with thrum's default features off and no renderer, device, window or network in the dependency closure. Guard: publication, screen state, compiler and headless dependency checks.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_state::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -681,8 +681,8 @@
           "statement": "Events from intervening ticks reach each frame function once in tick order. Drive an encoded picture containing a new event and its burst through a dropped submission, followed by a submitted picture. The event cursor advances on the first run, the next run reads no duplicate, and the burst is still shown in the submitted output. A one-picture tint from the dropped run expires. Guard: cursor and effect lifetime over the host's submitted and dropped outcomes, including missed() when the bounded ring overruns.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_events::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/screen-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -691,8 +691,8 @@
           "statement": "An image and its sheet description cook into a typed catalog with named frames, an animated clip and two tiles. From the game's folder, cargo play writes the catalog and --check detects a stale one, a misspelled clip frame (file and nearest name), invalid typed content and a prefab naming a missing asset. A missing store at direct startup names the command that provides it. --check --message-format=json identifies the code, span and suggested fix for the authored typo. A valid catalog compiles with the game and an asset of the wrong kind fails to compile. Record: the external fixture, CLI results and compiler diagnostics for the valid and invalid games.",
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP3/check_catalog.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/check-catalog.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -703,8 +703,8 @@
           "inspect": "Review the submitted checkpoints, then the realtime sequences at normal play size and speed. 1. Can you follow the ship's response to a change of direction and each rock passing it? 2. Are Skylark's idle, run and jump sprites distinct, and do the ground tiles stay joined and clear as the camera pans? 3. Does changing damping through Screen<Camera2d> change how the rig catches up while it continues following, and does a teleport cut both sprite and camera directly to the destination? 4. Do wide and tall windows show the same marked world rectangle with Camera2d::exactly? 5. Do the submitted views show the edited art and the sheet selected at the rewound tick? 6. On pause, does the actor stay in place until input resumes play? 7. Does the jump burst appear on the first submission after the recorded drop, at the place where the event occurred?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/metal-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -715,8 +715,8 @@
           "inspect": "Review the submitted checkpoints, then the realtime sequences at normal play size and speed. 1. Can you follow the ship's response to a change of direction and each rock passing it? 2. Are Skylark's idle, run and jump sprites distinct, and do the ground tiles stay joined and clear as the camera pans? 3. Does changing damping through Screen<Camera2d> change how the rig catches up while it continues following, and does a teleport cut both sprite and camera directly to the destination? 4. Do wide and tall windows show the same marked world rectangle with Camera2d::exactly? 5. Do the submitted views show the edited art and the sheet selected at the rewound tick? 6. On pause, does the actor stay in place until input resumes play?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/chrome-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -726,8 +726,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP3/offscreen_2d.py",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/offscreen-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -736,8 +736,8 @@
           "statement": "Rockfall and Skylark use the public SDK and the existing game contract. A moving cooked sprite receives flash(0.3) once in a picture the host drops. At 0.1 seconds the next submitted picture shows its opaque black marking lit inside the silhouette. At 0.31 seconds the marking is black again. In the first submission a one-picture 2x scale and horizontal offset enlarge the sprite about its pivot and shift it from its interpolated position. The second submission shows the base size and pivot at the new interpolated position. Record both T2 views, the screen times, published poses and host fractions.",
           "ask": "Compare the controls, hero clip, jump dust and following camera with examples A and D. Trace the marked sprite in the two submitted views. Where does the SDK retain the flash deadline through discard? How do flash colour and amount, scale and offset reach the same retained draw as the two GPU-interpolated poses? Follow the frame function to the draw's pair and fraction, one changed tile layer to extraction, and a dropped picture to the host's readback. What skips extraction for unchanged rows and a loaded, unchanged tile layer?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         }

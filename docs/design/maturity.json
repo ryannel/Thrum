@@ -14,10 +14,10 @@
   },
   "game_sdk_2d_play": {
     "scope": "GAME-SDK WP3 checked play, screen state and retained 2D sprites",
-    "implementation": "The SDK resolves checked game entry points, typed cooked assets, solo pause and input contexts. Screen functions dress retained cooked sprite rows in the same picture that interpolates the published pose pair on the GPU. The host can capture its submitted output offscreen.",
-    "correctness": "Mac guards exercise checked-rule startup, asset catalog validation, active input contexts, pause and event delivery through discard. The retained sprite proof measures the rendered pivot against the published pair and checks flash persistence and expiry across two consecutive submissions.",
-    "visuals": "The T2 Metal images resolve the opaque black marking as white 0.10 seconds after the discarded flash start, then black at 0.31 seconds. The silhouette grows to twice its base size with a shifted pivot in the first image and returns to base size in the next.",
-    "device": "Apple M3 Max Metal, 320 by 160 pixels for the retained sprite proof. Submitted host fractions were 0.50 and 0.60.",
+    "implementation": "Checked native and web launches attest the selected rules source and load typed cooked assets. Frame functions read the published pair and edit local screen state. The 2D host retains unchanged world rows and loaded tile layers and captures submitted output offscreen.",
+    "correctness": "Target guards cover checked startup, the empty catalog transition, scene input contexts, pause, read-only frame queries, sampled poses, and bounded event delivery across rewind and discard. Sparse extraction visited one moving slot and rebuilt only the replaced layer. The 30 Hz shape shots preserved the pivot and matched T2 bytes.",
+    "visuals": "Both games were captured through their public launchers. Skylark holds its airborne clip until landing in the reviewed takes. The retained sprite's black marking is white 0.10 seconds after the discarded flash start, then black at 0.31 seconds. The transient scale and offset appear in the first submission.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The retained sprite proof uses Metal at 320 by 160 pixels with host fractions 0.50 and 0.60.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md"
   },
   "game_sdk_levels": {

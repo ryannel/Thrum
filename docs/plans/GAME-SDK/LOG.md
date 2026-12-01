@@ -1147,3 +1147,9 @@
   and after adding 6,363 stale directories. The 16 rustc launches used 9 or 10 arguments and 532 to 548 raw
   argument bytes in both runs. The full argument vectors matched after normalizing scratch filenames.
   [Mac proof](../../../.orchestrate/evidence/GAME-SDK/WP22/fixture-arguments.log)
+
+### WP3 review follow-up
+
+- Rules receipts refuse source-selecting module attributes in bare Cargo. Scene entry synchronizes the input context before sampling. Frame queries read published components and sampled 2D poses. Hosted event delivery keeps a bounded ring, handles replacement ticks after rewind, and includes the initial arrival once. The empty-sheet transition refreshes the generated catalog. [Screen checks](../../../.orchestrate/evidence/GAME-SDK/WP3/screen-proof.md) · [Rules receipt](../../../.orchestrate/evidence/GAME-SDK/WP3/checked-play.log) · [Catalog](../../../.orchestrate/evidence/GAME-SDK/WP3/check-catalog.log)
+- Skylark dresses the hero from published floor contact, velocity and facing. Metal and Chrome captures show the airborne clip through descent and a separate landing pose. A Chrome launch selected Foundry at startup. [Metal](../../../.orchestrate/evidence/GAME-SDK/WP3/metal-proof.md) · [Chrome](../../../.orchestrate/evidence/GAME-SDK/WP3/chrome-proof.md)
+- Metal proved the retained flash and a sparse update with one moving slot, two stationary neighbours and two loaded tile layers. The engine comparison ran the actual Rockfall starter and a separate direct engine scene with equivalent motion. Extra tick allocations were concentrated in spawn and despawn. The proof records the workload, load and counts. [Retained sprite](../../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md) · [Offscreen and allocations](../../../.orchestrate/evidence/GAME-SDK/WP3/offscreen-proof.md)
