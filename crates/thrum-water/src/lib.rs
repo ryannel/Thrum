@@ -1217,6 +1217,7 @@ impl SceneContribution for Water {
                 frame,
                 displayed_map,
                 (!self.mapped).then_some(self.body),
+                &self.opaque,
                 quality,
             );
         }

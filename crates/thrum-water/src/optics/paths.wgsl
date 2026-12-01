@@ -8,6 +8,7 @@ struct OpticalPaths {
     transmission: vec3<f32>,
     edge_depth: f32,
     mirror_coverage: f32,
+    mirror: i32,
 }
 
 struct GatherHit {

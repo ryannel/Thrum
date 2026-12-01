@@ -1247,6 +1247,7 @@ fn surface_pipelines(
         } else {
             source
                 + "\nfn mirror_slot(_level: f32) -> i32 { return -1; }\n\
+                fn mirror_reactivity(_slot: i32, _pixel: vec2<f32>, _height: f32, _slope: f32, _foam: f32, fallback: f32) -> f32 { return fallback; }\n\
                 fn mirror_light(_slot: i32, _world: vec3<f32>, _n: vec3<f32>, _covariance: vec3<f32>, _depth: f32) -> vec4<f32> { return vec4(0.0); }\n"
         }
     };

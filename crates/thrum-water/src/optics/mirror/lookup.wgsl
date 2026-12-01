@@ -11,6 +11,22 @@ fn mirror_slot(level: f32) -> i32 {
     return -1;
 }
 
+// Only a still plane shares the surface motion vector. A moving source
+// invalidates correspondence where either of its last two poses can be seen.
+fn mirror_reactivity(slot: i32, pixel: vec2<f32>, height: f32, slope: f32, foam: f32, fallback: f32) -> f32 {
+    let layer = u32(slot);
+    if mirrors.history[layer].state.y == 0u { return fallback; }
+    let departure = max(smoothstep(0.001, 0.035, slope), smoothstep(0.001, 0.015, abs(height - mirrors.levels[layer])));
+    if departure == 1.0 { return fallback; }
+    for (var index = 0u; index < mirrors.history[layer].state.x; index++) {
+        let hull = mirrors.history[layer].hulls[index];
+        if all(pixel >= hull.xy) && all(pixel < hull.zw) { return 1.0; }
+    }
+    // Preserve history on both sides of the reflected silhouette so the
+    // main reconstruction can resolve the secondary raster's jitter.
+    return mix(foam, fallback, departure);
+}
+
 fn mirror_inside(uv: vec2<f32>) -> bool {
     return all(uv >= vec2(0.0)) && all(uv < vec2(1.0));
 }

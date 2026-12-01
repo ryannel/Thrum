@@ -1,4 +1,9 @@
+mod history;
 mod texture;
+
+use super::{BODY_CAPACITY, OpticsBodies};
+use bytemuck::{Pod, Zeroable};
+use history::History;
 
 use thrum_render::{
     binding,
@@ -20,8 +25,18 @@ const PLANE_TOLERANCE: f64 = 1.0;
 const VIEW_MARGIN: f32 = 1.25;
 const GRID: [u32; 2] = [32, 18];
 const RECORD_BYTES: u64 = size_of::<thrum_render::contribution::SecondaryViewRecord>() as u64;
-const STATE_BYTES: u64 = 16 + COUNT as u64 * RECORD_BYTES;
-const RECORDS: &str = include_str!("mirror/records.wgsl");
+const STATE_BYTES: u64 = size_of::<MirrorInputs>() as u64 + COUNT as u64 * RECORD_BYTES;
+fn records() -> String {
+    format!("const MIRROR_HULL_CAPACITY: u32 = {BODY_CAPACITY}u;\n")
+        + include_str!("mirror/records.wgsl")
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct MirrorInputs {
+    levels: [f32; 4],
+    history: [History; COUNT],
+}
 
 pub(crate) fn slots() -> Vec<SecondaryViewSlot> {
     vec![SecondaryViewSlot::new(0.5).expect("half extent"); COUNT]
@@ -292,6 +307,9 @@ pub(crate) struct Mirrors {
     selected: [Option<LevelKey>; COUNT],
     pending: [Option<LevelKey>; COUNT],
     mask: u32,
+    eye: Option<[f32; 3]>,
+    pending_eye: [f32; 3],
+    accepted_draws: [Option<crate::MirrorViewDraw>; COUNT],
     pub(crate) draws: [Option<crate::MirrorViewDraw>; COUNT],
 }
 
@@ -318,6 +336,9 @@ impl Mirrors {
             selected: [None; COUNT],
             pending: [None; COUNT],
             mask: 0,
+            eye: None,
+            pending_eye: [0.0; 3],
+            accepted_draws: [None; COUNT],
             draws: [None; COUNT],
         })
     }
@@ -367,6 +388,7 @@ impl Mirrors {
         frame: &ContributionFrame,
         map: &Map,
         open_sea: Option<usize>,
+        opaque: &OpticsBodies,
         quality: &QualitySettings,
     ) {
         let [count, extent] = quality.knobs() else {
@@ -381,7 +403,11 @@ impl Mirrors {
         self.pending = [None; COUNT];
         self.mask = 0;
         self.draws = [None; COUNT];
-        let mut state = [0.0_f32; 4];
+        self.pending_eye = frame.camera;
+        // For rotation about a fixed eye, the planar reflection and the water
+        // point have the same screen motion. Translation introduces parallax.
+        let fixed_eye = !frame.history_reset && self.eye == Some(frame.camera);
+        let mut state = MirrorInputs::zeroed();
         for (i, (level, slot)) in selected.into_iter().zip(&self.slots).enumerate() {
             if let Some(level) = level
                 && let Some(request) = request(frame, level, slot.maximum_extent(), extent.value)
@@ -391,21 +417,30 @@ impl Mirrors {
                 if accepted.is_ok() {
                     self.pending[i] = Some(level.key);
                     self.mask |= 1 << i;
-                    state[i] = level.render_height();
-                    state[i + COUNT] = 1.0;
-                    self.draws[i] = Some(crate::MirrorViewDraw {
-                        level: state[i],
+                    state.levels[i] = level.render_height();
+                    state.levels[i + COUNT] = 1.0;
+                    let draw = crate::MirrorViewDraw {
+                        level: state.levels[i],
                         extent: viewport(frame.render_extent, slot.maximum_extent(), extent.value),
-                    });
+                    };
+                    if fixed_eye
+                        && self.accepted_draws[i] == Some(draw)
+                        && previous[i] == Some(level.key)
+                    {
+                        state.history[i] = History::project(frame, opaque, draw.level, draw.extent);
+                    }
+                    self.draws[i] = Some(draw);
                 }
             }
         }
-        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&state));
+        queue.write_buffer(&self.state, 0, bytemuck::bytes_of(&state));
     }
 
     pub(crate) fn submitted(&mut self, history_advanced: bool) {
         if history_advanced {
             self.selected = self.pending;
+            self.eye = Some(self.pending_eye);
+            self.accepted_draws = self.draws;
         }
     }
 
@@ -434,6 +469,8 @@ impl Mirrors {
         let filter = self.filter.clone();
         let state = self.state.clone();
         let selected = self.selected;
+        let eye = self.eye;
+        let accepted_draws = self.accepted_draws;
         move |slots| {
             let slots: [SecondaryView; COUNT] = slots.to_vec().try_into().map_err(|_| {
                 thrum_render::runtime::FrameError::InvalidState(
@@ -449,6 +486,9 @@ impl Mirrors {
                 selected,
                 pending: [None; COUNT],
                 mask: 0,
+                eye,
+                pending_eye: [0.0; 3],
+                accepted_draws,
                 draws: [None; COUNT],
             })
         }
@@ -463,7 +503,7 @@ impl Mirrors {
         source
             + "\n"
             + SecondaryView::record_wgsl()
-            + RECORDS
+            + &records()
             + crate::MIRROR_PROJECTION_WGSL
             + crate::MIRROR_SHARP_WGSL
             + include_str!("mirror/lookup.wgsl")
@@ -473,6 +513,40 @@ impl Mirrors {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_input_layout_matches_shader() {
+        let source = SecondaryView::record_wgsl().to_owned() + &records();
+        let module = wgpu::naga::front::wgsl::parse_str(&source).expect("mirror records WGSL");
+        let layout = |name| {
+            let (_, ty) = module
+                .types
+                .iter()
+                .find(|(_, ty)| ty.name.as_deref() == Some(name))
+                .expect("mirror record");
+            let wgpu::naga::TypeInner::Struct { members, span } = &ty.inner else {
+                panic!("mirror record must be a struct");
+            };
+            (
+                u64::from(*span),
+                members
+                    .iter()
+                    .map(|member| member.offset as usize)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let (size, offsets) = layout("WaterMirrors");
+        assert_eq!(size, STATE_BYTES);
+        assert_eq!(
+            offsets,
+            [
+                std::mem::offset_of!(MirrorInputs, levels),
+                std::mem::offset_of!(MirrorInputs, history),
+                size_of::<MirrorInputs>(),
+            ]
+        );
+        History::assert_layout(layout("MirrorHistory"));
+    }
 
     #[test]
     fn ridge_hides_only_the_water_beyond_it() {

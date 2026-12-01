@@ -95,5 +95,5 @@ fn water_optical_paths(
             thickness = mix(thickness, length(moved.point - world), weight);
         }
     }
-    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth, mirror_coverage);
+    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth, mirror_coverage, mirror);
 }

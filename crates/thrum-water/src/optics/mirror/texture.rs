@@ -7,7 +7,7 @@ use thrum_render::{
     graph::{AccessKind, ResourceDescriptor, ResourceScope},
 };
 
-use super::{COUNT, RECORD_BYTES, RECORDS, STATE_BYTES};
+use super::{COUNT, RECORD_BYTES, STATE_BYTES, records};
 use wgpu::util::DeviceExt;
 
 pub(super) const PASS: &str = "water mirror filter";
@@ -56,7 +56,7 @@ impl Filter {
         let float = wgpu::TextureSampleType::Float { filterable: false };
         let input = declaration(Vec::new()).input_layout(device);
         let source =
-            SecondaryView::record_wgsl().to_owned() + RECORDS + include_str!("filter.wgsl");
+            SecondaryView::record_wgsl().to_owned() + &records() + include_str!("filter.wgsl");
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),
