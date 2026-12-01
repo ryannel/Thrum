@@ -265,6 +265,12 @@ def validate_matrix(root, name, selection, manifest, report):
         value = report['native_binary_sha256' if key == 'binary_sha256' else key]
         if manifest.get(key) != value:
             raise ValueError(f'{name}: matrix {key} identity differs')
+    if selection == 'realtime':
+        incomplete = sorted(arm for arm, row in manifest['runs'].items() if row.get('complete') is not True)
+        if incomplete:
+            raise ValueError(f'{name}: incomplete realtime arms in passing manifest: {incomplete}')
+        if manifest.get('could_not_judge') or manifest.get('incomplete_capture'):
+            raise ValueError(f'{name}: unjudged realtime manifest claims to pass')
     comparisons = manifest['comparisons']
     expected_comparisons = set()
     if selection == 'fixed':
@@ -370,6 +376,15 @@ def capture(root, *, motion=False, reservation=None):
                 manifest = json.loads((output / name / 'manifest.json').read_text())
                 condition = reported_incomplete_condition(manifest, 'incomplete_capture')
                 if condition and manifest.get('passed') is False:
+                    if motion:
+                        if any(manifest.get(key) != report['native_binary_sha256' if key == 'binary_sha256' else key]
+                               for key in ('revision', 'binary_sha256', 'diff_sha256')):
+                            raise ValueError(f'{name}: unjudged matrix identity differs')
+                        if (manifest.get('failures') != [condition] or manifest['comparisons']
+                                or not manifest['runs'].keys() <= matrix_arms(name, selection)
+                                or (set(manifest['runs']) == matrix_arms(name, selection)
+                                    and all(row.get('complete') is True for row in manifest['runs'].values()))):
+                            raise ValueError(f'{name}: inconsistent incomplete realtime manifest')
                     raise CaptureUnjudged(f'{name}: {condition}')
             detail = log.read_text()[-3000:]
             raise ValueError(f'{identity}comparison/stage {name} failed (exit {code}): {detail}')

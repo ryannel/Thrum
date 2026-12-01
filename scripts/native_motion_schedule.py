@@ -2,6 +2,7 @@
 """Run the lead's quiet native-motion batch or check the records for a release."""
 import argparse
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -10,12 +11,17 @@ import sys
 import time
 from uuid import uuid4
 
-from exact_baselines import NATIVE_MATRICES, matrix_arms
-from exact_images_dispatch import CHECK, WORKER_LOCK, device_command, git, orchestrate, put, read
+from exact_images_dispatch import CHECK, WORKER_LOCK, device_command, git, orchestrate, prune_archives, put, read, validate_pass
+
+CHECK_GATE = 'native-motion-checks.lock'
 
 
 def busy_work(loop, root, profile):
     busy = loop.agents_working(root, profile)
+    loops, _ = loop.live_loops(loop.repository_of(loop.git_common_dir(root)), clean=False, processes=False)
+    for row in loops:
+        if row.get('role') == 'build' and row.get('checks_only') and row.get('pid') != os.getpid():
+            busy.append(f"checks-only build {row.get('module') or ''} {row.get('work_package') or ''}".strip())
     for name in profile['main_checks']:
         flight = loop.main_check_flight(loop.main_check_dir(root, name))
         if flight and flight['state'] in ('retrying', 'starting'):
@@ -25,6 +31,15 @@ def busy_work(loop, root, profile):
         if loop.lock_tickets(common / name):
             busy.append(f'{name} has competing work')
     return busy
+
+
+def run_checks(loop, root, arguments):
+    """Keep the lead's checks-only invocation outside an active quiet batch."""
+    with (loop.loop_dir(root) / CHECK_GATE).open('a') as gate:
+        fcntl.flock(gate, fcntl.LOCK_SH)
+        loop.quiet_wait(root, loop.profile(root), what='checks-only build')
+        return subprocess.run([sys.executable, os.environ['ORCHESTRATE_SCRIPT'], 'run', '--checks-only',
+                               *arguments], pass_fds=(gate.fileno(),)).returncode
 
 
 def reservation(path):
@@ -71,6 +86,11 @@ def motion_child(loop, root, revision, token, folder):
 
 
 def batch(loop, root, profile, release=None):
+    with (loop.loop_dir(root) / CHECK_GATE).open('a') as gate:
+        return reserved_batch(loop, root, profile, release, gate)
+
+
+def reserved_batch(loop, root, profile, release, gate):
     observed = time.time_ns()
     state = loop.loop_dir(root) / 'native-motion'
     state.mkdir(parents=True, exist_ok=True)
@@ -109,6 +129,10 @@ def batch(loop, root, profile, release=None):
     with loop.file_lock(quiet.with_suffix('.json.lock')):
         if loop.quiet_claim(root):
             return defer('another quiet reservation is active')
+        try:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return defer('busy quiet window: checks-only build is active')
         daily = state / f'admitted-{day}.json'
         if not release and daily.exists():
             admitted = reservation(daily)
@@ -143,6 +167,9 @@ def batch(loop, root, profile, release=None):
             current = reservation(quiet)
             if current != claim and result['result'] != 'fail':
                 result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
+            busy = [job for job in busy_work(loop, root, profile) if job != 'gpu has competing work']
+            if busy and result['result'] != 'fail':
+                result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)}
             record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
             capacity['exit'] = report_code(record)
             put(folder / 'dispatch.json', record)
@@ -155,6 +182,7 @@ def batch(loop, root, profile, release=None):
                 update_pending(record)
             else:
                 update_pending()
+            prune_archives((state / 'runs').glob('*/dispatch.json'), 'result', failure='fail', unjudged='unjudged')
             return record
     finally:
         with loop.file_lock(quiet.with_suffix('.json.lock')):
@@ -164,21 +192,13 @@ def batch(loop, root, profile, release=None):
 
 def exact_record_passes(root, path, revision):
     record = read(path)
-    if record.get('revision') != revision or record.get('passed') is not True or record.get('selection') != 'fixed':
+    if record.get('revision') != revision:
         return False
-    entries = json.loads(git(root, 'show', f'{revision}:.config/exact-baselines.json'))['baselines']
-    if record.get('baselines') != [entry['id'] for entry in entries]:
+    try:
+        validate_pass(root, record, fixed=True, proving=True, revision=revision)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
         return False
-    receipts = record.get('comparisons', {})
-    for name in NATIVE_MATRICES:
-        row = receipts.get(name, {})
-        if row.get('passed') is not True or set(row.get('arms', [])) != matrix_arms(name, 'fixed'):
-            return False
-    wasm = record.get('wasm_artifact_hashes', {}).get('v1_game_bg.wasm')
-    return bool(wasm) and all(receipts.get(entry['id'], {}).get('passed') is True
-                              and receipts[entry['id']].get('records') == entry['records']
-                              and receipts[entry['id']].get('instantiated_wasm_sha256') == wasm
-                              for entry in entries[1:])
+    return True
 
 
 def release_check(loop, root, revision, exact_record=None):
@@ -195,6 +215,8 @@ def release_check(loop, root, revision, exact_record=None):
 
 
 def main():
+    if sys.argv[1:2] == ['checks']:
+        return run_checks(orchestrate(), Path(__file__).resolve().parents[1], sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['due', 'release-run', 'release-check'])
     parser.add_argument('--revision')

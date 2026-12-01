@@ -38,9 +38,9 @@
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
         "milestone": "WP4",
-        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
+        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
       },
-      "pin": "2200ca638ee263dfb2f02ee0c282e05d6bfc7df92285e7c61af965b21fe2a113"
+      "pin": "a2a0af1e092647d1f29d9b737f7a88cbdc9d68f2992167bc90cf6afb57d7323c"
     },
     {
       "id": "chrome-day-sdr",
@@ -59,9 +59,9 @@
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
         "milestone": "WP4",
-        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
+        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
       },
-      "pin": "a8bdc511125584194bfb15cb094b049fd6564e65bd11429e63dad12a2aafdc7b"
+      "pin": "48f289f82cac6feeb983b28c279f137f455254049923372db217c4b9203be47d"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -80,9 +80,9 @@
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
         "milestone": "WP4",
-        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
+        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
       },
-      "pin": "050d399989e5ed32895073f35b97fe945076785c6f6ef78e58ceac2b2972e995"
+      "pin": "bddd1086a573c934b0cd134bd5f5ac8da53dd13117b2d1cd5bed81a3432e0764"
     },
     {
       "id": "chrome-night-sdr",
@@ -101,9 +101,9 @@
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
         "milestone": "WP4",
-        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
+        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
       },
-      "pin": "95d7e023665e248d7bbff1836a4f2b9dc3098f87e0d57ad9247a91de3baa274b"
+      "pin": "3d715f16fa74396897d034452e99f33e39671ff85a92a947dd64536715aa0148"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -122,9 +122,9 @@
         "anchor": "ruling-on-exact-images-and-realtime-motion",
         "module": "BASELINE-GUARD",
         "milestone": "WP4",
-        "reason": "Schedule fixed image comparisons separately from elapsed native motion"
+        "reason": "Separate fixed image and elapsed motion qualification and reject contradictory realtime receipts"
       },
-      "pin": "c574b314eafa283c5984f9d1aea58527d27b2473ef82b89dcec02a50b1e1b700"
+      "pin": "f8badf255e0229fdc4345ba6297857af3b71cb3e3e7187f6044a89b173a2e2f6"
     }
   ],
   "retired": []
