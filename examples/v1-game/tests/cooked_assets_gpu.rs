@@ -121,10 +121,14 @@ fn changed_pixels(a: &[u8], b: &[u8]) -> usize {
 }
 
 fn save(name: &str, pixels: &[u8]) {
+    save_at_extent(name, EXTENT, pixels);
+}
+
+fn save_at_extent(name: &str, extent: [u32; 2], pixels: &[u8]) {
     if let Some(directory) = std::env::var_os("THRUM_G5_GAME_CAPTURE_DIR") {
         let directory = PathBuf::from(directory);
         std::fs::create_dir_all(&directory).expect("capture directory");
-        let mut ppm = format!("P6\n{} {}\n255\n", EXTENT[0], EXTENT[1]).into_bytes();
+        let mut ppm = format!("P6\n{} {}\n255\n", extent[0], extent[1]).into_bytes();
         for pixel in pixels.as_chunks::<4>().0 {
             ppm.extend_from_slice(&pixel[..3]);
         }
@@ -460,7 +464,8 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
     // The portable volume's padded copies fit the four staging chunks at this budget,
     // but take more than two submissions. Use the same layout on either indexed path.
     const VOLUME_EDGE: u32 = 96;
-    let mut sources = Sources::new("g5-discard", tree(VOLUME_EDGE));
+    const DISCARD_EXTENT: [u32; 2] = [320, 180];
+    let mut sources = Sources::with_sizes("g5-discard", tree(VOLUME_EDGE), 32, 64);
     sources.cook.profiles = vec![Profile::Portable];
     let cook = &sources.cook;
     let (mut cooker, _) = sources.cook_all();
@@ -470,8 +475,8 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
         let surface = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("discard test drawable"),
             size: wgpu::Extent3d {
-                width: EXTENT[0],
-                height: EXTENT[1],
+                width: DISCARD_EXTENT[0],
+                height: DISCARD_EXTENT[1],
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -484,14 +489,14 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
         let view = surface.create_view(&wgpu::TextureViewDescriptor::default());
         let output = SurfaceOutput {
             view: &view,
-            extent: EXTENT,
+            extent: DISCARD_EXTENT,
         };
         let config = FrameConfig {
             surface: Some(SurfaceProfile {
                 format: wgpu::TextureFormat::Bgra8Unorm,
-                extent: EXTENT,
+                extent: DISCARD_EXTENT,
             }),
-            render_extent: [640, 360],
+            render_extent: DISCARD_EXTENT,
         };
         let mut hosts = Vec::new();
         for _ in 0..2 {
@@ -608,6 +613,12 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             .iter()
             .map(|(_, stats)| {
                 let stats = stats.lock().expect("stats");
+                let indexed_draws = match path {
+                    CookedDrawPath::Indirect => stats.indexed_indirect_draws,
+                    CookedDrawPath::Direct => stats.indexed_direct_draws,
+                    _ => unreachable!("expected an indexed test path"),
+                };
+                assert!(indexed_draws > 0, "the submitted switch drew on {path:?}");
                 let swap = stats.swaps.last().expect("swap").clone();
                 (swap.upload_frames, swap.uploaded_bytes)
             })
@@ -619,7 +630,11 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             .iter_mut()
             .map(|(host, _)| host.capture_pixels().expect("pixels"))
             .collect();
-        save("discard-retry", &pixels[0]);
+        assert_eq!(
+            pixels[0].len(),
+            (DISCARD_EXTENT[0] * DISCARD_EXTENT[1] * 4) as usize
+        );
+        save_at_extent("discard-retry", DISCARD_EXTENT, &pixels[0]);
         assert!(
             pixels[0] == pixels[1],
             "retried uploads draw byte-identical frames"
