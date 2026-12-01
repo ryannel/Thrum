@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/CULLING/design-review.md",
-    "commit": "390abd364e08c6f1471075f5904836623f0090bf",
-    "hash": "01f6d26596fdc06d6ef78d12b27bb1adebb8fb81cdaeb98a6484509429765b35",
+    "commit": "1b40221079b6cb2e3cbcbcf155dd609326a42c45",
+    "hash": "3ed4321c11ae04f89cf28f022bb0e58331b61f9bdd8f748eff0a12b402d90336",
     "by": "review",
     "host": "codex",
-    "model": "gpt-6-astra",
+    "model": "gpt-6.2-astra",
     "effort": "high",
     "observed": {
-      "model": "gpt-6-astra",
+      "model": "gpt-6.2-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.169.0-alpha.11.1",
+    "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 81808,
-      "cached": 868224,
-      "output": 4414,
+      "input": 89351,
+      "cached": 1417600,
+      "output": 6249,
       "turns": 1
     },
-    "at": "2026-11-17T03:34:10Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-12-01T18:34:04Z"
   },
   "work_packages": {
     "WP1": {
@@ -668,6 +665,32 @@
         "turns": 1
       },
       "at": "2026-11-16T11:55:14Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/CULLING/design-review.md",
+      "commit": "390abd364e08c6f1471075f5904836623f0090bf",
+      "hash": "01f6d26596fdc06d6ef78d12b27bb1adebb8fb81cdaeb98a6484509429765b35",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.169.0-alpha.11.1",
+      "path": "headless",
+      "usage": {
+        "input": 81808,
+        "cached": 868224,
+        "output": 4414,
+        "turns": 1
+      },
+      "at": "2026-11-17T03:34:10Z",
+      "items_owed": [
+        "WP4"
+      ]
     }
   ]
 }
