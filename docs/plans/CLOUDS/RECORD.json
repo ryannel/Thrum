@@ -2722,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "5802a29e21fd376276b6593738cf3cc2e723f78548b937ee164cb14c8e4151ca",
+      "definitions": "ba323d99d8eb8621995889f150ee53cb19f66de25587cd39a835474149332d67",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
-        "at": "2026-12-01T11:48:13Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-12-01T12:01:42Z"
       }
     },
     "WP18": {
@@ -3476,12 +3476,12 @@
       }
     },
     "WP27": {
-      "definitions": "6dfef8a1719bcad2ca17e3efadf2961ecf44800381632e7c53c9c31fb6f018ba",
+      "definitions": "76361978c7581dcf7f6007b3a0a43cbff84fa165b0dc26f6ff7e14b7a3bf768c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's ",
-        "at": "2026-12-01T11:48:13Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix find",
+        "at": "2026-12-01T12:01:42Z"
       }
     },
     "WP28": {
@@ -3759,11 +3759,15 @@
     {
       "task": "CLOUDS WP17 is blocked needs_context: the landed WP26 fair-weather renderer (owner-accepted look, 1 Dec) fails WP17.7's GPU gate on the M3 Max at 67%: whole-frame median ~21.7 ms (2 m) and ~21.2 ms (40 m) with WorldLight vs 4.8-7.6 ms off, against <=8.33 ms frame and <=1.00 ms combined cloud cycle mean; trace+resolve and compose each average ~11 ms, and the weather map and far Sun path each exceed 1 ms on their own. See .orchestrate/evidence/CLOUDS/WP17-handoff.md and WP17/merged-fair/ on build/clouds-wp26 (b98fc4cac), including the attribution and proposed controls. Plan the renderer repair that meets the budgets while keeping the look the owner accepted in WP26 (judge the result against the accepted pans, whole look first), using modern state-of-the-art real-time cloud techniques where the current approach can't fit, then the fresh qualification run. The owner's next priority is WP27, a gorgeous sunset over the valley clouds: keep WP27 next after the repair and make sure the repair doesn't close off low-Sun lighting quality. Owner bars: shipped-game look, 67% render scale at 120 Hz full screen, proof proportional to risk.",
       "at": "2026-12-01T11:48:13Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-01T12:01:42Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T11:48:13Z"
+    "at": "2026-12-01T12:01:42Z"
   },
   "design_history": [
     {
