@@ -3135,7 +3135,84 @@
     },
     "WP14": {
       "definitions": "12a0188ae6676c9fde7b471277685a116041543024c3eceb5777b6f898c7d134",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "5123935382716dc65a24ad0197432f6fd745fdaf",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "items": {
+            "WP14.1": "pass",
+            "WP14.2": "pass",
+            "WP14.3": "fail",
+            "WP14.4": "fail",
+            "WP14.5": "fail",
+            "WP14.6": "fail",
+            "WP14.7": "pass",
+            "WP14.8": "pass",
+            "WP14.9": "fail",
+            "WP14.10": "fail"
+          },
+          "findings": [
+            {
+              "name": "Mirror selection counts water behind terrain",
+              "item": "WP14.5",
+              "repeat": false
+            },
+            {
+              "name": "The dawn bank separates from its reflection in bright horizontal slivers",
+              "item": "WP14.3",
+              "repeat": false
+            },
+            {
+              "name": "The reflected ridge shimmers under TAAU",
+              "item": "WP14.6",
+              "repeat": false
+            },
+            {
+              "name": "The lake camera control retains pre-cut history",
+              "item": "WP14.6",
+              "repeat": false
+            },
+            {
+              "name": "The Metal mirror lake cannot change wind during play",
+              "item": "WP14.4",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome mirror lake cannot change wind during play",
+              "item": "WP14.9",
+              "repeat": false
+            },
+            {
+              "name": "The offshore cost row measures the inland overlook",
+              "item": "WP14.10",
+              "repeat": false
+            },
+            {
+              "name": "The lake cost comparison uses the pre-optics control",
+              "item": "WP14.10",
+              "repeat": false
+            }
+          ],
+          "summary": "WP14 fails six of ten items. The lake keeps the ridge and trees in the water when their sources leave the screen, but bright gaps flash along the dawn shore, the mirror selector can give a slot to the smaller visible water, and an ordinary camera cut carries old TAAU history into the new view. The mirror scene also lacks the live wind control on both targets, and the offshore cost row measures a different camera.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 201402,
+            "cached": 14472448,
+            "output": 32464,
+            "turns": 1
+          },
+          "at": "2026-12-01T01:06:19Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "WATERS WP10 needs something no plan provides yet. The builder wrote: Move the mirror-view count and extent proof to WP14",
