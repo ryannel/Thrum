@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner",
-      "status": "not_started",
+      "status": "blocked",
       "items": [
         {
           "id": "WP22.1",
@@ -1101,7 +1101,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP22.2 needs both Mac transitions to pass the same guards and cases at comparable outside load before production cutover.",
+        "work": {
+          "commit": "da516e2b063bef097abf964295a02c5cfe93a921",
+          "branch": "build/gate-time-wp22",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP22-handoff.md"
+      }
     },
     {
       "id": "WP5",
