@@ -352,7 +352,7 @@
         {
           "verdict": "fail",
           "commit": "aaa9936450caa881654befaa7078262d6dab5ef4",
-          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review-1.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -409,6 +409,61 @@
             "turns": 1
           },
           "at": "2026-11-30T21:25:35Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "6366522202a8a7c1dda872e5a8f522b0ae6a877c",
+          "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "The Mac observer comparison crosses a sustained host-load change",
+              "item": "WP4.1",
+              "different": "The earlier Mac exit finding compared baseline with shipping in the same control arm. This compares the same binary with detailed observation off and on.",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome observer comparison crosses a sustained host-load change",
+              "item": "WP4.2",
+              "different": "The earlier Chrome exit finding compared the two builds within detailed and fixed arms. The valley control and detailed arms now have different host loads for the same Wasm.",
+              "repeat": false
+            },
+            {
+              "name": "The handoff rejects a fresh release manifest when the rebuilt cooker differs",
+              "item": "WP4.5",
+              "different": "The rebuild now creates its scratch parent and the current fixed launcher refuses the retired option. The accounting command rejects a completed rebuild whose measured game and cooked roots reproduce.",
+              "repeat": false
+            },
+            {
+              "name": "Chrome\u2019s host sampler counts repeated iostat headers as elapsed seconds",
+              "item": "WP4.2",
+              "different": "This is a clock alignment error when parsing retained iostat text. The earlier Chrome findings concerned the identity of the Wasm and actual competing host activity.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4\u2019s Apple headroom and deadline counts reproduce from the retained frames. The Mac exit and Chrome valley controls ran under substantially different host load from the detailed takes on the same release, so the comparison cannot establish what changed when detailed observation was enabled. The game and Wasm reproduce, but the documented account command rejects the fresh cooker manifest.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 191687,
+            "cached": 18422400,
+            "output": 29122,
+            "turns": 1
+          },
+          "at": "2026-12-01T03:35:20Z"
         }
       ],
       "authorised": {

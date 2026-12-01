@@ -325,7 +325,7 @@
     {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -333,8 +333,8 @@
           "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable, in both orders under matched host conditions. The four Mac rows identify the release, shaders and content, executed passes and features, counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. For each Apple route at 67%, the receipts reconcile measured recovery with the original 2.08 ms valley and 4.30 ms exit median deficits. They report signed GPU-span headroom at p50 and p95 by order, the worst hitch, and ordinary misses attributed to frame, host or unresolved causes. WP4 hands any remaining deficits to WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/README.md#mac-metal-cost",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
@@ -343,8 +343,8 @@
           "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/README.md#hardware-chrome-webgpu-cost",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
@@ -373,43 +373,37 @@
           "statement": "WP17 receives the reproducible release that ships after WP7, its admission path and both cooked routes, all six cost rows, trial dispositions and the measured headroom or shortfall at 67%. The handoff identifies remaining frame-side misses and uncertainties for WP8.",
           "ask": "Can WP17 rebuild the identified release and trace both Apple witnesses to that release? Do the reported deltas, signed headroom, tails, spread and ordinary misses support the credited recovery and the deficits assigned to WP8? Does WP4 hand off at either sign of headroom, with the sitting and scale decision reserved for WP17? Are temporary profiling controls and intermediate record-only inputs retired with reproducible evidence retained?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/handoff.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "The measured native WP1 baseline contains later controls code",
+          "name": "The Mac observer comparison crosses a sustained host-load change",
           "item": "WP4.1",
+          "different": "The earlier Mac exit finding compared baseline with shipping in the same control arm. This compares the same binary with detailed observation off and on.",
           "repeat": false
         },
         {
-          "name": "The measured browser WP1 baseline contains later controls code",
+          "name": "The Chrome observer comparison crosses a sustained host-load change",
           "item": "WP4.2",
+          "different": "The earlier Chrome exit finding compared the two builds within detailed and fixed arms. The valley control and detailed arms now have different host loads for the same Wasm.",
           "repeat": false
         },
         {
-          "name": "The Chrome exit comparison crosses a sustained host-load change",
+          "name": "The handoff rejects a fresh release manifest when the rebuilt cooker differs",
+          "item": "WP4.5",
+          "different": "The rebuild now creates its scratch parent and the current fixed launcher refuses the retired option. The accounting command rejects a completed rebuild whose measured game and cooked roots reproduce.",
+          "repeat": false
+        },
+        {
+          "name": "Chrome\u2019s host sampler counts repeated iostat headers as elapsed seconds",
           "item": "WP4.2",
-          "repeat": false
-        },
-        {
-          "name": "The Mac exit controls retain unmatched host conditions",
-          "item": "WP4.1",
-          "repeat": false
-        },
-        {
-          "name": "The current capture launcher reports a governed run as fixed",
-          "item": "WP4.5",
-          "repeat": false
-        },
-        {
-          "name": "The WP17 rebuild recipe exits in a clean checkout",
-          "item": "WP4.5",
+          "different": "This is a clock alignment error when parsing retained iostat text. The earlier Chrome findings concerned the identity of the Wasm and actual competing host activity.",
           "repeat": false
         }
       ]
