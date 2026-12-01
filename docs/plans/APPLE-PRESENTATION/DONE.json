@@ -1384,7 +1384,7 @@
     {
       "id": "WP17",
       "name": "The valley holds the display's full 120 Hz at full screen on the built-in display",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP12",
         "SHOWCASE:WP7",
@@ -1454,17 +1454,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "ready for the quiet sitting",
-        "work": {
-          "commit": "8e0ebbc6a39092780745f5e9bdaa6ed67792ca0c",
-          "branch": "build/apple-presentation",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "U1",
