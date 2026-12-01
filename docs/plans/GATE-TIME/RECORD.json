@@ -2145,7 +2145,47 @@
     },
     "WP22": {
       "definitions": "4905159772417e4c0047502078a61acba5225d53044ace08641bf82b4327ec4b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "f79d9a5e5db554d6558bccc5f48c42857de18660",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "items": {
+            "WP22.1": "fail",
+            "WP22.2": "pass",
+            "WP22.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Expiry drops the final push\u2019s merge lock and breaks its invocation binding",
+              "item": "WP22.3",
+              "repeat": false
+            },
+            {
+              "name": "The launcher relocates a truncated river file as a verified legacy product",
+              "item": "WP22.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP22 fails two items. Routine expiry can turn a completed 20-landing window into a 19-landing gap, and the merge launcher moves a truncated river file as a verified legacy product. The Cargo qualification passes with 260 fewer package/version pairs compiled across the two transitions.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 107890,
+            "cached": 2606720,
+            "output": 11966,
+            "turns": 1
+          },
+          "at": "2026-12-01T09:40:51Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",

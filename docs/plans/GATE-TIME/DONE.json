@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP22.1",
@@ -1073,10 +1073,10 @@
           "check": "cd scripts && python3 -m unittest test_merge_verify.MergeVerification.test_caller_inputs_take_fallback",
           "ask": "Does the package-directory run show both cold writes, warm reads of the same keys and the following cache admission? Do the explicit river and cooked-store cases resolve as before? For one singleton builder worktree and the _MERGE-BATCH verifier, trace the legacy-only fallback to the checkout used by subsequent ordinary merges. Does each route's next otherwise eligible configured invocation show the candidate running cold or warm in the detached cache? In the additional-file case, do the before and after contents match and does the configured invocation report the ordinary check's caller-local verdict?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/route-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         },
         {
           "id": "WP22.2",
@@ -1086,8 +1086,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         },
         {
           "id": "WP22.3",
@@ -1095,14 +1095,26 @@
           "check": "cd scripts && python3 -m unittest test_merge_window",
           "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/retention-proof.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Expiry drops the final push\u2019s merge lock and breaks its invocation binding",
+          "item": "WP22.3",
+          "repeat": false
+        },
+        {
+          "name": "The launcher relocates a truncated river file as a verified legacy product",
+          "item": "WP22.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP23",
