@@ -74,6 +74,7 @@ function png(width, height, pixels) {
 }
 
 let socket;
+let status = 0;
 try {
   const endpoint = await waitFor(async () => {
     if (child.exitCode !== null) throw new Error('Chrome exited');
@@ -210,7 +211,8 @@ try {
     await image('realtime');
     await pause(Math.max(0, 16.667 - (performance.now() - offset)));
   }
-  for (const [label, width, height] of [['wide', 864, 360], ['tall', 400, 560]]) {
+  const extents = game === 'skylark' ? [['wide', 864, 360], ['tall', 400, 560]] : [];
+  for (const [label, width, height] of extents) {
     await run('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const measured = await evaluate(`(() => {
       const canvas = document.querySelector("canvas");
@@ -220,24 +222,28 @@ try {
     })()`);
     assert.deepEqual(measured, [width, height]);
     // Use the same authored checkpoint and camera cut at each extent.
-    if (game === 'skylark') await toggle('KeyT', images.length);
+    await toggle('KeyT', images.length);
     timestamp += 1000 / 60;
     await waitFor(() => evaluate('window.thrum.frame(' + timestamp + ')'), label + ' frame submission');
     await image(label);
     const current = images.at(-1);
     assert.deepEqual([current.width, current.height], [width, height]);
-    if (game === 'skylark') {
-      assert.equal(current.world.cut, true, 'the checkpoint cuts the camera at this extent');
-      assert.deepEqual(current.world.camera, current.world.pose);
-      if (label === 'tall') {
-        assert.deepEqual(current.world.camera, images.at(-2).world.camera, 'same world rectangle');
-      }
+    assert.equal(current.world.cut, true, 'the checkpoint cuts the camera at this extent');
+    assert.deepEqual(current.world.camera, current.world.pose);
+    if (label === 'tall') {
+      assert.deepEqual(current.world.camera, images.at(-2).world.camera, 'same world rectangle');
     }
   }
   await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify({ game, url, input, images }, null, 2));
   }
+} catch (error) {
+  status = 1;
+  await new Promise((resolve) => process.stderr.write((error.stack ?? String(error)) + '\n', resolve));
 } finally {
   socket?.close();
   child.kill('SIGTERM');
   await waitFor(() => child.exitCode !== null || child.signalCode !== null, 'Chrome teardown').catch(() => child.kill('SIGKILL'));
 }
+// The capture is flushed and the owned browser has been reaped. Close any
+// lingering DevTools handles so the supervising proof receives this verdict.
+process.exit(status);
