@@ -42,16 +42,18 @@ impl TestGame {
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
-        if !self
-            .runtime
-            .publish_current_if_available(&mut self.authority, &mut self.candidate)
-        {
+        if !self.publish_screen_page() {
             return Err(crate::Error::invalid(
                 "screen",
                 "no current publication is available",
             ));
         }
         self.draw_sample(dt, None)
+    }
+
+    pub(super) fn publish_screen_page(&mut self) -> bool {
+        self.runtime
+            .publish_current_if_available(&mut self.authority, &mut self.candidate)
     }
 
     pub(super) fn draw_sample(&mut self, dt: f32, sample_alpha: Option<f32>) -> Result {

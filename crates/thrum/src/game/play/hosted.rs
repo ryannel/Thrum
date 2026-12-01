@@ -387,10 +387,9 @@ impl FrameWorld for World {
 
     fn source(&self) -> SourceTick {
         let game = self.game.lock().expect("SDK world");
-        let page = game.runtime.latest().expect("published SDK world");
         SourceTick {
-            epoch: page.id().epoch.0,
-            timeline: page.timeline(),
+            epoch: game.runtime.epoch().0,
+            timeline: game.runtime.timeline(),
             tick: game.runtime.tick(),
         }
     }
@@ -459,6 +458,8 @@ impl FrameWorld for World {
                 self.overload.get_or_insert(report.refused_on_overload);
             }
         }
+        let recovered_publication =
+            !game.runtime.has_current_publication() && game.publish_screen_page();
         Ok(WorldAdvance {
             tick: game.runtime.tick(),
             overload: self.overload,
@@ -467,7 +468,7 @@ impl FrameWorld for World {
             projected_changes: 0,
             projection_lost_ticks: 0,
             skipped_publications: 0,
-            recovered_publication: false,
+            recovered_publication,
             tick_cpu: started.elapsed(),
         })
     }
