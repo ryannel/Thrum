@@ -122,37 +122,37 @@ Resume `build/clouds-wp26@8a6da097c` with `5375910b2` and the [Metal proof](../.
 
 Screen the integrated repair under shared load. Prepare the release binary, cooked valley and both timing modes for WP30–31. [Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
 
-## WP30 The fair sky meets the window and full-screen budgets at 2 m
+## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 
 Time the prepared WP29 binary. [GPU and cadence protocol](DESIGN.md#gameplay-cost-wp177)
 
-## WP31 The fair sky meets the window and full-screen budgets at 40 m
+## WP31 The fair sky’s window and full-screen brackets are recorded at 40 m
 
 Use WP30’s binary and protocol.
 
 ## WP17 The valley clouds hold their form, low-Sun relief and motion at gameplay settings
 
-Qualify the player views and seeded field against WP30–31’s receipts. Retain WP17.10’s archived controls and refresh WP17.5’s fixture on the qualified digest.
+Export WP30–31’s timing-off traces, verify coverage and compare cadence with the off flanks before qualifying the fair renderer alongside its player views and seeded field. Retain WP17.10’s archived controls and refresh WP17.5’s fixture on the qualified digest.
 
 ## WP32 A sunset candidate passes the valley inspections on Metal and Chrome
 
 Build from WP17 on a local trial branch retained until owner acceptance. Hand off the lead-approved visual trial, prepared binary and per-height fair reuse decisions. [Attempt limit and inspection](DESIGN.md#sunset-lighting-wp27)
 
-## WP33 The sunset candidate meets the held sunset budgets at both heights
+## WP33 The sunset trial supplies held sunset brackets at both heights
 
 Run the prepared WP32 trial in the window and at full screen.
 
-## WP34 The sunset candidate meets the twilight descent budgets at both heights
+## WP34 The sunset trial supplies twilight descent brackets at both heights
 
 Match the solar ticks across all arms on WP32’s binary.
 
-## WP35 The sunset candidate meets the fair noon budgets at both heights
+## WP35 The sunset trial supplies fair noon brackets at both heights
 
 Remeasure full-screen fair only at heights where WP32 found the workload or settings changed or equivalence is unproven.
 
 ## WP27 The owner accepts a gorgeous sunset over the valley clouds
 
-Refresh WP17.5’s fixture. Match WP32’s player clips and WP33–35’s receipts before seeking owner acceptance and merging the trial. Prepare the accepted binary, cooked valley and wind recorder for WP36.
+Export WP33–35’s fresh timing-off traces, verify coverage and compare cadence with the off flanks. Match the qualified digest to WP32’s player clips and refresh WP17.5’s fixture before seeking owner acceptance and merging the trial. Prepare the accepted binary, cooked valley and wind recorder for WP36.
 
 ## WP36 The accepted renderer records one quiet wind series on the built-in display
 
@@ -160,7 +160,7 @@ Record the eleven consecutive WP20 arms under `.orchestrate/evidence/CLOUDS/WP36
 
 ## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
 
-Decode WP36’s traces and score the off flanks. Retain any failed series for the lead. [Wind protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
+In review, verify the accepted binary, decode WP36’s eleven traces and score each wind arm against its two off flanks. Retain any failed series for the lead. [Wind protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
 
 ## WP12 On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed
 

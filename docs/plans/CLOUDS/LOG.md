@@ -1617,3 +1617,6 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-01. The lead paused WP28 after its quiet reservation covered building from 13:13 to 15:05.
   Resume at `build/clouds-wp26@8a6da097c` with its [Metal attribution and update receipts](../../../.orchestrate/evidence/CLOUDS/WP28/README.md).
   WP30–31 time the fair repair, WP33–35 time the prebuilt sunset trial and WP36 records wind after acceptance. Build, fix, inspection and owner turns use the ordinary schedule.
+
+- 2026-12-01. Design review at `8dc29ae53df6`, finding 1. WP30–31 and WP33–35 close on the GPU budgets and the raw traces and marked game logs for required cadence brackets. WP17.7 and WP27.2 export the traces, check interval coverage and decide cadence before qualification. WP36 closes when all eleven wind arms are recorded. WP25 checks their coverage. [Timing windows](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+- 2026-12-01. Finding 2. WP25.1 now requires the reviewer to match the accepted release and recompute all five wind comparisons from WP36’s retained OS times. WP19.4’s scripted cases retain automated coverage of the scorer in a clean checkout. [Wind protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)

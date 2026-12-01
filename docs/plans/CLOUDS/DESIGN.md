@@ -1362,10 +1362,15 @@ the repository quiet window. Each runs the prepared bracket directly. The preced
 package builds and identifies the executable and form digest, cooks the valley, prepares both timing
 modes, verifies the display and rehearses the launch settings. Keep those inputs available by
 checkpoint across worktrees. A timing sitting lasts only the warmed arms and the protocol's bounded
-repeat. Save the raw receipts and release the window. A missing input, inconclusive baseline or
-confirmed miss ends the sitting immediately with the available evidence and a `BLOCKED` handoff.
+repeat. WP30–31 and WP33–35 use the GPU receipts to check the budgets and identify window peaks
+that trigger a timing-off bracket. At the end of the sitting, verify that each
+required timing-off arm produced a native trace and matching game log with release, settings and interval markers.
+WP36 checks these records for its eleven consecutive wind arms. A missing input, inconclusive GPU
+baseline or confirmed GPU miss ends the sitting with the available evidence and a `BLOCKED` handoff.
 Diagnosis, code changes, rebuilding, offline trace export, fixture refresh, visual review and
 owner decisions run outside the reservation.
+If WP17 or WP27 finds a contaminated bracket during export, qualification stays open. The lead can schedule the
+protocol's one clean repeat on the same binary if it has not already been used.
 If a repair changes a measured workload, the lead schedules the affected brackets on the new
 prebuilt checkpoint before qualification.
 
@@ -1529,7 +1534,10 @@ height. With two frames in flight, an 8.50 ms submission can still present on it
 Repeat the off/on/off bracket with the same candidate, settings and refresh workload, including
 WorldLight and cloud shadows in the on arm. Use the Mac's capture-off presented-time witness with
 GPU timing off in all three arms. Cover the same warmed scene interval in each arm, including at
-least two occurrences of the suspect update in the on arm. From the joined drawable times, apply
+least two occurrences of the suspect update in the on arm. After the sitting, WP17.7 exports the
+fair traces and WP27.2 exports the sunset trial's fresh traces. For each triggered window bracket
+and mandatory full-screen bracket, join OS drawable times to the game's submissions and verify
+coverage of the marked interval in all three arms. From the joined drawable times, apply
 the [existing cadence rule](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 The candidate may lose at most one more refresh than the worse control, and its longest stall
 may exceed the worse control's longest stall by at most one refresh. A bracket that holds passes
@@ -1764,7 +1772,9 @@ full-screen receipts if the candidate preserves the qualified fair work and sett
 the two digests and show from the production changes and active passes that the fair path still
 executes the same work, including shared updates and composition. Where that equivalence cannot
 be shown, repeat both full-screen brackets for the affected fair height on the sunset digest.
-WP27 reads these receipts and refreshes WP17.5’s first-frame fixture on the qualified digest.
+WP27.2 checks coverage, both off flanks and both cadence limits on the fresh timing-off brackets
+and verifies the qualified WP17.7 receipts for any reused fair height. Only a passing trial advances
+to the WP17.5 fixture refresh and the owner's sunset decision.
 WP36 records the accepted build and WP25 scores it against that fixture.
 
 **Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
@@ -2636,9 +2646,12 @@ a `realtime` inspection judges where frames put the clouds and not whether each 
 WP27 prepares the accepted release binary, cooked content and Instruments witness and verifies
 display access under ordinary load. The existing `hold --scene wind` entry builds and cooks
 in its setup. Provide a capture-only entry to the same eleven-arm protocol with those prepared
-inputs. WP36 takes one series with no other agent working. Retain each native trace and its
-owned presentation events for offline export. WP25 decodes the arms with the existing
-presented-time witness and recomputes both flanking limits from the OS times. A failed
+inputs. WP36 takes one series with no other agent working and retains the eleven native traces,
+launch records and marked game logs in its evidence folder. In WP25 review, match the series to
+the accepted binary and refreshed form digest, export the traces with the existing presented-time
+witness and verify coverage of every marked 20-second interval. Recompute the five comparisons
+from the joined OS times, pairing each wind arm with its two immediate off neighbours. WP19.4's
+scripted cases exercise the scoring rule independently of the recording. A failed
 series is retained for diagnosis and repair under ordinary load. The volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
 and draws the same. Increasing the presentation delay and its half-delay key spacing reduces regular fill
 work and increases lag. That change brings WP17.4's lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
