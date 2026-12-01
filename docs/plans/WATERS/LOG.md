@@ -2667,3 +2667,12 @@
   bracket disagreed under higher host load. Each crossed wire is recorded.
   [Mailbox proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/body.md) ·
   [Paired cost proof](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/cost.md).
+
+- 2026-12-01 WP30 reached the three-look stop on the integrated wind turn. The fixed-camera
+  portable Metal and hardware Chrome takes show visible pre-turn spray and thinning whitewater.
+  The same break could not be followed from fresh spray detachment into a streak along the new
+  heading. A scratch fragment diagnostic recorded strong red spray pixels in 52 of 58 frames before
+  the turn and six of 58 in the final 3.1 seconds. It leaves emission and depth survival to isolate.
+  WP30.3 and WP30.4 remain open.
+  [Target inspection and spray diagnostic](../../../.orchestrate/evidence/WATERS/WP30/thin-lip/wind-turn.md) ·
+  [Handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
