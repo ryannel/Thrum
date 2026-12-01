@@ -232,7 +232,71 @@
     },
     "WP4": {
       "definitions": "c354013eea410a2348453079c6d4665ef8bb68c05242f9a2c2a42ae6c9b4aa49",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3ce76de4da862a17e949026c6e16abcc32f3dd41",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "One failed capture can confirm itself",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "Exact coverage accepts a record with zero comparisons",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "A checks-only builder can overlap a passing quiet run",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "An incomplete realtime arm can qualify motion",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "A lost exact worker releases capacity while its verifier still runs",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "A pending worker can yield without a FIFO ticket",
+              "item": "WP4.1",
+              "repeat": false
+            },
+            {
+              "name": "Scheduled capture archives bypass retention",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because the exact-image scheduler can confirm a regression from one mismatching capture, and the quiet scheduler can publish a motion pass while a competing check is active or a recorded arm is incomplete. The integrated hardware proof passes. The clean builder tip produced 42 native comparisons and 1,924 Chrome samples with matching identities, image digests and proving Wasm receipts.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 133815,
+            "cached": 3612672,
+            "output": 13185,
+            "turns": 1
+          },
+          "at": "2026-12-01T02:04:51Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch",

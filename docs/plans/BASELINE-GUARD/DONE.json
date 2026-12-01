@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
@@ -211,21 +211,21 @@
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_exact_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict",
           "ask": "Follow the configured command through orchestrate's lock queue, watchdog, three-attempt verdict and bisect in the CPU fixture. Is each worker queued before the waiter releases the resource, with its own pinned checkout and device capacity through cleanup? Do the two failure records identify distinct captures on the original SHA? At the good midpoint, does the same configured dispatcher invoke the legacy-only checkout's verifier and compare that revision's bytes under its caller-held locks?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/exact-dispatch.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         },
         {
           "id": "WP4.2",
           "statement": "The recurring quiet job defers a busy window before device work, admits a drained and reserved window once, and runs both realtime selections on one main revision. Complete, explicitly incomplete and corrupt results produce respectively a pass, an unjudged record with the condition, and a failure. Losing the reservation leaves timing unjudged and never masks a known integrity failure. Release qualification requires exact and motion passes on its own revision. Guard: scheduler and runner tests drive busy, admitted, interrupted, incomplete, corrupt, and wrong-revision cases with a controlled scheduler and child.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/quiet-dispatch.log",
+          "builder_result": "open",
+          "evidence": "",
           "ask": "Trace the recurring trigger from the lead's schedule through reservation, child invocation and result publication. Does it drain competing work and exclude new starts for the run, leave a missed window due, and release capacity on exit? Can either ordinary check accidentally start or claim this motion run?",
-          "verdict": "",
-          "review": ""
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -235,12 +235,48 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/coverage.log",
           "ask": "Compare the records with the pre-split arm inventory and the registry. Is the exact record from a real clean Metal/Chrome run, the schedule wired to the real motion entry, and historical elapsed-time evidence distinguishable from fixed-image passes?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "One failed capture can confirm itself",
+          "item": "WP4.1",
+          "repeat": false
+        },
+        {
+          "name": "Exact coverage accepts a record with zero comparisons",
+          "item": "WP4.1",
+          "repeat": false
+        },
+        {
+          "name": "A checks-only builder can overlap a passing quiet run",
+          "item": "WP4.2",
+          "repeat": false
+        },
+        {
+          "name": "An incomplete realtime arm can qualify motion",
+          "item": "WP4.2",
+          "repeat": false
+        },
+        {
+          "name": "A lost exact worker releases capacity while its verifier still runs",
+          "item": "WP4.1",
+          "repeat": false
+        },
+        {
+          "name": "A pending worker can yield without a FIFO ticket",
+          "item": "WP4.1",
+          "repeat": false
+        },
+        {
+          "name": "Scheduled capture archives bypass retention",
+          "repeat": false
+        }
+      ]
     }
   ]
 }
