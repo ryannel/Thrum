@@ -211,3 +211,5 @@ loss after the present call. Times are relative to the measured arm's start.
 | 10-off | 4.474411 | After present call | 649–650 |
 
 [OS witness series and loss rows](../../../.orchestrate/evidence/CLOUDS/WP20/hold-20261125T224406.456981Z/series.json)
+
+- 2026-12-01 WP4 follows the 19:17 `long-tests` failure at `ff151c16d`. The real-time world lane refused 12 due ticks before replacement began. The Mac WP1 running-loss proof owns this case. Core's queue limit and lifecycle policy govern genuine overload.

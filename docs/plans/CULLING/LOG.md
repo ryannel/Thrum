@@ -412,3 +412,5 @@
   name two things of this module's. M3's all-ones coverage output is written by the fragment entries of any later
   guide prepass, as by every opaque entry. The occlusion mode's depth prepass stays private and is not that
   prepass's producer, since it draws only last frame's visible set. No design line or item changes here.
+
+- 2026-12-01 WP4 follows the two runs of `ff151c16d`. Both release field cases passed in the 18:32 log. In the 19:17 log the mixed-mesh case expired in the harness wait at tick 913. WP4 keeps the full culling proof under shared GPU load.

@@ -165,6 +165,26 @@
       "diagnoses": 1,
       "status": "done",
       "quality_bar": "Coherent slow camera motion fit for a shipped high-end game in the cooked noon valley, reviewed at 1x from exact submitted engine output. Unattended elapsed-time runtime motion and attended built-in ProMotion cadence are separate required proofs. Record local holds and investigate visible hitches; no numeric performance threshold is a gate."
+    },
+    {
+      "id": "WP4",
+      "name": "The running world commits a tick while its Metal device is unavailable on a busy Mac",
+      "status": "not_started",
+      "quality_bar": "One live authoritative world commits during real device loss and draws its committed state on the successor.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "After acknowledged resume, destruction of the first Metal device and acceptance of input, the same resident world commits one controlled tick before replacement preparation or any render drive. Its epoch and timeline survive publication of the fresh device. The replacement submits a nonblank opaque frame at the acknowledged tick. Guard: the existing native recovery test drives the normal world lane and both real devices under the production clock limits.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --lib --features draw-probe,creation-counters,thrum-render/creation-counters --profile main-tier --no-tests=fail -E 'test(=host::tests::recovery_gpu::running_world_advances_while_its_destroyed_gpu_is_replaced)'",
+          "lock": "gpu",
+          "ask": "Trace the controlled clock from the resident worker to the replacement frame observation. Can a scheduling delay create extra due ticks? Do the tick observations bracket a commit after destruction and before replacement while the same owner is running, with health errors propagated and the normal queue and overload rules in force?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

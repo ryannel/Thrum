@@ -41,6 +41,23 @@ Accepted WP1 proves this through arm-disabled, paused-loss and running-loss rows
 including queue-call audit, retained PID/window, paused image equality and visible control response after recovery.
 The [retained recovery evidence](../../../.orchestrate/evidence/render/mac-m1-recovery/README.md) owns those historical results.
 
+### Running-world recovery under load (WP4)
+
+The recovery fixture starts a resident world with `origin.elapsed()`. Its post-destruction health poll
+reads the world's retained fault. On `ff151c16d` it reported 12 refused ticks. At 60 Hz that is about
+200 ms of due work. The fixed clock enters overload when newly due ticks exceed the remaining capacity of
+its eight-tick queue. The four-tick service limit and the test's ten-second liveness deadline are separate.
+The world lane samples time on its own thread and advances without waiting for a GPU.
+
+Give that same resident owner a test-controlled monotonic clock through the existing
+`WorldClient::start_with_clock` path. Hold it fixed across setup, lifecycle acknowledgements, device
+destruction and replacement work. After destruction and accepted controls, advance it by one tick and
+wait for the owner to report that exact tick before preparing the successor. This orders the commit
+inside the interval with no usable GPU. Use that time domain for the replacement frame's observation
+as well. Wall time bounds waiting for acknowledgement or GPU completion. Keep the existing native test
+coverage, including builds outside the Mac proving configuration. If the owner cannot commit the admitted
+tick independently with this clock, trace and repair the actual dependency before accepting the proof.
+
 ## Engine motion and console witnesses
 
 WP2.1 consumes accepted T2 WP0's renderer-owned submitted-output tap and offscreen opportunity adapter. Actual

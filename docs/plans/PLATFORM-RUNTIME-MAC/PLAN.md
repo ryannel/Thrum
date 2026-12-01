@@ -74,3 +74,11 @@ Stop rules:
 - A tooling regression needs a scoped re-plan; this work package grants one recording per traced arm and no
   diagnostic recordings.
 - Window logs that only show function cannot pass. Both items need a fresh independent review.
+
+## WP4 The running world commits a tick while its Metal device is unavailable on a busy Mac
+
+Use [the running-world recovery protocol](DESIGN.md#running-world-recovery-under-load-wp4) in
+`running_world_advances_while_its_destroyed_gpu_is_replaced`. The test-qualified clock entry point on
+`GameHost` currently requires macOS and `proving`. The native unit test can also reach the private
+threaded-world constructor. Reuse that clock seam while retaining the test's native build coverage.
+Run the named case with the main-tier features and shared GPU admission during ordinary builder load.

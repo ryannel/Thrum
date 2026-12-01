@@ -63,6 +63,7 @@ culling mode.
 3. The valley's 10,000 entities culled by default and equal to Direct in every pixel, on Mac and Chrome, and the
    gate closed. That proof needs Direct itself to be one image, so WP3 also makes the forward pass draw
    [one image under load](#wp3-one-image-under-load).
+4. The native field oracle completes its comparisons under shared GPU load. See [the field wait](#waiting-for-a-field-frame-wp4).
 
 **Not built here:** LOD selection; several cameras; meshlet culling of field meshes; a visibility buffer; Metal
 indirect command buffers; GPU-written draw *counts* (`MULTI_DRAW_INDIRECT_COUNT` has no Metal or WebGPU support in
@@ -108,6 +109,20 @@ each frame holds. How fast or how evenly frames arrive is [not judged in this mo
 
 Chrome modes are compared with Chrome's own Direct through the page's readback. Native-to-Chrome agreement is not
 claimed.
+
+### Waiting for a field frame (WP4)
+
+The native field oracle advances simulated time by one tick, submits each host's frame and collects its
+completed sample before advancing again. At tick 913 on `ff151c16d`, the test's own ten-second
+`Device::poll(Wait)` expired while waiting for the latest submission. The 895.27 seconds reported by
+libtest covered both field cases. No pixel comparison or draw-count assertion failed at that tick.
+
+Drive retirement from the pending frame's completion. A pending poll leaves the same frame outstanding.
+Yield or block between polls and propagate device, submission and readback errors. Apply the same rule to
+sampled pixel readbacks if they would reintroduce the ten-second limit through `capture_pixels`:
+`begin_capture` and `try_finish_capture` already expose completion for a single capture. The enclosing run's
+watchdog bounds a stuck device. Keep the last tick and mode available for diagnosing a stall. A reproducible
+failure to retire completed work belongs in the frame host's completion path.
 
 ## Research and selection
 

@@ -288,6 +288,24 @@
       "diagnoses": 0,
       "status": "done",
       "quality_bar": "Culling as in a shipped open-world game such as Horizon Forbidden West: the player never sees it work. Flying the valley and the field, nothing pops, flickers or goes missing at a screen edge or at an occluder's silhouette, in any frame the game submits. The project bar's 'smooth at the display's full refresh' is not judged in this work package: `SHOWCASE` judges it on the culled exit scene, as the design's 'Frame cadence' section says."
+    },
+    {
+      "id": "WP4",
+      "name": "The field flythrough compares every scheduled view even when Metal is busy",
+      "status": "not_started",
+      "quality_bar": "Exact field pixels and effective culling through the first cut on the shared Mac.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "Both release field flythroughs submit and retire Direct, Frustum and Occlusion on each of the 1,930 ticks. At the scheduled views each culled image equals its Direct oracle byte for byte, including bucket order for mixed meshes. The existing per-mode draw-count assertions and every-tick comparison option hold across a delayed completion. Record: both existing main-tier GPU cases run under builder load.",
+          "ask": "Does a pending frame or capture remain outstanding until its own result arrives, with device errors still failing and a stuck run still bounded? Check the release run for both named passes, at least 75 comparisons per case, and the existing Frustum and paired Occlusion reductions. Trace the snap-turn and cut samples and the full-path branch to confirm a delay cannot skip a tick, resubmit a frame or relax pixel equality.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

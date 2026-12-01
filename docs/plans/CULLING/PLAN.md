@@ -61,3 +61,18 @@ Stop rules, for every work package:
 - Write no job that waits for, asserts or follows another job, a merge or a verifier run, and no hook or helper around `merge`. Start one command, collect it, and decide the next step yourself.
 - A default mode changes only on the recorded rows the design's rule names. No speed claim rests on one run or on an uncontended figure that does not exist.
 - Chrome and simulator checks need a browser or simulator launch outside the Codex sandbox. If a launch is refused, leave the item open and say so; do not substitute a Mac result.
+
+## WP4 The field flythrough compares every scheduled view even when Metal is busy
+
+Use the shared field harness for the mixed meshes and sprites. Follow [the field wait](DESIGN.md#waiting-for-a-field-frame-wp4).
+Keep the release path through tick 1,930, its scheduled comparisons and its every-tick option.
+For the review record, run each existing case under the shared GPU lock during builder load. The cases
+can take separate turns so each has the full lock interval.
+
+```sh
+THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test field_occlusion_gpu -- mixed_mesh_occlusion_matches_bucket_direct_through_first_cut --ignored --exact --nocapture
+THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test field_occlusion_gpu -- field_culling_matches_direct_along_the_flythrough --ignored --exact --nocapture
+```
+
+Record both named passes, the pixel-comparison and draw-count summaries, and the concurrent workload.
+This is the existing long test. The reviewer can use this run alongside the change to the wait.
