@@ -355,7 +355,7 @@ fn wait_staged(stats: &Mutex<CookedStats>, generation: u64) {
     }
 }
 
-/// Wait for the mapped edit prepared from the drawn set to be fully queued, without rendering.
+/// Wait for the mapped publication prepared from the given base to be fully queued.
 #[expect(
     clippy::print_stderr,
     reason = "report the latest staging progress if the bounded wait fails under Nextest"
@@ -364,11 +364,11 @@ fn wait_filled_staging(
     device: &wgpu::Device,
     stats: &Mutex<CookedStats>,
     generation: u64,
-    base: u64,
+    base: Option<u64>,
 ) {
     let mut previous_progress = None;
     thrum_test_support::wait::until(
-        &format!("generation {generation} based on {base} fully queued"),
+        &format!("generation {generation} based on {base:?} fully queued"),
         Duration::from_secs(30),
         || {
             device.poll(wgpu::PollType::Poll).expect("GPU progress");
@@ -385,38 +385,13 @@ fn wait_filled_staging(
             if previous_progress != Some(progress) {
                 let (drawn, staged, filled, bytes) = progress;
                 eprintln!(
-                    "Waiting for generation {generation} based on {base}: drawn {drawn:?}, staged {staged:?}, last fully queued {filled:?}, staging allocation {bytes} bytes",
+                    "Waiting for generation {generation} based on {base:?}: drawn {drawn:?}, staged {staged:?}, last fully queued {filled:?}, staging allocation {bytes} bytes",
                 );
                 previous_progress = Some(progress);
             }
-            (progress.2 == Some((generation, Some(base)))).then_some(())
+            (progress.2 == Some((generation, base))).then_some(())
         },
     );
-}
-
-/// Drive every host on the same clock, one submitted frame each, until all reached `generation`.
-fn lockstep(
-    hosts: &mut [(Host, Arc<Mutex<CookedStats>>)],
-    device: &wgpu::Device,
-    output: &SurfaceOutput<'_>,
-    clock: &mut Duration,
-    generation: u64,
-) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while hosts
-        .iter()
-        .any(|(_, stats)| stats.lock().expect("stats").drawn != Some(generation))
-    {
-        assert!(
-            Instant::now() < deadline,
-            "generation {generation} never drawn"
-        );
-        *clock += Duration::from_millis(16);
-        for (host, _) in hosts.iter_mut() {
-            assert!(host.drive(*clock, Some(output)).expect("frame").submitted);
-            settle(host, device);
-        }
-    }
 }
 
 fn settle(host: &mut Host, device: &wgpu::Device) {
@@ -465,10 +440,15 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
     // but take more than two submissions. Use the same layout on either indexed path.
     const VOLUME_EDGE: u32 = 96;
     const DISCARD_EXTENT: [u32; 2] = [thrum_test_support::target::SIZE; 2];
+    let started = Instant::now();
     let mut sources = Sources::with_sizes("g5-discard", tree(16), 32, 64);
     sources.cook.profiles = vec![Profile::Portable];
     let cook = &sources.cook;
     let (mut cooker, _) = sources.cook_all();
+    eprintln!(
+        "{path:?} cooked the initial store in {:?}",
+        started.elapsed()
+    );
     pollster::block_on(async {
         let (device, queue, capabilities) = device(gpu, DEVICE, 1, path).await;
         // Discarding happens when a drawable is not acquired, so these hosts present.
@@ -509,13 +489,19 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             assert_eq!(stats.lock().expect("stats").draw_path, Some(path));
             hosts.push((host, stats));
         }
-        let mut clock = Duration::ZERO;
-        // Bring both hosts to generation 1 before publishing the edit.
+        eprintln!("{path:?} prepared both hosts in {:?}", started.elapsed());
+        // The small initial publication fits one upload frame. Wait for it before
+        // rendering on either host so loader scheduling cannot add warm-up frames.
+        let mut clock = Duration::from_millis(16);
         let base = 1;
         for (_, stats) in &hosts {
-            wait_staged(stats, base);
+            wait_filled_staging(&device, stats, base, None);
         }
-        lockstep(&mut hosts, &device, &output, &mut clock, base);
+        for (host, stats) in &mut hosts {
+            assert!(host.drive(clock, Some(&output)).expect("frame").submitted);
+            settle(host, &device);
+            assert_eq!(stats.lock().expect("stats").drawn, Some(base));
+        }
         demo::write_cloud_volume(&cook.source.join("cloud.tvol"), VOLUME_EDGE, 9)
             .expect("edit volume");
         let generation = cooker
@@ -525,7 +511,7 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             .expect("published")
             .generation;
         for (_, stats) in &hosts {
-            wait_filled_staging(&device, stats, generation, base);
+            wait_filled_staging(&device, stats, generation, Some(base));
         }
         let mut submitted = hosts[0].1.lock().expect("stats").submitted_frames;
         let mut copy_bytes = [0; 2];
