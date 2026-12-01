@@ -1553,7 +1553,7 @@
         {
           "verdict": "fail",
           "commit": "428cfbb8c7d42fa938556068c992f3f6d4225a4a",
-          "review": ".orchestrate/evidence/RIVERS/WP13-review.md",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review-1.md",
           "items": {
             "WP13.1": "pass",
             "WP13.2": "pass",
@@ -1590,6 +1590,34 @@
             "turns": 1
           },
           "at": "2026-11-30T22:05:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "8c0c901e1b5c0d55df20fa1ae962123ef3fde09f",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass",
+            "WP13.3": "pass",
+            "WP13.4": "pass"
+          },
+          "summary": "WP13 passes all four items and closes negative. On both hosts, the parked approach discards water in front of the rock, and the sheet ends at a sharp raster boundary. The single trial restored water depth across the shelf but left an overhanging lip and straight sides in both whole takes, so WP6 stays parked.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 99438,
+            "cached": 2393856,
+            "output": 10436,
+            "turns": 1
+          },
+          "at": "2026-12-01T00:19:52Z"
         }
       ],
       "authorised": {
@@ -1622,6 +1650,13 @@
           "output": 99072,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8c0c901e1b5c0d55df20fa1ae962123ef3fde09f",
+        "review": ".orchestrate/evidence/RIVERS/WP13-review.md",
+        "checked": "616694deea4529607628bbec2ba34432afc8aaa3",
+        "at": "2026-12-01T00:19:52Z"
       }
     }
   },

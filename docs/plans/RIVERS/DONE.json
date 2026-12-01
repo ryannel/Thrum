@@ -636,7 +636,7 @@
     {
       "id": "WP13",
       "name": "Explain the dry lip and boxy sides of the parked waterfall",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A pixel-level explanation on each host for the olive shelf and straight sides, or a reproducible account of what the captures cannot distinguish. Check each proposed mechanism against shipped waterfall production such as The Last of Us Part II's museum fall and Hogwarts Legacy's generated meshes. The lead judges the entire fall against Horizon Forbidden West at this scale across the full bank-to-flank move.",
       "items": [
         {
@@ -646,8 +646,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP13/metal/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md"
         },
         {
           "id": "WP13.2",
@@ -656,8 +656,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP13/chrome/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md"
         },
         {
           "id": "WP13.3",
@@ -666,8 +666,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP13/findings-before-trial.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md"
         },
         {
           "id": "WP13.4",
@@ -676,8 +676,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP13/README.md#whole-look-and-stop",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP13-review.md"
         }
       ],
       "failed_reviews": 0,
