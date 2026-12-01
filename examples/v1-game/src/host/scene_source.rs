@@ -63,7 +63,7 @@ fn atmosphere_lighting(
         // The populated valley layers subjects from metres to kilometres away.
         // Set the clear-air visual range for the whole scene so its sky, direct
         // and diffuse light, and forward aerial perspective use one medium.
-        frame.with_aerosol(aerosol(35_000.0, 0.6))
+        frame.with_aerosol(aerosol(70_000.0, 1.2))
     } else {
         frame
     };
@@ -1218,14 +1218,16 @@ impl SceneSource<PublishedPage> for GameScene {
         };
         let view = match lighting {
             FrameLighting::Atmosphere(_) => {
-                // Limit the camera's maximum gain in the exit so moonless
-                // airglow remains dim while the incident meter still reads it.
-                let min_ev = if self.content == GameContent::Exit {
-                    -4.25
+                // Leave headroom for the warm horizon near sunset, open the
+                // camera in daylight, and cap its gain under moonless airglow.
+                // All views still meter the incident light from their own scene.
+                let (compensation, min_ev) = if self.content == GameContent::Exit {
+                    let daylight = (sun.toward_sun[1] / 0.65).clamp(0.0, 1.0);
+                    (1.35 * daylight - 0.8, -5.1)
                 } else {
-                    -12.0
+                    (0.0, -12.0)
                 };
-                view.with_incident_exposure(0.0, min_ev, 18.0)
+                view.with_incident_exposure(compensation, min_ev, 18.0)
                     .and_then(SyntheticView::with_low_light_adaptation)
             }
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
