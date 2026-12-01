@@ -421,12 +421,12 @@
       "ends_stretch": true
     },
     "WP4": {
-      "definitions": "730f77c605e9ad77a70a35f67fc53ef5c84411b888f6cc2a825567af6104f8da",
+      "definitions": "04ed299d67bc3f24112804f06e0b64f920e188f3870c736c7348d5d18d8179b7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and fai",
-        "at": "2026-12-01T18:25:40Z"
+        "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
+        "at": "2026-12-01T18:35:33Z"
       },
       "ends_stretch": true
     }
@@ -475,11 +475,15 @@
     {
       "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and failed at 19:17 (.git/orchestrate/main-checks/long-tests/logs/20261201-191719-ff151c16d016-47130-091.{stdout,stderr}). (1) examples/v1-game/tests field_occlusion_gpu::mixed_mesh_occlusion_matches_bucket_direct_through_first_cut panics 'GPU wait: Timeout' at tests/support/field_fly.rs:154 after ~895 s. (2) host::tests::recovery_gpu::running_world_advances_while_its_destroyed_gpu_is_replaced panics 'world independent of GPU: Overload(12)' at src/host/tests/recovery_gpu.rs:328. Find why each depends on load (a wall-clock wait or budget, a frame-pacing overload rule) and plan the fixes in the module that owns each test, so they pass on a busy machine without weakening what they prove. If either exposes a real defect (a GPU wait that should not time out, a world that should not overload), fix the code instead.",
       "at": "2026-12-01T18:25:40Z"
+    },
+    {
+      "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in .git/orchestrate/main-checks/workspace-tests/logs/, 1 Dec): sprite_sheets_gpu::sheet_that_exceeds_the_device_layers_keeps_the_last_good_sheet (20261201-191738-5fe0414f0bdc-37840-629) and host::tests::recovery_gpu::mixed_mesh_field_keeps_its_meshes_through_gpu_replacement (20261201-182746-1c9a11128aaf-37840-719), besides the cooked-uploads, field-occlusion and running-world tests already being fixed. Treat this as one pattern: find the shared cause in v1-game's GPU tests and their support (wall-clock GPU waits, frame budgets that read real time, overload rules) and plan one fix that makes the GPU tests deterministic on a busy machine without weakening what they prove, in the module that owns that support, coordinated with the fixes already planned for the other three.",
+      "at": "2026-12-01T18:35:33Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T18:25:40Z"
+    "at": "2026-12-01T18:35:33Z"
   },
   "design_history": [
     {

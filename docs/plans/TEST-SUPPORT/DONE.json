@@ -400,13 +400,13 @@
     },
     {
       "id": "WP7",
-      "name": "The game’s GPU tests wait for submitted work and advance the world on demand",
+      "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
       "status": "not_started",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
           "id": "WP7.1",
-          "statement": "An edit exceeding the admitted Metal device’s array-layer limit reports the existing named refusal, keeps drawn generation 1 and preserves the last good submitted pixels on each observed frame. The sprite, font and interface-valley fixtures collect the image belonging to their submission even when capture or retirement is delayed.",
+          "statement": "An edit exceeding the admitted Metal device\u2019s array-layer limit reports the existing named refusal, keeps drawn generation 1 and preserves the last good submitted pixels on each observed frame. The sprite, font and interface-valley fixtures collect the image belonging to their submission even when capture or retirement is delayed.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test sprite_sheets_gpu --no-tests=fail",
           "lock": "gpu",
           "ask": "Trace the inner capture wait and the surrounding generation and refusal loops. Can pending capture cause a second submission, lose a retirement or expire on elapsed time? Check the named sprite result and the affected sibling fixture runs under ordinary builder load.",
@@ -432,14 +432,16 @@
           "id": "WP7.3",
           "statement": "Controlled regressions hold a completion pending, then deliver success or an error, and hold the resident clock fixed before admitting one tick. A pending wait preserves the original submission, returns its result or exposes its error, and creates zero extra world ticks. An explicit excess of due ticks still produces the production overload refusal.",
           "check": "cargo nextest run --locked --offline -p v1-game --lib --no-tests=fail -E 'test(=host::world::tests::inline_overload_reports_once_and_drains_over_display_drives)' && cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(gpu_progress_under_controlled_delay)'",
-          "ask": "Read the controlled-delay tests and their recorded results. Can the fixture distinguish pending, completion and failure without sleeping through a deadline? Does an explicit time jump exercise the existing refusal with the normal queue and service limits? Trace each row of the design’s fixture table and the autonomous-world case to the shared support. Check the resulting test records and the watchdog diagnostics for a genuinely stuck operation.",
+          "ask": "Read the controlled-delay tests and their recorded results. Can the fixture distinguish pending, completion and failure without sleeping through a deadline? Does an explicit time jump exercise the existing refusal with the normal queue and service limits? Trace each row of the design\u2019s fixture table and the autonomous-world case to the shared support. Check the resulting test records and the watchdog diagnostics for a genuinely stuck operation.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

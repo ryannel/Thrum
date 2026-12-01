@@ -21,7 +21,10 @@
       "cost_usd": 0.824156,
       "turns": 1
     },
-    "at": "2026-11-21T19:48:30Z"
+    "at": "2026-11-21T19:48:30Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -649,6 +652,16 @@
         "checked": "8767deef3c436ecafbdf0a3e133236aa9f686557",
         "at": "2026-11-21T12:18:59Z"
       }
+    },
+    "WP7": {
+      "definitions": "0772b623705dbb5582683ef88d366dac17771e8b699f27f4a9879bfbaaded47e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in",
+        "at": "2026-12-01T18:35:33Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -683,11 +696,15 @@
     {
       "task": "Diagnose TEST-SUPPORT M3, which failed review on a fault in an item. The review is .orchestrate/evidence/TEST-SUPPORT/M3-review.md (commit 3cc944afa on build/test-support, not merged; read it with git show). M3.6 compares the test set against the run before work started, but GATE-TIME M2 (dbe1cac8d) and DEAD-CODE M5 (ac62118e4) deliberately deleted tests in between, as their approved items asked, so no builder can meet M3.6 literally. Decide how a deletion that another module's approved item made counts in M3.6's comparison, so the check still catches a test M3 itself loses, and amend M3's items and done-when file to match. The review's other findings (M3.2, M3.3) are ordinary builder fixes; leave them to the builder unless the items themselves are at fault. Don't change other modules' milestones. Keep the owner's bar: merge-tier checks fast and targeted.\nDone when M3's items and done-when file are amended and committed, with a short diagnosis note naming what changed and why.",
       "at": "2026-11-21T19:45:53Z"
+    },
+    {
+      "task": "More v1-game GPU tests fail only under machine load, each passing on a rerun of the same commit (workspace-tests logs in .git/orchestrate/main-checks/workspace-tests/logs/, 1 Dec): sprite_sheets_gpu::sheet_that_exceeds_the_device_layers_keeps_the_last_good_sheet (20261201-191738-5fe0414f0bdc-37840-629) and host::tests::recovery_gpu::mixed_mesh_field_keeps_its_meshes_through_gpu_replacement (20261201-182746-1c9a11128aaf-37840-719), besides the cooked-uploads, field-occlusion and running-world tests already being fixed. Treat this as one pattern: find the shared cause in v1-game's GPU tests and their support (wall-clock GPU waits, frame budgets that read real time, overload rules) and plan one fix that makes the GPU tests deterministic on a busy machine without weakening what they prove, in the module that owns that support, coordinated with the fixes already planned for the other three.",
+      "at": "2026-12-01T18:35:33Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-21T19:45:53Z"
+    "host": "codex",
+    "at": "2026-12-01T18:35:33Z"
   },
   "design_history": [
     {
