@@ -465,6 +465,7 @@ impl Mirrors {
             + SecondaryView::record_wgsl()
             + RECORDS
             + crate::MIRROR_PROJECTION_WGSL
+            + crate::MIRROR_SHARP_WGSL
             + include_str!("mirror/lookup.wgsl")
     }
 }

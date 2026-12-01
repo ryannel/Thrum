@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 const shader = [
   'crates/thrum-render/src/contribution/views/record.wgsl',
   'crates/thrum-water/src/optics/mirror/projection.wgsl',
+  'crates/thrum-water/src/optics/mirror/sharp.wgsl',
   'examples/water/tests/fixtures/mirror_projection.wgsl',
 ];
 
@@ -30,6 +31,7 @@ export const mirrorWitness = async () => {
       const record=[...__mirrorRecords.values()].find(record=>Math.abs(record[65]-(level-cameraHeight))<0.015);
       if(!record)throw Error('missing submitted mirror record at level '+level);
       const size=[record[68],record[69]];
+      const backing=[record[70],record[71]];
       const eye=Array.from(record.slice(64,67));
       const project=(point,matrix)=>{
         const lanes=[...point,1];
@@ -51,9 +53,8 @@ export const mirrorWitness = async () => {
       if(cases.length<3)throw Error('too few projected landmarks');
       if(cases.every(c=>c.expected.every((value,i)=>value===c.unjittered[i])))throw Error('jitter negative control did not move any texels');
       const device=__devices.at(-1);
-      const pipeline=device.createComputePipeline({layout:'auto',compute:{
-        module:device.createShaderModule({code:${JSON.stringify(source)}}),entryPoint:'project',
-      }});
+      const module=device.createShaderModule({code:${JSON.stringify(source)}});
+      const pipeline=entryPoint=>device.createComputePipeline({layout:'auto',compute:{module,entryPoint}});
       const data=(floats,usage)=>{
         const buffer=device.createBuffer({size:floats.byteLength,usage,mappedAtCreation:true});
         new Float32Array(buffer.getMappedRange()).set(floats);
@@ -61,23 +62,47 @@ export const mirrorWitness = async () => {
       };
       const input=data(record,GPUBufferUsage.UNIFORM);
       const positions=data(new Float32Array(cases.flatMap(c=>[...c.water,1])),GPUBufferUsage.STORAGE);
-      const bytes=cases.length*8;
+      const bytes=cases.length*24;
       const texels=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
       const readback=device.createBuffer({size:bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
-      const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:
-        [input,positions,texels].map((buffer,binding)=>({binding,resource:{buffer}}))});
+      const bankCase=device.createBuffer({size:4,usage:GPUBufferUsage.STORAGE});
+      const image=label=>device.createTexture({label,size:[...backing,2],format:'rgba16float',
+        usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING});
+      const textures=[image('address-coded mirror colour'),image('shallow bank test depth')];
+      const [colour,depth]=textures.map(texture=>texture.createView({dimension:'2d-array'}));
+      const sampler=device.createSampler({minFilter:'linear',magFilter:'linear'});
+      const resources=[{buffer:input},{buffer:positions},{buffer:texels},colour,depth,sampler,{buffer:bankCase},colour,depth];
       const encoder=device.createCommandEncoder();
-      const pass=encoder.beginComputePass();
-      pass.setPipeline(pipeline);pass.setBindGroup(0,group);
-      pass.dispatchWorkgroups(Math.ceil(cases.length/32));pass.end();
+      for(const [entry,bindings,workgroups] of [
+        ['seed',[7,8],[...backing.map(extent=>Math.ceil(extent/8)),2]],
+        ['place_bank',[0,1,6,7,8],[1]],
+        ['project',[0,1,2,3,4,5,6],[Math.ceil(cases.length/32)]],
+      ]){
+        const compute=pipeline(entry);
+        const group=device.createBindGroup({layout:compute.getBindGroupLayout(0),entries:
+          bindings.map(binding=>({binding,resource:resources[binding]}))});
+        const pass=encoder.beginComputePass();
+        pass.setPipeline(compute);pass.setBindGroup(0,group);
+        pass.dispatchWorkgroups(...workgroups);pass.end();
+      }
       encoder.copyBufferToBuffer(texels,0,readback,0,bytes);
       device.queue.submit([encoder.finish()]);
       await readback.mapAsync(GPUMapMode.READ);
-      const values=Array.from(new Int32Array(readback.getMappedRange()));
+      const mapped=readback.getMappedRange();
+      const integers=Array.from(new Int32Array(mapped));
+      const floats=Array.from(new Float32Array(mapped));
       readback.unmap();
-      [input,positions,texels,readback].forEach(buffer=>buffer.destroy());
-      return {eye,size,cases:cases.map(({expected,unjittered},i)=>({
-        expected,unjittered,actual:values.slice(2*i,2*i+2),
+      [input,positions,texels,readback,bankCase,...textures].forEach(resource=>resource.destroy());
+      const colourCoordinate=(pixel,axis)=>{
+        const center=Math.max(0.5,Math.min(pixel,size[axis]-0.5))-0.5;
+        const low=Math.floor(center)%8;
+        return low+(center-Math.floor(center))*((low+1)%8-low);
+      };
+      return {eye,size,cases:cases.map(({expected,unjittered,location},i)=>({
+        expected,unjittered,actual:integers.slice(6*i,6*i+2),
+        expectedColourAddress:location.map(colourCoordinate),
+        colourAddress:floats.slice(6*i+2,6*i+4),
+        bank:floats[6*i+4]>=0?floats.slice(6*i+4,6*i+6):null,
       }))};
     };
   `;

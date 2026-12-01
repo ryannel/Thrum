@@ -1319,8 +1319,13 @@ try {
       },'cooked island mirror draw');
       const frame=await capture(`mirror-lake-${height}m`,1000/60);
       const proof=await evaluate(`__probeMirror(12,${height})`);
-      assert(proof.cases.every(c=>c.expected.every((value,i)=>value===c.actual[i])),
-        'GPU projection differs from CPU scenery texel '+JSON.stringify(proof));
+      const badTexel=proof.cases.find(c=>c.expected.some((value,i)=>value!==c.actual[i]));
+      assert(!badTexel,'GPU projection differs from CPU scenery texel '+JSON.stringify(badTexel));
+      const badColour=proof.cases.find(c=>c.expectedColourAddress.some((value,i)=>Math.abs(value-c.colourAddress[i])>=0.04));
+      assert(!badColour,'sampled mirror colour differs from the CPU projection '+JSON.stringify(badColour));
+      const bank=proof.cases.find(c=>c.bank!==null);
+      assert(bank&&bank.bank.every(value=>Math.abs(value)<0.00001),
+        'the shallow bank fixture was missing or read the off-ray texel at '+height+' m '+JSON.stringify(bank));
       result.projections.push({frame,height,...proof});
     }
   } else if(mode==='clouds'){

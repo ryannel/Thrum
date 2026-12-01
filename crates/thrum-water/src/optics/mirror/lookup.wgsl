@@ -15,47 +15,6 @@ fn mirror_inside(uv: vec2<f32>) -> bool {
     return all(uv >= vec2(0.0)) && all(uv < vec2(1.0));
 }
 
-fn mirror_hit(record: SecondaryViewRecord, slot: i32, texel: vec2<i32>) -> vec4<f32> {
-    let depth = textureLoad(mirror_depth, texel, slot, 0).x;
-    let ndc = ((vec2<f32>(texel) + 0.5) / record.extent.xy) * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
-    let hit = record.inverse_view_proj * vec4(ndc, depth, 1.0);
-    return vec4(hit.xyz / hit.w, depth);
-}
-
-fn mirror_sharp(
-    record: SecondaryViewRecord, slot: i32, flat: vec3<f32>, pixel: vec2<f32>, depth: f32,
-) -> vec4<f32> {
-    let edge = record.extent.xy - 0.5;
-    let size = record.extent.zw;
-    let center = clamp(pixel, vec2(0.5), edge);
-    let sharp = textureSampleLevel(mirror_colour, mirror_sampler, center / size, slot, 0.0);
-    let contact = 1.0 - smoothstep(1.25, 1.55, depth);
-    if contact == 0.0 {
-        return sharp;
-    }
-
-    // At a shallow contact a subpixel strip of the nearest bank may be absent
-    // from the mirror raster, exposing lit terrain behind it. Recover the
-    // bank from nearby samples just above the plane, within its local footprint.
-    let sight = distance(flat, record.camera.xyz);
-    let span = sight / record.extent.y;
-    let grazing = abs(flat.y - record.camera.y) / max(sight, 0.05);
-    // At low angles a single mirror texel spans metres along the plane.
-    let radius = clamp(3.4 * span / max(0.025, grazing), 0.35, 9.0);
-    let up = mirror_uv(record, flat + vec3(0.0, 0.25, 0.0)) * record.extent.xy - pixel;
-    let step = 1.25 * up / max(length(up), 0.0001);
-    for (var i = 0u; i <= 3u; i++) {
-        let candidate = vec2<i32>(clamp(center + f32(i) * step, vec2(0.5), edge));
-        let hit = mirror_hit(record, slot, candidate);
-        let separation = distance(hit.xyz, flat);
-        if hit.w > 0.0 && separation < radius && hit.y - flat.y < max(0.10, 7.0 * span) {
-            let support = 1.0 - smoothstep(0.82 * radius, radius, separation);
-            return mix(sharp, textureLoad(mirror_colour, candidate, slot, 0), contact * support);
-        }
-    }
-    return sharp;
-}
-
 fn mirror_light(
     slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, moments: vec3<f32>, depth: f32,
 ) -> vec4<f32> {
@@ -96,7 +55,7 @@ fn mirror_light(
 
     let pixel = uv * record.extent.xy;
     if slope <= 0.00001 {
-        let sharp = mirror_sharp(record, slot, flat, pixel, depth);
+        let sharp = mirror_sharp(record, mirror_colour, mirror_depth, mirror_sampler, slot, flat, pixel, depth);
         return vec4(sharp.rgb / environment_storage_scale(), sharp.a);
     }
     // Project the reflected ray's local slope derivatives into the mirror.

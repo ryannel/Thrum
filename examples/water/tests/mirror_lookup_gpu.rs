@@ -13,23 +13,44 @@ use wgpu::util::DeviceExt;
 const PROBE: &str = include_str!("fixtures/mirror_projection.wgsl");
 
 thrum_test_support::macos_gpu_test! {
+#[expect(clippy::too_many_lines, reason = "one shared Metal and WebGPU texture fixture")]
 fn flat_scenery_projects_through_the_jittered_mirror() {
     let Some(gpu) = thrum_test_support::gpu("flat mirror texel", Some(wgpu::Backend::Metal)) else { return };
     let (device, queue) = gpu.device(thrum_test_support::Profile::Portable, &thrum_test_support::Restriction::default());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("water mirror projection proof"),
         source: wgpu::ShaderSource::Wgsl((SecondaryView::record_wgsl().to_owned()
-            + thrum_water::MIRROR_PROJECTION_WGSL + PROBE).into()),
+            + thrum_water::MIRROR_PROJECTION_WGSL + thrum_water::MIRROR_SHARP_WGSL + PROBE).into()),
     });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let pipeline = |entry| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("water mirror projection proof"),
         layout: None,
         module: &module,
-        entry_point: Some("project"),
+        entry_point: Some(entry),
         cache: None,
         compilation_options: wgpu::PipelineCompilationOptions::default(),
     });
-    let size = [320.0, 180.0];
+    let [seed, place_bank, project] = ["seed", "place_bank", "project"].map(pipeline);
+    let [width, texture_height] = [320_u32, 180_u32];
+    let size = [320.0_f32, 180.0_f32];
+    let image = |label| device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width, height: texture_height, depth_or_array_layers: 2 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    }).create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array), ..Default::default()
+    });
+    let colour = image("address-coded mirror colour");
+    let depth = image("shallow bank test depth");
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
     for height in [2.0, 10.0] {
         let eye = Vec3::new(0.0, -height, 0.0);
         let view = SyntheticView::perspective(eye.to_array(), [0.0, 4.0, 60.0], [0.0, 1.0, 0.0], 0.9,
@@ -54,14 +75,14 @@ fn flat_scenery_projects_through_the_jittered_mirror() {
             let time = -eye.y / (point.y - eye.y);
             (eye + time * (point - eye)).extend(1.0).to_array()
         }).collect::<Vec<_>>();
-        #[expect(clippy::cast_possible_truncation, reason = "finite projected pixels of the test viewport")]
-        let cpu = |projection: Mat4, world: Vec3| {
+        let location = |projection: Mat4, world: Vec3| {
             let p = projection * world.extend(1.0);
             let xy = p.truncate() / p.w;
             [(f64::from(xy.x) * 0.5 + 0.5) * f64::from(size[0]),
              (0.5 - f64::from(xy.y) * 0.5) * f64::from(size[1])]
-               .map(|pixel| pixel.floor() as i32)
         };
+        #[expect(clippy::cast_possible_truncation, reason = "finite pixels in the fixture viewport")]
+        let cpu = |projection: Mat4, world: Vec3| location(projection, world).map(|p| p.floor() as i32);
         let oracle = scenery.iter().map(|&point| cpu(jittered, point)).collect::<Vec<_>>();
         assert!(oracle.iter().zip(&scenery).any(|(expected, &point)| *expected != cpu(raw, point)), "jitter must move samples across texels");
         assert!(oracle.iter().any(|texel| texel[1] != 179 - texel[1]), "a flipped image must fail");
@@ -70,29 +91,53 @@ fn flat_scenery_projects_through_the_jittered_mirror() {
         let uniform = input("mirror record", bytemuck::bytes_of(&record), wgpu::BufferUsages::UNIFORM);
         let positions = input("water hits", bytemuck::cast_slice(&points), wgpu::BufferUsages::STORAGE);
         let output = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("mirror texels"), size: (8 * points.len()) as u64,
+            label: Some("mirror colour and texels"), size: (24 * points.len()) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC, mapped_at_creation: false,
         });
-        let entries = [&uniform, &positions, &output].iter().zip(0_u32..).map(|(buffer, binding)| wgpu::BindGroupEntry {
-            binding, resource: buffer.as_entire_binding(),
-        }).collect::<Vec<_>>();
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("mirror proof inputs"), layout: &pipeline.get_bind_group_layout(0), entries: &entries,
+        let bank_case = input("bank witness", &[0; 4], wgpu::BufferUsages::STORAGE);
+        let entries = [uniform.as_entire_binding(), positions.as_entire_binding(), output.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&colour), wgpu::BindingResource::TextureView(&depth),
+            wgpu::BindingResource::Sampler(&sampler), bank_case.as_entire_binding(),
+            wgpu::BindingResource::TextureView(&colour), wgpu::BindingResource::TextureView(&depth)];
+        let group = |pipeline: &wgpu::ComputePipeline, bindings: &[usize]| device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("mirror proof inputs"), layout: &pipeline.get_bind_group_layout(0),
+            entries: &bindings.iter().map(|&binding| wgpu::BindGroupEntry {
+                binding: u32::try_from(binding).expect("fixture binding"), resource: entries[binding].clone(),
+            }).collect::<Vec<_>>(),
         });
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        {
+        for (pipeline, bindings, [x, y, z]) in [
+            (&seed, &[7_usize, 8][..], [width.div_ceil(8), texture_height.div_ceil(8), 2]),
+            (&place_bank, &[0, 1, 6, 7, 8][..], [1, 1, 1]),
+            (&project, &[0, 1, 2, 3, 4, 5, 6][..], [u32::try_from(points.len()).expect("small fixture").div_ceil(32), 1, 1]),
+        ] {
+            let group = group(pipeline, bindings);
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
-            pass.set_pipeline(&pipeline);
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &group, &[]);
-            pass.dispatch_workgroups(u32::try_from(points.len()).expect("small fixture").div_ceil(32), 1, 1);
+            pass.dispatch_workgroups(x, y, z);
         }
         queue.submit([encoder.finish()]);
         let bytes = thrum_test_support::readback::buffer(&device, &queue, &output, ..);
-        let actual = bytes.as_chunks::<8>().0.iter().map(|pair| {
-            let [x, y] = pair.as_chunks::<4>().0.try_into().expect("two texel coordinates");
-            [i32::from_ne_bytes(x), i32::from_ne_bytes(y)]
-        }).collect::<Vec<_>>();
-        assert_eq!(actual, oracle, "world-space scenery projection at mirror height {height}");
+        let mut witnessed_bank = false;
+        for ((bytes, expected), point) in bytes.as_chunks::<24>().0.iter().zip(oracle).zip(scenery) {
+            let &[x, y, red, green, bank, displacement] = <&[[u8; 4]; 6]>::try_from(bytes.as_chunks::<4>().0).expect("texel, colour and bank witness");
+            assert_eq!([i32::from_ne_bytes(x), i32::from_ne_bytes(y)], expected, "world-space projection at {height} m");
+            for ((channel, pixel), extent) in [red, green].into_iter().zip(location(jittered, point)).zip(size) {
+                let center = pixel.clamp(0.5, f64::from(extent) - 0.5) - 0.5;
+                let low = center.floor().rem_euclid(8.0);
+                let high = (low + 1.0).rem_euclid(8.0);
+                let expected = low + center.fract() * (high - low);
+                let actual = f64::from(f32::from_ne_bytes(channel));
+                assert!((actual - expected).abs() < 0.04, "sampled colour at {height} m: {actual} instead of {expected}");
+            }
+            if f32::from_ne_bytes(bank) >= 0.0 {
+                witnessed_bank = true;
+                assert!(f32::from_ne_bytes(bank) < 0.00001 && f32::from_ne_bytes(displacement) < 0.00001,
+                    "shallow bank substituted the off-ray texel at {height} m");
+            }
+        }
+        assert!(witnessed_bank, "no eligible shallow bank test case at {height} m");
     }
 }
 }

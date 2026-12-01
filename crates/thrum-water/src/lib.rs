@@ -49,6 +49,10 @@ pub const RAIN_GAIN_WGSL: &str =
     concat!(include_str!("canopy.wgsl"), include_str!("rain_gain.wgsl"),);
 /// The mirror projection used by the water fragment and target conformance probes.
 pub const MIRROR_PROJECTION_WGSL: &str = include_str!("optics/mirror/projection.wgsl");
+
+/// Production flat mirror sampling shared by the device proofs.
+#[doc(hidden)]
+pub const MIRROR_SHARP_WGSL: &str = include_str!("optics/mirror/sharp.wgsl");
 const VIEW_RECORDS: &str = include_str!("view.wgsl");
 
 /// Physical and mesh settings. Named sea states belong to the game.
