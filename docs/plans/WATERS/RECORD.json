@@ -3268,6 +3268,32 @@
         "by": "plan",
         "task": "WATERS WP14.6 has failed two reviews on the same finding: under TAAU on the Mac portable recipe, a held 2 m dawn view sh",
         "at": "2026-12-01T10:06:58Z"
+      },
+      "ready_for_review": {
+        "commit": "58daaa8b013505f77137748b2ca4ba5bbab644ec",
+        "checked": "58daaa8b013505f77137748b2ca4ba5bbab644ec",
+        "at": "2026-12-01T11:08:39Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 175106,
+          "cached": 42183040,
+          "output": 54868,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 768075,
+          "cached": 151721088,
+          "output": 158365,
+          "turns": 4
+        }
       }
     },
     "WP16": {
