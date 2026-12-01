@@ -1752,7 +1752,33 @@
     },
     "WP17": {
       "definitions": "3c44e88d2858536b2d131a2bef8a014be45446f6ae88e36f23df8251ede7aa2e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "fefd5fc638952811a8c5d9faa45792d60e5a0d3a",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP17-review.md",
+          "items": {
+            "WP17.1": "pass"
+          },
+          "summary": "WP17 passes. On a clean build of `fefd5fc63895`, hardware Chrome reproduced all 481 registered day scene-linear frames and their sample identities, including ordinals 107 and 312. The shipping WebGPU renderer selects the restored scalar filter at preparation time, and native renderers keep the WP6 gather implementation.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 119850,
+            "cached": 8124800,
+            "output": 14400,
+            "turns": 1
+          },
+          "at": "2026-12-01T00:26:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch",
@@ -1784,6 +1810,13 @@
           "output": 42948,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "fefd5fc638952811a8c5d9faa45792d60e5a0d3a",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP17-review.md",
+        "checked": "233e800015500db96bc685d139d2a7a8ed017942",
+        "at": "2026-12-01T00:26:34Z"
       }
     }
   },
