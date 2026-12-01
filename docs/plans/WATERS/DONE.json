@@ -2518,8 +2518,8 @@
           "statement": "An isolated prototype demonstrates the selected treatment at the retained crest before it enters the production water path.",
           "inspect": "Does the unmarked prototype read as a breaking gale at deck height? Compare it with the 10 m noon baseline at the same camera, forcing and presentation time, then follow that lip at 1\u00d7. Does its crown narrow to a peak, does irregular foam grow from the breaking ridge and outlive it, and does the lit near face hold together through motion? Inspect the foam-hidden profile and the foam and normal contributions after judging the whole view.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md",
           "verdict": "",
           "review": ""
         },

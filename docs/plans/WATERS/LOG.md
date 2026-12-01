@@ -2650,3 +2650,11 @@
   [Renderer research](../../../.orchestrate/evidence/WATERS/WP30/research.md) ·
   [Three looks and submitted sections](../../../.orchestrate/evidence/WATERS/WP30/looks.md) ·
   [Handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
+
+- 2026-12-01 WP30 resumed on the owner's instruction. The isolated portable Metal prototype
+  used a crosswind group to release the long shoulder into distinct peaks. In the earlier
+  1× take the central blue-grey lip whitened as it rose, and whitewater remained after its
+  peak subsided. The resolved and shaded normals retained the same large face. The live
+  turn exposed an instantaneous rotation of the aged-foam detail. The integrated correction
+  carries streak direction in the stock transport, with stationary breakup detail.
+  [Matched prototype and diagnostics](../../../.orchestrate/evidence/WATERS/WP30/resume/prototype-verdict.md).
