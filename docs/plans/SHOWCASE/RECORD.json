@@ -582,12 +582,12 @@
       }
     },
     "WP10": {
-      "definitions": "3c5f08084efb1eba7b8b264f0330feb95dffa4e8de3bb36fe6138dc7527eb856",
+      "definitions": "f63e172dcb63fed55ed378579f95552a0ed2b171b307be076d188de272ff101a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must ",
-        "at": "2026-12-01T20:25:33Z"
+        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
+        "at": "2026-12-01T20:37:37Z"
       }
     }
   },
@@ -683,11 +683,15 @@
     {
       "task": "SHOWCASE WP8 needs something no plan provides yet. The builder wrote: the whole look fails on every row; a planner must place the look fixes (`ATMOSPHERE` sky, haze and terrain edge, the portable Sun, and this module's scatter and balloon content) and main must pass its check, then WP8's captures and its attended sitting (needs_access: built-in display awake for WP8.6, WP8.7 and WP8.14) can run. Its work is on branch build/showcase at 97e0be2b93c2, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SHOWCASE WP8: builder: <where the plan provides it>`.",
       "at": "2026-12-01T20:25:33Z"
+    },
+    {
+      "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-01T20:37:37Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T20:25:33Z"
+    "at": "2026-12-01T20:37:37Z"
   },
   "design_history": [
     {
