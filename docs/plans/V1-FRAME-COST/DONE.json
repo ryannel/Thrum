@@ -386,7 +386,7 @@
     {
       "id": "WP8",
       "name": "Both routes have a measured outcome for the 8.33 ms tail at 67% output",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The qualified WP7 replay sets the per-order reference at 67% on both governed Apple tile routes. The WP4 release identifies the shipping path. Use its matched views and the affected feature owner\u2019s approved cues for a runtime change.",
       "items": [
         {
@@ -394,8 +394,8 @@
           "statement": "The first attempt diagnoses run order on the same binary. The account measures the valley p95 split in the qualified replay and identifies which part follows the tested change in order or starting state, with the unresolved remainder recorded.",
           "ask": "From the route and binary identities, order, governor, observer and host records, can the reviewer trace the slow and fast cohorts and reproduce their p50/p95? How much of the order effect does the comparison explain, and how does that limit any claim about the candidate?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/order.md",
           "verdict": "",
           "review": ""
         },
@@ -404,8 +404,8 @@
           "statement": "Following the order diagnosis, the tail account reports native command-buffer commit, GPU start and end for matched tail submissions, identifies missing joins, and investigates the first-order exit\u2019s 12 occupied-slot and 506 encode/submit misses. It identifies observed causes and the limits of the joins available for that order.",
           "ask": "Trace the scene, MetalFX and trailing buffer identities from commit through GPU execution. Which waits or gaps distinguish the tail, and which remain inside clock uncertainty or lack a matching event? For exit slot misses, can the reviewer follow completion, retirement and next admission to the affected deadline? For encode/submit misses, which worker phases and present times are observed at that deadline? Does any attribution rely on a different take? For an early stop, what do the retained joins establish and which required clocks or matching cohorts are missing?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/buffers.md",
           "verdict": "",
           "review": ""
         },
@@ -414,8 +414,8 @@
           "statement": "Within three attempts total, including order diagnosis and buffer timing, the record either establishes positive GPU-span headroom against 8.33 ms at p50 and p95 in both orders on both complete governed Apple tile routes at 67% and resolves the first-order exit misses, or closes with measured stopping evidence. It identifies the shipping source and credits only a supported return.",
           "ask": "Recompute signed headroom for valley and exit in each order from the identified detailed receipts and slot and encode/submit counts from the capture-off ledgers. Does a success account for the first-order exit deadline losses on matched requests? For a stop, do the attempts, remaining deficits, unresolved causes and receipts show why further work ended? If a repair ships, do the matched comparisons and visual evidence support its landing under the design rules?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/stopping.md",
           "verdict": "",
           "review": ""
         },
@@ -424,8 +424,8 @@
           "statement": "The cause of the target/readback generation, grid or exposure mismatch in the three refused WP4 Mac Portable launches is identified and fixed. A regression case exercises the failing launch condition and a repaired Mac Portable launch produces a valid target and readback.",
           "ask": "Which target or readback disagreed with its expected identity in the retained launches? Does the regression case expose that cause before the fix and pass after it? Can the reviewer trace the successful launch through the same identity checks?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/portable-launch.md",
           "verdict": "",
           "review": ""
         },
@@ -444,8 +444,8 @@
           "statement": "For valley and exit on hardware Chrome WebGPU Portable, the account gives p50 and p95 repeat spread for each identified Wasm build (baseline and shipping) once the opposite orders pass WP4's host screen. It measures intervals between presented submissions in the control arm and completed GPU spans in the detailed and fixed-workload arms. It retains both orders' receipts and host traces.",
           "ask": "For each route and build, can the reviewer reproduce the absolute differences between orders at p50 and at p95 from presented-submission intervals in the control receipts and from completed GPU spans in the detailed and fixed-workload receipts, comparing each arm with itself? Do the paired host traces pass WP4's cross-order screen for each comparison?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/chrome-repeat.md",
           "verdict": "",
           "review": ""
         }
