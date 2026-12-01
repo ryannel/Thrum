@@ -335,8 +335,9 @@ the revision and reason still due. An hourly runner that already holds its run l
 including while the runner is waiting for its scheduled start. New hourly runners wait for their next
 trigger when the quiet batch already holds their run locks.
 An admitted batch runs the two realtime matrices on one pinned main revision under the exclusive GPU
-reservation. The capture supervisor keeps the admission and GPU locks until the capture has stopped if the
-scheduler exits early.
+reservation. A separate process keeps the quiet claim live while either the scheduler or supervisor
+holds it. The scheduler and supervisor can both drain the capture session. If the scheduler exits early,
+the supervisor publishes the recorded verdict before releasing admission and GPU capacity.
 For checks-only builder starts, the lead uses
 `python3 scripts/native_motion_schedule.py checks --module MODULE --worktree WORKTREE` with the same
 installed orchestrate script and the remaining arguments from the scheduler's checks-only invocation.

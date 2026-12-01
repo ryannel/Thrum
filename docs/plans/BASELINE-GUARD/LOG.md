@@ -343,3 +343,10 @@
   SIGTERM and SIGKILL during motion, and a killed exact verifier with a live build group.
   [Configured checks](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/lifetime/item-checks.json) ·
   [Legacy verifier crash](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/lifetime/legacy-verifier-crash.log)
+
+- 2026-12-01 WP4 passed all four revised item checks on the Mac. The quiet claim and capacity
+  survived scheduler, supervisor and verifier loss until capture cleanup. The scheduler-loss result
+  retained the recorded M2 digest failure. Legacy cleanup drained its own stages on normal exit and
+  crash while a same-directory observer received no signal. The coverage audit verified the retained
+  clean Metal and Chrome run, the realtime dispatch fixture and the reference pins.
+  [Target evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/process-recovery/review-notes.md)
