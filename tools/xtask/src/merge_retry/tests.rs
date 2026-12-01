@@ -25,8 +25,8 @@ impl Execution for ScriptedTest {
         self.now
     }
 
-    fn completed(&mut self) -> io::Result<Option<bool>> {
-        Ok((self.now >= self.finishes).then_some(self.succeeds))
+    fn completed(&mut self) -> io::Result<Option<(bool, Duration)>> {
+        Ok((self.now >= self.finishes).then_some((self.succeeds, self.now)))
     }
 
     fn overlap(&mut self) -> Option<Overlap> {
@@ -45,9 +45,9 @@ impl Execution for ScriptedTest {
             .min(self.profile_stop);
     }
 
-    fn stop(&mut self) -> io::Result<()> {
+    fn stop(&mut self) -> io::Result<bool> {
         self.stopped = true;
-        Ok(())
+        Ok(false)
     }
 }
 
@@ -220,6 +220,7 @@ fn merge_timeout_policy_rejects_missing_or_over_limit_results_and_runner_errors(
         elapsed: seconds(2),
         outcome: Outcome::Pass,
         overlap: None,
+        queued: None,
     };
     let results = junit_times(&(junit_case("a", passed) + &junit_case("b", passed)));
     let stopped: Vec<_> = first.iter().collect();
@@ -273,4 +274,28 @@ fn merge_timeout_policy_observes_only_other_runs_executing_a_test() {
         ),
         Some((200, 207))
     );
+}
+
+#[test]
+fn merge_timeout_policy_reports_admission_wait_outside_the_execution_limit() {
+    let report = RetryReport {
+        elapsed: seconds(12),
+        overlap: Some(Overlap {
+            run: 102,
+            worker: 103,
+            elapsed: seconds(1),
+        }),
+        queued: Some(seconds(40)),
+        outcome: Outcome::Pass,
+    };
+    let stopped = first_attempts();
+    let result = junit_times(&junit_case("a", report));
+    let retries = reruns(&[&stopped[0]], &result, RerunLimit::merge(true));
+    assert!(retries[0].passed);
+    assert_eq!(retries[0].queued, Some(seconds(40)));
+    let lines = rerun_lines(&retries);
+    assert!(lines[1].ends_with("(limit 30 s)"));
+    assert!(lines[2].contains(
+        "queued 40.000 s for shared test capacity, 52.000 s from queue to execution outcome"
+    ));
 }

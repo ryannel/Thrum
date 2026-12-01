@@ -561,7 +561,7 @@ impl CheckRecord {
         } else {
             "default"
         };
-        let (ran, xml) = run_nextest(store, profile, args)?;
+        let (ran, xml) = run_nextest(store, profile, args, false)?;
         let mut times = first_pass_times(&xml, self.admit_first_pass)?;
         for test in &mut times {
             test.probe = probe;
@@ -585,7 +585,15 @@ impl CheckRecord {
             let filter = rerun_filter(&stopped);
             let alone = serial_args(args, &filter);
             let serial_start = std::time::Instant::now();
-            let alone_times = match run_nextest(store, self.rerun_limit.profile(), &alone) {
+            // The admitted profile supplies the weights and covers the queue wait. The
+            // supervisor uses the same observed execution limits as the unadmitted retry.
+            let retry_profile = if self.admit_first_pass {
+                profile
+            } else {
+                self.rerun_limit.profile()
+            };
+            let alone_times = match run_nextest(store, retry_profile, &alone, self.admit_first_pass)
+            {
                 Ok((ran, xml)) => {
                     let times = junit_times(&xml);
                     retry_result = ran.and_then(|()| {

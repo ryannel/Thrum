@@ -64,7 +64,10 @@ fn merge_test_capacity_lease_survives_the_wrapper_until_the_worker_stops() {
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].weight, 8);
     assert!(active[0].active);
-    stop_case(&mut worker).expect("stop worker and descendant");
+    ChildGroup::new(worker)
+        .expect("child group")
+        .stop("worker")
+        .expect("stop worker and descendant");
     assert_eq!(stdout.read_line(&mut ready).expect("descendant stopped"), 0);
     queue.lock.unlock().expect("unlock");
     let restored = queue.admit("b".into(), 14, parent_pid()).expect("admit B");
@@ -106,4 +109,12 @@ fn merge_test_capacity_uses_execution_time_for_timeout_and_keeps_assertions_hard
     assert!(assertion[0].failed && !assertion[0].timed_out);
     assert!(!passes_after_reruns(&assertion, &[], true));
     assert!(first_pass_times(&case("pass", 10_000_000_001, ""), true).is_err());
+    let missing = first_pass_times(
+        r#"<testcase name="case" classname="pkg"><failure/>printed pass</testcase>"#,
+        true,
+    );
+    assert_eq!(
+        missing.err().expect("missing report fails").to_string(),
+        "missing first-pass execution report for pkg case"
+    );
 }

@@ -165,6 +165,7 @@ pub(crate) struct Rerun {
     pub(crate) alone: Option<f64>,
     pub(crate) limit: f64,
     pub(crate) overlap: Option<Overlap>,
+    pub(crate) queued: Option<Duration>,
     pub(crate) passed: bool,
     pub(crate) probe: bool,
 }
@@ -212,6 +213,7 @@ pub(crate) fn reruns(stopped: &[&TestTime], alone: &[TestTime], limit: RerunLimi
                 alone: seconds,
                 limit: applicable,
                 overlap: report.and_then(|report| report.overlap),
+                queued: report.and_then(|report| report.queued),
                 passed: again.is_some_and(|again| !again.failed && again.seconds.is_finite())
                     && (!observed || report.is_some_and(RetryReport::passed))
                     && seconds.is_some_and(|seconds| (0.0..=applicable).contains(&seconds)),
@@ -263,6 +265,7 @@ pub(crate) fn run_nextest(
     store: &Path,
     profile: &str,
     args: &[&str],
+    admitted_retry: bool,
 ) -> Result<(TaskResult, String), Box<dyn Error>> {
     let junit = store.join(profile).join("junit.xml");
     // A report left by an earlier run must not be read as this one's.
@@ -287,8 +290,11 @@ pub(crate) fn run_nextest(
     if profile == "merge-first" {
         command.env("THRUM_MERGE_FIRST_EXECUTABLE", std::env::current_exe()?);
     }
+    command.env_remove("THRUM_MERGE_RETRY_GATE");
     if profile == "merge-rerun" {
         command.env("THRUM_MERGE_RETRY_EXECUTABLE", std::env::current_exe()?);
+    }
+    if profile == "merge-rerun" || admitted_retry {
         command.env("THRUM_MERGE_RETRY_GATE", std::process::id().to_string());
     }
     let status = command.status()?;
@@ -339,6 +345,13 @@ pub(crate) fn rerun_lines(reruns: &[Rerun]) -> Vec<String> {
             "  {:>6.3} s side by side, {alone} alone, {verdict}  {}{pass} (limit {} s)",
             rerun.side_by_side, rerun.name, rerun.limit
         ));
+        if let Some(queued) = rerun.queued {
+            let wait = queued.as_secs_f64();
+            let elapsed = wait + rerun.alone.unwrap_or_default();
+            lines.push(format!(
+                "    queued {wait:.3} s for shared test capacity, {elapsed:.3} s from queue to execution outcome"
+            ));
+        }
         if let Some(overlap) = rerun.overlap {
             lines.push(format!(
                 "    other Nextest run PID {}, test PID {}, observed {:.3} s into the retry",

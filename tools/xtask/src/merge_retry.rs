@@ -10,6 +10,12 @@ use std::{
 };
 
 use crate::nextest::{EXTENDED_RETRY_LIMIT, FAST_TEST_LIMIT};
+
+#[cfg(target_os = "macos")]
+use crate::merge_capacity::{
+    INTERRUPTED,
+    process::{ChildGroup, case_error},
+};
 const REPORT: &str = "thrum merge retry: ";
 
 #[derive(Clone, Copy, Debug)]
@@ -30,6 +36,7 @@ enum Outcome {
 pub(crate) struct RetryReport {
     pub(crate) elapsed: Duration,
     pub(crate) overlap: Option<Overlap>,
+    pub(crate) queued: Option<Duration>,
     outcome: Outcome,
 }
 
@@ -51,21 +58,28 @@ impl RetryReport {
             Outcome::Timeout => "timeout",
         };
         let elapsed = self.elapsed.as_nanos();
-        match self.overlap {
-            Some(overlap) => format!(
-                "{REPORT}{outcome} {elapsed} {} {} {}",
+        let mut line = format!("{REPORT}{outcome} {elapsed}");
+        if let Some(queued) = self.queued {
+            use std::fmt::Write as _;
+            let _ = write!(line, " queue={}", queued.as_nanos());
+        }
+        if let Some(overlap) = self.overlap {
+            use std::fmt::Write as _;
+            let _ = write!(
+                line,
+                " {} {} {}",
                 overlap.run,
                 overlap.worker,
                 overlap.elapsed.as_nanos()
-            ),
-            None => format!("{REPORT}{outcome} {elapsed}"),
+            );
         }
+        line
     }
 
     pub(crate) fn parse(case: &str) -> Option<Self> {
         let (_, report) = case.rsplit_once(REPORT)?;
         // Nextest stores the wrapper's final line in the case's captured output.
-        let mut fields = report.lines().next()?.split_whitespace();
+        let mut fields = report.lines().next()?.split_whitespace().peekable();
         let outcome = match fields.next()? {
             "pass" => Outcome::Pass,
             "failure" => Outcome::Failure,
@@ -73,6 +87,14 @@ impl RetryReport {
             _ => return None,
         };
         let elapsed = Duration::from_nanos(fields.next()?.parse().ok()?);
+        let queued = match fields.peek().and_then(|value| value.strip_prefix("queue=")) {
+            Some(nanos) => {
+                let wait = Duration::from_nanos(nanos.parse().ok()?);
+                fields.next();
+                Some(wait)
+            }
+            None => None,
+        };
         let overlap = if let Some(run) = fields.next() {
             let overlap = Overlap {
                 run: run.parse().ok()?,
@@ -92,6 +114,7 @@ impl RetryReport {
         Some(Self {
             elapsed,
             overlap,
+            queued,
             outcome,
         })
     }
@@ -99,10 +122,11 @@ impl RetryReport {
 
 trait Execution {
     fn elapsed(&self) -> Duration;
-    fn completed(&mut self) -> io::Result<Option<bool>>;
+    fn completed(&mut self) -> io::Result<Option<(bool, Duration)>>;
     fn overlap(&mut self) -> Option<Overlap>;
     fn wait(&mut self, duration: Duration);
-    fn stop(&mut self) -> io::Result<()>;
+    /// True if the case exited with a failure independently of the deadline signal.
+    fn stop(&mut self) -> io::Result<bool>;
 }
 
 fn supervise(run: &mut impl Execution) -> io::Result<RetryReport> {
@@ -113,14 +137,17 @@ fn supervise(run: &mut impl Execution) -> io::Result<RetryReport> {
         }
         let limit = overlap.map_or(FAST_TEST_LIMIT, |_| EXTENDED_RETRY_LIMIT);
         let completed = run.completed()?;
-        let elapsed = run.elapsed();
+        let elapsed = completed.map_or_else(|| run.elapsed(), |(_, elapsed)| elapsed);
         let outcome = match completed {
-            Some(true) if elapsed <= limit => Outcome::Pass,
-            Some(false) => Outcome::Failure,
-            Some(true) => Outcome::Timeout,
+            Some((true, _)) if elapsed <= limit => Outcome::Pass,
+            Some((false, _)) => Outcome::Failure,
+            Some((true, _)) => Outcome::Timeout,
             None if elapsed >= limit => {
-                run.stop()?;
-                Outcome::Timeout
+                if run.stop()? {
+                    Outcome::Failure
+                } else {
+                    Outcome::Timeout
+                }
             }
             None => {
                 run.wait(limit.saturating_sub(elapsed).min(Duration::from_millis(10)));
@@ -130,13 +157,20 @@ fn supervise(run: &mut impl Execution) -> io::Result<RetryReport> {
         return Ok(RetryReport {
             elapsed,
             overlap,
+            queued: None,
             outcome,
         });
     }
 }
 
+enum TestChild {
+    Plain(Child),
+    #[cfg(target_os = "macos")]
+    Admitted(ChildGroup, String),
+}
+
 struct TestProcess {
-    child: Child,
+    child: TestChild,
     started: Instant,
     observed: mpsc::Receiver<Overlap>,
 }
@@ -146,10 +180,29 @@ impl Execution for TestProcess {
         self.started.elapsed()
     }
 
-    fn completed(&mut self) -> io::Result<Option<bool>> {
-        self.child
-            .try_wait()
-            .map(|status| status.map(|status| status.success()))
+    fn completed(&mut self) -> io::Result<Option<(bool, Duration)>> {
+        match &mut self.child {
+            TestChild::Plain(child) => child
+                .try_wait()
+                .map(|status| status.map(|status| (status.success(), self.started.elapsed()))),
+            #[cfg(target_os = "macos")]
+            TestChild::Admitted(child, case) => {
+                if INTERRUPTED.load(std::sync::atomic::Ordering::Relaxed) {
+                    child.stop(case)?;
+                    return Err(io::Error::other(format!("{case}: retry interrupted")));
+                }
+                if child
+                    .exited()
+                    .map_err(|error| case_error(case, "waitid", &error))?
+                {
+                    let elapsed = self.started.elapsed();
+                    return child
+                        .stop(case)
+                        .map(|status| Some((status.success(), elapsed)));
+                }
+                Ok(None)
+            }
+        }
     }
 
     fn overlap(&mut self) -> Option<Overlap> {
@@ -160,19 +213,57 @@ impl Execution for TestProcess {
         thread::sleep(duration);
     }
 
-    fn stop(&mut self) -> io::Result<()> {
-        self.child.kill()?;
-        self.child.wait()?;
-        Ok(())
+    fn stop(&mut self) -> io::Result<bool> {
+        match &mut self.child {
+            TestChild::Plain(child) => {
+                child.kill()?;
+                child.wait()?;
+                Ok(false)
+            }
+            #[cfg(target_os = "macos")]
+            TestChild::Admitted(child, case) => {
+                use std::os::unix::process::ExitStatusExt as _;
+                let status = child.stop(case)?;
+                Ok(!status.success() && status.signal() != Some(libc::SIGKILL))
+            }
+        }
     }
 }
 
-/// This wrapper is spawned only by the serial Mac profile. The test inherits the build,
-/// target runner, arguments and environment that Nextest supplies, including the GPU requirement.
+/// The unadmitted Mac retry profile still uses the original direct wrapper.
 pub(crate) fn run_test(gate: u32, command: &[String]) -> crate::TaskResult {
     let (program, args) = command.split_first().ok_or("missing retry test command")?;
     let started = Instant::now();
     let child = Command::new(program).args(args).spawn()?;
+    report_retry(gate, TestChild::Plain(child), started, None, None)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn run_admitted(
+    gate: u32,
+    child: ChildGroup,
+    started: Instant,
+    case: &str,
+    queued: Duration,
+    lease: std::fs::File,
+) -> crate::TaskResult {
+    report_retry(
+        gate,
+        TestChild::Admitted(child, case.to_owned()),
+        started,
+        Some(queued),
+        Some(lease),
+    )
+    .map_err(|error| format!("{case}: {error}").into())
+}
+
+fn report_retry(
+    gate: u32,
+    child: TestChild,
+    started: Instant,
+    queued: Option<Duration>,
+    lease: Option<std::fs::File>,
+) -> crate::TaskResult {
     let (send, observed) = mpsc::channel();
     // A slow or failed process query cannot delay the deadline. Each wrapper owns its own window.
     thread::spawn(move || {
@@ -196,7 +287,9 @@ pub(crate) fn run_test(gate: u32, command: &[String]) -> crate::TaskResult {
         started,
         observed,
     };
-    let report = supervise(&mut run)?;
+    let mut report = supervise(&mut run)?;
+    drop(lease);
+    report.queued = queued;
     writeln!(io::stdout().lock(), "\n{}", report.line())?;
     if !report.passed() {
         return Err("serial test failed".into());

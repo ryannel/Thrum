@@ -1,11 +1,14 @@
-//! Host capacity for the configured Mac merge's first pass. Nextest still owns local
+//! Host capacity for the configured Mac merge test passes. Nextest still owns local
 //! scheduling and group limits. A wrapper must obtain its case's full weight before spawning it.
 
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions, TryLockError},
     io::{self, Write},
-    os::{fd::AsRawFd, unix::process::CommandExt},
+    os::{
+        fd::AsRawFd,
+        unix::process::{CommandExt, ExitStatusExt},
+    },
     path::PathBuf,
     process::{Child, Command},
     sync::atomic::{AtomicBool, Ordering},
@@ -13,13 +16,16 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub(crate) mod process;
+
 use crate::nextest::{FAST_TEST_LIMIT, FIRST_REPORT};
+use process::{ChildGroup, case_error};
 
 const CAPACITY: usize = 14;
 const ADMISSION_POLL: Duration = Duration::from_millis(10);
 const EXECUTION_POLL: Duration = Duration::from_millis(2);
 const WEIGHT_ARG: &str = "--thrum-merge-weight=";
-static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+pub(crate) static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone)]
 struct Ticket {
@@ -139,7 +145,7 @@ impl Queue {
     fn try_admit(&self, ticket: &mut Ticket, parent: libc::pid_t) -> io::Result<bool> {
         if interrupted(parent) {
             return Err(io::Error::other(
-                "first-pass wrapper exited while waiting for test capacity",
+                "test wrapper exited while waiting for test capacity",
             ));
         }
         let tickets = self.live_tickets()?;
@@ -224,23 +230,6 @@ fn inherit_lease(command: &mut Command, lease: &File) {
     unsafe { command.pre_exec(inherit) };
 }
 
-#[expect(
-    unsafe_code,
-    reason = "killpg stops the test and its subprocesses before the lease is released"
-)]
-fn stop_case(child: &mut Child) -> io::Result<()> {
-    let group = libc::pid_t::try_from(child.id()).map_err(io::Error::other)?;
-    // SAFETY: the unreaped child is the leader of its own process group.
-    if unsafe { libc::killpg(group, libc::SIGKILL) } == -1 {
-        let error = io::Error::last_os_error();
-        if error.raw_os_error() != Some(libc::ESRCH) {
-            return Err(error);
-        }
-    }
-    child.wait()?;
-    Ok(())
-}
-
 fn timestamp() -> io::Result<u128> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -262,7 +251,8 @@ fn weight(args: &mut Vec<String>) -> Result<usize, Box<dyn std::error::Error>> {
 
 pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
     let parent = parent_pid();
-    trap_cancellation()?;
+    let case = case_name(command);
+    trap_cancellation().map_err(|error| case_error(&case, "sigaction (wrapper)", &error))?;
     // Nextest can kill its wrapper without warning. Keep the execution deadline
     // and lease in a separate process group that survives that loss.
     // Keep the same command marker so the retry observer skips both launchers.
@@ -271,28 +261,46 @@ pub(crate) fn run_test(command: &[String]) -> crate::TaskResult {
         .arg(std::process::id().to_string())
         .args(command)
         .process_group(0)
-        .spawn()?;
+        .spawn()
+        .map_err(|error| case_error(&case, "spawn supervisor", &error))?;
     let status = loop {
-        if let Some(status) = supervisor.try_wait()? {
+        if let Some(status) = supervisor
+            .try_wait()
+            .map_err(|error| case_error(&case, "try_wait (supervisor)", &error))?
+        {
             break status;
         }
         if interrupted(parent) {
-            cancel_supervisor(&supervisor)?;
-            break supervisor.wait()?;
+            cancel_supervisor(&supervisor)
+                .map_err(|error| case_error(&case, "kill(SIGTERM) (supervisor)", &error))?;
+            break supervisor
+                .wait()
+                .map_err(|error| case_error(&case, "wait (supervisor)", &error))?;
         }
         thread::sleep(EXECUTION_POLL);
     };
     if !status.success() {
-        return Err(format!("first-pass supervisor exited with {status}").into());
+        return Err(format!("{case}: test supervisor exited with {status}").into());
     }
     Ok(())
 }
 
+fn case_name(command: &[String]) -> String {
+    match (
+        std::env::var("NEXTEST_BINARY_ID"),
+        std::env::var("NEXTEST_TEST_NAME"),
+    ) {
+        (Ok(binary), Ok(test)) => format!("{binary} {test}"),
+        _ => command.join(" "),
+    }
+}
+
 pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::TaskResult {
-    trap_cancellation()?;
+    let case = case_name(command);
+    trap_cancellation().map_err(|error| case_error(&case, "sigaction (supervisor)", &error))?;
     let (program, args) = command
         .split_first()
-        .ok_or("missing first-pass test command")?;
+        .ok_or("missing admitted test command")?;
     let mut args = args.to_vec();
     let weight = weight(&mut args)?;
     let directory =
@@ -305,8 +313,15 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
     {
         return Err("invalid Nextest run ID".into());
     }
+    let retry_gate = std::env::var("THRUM_MERGE_RETRY_GATE")
+        .ok()
+        .map(|gate| gate.parse())
+        .transpose()?;
     let queued = timestamp()?;
-    let lease = Queue::open(PathBuf::from(directory))?.admit(run, weight, wrapper)?;
+    let queued_at = Instant::now();
+    let lease = Queue::open(PathBuf::from(directory))
+        .and_then(|queue| queue.admit(run, weight, wrapper))
+        .map_err(|error| case_error(&case, "admit test capacity", &error))?;
     let mut command = Command::new(program);
     command.args(args).process_group(0);
     // The system shell may strip the loader settings that Nextest supplies.
@@ -319,46 +334,63 @@ pub(crate) fn supervise(wrapper: libc::pid_t, command: &[String]) -> crate::Task
     }
     inherit_lease(&mut command, &lease);
     if interrupted(wrapper) {
-        return Err("first-pass wrapper exited before test execution".into());
+        return Err(format!("{case}: test wrapper exited before execution").into());
     }
     let started = timestamp()?;
     let clock = Instant::now();
-    let mut child = command.spawn()?;
+    let wait = clock.duration_since(queued_at);
+    let child = command
+        .spawn()
+        .map_err(|error| case_error(&case, "spawn test (including lease inheritance)", &error))?;
+    let child =
+        ChildGroup::new(child).map_err(|error| case_error(&case, "read child PID", &error))?;
+    if let Some(gate) = retry_gate {
+        return crate::merge_retry::run_admitted(gate, child, clock, &case, wait, lease);
+    }
+    report_first(child, clock, &case, weight, queued, started, lease)
+}
+
+fn report_first(
+    mut child: ChildGroup,
+    clock: Instant,
+    case: &str,
+    weight: usize,
+    queued: u128,
+    started: u128,
+    lease: File,
+) -> crate::TaskResult {
     let (outcome, elapsed) = loop {
-        let status = child.try_wait()?;
+        let exited = child
+            .exited()
+            .map_err(|error| case_error(case, "waitid", &error))?;
         let elapsed = clock.elapsed();
-        if let Some(status) = status {
-            let outcome = if !status.success() {
-                "failure"
-            } else if elapsed <= FAST_TEST_LIMIT {
-                "pass"
-            } else {
-                "timeout"
-            };
-            break (outcome, elapsed);
-        }
-        // Once started, the case keeps its own execution clock even if Nextest's
-        // wrapper is killed. Explicit cancellation still stops the process group.
-        if elapsed >= FAST_TEST_LIMIT || INTERRUPTED.load(Ordering::Relaxed) {
-            stop_case(&mut child)?;
-            let outcome = if elapsed >= FAST_TEST_LIMIT {
-                "timeout"
-            } else {
+        let cancelled = INTERRUPTED.load(Ordering::Relaxed);
+        if exited || elapsed >= FAST_TEST_LIMIT || cancelled {
+            let status = child.stop(case)?;
+            let outcome = if cancelled {
                 "interrupted"
+            } else if !status.success() && (exited || status.signal() != Some(libc::SIGKILL)) {
+                "failure"
+            } else if elapsed >= FAST_TEST_LIMIT && (!exited || elapsed > FAST_TEST_LIMIT) {
+                "timeout"
+            } else {
+                "pass"
             };
             break (outcome, elapsed);
         }
+        // Once started, the case keeps its own deadline if Nextest kills the wrapper.
         thread::sleep(FAST_TEST_LIMIT.saturating_sub(elapsed).min(EXECUTION_POLL));
     };
+    drop(lease);
     let finished = timestamp()?;
     let elapsed = elapsed.as_nanos();
-    drop(lease);
     writeln!(
         io::stdout().lock(),
         "\n{FIRST_REPORT}{outcome} {elapsed} {weight} {queued} {started} {finished}"
-    )?;
+    )
+    .map_err(|error| case_error(case, "write first-pass report", &error))?;
     if outcome != "pass" {
-        return Err(format!("first-pass test {outcome}").into());
+        return Err(format!("{case}: first-pass test {outcome}").into());
     }
     Ok(())
 }
