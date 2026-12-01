@@ -2,6 +2,7 @@
 """Run the ordinary check in the repository's bounded merge verification cache."""
 
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -27,11 +28,14 @@ CARGO_CONFIG = (".cargo/config", ".cargo/config.toml")
 RUSTFMT_CONFIG = (".rustfmt.toml", "rustfmt.toml")
 CLIPPY_CONFIG = (".clippy.toml", "clippy.toml")
 LEGACY_WATER_TARGET = Path("examples/water/target")
-# The two version-3 products left by the former default test consumer.
-LEGACY_RIVER_KEYS = (
-    "95a68a3fa777733a01348f61ccce8794382c29f96e9766148fcda52b13a734b6",
-    "aadd02bf424c73474838c3c1a74b901e522da08540f4df26cd6114d0f008d2fc",
-)
+# Sizes and SHA-256 digests of the two qualified legacy test products. The
+# filenames identify solver inputs, so the keys alone do not verify the bytes.
+LEGACY_RIVER_PRODUCTS = {
+    "95a68a3fa777733a01348f61ccce8794382c29f96e9766148fcda52b13a734b6.river":
+        (687756, "939cff01957a6aafe03c7c6bc482fc8b9ca98793a785e16bfe0d054db4a3cb6c"),
+    "aadd02bf424c73474838c3c1a74b901e522da08540f4df26cd6114d0f008d2fc.river":
+        (385625, "f05198f7604319de609c49579eebb514a3b48593a345f89f0b9e062ea0a286f5"),
+}
 
 
 class Unavailable(Exception):
@@ -94,16 +98,16 @@ def relocate_legacy_rivers(root):
             return False
         directory /= name
     real_directory(directory)
-    if {path.name for path in directory.iterdir()} != {f"{key}.river" for key in LEGACY_RIVER_KEYS}:
+    if {path.name for path in directory.iterdir()} != LEGACY_RIVER_PRODUCTS.keys():
         return False
-    for key in LEGACY_RIVER_KEYS:
-        path = directory / f"{key}.river"
+    for name, (size, sha256) in LEGACY_RIVER_PRODUCTS.items():
+        path = directory / name
         if path.is_symlink() or not path.is_file():
             return False
-        header = b"THRUMRIV\x03\x00\x00\x00" + bytes.fromhex(key)
         with path.open("rb") as stream:
-            if stream.read(len(header)) != header or not stream.read(1):
-                return False
+            data = stream.read(size + 1)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != sha256:
+            return False
     target = root / "target"
     real_directory(target)
     target.mkdir(exist_ok=True)

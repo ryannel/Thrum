@@ -8,13 +8,14 @@ import re
 import statistics
 import sys
 
-from merge_check_archive import COMMAND, digest, log_key, log_time, read_json, read_stream, verify_binding
+from merge_check_archive import (
+    COMMAND, LEDGER_PRECISION, digest, lock_overlaps, log_key, log_time,
+    merge_completion_bounds, read_json, read_stream, verify_binding,
+)
 
 
 LIMIT = 20
 BOUND = 300
-# Orchestrate writes its command starts and lock times rounded to tenths.
-LEDGER_PRECISION = 0.05
 
 
 def summarize(stdout, stderr):
@@ -69,8 +70,7 @@ def verification_lock(low, high, locks):
     # The merge lock is held from before verification until after publication.
     # A coarse timestamp denotes a whole second. Even accounting for rounding,
     # the lock must enclose the entire possible push interval.
-    overlapping = [lock for lock in locks if lock["got_s"] - LEDGER_PRECISION <= high
-                   and lock["released_s"] + LEDGER_PRECISION >= low]
+    overlapping = [lock for lock in locks if lock_overlaps(lock, low, high)]
     lock = None
     if len(overlapping) == 1:
         candidate = overlapping[0]
@@ -214,8 +214,8 @@ def window(window_dir, archive, *, reserve_gap_slots=True):
         if push["checkout_key"] == push["previous_key"]:
             row["disposition"] = "plan-only push"
             continue
-        row["merges"] = [merge for merge in merges if merge["ok"]
-                         and push["pushed_s"] - 0.1 <= merge["done_s"] <= push["pushed_s"] + 2]
+        merge_low, merge_high = merge_completion_bounds(push["pushed_s"], push["pushed_s"])
+        row["merges"] = [merge for merge in merges if merge["ok"] and merge_low <= merge["done_s"] <= merge_high]
         if push["command"] != start["command"]:
             row["disposition"] = "gap: configured check command differs from activation"
         else:

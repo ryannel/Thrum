@@ -26,6 +26,8 @@ ROUTINE_AGE = 28 * 86400
 ROUTINE_BYTES = 512 * 1024 ** 2
 COLLECTOR_IDLE = 8 * 3600
 WINDOWS = ("post-WP21", "post-WP22")
+# Orchestrate writes command starts and lock times rounded to tenths.
+LEDGER_PRECISION = 0.05
 
 
 def digest(text):
@@ -491,6 +493,25 @@ def pinned(moment, ranges):
     return any(start <= moment <= end for start, end in ranges)
 
 
+def lock_overlaps(lock, low, high):
+    return (lock["got_s"] - LEDGER_PRECISION <= high
+            and lock["released_s"] + LEDGER_PRECISION >= low)
+
+
+def merge_completion_bounds(low, high):
+    return low - 0.1, high + 2
+
+
+def ledger_pinned(name, row, clock, ranges):
+    # Publication can precede both the lock release and the merge ledger row.
+    # Preserve the records the reader can use for pushes inside these ranges.
+    if name == "locks":
+        return any(lock_overlaps(row, start, end) for start, end in ranges)
+    if name == "merges":
+        ranges = [merge_completion_bounds(start, end) for start, end in ranges]
+    return pinned(row[clock], ranges)
+
+
 def prune(archive, now, pin_ranges):
     records = []
     for directory in archive.iterdir():
@@ -623,7 +644,8 @@ class Collector:
                                      ("locks", "released_s", ROUTINE_AGE)):
                 path = self.archive / f"{name}.json"
                 rows = read_json(path, [])
-                kept = [row for row in rows if row[clock] >= now - age or pinned(row[clock], pin_ranges)]
+                kept = [row for row in rows if row[clock] >= now - age
+                        or ledger_pinned(name, row, clock, pin_ranges)]
                 if rows != kept:
                     write_json(path, kept)
                 if name == "timed":

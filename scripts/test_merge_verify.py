@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the merge cache with disposable Git worktrees and a small check."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -107,12 +108,14 @@ fi
     def git(self, *args, root=None):
         return subprocess.check_output(["git", *args], cwd=root or self.root, env=self.env, text=True).strip()
 
-    def run_check(self, *, root=None, cargo_layout=False, **env):
+    def run_check(self, *, root=None, cargo_layout=False, river_products=None, **env):
         runner = ("import sys; sys.path.insert(0, sys.argv[1]); import merge_verify as v;"
                   " v.FREE_FLOOR = v.BUILD_HEADROOM = 0;"
                   " v.CAP = int(v.os.environ.get('FIXTURE_CAP', v.CAP));")
         if not cargo_layout:
             runner += " v.check_cargo_layout = lambda root: None;"
+        if river_products is not None:
+            runner += f" v.LEGACY_RIVER_PRODUCTS = {river_products!r};"
         return subprocess.run([sys.executable, "-c", runner + " sys.exit(v.check())",
                                str(Path(verify.__file__).parent)],
                               cwd=root or self.root, text=True,
@@ -303,8 +306,10 @@ fi
             legacy = caller / verify.LEGACY_WATER_TARGET
             rivers = legacy / "scenes/water-scene/rivers"
             rivers.mkdir(parents=True)
-            products = {f"{key}.river": b"THRUMRIV\x03\x00\x00\x00" + bytes.fromhex(key) + b"fixture"
-                        for key in verify.LEGACY_RIVER_KEYS}
+            products = {name: b"THRUMRIV\x03\x00\x00\x00" + bytes.fromhex(Path(name).stem) + b"fixture"
+                        for name in verify.LEGACY_RIVER_PRODUCTS}
+            fingerprints = {name: (len(data), hashlib.sha256(data).hexdigest())
+                            for name, data in products.items()}
             for name, payload in products.items():
                 (rivers / name).write_bytes(payload)
 
@@ -318,22 +323,26 @@ fi
             ordinary = subprocess.run(["./dev", "check"], cwd=caller, env=self.env,
                                       capture_output=True, text=True, timeout=FIXTURE_TIMEOUT)
             self.assert_check(ordinary, 38, "caller-local water input failed")
-            local = self.run_check(root=caller)
+            local = self.run_check(root=caller, river_products=fingerprints)
             self.assert_check(local, ordinary.returncode,
                               f"ordinary check in {caller}", f"ignored path {verify.LEGACY_WATER_TARGET}",
                               "caller-local water input failed")
             self.assertEqual(before, contents(legacy))
             local_files = {str(path): payload.hex() for path, payload in before.items()}
             extra.unlink()
-            one_product = rivers / next(iter(products))
+            one_product = rivers / next(reversed(products))
             intact = one_product.read_bytes()
-            one_product.write_bytes(b"not a product")
-            self.assert_check(self.run_check(root=caller), 0, f"ordinary check in {caller}",
-                              f"ignored path {verify.LEGACY_WATER_TARGET}")
-            self.assertEqual(b"not a product", one_product.read_bytes())
+            for invalid in (intact[:45], intact[:-1] + b"?", intact + b"?"):
+                one_product.write_bytes(invalid)
+                before = contents(legacy)
+                local_invalid = self.run_check(root=caller, river_products=fingerprints)
+                self.assert_check(local_invalid, 0, f"ordinary check in {caller}",
+                                  f"ignored path {verify.LEGACY_WATER_TARGET}")
+                self.assertEqual(before, contents(legacy))
+                self.assertEqual([], list((caller / "target").glob("legacy-water-test-*")))
             one_product.write_bytes(intact)
             before = contents(legacy)
-            detached = self.run_check(root=caller)
+            detached = self.run_check(root=caller, river_products=fingerprints)
             self.assert_check(detached, 0, "relocated verified legacy water test products",
                               f"warm candidate={candidate}", f"check cwd={self.checkout}")
             self.assertFalse(legacy.exists())

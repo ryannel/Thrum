@@ -18,7 +18,7 @@ from merge_check_archive import (
 from verify_merge_window import LIMIT, retention_boundary, summarize, window
 
 
-def make_complete(directory, *, reused=False, over=0, activated=10000, seed=""):
+def make_complete(directory, *, reused=False, over=0, activated=10000, seed="", final_memo=False):
     archive = directory / "archive"
     archive.mkdir(parents=True)
     sequence = 0
@@ -36,8 +36,8 @@ def make_complete(directory, *, reused=False, over=0, activated=10000, seed=""):
         previous, previous_key = tip, key
         return tip
 
-    def run(key, pushed_s, seconds, selection):
-        invocation = digest(f"invocation {key}")[:32]
+    def run(key, pushed_s, seconds, selection, *, earlier=False):
+        invocation = digest(f"earlier invocation {key}" if earlier else f"invocation {key}")[:32]
         output = archive / invocation
         output.mkdir()
         ending = pushed_s - 1
@@ -74,6 +74,13 @@ def make_complete(directory, *, reused=False, over=0, activated=10000, seed=""):
         key = digest(f"{seed}Rust tree {i}")
         push(key, stamp, f"Rust landing {i + 1}")
         current = run(key, stamp, 301 if i < over else 240, "the test binaries of 1 packages")
+        if final_memo and i == LIMIT - 1:
+            ledger = timed[-1]
+            run(key, stamp - 600, 240, "the test binaries of 1 packages", earlier=True)
+            (archive / "memos").mkdir()
+            write_json(archive / "memos/version.json", {
+                "memo": ledger, "written_s": stamp - 0.9, "observed_through_s": stamp + 1.1,
+            })
         if first is None:
             first = current
         if i == 0 and reused:
@@ -337,6 +344,35 @@ class MergeWindow(unittest.TestCase):
                     window_output.mkdir(exist_ok=True)
                     shutil.copy2(directory / "activation.json", window_output)
                     write_json(window_output / "audit.json", result)
+
+    def test_expiry_preserves_final_push_binding_and_queue_time(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            common = Path(scratch)
+            archive = archive_path(common)
+            directory = activation_window(archive, "post-WP22")
+            make_complete(directory, final_memo=True)
+            (directory / "archive").rename(archive)
+            push = read_json(archive / "pushes.json")[-2]
+            stamp = push["pushed_s"]
+            lock = {"lock": "merge", "asked_s": stamp - 0.8, "got_s": stamp - 0.5,
+                    "released_s": stamp + 1.3}
+            merge = {"ok": True, "done_s": stamp + 2}
+            outside_lock = {"lock": "merge", "asked_s": stamp + 5, "got_s": stamp + 6,
+                            "released_s": stamp + 7}
+            write_json(archive / "locks.json", [lock, outside_lock])
+            write_json(archive / "merges.json", [merge, {"ok": True, "done_s": stamp + 5}])
+            before = window(directory, archive)
+            last = before["pushes"][-1]
+            self.assertEqual(("pass", LIMIT), (before["verdict"], before["count"]))
+            self.assertEqual("retained memo spanning verification", last["binding"])
+            self.assertEqual(0.3, last["merge_queue_seconds"])
+            self.assertEqual(lock, last["merge_lock"])
+            self.assertEqual([merge], last["merges"])
+
+            Collector(common, archive).poll(stamp + ROUTINE_AGE + 86400)
+            self.assertEqual([lock], read_json(archive / "locks.json"))
+            self.assertEqual([merge], read_json(archive / "merges.json"))
+            self.assertEqual(before, window(directory, archive))
 
     def test_collector_keeps_git_ranges_that_explain_non_candidates(self):
         with tempfile.TemporaryDirectory() as scratch:
