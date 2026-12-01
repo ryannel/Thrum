@@ -1596,6 +1596,32 @@
         "by": "plan",
         "task": "Diagnose RIVERS WP13. Its last review found something only a planner can settle: Lead whole-look verdicts used frame she",
         "at": "2026-11-30T22:10:52Z"
+      },
+      "ready_for_review": {
+        "commit": "616694deea4529607628bbec2ba34432afc8aaa3",
+        "checked": "616694deea4529607628bbec2ba34432afc8aaa3",
+        "at": "2026-12-01T00:14:24Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 177878,
+          "cached": 39124992,
+          "output": 30214,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 607788,
+          "cached": 68093056,
+          "output": 99072,
+          "turns": 3
+        }
       }
     }
   },
