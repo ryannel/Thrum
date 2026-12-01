@@ -13,8 +13,8 @@ Before building, read the [module interfaces](DESIGN.md#interfaces),
 - Assumption: The engine supports both pixel art and painted sprites for top-down and side-on games. The
   current scene limit is eight sheets.
 - Assumption: The packed crowd proofs cover 2,000, 5,000 and 10,000 moving sprites. Engine capture and frame
-  records establish the refresh result here. Panel measurement belongs to SWARM.
-- Assumption: SWARM art can use linear-light blending. The output half handles SDR clipping and receives
+  records establish the refresh result here.
+- Assumption: Sprites blend in linear light. The output half handles SDR clipping and receives
   highlights above white for EDR.
 - Assumption: On an EDR display a 2D colour above white is shown as it is up to the display's headroom and
   clipped there, channel by channel, as SDR clips at white. A very bright saturated sprite can shift hue at

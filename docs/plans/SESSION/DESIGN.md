@@ -55,7 +55,7 @@ world has committed. Their difference is its **backlog**. A client's **playout p
 stands on the tick line; a **stall** holds it still and a **skip** moves it on at once
 ([mechanism 6](#6-the-playout-clock)).
 
-**Consumers.** `SWARM` declares its rule set and actions to a match, starts a host, and reads the confirmed world
+**Consumers.** A game declares its rule set and actions to a match, starts a host, and reads the confirmed world
 and its own predicted character. `GAME-UI` shows what the session reports about each connection.
 
 **What exists.** Byte codecs for the envelope, the input batch and acknowledged state deltas; a window that stages
@@ -330,7 +330,7 @@ its picture. Its position is placed on its target when it starts to play.
 
 **The host** steps by the wall clock, with a bounded catch-up after a hitch and no dropped tick (C02), and its
 position is the wall clock's, as a world's alone is. The session holds the pacing for a headless host, so
-`SWARM`'s host and the proof's are the same loop.
+A game's host and the proof's are the same loop.
 
 ### 7. The world image and the baseline
 
@@ -628,9 +628,9 @@ Provided to other modules, as [the module list](../ARCHITECTURE.md#interfaces-tr
 
 | Interface | To | What it is |
 |---|---|---|
-| **Session** | `SWARM` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's two states and its corrections, commands with their results, and the match settings |
-| **Connection state** | `SWARM`, `GAME-UI` | Mechanism 9's states and reasons for this peer and for each slot, with the lead, the confirmed delay and the counters |
-| **Match proof** | `SWARM` | The scripted-player harness and the command that runs a match on the in-memory link and across the three targets through `TRANSPORT`'s relay |
+| **Session** | `GAME-SDK` | A host and a client driven by time: join and leave, roster events, the admitted set for each tick, how many ticks to commit now and the playout interpolation, with each stall and skip, the predicted controller's two states and its corrections, commands with their results, and the match settings |
+| **Connection state** | `GAME-SDK`, `GAME-UI` | Mechanism 9's states and reasons for this peer and for each slot, with the lead, the confirmed delay and the counters |
+| **Match proof** | Match tests | The scripted-player harness and the command that runs a match on the in-memory link and across the three targets through `TRANSPORT`'s relay |
 
 Used from other modules: the message link, the in-memory link, the join ticket and the relay from `TRANSPORT`; the
 profile, the digest, the state encoding, the input conversion, the conformance command and the reference crowd
@@ -655,7 +655,7 @@ after the host's step has committed, because no set is sent before it. A5's inpu
 modes are not used by a deterministic match and stay in `thrum-network` as they are. New message kinds join the
 envelope.
 
-**For `SWARM`'s planner.**
+**For games using a session.**
 - The engine's world lane steps by its own clock. A client's world has to step when the session says, which
   [a driven world](#12-a-driven-world) allows from WP7. The game supplies only the driver. After a stall the
   crowd runs up to a tenth fast until it is back on its clock, and a client that fell behind skips; the
@@ -720,7 +720,7 @@ adapt holds all of them. The floor catches a collapse and is no target.
   counts its changes.
 - **A client cannot catch up.** At 10,000 bodies a tick in Chrome takes a third of its period, so a long join
   catches up slowly, and a denser crowd might not at all. Early sign: WP5's Chrome join time. The join deadline
-  bounds it and the finding goes to `SWARM`'s planner.
+  bounds it.
 - **The host hitches when it writes an image.** Early sign: WP3's row for that tick. If it is long, the image is
   written over several ticks from a leased page, which is a new design.
 - **A hidden browser tab** is throttled and falls behind. It is closed as unable to keep up or as absent, or
@@ -866,9 +866,8 @@ while its supervisor is still cleaning up.
 - Whether the envelope should be shortened for datagrams. Settled when WP5's bytes are on record; a planner
   decides then.
 - Whether a tenth over pace, and a skip beyond the behind threshold, look right. Recorded by WP7's inspection;
-  both are match settings, and the owner judges them in `SWARM`.
-- Whether the confirmed crowd's delay behind the hero feels right. Recorded here; judged by the owner in
-  `SWARM`.
+  both are match settings.
+- Whether the confirmed crowd's delay behind the hero feels right. The session records the delay. Each game judges it in play.
 
 ## World-image compatibility
 

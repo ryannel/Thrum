@@ -274,7 +274,7 @@
         },
         {
           "id": "WP4.6",
-          "statement": "The repository guard knows that games live outside: `.config/architecture.toml` declares no game in this workspace and the guard refuses a package that declares itself one. README, AGENTS, REPOSITORY and `thrum-engineering` say where the game is, how to build it against a checkout, and that an engine work package proves itself in its own crate or the proving ground.",
+          "statement": "The repository guard knows that games live outside: `.config/architecture.toml` declares no game in this workspace and the guard refuses a package that declares itself one. README, AGENTS, REPOSITORY and `thrum-engineering` identify the V1 showcase as the game served by the sibling repository and checkout gate. They direct engine work packages to their own crates or the proving ground for proof.",
           "check": "sh -c 'python3 scripts/repo_check.py && python3 scripts/test_repo_check.py && ! grep -q external_game .config/architecture.toml'",
           "ask": "Does the guard's self-test declare a game package in a scratch registry and see the guard refuse it?",
           "target": "mac-metal",

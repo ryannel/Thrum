@@ -52,8 +52,7 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
 **25 November 2026.**
 
 - **O1 V1 first.** The V1 exit does not wait for the SDK. V1 lands on today's API, SDK work packages then move
-  the showcase onto the SDK, and [the swarm game](../../design/NEXT-GOAL-SWARM-GAME.md) is built on it from its
-  first line. No work package on the road to the exit waits on this module.
+  the showcase onto the SDK, and the external swarm-survival game consumes its public API. No work package on the road to the exit waits on this module.
 - **O2 Rust only.** Games are written in Rust. There is no scripting layer.
 - **O3 The owner approves the design** before any build. Met on 27 November 2026 (O7).
 - **O4 First-release scope** ("Planner's default"): 2D queries and sprite animation are in; rigid bodies,
@@ -4532,12 +4531,11 @@ measurement or a collapse:
 ## The work packages
 
 Twenty, in the order they are built. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
-the items of each package as it is planned. Numbers are names, not the order: WP3, WP5, WP6 and WP7 keep the numbers other
-modules already wait on. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
+the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
 [the extension map](#the-extension-map) only where this table gives it one. The work packages that wait for
-a module not yet built come after WP7, so nothing `SWARM` waits on waits for them.
+a module not yet built come after WP7.
 
 | Work package | Builds | Waits for |
 |---|---|---|

@@ -154,14 +154,12 @@ name it from what runs it.
 path its item names. By the owner's rule that
 [a file a check reads is test data, not evidence](../../../ORCHESTRATE.md#starting-from-a-clean-clone), it is
 not kept in the evidence folder: there no reviewer would read it in the merge, and it could change after the
-review without a trace. Its item's check is what names it, so it lands with no extra step. Nine scripts that
-open items name and nobody has written yet land that way:
+review without a trace. Its item's check is what names it, so it lands with no extra step. These items name their proof tools:
 
-| Script | Open items that name it |
+| Script | Modules whose items name it |
 |---|---|
-| `swarm.py`, `swarm_sim.py` | `SWARM` |
-| `game_ui.py`, `game_ui_sim.py` | `GAME-UI`, `SWARM` |
-| `render2d_sim.py` | `RENDER-2D`, `GAME-UI`, `SWARM` |
+| `game_ui.py`, `game_ui_sim.py` | `GAME-UI` |
+| `render2d_sim.py` | `RENDER-2D`, `GAME-UI` |
 | `view_volume.py`, `atmosphere_cost.py` | `ATMOSPHERE` |
 | `repo_layout.py`, `open_check_names.py` | `REPO-RULES`, `GAME-SPLIT` |
 
@@ -199,7 +197,7 @@ hook shape the engineering patterns already ask for. A rule's message always say
 | Interface | For |
 |---|---|
 | Where evidence goes: run records in the working folder, test data in fixtures, and the rule `evidence-path` | Every builder and planner |
-| The rules `script-caller`, `bench-runner` and `shader-text-edit`, each a count that can only fall | Every builder and planner. A new script needs something that names it, which for a proof tool is its item's check, and a new bench needs something that runs it. A change that removes a script's or a bench's last caller deletes it or names it elsewhere in the same landing. A new shader variant is not made by replacing text. The modules whose open items name scripts not yet written (`SWARM`, `GAME-UI`, `RENDER-2D`, `ATMOSPHERE`, `REPO-RULES`, `GAME-SPLIT`) land them as their items say |
+| The rules `script-caller`, `bench-runner` and `shader-text-edit`, each a count that can only fall | Every builder and planner. A new script needs something that names it, which for a proof tool is its item's check, and a new bench needs something that runs it. A change that removes a script's or a bench's last caller deletes it or names it elsewhere in the same landing. A new shader variant is not made by replacing text. Modules land proof scripts at the paths their item checks name |
 | A module's provenance record, tracked at `docs/provenance/<MODULE>.md` | Every module that copies or translates a file from elsewhere, and whoever publishes the code |
 | The evidence manifest under `.config/`, with `evidence_store.py check` and `restore` as they were | Every builder and reviewer. It changes [REPO-RULES](../REPO-RULES/DESIGN.md) WP2's interface only in where the manifest is kept |
 

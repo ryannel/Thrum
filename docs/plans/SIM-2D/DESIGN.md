@@ -36,7 +36,7 @@ A game writes its rules once and every device that steps them from the same inpu
 for tick. The game can ask "who is near this point" among 10,000 bodies and get the same answer, in the same
 order, everywhere.
 
-**Consumers.** `SWARM` writes its rules under the profile and uses the queries. `SESSION` compares peers by the
+**Consumers.** The SDK uses the rules profile and the queries. `SESSION` compares peers by the
 digest and pins the profile's revision in a match. `RENDER-2D` and `SESSION` reuse the reference crowd as their
 diagnostic scene.
 
@@ -273,9 +273,8 @@ do the first three today: the probe's fixture was refused for `f32::sin`, `f32::
 
 **When it runs.** The **conformance run** steps a rule package's recorded trace on a target and compares two
 things with retained values: the fold of the timeline's digests, and a checkpoint digest every so many ticks. It
-is one command with a target argument, and it takes any registered rule package, so `SWARM` runs its own rules
-through it. It catches what no lint can: a sort with an incomplete key, a defect in the engine's own tick, a
-compiler or browser that breaks its promise.
+is one command with a target argument and takes any registered rule package. It catches what no lint can: a sort
+with an incomplete key, a defect in the engine's own tick, a compiler or browser that breaks its promise.
 
 **The fold describes the corrected timeline.** The run keeps one digest for each tick number: that of the tick as
 last committed. When a rewind replays ticks, their new digests replace the superseded ones, which take no further
@@ -348,9 +347,9 @@ Provided to other modules, as [the module list](../ARCHITECTURE.md#interfaces-tr
 
 | Interface | To | What it is |
 |---|---|---|
-| **Deterministic rules profile** | `SWARM`, `SESSION` | Mechanisms 1 to 3 and 6: the profile number, the fixed dependencies, the random function, the rule-package check and the conformance command |
+| **Deterministic rules profile** | `GAME-SDK`, `SESSION` | Mechanisms 1 to 3 and 6: the profile number, the fixed dependencies, the random function, the rule-package check and the conformance command |
 | **World digest** | `SESSION` | Mechanism 4, with its coverage list, which a baseline must restore in full |
-| **2D queries** | `SWARM` | Mechanism 5, with its order |
+| **2D queries** | `GAME-SDK` | Mechanism 5, with its order |
 | **Reference crowd** | `RENDER-2D`, `SESSION` | Mechanism 7, as a diagnostic scene |
 
 Results are promised equal across devices for one build of one rule set, which is what `SESSION`'s rule-set
@@ -393,8 +392,7 @@ while building goes on:
 - a row about a quarter slower than the last comparable one at the same neighbour count;
 - cost that grows faster than the neighbours visited;
 - a median tick longer than the game clock's period, 16.7 ms at the initial 60 Hz, because a simulation that slow
-  cannot hold that clock. The finding goes in the log for `SESSION`'s and `SWARM`'s planners, who own the cadence
-  and the crowd's size.
+  cannot hold that clock. The log records the tick cost and crowd size for session and game authors.
 
 What stays required is correctness: equal digests, the oracle, and the runs on the three targets.
 
@@ -440,5 +438,5 @@ What stays required is correctness: equal digests, the oracle, and the runs on t
 ## Open questions
 
 - Whether the neighbour pass at 10,000 fits beside drawing in Chrome. Settled by WP1's and WP2's cost rows.
-- Whether a game needs an angle or a rotation inside a rule. None is built; if `SWARM` needs one, it is added to
-  the profile number as a function written from its own operations, with vectors on the three targets.
+- Whether a game needs an angle or a rotation inside a rule. An engine request for one would need a function
+  written from the profile's operations, with vectors on the three targets.

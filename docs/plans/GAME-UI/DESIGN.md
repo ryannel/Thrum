@@ -46,7 +46,7 @@ A game builds a small tree of text, bars, panels and buttons. The engine lays it
 over the game's own frame, and gives each key, pointer and touch event to the interface or to the game, never
 both.
 
-**Consumers.** `SWARM` builds its status display, its modal choice, its menus and its join screen with it.
+**Consumers.** A game builds its status display, its modal choice, its menus and its join screen with it.
 Any 2D or 3D game can.
 
 **What exists.** `thrum-controls` and its AppKit and DOM panels, which are demo controls outside the frame and
@@ -66,7 +66,7 @@ scene, and text over the 3D valley.
 right-to-left layout, a localisation system, typed text and IME, accessibility bridges and screen readers, a
 gamepad. Also not built: scrolling and clipped regions, an animation or transition system, an authored file
 format for trees, rich text, text selection, sound. Fonts that change size continuously. The game's own screens,
-art and font, which are `SWARM`'s. A one-command starter for a 2D game.
+art and font. A one-command starter for a 2D game.
 
 **Words used here.** The **interface** is one tree of **nodes** and what it draws. A **control** is a node a
 player can work. A **scope** is a subtree that holds focus, such as a modal. A **point** is the interface's unit
@@ -94,7 +94,7 @@ one element. A list's **stamp** and a **prepared layout** are defined in
 | **U8 Join without typing.** A player gets a host's ticket onto the join screen and sees what the connection is doing | A link, a launch argument and a paste; a ticket of 100 characters; refusals and closes with their reasons | A text field that needs a keyboard nobody built. Rejected by the ticket arriving whole on each target |
 | **U9 It survives the lifecycle.** | Resize, a change of scale, safe-area change on rotation, a discarded frame, a capture frame, a replaced device, background and foreground | An interface rebuilt from nothing, losing focus or an open modal. Rejected by focus on the same control after each |
 | **U10 Free when unused.** A game with no interface pays nothing, and an interface that has not changed does no work | Every existing scene; an interface left alone for a minute | A stage that runs empty. Rejected by the compiled pass list, creation counters and byte counts |
-| **U11 A second game builds on it.** | The interface scene, and `SWARM` later | An engine crate that names a game's type or a screen. Rejected by a question on the code |
+| **U11 A second game builds on it.** | The interface scene and the crowd view | An engine crate that names a game's type or a screen. Rejected by a question on the code |
 | **U12 One font and one scale in a frame.** When a font or interface art is edited, or the scale changes, every frame is whole from the old or from the new | A font whose glyphs grow wider at the same cooked size; an art frame that changes size; scales 1, 2 and 3; a discarded switch frame; values changing throughout | Sheets switched first and text laid out a frame later, which draws new glyphs at old spacing and settles on the right picture. Rejected by comparing every submitted frame of the change with a fresh start on the old sheets and on the new |
 
 The bar is the status display of Vampire Survivors, Brotato and Halls of Torment, the level-up choice of Vampire
@@ -173,7 +173,7 @@ words, in the running scene.
   - If a game needs sizes, characters or scales that cannot be named when it is cooked, a glyph cache filled
     while the game runs is designed here first. It needs a sheet whose pages can change, which is a change to
     `RENDER-2D`'s interface.
-  - If the direction rule strands a control in a menu `SWARM` draws, that menu names its neighbours.
+  - If the direction rule strands a control in a game's menu, that menu names its neighbours.
 
 ## Mechanisms
 
@@ -591,11 +591,11 @@ Provided, as [the module list](../ARCHITECTURE.md#interfaces-track-3) names them
 
 | Interface | To | What it is |
 |---|---|---|
-| **Interface tree** | `SWARM`, any game | Mechanisms 3 and 5 to 7: nodes, layout, text, focus, the paint list |
+| **Interface tree** | Game interfaces | Mechanisms 3 and 5 to 7: nodes, layout, text, focus, the paint list |
 | **Event routing** | The shells, then the game | Mechanism 8: every event to the interface first; consumed or passed; interruption and what is still held; activations, cancels and drops handed to the game |
-| **Font product** | `SWARM`, any game | Mechanisms 4 and 11: the source folder, sizes, scales and characters; the table and its sheets; an edit that changes text and sheets in one frame |
+| **Font product** | Game interfaces | Mechanisms 4 and 11: the source folder, sizes, scales and characters; the table and its sheets; an edit that changes text and sheets in one frame |
 | **Interface stage** | Any scene kind | Mechanisms 1 and 2, in the 8-bit mode and the float mode. Provided by the frame runtime under ruling 1, with the behaviour defined here |
-| **Text drops and the clipboard** | `SWARM` | Mechanism 9 |
+| **Text drops and the clipboard** | Game interfaces | Mechanism 9 |
 
 Asked of other modules. Each is new work inside state another module owns, settled as a
 [seam ruling in the module list](../ARCHITECTURE.md#seam-rulings-for-game-ui): this module's builder builds it,
@@ -646,8 +646,6 @@ No budget is set (brief, decision 3). Estimates, to be replaced by measurements:
 - the stage costing more with an empty list than its load and store explain;
 - any byte uploaded or node laid out for an unchanged interface;
 - a response to an event that takes more frames to reach a submitted frame than a game's own edits do.
-
-How a menu feels under the hand is not measured here. It needs a person, and is owed at `SWARM`'s close.
 
 ## Risks
 
@@ -748,7 +746,6 @@ Each has its reason beside it.
 | What does the stage's pass cost on the Mac and in Chrome? | WP1 records it |
 | Does the output half, once `APPLE-PRESENTATION` WP6 has landed, offer exactly the 8-bit mode and the float mode as designed, for a 2D scene too? | WP1's first reading; WP1.5's question |
 | Does the present pass as built let the stage's rows share its render pass? | WP1; WP1.10 records which |
-| Can text over a scrim be read over an EDR highlight? | Not judged here; owed with the EDR panel's look, at `SWARM`'s close |
+| Can text over a scrim be read over an EDR highlight? | Evaluated in the game that chooses the scrim and text |
 | Is small text clear at a scale of 1? | WP2.11 and WP2.12 |
-| Does `SWARM` want more sizes, an outline on every size, or more than eight interface sheets? | Its planner asks here |
 | Does the owner want fonts under the Open Font License? | The plan's assumption, for the owner |

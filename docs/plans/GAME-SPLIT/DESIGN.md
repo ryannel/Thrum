@@ -17,12 +17,11 @@ The lead's task carries the decisions already made:
   engine host/shell code moves into engine crates …, qualification moves into the owning crates or an engine-side
   harness, shared fixtures move to engine test support, and repo_check enforces the boundary. Stage it: first make
   the boundary real inside this repository, then move the game out."
-- "the game moves to a new local Git repository at /Users/ryannel/Workspace/thrum-games (v1-game now; the swarm
-  game later), with no remote until the owner asks for one. It consumes the engine through Cargo path dependencies
-  on a sibling Thrum checkout, so engine changes surface in the game at once; switching to pinned git revisions is
-  a later step once the engine has releases. The last stage creates that repository, moves the game with its
-  history-free copy, and leaves Thrum with no game code. The upcoming swarm game follows the same shape from the
-  start."
+- The showcase moves as a history-free copy to `/Users/ryannel/Workspace/thrum-games/v1-game`, with no remote
+  until the owner asks for one. Its Cargo path dependencies point to the sibling engine checkout so the gate
+  can test the showcase against a particular engine change. Switching the showcase to pinned Git revisions is
+  a later step once the engine has releases. The [1 December decision](../VISION.md#the-request)
+  gives the swarm-survival game its own repository and a pinned GitHub dependency on the public `thrum` crate.
 - "V1 still exits through the showcase game, so keep its work packages buildable throughout and say how the V1 gate
   is verified once the game lives outside."
 
@@ -54,10 +53,9 @@ thrum/                       the engine, and nothing that is a game
   examples/                  kit scenes that teach the public API, and the proving ground
 thrum-games/                 a sibling Git repository, local, no remote
   v1-game/                   the showcase game: scenes, rules, controls, routes, launcher, its baselines
-  swarm/                     later, from its first line
 ```
 
-- **A game** depends on packages under the engine's `crates/` by sibling path, and on nothing else of the
+- **The showcase** depends on packages under the engine's `crates/` by sibling path, and on nothing else of the
   engine's. It holds what a second game would not copy: scenes, rules, controls, content, entry points.
 - **The proving ground** is engine test content. It keeps a frozen copy of everything the engine's baselines and
   approved checks draw and read ([the frozen qualification content](#the-frozen-qualification-content)), the
@@ -151,14 +149,11 @@ game takes its own live copies of the presets, routes and sources it uses; from 
 copy touches no engine reference, and a change to the engine's copy is a baseline change under
 [the baseline rules](../ARCHITECTURE.md#exact-baselines). No reference image is refreshed by the move.
 
-## How a game is built by the loop once it lives outside
+## How the loop verifies the showcase after the move
 
-The loop runs in one repository, so a game's plan, done-when file, record, reviews and evidence stay in Thrum's
-`docs/plans` and `.orchestrate/evidence`: that is planning, not game code. A game module's builder (`SHOWCASE` after the
-move, `SWARM` from its start) works in its Thrum worktree for those files and commits the game's code on the
-games repository's `main`. Only one game module builds at a time (`SWARM` waits for `SHOWCASE`), so that branch
-has one writer. Each of its checks goes through the gate, so the loop's clean checkout tests the committed game
-against the engine commit it is recording. An engine module's builder never edits the games repository.
+The showcase's plan, done-when file, record, reviews and evidence stay in Thrum. Work on the showcase itself
+lands on the local games repository's `main`. Its checks go through the gate so the loop's clean checkout
+tests the committed showcase against the engine revision it records.
 
 ## How the V1 gate is verified once the game lives outside
 
@@ -204,8 +199,7 @@ with it.
 
 | Interface | For |
 |---|---|
-| **Game gate**: `game_gate.py <game> test`, `boundary`, `exit`, `ios-sim`, and a game's own commands; the record with both revisions | `SHOWCASE` after the move, `SWARM`, reviewers |
-| **Games repository layout**: one folder a game, path dependencies on `../../thrum/crates/…`, no remote | `SWARM` |
+| **Game gate**: `game_gate.py <game> test`, `boundary`, `exit`, `ios-sim`, and a game's own commands; the record with both revisions | `SHOWCASE` after the move, reviewers |
 | **Proving ground**: where an engine work package's hosted proof lives, and the frozen qualification content | Every engine module, `BASELINE-GUARD`'s verifier |
 | The mixed-mesh field, in `thrum-fixtures` (the package and its rule are [TEST-SUPPORT](../TEST-SUPPORT/DESIGN.md#interfaces)'s) | `CULLING`'s visibility tests, the proving ground |
 

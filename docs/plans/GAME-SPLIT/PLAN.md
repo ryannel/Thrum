@@ -47,7 +47,7 @@ their checks run as written.
 This is the one work package that works outside this repository: create `/Users/ryannel/Workspace/thrum-games`, and
 nothing else outside Thrum. Do not add a remote or push it. The exit record is `SHOWCASE`'s; add the dated note and
 change nothing else in it. `AGENTS.md` says to work only in this repository: it gains the games repository as the
-one named exception for a game module's builder. Copy to the game; do not move out of Thrum anything on
+one named exception for work on the showcase. Copy to the game; do not move out of Thrum anything on
 [the frozen list](DESIGN.md#the-frozen-qualification-content). `scripts/exact_baselines.py` imports `store_root`
 from `scripts/run_v1_showcase.py`, so that helper stays engine-side when the launcher becomes a forward. The
 verifier is `BASELINE-GUARD`'s. By ruling 11 it keeps `THRUM_GAMES` in the environment of the commands it

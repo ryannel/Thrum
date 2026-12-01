@@ -46,7 +46,7 @@ A game opens a **link** to a host and exchanges whole messages on it: some that 
 may be lost but must never wait behind another. The link behaves the same whether the other end is a Mac program, a program in
 the iPhone simulator or a page in Chrome, and a game can rehearse it with no socket at all.
 
-**Consumers.** `SESSION` builds the match on the link and tests it first on the in-memory link. `SWARM` starts a
+**Consumers.** `SESSION` builds the match on the link and tests it first on the in-memory link. A game starts a
 host and hands players a join ticket. `GAME-UI` shows the link's state and takes the ticket.
 
 **What exists.** Byte codecs with no I/O. A conditioner that counts ticks inside one test crate. No socket between
@@ -205,7 +205,7 @@ native clients gives one trust rule for the three targets and needs no certifica
 
 **What follows.** A ticket is good until its host stops, and a host must restart within 13 days. A ticket is about
 a hundred characters as text: something to put in a link or paste, not to type. How a player receives it is
-`SWARM`'s and `GAME-UI`'s. The page that opens a link must itself be a secure context; `http://127.0.0.1` is one.
+the game's and `GAME-UI`'s. The page that opens a link must itself be a secure context; `http://127.0.0.1` is one.
 A public host with an authority's certificate would add a second kind of ticket; it is not built.
 
 **No early data.** 0-RTT is off, so nothing a client sent on an old connection can be replayed into a new one.
@@ -449,8 +449,8 @@ Provided to other modules, as [the module list](../ARCHITECTURE.md#interfaces-tr
 |---|---|---|
 | **Message link** | `SESSION` | Mechanisms 1 and 5: the two lanes with their limits, delivery or closure on the reliable lane, the age limit and what it does not cover on the datagram lane, events and reasons, the profile, the counters, and a host's side |
 | **In-memory conditioned link** | `SESSION` | Mechanism 7: the same interface with no socket, deterministic under a conditioner profile |
-| **Join ticket** | `SESSION`, `SWARM`, `GAME-UI` | Mechanism 3: what a client needs to reach and trust one host |
-| **Proof command and relay** | `SESSION`, `SWARM` | Mechanisms 7 and 8: how a match is run across the three targets under a conditioner profile |
+| **Join ticket** | `SESSION`, `GAME-UI` | Mechanism 3: what a client needs to reach and trust one host |
+| **Proof command and relay** | `SESSION` | Mechanisms 7 and 8: how a match is run across the three targets under a conditioner profile |
 
 The link is promised the same across adapters for one version of the link. It is not promised across versions.
 
@@ -537,5 +537,4 @@ each application byte that grow with the length of a run.
   builder who tunes it records both.
 - Whether `SESSION`'s baseline fits a join under each controller. Settled by WP1's transfer rows and `SIM-2D`'s
   state size.
-- Whether the I/O thread needs a priority beside the render and world threads. Settled when `SWARM` measures the
-  link inside the running game; here it runs at the default.
+- Whether the I/O thread needs a priority beside the render and world threads. The link runs at the default priority. A change would need measurements from a running game.

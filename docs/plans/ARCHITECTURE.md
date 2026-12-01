@@ -26,7 +26,6 @@
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its last |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 |
-| 25 | SWARM | The swarm-survival game itself: its name, rules, characters and art | SHOWCASE WP8 to start, with the owner's pick of a concept; SIM-2D WP3, SESSION WP1, RENDER-2D WP5, GAME-SPLIT WP4 and GAME-SDK WP3 for the first slice; GAME-UI WP4 and GAME-SDK WP6 for the whole run alone; GAME-UI WP6 and GAME-SDK WP7 for the iPhone simulator; SESSION WP4 and GAME-SDK WP5 for a rehearsed match and SESSION WP7 for co-op on sockets |
 | 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors |
 | 28 | TEST-SUPPORT | Engine tests get a GPU device and shared fixtures from one place, and a test that needs a GPU says so and is skipped with a reason where there is none | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test |
@@ -38,13 +37,13 @@
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -53,8 +52,8 @@ interfaces between them and the inputs for modules still to be planned. First wr
 [The vision and scope document](VISION.md) owns the purpose and the V1 exit. [The engine requirements](../design/ARCHITECTURE-BRIEF.md)
 owns the engine-wide responsibility map (F1–T2) and [CONTRACTS](../design/CONTRACTS.md) owns shared invariants. A
 module here is a unit of build ownership: one builder can work on it without touching the others, and each kind of
-state has exactly one module in charge of it. A swarm-survival game with 2D and online multiplayer is
-[track 3](#track-3-the-swarm-survival-game-after-v1), added the same day from a second request, quoted there.
+state has exactly one module in charge of it. [Track 3](#track-3-2d-and-online-play) covers the 2D and online
+engine capabilities requested on 10 November.
 Its engine modules are built beside V1 and the game after it, by
 [the owner's decision of 14 November](#the-split-of-14-november-2026).
 
@@ -100,11 +99,9 @@ Track 2 adds two foundation modules, `EFFECT-GRAPH` and, for water's mirrored sc
 November ([SEA](SEA/PLAN.md#open-for-the-human), [WATERS](WATERS/PLAN.md#open-for-the-human),
 [CLOUDS](CLOUDS/PLAN.md#open-for-the-human)); `RIVERS` and `PUDDLES` are planned too ([RIVERS](RIVERS/PLAN.md#open-for-the-human), [PUDDLES](PUDDLES/PLAN.md#open-for-the-human)).
 
-**Track 3, 2D and online play, then the swarm game.** An original swarm-survival game that proves 2D and online
-multiplayer, set by the owner in [the swarm game request](../design/NEXT-GOAL-SWARM-GAME.md). Six new modules. Five are
-reusable engine work, built beside V1 since [14 November](#the-split-of-14-november-2026); the sixth, `SWARM`,
-is the game and starts when the exit is reached. The exit has no dependency on these modules. They are listed in
-[their own section](#track-3-the-swarm-survival-game-after-v1), so the tables below stay the road to the exit.
+**Track 3, 2D and online play.** Five modules provide reusable simulation, sprite rendering, interface,
+transport and sessions. They build beside V1. [Track 3](#track-3-2d-and-online-play) records their interfaces
+and the boundary with the external swarm-survival game.
 
 ## Modules and what each owns
 
@@ -606,8 +603,6 @@ that ticks.
    ticks, is made a property of the game. The V1 game, the starter and the creator scenes build, run and draw as
    they did, no item of an owning module changes, and no engine crate gains a type or file of the water scene.
    `CREATOR` WP2 and WP3 edit the same crate; the `WATERS` builder integrates on top of what has landed.
-   [`SWARM`'s ruling 2](#track-3-the-swarm-survival-game-after-v1) then covers only what a 2D game with no sky
-   still needs.
 
 4. **A mirror view is `SCENE-VIEWS`' to draw** (`WATERS` WP14). Water mirrors scenery the camera cannot see by
    reading a second draw of the scene, from the camera's mirror image. That draw needs the scene's culling,
@@ -1803,7 +1798,7 @@ WP1 to WP4 were the route slice, built before the loop under
 [the route decision](../design/decisions/G7-SHOWCASE-ROUTE.md) and kept in
 [its record](../../.orchestrate/evidence/SHOWCASE/ROUTE-SLICE-RECORD.md). WP5 and WP6 need `CONTENT-LOOP:WP2` and `CULLING:WP3`; WP7
 needs the closing work packages it builds on, including `CONTENT-LOOP` WP6 for the cooked root each row reports.
-WP8.12 checks the closing records. WP8 reports the full-screen 120 Hz run owed after V1. The swarm game, `SWARM`, starts when WP8 is Done.
+WP8.12 checks the closing records. WP8 reports the full-screen 120 Hz run owed after V1.
 
 ### EFFECT-GRAPH (track 2 foundation)
 
@@ -1857,11 +1852,14 @@ planning notes' open mechanisms, the first of them how puddles merge and part, a
 [eight rulings](#seam-rulings-for-puddles) say what that asks of `WATERS`, the forward shader and the two
 games. Rain seen falling is not planned and is [the owner's](#owner-decisions).
 
-## Track 3: the swarm-survival game, after V1
+<a id="track-3-the-swarm-survival-game-after-v1"></a>
 
-Added 10 November 2026. [The swarm game request](../design/NEXT-GOAL-SWARM-GAME.md) is the owner's page; this section turns it into
-modules. The V1 exit has no dependency on this track. Until 14 November nothing here started before it either; since then the
-engine modules do, transport among them since 15 November, and only the game waits.
+## Track 3: 2D and online play
+
+On 1 December 2026 the owner [retired the SWARM module](VISION.md#the-request). A separate session owns the
+swarm-survival game's Git repository. It depends on the `thrum` crate at a pinned GitHub revision, uses only
+the public SDK and changes files only in the game's repository. It reports SDK gaps to Thrum as engine requests.
+Track 3 delivers the five engine modules below. The V1 exit is independent of this track.
 
 <a id="the-split-of-14-november-2026"></a>
 
@@ -1874,7 +1872,6 @@ don't want to start working on the swarm game till v1 lands."
 |---|---|---|
 | Reusable engine work | `SIM-2D`, `RENDER-2D`, `SESSION`, `GAME-UI` | As soon as the work packages it uses are Done. None waits for `SHOWCASE` |
 | Transport | `TRANSPORT` | Before or after V1, when a builder slot is free. It waits for no work package and is last in line for a builder |
-| The game | `SWARM`, all eight work packages, the owner's pick of a concept included | When `SHOWCASE:WP8` is Done |
 
 <a id="transports-timing"></a>
 
@@ -1901,12 +1898,9 @@ Engine work that the game's plan had carried moved to engine modules, so that it
 the game and the game changes no engine crate for it:
 
 - **A driven world**, a world that commits the ticks its match names, is `SESSION` WP7
-  ([ruling 3](#seam-rulings-for-session)), proved with the reference crowd in a window. It was `SWARM` WP7's.
+  ([ruling 3](#seam-rulings-for-session)), proved with the reference crowd in a window.
 - **One iPhone shell for every game** is `GAME-UI` WP6 ([ruling 5](#seam-rulings-for-game-ui)), proved with the
-  crowd view as a second app. It was `SWARM` WP6's.
-
-Two things stay with the game because they name it: the repository guard's entry for a second external game,
-and whatever the window and page still assume of the V1 game when `SWARM` first runs.
+  crowd view as a second app.
 
 Where an engine item was worded for this game it is now worded for any game: `GAME-UI`'s level-up choice is a
 modal choice of four cards. The engine modules' proof scenes are the reference crowd, the crowd view, and the
@@ -1920,24 +1914,15 @@ the rulings below say. If it costs V1 too much, the owner can ask for `RENDER-2D
 
 ### The owner's request (track 3)
 
-Quoted word for word from the 10 November planning task:
-
-> Add the goal after V1 to the module list in docs/design/modules/ARCHITECTURE.md: the original swarm-survival
-> test game in docs/design/NEXT-GOAL-SWARM-GAME.md, with the 2D support and online multiplayer it needs. Done when
-> ARCHITECTURE.md names the new modules (2D rendering, multiplayer/networking, the game and anything else the brief
-> needs), their owners, interfaces with existing modules, build order after the V1 exit, and a brief for each; the
-> BUILD-PLAN 'After V1' section points at them. Don't change V1 modules' plans or the V1 exit; list any decision
-> that belongs to the owner. No done-when files yet: this work starts after V1.
-
-The swarm game request records the owner’s words:
+The [10 November request](../design/NEXT-GOAL-SWARM-GAME.md) set the workload for these engine modules.
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
 >   attacks and upgrades between waves. It's an original game: its own name, characters, art and rules.
 > - **2D support in the engine.** The engine supports 2D games as well as 3D, and this game proves it.
 > - **Multiplayer.** Several players play together over the network.
 
-The swarm game request’s three defaults are kept as written: cooperative online play for 2 to 4 players; top-down 2D with
-sprites on Mac, Chrome and the iOS simulator; thousands of enemies and projectiles on screen at once.
+The engine workload from that request covers two to four peers and thousands of moving sprites on Mac, Chrome
+and the iOS simulator.
 
 ### What the game needs from the engine
 
@@ -1950,7 +1935,6 @@ One run of the game, walked across the engine, gives the modules.
 | Players on separate machines, one of them a browser | No sockets. Transport was parked for after V1 | `TRANSPORT` |
 | Thousands of sprites, layered and crisp, with no sky or Sun | A 3D forward scene only | `RENDER-2D` |
 | A health bar, a timer, a level-up choice and a join screen on all three targets | Demo panels in AppKit and the DOM; no text drawn in the frame, nothing on iOS | `GAME-UI` |
-| The game: its name, rules, characters and art | `examples/v1-game`, which is a different game | `SWARM` |
 
 ### Mechanisms settled here
 
@@ -2018,7 +2002,6 @@ registers any new crate in `.config/architecture.toml`. Each module is built by 
 | `GAME-UI` | U1 | Text and interface drawn in the frame: the interface tree and its layout, focus and scopes, text runs, the paint list; which of the interface and the game gets each key, pointer and touch event. Glyphs are rasterised when a font is cooked, so it keeps no glyph cache | A new crate `thrum-ui`, and the interface scene in `examples/v1-game` ([design](GAME-UI/DESIGN.md)) |
 | `TRANSPORT` | N1 adapters, F1 network I/O | Connections and their state: native QUIC, the browser's WebTransport, the in-memory conditioned link, a host's TLS identity and its join ticket. It holds no game state and gives no meaning to a message | A new crate `thrum-transport`, so a game that is not networked links no sockets, and `examples/link-proof` for the proof programs and the relay ([design](TRANSPORT/DESIGN.md)) |
 | `SESSION` | N1 | The match, its roster and each connection's epoch; the handshake and the rule-set identity; the input lead and the playout clock; input staging, commands and the set stream; the baseline and join; digest exchange and repair; the predicted controller; retained results | `thrum-network`, and `examples/match-proof` for the proof programs and the scripted players ([design](SESSION/DESIGN.md)) |
-| `SWARM` | Game policy and content | The game: its name, premise, characters, art, rules, waves, upgrades and screens; the schemas and rule set it declares to `SESSION`; its sprite and font sources; its traces and their retained digests; the record that closes track 3 | `examples/swarm/`, never an engine crate: the rule package `swarm-rules`, the game `swarm`, the iOS app `swarm-ios` and the proof package `swarm-proof` ([design](SWARM/DESIGN.md)) |
 
 State no module above owns stays where it is: the tick, committed world state, rewind and the tick page in
 `thrum-core` (G1 and G2S); cooked products in `CONTENT-LOOP`; the graph, the split and the output half in
@@ -2040,8 +2023,7 @@ it to the asking module's builder. None is added now, so no V1 plan changes.
 | `CREATOR`, `SHOWCASE` and `PLATFORM-RUNTIME-IOS` | The shells give a game pointer and touch events as well as keys, the display's density, the safe-area insets, text drops and the clipboard; the V1 game gains an interface scene. Built in `GAME-UI` WP1 to WP5 under [ruling 4](#seam-rulings-for-game-ui) | `GAME-UI` |
 | `APPLE-PRESENTATION` | The governor and reconstruction accept a scene that declares no temporal reconstruction, so sprites stay crisp. Built in `RENDER-2D:WP1` under [ruling 1](#seam-rulings-for-render-2d) | `RENDER-2D` |
 | `APPLE-PRESENTATION`, with `T2-CAPTURE` | A 2D scene uses the EDR display mode: the display-referred transfer gains a float form in the EDR present pass, a 2D host changes display mode as a 3D host does, and engine capture's tap reads a 2D host's float frame. Built in `RENDER-2D:WP6` under [ruling 1](#seam-rulings-for-render-2d) | `RENDER-2D`, `GAME-UI` |
-| `CREATOR`, with `PLATFORM-RUNTIME-IOS` and `PLATFORM-RUNTIME-WEB` | An app runner on all three targets for a game that brings no sky kit. The iOS shell lives in `examples/v1-game-ios` today and serves one game. Built in `GAME-UI:WP6` for iOS and for a second program on the window and the page, under [its ruling 5](#seam-rulings-for-game-ui); what is left when the game first runs is `SWARM:WP2`'s, under [its ruling 2](#seam-rulings-for-swarm) | Any second game |
-| Repository guard | `.config/architecture.toml` names one external game; it must admit a second. Built in `SWARM:WP2` under [ruling 1](#seam-rulings-for-swarm) | `SWARM` |
+| `CREATOR`, with `PLATFORM-RUNTIME-IOS` and `PLATFORM-RUNTIME-WEB` | An app runner on all three targets for a game that brings no sky kit. The iOS shell lives in `examples/v1-game-ios` today and serves one game. Built in `GAME-UI:WP6` for iOS and for a second program on the window and the page, under [its ruling 5](#seam-rulings-for-game-ui) | Game hosts |
 | Core (W1) and `SIM-2D` | A world image: the bytes the digest covers, with a way back into a fresh runtime in another process. Built in `SESSION:WP1` under [ruling 1](#seam-rulings-for-session) | `SESSION` |
 | `SIM-2D` | The reference crowd's player movement as one function its own rule calls, so a predictor can call it too. Built in `SESSION:WP4` under [ruling 2](#seam-rulings-for-session) | `SESSION` |
 | Core (F1 and W1), with `CREATOR` | A world lane that commits ticks when its driver says, in place of its own clock, for a host's and a client's copy of a match. Built in `SESSION:WP7` under [ruling 3](#seam-rulings-for-session) | Any game in a match |
@@ -2125,7 +2107,6 @@ tests passing.
    none, one or several, and where the presentation stands between the last two. A driven world raises no
    overload for ticks nobody asked for. A world on the fixed clock behaves as it did, and its tests pass
    unchanged. The engine side names no session and no link: the driver is the game's, which asks `SESSION`.
-   Until 14 November this was `SWARM`'s ruling 4.
 
 <a id="seam-rulings-for-game-ui"></a>
 
@@ -2170,33 +2151,7 @@ it. Once built, each belongs to its owner: later work there keeps its tests pass
    [generic over a game](GAME-UI/DESIGN.md#12-one-shell-for-every-game) as the Mac shell is.
    `examples/v1-game-ios` becomes its first user and passes every simulator check those modules left,
    unchanged; the crowd view with a status display is its second, and runs from the window and the page too.
-   Neither keeps a copy of that policy. Until 14 November this was `SWARM`'s ruling 3.
-
-<a id="seam-rulings-for-swarm"></a>
-
-**Seam rulings for `SWARM`.** `SWARM` needs two changes inside state other modules own, which no interface
-offered. Each is built by the `SWARM` builder of the work package named, after the owning modules' last work packages
-and `GAME-UI`'s are Done, with the behaviour [SWARM](SWARM/DESIGN.md#mechanisms) defines. No item of an owning
-module changes and its exact comparisons are not loosened. The V1 game, the starter and the creator scenes
-build, run and draw as they did. Once built, each belongs to its owner: later work there keeps its tests
-passing. No engine crate gains a type, string or file of either game.
-
-1. **The repository guard, in `SWARM:WP2`** (`scripts/repo_check.py` and `.config/architecture.toml`). The guard
-   admits more than one external game. No engine crate may depend on any game, and a game may not depend on
-   another game. The V1 game's boundary is as it was, and `SIM-2D`'s rule-package guard is unchanged.
-2. **The window and the page for a second game, in `SWARM:WP2`** (`CREATOR` and `PLATFORM-RUNTIME-WEB`;
-   `thrum-app`'s window and page, with `T2-CAPTURE`'s and the packaging scripts). `RENDER-2D:WP5` runs a second
-   program on both, `GAME-UI` gives them events, density, insets and text drops, and `GAME-UI:WP6` runs a
-   second program with an interface on them. Whatever they still assume
-   of the V1 game or the sky kit when a game with a 2D scene, an interface and no sky kit runs, is capturable
-   and is packaged for Chrome, is made a property of the game.
-
-Ruling 1 is overtaken by [track 4](#the-proving-ground-and-where-a-game-lives): games live in their own
-repository, so the guard has no second game to admit, and `SWARM` is re-planned onto the external game check before its WP2.
-
-Rulings 3 and 4, the iOS shell for a second game and a driven world, moved on 14 November to
-[`GAME-UI`'s ruling 5](#seam-rulings-for-game-ui) and [`SESSION`'s ruling 3](#seam-rulings-for-session): they
-are engine work, built before the game starts.
+   Neither keeps a copy of that policy.
 
 <a id="interfaces-track-3"></a>
 
@@ -2208,32 +2163,33 @@ review passes. Changes to a numbered contract are settled with its producers and
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | Tick page, committed and previous endpoints, rewind and replay | core → `SIM-2D`, `RENDER-2D`, `SESSION` | C02, [G2 decision](../design/decisions/G2-GENERIC-SIMULATION.md); unchanged |
-| **Deterministic rules profile**: what a rule may compute with and in what order, so one input trace gives one result on every target. Rules live in a rule package that `./dev check` guards, and one conformance command runs any rule package's trace on the three targets | `SIM-2D` → `SWARM` (its rules), `SESSION` | [SIM-2D](SIM-2D/DESIGN.md#mechanisms); C02 |
+| **Deterministic rules profile**: what a rule may compute with and in what order, so one input trace gives one result on every target. Rules live in a rule package that `./dev check` guards, and one conformance command runs any rule package's trace on the three targets | `SIM-2D` → `GAME-SDK`, `SESSION` | [SIM-2D](SIM-2D/DESIGN.md#mechanisms); C02 |
 | **World digest**: one value for each committed tick over all authority state, computed on request. A baseline must restore everything it covers | `SIM-2D` → `SESSION` | [SIM-2D](SIM-2D/DESIGN.md#4-the-world-digest) |
-| **2D queries**: overlap, nearest and neighbours, with results in a fixed order that depends on the index's cell size, which is a constant of the rule set and never a quality setting | `SIM-2D` → `SWARM` | [SIM-2D](SIM-2D/DESIGN.md#5-the-index-and-its-queries); C03 |
-| **Sprite rows**: a game's read-model components map to sheet frame, layer, sort value, tint, flash and transform, interpolated between tick endpoints on the GPU; a source can change a retained row’s appearance for one picture from WP7. Rows the game gives each frame are drawn among them. One total order: layer, sort value, stable identity, kept from tick to tick so that two rows near each other exchange places only when one has passed the other by more than the scene's band | `RENDER-2D` → `GAME-SDK`, `SWARM`, any 2D game | [RENDER-2D](RENDER-2D/DESIGN.md#3-sprite-rows); C07 |
-| **Sheets**: a folder of images cooks to pages and a frame table; a sheet is pixel or smooth; a game names frames by name, and a scene shows at most eight sheets. A glyph is a frame, so a font cooks to sheets | `RENDER-2D` → `SWARM`, `GAME-UI` | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); C05 |
+| **2D queries**: overlap, nearest and neighbours, with results in a fixed order that depends on the index's cell size, which is a constant of the rule set and never a quality setting | `SIM-2D` → `GAME-SDK` | [SIM-2D](SIM-2D/DESIGN.md#5-the-index-and-its-queries); C03 |
+| **Sprite rows**: a game's read-model components map to sheet frame, layer, sort value, tint, flash and transform, interpolated between tick endpoints on the GPU; a source can change a retained row’s appearance for one picture from WP7. Rows the game gives each frame are drawn among them. One total order: layer, sort value, stable identity, kept from tick to tick so that two rows near each other exchange places only when one has passed the other by more than the scene's band | `RENDER-2D` → `GAME-SDK`, 2D scenes | [RENDER-2D](RENDER-2D/DESIGN.md#3-sprite-rows); C07 |
+| **Sheets**: a folder of images cooks to pages and a frame table; a sheet is pixel or smooth; a game names frames by name, and a scene shows at most eight sheets. A glyph is a frame, so a font cooks to sheets | `RENDER-2D` → `GAME-SDK`, `GAME-UI` | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); C05 |
 | **The sprite pass at another stage**: the pass takes its target, view and rows as inputs, so a second instance draws a paint list at the interface stage | `RENDER-2D` → `GAME-UI`, wired by [ruling 2](#seam-rulings-for-game-ui) | [RENDER-2D](RENDER-2D/DESIGN.md#interfaces) |
 | **2D scene half**: a host created for the 2D scene kind compiles only that scene's pass and the output half's, writing the pre-tone scene-linear input at the surface's pixel extent | `APPLE-TILE` → `RENDER-2D`, by [ruling 1](#seam-rulings-for-render-2d) | [RENDER-2D](RENDER-2D/DESIGN.md#1-the-scene-kind); [APPLE-TILE](APPLE-TILE/DESIGN.md), C06, C07's no-reconstruction form |
 | Sprite-sheet and font products. A **font product** is a table of metrics and one pixel-kind sheet for each scale, rasterised when it is cooked at the sizes a game names | `CONTENT-LOOP` → `RENDER-2D`, `GAME-UI`, games. The sheet product by [ruling 2](#seam-rulings-for-render-2d), the font product by [ruling 3](#seam-rulings-for-game-ui) | [RENDER-2D](RENDER-2D/DESIGN.md#8-sheets); [GAME-UI](GAME-UI/DESIGN.md#4-fonts); C05 |
 | **Interface stage**: a paint list drawn at output extent into the target the display transform wrote (the 8-bit display image, or the EDR present pass's float target), before the frame is captured or shown, blended in linear light with interface white at SDR white. A host without one is unchanged | `APPLE-TILE` and `APPLE-PRESENTATION` → `GAME-UI`, by [ruling 1](#seam-rulings-for-game-ui) | [GAME-UI](GAME-UI/DESIGN.md#1-the-interface-stage); C06, C07 |
 | **Event routing**: every key, pointer and touch event goes to the interface first, which consumes it or passes it on; each press has one owner until its release; the game is told when its input is interrupted and what is still held afterwards; text drops and the clipboard | shells, by [ruling 4](#seam-rulings-for-game-ui) → `GAME-UI` → the game | [GAME-UI](GAME-UI/DESIGN.md#8-who-gets-an-event); C11 |
-| **Interface tree**: nodes a game builds in code (stacks, overlays, text, images, fills, panels, bars, buttons, scopes), laid out in points for the output's extent, scale and safe area; text runs from a font product; focus; activations handed to the game | `GAME-UI` → `SWARM`, any game | [GAME-UI](GAME-UI/DESIGN.md#interfaces) |
-| **Message link**: whole messages on a reliable ordered lane (up to 65,536 bytes) and a datagram lane (up to 1,000 bytes), backpressure, lifecycle events with a reason, and counters, the same on every adapter and on the in-memory conditioned link. A reliable message arrives or the link closes, and a close can cut off the last ones sent. A datagram's wait is bounded in the link's own queue only, so one may arrive late and `SESSION` rejects old ones by content. A host's **join ticket** is its address and its certificate's hash | `TRANSPORT` → `SESSION`; the ticket also to `SWARM`, which shows it in `GAME-UI`'s nodes | [TRANSPORT](TRANSPORT/DESIGN.md#1-the-link); [NETWORKING](../design/modules/NETWORKING.md#transport-and-overload), A0 |
+| **Interface tree**: nodes a game builds in code (stacks, overlays, text, images, fills, panels, bars, buttons, scopes), laid out in points for the output's extent, scale and safe area; text runs from a font product; focus; activations handed to the game | `GAME-UI` → `GAME-SDK` | [GAME-UI](GAME-UI/DESIGN.md#interfaces) |
+| **Message link**: whole messages on a reliable ordered lane (up to 65,536 bytes) and a datagram lane (up to 1,000 bytes), backpressure, lifecycle events with a reason, and counters, the same on every adapter and on the in-memory conditioned link. A reliable message arrives or the link closes, and a close can cut off the last ones sent. A datagram's wait is bounded in the link's own queue only, so one may arrive late and `SESSION` rejects old ones by content. A host's **join ticket** is its address and its certificate's hash | `TRANSPORT` → `SESSION` | [TRANSPORT](TRANSPORT/DESIGN.md#1-the-link); [NETWORKING](../design/modules/NETWORKING.md#transport-and-overload), A0 |
 | **World image**: a world's whole authority state as bytes, the same bytes the digest is taken over, restored into a fresh runtime on any target | core and `SIM-2D` → `SESSION`, by [ruling 1](#seam-rulings-for-session) | [SESSION](SESSION/DESIGN.md#7-the-world-image-and-the-baseline); C02 |
 | **Driven world**: a world whose driver names how many ticks to commit at each advance and where the presentation stands between the last two, in place of the lane's fixed clock. The engine side names no session | core and `CREATOR`'s app runner → any game in a match, by [ruling 3](#seam-rulings-for-session) | [SESSION](SESSION/DESIGN.md#12-a-driven-world); C02 |
-| **Session**: a host and a client driven by time: join and leave, roster events for each player slot, the host's admitted set for each tick, how many ticks to commit now, the predicted controller and its corrections, and commands that happen once in order. A game says which of its actions are commands | `SESSION` → `SWARM` | [SESSION](SESSION/DESIGN.md#interfaces); C13, A0 and the A5 decisions |
-| **Connection state**: what a screen can show for this peer and for each slot, with the reason for a refusal or a close | `SESSION` → `SWARM`, which shows it in `GAME-UI`'s nodes; `GAME-UI` links neither | [SESSION](SESSION/DESIGN.md#9-negotiation-and-leaving) |
+| **Session**: a host and a client driven by time: join and leave, roster events for each player slot, the host's admitted set for each tick, how many ticks to commit now, the predicted controller and its corrections, and commands that happen once in order. A game says which of its actions are commands | `SESSION` → `GAME-SDK` | [SESSION](SESSION/DESIGN.md#interfaces); C13, A0 and the A5 decisions |
+| **Connection state**: what a screen can show for this peer and for each slot, with the reason for a refusal or a close | `SESSION` → `GAME-SDK` for the lobby | [SESSION](SESSION/DESIGN.md#9-negotiation-and-leaving) |
 | **Rule set in the gameplay manifest**: a match names its deterministic rule set and build, by an identity derived from their sources, and refuses a peer that differs. A proposed addition to C13, written into the contract by `SESSION:WP6` | `SESSION`, with `SIM-2D`, core and the game | [SESSION](SESSION/DESIGN.md#interfaces) |
 | Quality knobs | `RENDER-2D` → the governor | C04; the interface above, unchanged. `RENDER-2D` registers none: a 2D scene has no scale, cadence or step budget to lower |
-| The app runner and typed controls, with one iOS shell generic over a game from `GAME-UI:WP6` | `CREATOR` and `PLATFORM-RUNTIME-IOS` → `SWARM`, any game | C11, [CREATOR](CREATOR/DESIGN.md); [GAME-UI](GAME-UI/DESIGN.md#12-one-shell-for-every-game) |
+| The app runner and typed controls, with one iOS shell generic over a game from `GAME-UI:WP6` | `CREATOR` and `PLATFORM-RUNTIME-IOS` → game hosts | C11, [CREATOR](CREATOR/DESIGN.md); [GAME-UI](GAME-UI/DESIGN.md#12-one-shell-for-every-game) |
 | Engine capture, one for each peer process | `T2-CAPTURE` → every visual work package | C12, [T2 capture](T2-CAPTURE/DESIGN.md); unchanged |
 
-### Build order after the V1 exit
+<a id="build-order-after-the-v1-exit"></a>
 
-This heading is kept for the pages that link to it. Since [14 November](#the-split-of-14-november-2026) steps
-1 to 4 below are built beside V1, each work package as soon as the ones it uses are Done, and only step 5, the
-game, waits for `SHOWCASE`. `TRANSPORT` is the exception in priority, not in edges: it starts
+### Track 3 build order
+
+Since [14 November](#the-split-of-14-november-2026), engine work packages can run beside V1 as soon as the
+work they use is Done. `TRANSPORT` starts
 [when a builder slot is free](#transports-timing). A design that changed needs a review that returns Design
 Approved before a builder starts its module.
 
@@ -2254,39 +2210,30 @@ Approved before a builder starts its module.
    its first work package checks against, and after `APPLE-PRESENTATION:WP6`, whose EDR present pass it draws in.
    It builds the interface-stage and font-product asks itself, and in its last work package the shared iPhone
    shell, under [the seam rulings](#seam-rulings-for-game-ui).
-5. **The game, after V1.** `SWARM` opens with the owner's choice of concept, after `SHOWCASE:WP8`. Then a
-   single-player slice on `SIM-2D`, `SESSION`'s first work package and `RENDER-2D`, the full run on `GAME-UI`'s
-   fourth work package, the iPhone simulator on its last, a rehearsed match on `SESSION`'s fourth work package,
-   co-op on sockets on its last, and the close. It builds its asks of the guard and the shells itself under
-   [the seam rulings](#seam-rulings-for-swarm).
 
 A lone builder takes the engine modules in that order, with transport last: `SIM-2D`, `RENDER-2D`, `SESSION`'s
 first work package and `GAME-UI`, then `TRANSPORT` and the rest of `SESSION`. With two builders, V1's work packages
 come first whenever one can start, and `TRANSPORT` takes a slot only when no other module has a work package
 ready for it ([the owner, 15 November](#transports-timing)).
 
-**Reaching the targets.** `TRANSPORT`, `SESSION` and `SWARM` open local sockets and drive Chrome, which Codex's
+**Reaching the targets.** `TRANSPORT` and `SESSION` open local sockets and drive Chrome, which Codex's
 `workspace-write` sandbox does not allow without a request for each run. The owner settled it on 14 November:
 [the project settings](../../ORCHESTRATE.md) give Codex full access, so no request is needed. `TRANSPORT` puts every socket proof
 behind [one proof command](TRANSPORT/DESIGN.md#proof-and-builder-handoff) and keeps its own sockets out of
 `./dev check`. `SESSION` does the same with [one match command](SESSION/DESIGN.md#proof-and-builder-handoff), through
-`TRANSPORT`'s relay. `SWARM` puts every proof that needs a window, Chrome, the simulator or a socket behind
-[one command of its own](SWARM/DESIGN.md#proof-and-builder-handoff), which reuses `SESSION`'s match harness and
-the relay.
+`TRANSPORT`'s relay.
 
 **Who selects socket tests.** The module that owns a test decides whether it runs in `./dev check`, and no module
 makes a claim about another's tests. There is no repository-wide ban on sockets in `./dev check`: the cooker's
 loopback dev-server tests (`CONTENT-LOOP`: `thrum-cook`'s `serve_and_watch` and the fetched-store cases of
-`v1-game`'s `cooked_assets_gpu`) have run there since 6 November and stay. Where `TRANSPORT`, `SESSION` or `SWARM`
+`v1-game`'s `cooked_assets_gpu`) have run there since 6 November and stay. Where `TRANSPORT` or `SESSION`
 says nothing in `./dev check` opens a socket, starts Chrome or calls the simulator, it means what that module
 adds.
 
 ### What finished means (track 3)
 
-Proposed, for the owner to change: two to four players, on any mix of Mac, Chrome and the iOS simulator, join one
-host and play a whole run of an original swarm survivor together, with thousands of enemies and projectiles on
-screen, smooth at the display's full refresh on the Mac, and the peers still agree under the A0 conditioner. The
-engine modules hold no game types, and a second small 2D scene builds on them without `SWARM`.
+The five engine modules qualify their interfaces with the reference crowd, sprite and interface scenes, and a
+windowed match. Each module's done-when file defines its proof on the Mac, in Chrome and on the iPhone simulator.
 
 ### Module planning inputs (track 3)
 
@@ -2298,7 +2245,7 @@ as tripwires. The quality bar is a shipped game, named for each work package by 
 Planned on 13 November 2026: [design](SIM-2D/DESIGN.md), [plan](SIM-2D/PLAN.md). It waits for nothing. Its planner settled the two
 choices these planning notes carried: rules compute in `f32` held to exactly rounded operations, not fixed point, and the
 queries sit beside `thrum-core` in a new crate. Three work packages; `SESSION` needs WP3, because its first work package works in
-the same files, and quotes WP1's record of tick, rewind and replay costs; `SWARM` needs WP3. If WP1's three targets cannot be made equal, the
+the same files, and quotes WP1's record of tick, rewind and replay costs. If WP1's three targets cannot be made equal, the
 builder stops and [mechanism 1](#mechanisms-settled-here) is replanned.
 
 #### RENDER-2D
@@ -2308,7 +2255,7 @@ four choices these planning notes carried: order is sorted rows on the CPU, with
 packed crowd; a 2D scene has no reconstruction and is drawn at the surface's own pixel size; values above white
 are kept for the output half, and how they look on an EDR panel is not judged; and text shares the path as rows,
 a glyph being a frame on a sheet. Six work packages. The sixth, added on 25 November, gives a 2D scene the float
-display mode, which `GAME-UI:WP1` stopped for. `SWARM` needs WP5 and `GAME-UI` needs WP6. The asks of `APPLE-TILE`,
+display mode, which `GAME-UI:WP1` stopped for. `GAME-UI` needs WP6. The asks of `APPLE-TILE`,
 `APPLE-PRESENTATION` and `CONTENT-LOOP` are built in WP1, WP4 and WP6
 under [the seam rulings](#seam-rulings-for-render-2d). Three findings bind later planners: sprites blend in
 linear light, so soft art looks lighter over dark than in a paint tool; a scene shows at most eight sheets; and
@@ -2325,12 +2272,11 @@ font and checked the rules for spacing, event ownership and direction keys. Six 
 `RENDER-2D:WP6`, whose sprite scene the first checks against in both display modes, and `APPLE-PRESENTATION:WP6`, whose EDR present pass
 the interface is drawn in. The sixth, added on 14 November, is the iPhone shell shared by every game. The asks of `APPLE-TILE`,
 `RENDER-2D`, `CONTENT-LOOP` and the shells are built in WP1 to WP5 under
-[the seam rulings](#seam-rulings-for-game-ui). `SWARM` needs WP4 for its screens on the Mac and in Chrome and WP6
-for the simulator. Five findings bind `SWARM`'s planner: text exists only at the sizes and scales a font was
+[the seam rulings](#seam-rulings-for-game-ui). For SDK consumers, text exists only at the sizes and scales a font was
 cooked at, and a size that was not cooked is refused; the interface blends in linear light, so a half-transparent
 panel is lighter than in a paint tool; whether a choice pauses the run is the game's, and the interface only
 says what was activated; there is no text field, scrolling list or transition system; and the app runner
-`SWARM` gets must deliver events, density, insets and text drops as the V1 game's shells now do.
+must deliver events, density, insets and text drops as the V1 game's shells now do.
 
 #### TRANSPORT
 
@@ -2354,28 +2300,12 @@ predicted; digests are compared twice a second to start, a setting of the match;
 on the reliable lane, admitted at one tick and sent to every peer in that tick's set.
 [A timing model](../../.orchestrate/evidence/SESSION/planning-probe.md) settled two more: the host's admitted input travels as
 datagrams that repeat what a client has not acknowledged, and a client sizes its input lead from what the host
-reports. Seven work packages; the seventh, added on 14 November, is a windowed match on a driven world. `SWARM`
-needs WP7 for co-op and can rehearse on the in-memory link from WP4. The world
+reports. Seven work packages; the seventh, added on 14 November, is a windowed match on a driven world. The world
 image and one function of the reference crowd are built in WP1 and WP4 under
-[the seam rulings](#seam-rulings-for-session). Four findings bind `SWARM`'s planner: a client's world must step
+[the seam rulings](#seam-rulings-for-session). For games using the session, a client's world must step
 when the session says, which WP7's driven world allows; a hero the crowd can push is
 corrected every tick it is pushed; the crowd is drawn behind the hero by the lead plus the confirmed delay; and
 a peer too slow for the match is dropped, since one match has one crowd.
-
-#### SWARM
-
-Planned on 13 November 2026: [design](SWARM/DESIGN.md), [plan](SWARM/PLAN.md). Its planner settled the co-op
-rules these planning notes carried: one team level from shared pick-ups, every player choosing their own upgrades at the
-same time between waves, a fallen hero back at the next wave, and no choice that pauses the run. It read
-"upgrades between waves" as Brotato's shape, with nothing paused inside a wave, and the swarm game request’s “thousands” as
-at least 2,000 enemies and projectiles in one view, which makes a common enemy about a fiftieth of the screen's
-height. Eight work packages: the owner's pick of a concept (after `SHOWCASE:WP8`), a single-player slice that first
-measures how large a crowd Chrome can hold, the whole run with its screens, the finished content and look, a
-rehearsed match (after `SESSION:WP4`), the iPhone simulator (after `GAME-UI:WP6`), co-op on sockets (after
-`SESSION:WP7`), and the close with the owner's play and the record that ends track 3. Of the requests these planning notes
-named, the guard and what the window and page still assume are built in WP2 under
-[the seam rulings](#seam-rulings-for-swarm); the iPhone shell and the driven world moved to `GAME-UI` WP6 and
-`SESSION` WP7 on 14 November.
 
 ## Track 4: the code review and the game's separation
 
@@ -2522,18 +2452,10 @@ WP8, `CONTENT-LOOP` WP2, `RENDER-2D`, `GAME-UI`), that is the proving ground, an
 `PUDDLES` WP6 draws rain over the populated valley: `SHOWCASE` WP5 builds that scene before the game moves, and the
 proving ground keeps its frozen copy.
 
-A game lives in the games repository, `/Users/ryannel/Workspace/thrum-games`, and reaches the engine only through
-packages under `crates/`, by sibling path. Its plan, done-when file, reviews and evidence stay here, because the
-loop runs in one repository; its builder commits the game's code there and proves it through
-[the external game check](GAME-SPLIT/DESIGN.md#mechanisms).
-
-- **`SHOWCASE`** builds WP5 to WP8 in `examples/v1-game` as planned. `GAME-SPLIT` WP4 then moves what it owns and
-  shows the V1 exit from outside ([how](GAME-SPLIT/DESIGN.md#how-the-v1-gate-is-verified-once-the-game-lives-outside)).
-- **`SWARM`** is built in the games repository from its first line, at `thrum-games/swarm/`, by the owner's
-  decision of 14 November. Its WP2 now waits for `GAME-SPLIT:WP4`. Its design and checks still say `examples/swarm`,
-  and its ruling 1 (a second external game in the repository guard) is overtaken: the guard has no game to admit.
-  `SWARM` is re-planned to use the external game check before its WP2 starts; that is a planning task, with nothing for the owner
-  to decide.
+`SHOWCASE` builds WP5 to WP8 in `examples/v1-game`. After the exit, `GAME-SPLIT` WP4 moves the showcase to
+`/Users/ryannel/Workspace/thrum-games/v1-game`, where it reaches engine packages by sibling path. Thrum keeps
+the showcase plan, reviews and evidence. The [external game check](GAME-SPLIT/DESIGN.md#mechanisms) verifies
+the exit against the engine checkout under test.
 
 ### Interfaces (track 4)
 
@@ -2546,7 +2468,7 @@ loop runs in one repository; its builder commits the game's code there and prove
 | **Device recipe**: a device, its capability record and its fault watch from one request, native or portable, optionally restricted | `HOST:WP1` → shells, captures, benches, `TEST-SUPPORT` | C04, [HOST](HOST/DESIGN.md#mechanisms) |
 | **World lifecycle policy**, **render once** and **await drawn** | `HOST:WP2` and `WP3` → shells, captures, tests; `SESSION:WP7` | [HOST](HOST/DESIGN.md#mechanisms) |
 | **Game contract**: what a game implements to run in the window, on the page and offscreen; and the render owner's **frame job and reply** | `HOST:WP4` → games, kit scenes, the iPhone app; `GAME-UI:WP6` adds the iPhone | C11, [HOST](HOST/DESIGN.md#mechanisms) |
-| **External game check**: a game in the games repository built and checked against the engine checkout under test, with both revisions recorded | `GAME-SPLIT:WP1` → `SHOWCASE` after the move, `SWARM` | [GAME-SPLIT](GAME-SPLIT/DESIGN.md#mechanisms) |
+| **External game check**: a game in the games repository built and checked against the engine checkout under test, with both revisions recorded | `GAME-SPLIT:WP1` → `SHOWCASE` after the move | [GAME-SPLIT](GAME-SPLIT/DESIGN.md#mechanisms) |
 
 <a id="held-open-for-after-v1"></a>
 
@@ -2901,9 +2823,8 @@ land while any of them is held.
     change. From the day one lands, a landing in any module that adds one more of its shape is refused, with a
     message that says what to write instead. `script-caller` refuses a script that nothing names. A done-when
     item's check names one, whether its work package is open or Done, so a proof tool is tracked under `scripts/`
-    at the path its item gives and lands with no extra step: the nine scripts that open items of `SWARM`,
-    `GAME-UI`, `RENDER-2D`, `ATMOSPHERE`, `REPO-RULES` and `GAME-SPLIT` name and nobody has written yet land
-    that way. Records under `docs/evidence` name nothing. A change that removes the last thing naming a script
+    at the path its item gives and lands with no extra step. Records under `docs/evidence` name nothing.
+    A change that removes the last thing naming a script
     or a bench deletes it, or names it elsewhere, in the same landing; that binds a planner who drops the last
     check naming a script that exists, because the next merge in any module would fail on it. `shader-text-edit` holds a shape whose replacement is
     [not planned yet](#not-planned-in-track-6); until that design exists a new variant is made the way the
@@ -2986,7 +2907,7 @@ Each of these needs a design of its own, or a decision, before it is planned.
   (L3-11, A1-08, L6-04, L6-05): the 14 November review's unscheduled theme T7.
 - **Two camera draw routes**, the cube route and the bucket route (R1-10).
 - **2D carried through the 3D frame host** by four parallel enums and a `Deref` that panics (R2-09), and a scene
-  source that makes a 2D game implement the 3D half (L4-09). These decide how `SWARM` reaches the engine.
+  source that makes a 2D game implement the 3D half (L4-09).
 - **A CPU-fed cloud field** kept as a second production path (R3-01); removing a launch option is the owner's.
 - **Graph resources and passes identified by integers and arithmetic** (E2-07, E1-09).
 - **Four height-lattice types** across the water models (L3-06).
@@ -3007,8 +2928,8 @@ Each of these needs a design of its own, or a decision, before it is planned.
 - **The frozen pre-sprite graph snapshot** (G2-09): a guard, kept under an assumption in
   [DEAD-TOOLS' plan](DEAD-TOOLS/PLAN.md).
 - **Dead scripts the review confirmed at low payoff** (L5-02, P2-04, P1-02, P2-05, L2-07), about 4,700 lines.
-- **Plan text left for the modules' planners**: `GAME-SPLIT` WP5 does not wait for `REVIEW-RENDER` WP5 or `SWARM`
-  WP8, whose checks name the package it renames (L8-09); `ATMOSPHERE` WP6.4 and WP6.9 name folders where they could
+- **Plan text left for the modules' planners**: `GAME-SPLIT` WP5 does not wait for `REVIEW-RENDER` WP5,
+  whose checks name the package it renames (L8-09); `ATMOSPHERE` WP6.4 and WP6.9 name folders where they could
   name what must not change (L8-11); `REPO-RULES` WP3.2 would force an edit to a pinned comparison script (L8-02).
 
 ### Interfaces (track 6)
@@ -3074,20 +2995,14 @@ the owner approves it by reading game code. So it is one module, with [a design]
   Its WP4 moves the game as V1 left it, on today's API. `GAME-SDK` WP9 then rewrites the game's code on the
   SDK, in the games repository, proved through the external game check. The proving ground stays in Thrum on
   the engine's own API and is not rewritten.
-- **`SWARM`** is written on the SDK from its first line. Its work packages wait for the SDK's (the table
-  below), and its design, which is written against the engine's own API, is re-planned onto the SDK once the
-  owner has approved the SDK's design. That is the same re-plan [track 4](#the-proving-ground-and-where-a-game-lives)
-  already asks for, and `SWARM`'s rulings 1 and 2 are overtaken by ruling 3 below.
 - **`SIM-2D`, `RENDER-2D`, `SESSION`, `TRANSPORT` and `GAME-UI`** keep everything they own. The SDK is a game
   maker's way in to each, and their guides ([the session guide](../SESSION.md),
   [sprite scenes](../SPRITE-SCENES.md), [portable rules](../SIM2D-RULES.md)) stay as the reference for what
   is under it.
 - **`SIM-3D` and `AUDIO`** are new, and each is planned by a planner of its own from
   [its planning input](#module-planning-input-track-7). The SDK is their first consumer. `SIM-3D` uses the
-  rules profile as `SIM-2D` left it and changes nothing of `thrum-sim2d`. `GAME-UI`'s plan still says "no
-  gamepad" and `SWARM`'s "no sound or music, no gamepad": neither module is changed by the owner's answers,
-  because a pad reaches `GAME-UI` through the bindings it has, and `SWARM` is re-planned onto the SDK, where
-  its planner asks the owner whether the swarm game takes them.
+  rules profile as `SIM-2D` left it and changes nothing of `thrum-sim2d`. A pad reaches `GAME-UI`
+  through its existing bindings.
 
 ### Off the V1 path (track 7)
 
@@ -3111,16 +3026,6 @@ No work package on the road to the exit waits on this module: none of `APPLE-PRE
 | WP8 | Its own WP1 to WP7 and WP15 to WP18 | The guides teach only what is built |
 | WP19 | Its own WP15, WP17 and WP18 | The owner plays with a pad in hand and the sound on, once |
 | WP9 | `GAME-SPLIT:WP4`, which waits for `SHOWCASE:WP8` | V1 lands on today's API, and the game moves before it is rewritten |
-
-| `SWARM` work package | Now also waits for |
-|---|---|
-| WP2, the first slice | `GAME-SDK:WP3` |
-| WP3, the whole run with its screens | `GAME-SDK:WP6` |
-| WP5, a rehearsed match | `GAME-SDK:WP5` |
-| WP6, the iPhone simulator | `GAME-SDK:WP7` |
-
-`SWARM` waits on none of WP15 to WP19: they come after WP7 in the module's order, so a module not yet planned
-holds back nothing the swarm game needs.
 
 **Priority.** A `GAME-SDK`, `SIM-3D` or `AUDIO` work package takes a builder only when no V1 work package is
 waiting for one, as track 5's do. **Shared files.** No `GAME-SDK` work package edits `thrum-render`'s frame runtime, the 3D scene's
@@ -3170,7 +3075,6 @@ baseline stays exact. Once built, each belongs to its owner.
    framework the Mac's shell needs for that is registered in `.config/architecture.toml` in that landing,
    and no game without the SDK's default features links it. The phone's shell is not changed for a pad.
    Built in WP5: a game hosted with no window, through `SESSION`'s headless host as built.
-   This replaces `SWARM`'s rulings 1 and 2: the swarm game changes no engine file.
 4. **The interface and the match** (`GAME-UI`'s `thrum-ui`, `SESSION`'s `thrum-network`). The SDK uses their
    public interfaces as built, in WP5 and WP6. Where one falls short, the builder writes a proposal in that
    module's log and a planner settles it here. A pad works a modal in WP15 through the same interface: the
@@ -3240,7 +3144,7 @@ baseline stays exact. Once built, each belongs to its owner.
 
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
-| **The `thrum` crate**: what a game is written against. With its default features off, everything a game writes builds with no renderer, window, GPU, network or platform crate | `GAME-SDK` → `SWARM`, the showcase after WP9, every game, the kit games and templates | [GAME-SDK](GAME-SDK/DESIGN.md#the-core) |
+| **The `thrum` crate**: what a game is written against. With its default features off, everything a game writes builds with no renderer, window, GPU, network or platform crate | `GAME-SDK` → the showcase after WP9, every game, the kit games and templates | [GAME-SDK](GAME-SDK/DESIGN.md#the-core) |
 | **The game commands**: `cargo play` for the Mac, Chrome and the iPhone simulator, a picture with no screen, a recorded run, the rules check; `./dev new` | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#14-running-a-game-documentation-and-templates) |
 | **The SDK guides and the one-file reference** | `GAME-SDK` → game makers and their agents | [GAME-SDK](GAME-SDK/DESIGN.md#14-running-a-game-documentation-and-templates) |
 | The game contract, the typed controls, the interface tree, the session, sprite rows, cooked rows, the rules profile | Their owners → `GAME-SDK`, which is now the consumer a game was | As their rows above define them, including [sprite appearance in RENDER-2D WP7](RENDER-2D/DESIGN.md#3-sprite-rows) |
@@ -3418,7 +3322,7 @@ For [track 7](#track-7-the-game-sdk), each recorded as an assumption in
 41. **The names.** The crate `thrum`, the command `cargo play`, and the words proposed in
     [the glossary](GLOSSARY.md).
 42. **One way to make a game.** The sky kit and the route milestone G6 delivered are replaced by the SDK at its
-    WP10, and `SWARM` is re-planned onto the SDK.
+    WP10.
 43. **The vision and scope document** says game makers come "later" and does not carry the SDK request.
     Adding it is the owner's page.
 44. **The SDK's first-release scope: answered.** [Eleven questions](GAME-SDK/DESIGN.md#scope-questions-for-the-owner),
@@ -3430,29 +3334,17 @@ For [track 7](#track-7-the-game-sdk), each recorded as an assumption in
     planned after the release; a text field and scrolling lists; and levels from an editor's file, which
     come after the first release.
 
-For [track 3](#track-3-the-swarm-survival-game-after-v1):
+For [track 3](#track-3-2d-and-online-play):
 
-7. **When track 3 starts.** Decided on 14 November 2026: the engine modules are built beside V1 and the game
-   after it ([the split](#the-split-of-14-november-2026)). This plan reads "the swarm game" as all of `SWARM`,
-   the owner's pick of a concept included; the owner can ask for that pick sooner. Transport's timing was
-   decided on 15 November 2026: "it can come before V1 if we have space for it, but it's not urgent", so
-   `TRANSPORT` waits for nothing and is [last in line for a builder](#transports-timing). Whether the game goes before,
-   after or beside sea and clouds is still the owner's order to set.
-8. **The game's identity.** Its name, premise, characters and look are the owner's taste. `SWARM`'s first
-   work package lays out options and waits for the owner's pick. Its last waits for the owner to play the game.
-9. **Art and licence.** The plan assumes art made in this repository, original or PD and CC0. A paid generation
-   service is spending. The licence the game and its art are published under is the owner's.
+7. **When track 3 starts.** The owner put the engine modules beside V1 on 14 November 2026.
+   On 15 November the owner gave transport the [last free builder slot](#transports-timing).
 10. **A public host.** Play across the internet needs a machine others can reach, a domain and a certificate,
     which is spending and deploying. Until the owner asks for one, "online" is proved between separate processes
-    on this Mac over real QUIC and WebTransport under the A0 conditioner. Putting the game on the website is
-    publishing.
+    on this Mac over real QUIC and WebTransport under the A0 conditioner.
 11. **Sockets and Chrome under the Codex sandbox.** Decided on 14 November 2026: the project settings give
     Codex `danger-full-access`.
-12. **Sound.** The swarm game request does not ask for it and no audio module is planned. A1 stays a design.
 13. **The purpose line.** The vision and scope document still says "3D engine" and requirement E08 of the engine requirements
     still puts pure 2D outside scope. The 10 November goal overrides both; rewording them is the owner's page.
-14. **What finishes the goal.** [The proposal](#what-finished-means-track-3) stands in for an exit the owner has
-    not written.
 15. **Builders.** Steps 1 and 2 of track 3's order hold three lanes that share no files. With the engine
     modules now beside V1, the settings' two builders choose between a V1 work package and an engine one; this
     plan says V1 first, and the owner can say otherwise.
@@ -3467,10 +3359,8 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - The `PUDDLES` assumptions have moved to [its plan](PUDDLES/PLAN.md#open-for-the-human).
 - The clouds' assumption has moved to [CLOUDS's plan](CLOUDS/PLAN.md#open-for-the-human).
 - The `SCENE-VIEWS` assumptions have moved to [its plan](SCENE-VIEWS/PLAN.md#open-for-the-human).
-- The track 3 assumptions have moved to their modules' plans: the readings of "2D support in the engine" to
-  [RENDER-2D](RENDER-2D/PLAN.md), [SIM-2D](SIM-2D/PLAN.md) and [GAME-UI](GAME-UI/PLAN.md), "no gamepad" to
-  GAME-UI's and [SWARM](SWARM/PLAN.md)'s, and "no sound" and "the simulator proves function, never speed" to
-  SWARM's.
+- The track 3 assumptions on 2D engine support are in the [renderer](RENDER-2D/PLAN.md),
+  [simulation](SIM-2D/PLAN.md) and [interface](GAME-UI/PLAN.md) plans.
 - `SIM-3D`: its shapes are spheres, capsules and cuboids, and its fixed collision is triangle meshes, a
   heightfield and boxes, which is what [the SDK's 3D space](GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)
   names. It is a crate of its own beside `thrum-sim2d`, and the simulator proves function, never speed.
@@ -3565,7 +3455,7 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
   finished content, a rehearsed match (after `SESSION:WP4`), the simulator, co-op on sockets (after
   `SESSION:WP6`) and the close. The seam rulings for `SWARM` settle the three requests in its planning notes and a
   fourth, the window and the page for a game with no sky kit; the ask of core that was open for this planner is
-  ruling 4. The last two assumptions for unplanned modules moved to [SWARM's plan](SWARM/PLAN.md). No contract,
+  ruling 4. The last two assumptions for unplanned modules moved to the game's plan. No contract,
   exact baseline or other module's done-when item changed.
 - 2026-11-13 `SEA` planned, with a design, plan and done-when file, from the lead's task and
   [its module brief](SEA/BRIEF.md), on the owner's words of 13 November quoted in its design. Ten work packages: the CPU
@@ -4077,3 +3967,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
   WP14's cost; and whether the starter scene and the SDK's 3D scenes ask for occlusion by default, which is
   `CREATOR`'s and `GAME-SDK`'s to plan.
 - 2026-11-29 Row 40 adds the [shipped V1 frame cost pass](#v1-frame-cost) ahead of the new WP17 sitting, following the owner's direction of 28 November.
+- 2026-12-01 The owner retired SWARM. Track 3 keeps its five engine modules. The swarm-survival game is an
+  external consumer of the public SDK. GAME-SPLIT's local game gate and repository move serve the V1 showcase.

@@ -55,7 +55,7 @@ history, as [C07's no-reconstruction form](#2-the-view-and-the-output-pixel) say
 A game declares a 2D scene, hands over sheets of sprites and maps its simulated entities to sprite rows. The
 engine draws thousands of them crisply at the display's refresh, and prepares and runs nothing 3D.
 
-**Consumers.** `SWARM` draws its game with it. `GAME-UI` draws text and panels with the same pass at its own
+**Consumers.** The SDK draws 2D game scenes with it. `GAME-UI` draws text and panels with the same pass at its own
 stage. `SESSION` uses the crowd view to look at each peer.
 
 **What exists.** A 3D scene only. `FrameHost` holds one prepared 3D scene with its sky tables, Sun cascades, light
@@ -620,8 +620,8 @@ Provided, as [the module list](../ARCHITECTURE.md#interfaces-track-3) names them
 
 | Interface | To | What it is |
 |---|---|---|
-| **Sprite rows** | `GAME-SDK`, `SWARM`, any 2D game | Mechanisms 2 to 5 cover the view, world rows, frame rows and their order. WP7 lets a source style a retained world row for one picture. |
-| **Sheets** | `SWARM`, `GAME-UI` | Mechanisms 6 to 8: the source folder, the two kinds, frames by name, embedded sheets |
+| **Sprite rows** | `GAME-SDK`, 2D scenes | Mechanisms 2 to 5 cover the view, world rows, frame rows and their order. WP7 lets a source style a retained world row for one picture. |
+| **Sheets** | `GAME-SDK`, `GAME-UI` | Mechanisms 6 to 8: the source folder, the two kinds, frames by name, embedded sheets |
 | **The sprite pass at another stage** | `GAME-UI` | The pass takes its target, view and rows as inputs. `GAME-UI` runs a second instance at the interface stage with a view in output pixels and its paint list as rows. A glyph is a frame, so a font product cooks to a sheet. This module proves only the scene's instance |
 | **Crowd view** | `SESSION` | A program that draws `SIM-2D`'s reference crowd, as a diagnostic |
 
@@ -705,8 +705,7 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
    Compare the original one-texel patterns in motion and keep isolated marks legible.
 9. **A convincing fake of C4:** frames captured at the tick rate. The proof reads positions at alphas between
    ticks.
-10. **Linear-light blending surprises an artist.** It is stated in the guide, and it is an assumption in the plan
-    for the owner to overturn before `SWARM` makes art.
+10. **Linear-light blending surprises an artist.** The guide describes how soft edges blend over dark backgrounds.
 
 ## Proof and builder handoff
 
@@ -799,4 +798,3 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
 | Is the widened filter sharp enough with no visible contrast pulse? | WP3.8–WP3.10 inspect the submitted images |
 | How much does `SIM-2D`'s crowd jitter, what band hides it, and how far out of order do chains leave overlapping rows? | WP5.3 measures all three and sets the band |
 | Does a packed crowd of 10,000 fit the refresh interval at the display's full size? | WP5 records it; a miss is a finding, not a stop |
-| Does `SWARM` want more than eight sheets, or display-space blending? | Its planner asks here |
