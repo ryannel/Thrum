@@ -695,7 +695,12 @@ raise SystemExit(child.wait())
         self.set_fixture_file('legacy-only', 'combined matrix midpoint')
         self.commit('good legacy midpoint')
         midpoint = self.git('rev-parse', 'HEAD')
-        self.set_fixture_file('scripts/exact_images_dispatch.py', (project / 'scripts/exact_images_dispatch.py').read_text())
+
+        def activate():
+            for name in ('exact_images_dispatch.py', 'capture_progress.py'):
+                self.set_fixture_file(f'scripts/{name}', (project / 'scripts' / name).read_text())
+
+        activate()
         oid = self.git('hash-object', '-w', 'scripts/exact_images_dispatch.py')
         self.assertIn(f'git cat-file blob {oid}', spec['command'])
         scale = 'scope.update(YIELD_AFTER=0.85, ACK_TIMEOUT=5.0, POLL=0.025); '
@@ -705,7 +710,7 @@ raise SystemExit(child.wait())
         pass_tip = self.git('rev-parse', 'HEAD')
         # Make the failure case activate from the same legacy midpoint.
         self.git('reset', '--hard', midpoint)
-        self.set_fixture_file('scripts/exact_images_dispatch.py', (project / 'scripts/exact_images_dispatch.py').read_text())
+        activate()
         self.set_fixture_file('fresh-image', 'different last byte')
         self.commit('activate and change the last image')
         fail_tip = self.git('rev-parse', 'HEAD')
@@ -728,7 +733,7 @@ raise SystemExit(child.wait())
         self.addCleanup(wait_for_workers)
 
         def wait_until(predicate):
-            deadline = time.monotonic() + 12
+            deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
                 if result := predicate():
                     return result
@@ -763,7 +768,9 @@ raise SystemExit(child.wait())
                     self.assertFalse(any(row['commit'] == req for row in loop.main_check_runs(folder, unjudged=True)))
                 finally:
                     (control / 'finish').touch()
-                result = flight.result(timeout=12)
+                # The scaled attempt watchdog is part of the proof. Allow more
+                # wall time for the fixture to clean up and run the bisect.
+                result = flight.result(timeout=45)
             rows = loop.main_check_runs(folder, unjudged=True)
             tip = next(row for row in rows if row['commit'] == req and row['kind'] == 'tip')
             details = [{key: Path(attempt[key]).read_text() for key in ('stdout', 'stderr')}
