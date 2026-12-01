@@ -556,6 +556,36 @@
         "by": "plan",
         "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-",
         "at": "2026-12-01T11:56:14Z"
+      },
+      "ready_for_review": {
+        "commit": "d7fe913b557b160c167002d9cbc2412c06b0c251",
+        "checked": "7b3b560dfea69103d6afcb47df5a22b917e774f0",
+        "at": "2026-12-01T14:07:54Z",
+        "reused": [
+          "WP4.1",
+          "WP4.2"
+        ],
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 267615,
+          "cached": 4625408,
+          "output": 5735,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 536801,
+          "cached": 53119232,
+          "output": 76454,
+          "turns": 3
+        }
       }
     },
     "WP5": {
