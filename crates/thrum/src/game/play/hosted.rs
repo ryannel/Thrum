@@ -132,6 +132,7 @@ impl Hosted {
             0
         };
         let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+        scene.sheets[0].centred_frames = vec![1, 2, 3];
         scene.world_capacity = capacity
             .checked_add(sprite_capacity)
             .and_then(|total| total.checked_add(tile_capacity))
@@ -790,29 +791,20 @@ fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> Spri
 
 fn shape_row(shape: Shape2d, at: Transform2d) -> SpriteRow {
     let pose = sprite_pose(at);
-    let size = [
-        shape.size.x.float() * pose.scale[0],
-        shape.size.y.float() * pose.scale[1],
-    ];
-    let mut row = rectangle(
-        [at.position.x.float(), at.position.y.float()],
-        size,
-        shape.color,
-        0,
-    );
-    let (sin, cos) = pose.rotation.sin_cos();
-    let [x, y] = size.map(|axis| f64::from(axis) * 0.5);
-    row.position = [
-        pose.position[0] - x * f64::from(cos) - y * f64::from(sin),
-        pose.position[1] - x * f64::from(sin) + y * f64::from(cos),
-    ];
-    row.rotation = pose.rotation;
-    row.frame = match shape.shape {
-        Shape::Rect => 0,
+    let frame = match shape.shape {
+        Shape::Rect => 3,
         Shape::Circle => 1,
         Shape::Triangle => 2,
     };
-    row
+    SpriteRow {
+        scale: [
+            shape.size.x.float() * pose.scale[0],
+            shape.size.y.float() * pose.scale[1],
+        ],
+        rotation: pose.rotation,
+        tint: shape.color.0.map(crate::Num::float),
+        ..SpriteRow::new(frame, pose.position)
+    }
 }
 
 fn shape_sheet() -> EmbeddedSheet {
@@ -837,7 +829,8 @@ fn shape_sheet() -> EmbeddedSheet {
     EmbeddedSheet {
         extent: [side * 3, side],
         rgba: pixels.into(),
-        frames: (0..3)
+        frames: [0, 1, 2, 0]
+            .into_iter()
             .map(|frame| SpriteRect {
                 origin: [frame * side, 0],
                 size: [side; 2],

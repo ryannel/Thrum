@@ -137,8 +137,8 @@ impl SpritePass {
                 continue;
             }
             *saved = None;
-            if !repack_world {
-                self.upload_picture_row(queue, scene, slot, world.row(slot), stats);
+            if !repack_world && let Some(base) = world.live_row(slot) {
+                self.upload_picture_row(queue, scene, slot, base, stats);
             }
         }
         std::mem::swap(&mut self.picture.slots, &mut self.picture.next);

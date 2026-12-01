@@ -178,6 +178,8 @@ pub struct NamedSheet {
     pub sampling: SpriteSampling,
     /// Indices of frames that must share their outside edges with adjacent tiles.
     pub tiles: Vec<u32>,
+    /// Indices of frames with their pivot at the centre of the rectangle.
+    pub centred_frames: Vec<u32>,
 }
 
 impl NamedSheet {
@@ -189,6 +191,15 @@ impl NamedSheet {
             sheet,
             sampling: SpriteSampling::Pixel,
             tiles: Vec::new(),
+            centred_frames: Vec::new(),
+        }
+    }
+
+    fn pivot_offset(&self, frame: u32, size: [u32; 2]) -> [f32; 2] {
+        if self.centred_frames.contains(&frame) {
+            size.map(|side| -(side as f32) * 0.5)
+        } else {
+            [0.0; 2]
         }
     }
 }
@@ -239,7 +250,7 @@ pub struct SpriteRow {
     pub additive: f32,
     /// Embedded rectangle index or cooked frame name handle.
     pub frame: u32,
-    /// World position of the authored pivot (top-left for embedded frames).
+    /// World position of the authored pivot.
     pub position: [f64; 2],
     /// Counterclockwise rotation about that pivot, in radians.
     pub rotation: f32,

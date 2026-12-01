@@ -198,11 +198,17 @@ impl SpritePass {
         let mut embedded_picture_extents = [0.0; 2];
         for (slot, entry) in scene.sheets.iter().enumerate() {
             let first = frame_bases[slot] as usize;
-            for frame in &table[first..first + entry.sheet.frames.len()] {
+            for (index, frame) in table[first..first + entry.sheet.frames.len()]
+                .iter()
+                .enumerate()
+            {
                 include_picture_frame(
                     &mut embedded_picture_extents,
                     frame.size,
-                    [0.0; 2],
+                    entry.pivot_offset(
+                        u32::try_from(index).expect("validated frame count"),
+                        frame.size,
+                    ),
                     entry.sheet.texels_per_unit,
                     frame.tile != 0,
                 );
@@ -526,10 +532,20 @@ impl SpritePass {
         let mut moving = 0;
         let mut dropped = world.dropped;
         let new_tick = self.world_source != world.source();
-        self.apply_appearance(queue, scene, world, picture.changes, new_tick, &mut stats);
+        let patch = self
+            .world_source
+            .and_then(|_| world.patch_slots(self.world_revision));
+        self.apply_appearance(
+            queue,
+            scene,
+            world,
+            picture.changes,
+            new_tick && patch.is_none(),
+            &mut stats,
+        );
         dropped = dropped.saturating_add(stats.dropped_appearance_changes);
         if new_tick {
-            self.upload_world(queue, scene, world, &mut stats);
+            self.upload_world(queue, scene, world, patch, &mut stats);
             self.world_source = world.source();
             self.world_revision = world.revision();
         }
@@ -660,6 +676,7 @@ impl SpritePass {
         queue: &wgpu::Queue,
         scene: &SpriteScene,
         world: &SpriteWorld,
+        indices: Option<&[u32]>,
         stats: &mut SpriteFrameStats,
     ) {
         // These buffers belong to the queue rather than a frame slot. The
@@ -667,11 +684,6 @@ impl SpritePass {
         // and submission; earlier submissions see their earlier queue contents.
         let mut run = None;
         let capacity = self.world_capacity;
-        let indices = if self.world_source.is_some() {
-            world.patch_slots(self.world_revision)
-        } else {
-            None
-        };
         let mut visit = |index: usize| {
             if let Some((first, end)) = run
                 && index != end
@@ -844,7 +856,7 @@ fn embedded(scene: &SpriteScene, bases: &[u32], row: SpriteRow) -> Option<FrameI
     Some(FrameInput {
         index: bases[slot] + row.frame,
         size: rect.size,
-        offset: [0.0; 2],
+        offset: sheet.pivot_offset(row.frame, rect.size),
         density: sheet.sheet.texels_per_unit,
         sampling: sheet.sampling,
         tile: sheet.tiles.contains(&row.frame),

@@ -249,10 +249,7 @@ fn shape(body: Body) -> SpriteRow {
         scale: [width; 2],
         ..SpriteRow::new(
             frame,
-            [
-                f64::from(float(body.at.x) - width * 0.5),
-                f64::from(float(body.at.y) + width * 0.5),
-            ],
+            [f64::from(float(body.at.x)), f64::from(float(body.at.y))],
         )
     }
 }
@@ -351,7 +348,8 @@ fn sheet() -> EmbeddedSheet {
         extent: [48, 16],
         rgba: rgba.into(),
         texels_per_unit: 16.0,
-        frames: (0..3)
+        frames: [0, 1, 2, 0]
+            .into_iter()
             .map(|f| SpriteRect {
                 origin: [f * 16, 0],
                 size: [16; 2],
@@ -388,6 +386,7 @@ impl App for DirectApp {
         _: Box<dyn Fn() + Send>,
     ) -> Result<Prepared<DirectWorld, DirectScene>, GameError> {
         let mut scene = SpriteScene::new(sheet(), Game::DEFAULT_MAX_ENTITIES + 2048);
+        scene.sheets[0].centred_frames = vec![1, 2, 3];
         scene.world_capacity = Game::DEFAULT_MAX_ENTITIES;
         let mut background = SpriteRow::new(0, [-12.0, 9.0]);
         background.layer = i32::MIN;

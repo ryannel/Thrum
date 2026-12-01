@@ -44,7 +44,7 @@ impl OrderKey {
 /// The geometric endpoint of a world sprite row.
 #[derive(Clone, Copy, Debug)]
 pub struct SpritePose {
-    /// World position of the top-left pivot.
+    /// World position of the authored pivot.
     pub position: [f64; 2],
     /// Counterclockwise rotation about the pivot, in radians.
     pub rotation: f32,
@@ -99,6 +99,16 @@ pub(super) fn describe(
     let (density, size) = geometry_input(scene, row)?;
     let sort = row.sort.unwrap_or(-row.position[1]);
     let ([x, y], radius) = SpritePose::from(row).geometry(density, size)?;
+    let [dx, dy] = scene
+        .sheets
+        .get(row.sheet as usize)
+        .map_or([0.0; 2], |sheet| {
+            let offset = sheet.pivot_offset(row.frame, size);
+            std::array::from_fn(|axis| {
+                f64::from(offset[axis]) * f64::from(row.scale[axis] / density)
+            })
+        });
+    let (x, y) = (x + dx, y + dy);
     let (sin, cos) = f64::from(row.rotation).sin_cos();
     let centre = [
         row.position[0] + x * cos + y * sin,
@@ -418,18 +428,21 @@ impl SpriteWorld {
             .expect("only extracted slots enter the order")
     }
 
-    pub(super) fn appearance_target(&self, change: &SpriteAppearanceChange) -> Option<&WorldRow> {
+    pub(super) fn live_row(&self, slot: u32) -> Option<&WorldRow> {
         self.slots
-            .get(change.slot as usize)?
+            .get(slot as usize)?
             .as_ref()
-            .filter(|row| {
-                self.is_live(row)
-                    && row.ordered.picture != PictureAllowance::None
-                    && row.generation == change.generation
-                    && row.ordered.key.identity == change.identity
-                    && (row.ordered.picture == PictureAllowance::Transform
-                        || (change.scale_multiplier.is_none() && change.pivot_offset.is_none()))
-            })
+            .filter(|row| self.is_live(row))
+    }
+
+    pub(super) fn appearance_target(&self, change: &SpriteAppearanceChange) -> Option<&WorldRow> {
+        self.live_row(change.slot).filter(|row| {
+            row.ordered.picture != PictureAllowance::None
+                && row.generation == change.generation
+                && row.ordered.key.identity == change.identity
+                && (row.ordered.picture == PictureAllowance::Transform
+                    || (change.scale_multiplier.is_none() && change.pivot_offset.is_none()))
+        })
     }
 
     pub(super) fn refresh_bounds(
@@ -546,7 +559,7 @@ fn exchanges(left: OrderedRow, right: OrderedRow, band: f64) -> bool {
     if left.key.compare(right.key) != Ordering::Greater {
         return false;
     }
-    if left.key.layer != right.key.layer || left.key.sort - right.key.sort > band {
+    if band == 0.0 || left.key.layer != right.key.layer || left.key.sort - right.key.sort > band {
         return true;
     }
     if left.picture == PictureAllowance::Transform || right.picture == PictureAllowance::Transform {
