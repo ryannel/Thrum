@@ -333,8 +333,8 @@
           "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable, in both orders under matched host conditions. The four Mac rows identify the release, shaders and content, executed passes and features, counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. For each Apple route at 67%, the receipts reconcile measured recovery with the original 2.08 ms valley and 4.30 ms exit median deficits. They report signed GPU-span headroom at p50 and p95 by order, the worst hitch, and ordinary misses attributed to frame, host or unresolved causes. WP4 hands any remaining deficits to WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/repeat/mac-metal.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },
@@ -343,8 +343,8 @@
           "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP4/recheck/repeat/chrome-webgpu.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/V1-FRAME-COST/WP4-review.md"
         },

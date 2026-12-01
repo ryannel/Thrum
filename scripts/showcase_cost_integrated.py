@@ -53,7 +53,8 @@ def ordinary_misses(run):
     return [[*key, count] for key, count in sorted(counts.items())]
 
 
-def compare(row, recipe, scene):
+def compare(row, recipe, scene, *, repeat_unavailable=False):
+    """Keep per-order measurements and emit spread only for matched host traces."""
     result = {}
     for arm in ('control', 'detailed', 'fixed'):
         if arm_key(1, 'parent', arm) not in row:
@@ -61,11 +62,20 @@ def compare(row, recipe, scene):
         pairs = [[row[arm_key(n, label, arm)] for label in BUILDS] for n in (1, 2)]
         metrics = [[take['present_intervals']['ms'] if arm == 'control' else take['gpu_span_ms']
                     for take in pair] for pair in pairs]
+        spread = {}
+        for i, label in enumerate(BUILDS):
+            if repeat_unavailable:
+                spread[label] = None
+                continue
+            try:
+                verify_observer_host(pairs[0][i], pairs[1][i], comparison='repeat orders')
+            except ValueError as error:
+                raise ValueError(f'{recipe}/{scene} {label} {arm} repeat: {error}') from error
+            spread[label] = [abs(value) for value in delta(metrics[0][i], metrics[1][i])]
         arm_result = {
             'workload_distance': [workload_distance(*pair) for pair in pairs],
             'baseline_minus_shipping_ms': [delta(*pair) for pair in metrics],
-            'repeat_spread_ms': {label: [abs(value) for value in delta(metrics[0][i], metrics[1][i])]
-                                 for i, label in enumerate(BUILDS)},
+            'repeat_spread_ms': spread,
         }
         if recipe == 'mac-apple' and arm == 'detailed':
             budget = dict.fromkeys(QUANTILES, BUDGET_MS)
@@ -127,22 +137,24 @@ def verify_identity(data):
     for label, build in builds.items():
         verify_release_manifest(label, build)
     identity = data['identity']
-    before, after = (identity[key] for key in ('host_before', 'host_after'))
+    capture = identity['repeat_capture']
+    require(capture['builds'] == builds, 'The repeat capture used different staged releases')
+    states = [session[key] for session in (identity, capture) for key in ('host_before', 'host_after')]
+    before = states[0]
     matched = ('os', 'machine', 'gpu_displays', 'chrome')
     # pmset also reports transient sleep assertions and battery charge in these fields.
-    modes = [re.findall(r'^\s*powermode\s+(\d+)', host['power_settings'], re.M)
-             for host in (before, after)]
-    require(all(before[key] == after[key] for key in matched) and
-            before['power'].splitlines()[0] == after['power'].splitlines()[0] and
-            modes[0] and modes[0] == modes[1],
+    profiles = [[host['power'].splitlines()[0],
+                 re.findall(r'^\s*powermode\s+(\d+)', host['power_settings'], re.M)] for host in states]
+    require(all(before[key] == host[key] for host in states for key in matched) and
+            profiles[0][1] and all(profile == profiles[0] for profile in profiles),
             'Host configuration changed during the comparison')
-    expected_power = [before['power'].splitlines()[0], modes[0][0]]
+    expected_power = [profiles[0][0], profiles[0][1][0]]
     require(all(run['host_samples']['power_profiles'] == [expected_power, expected_power]
                 for row in data['rows'].values() for name, run in row.items() if name != 'comparison'),
             'A take used a different power profile from the comparison')
 
 
-def verify_row(row, builds, recipe, scene):
+def verify_row(row, builds, recipe, scene, *, repeat_unavailable=False):
     governed = {arm_key(*entry) for entry in PAIR_ARMS}
     require(governed <= row.keys(), 'Missing a shipping control or detailed arm')
     needs_fixed = any(workload_distance(row[arm_key(number, 'parent', arm)],
@@ -188,7 +200,8 @@ def verify_row(row, builds, recipe, scene):
     verify_order(row, (('detailed', 'control'), ('control', 'detailed')))
     if needs_fixed:
         verify_order(row, (('fixed',), ('fixed',)))
-    require(row['comparison'] == compare(row, recipe, scene), 'Recomputed recovery, spread or headroom differs')
+    require(row['comparison'] == compare(row, recipe, scene, repeat_unavailable=repeat_unavailable),
+            'Recomputed recovery, spread or headroom differs')
 
 
 def observed_range(run):
@@ -210,7 +223,7 @@ def verify_matrix_order(rows, replacements):
                         'A drift retake must replace the whole row order')
                 original = [replacement['original_ranges'][key] for key in keys]
                 retake = [observed_range(row[key]) for key in keys]
-                completed_replacements[f'{number}/{name}'] = retake[0][0]
+                completed_replacements[f'{number}/{name}'] = retake[0][0], retake[-1][1]
                 ordered.extend(original)
             else:
                 ordered.extend(observed_range(row[key]) for key in keys)
@@ -219,7 +232,52 @@ def verify_matrix_order(rows, replacements):
                 for left, right in zip(ordered, ordered[1:])), 'The six-row sweeps overlap or change order')
     require(completed_replacements.keys() == replacements.keys() and
             all(datetime.fromisoformat(ordered[-1][1]) < datetime.fromisoformat(start)
-                for start in completed_replacements.values()), 'Invalid drift retake location or clock')
+                for start, _ in completed_replacements.values()), 'Invalid drift retake location or clock')
+    return completed_replacements
+
+
+def verify_repeat_blocks(rows, identity):
+    """Witness the consecutive replacement orders or the three-attempt cap for every row."""
+    replacements = verify_matrix_order(rows, identity.get('retakes', {}))
+    blocks = identity['repeat_blocks']
+    capture = identity['repeat_capture']
+    before, after = (datetime.fromisoformat(capture[key]['at']) for key in ('host_before', 'host_after'))
+    require(blocks.keys() == rows.keys(), 'Missing repeat block dispositions')
+    accepted = []
+    for name, block in blocks.items():
+        attempts = block['attempts']
+        matched = block['matched']
+        require(isinstance(matched, bool) and 1 <= len(attempts) <= 3 and
+                all(attempt['matched'] is False and attempt['reason'] for attempt in attempts[:-1]) and
+                attempts[-1]['matched'] is matched,
+                f'{name}: invalid repeat block attempts')
+        if not matched:
+            require(len(attempts) == 3 and attempts[-1]['reason'],
+                    f'{name}: a missing spread requires three retained refused attempts')
+            continue
+        require(all(f'{number}/{name}' in replacements for number in (1, 2)),
+                f'{name}: a matched block requires two replacement orders')
+        first, second = (replacements[f'{number}/{name}'] for number in (1, 2))
+        require(datetime.fromisoformat(first[1]) <= datetime.fromisoformat(second[0]),
+                f'{name}: repeat capture overlaps or reverses its orders')
+        end = second[1]
+        row = rows[name]
+        has_fixed = arm_key(1, 'parent', 'fixed') in row
+        require(attempts[-1]['fixed'] is has_fixed, f'{name}: fixed repeat disposition differs from the take records')
+        if has_fixed:
+            fixed_start = observed_range(row[arm_key(1, 'parent', 'fixed')])[0]
+            fixed_first_end = observed_range(row[arm_key(1, 'candidate', 'fixed')])[1]
+            fixed_second_start = observed_range(row[arm_key(2, 'candidate', 'fixed')])[0]
+            require(datetime.fromisoformat(end) <= datetime.fromisoformat(fixed_start) and
+                    datetime.fromisoformat(fixed_first_end) <= datetime.fromisoformat(fixed_second_start),
+                    f'{name}: fixed repeat overlaps or reverses its orders')
+            end = observed_range(row[arm_key(2, 'parent', 'fixed')])[1]
+        start, end = datetime.fromisoformat(first[0]), datetime.fromisoformat(end)
+        require(before <= start < end <= after, f'{name}: repeat block is outside its capture session')
+        accepted.append((start, end))
+    accepted.sort()
+    require(all(left[1] <= right[0] for left, right in zip(accepted, accepted[1:])),
+            'Accepted repeat blocks interleave')
 
 
 def account(session, fixture, output):
@@ -248,11 +306,14 @@ def account(session, fixture, output):
                     [miss['target_media_seconds'], miss.get('worker_at_deadline', {}).get('phase_at_deadline')]
                     for miss in evidence['tails']['ordinary_missed_refreshes']]
             row[key], report[key] = receipt, evidence
-        row['comparison'] = report['comparison'] = compare(row, recipe, scene)
+        row['comparison'] = report['comparison'] = compare(
+            row, recipe, scene, repeat_unavailable=not identity['repeat_blocks'][name]['matched'])
     verify_identity(compact)
+    verify_repeat_blocks(compact['rows'], identity)
     for recipe, scene in ROWS:
-        verify_row(compact['rows'][f'{recipe}/{scene}'], identity['builds'], recipe, scene)
-    verify_matrix_order(compact['rows'], identity.get('retakes', {}))
+        name = f'{recipe}/{scene}'
+        verify_row(compact['rows'][name], identity['builds'], recipe, scene,
+                   repeat_unavailable=not identity['repeat_blocks'][name]['matched'])
     for path, data in ((fixture, compact), (output, full)):
         path.write_bytes(gzip.compress(json.dumps(data, separators=(',', ':')).encode(), mtime=0))
 
@@ -261,16 +322,18 @@ def check_integrated(target):
     with gzip.open(FIXTURE, 'rt') as stream:
         data = json.load(stream)
     verify_identity(data)
-    verify_matrix_order(data['rows'], data['identity'].get('retakes', {}))
+    verify_repeat_blocks(data['rows'], data['identity'])
     for recipe, scene in ROWS:
         if (recipe == 'chrome') != (target == 'chrome-webgpu'):
             continue
-        row = data['rows'][f'{recipe}/{scene}']
-        verify_row(row, data['identity']['builds'], recipe, scene)
+        name = f'{recipe}/{scene}'
+        row = data['rows'][name]
+        verify_row(row, data['identity']['builds'], recipe, scene,
+                   repeat_unavailable=not data['identity']['repeat_blocks'][name]['matched'])
         for arm, comparison in row['comparison'].items():
             print(f'{recipe}/{scene} {arm}: {json.dumps(comparison, sort_keys=True)}')
     negative_controls(data, target)
-    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, five rejection controls')
+    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, seven rejection controls')
 
 
 def rejected(verify):
@@ -305,6 +368,21 @@ def negative_controls(data, target):
         take = row[arm]
         observer_drift[arm] = {**take, 'host_samples': {**take['host_samples'], 'idle': [idle] * 8}}
     rejected(lambda: verify_row(observer_drift, builds, recipe, 'valley'))
+    repeat_drift = row.copy()
+    # Keep baseline/shipping and control/detailed matched within each order.
+    for key, take in row.items():
+        if key == 'comparison':
+            continue
+        idle = 100 if key.startswith('1-') else 0
+        repeat_drift[key] = {**take, 'host_samples': {
+            **take['host_samples'], 'idle': [idle] * 8, 'jobs': [[0, 0]] * 8}, 'meta': {
+            **take['meta'], **({'thermal': ['Nominal']} if recipe != 'chrome' else {})}}
+    rejected(lambda: compare(repeat_drift, recipe, 'valley'))
+    name = f'{recipe}/valley'
+    identity = data['identity']
+    premature_cap = {'matched': False, 'attempts': [{'matched': False, 'reason': 'host drift'}] * 2}
+    repeat_blocks = {**identity['repeat_blocks'], name: premature_cap}
+    rejected(lambda: verify_repeat_blocks(data['rows'], {**identity, 'repeat_blocks': repeat_blocks}))
     fabricated_span = {**row, key: {**run, 'gpu_span_ms': {**run['gpu_span_ms'], 'p50': 0}}}
     rejected(lambda: verify_row(fabricated_span, builds, recipe, 'valley'))
 

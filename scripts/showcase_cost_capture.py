@@ -150,12 +150,12 @@ def verify_paired_host(left, right):
             raise ValueError(f'Host {name} drift: sustained CPU {sustained}')
 
 
-def verify_observer_host(control, detailed):
-    """Require the same host conditions when changing the observer on one build."""
-    verify_paired_host(control['host_samples'], detailed['host_samples'])
-    thermal = [take['meta'].get('thermal') for take in (control, detailed)]
+def verify_observer_host(left, right, *, comparison='observer arms'):
+    """Require the same host conditions across takes of one build."""
+    verify_paired_host(left['host_samples'], right['host_samples'])
+    thermal = [take['meta'].get('thermal') for take in (left, right)]
     if thermal[0] != thermal[1]:
-        raise ValueError(f'Host thermal drift across observer arms: {thermal}')
+        raise ValueError(f'Host thermal drift across {comparison}: {thermal}')
 
 
 def load_run(output, command, switches=None):
@@ -313,12 +313,12 @@ def check_fixed_receipt(output, recipe, first, last):
 
 
 def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, held, locks_held,
-             match_host=False, cooker=None, capture_sources=None):
+             match_host=False, cooker=None, capture_sources=None, attempts=3):
     names = [f'{prefix}-{label}-{arm}' for label, _ in builds]
     route = json.loads(ROUTES[scene].read_text())
     first = route['origin_tick']
     last = first + (240 if held else route['keys'][-1]['tick'])
-    for attempt in range(1, 4):
+    for attempt in range(1, attempts + 1):
         pair_attempt = uuid4().hex
         try:
             for name, (label, folder) in zip(names, builds):
@@ -349,7 +349,7 @@ def run_pair(session, prefix, recipe, scene, arm, builds, stores, identity, *, h
                         {'take': name, 'kept': kept.name, 'at': utc(), 'error': str(error)[-400:]})
             showcase.write_json(session / 'session.json', identity)
             print(f'{utc()} {prefix}-{arm} interrupted: {error}', flush=True)
-            if attempt == 3:
+            if attempt == attempts:
                 raise
 
 
