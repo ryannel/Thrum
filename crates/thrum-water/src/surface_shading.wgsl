@@ -41,6 +41,8 @@
         differential+=row.gains.x*fade*long_differential;
     }
     slope+=wake_slope;
+    let storm = select(crest_weight(input.rest, row.level - row.bed, row.gains.x, water.crest_now),
+        0.0, SURF_CACHE_ENABLED) * smoothstep(0.62, 1.0, water.crest_now.anchor_gain.w);
     for(var band=0u;band<3u;band++) {
         let scale=water.lengths[band];
         let layer=i32(band*5u);
@@ -51,7 +53,11 @@
                 mix(ambient.second,m.second,motion.blend),mix(ambient.differential,m.differential,motion.blend));
         }
         let gain=row.gains[band+1u];
-        slope+=gain*m.slope;
-        covariance+=gain*gain*(m.second-vec3(m.slope.x*m.slope.x,m.slope.x*m.slope.y,m.slope.y*m.slope.y));
+        // Over an exposed Gale face, keep the short chop in the
+        // BRDF's unresolved slopes so it doesn't dominate the face normal.
+        let resolved_share = 1.0 - storm * select(select(0.0, 0.32, band == 1u), 0.82, band == 2u);
+        let mean = resolved_share * m.slope;
+        slope += gain * mean;
+        covariance += gain * gain * (m.second - vec3(mean.x * mean.x, mean.x * mean.y, mean.y * mean.y));
         differential+=gain*m.differential;
     }

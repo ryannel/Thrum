@@ -1,4 +1,4 @@
-struct CrestField { modes: array<vec4<f32>, 8>, anchor_gain: vec4<f32>, crown: vec4<f32>, }
+struct CrestField { modes: array<vec4<f32>, 8>, anchor_gain: vec4<f32>, crown: vec4<f32>, group: vec4<f32>, }
 struct Parameters { level_dt_reset: vec4<f32>, gains: vec4<f32>, lengths: vec4<f32>, cache: array<vec4<f32>,8>, long_covariance:array<vec4<f32>,8>, scatter:vec4<f32>, heights:vec4<f32>, carriage:vec4<f32>, overlay:vec4<u32>, crest_now:CrestField, crest_before:CrestField, }
 @group(3) @binding(0) var<uniform> water: Parameters;
 @group(3) @binding(1) var cascades:texture_2d_array<f32>;

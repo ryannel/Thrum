@@ -1,0 +1,117 @@
+{
+  "commit": "c31e686e4094",
+  "target": "mac-metal",
+  "recipe": "portable",
+  "answer": {
+    "draw_ticks": [
+      1004,
+      1005,
+      1006,
+      1007
+    ],
+    "points": [
+      {
+        "bed_bits": null,
+        "body": 0,
+        "current_bits": [
+          0,
+          0
+        ],
+        "depth_bits": 9218868437227405312,
+        "height_bits": 4612855767265968128,
+        "height_dt_bits": 4575811483748794368,
+        "index": 0,
+        "position_bits": [
+          1125340283,
+          1107301499
+        ],
+        "radius_bits": 0,
+        "slope_bits": [
+          13814588819359399936,
+          4579231099128905728
+        ],
+        "sources_bits": [
+          4625421997385443509,
+          4625417306041226188,
+          4625417306041226188,
+          null,
+          null
+        ],
+        "supported": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "use_tick": 1008,
+        "velocity_bits": [
+          4612794426006175744,
+          13821671626841784320,
+          13828219567014412288
+        ],
+        "wake_height_bits": 0,
+        "wave_height_bits": [
+          1075655650,
+          1033541532,
+          3158938696,
+          0
+        ],
+        "wet": true
+      },
+      {
+        "bed_bits": null,
+        "body": 0,
+        "current_bits": [
+          0,
+          0
+        ],
+        "depth_bits": 9218868437227405312,
+        "height_bits": 4612870210704113664,
+        "height_dt_bits": 4583364480091553792,
+        "index": 1,
+        "position_bits": [
+          1125340283,
+          1107301499
+        ],
+        "radius_bits": 1045220557,
+        "slope_bits": [
+          13815618283828674560,
+          13809790810461306880
+        ],
+        "sources_bits": [
+          4625421997385443509,
+          4625417306041226188,
+          4625417306041226188,
+          null,
+          null
+        ],
+        "supported": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "use_tick": 1008,
+        "velocity_bits": [
+          4612943173608538112,
+          13821123706052673536,
+          13827953604385832960
+        ],
+        "wake_height_bits": 0,
+        "wave_height_bits": [
+          1075655650,
+          1033541532,
+          3149986338,
+          0
+        ],
+        "wet": true
+      }
+    ],
+    "replay_position_m": [
+      147.33,
+      32.02
+    ]
+  }
+}

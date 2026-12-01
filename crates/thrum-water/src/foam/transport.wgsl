@@ -29,7 +29,9 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
             let d = wave.differential;
             let compression = d.x * d.z - d.y * d.y;
             let wind = foam_settings.time_wind.zw;
-            let crest = smoothstep(-0.08, 0.30, wave.height / max(water.scatter.w, 0.001));
+            let relative_height = wave.height / max(water.scatter.w, 0.001);
+            let crest = smoothstep(-0.08, 0.30, relative_height);
+            var ridge_birth = 1.0;
             // Only the most compressed crests break, and they whiten fast, so a
             // gale holds bright caps on open water: about 15% steady cover in
             // the fine level, near the whitecap fractions measured at sea.
@@ -47,8 +49,19 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
                 let rear = compression * crest_map_jacobian(displaced - sweep, shape, support);
                 let swept = 0.5 * (smoothstep(0.64, 0.27, front) + smoothstep(0.64, 0.27, rear));
                 breaking = mix(breaking, swept, shape.anchor_gain.w);
+                // The young stock is injected on the same tall parts of the
+                // compressed ridge the rendered crest rises from.
+                let group = crest_group(point, shape).x;
+                let lip = smoothstep(0.62, 1.16, relative_height) * mix(0.25, 1.7, group);
+                let exposed = support * shape.anchor_gain.w * (1.0 - smoothstep(0.01, 0.07, stocks.w));
+                ridge_birth = mix(1.0, lip, exposed);
+                // The bright lip foams briefly before the whitewater becomes
+                // the older film carried downwind by the transport kernel.
+                let shed = stocks.y * (1.0 - exp(-0.88 * dt * exposed));
+                stocks.y -= shed;
+                stocks.z += shed;
             }
-            let whitecap = pow(smoothstep(5.0, 18.0, length(wind)), 1.30) * crest * 3.2 * breaking;
+            let whitecap = pow(smoothstep(5.0, 18.0, length(wind)), 1.30) * crest * 3.2 * breaking * ridge_birth;
             let wake_break = 0.6 * max(0.0, length(wake.yz) - 0.46) *
                 (1.0 - hull.z) * smoothstep(0.08, 0.30, abs(wake.w));
             let shore = shore_rates(level, local, loss * 0.39);

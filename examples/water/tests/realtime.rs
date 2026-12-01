@@ -130,8 +130,13 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let mirror_cut = mirror && route == "mirror-cut";
     let wind_sweep =
         route == "wind-sweep" && matches!(super::settings(), super::Settings::OpticsSea(_));
-    let quarter_turn =
-        route == "wind-quarter-turn" && matches!(super::settings(), super::Settings::OpticsSea(_));
+    let live_quarter_turn = route == "live-wind-quarter-turn";
+    let quarter_turn = matches!(
+        route.as_str(),
+        "wind-quarter-turn" | "live-wind-quarter-turn"
+    ) && matches!(super::settings(), super::Settings::OpticsSea(_));
+    let gale_crest =
+        route == "gale-crest" && matches!(super::settings(), super::Settings::OpticsSea(_));
     let sea_vista =
         route == "sea-vista" && matches!(super::settings(), super::Settings::OpticsSea(_));
     let history_transitions =
@@ -258,6 +263,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_beach = temporal && surf && route == "beach-stability";
     let (extent, interval, opportunities, max_submissions) = if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)
+    } else if gale_crest {
+        ([2560, 1440], 6.5, 24.0, 156)
     } else if quarter_turn {
         ([2560, 1440], 9.0, 30.0, 270)
     } else if sea_vista && temporal {
@@ -481,12 +488,17 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         runtime.parameters(r#"{"wind.preset":"calm","camera.height":10,"camera.bearing":90,"camera.pitch":-18}"#)
             .expect("start the calm open-sea sweep");
     }
-    if quarter_turn {
+    if quarter_turn && !live_quarter_turn {
         runtime
             .parameters(
                 r#"{"camera.height":6,"camera.bearing":90,"camera.pitch":-13,"sun.elevation":35}"#,
             )
             .expect("fixed gale camera and sun");
+    }
+    if gale_crest || live_quarter_turn {
+        runtime
+            .parameters(r#"{"camera.height":10,"camera.bearing":90,"sun.elevation":60}"#)
+            .expect("held noon crest camera");
     }
     if sea_vista {
         runtime
@@ -568,6 +580,60 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             .parameters(r#"{"rain.rate":0,"rain.drying":0,"rain.time_scale":1}"#)
             .expect("soaked hold");
     }
+    let live_gale = if live_quarter_turn {
+        assert!(matches!(
+            super::settings(),
+            super::Settings::OpticsSea(super::Wind::Trade)
+        ));
+        runtime
+            .parameters(r#"{"wind.preset":"gale"}"#)
+            .expect("select Gale from Trade");
+        let start = Instant::now();
+        let mut settled = None;
+        while start.elapsed().as_secs_f64() < 5.0 || settled.is_none() {
+            assert!(
+                start.elapsed().as_secs_f64() < 15.0,
+                "live Gale response did not settle"
+            );
+            runtime.step().expect("warm live Gale");
+            device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("Gale warm-up");
+            while runtime.completed().expect("Gale completion").is_some() {}
+            let Some(clock) = runtime.host().last_submitted_clock() else {
+                continue;
+            };
+            let seconds =
+                (clock.tick.saturating_sub(1) as f64 + f64::from(clock.presentation_alpha)) / 60.0;
+            let report = report.lock().expect("water report");
+            settled = report
+                .submitted_forcing_witness
+                .as_ref()
+                .and_then(|witness| {
+                    let forcing = &witness.publication;
+                    let weight = forcing.transition().weight_at(seconds).ok()?;
+                    (forcing.revision() > 0 && weight >= 0.999).then(
+                        || json!({"revision":forcing.revision(),"tick":clock.tick,"weight":weight}),
+                    )
+                });
+        }
+        settled
+    } else {
+        None
+    };
+    let crest_start = 14.4;
+    if gale_crest {
+        for tick in (1..=24).rev() {
+            let time = crest_start - f64::from(tick) / 60.0;
+            runtime
+                .step_at(Duration::from_secs_f64(time))
+                .expect("warm the retained crest");
+            device
+                .poll(wgpu::PollType::wait_indefinitely())
+                .expect("crest warm-up");
+            while runtime.completed().expect("crest completion").is_some() {}
+        }
+    }
     runtime
         .enable_capture_with_limits(
             3,
@@ -580,6 +646,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         .expect("tap");
     let (file, encoding) = if wind_sweep
         || quarter_turn
+        || gale_crest
         || sea_vista
         || history_transitions
         || floating.is_some()
@@ -800,7 +867,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                     .expect("turn the live wind");
                 weather_edits.push(json!({"elapsed":elapsed,"wind_direction":90.0}));
             }
-        } else if !dive && !yard && !channel && !river && island.is_none() && floating.is_none() {
+        } else if !gale_crest
+            && !dive
+            && !yard
+            && !channel
+            && !river
+            && island.is_none()
+            && floating.is_none()
+        {
             runtime
                 .parameters(&format!(
                     r#"{{"camera.bearing":{}}}"#,
@@ -965,6 +1039,8 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             runtime.step_at(Duration::from_secs_f64(wet_start + elapsed))
         } else if let Some(start) = footfall_start {
             runtime.step_at(Duration::from_secs_f64(start + elapsed))
+        } else if gale_crest {
+            runtime.step_at(Duration::from_secs_f64(crest_start + elapsed))
         } else if late_channel {
             runtime.step_at(Duration::from_secs_f64(60.0 + elapsed))
         } else {
@@ -1233,6 +1309,14 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         }
     }
     receipt["profile_change"] = json!(profile_change);
+    if let Some(live) = live_gale {
+        receipt["live_gale"] = live;
+    }
+    if gale_crest {
+        receipt["clock"] =
+            json!("Offscreen::step_at at the retained crest plus monotonic elapsed time (1×)");
+        receipt["crest_start_seconds"] = json!(crest_start);
+    }
     receipt
 }
 fn drain(
