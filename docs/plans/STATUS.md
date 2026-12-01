@@ -354,7 +354,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A visitor starts and stops the rain, sets how fast things dry and takes the day from dawn to night, and the puddles and the wet ground mirror the scenery round them and hold up in motion, on the Mac and in Chrome (PUDDLES WP7): Not Started · [plan](PUDDLES/PLAN.md)
 - The game’s GPU tests wait for submitted work and advance the world on demand (TEST-SUPPORT WP7): Not Started · [plan](TEST-SUPPORT/PLAN.md)
 - The test supervisor reports the case outcome and exact retries recover under sustained contention (GATE-TIME WP23): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP23-review.md)
-- V1-FRAME-COST's design: Design Ready for Review · [design](V1-FRAME-COST/DESIGN.md) · [plan](V1-FRAME-COST/PLAN.md)
+- V1-FRAME-COST's design: Design Changes Requested · [design](V1-FRAME-COST/DESIGN.md) · [plan](V1-FRAME-COST/PLAN.md)
 
 ### Recently done
 
@@ -531,4 +531,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK | Waiting: On Dependency, BASELINE-GUARD:WP5 |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 29 Nov |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Design Ready for Review |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Design Changes Requested |
