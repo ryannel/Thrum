@@ -1621,3 +1621,14 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-01. Design review at `8dc29ae53df6`, finding 1. WP30–31 and WP33–35 close on the GPU budgets and the raw traces and marked game logs for required cadence brackets. WP17.7 and WP27.2 export the traces, check interval coverage and decide cadence before qualification. WP36 closes when all eleven wind arms are recorded. WP25 checks their coverage. [Timing windows](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
 - 2026-12-01. Finding 2. WP25.1 now requires the reviewer to match the accepted release and recompute all five wind comparisons from WP36’s retained OS times. WP19.4’s scripted cases retain automated coverage of the scorer in a clean checkout. [Wind protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20)
 - 2026-12-01. Design review at `7b7609eb3c2e`, Must Fix 1. WP30–31, WP33–35 and WP36 now check the same handoff for each timing-off arm. The scoped recorder identifies the owned kernel recording while live and retains it alongside that arm’s trace bundle, launch record and marked game records for offline review. WP17.7, WP27.2 and WP25.1 can recover presented times from those inputs to check coverage and score cadence. [Timing-off recording handoff](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+## WP28 Weather and Sun-path update repair
+
+- 2026-12-01. The 2 m Metal controls yielded little change from fixed compose outputs or the local
+  bank-lighting bypass. The noon readback saw cached lighting, with no local bank marches. Removing
+  the compose draw reduced its interval but left a substantial residual with the attachments still
+  bound. This directs WP29 toward traversal and scene-pass integration. [Attribution and replay](../../../.orchestrate/evidence/CLOUDS/WP28/README.md#wp281--matched-attribution)
+- The native local-volume map skips the unused heaped chord work. Sun paths retain verified clear
+  columns and batch high-Sun rows within the existing age bounds. The grazing integration is retained.
+  In the seed-39 fair valley the combined updates averaged 0.699 and 0.723 ms on two warmed
+  AppleTile release runs, against 3.380 ms landed. The Metal controls covered the column recipe and
+  checked a moved window and a placed caster cleared on the existing renderer. [Timing, images and controls](../../../.orchestrate/evidence/CLOUDS/WP28/README.md#wp282--weather-and-shade)

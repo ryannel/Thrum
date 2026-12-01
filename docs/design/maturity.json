@@ -3291,6 +3291,13 @@
         "device": "Apple M3 Max Metal and Chrome WebGPU. The 2560 × 1440 paired Metal record holds the weather-volume fills for 1×, 8× and 60× under shared load. Presented cadence is assigned to WP25.",
         "record": "../../.orchestrate/evidence/CLOUDS/WP24/README.md"
       },
+      "weather_update_repair_evidence": {
+        "implementation": "CLOUDS WP28 skips the unused heaped chord sum for native local volumes, retains proven-clear Sun columns and batches high-Sun rows within their age bounds. Both view and shade retain the same published weather keys.",
+        "correctness": "Metal controls covered column depth, weather keys and aprons, Sun path continuity, a caster cleared on the live renderer and identical placed shade with Sky enabled and in shade-only mode.",
+        "visuals": "Matched 2 m fair-valley views retain the shapes of the crowns, gaps and cast shadows, and the held sunset retains the backlit edges and sheltered bases.",
+        "device": "Apple M3 Max Metal, 67% AppleTile TAAU. The warmed weather and shade group averaged 0.699 and 0.723 ms on two release runs, against 3.380 ms landed. Integrated cloud frame cost remains assigned to WP29.",
+        "record": "../../.orchestrate/evidence/CLOUDS/WP28/README.md"
+      },
       "weather_shade_evidence": {
         "implementation": "CLOUDS M1/M13 CPU model and M2 Weather/Shade contribution",
         "correctness": "Mac Metal weather, integer cell, Sun-path, continuity and game integration probes; display-phase prediction through ramps matches real ticks, and submitted GPU mapping follows consumed targets without repeated-tick product writes; measured approximation limits are recorded separately",
