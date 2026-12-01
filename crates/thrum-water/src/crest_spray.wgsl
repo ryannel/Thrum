@@ -26,19 +26,19 @@ fn spray_hash(cell: vec2<f32>) -> f32 {
     let row = surface_vertex(point, 0u);
     if !row.owned || row.level - row.bed < 10.0 { return blank; }
     let stock = foam_at(point, vec4(0.0), 0.027 * wind + row.current).stocks.y;
-    if stock < 0.075 { return blank; }
+    if stock < 0.060 { return blank; }
     let wave = field_at(point, 0.5, row);
     let lifted = vec3(point.x, row.level, point.y) + wave.displacement.xyz;
     let support = crest_support(point, row, water.crest_now);
     let base_j = (1.0 + wave.slope.z) * (1.0 + wave.velocity.w) - wave.slope.w * wave.slope.w;
     let compression = base_j * crest_map_jacobian(lifted.xz, water.crest_now, support);
-    let birth = (1.0 - smoothstep(0.43, 0.74, compression))
-        * smoothstep(0.15, 0.65, wave.displacement.y / max(water.scatter.w, 0.01));
+    let birth = (1.0 - smoothstep(0.48, 0.80, compression))
+        * smoothstep(0.17, 0.62, wave.displacement.y / max(water.scatter.w, 0.01));
     let life = mix(0.54, 1.05, seed);
     let progress = fract(view.camera_xyz_time.w / life + seed);
     let age = progress * life;
     let envelope = smoothstep(0.0, 0.17, progress) * (1.0 - smoothstep(0.39, 1.0, progress));
-    let coverage = storm * birth * smoothstep(0.075, 0.31, stock) * envelope;
+    let coverage = storm * birth * smoothstep(0.060, 0.29, stock) * envelope;
     if coverage < 0.01 { return blank; }
     let origin = lifted + crest_shift(lifted, point, row, row.level, water.crest_now, false) - wave.velocity.xyz * age;
     let drift = (0.24 * wind + row.current) * age;

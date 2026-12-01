@@ -42,13 +42,13 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
         let fresh = openings * (1.0 - exp(-3.2 * stocks.y));
         // The transported aged stock supplies the direction. Spatial detail
         // does not rotate pre-existing trails when the live wind changes.
-        let lace = mix(0.16, 0.55, smoothstep(0.32, 0.65, breaks));
-        let aged = lace * smoothstep(0.014, 0.45, stocks.z);
+        let lace = mix(0.14, 0.36, smoothstep(0.32, 0.65, breaks));
+        let aged = lace * smoothstep(0.12, 0.69, stocks.z);
         let film = fresh + (1.0 - fresh) * aged;
         let grains = smoothstep(rank - 0.15, rank + 0.13, 0.12 + film);
         let detail = film * mix(0.29, 1.0, grains);
         let previous_cover = max(cover, smoothstep(0.30, 0.90, stocks.y));
-        let filtered_cover = max(stocks.y, 0.48 * stocks.z);
+        let filtered_cover = max(stocks.y, 0.24 * stocks.z);
         let local = mix(detail, 0.68 * filtered_cover, smoothstep(0.16, 1.6, footprint));
         return mix(previous_cover, local, exposed_cap * (1.0 - smoothstep(1.0, 6.0, footprint)));
     }
@@ -162,6 +162,12 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32
         * (1.0 - smoothstep(0.33, 0.83, jacobian));
     let sample = foam_at(mix(point.xz, rest, registered), far, drift);
     var stocks = sample.stocks;
+    // Uncompressed water can still carry the film, but the opaque fresh
+    // cover belongs to the lip. Fade this distinction across the far rings.
+    let open_gale = shape.anchor_gain.w * support * (1.0 - sample.distant_weight)
+        * (1.0 - smoothstep(0.008, 0.05, stocks.w));
+    let lip_cover = mix(0.32, 1.0, 1.0 - smoothstep(0.42, 0.94, jacobian));
+    stocks.y *= mix(1.0, lip_cover, open_gale);
     let fresh_front = stocks.y + sample.distant_weight * distant_front;
     // Dense shallow-water foam still leaves gaps between groups of bubbles.
     // Weight the coarse breakup by depth-limited power so offshore caps

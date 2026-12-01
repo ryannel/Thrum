@@ -133,18 +133,16 @@ fn gale_body_answers_match_checkpoint() {
     let Some(gpu) = thrum_test_support::gpu("Gale body answers", Some(wgpu::Backend::Metal)) else {
         return;
     };
-    let adapter = gpu.fresh_adapter();
-    let (device, queue) = adapter.device(
+    let (device, queue) = gpu.device(
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
     );
-    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&adapter.adapter, &device, 1);
+    let caps = thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
     let forcing = water_scene::island::Wind::Gale.forcing();
     let spectrum = thrum_sea_model::Spectrum::build(&forcing).expect("Gale spectrum");
     let mut profile = water_scene::profile(&spectrum);
     profile.smallest_force_wavelength_m = Some(0.30);
     profile.query = Some(QueryLimits { points: 2, max_age: 4 });
-    profile.optics = Some(thrum_water::Optics::default());
     let mut water = water_with_spectrum(Some((-1000.0, [-1.0; 2], 2.0)), profile, spectrum).with_crest_wind([19.0, 0.0]);
     water.enable_foam([19.0, 0.0]).expect("Gale foam");
     let eye = water_scene::camera_position(10.0, 90.0);
