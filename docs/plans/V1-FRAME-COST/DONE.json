@@ -434,8 +434,8 @@
           "statement": "When host conditions permit a matched repeat, the Mac Portable valley and exit rows handed over by WP4 have measured baseline and shipping repeat spread in the control and detailed arms. The account identifies the compared builds, including any launch fix, and retains the receipts and host traces for both orders.",
           "ask": "Can the reviewer reproduce each route's spread from the same build and arm in opposite orders, and do the attached host traces pass the WP4 cross-order screen for every reported spread?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/V1-FRAME-COST/WP8/portable-repeat.md",
           "verdict": "",
           "review": ""
         },
