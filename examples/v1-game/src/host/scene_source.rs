@@ -44,6 +44,7 @@ fn atmosphere_lighting(
     haze: Option<thrum_render::atmosphere::Aerosol>,
     medium: Option<MediumSource>,
     cloud_air_shadow: bool,
+    exit: bool,
 ) -> FrameLighting {
     let frame = AtmosphereFrame::new(
         sun.toward_sun,
@@ -56,9 +57,16 @@ fn atmosphere_lighting(
     .with_nightglow()
     .with_simulation_time(sun.simulation_time_seconds)
     .expect("the sampled game clock is finite");
-    let frame = haze.map_or(frame, |aerosol| {
-        frame.with_aerosol(aerosol).with_view_volume()
-    });
+    let frame = if let Some(weather) = haze {
+        frame.with_aerosol(weather).with_view_volume()
+    } else if exit {
+        // The populated valley layers subjects from metres to kilometres away.
+        // Set the clear-air visual range for the whole scene so its sky, direct
+        // and diffuse light, and forward aerial perspective use one medium.
+        frame.with_aerosol(aerosol(35_000.0, 0.6))
+    } else {
+        frame
+    };
     // The shared Sun path shades the air's direct solar source when the
     // visible world-light sky contributes cloud illumination.
     let frame = if cloud_air_shadow {
@@ -1193,6 +1201,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 haze,
                 self.medium,
                 crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
+                self.content == GameContent::Exit,
             )
         });
         let view = if self.valley_stars
@@ -1208,9 +1217,17 @@ impl SceneSource<PublishedPage> for GameScene {
             view
         };
         let view = match lighting {
-            FrameLighting::Atmosphere(_) => view
-                .with_incident_exposure(0.0, -12.0, 18.0)
-                .and_then(SyntheticView::with_low_light_adaptation),
+            FrameLighting::Atmosphere(_) => {
+                // Limit the camera's maximum gain in the exit so moonless
+                // airglow remains dim while the incident meter still reads it.
+                let min_ev = if self.content == GameContent::Exit {
+                    -4.25
+                } else {
+                    -12.0
+                };
+                view.with_incident_exposure(0.0, min_ev, 18.0)
+                    .and_then(SyntheticView::with_low_light_adaptation)
+            }
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
                 view.with_exposure(1.0 / 16_000.0)
             }
