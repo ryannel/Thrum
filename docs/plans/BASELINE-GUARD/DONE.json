@@ -212,7 +212,7 @@
           "ask": "Follow the configured command through orchestrate's lock queue, watchdog, three-attempt verdict and bisect in the CPU fixture. Is each worker queued before the waiter releases the resource, with its own pinned checkout and device capacity through cleanup? Do the two failure records identify distinct captures on the original SHA? At the good midpoint, does the same configured dispatcher invoke the legacy-only checkout's verifier and compare that revision's bytes under its caller-held locks?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/process-recovery/exact-dispatch.log",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/exact-dispatch.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         },
@@ -221,8 +221,8 @@
           "statement": "A busy quiet window leaves the main revision due before device work starts. A drained, reserved window runs both realtime selections once on that revision. Complete motion passes, explicitly incomplete motion is unjudged with its condition, and corrupt motion fails. Reservation loss before a terminal verdict leaves timing unjudged. A recorded terminal verdict survives loss of any one scheduling process and is published with its reason for the same run and revision. The quiet claim and GPU and merge capacity remain held until the last process started by the run exits, whichever process exits first. Release qualification requires exact and motion passes on the release revision.",
           "check": "PYTHONPATH=scripts python3 -m unittest test_exact_baselines.CaptureTiers.test_quiet_dispatch_and_verdict test_exact_baselines.CaptureTiers.test_quiet_process_loss",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/quiet-motion.log",
           "ask": "Read the controlled quiet-job tests for three independent runs. In the first, the scheduler receives SIGTERM after M2 records a digest failure, while a stage is draining. Does the published verdict retain the failure and its reason on the original run and revision? In the second, the motion supervisor receives SIGTERM while its capture lives in its own session. In the third, the verifier is killed while a stage it started is alive. In each run, do the quiet claim and the GPU and merge tickets exclude competing work while the surviving child or stage lives, then become available after it exits? Do the admission fixtures show that a missed window stays due and neither ordinary check can start or claim motion coverage?",
           "verdict": "fail",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
@@ -245,7 +245,7 @@
           "ask": "On both legacy exit paths, can each cleanup signal target be traced to a PID or process group the run started? Does the fixture observe an owned stage exit and the independent observer survive without a signal in the same working directory? Check that working directory is never used to select a signal target.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/process-recovery/legacy-cleanup.log",
+          "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/legacy-cleanup.log",
           "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         }

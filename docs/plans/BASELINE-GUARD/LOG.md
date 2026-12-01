@@ -350,3 +350,8 @@
   crash while a same-directory observer received no signal. The coverage audit verified the retained
   clean Metal and Chrome run, the realtime dispatch fixture and the reference pins.
   [Target evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/process-recovery/review-notes.md)
+
+- 2026-12-01 WP4.2 now exercises SIGTERM with the capture stage in a separate session. The scheduler
+  identifies the detached stage by the inherited run token and holds the quiet claim and GPU and merge
+  tickets through its exit before publishing the supervisor failure. All four configured checks passed
+  on the Mac. [Target evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/README.md)
