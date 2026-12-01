@@ -3,7 +3,7 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/WATERS/design-review.md",
-    "commit": "b8eccbdecdfa44a78f4d8ad9706bc7712ae09d86",
+    "commit": "c5e8cb35bb559985b878bd147cf15b5bb7bc49e6",
     "hash": "a701b04912e94b99737b1bcc00579db59be31eada516d47f2556d5a93f3530c9",
     "by": "review",
     "host": "codex",
@@ -16,15 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 79847,
-      "cached": 1191168,
-      "output": 5611,
+      "input": 57548,
+      "cached": 636416,
+      "output": 2990,
       "turns": 1
     },
-    "at": "2026-12-01T01:25:33Z",
-    "items_owed": [
-      "WP32"
-    ]
+    "at": "2026-12-01T17:11:53Z"
   },
   "work_packages": {
     "WP1": {
@@ -6598,6 +6595,32 @@
       "at": "2026-11-30T09:30:17Z",
       "items_owed": [
         "WP31"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/WATERS/design-review-61.md",
+      "commit": "b8eccbdecdfa44a78f4d8ad9706bc7712ae09d86",
+      "hash": "a701b04912e94b99737b1bcc00579db59be31eada516d47f2556d5a93f3530c9",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 79847,
+        "cached": 1191168,
+        "output": 5611,
+        "turns": 1
+      },
+      "at": "2026-12-01T01:25:33Z",
+      "items_owed": [
+        "WP32"
       ]
     }
   ]
