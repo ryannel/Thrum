@@ -249,3 +249,8 @@
 - 2026-12-01 Planned WP10 before WP8 from the builder checkpoint `97e0be2b93c2`. WP10 places the scatter
   and balloon work after ATMOSPHERE WP18 and supplies new-root equality receipts. WP8 resumes the day sweep
   after the main check repair in BASELINE-GUARD WP5 and covers the pruned WP7 timings in its existing sitting.
+- 2026-12-01 Design review, Must Fix 1. WP10.2 and WP10.3 judge group drift against a fixed terrain
+  landmark at ordinary playback size during the settled 20 seconds of the held route on all three rows.
+- 2026-12-01 Design review, Must Fix 2. WP10.5 and WP10.6 require both culling commands to compare each
+  arm's drawn manifest hash and generation with the exit flythrough pins. The WP8.8 receipts retain
+  those observations with the pixel equality results, including the Direct reference and Metal repeat.

@@ -170,6 +170,10 @@ in view at the authored stops. Sample the shipped terrain triangles for footing.
 
 Vary the positions and heights of the bounded balloon loops in loose groups with clear sky between them.
 Give the closest envelopes enough curvature and a legible hanging basket at the ordinary view distance.
+Choose loop travel and spacing so a player can follow groups drifting smoothly relative to a fixed
+terrain landmark at ordinary playback size. Judge this on all three rows of the revised exit scene
+using the 20 seconds of `exit-held.json` after the camera settles. Use the six stops and flythrough
+to judge silhouettes, spacing and the stop cues along the route.
 Distance, backlight and darkness come from the shared environment. Keep the 1,500 translating movers,
 existing cooked mesh rows and deterministic generator. Apply the existing mesh sizing rule to changed
 detail and record the cost on the two Mac recipes with the Chrome row alongside.
@@ -179,8 +183,12 @@ the six presets and the bare valley's cook. Review the stop cues before staging 
 calibration and `exit --calibrate-comparison` for the configured rows. Run `check --exit` and
 `exit --compare` against the retained result and log old and new hashes. Run the bare valley's canonical
 `check`; if the reviewed lighting moved its grids, refresh those at the same identity and thresholds,
-with the cause and hashes. Rerun the two exit culling equality commands on the new cook and retain the
-compact receipts, including the observed publication, until WP8 closes.
+with the cause and hashes. Rerun the two exit culling equality commands on the new cook. Each arm,
+including the Direct reference and the Metal DirectControl repeat, reads its drawn manifest hash and
+generation from its own game's residency report for the draws being compared. The command accepts
+equality only when both values are present and match the flythrough's `cooked_root` and
+`cooked_generation` in every arm. Keep each arm's observed pair with the equality result, build and
+route identity in the compact receipt for WP8.8.
 [Calibration](#what-the-three-rows-are-held-to-wp75) · [Culling](#culling-on-the-assembled-scene)
 
 ### Movers translate on closed loops under one registered rule
