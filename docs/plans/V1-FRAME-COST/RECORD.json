@@ -913,12 +913,12 @@
       "ends_stretch": true
     },
     "WP9": {
-      "definitions": "0c50f5ae204982c6afab2dbb93e6cd76f709e51a54e3d6620b1f8e6c45598d8a",
+      "definitions": "a152a2bfbcd6491912c636a86c946dee112bca06654d7e0e8decc2d048a2c0de",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile can",
-        "at": "2026-12-01T15:28:36Z"
+        "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?'",
+        "at": "2026-12-01T17:08:11Z"
       }
     },
     "WP10": {
@@ -972,11 +972,15 @@
     {
       "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile candidate that can hold 120 Hz on both routes at 67% output or above. The 1 Dec quiet sitting on the integrated V1-FRAME-COST WP4 candidate at 67%: valley served 631/721 intervals, exit 2,121/2,696; GPU p50/p95 7.681/12.690 ms valley and 7.117/8.840 ms exit against an 8.33 ms interval. A main-branch check checkout ran during the takes, so some misses are outside load. V1-FRAME-COST WP8 found 0 ms repeatable recovery. The owner's bar is 'Optimise, keep 67%': never lower the floor. Plan the next frame-cost work where it belongs (most likely V1-FRAME-COST): profile the valley's GPU tail by pass and cut what is actually expensive with modern techniques, until an integrated candidate holds 120 Hz at 67% on both routes; then WP17 reruns its sitting. The builder's handoff, .orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md, and branch build/apple-presentation at 4680422f5c42 (unmerged; read with `git show`) hold the takes and the per-submission GPU tails. A plan you keep ends with `KEEP APPLE-PRESENTATION WP17: builder: <where the plan provides it>`.",
       "at": "2026-12-01T15:28:36Z"
+    },
+    {
+      "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?', the owner said: 'Move it after V1'. docs/plans/VISION.md now records it (1 December entry). Replan so the V1 exit no longer waits for it: SHOWCASE WP8 (the exit) must not depend on APPLE-PRESENTATION WP17, and nothing else on the exit's road may wait on WP17 or V1-FRAME-COST WP9/WP10. Keep WP17, WP9 and WP10 as they are, to run straight after the exit; the 67% floor ('Optimise, keep 67%') still holds. The showcase's motion record at the exit should report the outstanding full-screen 120 Hz run rather than gate on it; windowed 120 Hz and everything else in the exit stay as agreed. Change only what this decision needs, in SHOWCASE, APPLE-PRESENTATION, V1-FRAME-COST and the module list.",
+      "at": "2026-12-01T17:08:11Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T15:28:36Z"
+    "at": "2026-12-01T17:08:11Z"
   },
   "design_history": [
     {

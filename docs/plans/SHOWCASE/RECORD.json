@@ -454,12 +454,12 @@
       }
     },
     "WP8": {
-      "definitions": "e99b3975785c761d80347c7915d7c53959c2914fe5c6bdff6837bc71bfa15037",
+      "definitions": "950e1e46564c6d6b28a58a0381b3a3743de7baf9434e9c90d2ccb213c9ef42c9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix ",
-        "at": "2026-11-27T05:00:15Z"
+        "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?'",
+        "at": "2026-12-01T17:08:11Z"
       },
       "ends_stretch": true
     },
@@ -662,11 +662,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-11-27T05:00:15Z"
+    },
+    {
+      "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?', the owner said: 'Move it after V1'. docs/plans/VISION.md now records it (1 December entry). Replan so the V1 exit no longer waits for it: SHOWCASE WP8 (the exit) must not depend on APPLE-PRESENTATION WP17, and nothing else on the exit's road may wait on WP17 or V1-FRAME-COST WP9/WP10. Keep WP17, WP9 and WP10 as they are, to run straight after the exit; the 67% floor ('Optimise, keep 67%') still holds. The showcase's motion record at the exit should report the outstanding full-screen 120 Hz run rather than gate on it; windowed 120 Hz and everything else in the exit stay as agreed. Change only what this decision needs, in SHOWCASE, APPLE-PRESENTATION, V1-FRAME-COST and the module list.",
+      "at": "2026-12-01T17:08:11Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-27T05:00:15Z"
+    "at": "2026-12-01T17:08:11Z"
   },
   "design_history": [
     {
