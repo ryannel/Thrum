@@ -464,7 +464,7 @@
       "items": [
         {
           "id": "WP9.1",
-          "statement": "On both complete governed Apple tile routes at 67%, the profile groups submissions by GPU span above and within 8.33 ms. It accounts for executed passes, native segments, queue and inter-pass gaps, missed deadlines and unresolved time. A matched valley comparison distinguishes repeatable frame work from the outside load in the 1 December takes.",
+          "statement": "On both complete governed Apple tile routes at 67%, the profile groups submissions by whether their GPU span exceeds 1/120 s. It accounts for executed passes, native segments, queue and inter-pass gaps, missed deadlines and unresolved time. A matched valley comparison distinguishes repeatable frame work from the outside load in the 1 December takes.",
           "ask": "Can the reviewer reproduce the two historical cohorts and their largest spans from the named submissions, then trace the same fields on the comparable repeat? For a representative valley tail and the worst hitch, show the measured pass intervals, gaps or bounds, observer and host load. For an occupied-slot miss, show the occupied submissions and completion/retirement clocks where observed. Do unmatched clocks and submissions remain explicitly unresolved?",
           "target": "mac-metal",
           "builder_result": "open",
@@ -514,9 +514,9 @@
         },
         {
           "id": "WP10.3",
-          "statement": "One identified integrated release serves exactly one actual present call in every 120 Hz interval on the full authored valley and exit, capture off, on the built-in M3 Max panel at forced 67% output. Raw interval ledgers and the build, route and settings records identify both qualifying takes. The offline check recomputes coverage and present counts and rejects an omitted interval, late or shared call, truncated route, wrong workload or mixed release.",
+          "statement": "On one identified integrated release, every measured 120 Hz interval on the full authored valley and exit contains exactly one actual present call by timestamp, with capture off on the built-in M3 Max panel at forced 67% output. Raw interval ledgers and the build, route and settings records identify both takes. The offline check accepts a sole call from a warm-up request in the first interval of an otherwise qualifying take. It rejects an omitted target, an interval containing zero or multiple calls, a truncated route, a wrong workload or a mixed release.",
           "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost full-refresh-candidate",
-          "ask": "Reconcile the compact inputs with the original capture-off ledgers and build record. Does the route clock include targets with no callback, and does each actual call fall once inside its own interval from first tick through last on both routes? Verify the same integrated release hash, resolved recipe, output and governor. Do the load records cover the entire takes, including existing main-check processes?",
+          "ask": "Reconcile the compact inputs with both capture-off ledgers. From the first route tick through the last, does the route clock include every target, including those with no callback? Does counting actual present calls by timestamp give exactly one in each measured interval, including when the request came during warm-up? Verify the integrated release hash, resolved recipe, output and governor for both takes. Do the load records cover both complete takes, including existing main-check processes?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

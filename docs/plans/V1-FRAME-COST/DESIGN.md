@@ -341,7 +341,7 @@ established 0 ms repeatable recovery.
 [Per-submission joins](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/gpu-tail-by-submission.md) ·
 [WP8 stopping record](../../../.orchestrate/evidence/V1-FRAME-COST/WP8/stopping.md)
 
-| Detailed route | GPU span p50 / p95 | Submissions over 8.33 ms | p95 excess |
+| Detailed route | GPU span p50 / p95 | Submissions over 1/120 s | p95 excess |
 |---|---:|---:|---:|
 | Bare valley | 7.681 / 12.690 ms | 188 of 498 | 4.36 ms |
 | Populated exit | 7.117 / 8.840 ms | 274 of 2,518 | 0.51 ms |
@@ -398,8 +398,14 @@ supported cut. A rejected trial earns zero and leaves the delivery item open.
 **Candidate proof at the floor.** Prebuild the integrated release and run a capture-off cadence take on each
 complete route at forced 67% output and requested 120 Hz, Apple tile, MetalFX, EDR and live governor. Use the
 existing WP17 interval accounting from `4680422f5c42` or its integrated equivalent. A request-rate override is
-permitted for this candidate proof and recorded. Both takes must serve every target interval exactly once,
-including targets with no callback in the denominator. The lead can batch these two takes in a reserved
+permitted for this candidate proof and recorded. From the first route tick through the last, count actual present
+calls by timestamp in each target interval, including targets with no callback. Every interval must contain
+exactly one call. In the retained valley take, submission 194 crossed its request target by 8.7 μs. Its
+requesting interval was empty, and its call served the following interval. At the warm-up boundary, the same
+crossing serves the first measured interval if it contains only that call. Request lateness helps explain
+an empty interval. [WP17 refresh account](../APPLE-PRESENTATION/DESIGN.md#the-requested-frame-rate-at-full-screen-wp11)
+
+The lead can batch these two takes in a reserved
 candidate sitting for 1× smoothness after profiling and repairs. Drain already-running checkouts, tests and
 compilers under the admission hold before quiet takes and verify process/load samples through each route.
 Retain all attempts. Repeat host-only interruptions in comparable conditions. Route a frame-side miss back to
@@ -408,7 +414,8 @@ repair. Use GPU percentiles to guide the next trial and actual present calls to 
 Hand WP17 the integrated revision and executable SHA-256, reproduction commands, route hashes and bounds,
 resolved settings, both raw ledgers, load traces and matched timing/image evidence. Extend the existing offline
 cost checker with `full-refresh-candidate` and compact route-clock, interval and call inputs in the module's
-fixtures. Independently reconstruct interval coverage from the route clock and call timestamps. Exercise
-omitted targets, late/shared calls, curtailed bounds, wrong settings and mismatched builds. Keep bulk traces in
+fixtures. Independently reconstruct interval coverage from the route clock and call timestamps. Accept the
+warm-up crossing when every measured interval contains one call. Reject an omitted target, an empty interval,
+an interval with multiple calls, curtailed bounds, wrong settings or mismatched builds. Keep bulk traces in
 the evidence folder. WP17 then runs fresh selection and unforced closing takes under its own rules and owns
 registry promotion.

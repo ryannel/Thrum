@@ -60,3 +60,5 @@
 - 2026-12-01 WP9 profiles the valley tail from the failed WP4 sitting. WP10 delivers the integrated repair and both capture-off interval ledgers at 67% before APPLE-PRESENTATION WP17 runs again. [Sitting and pass timings](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/README.md)
 
 - 2026-12-01 WP9 starts after SHOWCASE WP8 closes V1. WP10 hands the integrated 67% candidate to APPLE-PRESENTATION WP17 for the full-screen 120 Hz sitting. [Owner decision](../VISION.md)
+
+- 2026-12-01 Design review Must Fix 1. WP10.3 and the candidate proof now count actual present calls in each measured interval by timestamp, as APPLE-PRESENTATION WP17 does. A warm-up request can serve the first measured interval. Zero or multiple calls fail that interval. Adopted the WP9.1 suggestion to compare GPU spans to exactly 1/120 s so the historical cohorts are reproducible. [Design review](../../../.orchestrate/evidence/V1-FRAME-COST/design-review.md)
