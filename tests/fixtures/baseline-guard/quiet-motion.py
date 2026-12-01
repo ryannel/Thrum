@@ -46,11 +46,16 @@ def stage(command, *, root, environment, stream, name, output, baseline, motion)
         if case in ('corrupt', 'interrupted-corrupt'):
             print('render-stall-motion: producer frame digest differs', file=stream)
             code = 1
-        if case == 'incomplete':
+        if case in ('incomplete', 'contradictory-unjudged', 'incomplete-wrong-revision'):
+            condition = 'apple-tile-route-motion: writer deadline'
             manifest.update(passed=False, could_not_judge=True,
-                            incomplete_capture='apple-tile-route-motion: writer deadline')
+                            incomplete_capture=condition, failures=[condition])
+            if case != 'contradictory-unjudged':
+                manifest['runs'].pop('apple-tile-route-motion')
             code = 75
-        if case == 'wrong-revision':
+        if case == 'contradictory-pass':
+            manifest['runs']['apple-tile-route-motion']['complete'] = False
+        if case in ('wrong-revision', 'incomplete-wrong-revision'):
             manifest['revision'] = 'another-revision'
     verifier.save(directory / 'manifest.json', manifest)
     return code

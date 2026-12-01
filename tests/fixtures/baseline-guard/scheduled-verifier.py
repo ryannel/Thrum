@@ -1,4 +1,5 @@
 """Small CPU verifier installed as a revision's own verify --full in a fixture repository."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -12,6 +13,7 @@ common = Path(subprocess.check_output(
     ['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], text=True).strip())
 orchestrate = common / 'orchestrate'
 control = orchestrate / 'fixture'
+mode = (control / 'mode').read_text() if (control / 'mode').exists() else ''
 run = uuid4().hex
 activation = Path('scripts/exact_images_dispatch.py').is_file()
 assert activation or Path('legacy-only').is_file()
@@ -39,7 +41,38 @@ with (control / 'runs.jsonl').open('a') as events:
     passed = Path('refs/image').read_bytes() == Path('fresh-image').read_bytes()
     record = Path('tmp/baseline-guard') / f'verify-{run}' / 'record.json'
     record.parent.mkdir(parents=True)
-    record.write_text(json.dumps({'revision': revision, 'passed': passed, 'seconds': 51 if activation else 1,
-                                  **({} if passed else {'error': 'final sample: exact byte mismatch'})}))
-    emit(phase='terminal', passed=passed)
-raise SystemExit(0 if passed else 1)
+    entries = json.loads(Path('.config/exact-baselines.json').read_text())['baselines']
+    _, *browser = entries
+    wasm = hashlib.sha256(b'proving bundle').hexdigest()
+    comparisons = {entry['id']: {'passed': True, 'records': entry['records']} for entry in browser}
+    for matrix, arms, count in (
+        ('apple_tile_m1', ['apple-tile-night-linear', 'apple-tile-night-sdr', 'apple-tile-scene-linear',
+                           'apple-tile-sdr', 'apple-tile-sun-linear', 'apple-tile-sun-sdr', 'portable-night-linear',
+                           'portable-night-sdr', 'portable-scene-linear', 'portable-scene-linear-repeat',
+                           'portable-sdr', 'portable-sdr-repeat', 'portable-sun-linear', 'portable-sun-sdr'], 14),
+        ('apple_tile_m2', ['apple-tile-bgra8', 'apple-tile-bgra8-srgb', 'portable-bgra8', 'portable-bgra8-srgb'], 4),
+    ):
+        comparisons[matrix] = {'passed': True, 'comparisons': count}
+        if activation:
+            comparisons[matrix].update(selection='fixed', arms=arms)
+    receipt = {'revision': revision, 'passed': passed, 'seconds': 51 if activation else 1,
+               'baselines': [entry['id'] for entry in entries], 'comparisons': comparisons}
+    if activation:
+        receipt.update(selection='fixed', wasm_artifact_hashes={'v1_game_bg.wasm': wasm})
+        for entry in browser:
+            comparisons[entry['id']]['instantiated_wasm_sha256'] = wasm
+    code = 0 if passed else 1
+    if mode == 'first-incomplete':
+        turns = {row['run'] for row in map(json.loads, (control / 'runs.jsonl').read_text().splitlines())
+                 if row['revision'] == revision and row['phase'] == 'terminal'}
+        if not turns:
+            condition = 'writer deadline'
+            receipt.update(passed=False, could_not_judge=True, incomplete_capture=condition, error=condition)
+            code = 75
+    if code == 1:
+        receipt['error'] = 'final sample: exact byte mismatch'
+    if mode == 'missing-comparison':
+        comparisons.pop(browser[-1]['id'])
+    record.write_text(json.dumps(receipt))
+    emit(phase='terminal', passed=receipt['passed'], exit=code)
+raise SystemExit(code)

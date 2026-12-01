@@ -329,7 +329,7 @@ def run_verifier(tree, worker, loop, identity, stopping):
         try:
             fixed = (tree / 'scripts/exact_images_dispatch.py').is_file()
             verifier = (tree / 'scripts/exact_baselines.py').read_text()
-            validate_pass(tree, report, fixed=fixed, proving=fixed or 'instantiated_wasm_sha256' in verifier)
+            validate_pass(tree, report, fixed=fixed, proving=fixed or '--wasm-receipt' in verifier)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             return 1, f'invalid exact verifier passing record: {error}'
         return 0, 'exact verification passed'

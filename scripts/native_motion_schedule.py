@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Run the lead's quiet native-motion batch or check the records for a release."""
 import argparse
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import fcntl
+import gzip
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -11,12 +14,18 @@ import sys
 import time
 from uuid import uuid4
 
-from exact_images_dispatch import CHECK, WORKER_LOCK, device_command, git, orchestrate, prune_archives, put, read, validate_pass
+from exact_baselines import NATIVE_MATRICES, validate_matrix
+from exact_images_dispatch import (CHECK, WORKER_LOCK, device_command, git, orchestrate, prune_archives, put, read,
+                                   validate_pass)
 
 CHECK_GATE = 'native-motion-checks.lock'
 
 
-def busy_work(loop, root, profile):
+class BusyWindow(ValueError):
+    """A competing check already holds its admission lock."""
+
+
+def busy_work(loop, root, profile, *, starting=True):
     busy = loop.agents_working(root, profile)
     loops, _ = loop.live_loops(loop.repository_of(loop.git_common_dir(root)), clean=False, processes=False)
     for row in loops:
@@ -24,7 +33,7 @@ def busy_work(loop, root, profile):
             busy.append(f"checks-only build {row.get('module') or ''} {row.get('work_package') or ''}".strip())
     for name in profile['main_checks']:
         flight = loop.main_check_flight(loop.main_check_dir(root, name))
-        if flight and flight['state'] in ('retrying', 'starting'):
+        if flight and (flight['state'] == 'retrying' or starting and flight['state'] == 'starting'):
             busy.append(f"main-branch check {name} ({flight['state']})")
     common = Path(loop.git_common_dir(root)) / 'orchestrate' / 'locks'
     for name in (WORKER_LOCK, 'gpu', 'chrome'):
@@ -40,6 +49,23 @@ def run_checks(loop, root, arguments):
         loop.quiet_wait(root, loop.profile(root), what='checks-only build')
         return subprocess.run([sys.executable, os.environ['ORCHESTRATE_SCRIPT'], 'run', '--checks-only',
                                *arguments], pass_fds=(gate.fileno(),)).returncode
+
+
+def hold_check_admission(loop, root, profile, revision, stack):
+    """Close the installed scheduler's early builder and merge paths while quiet."""
+    state = loop.loop_dir(root)
+    modules = set(loop.modules_at(root, profile, revision)) | set(loop.modules_here(root, profile))
+    for module in sorted(modules):
+        # run --checks-only takes this lock before it registers or runs item checks.
+        hold = loop.take_file_lock(state / f'run-{module.upper()}.lock')
+        if hold is None:
+            raise BusyWindow(f'{module} has a builder or checks-only run')
+        stack.enter_context(hold)
+
+    def busy(_message):
+        raise BusyWindow('a competing merge check is active or queued')
+
+    stack.enter_context(loop.held('merge', root, what='native motion reservation', waiting=busy))
 
 
 def reservation(path):
@@ -69,28 +95,41 @@ def motion_child(loop, root, revision, token, folder):
     path = records.pop()
     try:
         record = read(path)
-        if record.get('revision') != revision or record.get('selection') != 'realtime' or 'seconds' not in record:
+        seconds = record.get('seconds')
+        if (record.get('revision') != revision or record.get('selection') != 'realtime'
+                or type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
             raise ValueError('wrong revision, selection or incomplete record')
         for captured in path.parent.iterdir():
             if captured.is_file() and captured.suffix in ('.gz', '.log', '.json'):
                 (folder / captured.name).write_bytes(captured.read_bytes())
         if code == 0 and record.get('passed') is True:
+            if record.get('error') or record.get('could_not_judge') or record.get('incomplete_capture'):
+                raise ValueError('contradictory passing motion verdict')
+            expected = {}
+            for name in NATIVE_MATRICES:
+                manifest = json.loads(gzip.decompress((path.parent / f'{name}-manifest.json.gz').read_bytes()))
+                if manifest.get('passed') is not True or manifest.get('failures'):
+                    raise ValueError(f'{name}: realtime manifest did not pass')
+                expected[name] = validate_matrix(tree, name, 'realtime', manifest, record)
+            if record.get('comparisons') != expected:
+                raise ValueError('passing motion record differs from realtime matrix receipts')
             return {'result': 'pass', 'reason': 'both realtime matrices passed'}
         if code == 75 and record.get('passed') is False and record.get('could_not_judge') is True:
             condition = record.get('incomplete_capture')
-            if isinstance(condition, str) and condition.strip():
+            if isinstance(condition, str) and condition.strip() and record.get('error') == condition:
                 return {'result': 'unjudged', 'reason': condition}
         return {'result': 'fail', 'reason': record.get('error') or f'inconsistent motion verdict (exit {code})'}
-    except (OSError, ValueError, AttributeError) as error:
+    except (OSError, EOFError, ValueError, AttributeError, KeyError, TypeError) as error:
         return {'result': 'fail', 'reason': f'unreadable motion record: {error}'}
 
 
 def batch(loop, root, profile, release=None):
-    with (loop.loop_dir(root) / CHECK_GATE).open('a') as gate:
-        return reserved_batch(loop, root, profile, release, gate)
+    with ExitStack() as stack:
+        gate = stack.enter_context((loop.loop_dir(root) / CHECK_GATE).open('a'))
+        return reserved_batch(loop, root, profile, release, gate, stack)
 
 
-def reserved_batch(loop, root, profile, release, gate):
+def reserved_batch(loop, root, profile, release, gate, stack):
     observed = time.time_ns()
     state = loop.loop_dir(root) / 'native-motion'
     state.mkdir(parents=True, exist_ok=True)
@@ -146,6 +185,10 @@ def reserved_batch(loop, root, profile, release, gate):
     try:
         if busy := busy_work(loop, root, profile):
             return defer('busy quiet window: ' + ', '.join(busy))
+        try:
+            hold_check_admission(loop, root, profile, revision, stack)
+        except BusyWindow as error:
+            return defer(f'busy quiet window: {error}')
         folder = state / 'runs' / token
         folder.mkdir(parents=True)
         with loop.held('gpu.alone', root, what=f'native motion {revision}') as capacity:
@@ -154,7 +197,7 @@ def reserved_batch(loop, root, profile, release, gate):
                 return defer('quiet reservation lost before motion')
             # A competing scheduled check might have passed its admission gate just
             # before the claim. Recheck after device admission, before running a child.
-            busy = [job for job in busy_work(loop, root, profile) if job != 'gpu has competing work']
+            busy = [job for job in busy_work(loop, root, profile, starting=False) if job != 'gpu has competing work']
             if busy:
                 return defer('busy quiet window: ' + ', '.join(busy))
             defer('motion started; a terminal record is pending')
@@ -167,9 +210,10 @@ def reserved_batch(loop, root, profile, release, gate):
             current = reservation(quiet)
             if current != claim and result['result'] != 'fail':
                 result = {'result': 'unjudged', 'reason': 'quiet reservation lost; ' + result['reason']}
-            busy = [job for job in busy_work(loop, root, profile) if job != 'gpu has competing work']
+            busy = [job for job in busy_work(loop, root, profile, starting=False) if job != 'gpu has competing work']
             if busy and result['result'] != 'fail':
-                result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)}
+                result = {'result': 'unjudged', 'reason': 'competing work during motion: ' + ', '.join(busy)
+                          + '; ' + result['reason']}
             record = {**result, 'revision': revision, 'at': loop.now(), 'run': token}
             capacity['exit'] = report_code(record)
             put(folder / 'dispatch.json', record)
