@@ -242,3 +242,6 @@
   leave the median unchanged, as it did in the sunrise control.
 
 - 2026-12-01 WP8 retains windowed 120 Hz and the full-screen cadence record at shipping settings. The exit lists the full-screen 120 Hz run as owed under post-V1 APPLE-PRESENTATION WP17. [Owner decision](../VISION.md)
+- 2026-12-01 Design review, Must Fix 1. WP8.6 now checks both existing takes against the ordinary V1 window.
+  Each must report 1920×1080 backing and drawable extents at unforced 100% output scale throughout the route.
+  The governor still chooses the internal render scale. WP8.8 cites this proof for the windowed exit claim.

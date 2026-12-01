@@ -519,7 +519,10 @@ In the paused-builder sitting, run the release game with capture off. Use the ex
 cooked root and the populated exit flythrough from first tick to last. The Mac witness qualified by
 `PLATFORM-RUNTIME-MAC` records when the OS reports each submitted drawable was presented.
 
-**Windowed 120 Hz (WP8.6).** On the Apple recipe the ordinary window requests the panel's full 120 Hz.
+**Windowed 120 Hz (WP8.6).** Run both Apple recipe takes in the ordinary V1 window with its unforced 120 Hz
+request. In each take the game's output record must show a 1920×1080 backing extent and a 1920×1080 drawable
+extent throughout the route, at the shipping windowed output scale of 100% with `output_scale_forced` false.
+The governor chooses the internal render scale before reconstruction.
 Keep both takes, every presented interval, and the host load for every attempt. The witness rounds intervals
 to whole refresh periods. An interval rounded to one period counts as one refresh even if it slightly exceeds
 8.33 ms. List each missed refresh with its place on the route. An isolated miss is excused only when the record

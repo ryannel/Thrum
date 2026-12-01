@@ -524,8 +524,8 @@
         },
         {
           "id": "WP8.6",
-          "statement": "On the built-in display, the capture-off release game holds windowed 120 Hz in two takes of the populated exit flythrough on the Apple recipe. Both use the exit configuration, its cooked root and the unforced windowed rate. The record retains every OS-reported presented interval from the first route tick to the last and lists every take with host load.",
-          "ask": "Do both windowed takes show the exit row, its cooked root and a resolved 120 Hz request without an override? Does the qualified PLATFORM-RUNTIME-MAC witness cover every submission in each take? For each interval it classifies as a missed refresh, does the record identify its route position, show that the delay lay outside the game and show that the miss did not recur there in the other take?",
+          "statement": "On the built-in display, the capture-off release game holds the ordinary 1920×1080 V1 window at 120 Hz in two takes of the populated exit flythrough. Both use the Apple recipe, the exit configuration and its cooked root, and the shipping windowed rate and output scale. The record lists every take with host load and retains every OS-reported presented interval from the first route tick to the last.",
+          "ask": "Does each take show the Apple exit row, its cooked root and an unforced 120 Hz request? Throughout each route, does the game report backing and drawable extents of 1920×1080 pixels, output scale 100% and output_scale_forced false? Does the qualified PLATFORM-RUNTIME-MAC witness cover every submission in each take? For each missed refresh, does the record identify its route position, show an external cause and show that the other take was clear there?",
           "target": "mac-metal",
           "needs": {
             "type": "access",
