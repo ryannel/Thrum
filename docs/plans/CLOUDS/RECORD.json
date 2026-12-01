@@ -3290,7 +3290,7 @@
         {
           "verdict": "fail",
           "commit": "c39025ab8be2f23b0b4db3a61dddafdea92a4c61",
-          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review-1.md",
           "items": {
             "WP26.1": "pass",
             "WP26.2": "pass"
@@ -3326,6 +3326,38 @@
             "turns": 1
           },
           "at": "2026-12-01T02:12:45Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "db03c983ec0c5041c3919a7337b6a6da2008c7ee",
+          "review": ".orchestrate/evidence/CLOUDS/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Local-volume traversal skips directed clouds and their ground shadows",
+              "repeat": false
+            }
+          ],
+          "summary": "WP26 fails because selecting local volumes makes all three directed clouds and their ground shadows disappear in the shipped cloud gallery. Both WP26 items pass, and all three previous Must Fix findings are resolved. The owner accepted the four fair-weather pans at `628b0d2d3` and asked for further sunset work in WP27.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 257791,
+            "cached": 15228416,
+            "output": 28658,
+            "turns": 1
+          },
+          "at": "2026-12-01T05:40:49Z"
         }
       ],
       "authorised": {
