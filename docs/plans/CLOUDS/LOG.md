@@ -1590,3 +1590,10 @@ The cost record calls for an isolated ground pass with matching slice values.
   construct the selected Shade through the same path. The refresh-age overlay
   decodes sparse sky ages and displays current surface stops at age zero.
   [Review fixes and target evidence](../../../.orchestrate/evidence/CLOUDS/WP26/review-fixes/README.md)
+- 2026-12-01. Local-volume view and overlay traversal now retain spans that
+  intersect the placed-cloud footprint. The Sun path integrates placed
+  extinction across every height slice, including skipped procedural bins.
+  The three directed gallery clouds and their three ground shadows are visible
+  again on Metal and portable Chrome WebGPU. A Metal readback matches the
+  placed body against the CPU field and clears both products when the body is
+  removed. [Gallery captures and readback](../../../.orchestrate/evidence/CLOUDS/WP26/gallery-repair/README.md)
