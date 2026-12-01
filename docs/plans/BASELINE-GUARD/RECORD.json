@@ -299,7 +299,7 @@
         {
           "verdict": "fail",
           "commit": "adb0bab7c8f46b50bfe05b13a264211a177b08fd",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review-2.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -342,6 +342,51 @@
             "turns": 1
           },
           "at": "2026-12-01T05:28:40Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "19361a90846a77ad9ca6d5b51047d6d08c69ed80",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "fail",
+            "WP4.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Scheduler loss masks a recorded motion integrity failure",
+              "item": "WP4.2",
+              "different": "The prior scheduler-loss finding concerned a live child and early release. Here cleanup finishes under reservation, but the supervisor publishes unjudged after the verifier has recorded a terminal digest failure.",
+              "repeat": false
+            },
+            {
+              "name": "A motion supervisor exit frees capacity while its capture is alive",
+              "item": "WP4.2",
+              "different": "The scheduling parent stays alive and publishes a failure. The detached supervisor exits, leaving its separate capture session alive after the parent releases admission and GPU capacity.",
+              "repeat": false
+            },
+            {
+              "name": "Legacy capture cleanup targets unrelated process groups by working directory",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because losing the quiet scheduler can turn an already recorded M2 digest failure into an unjudged result, and losing the motion supervisor can release capacity while its capture is still running. Legacy exact-image cleanup also selects unrelated processes by working directory. The fixed-image proof passes all 42 native comparisons and all 1,924 Chrome samples.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 120967,
+            "cached": 2640512,
+            "output": 12176,
+            "turns": 1
+          },
+          "at": "2026-12-01T08:45:50Z"
         }
       ],
       "authorised": {
