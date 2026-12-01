@@ -35,6 +35,7 @@ args['sprite-speed'] = '0.05';
 args.dpr = '1';
 args['wasm-receipt'] = 'off';
 args['exit-record'] = 'off';
+args['day-sweep'] = 'off';
 args['frame-cost'] = 'off';
 args['capture-source'] = '';
 args.culling = 'default';
@@ -62,6 +63,10 @@ const exitRecord = args['exit-record'];
 if (!['off', 'flythrough', 'day'].includes(exitRecord) ||
     (exitRecord !== 'off' && (args.mode !== 'realtime' || args.scene !== 'exit' || args.control !== 'off'))) {
   throw new Error('Exit frame records require the capture-off real-time exit scene');
+}
+if (!['off', 'on'].includes(args['day-sweep']) ||
+    (args['day-sweep'] === 'on' && (args.scene !== 'exit' || exitRecord !== 'off' || !args['route-file']))) {
+  throw new Error('A day sweep needs the exit scene on an authored route, outside an exit frame record');
 }
 const frameCost = args['frame-cost'];
 if (!['off', 'control', 'detailed', 'fixed'].includes(frameCost) ||
@@ -325,9 +330,10 @@ try {
   }
   manifest.load_before = loadavg();
   const exitQuery = exitRecord === 'off' ? '' : `&exit-record=${exitRecord}`;
+  const sweepQuery = args['day-sweep'] === 'on' ? '&day-sweep=on' : '';
   const costQuery = frameCost === 'off' ? '' : `&frame-cost=${frameCost}`;
   const cullingQuery = args.culling === 'default' ? '' : `&culling=${args.culling}`;
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${costQuery}${cullingQuery}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;

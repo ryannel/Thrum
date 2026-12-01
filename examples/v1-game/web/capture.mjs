@@ -12,6 +12,7 @@ const governed = query.get('governor') === 'on';
 const exitRecord = query.get('exit-record');
 const frameCost = query.get('frame-cost');
 const routeRecord = exitRecord || frameCost;
+const daySweep = query.get('day-sweep') === 'on';
 const detailedRecord = exitRecord || frameCost === 'detailed';
 const scene = query.get('scene') ?? 'day';
 const spriteScroll = scene === 'sprites-scroll';
@@ -178,6 +179,7 @@ async function runCapture() {
     if (!chartProof) game.route_render_scale(108);
     if (!game.enable_route_governor()) fail('the prepared capture route refused the governor');
   }
+  if (daySweep && !routeRecord) game.begin_exit_solar_sweep(route.origin_tick, route.origin_tick + route.keys.at(-1).tick);
   if (routeRecord) {
     const last = route.origin_tick + route.keys.at(-1).tick;
     if (exitRecord === 'day') game.begin_exit_solar_sweep(route.origin_tick, last);

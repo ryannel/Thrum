@@ -539,6 +539,7 @@ fn capture_game_with_route_limit(
     cloud_capture: bool,
     capture_cooked: Option<CaptureCooked>,
 ) -> Result<HostedGame<WindowGame>, String> {
+    let solar_sweep = capture_solar_sweep()?;
     Ok(HostedGame(WindowGame {
         demo: crate::selected_setup()?
             .game_controls()
@@ -564,10 +565,27 @@ fn capture_game_with_route_limit(
             .map(|text| RouteInput {
                 text,
                 start: RouteStart::Immediate,
-                solar_sweep: None,
+                solar_sweep,
                 chart_jump: None,
             }),
     }))
+}
+
+/// A real-time capture route's day cycle: the same `[[first, last], [from, to]]` sweep the window takes.
+#[cfg(feature = "proving")]
+fn capture_solar_sweep() -> Result<Option<WindowSolarSweep>, String> {
+    let Ok(value) = crate::content::launch_value("THRUM_CAPTURE_SOLAR_SWEEP") else {
+        return Ok(None);
+    };
+    let (ticks, hours): WindowSolarSweep =
+        serde_json::from_str(&value).map_err(|error| format!("capture solar sweep: {error}"))?;
+    if ticks[0] >= ticks[1]
+        || ticks[1] - ticks[0] > 1800
+        || !((0.0..24.0).contains(&hours[0]) && (0.0..=24.0).contains(&hours[1]))
+    {
+        return Err("invalid capture solar sweep".to_owned());
+    }
+    Ok(Some((ticks, hours)))
 }
 
 #[cfg(feature = "proving")]
