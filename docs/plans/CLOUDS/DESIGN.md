@@ -81,8 +81,8 @@ judges it. No interface with another module changed. Revised that day after the 
 never answered as clear. A heaped cell's [column form](#the-weather-volume) keeps the column's optical depth.
 [The weather map](#the-weather-map) holds the deck's own column apart, and a ray skips only what the texels it
 would have read call empty. The weather volume is [filled a part a tick and read between two keys](#the-weather-volume),
-because a whole fill on each tick of a time-lapse cannot fit a frame. WP25 takes
-[the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) again on the production form qualified by WP17.7.
+because a whole fill on each tick of a time-lapse cannot fit a frame. WP36 records and WP25 scores
+[the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) again on the accepted renderer with requalified fair weather.
 Revised once more that day after the review of those fixes (five findings, the last round). The volume shows
 [one shown tick](#the-weather-volume), by a weight made from the ticks its keys hold, after a reset and after
 ticks that arrive together. The drawn sky is held to
@@ -1353,10 +1353,26 @@ took 16.788 and 16.384 ms at the median. Separately, the weather map and far Sun
 averaged over 1 ms including idle submissions. The weather volume averaged about 0.04 ms.
 Changing its fill cadence would buy little and risk cloud life at 60×. [Attribution and replay controls](../../../.orchestrate/evidence/CLOUDS/WP17/merged-fair/replan-attribution.md)
 
-**Isolate the costs first (WP28).** WP28 and WP29 each reserve the machine with `alone`.
-Use WP28's reservation for the attribution pairs and weather and shadow update budget,
-and WP29's for the integrated 2 m development bracket. Use the release 2 m window and the handoff's 67% witness.
-Record load with each pair and repeat a contaminated comparison in a quiet interval. Hold camera, tick range, both weather keys, light, depth, history warm-up, phase
+**Timing windows.** WP28 and WP29 build and screen under recorded shared load. WP17 and WP27
+qualify the player views and fixtures from saved receipts. Shared-load GPU controls use `gpu`.
+A control that needs exclusive device capacity can take `gpu.alone` for that run.
+Only WP30–31 (fair at one eye height each), WP33–35 (one sunset-candidate workload each)
+and WP36 (the eleven-arm wind series) take
+the repository quiet window. Each runs the prepared bracket directly. The preceding ordinary
+package builds and identifies the executable and form digest, cooks the valley, prepares both timing
+modes, verifies the display and rehearses the launch settings. Keep those inputs available by
+checkpoint across worktrees. A timing sitting lasts only the warmed arms and the protocol's bounded
+repeat. Save the raw receipts and release the window. A missing input, inconclusive baseline or
+confirmed miss ends the sitting immediately with the available evidence and a `BLOCKED` handoff.
+Diagnosis, code changes, rebuilding, offline trace export, fixture refresh, visual review and
+owner decisions run outside the reservation.
+If a repair changes a measured workload, the lead schedules the affected brackets on the new
+prebuilt checkpoint before qualification.
+
+**Isolate the costs first (WP28).** Resume the saved repair and matched controls on
+`build/clouds-wp26@8a6da097c`. The two warmed update means at `73a4eb29d` were 0.699 and
+0.723 ms. Compare any further attribution arms under recorded load in the release 2 m window
+with the handoff's 67% witness. Hold camera, tick range, both weather keys, light, depth, history warm-up, phase
 and extents fixed. Keep production trace and substitute constant compose outputs with the
 same coverage, draws, blending, attachment formats, loads and stores. Separately keep
 production compose and bypass just the local bank lighting in the trace, holding occupied
@@ -1435,9 +1451,10 @@ window settings before timing. A diagnostic shader, an occluded arm, missing Wor
 updates or a mismatched extent makes a bracket unusable. The archived failing measurements
 must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
-that explain the saving. WP29 hands off a release checkpoint that fits both limits in the
-2 m development bracket, with the accepted noon pans replayed on both targets and the held
-low Sun checked for loss of relief. WP17 takes the fresh qualification on the landed repair.
+that explain the saving. WP29 screens the 2 m window against both limits under recorded load,
+replays the accepted noon pans on both targets and checks the held low Sun for loss of relief.
+A clear performance miss returns to the builder. The decisive 2 m window receipt comes from
+WP30 on the prebuilt repair and also counts toward WP17.7. WP31 takes the 40 m receipts.
 
 **Qualification (WP17).** Judge the repaired checkpoint against the owner-accepted seed-39
 player pans at both heights on Metal and portable Chrome, in real time at 1×. Give the
@@ -1484,7 +1501,7 @@ WP26 frame spans and individual pass records above for the repair comparison. [C
 | Cloud reconstruction and scene compose together | 0.20 ms |
 | All other cloud work, including weather and occupancy updates, Sun paths, ground and far transmittance, overlay and cloud-induced work in shared passes | 0.35 ms |
 
-For WP17.7, run the quiet warmed release Apple window at 1920×1080 on the built-in
+For WP17.7, WP30 (2 m) and WP31 (40 m) run the quiet warmed release Apple window at 1920×1080 on the built-in
 120 Hz display, 67% scene render scale on each axis, ordinary TAAU, capture off. At 2 m and
 40 m separately bracket the candidate with clouds off before and after. Hold camera (away from
 the Sun), seed, wind, solar setting, weather progression, output, governor and non-cloud settings
@@ -1726,11 +1743,12 @@ under [WP17’s qualification rules](#form-selected-from-shipped-skies).
 Keep phase evaluation per ray, reuse occupied light tiles for local depth and cache directional
 environment colours across rays. The extra order adds arithmetic on the same depth. Charge all
 new work, including any tile and environment updates, under the [WP17.7 protocol](#gameplay-cost-wp177).
-WP27 runs alone for its warmed capture-off measurements. On Metal use 1920×1080 output,
+WP32 prepares the trial and passes its visual inspection on the local trial branch. On that prebuilt
+trial, WP33 times the held sunset, WP34 the descent and WP35 fair noon. On Metal use 1920×1080 output,
 1286×724 draw at 67% and a 643×362 cloud layer. Chrome keeps its portable 960×540 layer at the
 same output. At 2 m and 40 m, bracket each of three workloads with clouds off before and after:
 the held view toward the low Sun, the original WP17 fair view, and the fair showcase descent.
-For the descent, warm each arm before +3°, then replay WP27.1’s solar trajectory from +3° through
+For the descent, warm each arm before +3°, then replay the WP32.1 trial’s solar trajectory from +3° through
 0° to −6° at the same rate on the same scene ticks in all three arms. Record solar elevation and
 lighting refreshes by submission alongside GPU intervals. Charge the updates the descent triggers,
 including directional tile and environment work, at their observed frequency over the full descent.
@@ -1746,7 +1764,8 @@ full-screen receipts if the candidate preserves the qualified fair work and sett
 the two digests and show from the production changes and active passes that the fair path still
 executes the same work, including shared updates and composition. Where that equivalence cannot
 be shown, repeat both full-screen brackets for the affected fair height on the sunset digest.
-Refresh WP17.5’s first-frame fixture on the qualified digest. WP25 uses the accepted build and its refreshed fixture.
+WP27 reads these receipts and refreshes WP17.5’s first-frame fixture on the qualified digest.
+WP36 records the accepted build and WP25 scores it against that fixture.
 
 **Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
 failure. Keep each checkpoint, digest, clips, cost receipts and verdict. Count a changed production
@@ -2362,7 +2381,7 @@ The owner's bar of 17 November 2026 ([the request](#the-request), and
 - **Held refresh has one judge.** Whether the player sees a new frame at every refresh while clouds drift is
   decided once, for the weather sky under the fair preset, in WP20, by
   [the wind series](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) and the times the OS
-  reports each frame reached the display. WP25 takes the same series on the fair workload requalified on the WP27 release candidate,
+  reports each frame reached the display. WP25 scores WP36’s series on the fair workload requalified on the WP27 release candidate,
   because WP20's series ran before the weather volume existed. WP12.6 records the finished sky's presented cadence and investigates
   each refresh it misses, and decides nothing. A `realtime` inspection judges where each frame puts the
   clouds, by that frame's display time. A refresh its capture skipped fails no inspected item.
@@ -2562,14 +2581,12 @@ recorded as that; the setup is fixed and the whole series is taken again.
 and not held awake between them. WP19 takes the series beside other work, under the `gpu` lock, as a record:
 it fails on a series that is not a measurement or on a lost refresh with no place, and no count or stall
 decides it.
-WP20 takes it once with no other agent working, and there the rule decides. WP20 is the sitting this design
-asks for by name under [the project settings' rule for timing](../../../ORCHESTRATE.md#targets), because
-smoothness at 1× is judged in it: its done-when entry is `"alone": true` and its check holds `gpu.alone`. The
-exclusive GPU lock alone is not enough. Under it, the 40 m/s run and the turn left 267 and 349 of 2,412
-opportunities unserved. A review has no quiet window, so a reviewer reads the series the script took in the
-sitting. A cloud run that does not hold ends the sitting: the builder ends `BLOCKED` with the series, the
-places of that run's losses and each stall that stands out, and the repair is planned as work beside other
-builders, as WP19's is.
+WP20 took its deciding series with no other agent working. Its completed review stands.
+WP36 is the named sitting for the accepted renderer under [the project timing rule](../../../ORCHESTRATE.md#targets).
+A GPU lock cannot exclude concurrent builds. Under `gpu.alone`, the 40 m/s run and the turn left 267 and 349 of
+2,412 opportunities unserved. The reviewer reads the recorded series. A failed wind verdict
+ends WP25 with the series, the places of the losses and each stall that stands out. Repairs
+run beside other builders.
 
 **The rule is fixed before the sitting.** WP19 builds the command that applies it, and proves it there on
 scripted presented times with known answers (WP19.4), the three runs above among them, so the one attended
@@ -2611,16 +2628,18 @@ Sun-path refill in one frame is 5 to 17 ms at 2560×1440 under load, more than a
 remedy that lowers a sample count, an extent or a refresh fraction is [risk 1](#risks)'s and brings the stills
 and sequences it changes back for inspection.
 
-**The procedural sky is held again (WP25).** WP25 runs the accepted WP27 renderer whose fair workload passed WP27.2 against the WP17.7 limits. WP20's series ran on `bea780010a58`, before
+**The procedural sky is held again (WP25).** WP25 scores WP36’s recording of the accepted WP27 renderer whose fair workload passed WP27.2. WP20's series ran on `bea780010a58`, before
 [the weather volume](#the-weather-volume). Its result stands for the sky that ran. The volume adds work on
 every tick: the volume's fill, and a read of the volume at each density sample inside its reach. WP24.5's
 and WP17.5's records put that cost beside the old one, and they are tripwires. Neither sees the display, and
-a `realtime` inspection judges where frames put the clouds and not whether each refresh got one. So WP25,
-after WP27 has qualified its final renderer, takes the wind series once more with no other agent working: the same eleven
-runs, the same launch settings, the same witness and the same rule, by the `hold` command WP19 built and
-proved. It is `"alone": true` and its check holds `gpu.alone`, as WP20's does. A cloud run that does not hold
-ends the sitting `BLOCKED` with the series, as in WP20, and the repair is planned beside other builders. The
-volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
+a `realtime` inspection judges where frames put the clouds and not whether each refresh got one.
+WP27 prepares the accepted release binary, cooked content and Instruments witness and verifies
+display access under ordinary load. The existing `hold --scene wind` entry builds and cooks
+in its setup. Provide a capture-only entry to the same eleven-arm protocol with those prepared
+inputs. WP36 takes one series with no other agent working. Retain each native trace and its
+owned presentation events for offline export. WP25 decodes the arms with the existing
+presented-time witness and recomputes both flanking limits from the OS times. A failed
+series is retained for diagnosis and repair under ordinary load. The volume gives the first places to look. A fill that passes over the parts no live cell stands in is smaller
 and draws the same. Increasing the presentation delay and its half-delay key spacing reduces regular fill
 work and increases lag. That change brings WP17.4's lives and WP17.8's motion sequences back. A shorter reach or a coarser voxel is [risk 1](#risks)'s kind of remedy and brings WP17's
 stills and sequences back for inspection.
@@ -3639,8 +3658,8 @@ water scene, WP11.5 uses `scripts/check_water_browser.mjs`.
   look in a record's `pass_gpu_ns` and `resources` for names that contain `weather volume`, in each
   clouds-visible run, and read the runs `check` measured from the last line it prints. WP24.5's also reads
   each shade run's `weather_speed`, which the tool already writes, and its
-  `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP25's command writes
-  its series to a new folder beside WP20's; link it from WP25's evidence.
+  `maximum_weather_volume_fill_ns`, which stands beside `maximum_sun_refill_ns`. WP36 writes
+  the wind recordings under `.orchestrate/evidence/CLOUDS/WP36/wind/`. Link the scored series from WP25’s evidence.
 - **Maturity.** The ledger's `E1.clouds` row is kept current from WP2, with implementation, correctness, visuals
   and device apart. At WP12.9 link WP17’s fair verdict and WP27’s owner-approved sunset, each with its renderer and cost record.
 - **The bar.** [How the module is proved](#how-the-module-is-proved) governs every work package not yet Done.

@@ -1613,3 +1613,7 @@ The cost record calls for an isolated ground pass with matching slice values.
 3. WP17.7 matches replay inputs, scale and effects to the four accepted WP26 pans. Its timed Metal arm must use the sampling policy seen in the repaired player view at that extent, including any 4×4 stable interiors. WP17.5 retains its five benchmark overrides. [Qualification items](DONE.json)
 
 Took the frame-rate suggestion. Each full-screen receipt records the game’s 120 Hz request alongside the panel rate, so a launch capped at 60 Hz can be identified before judging missed refreshes. [Full-screen protocol](DESIGN.md#gameplay-cost-wp177)
+
+- 2026-12-01. The lead paused WP28 after its quiet reservation covered building from 13:13 to 15:05.
+  Resume at `build/clouds-wp26@8a6da097c` with its [Metal attribution and update receipts](../../../.orchestrate/evidence/CLOUDS/WP28/README.md).
+  WP30–31 time the fair repair, WP33–35 time the prebuilt sunset trial and WP36 records wind after acceptance. Build, fix, inspection and owner turns use the ordinary schedule.

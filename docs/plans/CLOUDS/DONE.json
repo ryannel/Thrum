@@ -1090,7 +1090,6 @@
       "name": "With clouds drifting, the player sees a new frame as steadily as in the same game without them, in its ordinary window on the Mac",
       "status": "done",
       "depends_on": [],
-      "alone": true,
       "quality_bar": "Smooth at the display's full refresh, as the project's bar asks of a shipped game's sky: in the game as a player runs it, a drifting sky costs the player no new frame that the same game without clouds shows, and stands still no longer at once than that game does, by the times the OS reports each frame reached the display.",
       "items": [
         {
@@ -2126,7 +2125,6 @@
       "name": "The fair valley updates its weather and cloud shadows within the cloud budget",
       "status": "not_started",
       "depends_on": [],
-      "alone": true,
       "quality_bar": "The WP26 seed-39 valley retains its cloud field and the shadows it casts. The 1 December merged-fair release bracket is the timing reference. The three WP17.7 allocations guide the split of the 1.00 ms cloud budget.",
       "items": [
         {
@@ -2158,13 +2156,12 @@
       "name": "The repaired fair sky keeps its crowns and clearings at gameplay cost",
       "status": "not_started",
       "depends_on": [],
-      "alone": true,
       "quality_bar": "The four owner-accepted WP26 noon pans at 628b0d2d3 set the look. The held WP26 sunset is the low-Sun regression reference. The 1.00 ms all-cloud mean and 8.33 ms frame median apply to the release game.",
       "items": [
         {
           "id": "WP29.1",
-          "statement": "On Metal the integrated view, compose and update repairs fit the fair 2 m development bracket with WorldLight, ordinary TAAU and cloud shadows.",
-          "inspect": "Do the complete-cycle capture-off off/on/off receipts on one release checkpoint at 67% in the 1920\u00d71080 window show a combined cloud mean \u22641.00 ms and a whole-frame median \u22648.33 ms? Charge shared scene work, temporal resolve, dirty light tiles and update peaks under WP17.7. Compare fresh rays, occupied steps, resolve/compose coverage and bytes with the control that motivated each change. Retain the checkpoint, settings and production digest for WP17.",
+          "statement": "The integrated release checkpoint is ready for fair-weather qualification. Its 2 m development screen accounts for view, compose and update work with the production settings.",
+          "inspect": "Compare the capture-off off/on/off arms at 67% in the 1920\u00d71080 Metal window with WorldLight, ordinary TAAU and cloud shadows. Do complete-cycle means, whole-frame medians and the recorded load show where the checkpoint stands against 1.00 ms and 8.33 ms? Charge shared scene work, resolve, dirty light tiles and update peaks under WP17.7. Compare fresh rays, occupied steps, coverage and bytes with the matched controls. Does the handoff identify the binary, content, form digest, ready runner and verified launch settings for both heights and extents? A marginal or load-contaminated screen goes to WP30 for the deciding 2 m bracket.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2186,6 +2183,46 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP30",
+      "name": "The fair sky meets the window and full-screen budgets at 2 m",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "WP17.7 requires a combined cloud mean \u22641.00 ms, a whole-frame median \u22648.33 ms and presented cadence within one lost refresh and one refresh of longest stall of the worse fitting off flank.",
+      "items": [
+        {
+          "id": "WP30.1",
+          "statement": "At 2 m, the prebuilt WP29 release passes the WP17.7 GPU and presented-time criteria in the comparison window and at full screen.",
+          "ask": "From the saved 2 m off/on/off receipts, verify the binary and form digest, 67% scale, active effects, complete cycles, fit of both off flanks and the two GPU limits at each extent. Do the timing-off OS witness at actual full screen and any witness triggered in the window pass both cadence limits? Verify the request and panel both ran at 120 Hz in full screen. Apply the bounded repeat and peak rules in DESIGN.md.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP31",
+      "name": "The fair sky meets the window and full-screen budgets at 40 m",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "WP17.7 requires a combined cloud mean \u22641.00 ms, a whole-frame median \u22648.33 ms and presented cadence within one lost refresh and one refresh of longest stall of the worse fitting off flank.",
+      "items": [
+        {
+          "id": "WP31.1",
+          "statement": "At 40 m, the prebuilt WP29 release passes the WP17.7 GPU and presented-time criteria in the comparison window and at full screen.",
+          "ask": "From the saved 40 m off/on/off receipts, verify the binary and form digest, 67% scale, active effects, complete cycles, fit of both off flanks and the two GPU limits at each extent. Do the timing-off OS witness at actual full screen and any witness triggered in the window pass both cadence limits? Verify the request and panel both ran at 120 Hz in full screen. Apply the bounded repeat and peak rules in DESIGN.md.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP17",
       "name": "The valley clouds hold their form, low-Sun relief and motion at gameplay settings",
       "status": "not_started",
@@ -2193,7 +2230,6 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "depends_on": [],
-      "alone": true,
       "quality_bar": "The four owner-accepted WP26 fair pans at 628b0d2d3 set the reference for crown relief, connected shoulders and clearings on both targets. Use Burning Shores for depth and Red Dead Redemption 2 for directional relief at a 10\u00b0 Sun. Apply the corresponding rows of DESIGN.md\u2019s Cloudscape inspection.",
       "items": [
         {
@@ -2290,17 +2326,105 @@
       ]
     },
     {
+      "id": "WP32",
+      "name": "A sunset candidate passes the valley inspections on Metal and Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The coastal sunset in Horizon Forbidden West: Burning Shores (Nubis\u00b3 slide 188, upper left) sets the bar for a luminous opening, depth between banks and glowing edges against cool shadow. The Red Dead Redemption 2 riders scene sets the bar for modelling within a single cloud and light shared with the land. The owner judges whether the sunset is gorgeous after the lead judges the whole view. The four accepted WP26 pans set the fair noon reference. WP17\u2019s Low Sun inspection sets the fair 10\u00b0 reference on both targets.",
+      "items": [
+        {
+          "id": "WP32.1",
+          "statement": "The lead judges the held sunset gorgeous on Metal and Chrome. The same candidate passes the sunset inspection through twilight, preserves the accepted noon pans and WP17\u2019s fair 10\u00b0 relief, and retains field agreement wherever the stripe repair changes density or its reconstruction.",
+          "inspect": "Would you stop to watch this sunset from the valley floor? Record the lead\u2019s whole-look yes or no on both unmarked 1\u00d7 player clips. Compare the held 2 m view with WP26 at matched framing and exposure and with the shipped coastal scene. Apply DESIGN.md\u2019s Sunset inspection on both targets to the held view and turn, both fair sunset presets, showcase-sunset-sun in overcast, and its fair +3\u00b0 to \u22126\u00b0 descent with the cloud-off control. Do the luminous rims, warm flanks, cool recesses and separate low banks hold through the turn and descent? Compare the 2 m and 40 m noon pans with the approved clips. At fair 10\u00b0 on Metal and Chrome, do WP17\u2019s toward, across and away views pass the Low Sun row, including light direction across the procedural and placed overlap? If the stripe repair changes density or its reconstruction, do the predicted shoulder and opening and the affected WP17.7 view and Sun optical-depth comparisons pass at both heights? Match the candidate evidence to one checkpoint and digest.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP32.2",
+          "statement": "The sunset trial can be measured directly from the release binary that produced the approved views.",
+          "ask": "Are the trial commit, binary hash, form digest, cooked valley, ready GPU and OS-witness launch commands and the two heights and extents identified? For each fair full-screen height, does the comparison with WP30 or WP31 establish equivalent work and settings, or schedule a fresh bracket there?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP33",
+      "name": "The sunset candidate meets the held sunset budgets at both heights",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "WP17.7 requires a combined cloud mean \u22641.00 ms, a whole-frame median \u22648.33 ms and presented cadence within one lost refresh and one refresh of longest stall of the worse fitting off flank.",
+      "items": [
+        {
+          "id": "WP33.1",
+          "statement": "The prebuilt WP32 trial passes the WP27.2 GPU and presented-time criteria for held sunset at 2 m and 40 m in the comparison window and at actual full screen.",
+          "ask": "For held sunset, do the retained off/on/off receipts for both heights identify the WP32 trial binary and form digest, fitting off flanks, 67% scale and production effects? Check complete-cycle cloud mean \u22641.00 ms and frame median \u22648.33 ms, including shared work. Do both cadence limits pass in every triggered window witness and at each full-screen height with game and panel at 120 Hz? Verify the held WP26 framing and solar hour 17.9 in each arm.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP34",
+      "name": "The sunset candidate meets the twilight descent budgets at both heights",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "WP17.7 requires a combined cloud mean \u22641.00 ms, a whole-frame median \u22648.33 ms and presented cadence within one lost refresh and one refresh of longest stall of the worse fitting off flank.",
+      "items": [
+        {
+          "id": "WP34.1",
+          "statement": "The prebuilt WP32 trial passes the WP27.2 GPU and presented-time criteria for twilight descent at 2 m and 40 m in the comparison window and at actual full screen.",
+          "ask": "For twilight descent, do the retained off/on/off receipts for both heights identify the WP32 trial binary and form digest, fitting off flanks, 67% scale and production effects? Check complete-cycle cloud mean \u22641.00 ms and frame median \u22648.33 ms, including shared work. Do both cadence limits pass in every triggered window witness and at each full-screen height with game and panel at 120 Hz? Do the three arms traverse the same ticks from +3\u00b0 through 0\u00b0 to \u22126\u00b0, with the on arm charged for the tile and environment updates it triggers? Replay the same descent for each timing-off witness.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP35",
+      "name": "The sunset candidate meets the fair noon budgets at both heights",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "WP17.7 requires a combined cloud mean \u22641.00 ms, a whole-frame median \u22648.33 ms and presented cadence within one lost refresh and one refresh of longest stall of the worse fitting off flank.",
+      "items": [
+        {
+          "id": "WP35.1",
+          "statement": "The prebuilt WP32 trial passes the WP27.2 GPU and presented-time criteria for fair noon at 2 m and 40 m in the comparison window and at actual full screen.",
+          "ask": "For fair noon, do the retained off/on/off receipts for both heights identify the prepared trial or its permitted fair reference, fitting off flanks, 67% scale and production effects? Check complete-cycle cloud mean \u22641.00 ms and frame median \u22648.33 ms, including shared work. Do both cadence limits pass in every triggered window witness and at each full-screen height with game and panel at 120 Hz? Use fresh window brackets. At each full-screen height accept the WP30 or WP31 GPU and cadence receipts only if WP32 established equivalent fair work and settings for that height. Otherwise verify fresh GPU and cadence brackets on the trial.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP27",
       "name": "The owner accepts a gorgeous sunset over the valley clouds",
       "status": "not_started",
       "depends_on": [],
-      "alone": true,
       "quality_bar": "The coastal sunset in Horizon Forbidden West: Burning Shores (Nubis\u00b3 slide 188, upper left) sets the bar for a luminous opening, depth between banks and glowing edges against cool shadow. The Red Dead Redemption 2 riders scene sets the bar for modelling within a single cloud and light shared with the land. The owner judges whether the sunset is gorgeous after the lead judges the whole view. The four accepted WP26 pans set the fair noon reference. WP17\u2019s Low Sun inspection sets the fair 10\u00b0 reference on both targets.",
       "items": [
         {
           "id": "WP27.1",
-          "statement": "The lead judges the held sunset gorgeous on Metal and Chrome. The same candidate passes the sunset inspection through twilight, preserves the accepted noon pans and WP17\u2019s fair 10\u00b0 relief, and retains field agreement wherever the stripe repair changes density or its reconstruction.",
-          "inspect": "Would you stop to watch this sunset from the valley floor? Record the lead\u2019s whole-look yes or no on both unmarked 1\u00d7 player clips. Compare the held 2 m view with WP26 at matched framing and exposure and with the shipped coastal scene. Apply DESIGN.md\u2019s Sunset inspection on both targets to the held view and turn, both fair sunset presets, showcase-sunset-sun in overcast, and its fair +3\u00b0 to \u22126\u00b0 descent with the cloud-off control. Do the luminous rims, warm flanks, cool recesses and separate low banks hold through the turn and descent? Compare the 2 m and 40 m noon pans with the approved clips. At fair 10\u00b0 on Metal and Chrome, do WP17\u2019s toward, across and away views pass the Low Sun row, including light direction across the procedural and placed overlap? If the stripe repair changes density or its reconstruction, do the predicted shoulder and opening and the affected WP17.7 view and Sun optical-depth comparisons pass at both heights? Match the candidate evidence to one checkpoint and digest.",
+          "statement": "The sunset submitted for acceptance is the visually approved WP32 trial.",
+          "ask": "Do the checkpoint, form digest, held player clips and lead verdict in the owner submission match the trial that passed WP32.1?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2330,30 +2454,54 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP27.4",
+          "statement": "The accepted sunset checkpoint and its refreshed fair fixture are ready for a capture-only wind sitting.",
+          "ask": "Does the prepared wind command launch the identified release binary with the cooked valley and installed Instruments template, record the eleven WP20 arms and preserve the source traces for offline scoring? Verify setup, display access and the binary, content and witness identities before WP36 starts.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP25",
-      "name": "With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them",
+      "id": "WP36",
+      "name": "The accepted renderer records one quiet wind series on the built-in display",
       "status": "not_started",
       "depends_on": [],
       "alone": true,
       "quality_bar": "The drifting production sky requalified at fair noon in WP27.2 meets the shipped-game bar for smooth motion on the built-in display. Judge lost refreshes and the longest stall against the same game with clouds absent, using WP20\u2019s wind series and OS-reported presented times.",
       "items": [
         {
-          "id": "WP25.1",
-          "statement": "ATTENDED SETUP: the accepted WP27 renderer, drawing the requalified fair form from the weather volume, holds presented cadence in all five WP20 wind cases. Run the eleven-arm series alone in the ordinary 1920\u00d71080 release Apple TAAU window on the built-in 120 Hz display. Use still air, 10 and 40 m/s at 1\u00d7, 40 m/s at 60\u00d7, and 40 m/s at 1\u00d7 through a 90\u00b0 wind change. Measure each for 20 seconds after its first second with only the OS presented-time witness active and no frame limit or cap. Each cloud arm may lose at most one more refresh than its worse off flank and its longest stall may exceed the longer flanking stall by at most one refresh. Count a refresh lost when no new frame presents in its period and a stall as consecutive lost refreshes. Record each arm\u2019s loss count and longest stall with its start time, and each individual off-arm loss. A missing or occluded arm or incomplete presented-time coverage invalidates the series.",
-          "check": "python3 scripts/cloud_cost.py hold --scene wind",
-          "ask": "Does the series identify the reviewed build and the accepted WP27 digest from its refreshed first-frame fixture? Verify the launch settings, exclusive sitting and full time coverage for all eleven arms. Recompute the five paired verdicts from OS-reported presented times using WP20\u2019s rule. Does each cloud run hold against its own two neighbours?",
-          "lock": "gpu.alone",
+          "id": "WP36.1",
+          "statement": "The prebuilt, owner-accepted WP27 renderer supplies one complete OS presented-time recording of the eleven WP20 wind arms in a single quiet sitting.",
+          "ask": "Do the raw recordings, arm launch records and window logs identify one uninterrupted eleven-arm WP20 series from the prepared binary and cooked valley? Verify the five wind settings, the six off flanks, the ordinary 1920\u00d71080 Apple TAAU window at 120 Hz, the interval markers and zero occlusion. WP25 decodes the saved OS events to verify coverage of every 20-second interval and score cadence.",
           "target": "mac-metal",
-          "needs": {
-            "type": "access",
-            "what": "Unlock the Mac for one sitting. The agent wakes the built-in display for each of its eleven runs of about 25 seconds, and launches, records and reviews; nothing else is needed."
-          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP25",
+      "name": "With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The drifting production sky requalified at fair noon in WP27.2 meets the shipped-game bar for smooth motion on the built-in display. Judge lost refreshes and the longest stall against the same game with clouds absent, using WP20\u2019s wind series and OS-reported presented times.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "The accepted WP27 renderer, drawing the requalified fair form from the weather volume, holds presented cadence in all five WP20 wind cases. Use WP36\u2019s eleven-arm recording taken alone in the ordinary 1920\u00d71080 release Apple TAAU window on the built-in 120 Hz display. Use still air, 10 and 40 m/s at 1\u00d7, 40 m/s at 60\u00d7, and 40 m/s at 1\u00d7 through a 90\u00b0 wind change. Measure each for 20 seconds after its first second with only the OS presented-time witness active and no frame limit or cap. Each cloud arm may lose at most one more refresh than its worse off flank and its longest stall may exceed the longer flanking stall by at most one refresh. Count a refresh lost when no new frame presents in its period and a stall as consecutive lost refreshes. Record each arm\u2019s loss count and longest stall with its start time, and each individual off-arm loss. A missing or occluded arm or incomplete presented-time coverage invalidates the series.",
+          "check": "python3 -c 'import sys\nfrom pathlib import Path\nsys.path.insert(0, \"scripts\")\nfrom cloud_cadence import ARMS, analyze_arm, differences\nroot = Path(\".orchestrate/evidence/CLOUDS/WP36/wind\")\nif not root.is_dir():\n    sys.exit(\"missing WP36 wind recording\")\nruns = [analyze_arm(root / f\"{index:02d}-{wind[0]}\", wind) for index, wind in enumerate(ARMS)]\npassed = True\nfor index in range(1, len(runs), 2):\n    verdict, _ = differences(runs[index], runs[index - 1], runs[index + 1])\n    print(ARMS[index][0], verdict)\n    passed = passed and verdict[\"holds\"]\nsys.exit(0 if passed else 1)\n'",
+          "ask": "Does the WP36 recording identify the accepted WP27 binary and production digest from the refreshed first-frame fixture? Verify the launch settings, exclusive sitting and full time coverage for all eleven arms. Compare the recomputed counts, longest stalls and their locations and the places of individual off-arm losses with the exported OS-presented intervals for each cloud arm and its own two neighbours.",
+          "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
