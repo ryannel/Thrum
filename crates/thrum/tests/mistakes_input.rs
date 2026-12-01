@@ -1,6 +1,6 @@
 use thrum::{TestGame, prelude::*};
 
-use crate::prefabs::check_game;
+use crate::support::check_game;
 
 fn text(error: &Error, expected: &[&str]) {
     let text = error.to_string();

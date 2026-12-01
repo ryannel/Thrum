@@ -1,10 +1,3 @@
-use std::{
-    fs,
-    io::Write as _,
-    path::{Path, PathBuf},
-    process::Command,
-};
-
 use thrum::prelude::*;
 
 #[derive(Resource, Default)]
@@ -438,58 +431,8 @@ fn runtime_reports_unknown_component_capacity_single_scene_and_rule_failure() ->
     Ok(())
 }
 
-pub(super) fn compiler_dependencies() -> (PathBuf, Vec<PathBuf>) {
-    let binary = std::env::current_exe().expect("locate the integration test");
-    let directory = binary
-        .parent()
-        .expect("the integration test is in a build directory");
-    if directory.file_name().is_some_and(|name| name == "out") {
-        // The merge runner's Cargo puts each unit in build/<package>/<unit>/out.
-        let build = directory
-            .ancestors()
-            .nth(3)
-            .expect("Cargo's build directory");
-        let dependencies = children(build)
-            .flat_map(|package| children(&package))
-            .map(|unit| unit.join("out"))
-            .filter(|out| out.is_dir())
-            .collect();
-        (build.join("thrum"), dependencies)
-    } else {
-        // A package-only Cargo test may keep every linked unit in deps/.
-        (directory.to_path_buf(), vec![directory.to_path_buf()])
-    }
-}
-
-fn children(directory: &Path) -> impl Iterator<Item = PathBuf> + use<> {
-    fs::read_dir(directory)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-}
-
-pub(super) fn sdk_library(directory: &Path, dependencies: &[PathBuf]) -> PathBuf {
-    dependencies
-        .iter()
-        .filter(|path| path.starts_with(directory))
-        .flat_map(|path| children(path))
-        .filter(|path| {
-            path.file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with("libthrum-"))
-                && path.extension().is_some_and(|ext| ext == "rlib")
-        })
-        .max_by_key(|path| {
-            path.metadata()
-                .and_then(|metadata| metadata.modified())
-                .ok()
-        })
-        .expect("Cargo linked the SDK library into this test")
-}
-
 #[test]
 fn compiler_names_forbidden_world_fields_and_missing_first_default() {
-    let (sdk_directory, dependencies) = compiler_dependencies();
-    let sdk = sdk_library(&sdk_directory, &dependencies);
     let source = String::from("use thrum::prelude::*;\n")
         + &["Component", "Resource", "Event", "Scene"]
             .into_iter()
@@ -505,30 +448,8 @@ fn compiler_names_forbidden_world_fields_and_missing_first_default() {
             })
             .collect::<String>()
         + "#[derive(Scene)] struct NoDefault;\nfn main() { let _ = Game::new(\"bad\").scene(|_: &mut Scene<NoDefault>| {}); }\n";
-    let mut rustc = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
-    rustc.args(["--edition=2024", "--emit=metadata", "--error-format=json"]);
-    for directory in dependencies {
-        rustc
-            .arg("-L")
-            .arg(format!("dependency={}", directory.display()));
-    }
-    let mut child = rustc
-        .arg("--extern")
-        .arg(format!("thrum={}", sdk.display()))
-        .arg("-")
-        .stdin(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .expect("test fixture provides this value");
-    child
-        .stdin
-        .take()
-        .expect("test fixture provides this value")
-        .write_all(source.as_bytes())
-        .expect("test fixture provides this value");
-    let output = child
-        .wait_with_output()
-        .expect("test fixture provides this value");
+    let output =
+        crate::support::compile_fixture(&source, &["--emit=metadata", "--error-format=json"]);
     assert!(!output.status.success());
     let text = String::from_utf8(output.stderr).expect("rustc returned UTF-8");
     let errors: Vec<serde_json::Value> = text

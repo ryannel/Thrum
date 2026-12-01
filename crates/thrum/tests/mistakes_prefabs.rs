@@ -1,6 +1,6 @@
 use thrum::prelude::*;
 
-use crate::prefabs::{build_game, check_game};
+use crate::support::{build_game, check_game};
 
 fn assert_text(text: &str, parts: &[&str]) {
     for part in parts {

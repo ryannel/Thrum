@@ -22,6 +22,7 @@ mod family;
 mod mistakes_prefabs;
 mod ownership;
 mod prefabs;
+mod support;
 
 mod carried_rider;
 mod content_fields;

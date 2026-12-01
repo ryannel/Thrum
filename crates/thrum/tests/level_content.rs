@@ -144,7 +144,7 @@ fn startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults() -> 
 
 #[test]
 fn refuses_raw_float_fields() {
-    let raw = crate::prefabs::check_game(
+    let raw = crate::support::check_game(
         r"
         use thrum::prelude::*;
         #[derive(Content)] struct Record { speed: f32 }

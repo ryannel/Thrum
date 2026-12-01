@@ -1,10 +1,4 @@
-use std::{
-    io::Write as _,
-    process::{Command, Stdio},
-};
 use thrum::prelude::*;
-
-use crate::mistakes::{compiler_dependencies, sdk_library};
 
 const GRAVITY: Num = num(-30.0);
 const SIZE: Vec2 = Vec2::lit(0.8, 1.4);
@@ -47,37 +41,15 @@ fn the_numbers_page_compiles_with_the_written_values() {
 
 #[test]
 fn a_float_literal_alone_cannot_initialize_a_num() {
-    let (sdk_directory, dependencies) = compiler_dependencies();
-    let sdk = sdk_library(&sdk_directory, &dependencies);
-    let mut rustc = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
-    rustc.args(["--edition=2024", "--emit=metadata", "--crate-type=lib"]);
-    for directory in &dependencies {
-        rustc
-            .arg("-L")
-            .arg(format!("dependency={}", directory.display()));
-    }
-    let mut child = rustc
-        .arg("--extern")
-        .arg(format!("thrum={}", sdk.display()))
-        .arg("-")
-        .stdin(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start compiler");
-    child
-        .stdin
-        .take()
-        .expect("compiler stdin")
-        .write_all(
-            br"
+    let output = crate::support::compile_fixture(
+        r"
 use thrum::Num;
 struct Rock { fall_speed: Num }
 const GRAVITY: Num = -30.0;
 const ROCK: Rock = Rock { fall_speed: 6.5 };
 ",
-        )
-        .expect("write the numbers-page refusals");
-    let output = child.wait_with_output().expect("read compiler diagnostics");
+        &["--emit=metadata", "--crate-type=lib"],
+    );
     assert!(!output.status.success());
     let errors = String::from_utf8(output.stderr).expect("rustc returned UTF-8");
     assert!(errors.contains("const GRAVITY: Num = -30.0;"), "{errors}");
