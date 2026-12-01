@@ -295,12 +295,24 @@ def offscreen():
     command(log, ["cargo", "play", "--scene", 'Level(def: "foundry")', "--shot", scene, "--shot-witness", world],
             ROOT / "examples" / "skylark")
     assert json.loads(world.read_text())["world"]["scene_references"] == ["foundry"]
+    shape_shots(log)
+    allocation_comparison(log)
+    print(log.relative_to(ROOT))
+
+
+def shape_shots(log=None):
+    standalone = log is None
+    if standalone:
+        log = start_log("review-shape-shots.log")
+    scratch = ROOT / "tmp" / "game-sdk-wp3"
+    scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="shape-30hz-", dir=scratch) as directory:
         fixture = Path(directory)
         external_game(fixture, "sdk-shot-30hz-proof")
         main = fixture / "src/main.rs"
         starter = (ROOT / "examples/rockfall/src/main.rs").read_text()
         authored = starter.replace('Game::new("Rockfall")', 'Game::new("Quarter turn").tick_rate(30)')
+        main.write_text(authored)
         command(log, ["cargo", "generate-lockfile", "--offline"], fixture)
         for label, turned in (("upright", False), ("turned", True)):
             main.write_text(authored.replace("Transform2d::at(0, -7)", "Transform2d::at(0, -7).turned(Angle::degrees(90))")
@@ -325,8 +337,8 @@ def offscreen():
                 assert abs(centroid[0] - pivot[0]) < 2 and centroid[1] > pivot[1] + 2
             with log.open("a") as output:
                 output.write(f"30 Hz {label} tick={shot['tick']} centroid={centroid}, pivot={pivot}; PNG matches T2\n")
-    allocation_comparison(log)
-    print(log.relative_to(ROOT))
+    if standalone:
+        print(log.relative_to(ROOT))
 
 
 def allocation_comparison(log=None):
@@ -587,4 +599,5 @@ def play_2d(target):
 
 if __name__ == "__main__":
     {"checked": checked_play, "catalog": check_catalog, "offscreen": offscreen, "play": play_2d,
-     "appearance": sprite_appearance, "frame-guards": frame_guards, "allocations": allocation_comparison}[sys.argv[1]](*sys.argv[2:])
+     "appearance": sprite_appearance, "frame-guards": frame_guards,
+     "allocations": allocation_comparison, "shape-shots": shape_shots}[sys.argv[1]](*sys.argv[2:])
