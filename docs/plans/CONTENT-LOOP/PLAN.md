@@ -53,3 +53,9 @@ focused batch under normal builder load. The batch passes the existing ten-secon
 Read [the drawn publication's identity](DESIGN.md#the-drawn-publications-identity-wp6). The change is to
 `thrum-asset-gpu` alone. `SHOWCASE` WP7 waits for it and connects the game's reports to it on its own branch,
 `build/showcase`, so leave the game's reports and the launcher as they are.
+
+## WP7 Discarded frames leave a partially uploaded edit unchanged
+
+Repair the existing fast GPU guard on the mapped-store path. The [discard comparison](DESIGN.md#discarding-a-frame-during-a-cooked-upload-wp7)
+describes when the two hosts can start comparing submitted frames. Use the same byte budget for both
+and retain the control host that advances without rendering.

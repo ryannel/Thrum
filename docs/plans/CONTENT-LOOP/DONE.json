@@ -513,6 +513,24 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP7",
+      "name": "Discarded frames leave a partially uploaded edit unchanged",
+      "status": "not_started",
+      "quality_bar": "On Metal, the host that discards encoded frames and the control that skips rendering switch on the same submission and draw byte-identical pixels, independently of loader scheduling.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "The existing fast GPU guard exercises both direct and indirect indexed drawing. Both hosts commit a positive part of the mapped edit while the old generation is drawn. Repeated mid-upload discards and a witnessed discard of the edit's final copy leave the submission count and drawn generation unchanged. Against the control advancing on the same clock, the edit switches on the same submitted frame, with equal multi-frame upload counts, equal copied bytes and byte-identical final pixels.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p v1-game --test cooked_assets_gpu -E 'test(=discarded_frames_leave_no_trace_on_cooked_uploads)' --no-tests=fail",
+          "ask": "If either mapped-store loader pauses between reporting the edit, posting it and filling any chunk, what observable condition guarantees both hosts have the same copies available before their first compared submission? Does the test observe the final-copy encoding before discarding it, with all waiting confined to the fixture and the runtime's nonblocking byte budget preserved?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }

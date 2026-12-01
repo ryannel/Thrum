@@ -628,3 +628,27 @@ different content, each at generation 1, and a second publication in one of them
 the claim is about the submit: a test of the loader alone would observe the head that was fetched, which is
 the observation this work package exists to replace. It draws to the test kit's small target for as few frames as
 the switch takes, and stays within the merge tier's ten seconds.
+
+## Discarding a frame during a cooked upload (WP7)
+
+The mapped-store loader reports `CookedStats::staged` after preparing the destinations and copy plan.
+It then posts that plan to the mailbox and fills the staging chunks. The render thread tries the mailbox
+and filled-chunk queue without waiting. Until it has the next chunk it can submit zero copy bytes.
+The per-frame limit counts bytes. The loader's wall-clock deadline lets it poll for newer publications.
+Two hosts can therefore see the same staged generation and still copy different amounts on the same
+frame. Even a zero-byte submission with a pending upload counts toward its `upload_frames`.
+
+For the discard comparison, use a mapped volume edit that fits in the bounded staging ring and still
+takes multiple submitted frames to copy. Before driving either host through the edit, wait in the
+fixture for **both** loaders to have posted the edit based on the drawn generation and queued all
+its filled chunks. Use a generation-specific completion signal on the test path, after the last
+chunk is available to the recorder. Allocated staging bytes can include free or partly filled chunks.
+Pump device callbacks as needed and bound the wait so a stalled loader fails with its generation and
+progress. This leaves the production recorder free to take whatever is ready on each frame.
+
+With the same edit ready on both hosts, drive their clocks and submissions together. Establish positive
+committed bytes on both while the old generation is still drawn. Then one host repeatedly encodes and
+discards while the other advances without rendering. Use `recorded_last_copy` to witness a discarded
+final copy of this edit before retrying it. Compare the drawn generation on each paired submission,
+the swap's upload frames and bytes, and the final pixels. This tests the real copy cursor and submission
+boundary on both indexed paths even when one loader finishes much later than the other.

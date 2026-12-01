@@ -213,3 +213,8 @@
 - WP6.1 passed on Metal. Two stores reported distinct hashes at generation 1. An edit and discarded switch
   preserved the old pair until submission, and a fetched publication reported the pair from its verified head.
   [Metal test output and source audit](../../../.orchestrate/evidence/CONTENT-LOOP/WP6/README.md)
+
+- 2026-12-01 Planned WP7 after the discard test passed at 15:29 and failed at 15:42 on `920af08721e1`
+  at “part of the edit was committed”. The revision changed only the status page. The native loader
+  reports the generation before posting and filling it, so a submitted frame can legally copy zero bytes.
+  WP7 synchronizes both fixtures on filled staging before comparing the discard and control hosts.
