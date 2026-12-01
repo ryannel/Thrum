@@ -352,6 +352,10 @@ fn wait_staged(stats: &Mutex<CookedStats>, generation: u64) {
 }
 
 /// Wait for the mapped edit prepared from the drawn set to be fully queued, without rendering.
+#[expect(
+    clippy::print_stderr,
+    reason = "report the latest staging progress if the bounded wait fails under Nextest"
+)]
 fn wait_filled_staging(
     device: &wgpu::Device,
     stats: &Mutex<CookedStats>,
@@ -445,6 +449,10 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads() {
     }
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "record each indexed path's discard and submission evidence in Nextest"
+)]
 fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
     gpu: &thrum_test_support::Gpu,
     path: CookedDrawPath,
