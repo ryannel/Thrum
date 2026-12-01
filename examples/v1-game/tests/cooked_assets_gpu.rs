@@ -358,26 +358,25 @@ fn wait_filled_staging(
     generation: u64,
     base: u64,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        {
+    let mut previous_progress = None;
+    thrum_test_support::wait::until(
+        &format!("generation {generation} based on {base} fully queued"),
+        Duration::from_secs(30),
+        || {
+            device.poll(wgpu::PollType::Poll).expect("GPU progress");
             let stats = stats.lock().expect("stats");
             assert!(stats.errors.is_empty(), "loader errors: {:?}", stats.errors);
-            if stats.filled_staging == Some((generation, Some(base))) {
-                return;
+            let progress = (stats.staged, stats.filled_staging, stats.staging_bytes);
+            if previous_progress != Some(progress) {
+                eprintln!(
+                    "Waiting for generation {generation} based on {base}: drawn {:?}, staged {:?}, last fully queued {:?}, staging allocation {} bytes",
+                    stats.drawn, progress.0, progress.1, progress.2,
+                );
+                previous_progress = Some(progress);
             }
-            assert!(
-                Instant::now() < deadline,
-                "generation {generation} based on {base} never fully queued: drawn {:?}, staged {:?}, last fully queued {:?}, staging allocation {} bytes",
-                stats.drawn,
-                stats.staged,
-                stats.filled_staging,
-                stats.staging_bytes,
-            );
-        }
-        device.poll(wgpu::PollType::Poll).expect("GPU progress");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+            (stats.filled_staging == Some((generation, Some(base)))).then_some(())
+        },
+    );
 }
 
 /// Drive every host on the same clock, one submitted frame each, until all reached `generation`.
