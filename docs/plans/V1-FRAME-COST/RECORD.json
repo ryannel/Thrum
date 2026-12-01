@@ -347,7 +347,7 @@
       }
     },
     "WP4": {
-      "definitions": "2ecc19e93ad443941f055aa19d8521f7ce6ab01ae0c30eec1e875d1e7e097843",
+      "definitions": "f7b939b4dd968ff9687ecf967013df0ddb3405da5a74b571a8c89a0c7fa43f7e",
       "reviews": [
         {
           "verdict": "fail",
@@ -554,38 +554,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
-        "at": "2026-11-30T18:16:24Z"
-      },
-      "ready_for_review": {
-        "commit": "98a7b7af51d56cf81bb2718ef034175475a198d4",
-        "checked": "98a7b7af51d56cf81bb2718ef034175475a198d4",
-        "at": "2026-12-01T11:19:12Z",
-        "reused": [
-          "WP4.1",
-          "WP4.2"
-        ],
-        "host": "codex",
-        "model": "gpt-6.2-sol",
-        "effort": "medium",
-        "observed": {
-          "model": "gpt-6.2-sol",
-          "effort": "medium"
-        },
-        "cli": "codex-cli 0.171.0-alpha.13.2",
-        "path": "headless",
-        "usage": {
-          "input": 269186,
-          "cached": 48493824,
-          "output": 70719,
-          "turns": 2
-        },
-        "session_usage": {
-          "input": 269186,
-          "cached": 48493824,
-          "output": 70719,
-          "turns": 2
-        }
+        "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-",
+        "at": "2026-12-01T11:56:14Z"
       }
     },
     "WP5": {
@@ -863,12 +833,12 @@
       }
     },
     "WP8": {
-      "definitions": "1683a4c685b37f97648750cd56e1386274c66237ea6d5c51632aed00aa18c358",
+      "definitions": "d1f8997767cf4be41827432c1b02ea62d97fa306a8bc102072193d72e427a206",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You w",
-        "at": "2026-11-30T18:16:24Z"
+        "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-",
+        "at": "2026-12-01T11:56:14Z"
       },
       "ends_stretch": true
     }
@@ -901,11 +871,15 @@
     {
       "task": "Lead's decision on your NEEDS_CONTEXT, within the approved scope (owner: \"Optimise, keep 67%\"; no invented gates). You were right that the replay shows no candidate gain: run order dominates, and within each order the parent and the candidate land roughly level.\n\nClose WP7 without WP7.3, and carry the unresolved deficits into a bounded tail package:\n1. WP7 closes on WP7.1, .2, .4 and .5, which pass. The candidate runtime source lands only where the evidence shows it is no worse than the parent, with byte-identical stills. Otherwise WP7 closes on its tooling, fixtures and evidence alone, and the source stays on its branch for the tail package.\n2. Write a new tail work package for both-order 8.33 ms p50/p95 headroom on both routes, plus the first-order exit slot and encode/submit misses. It starts by diagnosing the large run-order effect, because the same binary measures about 15 ms p95 in one order and about 8.4 ms in the other. Then comes the per-buffer commit/GPU-start join on the tail. Bound it to a stated number of attempts, and let it close on stopping evidence.\n3. Leave APPLE-PRESENTATION WP17's dependency as it is (WP4). It must not wait on the tail package.\n\nChange nothing outside the V1-FRAME-COST plan and design.",
       "at": "2026-11-30T18:16:24Z"
+    },
+    {
+      "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-cost-wp7, 1 Dec 12:49). The cross-order host screen is now correct and both Apple tile routes have matched repeats that support the 67% handoff to APPLE-PRESENTATION WP17. What fails: Mac Portable and Chrome repeat spread is unmeasured. Their bounded replacement attempts (three per block, per the lead's steer) stopped on host-load drift on the shared machine, and three Portable launches failed with a target/readback generation, grid or exposure mismatch. The evaluator marks those four rows unavailable, and the reviewer correctly says that completion condition must be in the plan. Lead's decision within the approved scope, proportional to risk: amend WP4.1 and WP4.2 so the Apple tile repeat spread is required (it drives WP17), while Mac Portable and Chrome repeat spread may be reported unavailable after bounded attempts on the shared machine, with host traces and attempt records retained and the rows handed to WP8. Make WP8 own the Portable launch generation/grid/exposure mismatch as a defect to diagnose and fix, and own measuring the Portable and Chrome spread when the machine allows. Keep every passing item and its evidence.",
+      "at": "2026-12-01T11:56:14Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T18:16:24Z"
+    "at": "2026-12-01T11:56:14Z"
   },
   "design_history": [
     {
