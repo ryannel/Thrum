@@ -68,6 +68,9 @@ impl Assets {
         };
         let records: Vec<SheetDescription> = serde_json::from_str(raw)
             .map_err(|error| Error::invalid("asset catalog", error.to_string()))?;
+        if records.is_empty() {
+            return Ok(Self::default());
+        }
         let mut assets = Self {
             store,
             ..Self::default()

@@ -53,7 +53,7 @@ def launch(package, directory, digest, args, assets, inventory):
         from play_web import serve
         wasm = next(Path(path) for path in entry["filenames"] if path.endswith(".wasm"))
         with play_catalog.watching(assets) as store:
-            serve(wasm, store)
+            serve(wasm, store, args.scene)
         return
     command = [entry["executable"]]
     if args.shot:
@@ -66,8 +66,8 @@ def launch(package, directory, digest, args, assets, inventory):
         command.extend(["--thrum-shot-size", args.shot_size])
     if args.shot_witness:
         command.extend(["--thrum-shot-witness", str(args.shot_witness.resolve())])
-    if args.capture_edit:
-        command.extend(["--thrum-capture-edit", str(args.capture_edit.resolve())])
+    if args.capture_plan:
+        command.extend(["--thrum-capture-plan", str(args.capture_plan.resolve())])
     if args.window_witness:
         command.extend(["--thrum-window-witness", str(args.window_witness.resolve())])
     if args.scene:
@@ -85,7 +85,7 @@ def main():
     parser.add_argument("--scene")
     parser.add_argument("--capture-fixed", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--capture-realtime", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--capture-edit", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--capture-plan", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--window-witness", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--shot-size", help=argparse.SUPPRESS)
     parser.add_argument("--shot-witness", type=Path, help=argparse.SUPPRESS)

@@ -114,6 +114,11 @@ try {
   await evaluate('window.thrumManual = true; window.thrum.visible(true, performance.now()); window.thrum.capture()');
   const frameTime = await evaluate('performance.now()');
   await evaluate('window.thrum.frame(' + frameTime + ')');
+  if (game === 'named-scene') {
+    const world = await evaluate('JSON.parse(window.thrum.witness())');
+    assert.deepEqual(world.scene_references, ['foundry']);
+    await fs.writeFile(path.join(output, 'scene.json'), JSON.stringify(world, null, 2));
+  } else {
   const images = [];
   const input = [];
   const key = async (code, pressed, step) => {
@@ -230,6 +235,7 @@ try {
     }
   }
   await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify({ game, url, input, images }, null, 2));
+  }
 } finally {
   socket?.close();
   child.kill('SIGTERM');

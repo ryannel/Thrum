@@ -59,6 +59,7 @@ pub(super) struct SpritePass {
     world_capacity: usize,
     row_capacity: usize,
     world_source: Option<SourceTick>,
+    world_revision: u64,
     cpu_rows: Vec<GpuRow>,
     picture: PictureRows,
     frame_keys: Vec<OrderedRow>,
@@ -95,6 +96,7 @@ impl SpritePass {
             world_capacity: self.world_capacity,
             row_capacity: self.row_capacity,
             world_source: None,
+            world_revision: 0,
             cpu_rows: Vec::new(),
             picture: PictureRows::default(),
             frame_keys: Vec::new(),
@@ -234,6 +236,7 @@ impl SpritePass {
             world_capacity: scene.world_capacity as usize,
             row_capacity: scene.row_capacity as usize,
             world_source: None,
+            world_revision: 0,
             cpu_rows: vec![GpuRow::zeroed(); total as usize],
             picture: PictureRows::default(),
             frame_keys: Vec::with_capacity(scene.row_capacity as usize),
@@ -378,14 +381,16 @@ impl SpritePass {
         }
         let same_tick = self.world_source == world.source();
         if changed || !same_tick {
-            world.refresh_bounds(scene, same_tick, self.picture_extents(), |row| {
+            world.refresh_bounds(scene, same_tick, changed, self.picture_extents(), |row| {
                 self.resolve(scene, row).ok()
             });
             let start = Instant::now();
             world.order_tick(scene.order_band);
             let ordering = start.elapsed();
             // Repack retained rows if a publication changes their table indices or density.
-            self.forget_world_source();
+            if changed {
+                self.forget_world_source();
+            }
             return Ok(ordering);
         }
         Ok(std::time::Duration::ZERO)
@@ -526,6 +531,7 @@ impl SpritePass {
         if new_tick {
             self.upload_world(queue, scene, world, &mut stats);
             self.world_source = world.source();
+            self.world_revision = world.revision();
         }
 
         self.frame_keys.clear();
@@ -660,9 +666,22 @@ impl SpritePass {
         // host's exclusive frame token serializes encoder preparation, writes
         // and submission; earlier submissions see their earlier queue contents.
         let mut run = None;
-        for (index, saved) in world.slots.iter().enumerate() {
-            let updated = saved
-                .filter(|row| Some(row.source) == world.source())
+        let capacity = self.world_capacity;
+        let indices = if self.world_source.is_some() {
+            world.patch_slots(self.world_revision)
+        } else {
+            None
+        };
+        let mut visit = |index: usize| {
+            if let Some((first, end)) = run
+                && index != end
+            {
+                stats.world_upload_bytes +=
+                    write_rows(queue, &self.rows, &self.cpu_rows, first, end);
+                run = None;
+            }
+            let updated = world.slots[index]
+                .filter(|row| world.is_live(row))
                 .and_then(|row| {
                     let slot = u32::try_from(index).expect("prepared world capacity");
                     self.world_art(scene, slot, &row)?.pack(row.previous)
@@ -671,21 +690,25 @@ impl SpritePass {
                 .filter(|row| bytemuck::bytes_of(row) != bytemuck::bytes_of(&self.cpu_rows[index]));
             if let Some(row) = changed {
                 self.cpu_rows[index] = row;
-                run.get_or_insert(index);
+                let first = run.map_or(index, |(first, _)| first);
+                run = Some((first, index + 1));
                 stats.world_upload_rows += 1;
-            } else if let Some(first) = run.take() {
+            } else if let Some((first, end)) = run.take() {
                 stats.world_upload_bytes +=
-                    write_rows(queue, &self.rows, &self.cpu_rows, first, index);
+                    write_rows(queue, &self.rows, &self.cpu_rows, first, end);
+            }
+        };
+        if let Some(indices) = indices {
+            for &index in indices {
+                visit(index as usize);
+            }
+        } else {
+            for index in 0..capacity {
+                visit(index);
             }
         }
-        if let Some(first) = run {
-            stats.world_upload_bytes += write_rows(
-                queue,
-                &self.rows,
-                &self.cpu_rows,
-                first,
-                self.world_capacity,
-            );
+        if let Some((first, end)) = run {
+            stats.world_upload_bytes += write_rows(queue, &self.rows, &self.cpu_rows, first, end);
         }
     }
 

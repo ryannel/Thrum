@@ -34,7 +34,7 @@ impl Game {
         Err(missing_pass(&self.description.name))
     }
 
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(super) fn start_authored(self, text: &str) -> Result<super::TestGame> {
         let label = text.split_once('(').map_or(text, |(label, _)| label).trim();
         let (index, names) = self

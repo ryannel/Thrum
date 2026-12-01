@@ -26,7 +26,7 @@ pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
 /// use thrum::prelude::*;
 /// #[derive(Resource)] struct Gate(Option<LevelPiece>);
 /// ```
-#[derive(Data, Copy, Eq)]
+#[derive(Data, Copy, Eq, PartialOrd, Ord)]
 pub struct LevelPiece(u64);
 
 #[derive(Data, Copy)]
@@ -51,41 +51,60 @@ pub(crate) struct Recipe {
 
 impl Recipe {
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-    pub(crate) fn visit_drawn(
+    pub(crate) fn drawn_layers<'a>(
+        &'a self,
+        tiles: &'a Tileset,
+    ) -> impl Iterator<Item = (LevelPiece, DrawnLayer<'a>)> {
+        self.pieces.iter().filter_map(|piece| {
+            let SolidPiece::Map(map, origin) = piece.solid else {
+                return None;
+            };
+            let sheet = piece.sheet.as_deref().unwrap_or(&tiles.sheet);
+            Some((piece.id, DrawnLayer { map, origin, sheet }))
+        })
+    }
+}
+
+#[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+pub(crate) struct DrawnLayer<'a> {
+    pub(crate) map: u128,
+    pub(crate) origin: Vec2,
+    pub(crate) sheet: &'a str,
+}
+
+#[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+impl DrawnLayer<'_> {
+    pub(crate) fn visit(
         &self,
         tiles: &Tileset,
         content: &Catalog,
         mut cell: impl FnMut(&str, &str, Vec2, Num, bool),
     ) {
-        for piece in &self.pieces {
-            let SolidPiece::Map(key, origin) = piece.solid else {
+        let map = &content.tiles[&self.map];
+        let (_, height) = map.size();
+        for ((x, y), glyph) in map.cells() {
+            let Some(tile) = tiles.drawn(glyph) else {
                 continue;
             };
-            let sheet = piece.sheet.as_deref().unwrap_or(&tiles.sheet);
-            let map = &content.tiles[&key];
-            let (_, height) = map.size();
-            for ((x, y), glyph) in map.cells() {
-                let Some(tile) = tiles.drawn(glyph) else {
-                    continue;
-                };
-                let above = y.checked_sub(1).map(|above| map.glyph_at((x, above)));
-                let at = origin
-                    + vec2(
-                        Num::from(x) + crate::num(0.5),
-                        Num::from(height - y) - crate::num(0.5),
-                    ) * tiles.size;
-                let name = tile.rsplit('/').next().unwrap_or(tile);
-                cell(
-                    sheet,
-                    name,
-                    at,
-                    tiles.size,
-                    above.and_then(|above| tiles.drawn(above)) != Some(tile),
-                );
-            }
+            let above = y.checked_sub(1).map(|above| map.glyph_at((x, above)));
+            let at = self.origin
+                + vec2(
+                    Num::from(x) + crate::num(0.5),
+                    Num::from(height - y) - crate::num(0.5),
+                ) * tiles.size;
+            let name = tile.rsplit('/').next().unwrap_or(tile);
+            cell(
+                self.sheet,
+                name,
+                at,
+                tiles.size,
+                above.and_then(|above| tiles.drawn(above)) != Some(tile),
+            );
         }
     }
+}
 
+impl Recipe {
     pub(crate) fn encode(&self, writer: &mut DataWriter<'_, '_>) {
         self.next.write(writer);
         (self.pieces.len() as u64).write(writer);

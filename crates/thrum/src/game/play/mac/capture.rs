@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -14,12 +14,70 @@ use super::{Hosted, wait_frames};
 
 type Failure = Box<dyn std::error::Error>;
 
+#[derive(serde::Deserialize)]
+struct CapturePlan {
+    cues: std::collections::BTreeMap<u32, Vec<Cue>>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Cue {
+    Key(String, bool),
+    Rewind(usize),
+    Edit {
+        original: PathBuf,
+        replacement: PathBuf,
+        asset: String,
+    },
+    Discard,
+}
+
+impl CapturePlan {
+    fn apply(
+        &self,
+        frame: u32,
+        arm: &super::super::hosted::SharedInput,
+        inputs: &mut Vec<serde_json::Value>,
+    ) -> Result<bool, Failure> {
+        let mut discard = false;
+        for cue in self.cues.get(&frame).into_iter().flatten() {
+            match cue {
+                Cue::Key(name, down) => {
+                    let code =
+                        Key::named(name).ok_or_else(|| format!("unknown capture key {name}"))?;
+                    arm.lock()
+                        .expect("capture input")
+                        .push(DeviceEvent::Key(code, *down));
+                    inputs.push(serde_json::json!({"frame":frame,"key":name,"down":down}));
+                }
+                Cue::Rewind(ticks) => {
+                    arm.lock()
+                        .expect("capture input")
+                        .push(DeviceEvent::Rewind(*ticks));
+                    inputs.push(serde_json::json!({"frame":frame,"rewind":ticks}));
+                }
+                Cue::Edit {
+                    original,
+                    replacement,
+                    asset,
+                } => {
+                    let stage = original.with_extension("editing");
+                    fs::copy(replacement, &stage)?;
+                    fs::rename(stage, original)?;
+                    inputs.push(serde_json::json!({"frame":frame,"asset":asset,"action":"save"}));
+                }
+                Cue::Discard => discard = true,
+            }
+        }
+        Ok(discard)
+    }
+}
+
 pub(super) fn record(
     hosted: Hosted,
     output: &Path,
-    name: &str,
     realtime: bool,
-    edit: Option<&Path>,
+    plan: Option<&Path>,
 ) -> Result<(), Failure> {
     fs::create_dir_all(output)?;
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -41,69 +99,25 @@ pub(super) fn record(
     let mut states = Vec::new();
     let mut inputs = Vec::new();
     let mut dropped = None;
-    let edit = edit.map(fs::read).transpose()?;
-    let edit: Option<[std::path::PathBuf; 2]> =
-        edit.as_deref().map(serde_json::from_slice).transpose()?;
+    let plan = plan.map(fs::read).transpose()?;
+    let plan: Option<CapturePlan> = plan.as_deref().map(serde_json::from_slice).transpose()?;
     for frame in 0..128 {
         let target = interval * (frame + 1);
         if realtime {
             std::thread::sleep(target.saturating_sub(start.elapsed()));
         }
         let now = if realtime { start.elapsed() } else { target };
-        if frame == 24
-            && let Some([original, edited]) = &edit
-        {
-            let stage = original.with_extension("editing");
-            fs::copy(edited, &stage)?;
-            fs::rename(stage, original)?;
-            inputs.push(
-                serde_json::json!({"frame": frame, "asset": "roofs/roofs.png", "action": "save"}),
-            );
-        }
-        let mut key = |code, down| {
-            arm.lock()
-                .expect("capture input")
-                .push(DeviceEvent::Key(code, down));
-            inputs.push(serde_json::json!({"frame":frame,"key":format!("{code:?}"),"down":down}));
-        };
-        let mut tap = |code| {
-            key(code, true);
-            key(code, false);
-        };
-        if name == "Skylark" {
-            match frame {
-                4 => key(Key::D, true),
-                16 => tap(Key::Space),
-                33 | 46 => tap(Key::Escape),
-                53 | 64 => tap(Key::Tab),
-                71 => tap(Key::R),
-                99 => tap(Key::T),
-                112 => tap(Key::M),
-                _ => {}
-            }
-            if frame == 90 {
-                arm.lock()
-                    .expect("capture input")
-                    .push(DeviceEvent::Rewind(22));
-            }
-        } else {
-            match frame {
-                8 => key(Key::D, true),
-                38 => {
-                    key(Key::D, false);
-                    key(Key::A, true);
-                }
-                72 => key(Key::A, false),
-                _ => {}
-            }
-        }
-
-        if !realtime && name == "Skylark" && frame == 16 {
+        let discard = plan
+            .as_ref()
+            .map(|plan| plan.apply(frame, &arm, &mut inputs))
+            .transpose()?
+            .unwrap_or(false);
+        if discard {
             let host = offscreen.host_mut();
             Hosted::apply(host, ScreenEdits)?;
             let report = host.advance(now)?.encode_scene()?.skip();
             if report.submitted || !report.dropped_view {
-                return Err("the encoded jump picture did not drop".into());
+                return Err("the scheduled picture did not drop".into());
             }
             let _ = Hosted::readback(host);
             dropped = Some(host.world().witness());

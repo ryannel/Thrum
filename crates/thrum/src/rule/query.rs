@@ -3,13 +3,14 @@ use std::{any::TypeId, collections::HashMap, marker::PhantomData, slice, sync::A
 use thrum_core::{
     Handle,
     profile::StateEncode,
-    sim::{ColumnRead, Executor, RuleColumn, WorldRead},
+    sim::{ColumnRead, Executor, PublicationPage, RuleColumn, WorldRead},
 };
 
 use crate::{
-    Component, Entity, Error, Result,
+    Component, Entity, Error, Pose2d, Result, Transform2d,
     data::{Stored, WritableComponent},
     entity::family::Tree,
+    frame::{EventCursor, FrameArgument, FrameContext},
 };
 
 use super::{
@@ -440,6 +441,9 @@ mod sealed {
         fn describe(projection: &mut Projection);
         fn bind<'a>(world: &'a WorldRead<'_>, bindings: &'a Bindings) -> Self::Columns<'a>;
         fn matches(columns: &Self::Columns<'_>, slot: u32) -> bool;
+        fn published(_: &super::PublicationPage, _: super::Handle) -> bool {
+            true
+        }
     }
 }
 
@@ -488,6 +492,9 @@ macro_rules! presence_filter {
             fn matches(column: &Self::Columns<'_>, slot: u32) -> bool {
                 column.at_slot(slot).is_some() == $expected
             }
+            fn published(page: &PublicationPage, handle: Handle) -> bool {
+                page.component::<Stored<T>>(handle).is_some() == $expected
+            }
         }
     };
 }
@@ -509,7 +516,7 @@ impl sealed::Filter for () {
 // scope until it has journaled all touched rows.
 fn buffers_writes<T: Component>() -> bool {
     let ty = TypeId::of::<T>();
-    ty == TypeId::of::<crate::Transform2d>() || ty == TypeId::of::<crate::Transform3d>()
+    ty == TypeId::of::<Transform2d>() || ty == TypeId::of::<crate::Transform3d>()
 }
 
 #[expect(
@@ -531,7 +538,7 @@ fn write_component<'a, T: Component>(
     if pending.is_none() {
         *pending = read_optional(column, row).copied();
     }
-    if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>()
+    if TypeId::of::<T>() == TypeId::of::<Transform2d>()
         && let Some(value) = pending.as_ref()
     {
         crate::space::path::lend(value, entity);
@@ -548,7 +555,7 @@ fn journal_component<T: Component, R>(
     project: impl Fn(&mut R) -> &mut Option<T>,
     context: &mut Context<'_, '_>,
 ) -> Result {
-    if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>()
+    if TypeId::of::<T>() == TypeId::of::<Transform2d>()
         && (context.candidate.state.space_cell.is_some() || context.candidate.state.presentation)
     {
         for row in rows.iter_mut() {
@@ -742,7 +749,14 @@ macro_rules! tuples {
                 result
             }
         }
-        impl<$($ty: ReadProjection),+> ReadProjection for ($($ty,)+) {}
+        impl<$($ty: ReadProjection),+> ReadProjection for ($($ty,)+) {
+            fn bind_frame(page: &PublicationPage) -> Self::Columns {
+                ($($ty::bind_frame(page),)+)
+            }
+            fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<Self::Owned> {
+                Some(($($ty::sample(context, handle, entity)?,)+))
+            }
+        }
         impl<$($ty: Filter),+> Filter for ($($ty,)+) {}
         impl<$($ty: Filter),+> sealed::Filter for ($($ty,)+) {
             const VISIBILITY: Option<u8> = {
@@ -757,6 +771,9 @@ macro_rules! tuples {
             }
             fn matches(columns: &Self::Columns<'_>, slot: u32) -> bool {
                 true $(&& $ty::matches(&columns.$index, slot))+
+            }
+            fn published(page: &PublicationPage, handle: Handle) -> bool {
+                true $(&& $ty::published(page, handle))+
             }
         }
     )+};
@@ -1022,11 +1039,225 @@ unsafe impl<D: QueryData, F: Filter + 'static> Param for Option<Single<'_, D, F>
     }
 }
 
-trait ReadProjection: QueryData {}
-impl<T: Component> ReadProjection for &T {}
-impl<T: Component> ReadProjection for Option<&T> {}
-impl ReadProjection for Entity {}
-impl ReadProjection for () {}
+trait ReadProjection: QueryData {
+    fn bind_frame(page: &PublicationPage) -> Self::Columns;
+    fn sample(_: &FrameContext<'_>, _: Handle, _: Entity) -> Option<Self::Owned> {
+        Some(Self::Owned::default())
+    }
+}
+
+impl<T: Component> ReadProjection for &T {
+    fn bind_frame(page: &PublicationPage) -> Self::Columns {
+        page.projection_column::<Stored<T>>()
+            .expect("selected frame column")
+    }
+
+    fn sample(context: &FrameContext<'_>, handle: Handle, _: Entity) -> Option<()> {
+        context.page.component::<Stored<T>>(handle).map(|_| ())
+    }
+}
+impl<T: Component> ReadProjection for Option<&T> {
+    fn bind_frame(page: &PublicationPage) -> Self::Columns {
+        <&T as ReadProjection>::bind_frame(page)
+    }
+}
+impl ReadProjection for Entity {
+    fn bind_frame(_: &PublicationPage) {}
+}
+impl ReadProjection for () {
+    fn bind_frame(_: &PublicationPage) {}
+}
+
+impl QueryData for &Pose2d {
+    type RowData = Pose2d;
+    type Read<'a> = &'a Pose2d;
+    type Item<'a> = &'a Pose2d;
+    type For<'a> = &'a Pose2d;
+}
+
+impl sealed::Data for &Pose2d {
+    type Owned = Pose2d;
+    type Presence<'a> = ();
+    type Columns = ();
+
+    fn describe(projection: &mut Projection) {
+        projection.present.push(Column::of::<Transform2d>());
+    }
+    fn presence<'a>(_: &'a WorldRead<'_>, _: &'a Bindings) {}
+    fn matches((): &(), _: u32) -> bool {
+        false
+    }
+    fn bind(_: &Loans) {}
+    fn read<'a>(
+        (): &Self::Columns,
+        _: Entity,
+        _: usize,
+        pose: &'a Self::Owned,
+    ) -> <Self as QueryData>::Read<'a> {
+        pose
+    }
+    fn item<'a>(
+        (): &Self::Columns,
+        _: Entity,
+        _: usize,
+        pose: &'a mut Self::Owned,
+    ) -> <Self as QueryData>::Item<'a> {
+        pose
+    }
+}
+
+impl ReadProjection for &Pose2d {
+    fn bind_frame(_: &PublicationPage) {}
+
+    fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<Pose2d> {
+        let at = context.page.component::<Stored<Transform2d>>(handle)?.0;
+        let before = context
+            .page
+            .previous_component::<Stored<Transform2d>>(handle);
+        Some(Pose2d::sample(
+            at,
+            before.map(|previous| previous.0),
+            context.alpha,
+            context.world.cuts.contains(&entity),
+            context.first_for_page,
+        ))
+    }
+}
+
+fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
+    let mut projection = Projection::default();
+    D::describe(&mut projection);
+    F::describe(&mut projection);
+    columns.extend(projection.access.into_iter().map(|access| access.column));
+    columns.extend(projection.present);
+    columns.extend(projection.absent);
+}
+
+fn frame_rows<D: ReadProjection, F: Filter>(rows: &mut Rows<D::Owned>, context: &FrameContext<'_>) {
+    rows.rows.clear();
+    rows.child_rows.clear();
+    let tree = &context.world.tree;
+    let visibility = F::VISIBILITY.unwrap_or(1);
+    context.page.visit_rows(|handle, stable, physical| {
+        let entity = Entity(stable.0);
+        let mask = if tree.is_disabled(entity) { 2 } else { 1 };
+        if mask & visibility != 0
+            && F::published(context.page, handle)
+            && let Some(data) = D::sample(context, handle, entity)
+        {
+            rows.rows.push(Row {
+                entity,
+                handle,
+                physical,
+                data,
+            });
+        }
+    });
+    rows.rows.sort_unstable_by_key(|row| row.entity);
+    for (index, row) in rows.rows.iter().enumerate() {
+        if tree.parent(row.entity).is_some() {
+            rows.child_rows.insert(row.entity, index);
+        }
+    }
+}
+
+impl<D, F> FrameArgument for Query<'_, D, F>
+where
+    D: ReadProjection,
+    for<'a> D::For<'a>: ReadProjection,
+    F: Filter + 'static,
+{
+    type Scratch = Rows<D::Owned>;
+    type Item<'a> = Query<'a, D::For<'a>, F>;
+
+    fn columns(columns: &mut Vec<Column>) {
+        frame_columns::<D, F>(columns);
+    }
+
+    fn item<'a>(
+        rows: &'a mut Self::Scratch,
+        context: &'a FrameContext<'_>,
+        _: &EventCursor,
+    ) -> Result<Self::Item<'a>> {
+        frame_rows::<D, F>(rows, context);
+        Ok(Query {
+            rows: &mut rows.rows,
+            child_rows: &rows.child_rows,
+            tree: Arc::clone(&context.world.tree),
+            columns: <D::For<'a> as ReadProjection>::bind_frame(context.page),
+            executor: Executor::serial(),
+            filter: PhantomData,
+            characters: std::array::from_fn(|seat| {
+                let occupant = context.world.roster.occupant(seat)?;
+                Some((occupant.player, occupant.character?))
+            }),
+        })
+    }
+}
+
+fn one_frame_row<'a, D, F>(
+    rows: &'a mut Rows<D::Owned>,
+    context: &'a FrameContext<'_>,
+    optional: bool,
+) -> Result<Option<Single<'a, D::For<'a>, F>>>
+where
+    D: ReadProjection,
+    D::For<'a>: ReadProjection,
+    F: Filter,
+{
+    frame_rows::<D, F>(rows, context);
+    if rows.rows.len() > 1 || (!optional && rows.rows.is_empty()) {
+        return Err(Error::refused(
+            "T0304",
+            "frame function",
+            format!("Single matched {} entities", rows.rows.len()),
+            "Ensure that the number of matches fits Single, or use Query.",
+        ));
+    }
+    let columns = <D::For<'a> as ReadProjection>::bind_frame(context.page);
+    Ok(rows.rows.first_mut().map(|row| Single {
+        item: <D::For<'a> as sealed::Data>::item(&columns, row.entity, row.physical, &mut row.data),
+        filter: PhantomData,
+    }))
+}
+
+macro_rules! frame_single {
+    ($arg:ty, $item:ty, $body:expr) => {
+        impl<D, F> FrameArgument for $arg
+        where
+            D: ReadProjection,
+            for<'a> D::For<'a>: ReadProjection,
+            F: Filter + 'static,
+        {
+            type Scratch = Rows<D::Owned>;
+            type Item<'a> = $item;
+
+            fn columns(columns: &mut Vec<Column>) {
+                frame_columns::<D, F>(columns);
+            }
+
+            fn item<'a>(
+                rows: &'a mut Self::Scratch,
+                context: &'a FrameContext<'_>,
+                _: &EventCursor,
+            ) -> Result<Self::Item<'a>> {
+                $body(rows, context)
+            }
+        }
+    };
+}
+frame_single!(
+    Single<'_, D, F>,
+    Single<'a, D::For<'a>, F>,
+    |rows, context| {
+        one_frame_row::<D, F>(rows, context, false).map(|row| row.expect("validated Single"))
+    }
+);
+frame_single!(
+    Option<Single<'_, D, F>>,
+    Option<Single<'a, D::For<'a>, F>>,
+    |rows, context| { one_frame_row::<D, F>(rows, context, true) }
+);
 impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Query<'_, D, F> {}
 impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Single<'_, D, F> {}
 impl<D: ReadProjection, F: Filter + 'static> ReadOnly for Option<Single<'_, D, F>> {}

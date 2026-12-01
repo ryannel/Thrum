@@ -41,6 +41,9 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
+mod extraction;
+use extraction::Retained;
+
 pub(super) struct Hosted {
     game: Option<TestGame>,
     assets: Assets,
@@ -67,7 +70,9 @@ impl Hosted {
         Arc::clone(&self.input)
     }
 
-    pub(super) fn new(game: TestGame, assets: Assets, cooked: Option<CookedSource>) -> Self {
+    pub(super) fn new(mut game: TestGame, assets: Assets, cooked: Option<CookedSource>) -> Self {
+        game.hosted = true;
+        game.authority.events.clear();
         Self {
             game: Some(game),
             assets,
@@ -79,6 +84,16 @@ impl Hosted {
             #[cfg(target_os = "macos")]
             window_witness: None,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn rate(&self) -> u32 {
+        self.game
+            .as_ref()
+            .expect("unprepared game")
+            .authority
+            .program
+            .rate()
     }
     async fn prepare_scene<V: SceneSource<Arc<PublicationPage>>>(
         &mut self,
@@ -110,9 +125,16 @@ impl Hosted {
         } else {
             capacity
         };
-        let mut scene = SpriteScene::new(shape_sheet(), capacity.saturating_add(2048));
+        let frame_capacity = capacity.saturating_add(2048);
+        let tile_capacity = if self.assets.tiles.values().any(|tiles| !tiles.is_empty()) {
+            frame_capacity
+        } else {
+            0
+        };
+        let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
         scene.world_capacity = capacity
             .checked_add(sprite_capacity)
+            .and_then(|total| total.checked_add(tile_capacity))
             .ok_or_else(|| rejected("too many world sprite slots"))?;
         let (assets, contribution) = AssetReader::prepare(
             std::mem::take(&mut self.assets),
@@ -127,14 +149,7 @@ impl Hosted {
             changes: Vec::new(),
             prior_submission: None,
             assets,
-            tiles: RefCell::new(TileRows::default()),
-            world_rows: RefCell::new(WorldRows {
-                endpoint: None,
-                shapes: vec![None; capacity as usize],
-                sprites: vec![None; sprite_capacity as usize],
-                visible_sprites: Vec::new(),
-                sprite_slot_start: capacity,
-            }),
+            retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
         };
         let mut host = FrameHost::new_2d_preparing(
             gpu.capabilities,
@@ -329,10 +344,11 @@ impl World {
             value.0.name()
         });
         let (set, _) = game.authority.program.level(state.scene);
-        let mut tile_sheets = std::collections::BTreeSet::new();
-        state.level.visit_drawn(set, content, |sheet, _, _, _, _| {
-            tile_sheets.insert(sheet.to_owned());
-        });
+        let tile_sheets: std::collections::BTreeSet<_> = state
+            .level
+            .drawn_layers(set)
+            .map(|(_, layer)| layer.sheet)
+            .collect();
         serde_json::json!({
             "commit_tick": tick,
             "previous_tick": previous,
@@ -508,36 +524,7 @@ pub(super) struct Source {
     changes: Vec<SpriteAppearanceChange>,
     prior_submission: Option<u64>,
     assets: AssetReader,
-    tiles: RefCell<TileRows>,
-    world_rows: RefCell<WorldRows>,
-}
-
-struct WorldRows {
-    endpoint: Option<(thrum_core::sim::SnapshotId, u64)>,
-    shapes: Vec<Option<PairedRow>>,
-    sprites: Vec<Option<PairedRow>>,
-    visible_sprites: Vec<PictureSprite>,
-    sprite_slot_start: u32,
-}
-
-#[derive(Clone, Copy)]
-struct PairedRow {
-    generation: u64,
-    current: SpriteRow,
-    previous: Option<SpritePose>,
-}
-
-struct PictureSprite {
-    slot: u32,
-    generation: u64,
-    entity: Entity,
-    clip: Option<crate::ClipAsset>,
-}
-
-#[derive(Default)]
-struct TileRows {
-    recipe: Option<Arc<crate::level::Recipe>>,
-    rows: Vec<SpriteRow>,
+    retained: RefCell<Retained>,
 }
 
 struct Picture {
@@ -563,97 +550,9 @@ impl SceneSource<Arc<PublicationPage>> for Source {
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {
         let game = self.game.lock().expect("SDK world");
-        let mut world_rows = self.world_rows.borrow_mut();
-        let patch = world_rows.endpoint.is_some() && world_rows.endpoint == page.source_endpoint();
-        let changed = page.dirty();
-        let poses = changed.temporal::<Stored<Transform2d>>();
-        let at_changed = changed.component::<Stored<Transform2d>>();
-        let pose_changed =
-            |slot| poses.binary_search(&slot).is_ok() || at_changed.binary_search(&slot).is_ok();
-        let shapes_changed = changed.component::<Stored<Shape2d>>();
-        page.visit2::<Stored<Transform2d>, Stored<Shape2d>>(|handle, stable, at, shape| {
-            let cache = &mut world_rows.shapes[handle.slot as usize];
-            let (Some(at), Some(shape)) = (at, shape) else {
-                *cache = None;
-                return;
-            };
-            if !patch
-                || cache.is_none_or(|row| row.generation != handle.generation)
-                || shapes_changed.binary_search(&handle.slot).is_ok()
-                || pose_changed(handle.slot)
-            {
-                *cache = Some(PairedRow {
-                    generation: handle.generation,
-                    current: shape_row(shape.0, at.0),
-                    previous: page
-                        .previous_component::<Stored<Transform2d>>(handle)
-                        .map(|at| SpritePose::from(shape_row(shape.0, at.0))),
-                });
-            }
-            let entity = Entity(stable.0);
-            if !game.authority.state.tree.is_disabled(entity)
-                && let Some(row) = cache
-            {
-                let previous = if game.authority.state.cuts.contains(&entity) {
-                    None
-                } else {
-                    row.previous
-                };
-                sink.push_pair(
-                    handle.slot,
-                    handle.generation,
-                    stable.0,
-                    row.current,
-                    previous,
-                );
-            }
-        });
-        world_rows.visible_sprites.clear();
-        if !world_rows.sprites.is_empty() {
-            let sprites_changed = changed.component::<Stored<Sprite>>();
-            page.visit2::<Stored<Transform2d>, Stored<Sprite>>(|handle, stable, at, sprite| {
-                let cache = &mut world_rows.sprites[handle.slot as usize];
-                let (Some(at), Some(sprite)) = (at, sprite) else {
-                    *cache = None;
-                    return;
-                };
-                if !patch
-                    || cache.is_none_or(|row| row.generation != handle.generation)
-                    || sprites_changed.binary_search(&handle.slot).is_ok()
-                    || pose_changed(handle.slot)
-                {
-                    *cache = self.assets.sprite(sprite.0, at.0).map(|current| PairedRow {
-                        generation: handle.generation,
-                        current,
-                        previous: page
-                            .previous_component::<Stored<Transform2d>>(handle)
-                            .map(|at| sprite_pose(at.0)),
-                    });
-                }
-                let entity = Entity(stable.0);
-                if !game.authority.state.tree.is_disabled(entity)
-                    && let Some(row) = *cache
-                {
-                    let slot = world_rows.sprite_slot_start + handle.slot;
-                    let previous = if game.authority.state.cuts.contains(&entity) {
-                        None
-                    } else {
-                        row.previous
-                    };
-                    sink.push_pair(slot, handle.generation, stable.0, row.current, previous);
-                    // A frame function can select any sprite at runtime.
-                    sink.allow_picture_transform(slot);
-                    world_rows.visible_sprites.push(PictureSprite {
-                        slot,
-                        generation: handle.generation,
-                        entity,
-                        clip: sprite.0.clip,
-                    });
-                }
-            });
-        }
-        world_rows.endpoint = Some((page.id(), page.timeline()));
-        self.extract_tiles(&game);
+        self.retained
+            .borrow_mut()
+            .extract(sink, page, &game, &self.assets);
     }
 
     fn sprite_view(
@@ -804,7 +703,6 @@ impl Source {
             }
         }
         let state = &game.authority.state;
-        rows.extend_from_slice(&self.tiles.borrow().rows);
         let looks = game.screen.looks.borrow();
         let game_time = crate::Seconds::from_ticks(
             state.tick_number(page.id().tick),
@@ -813,7 +711,7 @@ impl Source {
         .num()
         .float();
         let mut changes = std::mem::take(&mut self.changes);
-        for sprite in &self.world_rows.borrow().visible_sprites {
+        for sprite in self.retained.borrow().picture_sprites(&game, &looks) {
             let dressing = looks.dressing.get(&sprite.entity);
             if dressing.is_none() && sprite.clip.is_none() {
                 continue;
@@ -848,16 +746,7 @@ impl Source {
         }
         for burst in &looks.bursts {
             let center = [burst.position.x.float(), burst.position.y.float()];
-            rows.push(rectangle(
-                center,
-                [0.28, 0.14],
-                if burst.effect == crate::EffectAsset::new("jump_dust") {
-                    Color::rgb(0.9, 0.7, 0.4)
-                } else {
-                    Color::rgb(0.8, 0.85, 1.0)
-                },
-                2,
-            ));
+            rows.push(rectangle(center, [0.28, 0.14], burst.color, 2));
         }
         Ok(Picture {
             view: SpriteView {
@@ -867,46 +756,6 @@ impl Source {
             rows,
             changes,
         })
-    }
-
-    fn extract_tiles(&self, game: &TestGame) {
-        let mut tiles = self.tiles.borrow_mut();
-        let state = &game.authority.state;
-        if !tiles
-            .recipe
-            .as_ref()
-            .is_some_and(|recipe| Arc::ptr_eq(recipe, &state.level))
-        {
-            tiles.rows.clear();
-            let (set, _) = game.authority.program.level(state.scene);
-            state.level.visit_drawn(
-                set,
-                &game.authority.program.content,
-                |sheet, tile, at, size, top| {
-                    let Some(tile) = self
-                        .assets
-                        .catalog
-                        .tiles
-                        .get(sheet)
-                        .and_then(|tiles| tiles.get(tile))
-                    else {
-                        return;
-                    };
-                    let frame = if top {
-                        tile.top.as_ref().unwrap_or(&tile.fill)
-                    } else {
-                        &tile.fill
-                    };
-                    let pos = [f64::from(at.x.float()), f64::from(at.y.float())];
-                    if let Some(mut row) = self.assets.frame(frame, pos) {
-                        row.layer = -5;
-                        row.scale = [size.float(); 2];
-                        tiles.rows.push(row);
-                    }
-                },
-            );
-            tiles.recipe = Some(Arc::clone(&state.level));
-        }
     }
 }
 
@@ -940,15 +789,24 @@ fn rectangle(centre: [f32; 2], size: [f32; 2], color: Color, layer: i32) -> Spri
 }
 
 fn shape_row(shape: Shape2d, at: Transform2d) -> SpriteRow {
+    let pose = sprite_pose(at);
+    let size = [
+        shape.size.x.float() * pose.scale[0],
+        shape.size.y.float() * pose.scale[1],
+    ];
     let mut row = rectangle(
         [at.position.x.float(), at.position.y.float()],
-        [
-            shape.size.x.float() * at.scale.float(),
-            shape.size.y.float() * at.scale.float(),
-        ],
+        size,
         shape.color,
         0,
     );
+    let (sin, cos) = pose.rotation.sin_cos();
+    let [x, y] = size.map(|axis| f64::from(axis) * 0.5);
+    row.position = [
+        pose.position[0] - x * f64::from(cos) - y * f64::from(sin),
+        pose.position[1] - x * f64::from(sin) + y * f64::from(cos),
+    ];
+    row.rotation = pose.rotation;
     row.frame = match shape.shape {
         Shape::Rect => 0,
         Shape::Circle => 1,
@@ -1029,9 +887,6 @@ fn key(code: thrum_app::KeyCode) -> Option<Key> {
         _ => return None,
     })
 }
-
-#[cfg(test)]
-mod allocation_proof;
 
 #[cfg(test)]
 mod appearance_tests;

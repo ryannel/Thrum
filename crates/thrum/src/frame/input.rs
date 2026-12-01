@@ -56,7 +56,7 @@ macro_rules! keys {
         impl Key {
             const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
 
-            fn named(name: &str) -> Option<Self> {
+            pub(crate) fn named(name: &str) -> Option<Self> {
                 match name {
                     $(stringify!($name) => Some(Self::$name),)+
                     "ArrowLeft" => Some(Self::Left),

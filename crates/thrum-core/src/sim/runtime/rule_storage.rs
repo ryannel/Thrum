@@ -9,7 +9,7 @@ use super::{Handle, ReadPermit, RegisteredWorldError, WorldTxn, WritePermit};
 #[derive(Clone, Copy)]
 pub struct RuleStorage {
     values: NonNull<()>,
-    presence: NonNull<u64>,
+    presence: Option<NonNull<u64>>,
     len: usize,
     type_id: TypeId,
 }
@@ -85,13 +85,26 @@ impl RuleRows {
 }
 
 impl<T> RuleColumn<T> {
+    pub(in crate::sim) fn published(values: &[Option<T>]) -> Self
+    where
+        T: 'static,
+    {
+        RuleStorage {
+            values: NonNull::from(values).cast(),
+            presence: None,
+            len: values.len(),
+            type_id: TypeId::of::<T>(),
+        }
+        .typed()
+    }
+
     /// Read a physical row.
     ///
     /// # Safety
     ///
-    /// The column loan must still be in its originating callback, before any
-    /// further world access. The row must have no live mutable reference for
-    /// the returned borrow's lifetime.
+    /// The source publication must stay borrowed for the returned lifetime,
+    /// or the rule loan must still be in its originating callback before any
+    /// further world access. The row must have no live mutable reference.
     ///
     /// # Panics
     ///
@@ -131,6 +144,10 @@ impl<T> RuleColumn<T> {
         prior: &'a mut Option<P>,
         capture: impl FnOnce(&T) -> P,
     ) -> Option<&'a mut T> {
+        assert!(
+            self.storage.presence.is_some(),
+            "published columns are read-only"
+        );
         // SAFETY: Structural edits cannot change column presence during a live loan.
         let cell = unsafe { self.present_row_address(row) }?;
         // SAFETY: The caller guarantees the column is still live and that it
@@ -143,11 +160,11 @@ impl<T> RuleColumn<T> {
     #[expect(unsafe_code, reason = "read the presence bitmap of a live column")]
     unsafe fn present_row_address(&self, row: usize) -> Option<*mut Option<T>> {
         assert!(row < self.storage.len);
-        let word = self.storage.presence.as_ptr().wrapping_add(row / 64);
-        // SAFETY: The row bound gives a valid presence word. The caller holds
-        // a live loan, during which all presence words are immutable.
-        let word = unsafe { *word };
-        let present = word & (1 << (row % 64)) != 0;
+        let present = self.storage.presence.is_none_or(|presence| {
+            let word = presence.as_ptr().wrapping_add(row / 64);
+            // SAFETY: The row bound gives a valid presence word during a live loan.
+            unsafe { *word & (1 << (row % 64)) != 0 }
+        });
         // Several optional projections may share a missing component. Do
         // not create even a temporary reference to its vacant cell.
         present.then(|| {
@@ -192,7 +209,7 @@ impl WorldTxn<'_> {
         let (values, presence, len) = self.world.rule_column_addresses::<T>(permit.component);
         Ok(RuleStorage {
             values,
-            presence,
+            presence: Some(presence),
             len,
             type_id: TypeId::of::<T>(),
         })

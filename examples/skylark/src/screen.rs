@@ -4,7 +4,7 @@ use thrum::prelude::*;
 
 use crate::{
     art,
-    rules::{Controls, Jumped, Level},
+    rules::{Facing, Hero, Jumped, Level},
 };
 
 const MENU: InputContext = InputContext::new("menu");
@@ -26,12 +26,6 @@ struct Look {
     heading: Heading,
 }
 
-#[derive(Default)]
-struct Animation {
-    airborne_until: f32,
-    left: bool,
-}
-
 pub(crate) fn level(scene: &mut Scene<Level>) {
     scene.background(Color::rgb(0.035, 0.058, 0.11));
     scene.camera(
@@ -49,28 +43,21 @@ pub(crate) fn level(scene: &mut Scene<Level>) {
     reason = "frame parameters are supplied by the SDK"
 )]
 fn animate(
-    frame: Frame,
-    controls: MyInput<'_, Controls>,
+    heroes: Query<'_, (&Hero, &Facing)>,
     players: Players<'_>,
-    events: Events<'_, Jumped>,
     mut shown: Shown<'_, Sprite>,
-    mut animation: Screen<'_, Animation>,
 ) {
     let Some(hero) = players.character(Player::FIRST) else {
         return;
     };
-    if events.read().next().is_some() {
-        animation.airborne_until = frame.seconds() + 0.5;
-    }
-    let motion = Num::from(controls.run);
-    if motion != Num::ZERO {
-        animation.left = motion < Num::ZERO;
-    }
+    let Some((state, facing)) = heroes.get(hero) else {
+        return;
+    };
     let mut sprite = shown.of(hero);
-    sprite.flip_x(animation.left);
-    sprite.play(if frame.seconds() < animation.airborne_until {
+    sprite.flip_x(facing.0 == Side::Left);
+    sprite.play(if !state.on_floor {
         art::hero::AIR
-    } else if motion != Num::ZERO {
+    } else if state.velocity.x != Num::ZERO {
         art::hero::RUN
     } else {
         art::hero::STAND
@@ -84,6 +71,7 @@ fn animate(
 fn dust(events: Events<'_, Jumped>, mut draw: Draw2d<'_>) {
     for jump in events.read() {
         draw.burst(EffectAsset::new("jump_dust"), jump.at)
+            .color(Color::rgb(0.9, 0.7, 0.4))
             .lasting(seconds(0.28));
     }
 }

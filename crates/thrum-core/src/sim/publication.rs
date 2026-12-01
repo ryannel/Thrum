@@ -1042,6 +1042,12 @@ impl PublicationPage {
     fn column<T: 'static>(&self) -> Option<&PublicationColumn<T>> {
         self.columns.column()
     }
+
+    /// Bind an inert, typed address for a scoped read-only projection.
+    /// Rows supplied by `visit_rows` may be read while this page stays borrowed.
+    pub fn projection_column<T: 'static>(&self) -> Option<super::RuleColumn<T>> {
+        Some(super::RuleColumn::published(&self.column::<T>()?.current))
+    }
     /// Component read guarded by this page's epoch and slot generation.
     pub fn component<T: 'static>(&self, handle: Handle) -> Option<&T> {
         (self.handle(handle.slot) == Some(handle))
@@ -1121,7 +1127,12 @@ impl PublicationPage {
         });
     }
 
-    fn visit_rows(&self, mut visit: impl FnMut(Handle, StableId, usize)) {
+    /// Visit each live handle, stable identity, and corresponding physical row.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if runtime setup violated the u32 slot address bound.
+    pub fn visit_rows(&self, mut visit: impl FnMut(Handle, StableId, usize)) {
         for (slot, id) in self.ids.iter().enumerate() {
             if let Some(id) = id {
                 let slot = u32::try_from(slot).expect("validated slot capacity");

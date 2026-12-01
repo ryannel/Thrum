@@ -66,3 +66,47 @@ fn a_dropped_picture_consumes_events_and_keeps_its_burst_for_submission() -> Res
     assert_eq!(log[3], (ticks(7, 10), 4));
     Ok(())
 }
+
+#[derive(Resource)]
+struct Count(u8);
+
+#[test]
+fn frame_reads_entry_once_and_receives_replacement_tick_after_rewind() -> Result {
+    let output = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&output);
+    let mut game = Game::new("Replacement events")
+        .resource(Count(1))
+        .scene(move |scene: &mut Scene| {
+            scene.players().spawn(|| (Transform2d::ORIGIN,));
+            scene.rules(
+                |count: Res<'_, Count>, mut emit: Emit<'_, Dust>, tick: Tick| {
+                    for _ in 0..count.0 {
+                        emit.send(Dust(tick.number()));
+                    }
+                },
+            );
+            scene.each_frame(
+                move |dust: Events<'_, Dust>, entry: Events<'_, CharacterSpawned>| {
+                    log.lock().unwrap().push((
+                        dust.read().len(),
+                        dust.missed(),
+                        entry.read().len(),
+                    ));
+                },
+            );
+        })
+        .test()?;
+    game.screen().advance(seconds(0.01))?;
+    game.step_ticks(41)?;
+    game.screen().advance(seconds(0.01))?;
+    game.rewind(1)?;
+    game.set_resource(Count(2))?;
+    game.step()?;
+    game.screen().advance(seconds(0.01))?;
+    game.screen().advance(seconds(0.01))?;
+    assert_eq!(
+        *output.lock().unwrap(),
+        [(0, 0, 1), (41, 0, 0), (2, 0, 0), (0, 0, 0)]
+    );
+    Ok(())
+}

@@ -40,7 +40,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, EffectAsset, Shape2d, Shown, ShownSprite, Sprite,
     SpriteAsset, TileAsset, TilesAsset,
 };
-pub use frame::{Frame, InputContext, MyInput, Pause, Pointer, PointerCapture, Screen};
+pub use frame::{Frame, InputContext, MyInput, Pause, Pointer, PointerCapture, Pose2d, Screen};
 pub use game::{Game, NewGame, RulesModule, TestGame, TestPlayer, TestScreen, TestSetup};
 pub use input::{Action, Actions, Axis, BotInputs, Button, Heading, Inputs, LocalActions, Stick};
 pub use level::{
@@ -205,7 +205,7 @@ pub mod prelude {
         Hit, Id, InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece,
         List, LocalActions, Mark, MyInput, Num, Params, Part, Pause, PerPlayer, Phase, PhaseClock,
         PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus,
-        Players, PlayersMut, Pointer, Prefab, PrefabDef, Query, Random, Rect, Res, ResMut,
+        Players, PlayersMut, Pointer, Pose2d, Prefab, PrefabDef, Query, Random, Rect, Res, ResMut,
         Resource, Result, Rot3, Rules, Scene, Scenes, Screen, Seconds, Settings, Shape2d, Shown,
         Side, Single, Space2d, Spawn, Sprite, SpriteAsset, Stick, Text, Tick, TickNumber,
         TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Vec2, Vec3, With,

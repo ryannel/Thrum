@@ -119,17 +119,25 @@ fn verify_picture(
     assert_eq!(stats.pending_sheet_rows, 0);
 
     let source = host.host().source();
-    let world = source.world_rows.borrow();
-    let admitted = &world.visible_sprites[0];
-    assert_eq!(host.host().sprite_world_order(), Some(&[admitted.slot][..]));
-    let row = world.sprites[(admitted.slot - world.sprite_slot_start) as usize]
-        .expect("retained sprite row");
-    let from = row.previous.expect("previous published pose").position;
-    let to = row.current.position;
-    assert!(from[0] < to[0]);
-    let tick = world.endpoint.expect("extracted publication").0.tick;
-    assert_eq!(image.sample.tick, tick);
     let game = source.game.lock().expect("proof game");
+    let hero = game.character(Player::FIRST)?;
+    let handle = game.runtime.handle(hero.stable()).expect("live character");
+    let page = game.runtime.latest().expect("published pair");
+    let from = super::sprite_pose(
+        page.previous_component::<super::Stored<Transform2d>>(handle)
+            .unwrap()
+            .0,
+    )
+    .position;
+    let to = super::sprite_pose(
+        page.component::<super::Stored<Transform2d>>(handle)
+            .unwrap()
+            .0,
+    )
+    .position;
+    assert!(from[0] < to[0]);
+    let tick = page.id().tick;
+    assert_eq!(image.sample.tick, tick);
     let witness = game
         .screen
         .value::<Witness>()
@@ -273,5 +281,94 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
         [0, 0, 0, 255],
     )?;
     println!("{expired_witness}");
+    prove_sparse_extraction(&device, &queue, &capabilities, module)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Content)]
+struct Floor(Tilemap);
+
+#[cfg(target_os = "macos")]
+#[derive(Resource, Default)]
+struct ReplaceFloor(Option<LevelPiece>);
+
+#[cfg(target_os = "macos")]
+fn sparse_scene(scene: &mut Scene) {
+    scene.camera(Camera2d::exactly(8.0, 4.0));
+    scene.tiles(Tileset::new("mark").draws('#', "floor"));
+    scene.on_enter(
+        |floor: Content<'_, Floor>,
+         mut level: LevelMut2d<'_>,
+         mut entities: Entities<'_>,
+         mut replace: ResMut<'_, ReplaceFloor>| {
+            let map = &floor.get(test_id("floor")).0;
+            level.add_tiles(map, vec2(-3, -1));
+            replace.0 = Some(level.add_tiles(map, vec2(2, -1)).piece());
+            entities.spawn((Transform2d::at(-2, 1), Shape2d::circle(0.5)));
+            entities.spawn((Transform2d::at(2, 1), Shape2d::circle(0.5)));
+            entities.spawn((Transform2d::ORIGIN, Sprite::named("mark/marked")));
+        },
+    );
+    scene.rules((
+        move_sprite,
+        |tick: Tick,
+         floor: Content<'_, Floor>,
+         mut level: LevelMut2d<'_>,
+         mut replace: ResMut<'_, ReplaceFloor>| {
+            if tick.number() == Tick::test(2).number() {
+                assert!(level.remove(replace.0.take().unwrap()));
+                replace.0 = Some(
+                    level
+                        .add_tiles(&floor.get(test_id("floor")).0, vec2(3, -1))
+                        .piece(),
+                );
+            }
+        },
+    ));
+}
+
+#[cfg(target_os = "macos")]
+fn prove_sparse_extraction(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    module: crate::RulesModule,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let assets = Assets::load(module)?;
+    let cooked = assets.store.clone().map(Into::into);
+    let game = Game::new("Sparse extraction")
+        .resource(ReplaceFloor::default())
+        .tick_rate(10)
+        .max_entities(8)
+        .scene(sparse_scene)
+        .test_setup()
+        .with_content("floor", Floor(Tilemap::from_rows(["#"])))
+        .start()?;
+    assets.verify(&game)?;
+    let mut host = Offscreen::new(
+        Hosted::new(game, assets, cooked),
+        device,
+        capabilities,
+        queue,
+        [160, 80],
+    )?;
+    for (tick, expected) in [
+        (0, [3, 2, 2]),
+        (1, [1, 2, 0]),
+        (2, [1, 2, 1]),
+        (3, [1, 2, 0]),
+    ] {
+        let report = host.step_at(Duration::from_millis(tick * 100))?;
+        assert!(report.submitted);
+        super::super::mac::wait_frames(&mut host)?;
+        let work = host.host().source().retained.borrow().work;
+        assert_eq!(work, expected, "tick {tick}");
+        assert_eq!(host.host().sprite_world_order().unwrap().len(), 5);
+        println!(
+            "tick={tick} entity_slots_visited={} loaded_tile_layers={} tile_layers_extracted={}",
+            work[0], work[1], work[2]
+        );
+    }
     Ok(())
 }

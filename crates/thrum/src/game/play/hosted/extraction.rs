@@ -1,0 +1,367 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
+
+use thrum_core::sim::SnapshotId;
+
+use super::{
+    AssetReader, Entity, PublicationPage, Shape2d, SourceTick, Sprite, SpritePose, SpriteRow,
+    SpriteSink, Stored, TestGame, Transform2d, shape_row, sprite_pose,
+};
+use crate::{
+    ClipAsset, Vec2,
+    entity::family::Tree,
+    frame::look::Looks,
+    level::{DrawnLayer, LevelPiece, Recipe},
+};
+
+pub(super) struct Retained {
+    endpoint: Option<(SnapshotId, u64)>,
+    tree: Arc<Tree>,
+    cuts: Vec<Entity>,
+    changed: Vec<u32>,
+    sprites: Vec<Option<PictureSprite>>,
+    clips: BTreeSet<u32>,
+    sprite_slot_start: u32,
+    tiles: TileRows,
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) work: [usize; 3],
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct PictureSprite {
+    pub(super) slot: u32,
+    pub(super) generation: u64,
+    pub(super) entity: Entity,
+    pub(super) clip: Option<ClipAsset>,
+}
+
+impl Retained {
+    pub(super) fn new(shapes: u32, sprites: u32, tiles: u32) -> Self {
+        Self {
+            endpoint: None,
+            tree: Arc::default(),
+            cuts: Vec::new(),
+            changed: Vec::new(),
+            sprites: vec![None; sprites as usize],
+            clips: BTreeSet::new(),
+            sprite_slot_start: shapes,
+            tiles: TileRows::new(shapes + sprites, tiles),
+            #[cfg(all(test, target_os = "macos"))]
+            work: [0; 3],
+        }
+    }
+
+    pub(super) fn extract(
+        &mut self,
+        sink: &mut SpriteSink<'_>,
+        page: &PublicationPage,
+        game: &TestGame,
+        assets: &AssetReader,
+    ) {
+        let patch = self.endpoint.is_some_and(|(id, timeline)| {
+            Some((id, timeline)) == page.source_endpoint()
+                && sink.retain_unchanged(SourceTick {
+                    epoch: id.epoch.0,
+                    tick: id.tick,
+                    timeline,
+                })
+        });
+        let state = &game.authority.state;
+        let mut changed = std::mem::take(&mut self.changed);
+        changed.clear();
+        if patch {
+            let dirt = page.dirty();
+            for slots in [
+                dirt.structural(),
+                dirt.component::<Stored<Transform2d>>(),
+                dirt.temporal::<Stored<Transform2d>>(),
+                dirt.component::<Stored<Shape2d>>(),
+                dirt.component::<Stored<Sprite>>(),
+            ] {
+                changed.extend_from_slice(slots);
+            }
+            if !Arc::ptr_eq(&self.tree, &state.tree) {
+                changed.extend(
+                    self.tree
+                        .hidden_entities()
+                        .chain(state.tree.hidden_entities())
+                        .filter(|&entity| {
+                            self.tree.is_disabled(entity) != state.tree.is_disabled(entity)
+                        })
+                        .filter_map(|entity| {
+                            game.runtime
+                                .handle(entity.stable())
+                                .map(|handle| handle.slot)
+                        }),
+                );
+            }
+            changed.extend(self.cuts.iter().chain(&state.cuts).filter_map(|entity| {
+                game.runtime
+                    .handle(entity.stable())
+                    .map(|handle| handle.slot)
+            }));
+            changed.sort_unstable();
+            changed.dedup();
+            for &slot in &changed {
+                self.update_slot(sink, page, game, assets, slot);
+            }
+        } else {
+            self.sprites.fill(None);
+            self.clips.clear();
+            page.visit(|handle, _| self.update_slot(sink, page, game, assets, handle.slot));
+        }
+        self.changed = changed;
+        self.tree = Arc::clone(&state.tree);
+        self.cuts.clone_from(&state.cuts);
+        self.endpoint = Some((page.id(), page.timeline()));
+        self.tiles.extract(sink, game, assets, patch);
+        #[cfg(all(test, target_os = "macos"))]
+        {
+            self.work = [
+                if patch {
+                    self.changed.len()
+                } else {
+                    page.len()
+                },
+                self.tiles.layers.len(),
+                self.tiles.built,
+            ];
+        }
+    }
+
+    fn update_slot(
+        &mut self,
+        sink: &mut SpriteSink<'_>,
+        page: &PublicationPage,
+        game: &TestGame,
+        assets: &AssetReader,
+        slot: u32,
+    ) {
+        let state = &game.authority.state;
+        let sample = page.handle(slot).and_then(|handle| {
+            let entity = Entity(page.stable_id(slot)?.0);
+            let at = page.component::<Stored<Transform2d>>(handle)?.0;
+            if state.tree.is_disabled(entity) {
+                return None;
+            }
+            let previous = if state.cuts.contains(&entity) {
+                None
+            } else {
+                page.previous_component::<Stored<Transform2d>>(handle)
+                    .map(|at| at.0)
+            };
+            Some((handle, entity, at, previous))
+        });
+        let shape = sample.and_then(|(handle, entity, at, previous)| {
+            let shape = page.component::<Stored<Shape2d>>(handle)?.0;
+            sink.push_pair(
+                slot,
+                handle.generation,
+                entity.0,
+                shape_row(shape, at),
+                previous.map(|at| SpritePose::from(shape_row(shape, at))),
+            );
+            Some(())
+        });
+        if shape.is_none() {
+            sink.remove(slot);
+        }
+        let Some(picture) = self.sprites.get_mut(slot as usize) else {
+            return;
+        };
+        let draw_slot = self.sprite_slot_start + slot;
+        *picture = sample.and_then(|(handle, entity, at, previous)| {
+            let sprite = page.component::<Stored<Sprite>>(handle)?.0;
+            let row = assets.sprite(sprite, at)?;
+            sink.push_pair(
+                draw_slot,
+                handle.generation,
+                entity.0,
+                row,
+                previous.map(sprite_pose),
+            );
+            sink.allow_picture_transform(draw_slot);
+            Some(PictureSprite {
+                slot: draw_slot,
+                generation: handle.generation,
+                entity,
+                clip: sprite.clip,
+            })
+        });
+        if picture.is_none() {
+            sink.remove(draw_slot);
+        }
+        if picture.is_some_and(|sprite| sprite.clip.is_some()) {
+            self.clips.insert(slot);
+        } else {
+            self.clips.remove(&slot);
+        }
+    }
+
+    pub(super) fn picture_sprites<'a>(
+        &'a self,
+        game: &'a TestGame,
+        looks: &'a Looks,
+    ) -> impl Iterator<Item = PictureSprite> + 'a {
+        self.clips
+            .iter()
+            .filter_map(|&slot| self.sprites[slot as usize])
+            .chain(looks.dressing.keys().filter_map(|entity| {
+                let handle = game.runtime.handle(entity.stable())?;
+                self.sprites
+                    .get(handle.slot as usize)
+                    .copied()
+                    .flatten()
+                    .filter(|sprite| sprite.clip.is_none())
+            }))
+    }
+}
+
+struct TileRows {
+    recipe: Option<(usize, Arc<Recipe>)>,
+    layers: BTreeMap<LevelPiece, TileLayer>,
+    revision: u64,
+    free: Vec<u32>,
+    #[cfg(all(test, target_os = "macos"))]
+    built: usize,
+}
+
+struct TileLayer {
+    scene: usize,
+    map: u128,
+    origin: Vec2,
+    sheet: String,
+    revision: u64,
+    rows: Vec<(u32, SpriteRow)>,
+}
+
+impl TileLayer {
+    fn matches(&self, scene: usize, layer: &DrawnLayer<'_>) -> bool {
+        self.scene == scene
+            && self.map == layer.map
+            && self.origin == layer.origin
+            && self.sheet == layer.sheet
+    }
+}
+
+impl TileRows {
+    fn new(start: u32, capacity: u32) -> Self {
+        Self {
+            recipe: None,
+            layers: BTreeMap::new(),
+            revision: 0,
+            free: (start..start + capacity).rev().collect(),
+            #[cfg(all(test, target_os = "macos"))]
+            built: 0,
+        }
+    }
+
+    fn extract(
+        &mut self,
+        sink: &mut SpriteSink<'_>,
+        game: &TestGame,
+        assets: &AssetReader,
+        patch: bool,
+    ) {
+        let state = &game.authority.state;
+        #[cfg(all(test, target_os = "macos"))]
+        {
+            self.built = 0;
+        }
+        let unchanged = self.recipe.as_ref().is_some_and(|(scene, recipe)| {
+            *scene == state.scene && Arc::ptr_eq(recipe, &state.level)
+        });
+        if !unchanged {
+            self.refresh(sink, game, assets, patch);
+            self.recipe = Some((state.scene, Arc::clone(&state.level)));
+        }
+        if !patch {
+            for layer in self.layers.values() {
+                for &(slot, row) in &layer.rows {
+                    push_tile(sink, slot, row);
+                }
+            }
+        }
+    }
+
+    fn refresh(
+        &mut self,
+        sink: &mut SpriteSink<'_>,
+        game: &TestGame,
+        assets: &AssetReader,
+        patch: bool,
+    ) {
+        let state = &game.authority.state;
+        let (set, _) = game.authority.program.level(state.scene);
+        let content = &game.authority.program.content;
+        self.revision += 1;
+        for (id, layer) in state.level.drawn_layers(set) {
+            if let Some(old) = self
+                .layers
+                .get_mut(&id)
+                .filter(|old| old.matches(state.scene, &layer))
+            {
+                old.revision = self.revision;
+            }
+        }
+        self.layers.retain(|_, layer| {
+            if layer.revision == self.revision {
+                return true;
+            }
+            for &(slot, _) in &layer.rows {
+                sink.remove(slot);
+                self.free.push(slot);
+            }
+            false
+        });
+        for (id, layer) in state.level.drawn_layers(set) {
+            self.layers.entry(id).or_insert_with(|| {
+                #[cfg(all(test, target_os = "macos"))]
+                {
+                    self.built += 1;
+                }
+                let mut rows = Vec::new();
+                layer.visit(set, content, |sheet, tile, at, size, top| {
+                    let Some(tile) = assets
+                        .catalog
+                        .tiles
+                        .get(sheet)
+                        .and_then(|tiles| tiles.get(tile))
+                    else {
+                        return;
+                    };
+                    let frame = if top {
+                        tile.top.as_ref().unwrap_or(&tile.fill)
+                    } else {
+                        &tile.fill
+                    };
+                    let pos = [f64::from(at.x.float()), f64::from(at.y.float())];
+                    if let Some(mut row) = assets.frame(frame, pos)
+                        && let Some(slot) = self.free.pop()
+                    {
+                        row.layer = -5;
+                        row.scale = [size.float(); 2];
+                        rows.push((slot, row));
+                        if patch {
+                            push_tile(sink, slot, row);
+                        }
+                    }
+                });
+                TileLayer {
+                    scene: state.scene,
+                    map: layer.map,
+                    origin: layer.origin,
+                    sheet: layer.sheet.to_owned(),
+                    revision: self.revision,
+                    rows,
+                }
+            });
+        }
+    }
+}
+
+fn push_tile(sink: &mut SpriteSink<'_>, slot: u32, row: SpriteRow) {
+    sink.push_pair(slot, 0, u128::from(slot), row, None);
+}

@@ -1,7 +1,9 @@
 pub(crate) mod camera;
 pub(crate) mod input;
 pub(crate) mod look;
+mod pose;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
+pub use pose::Pose2d;
 
 use std::{
     cell::{RefCell, RefMut},
@@ -271,6 +273,7 @@ pub struct FrameCallback {
     screens: Vec<MakeValue>,
     cursor: EventCursor,
     pub(crate) reads_events: bool,
+    pub(crate) columns: Vec<crate::rule::access::Column>,
     capture: Vec<(Option<InputContext>, bool)>,
 }
 
@@ -300,6 +303,9 @@ pub(crate) struct FrameContext<'a> {
     pub(crate) world: &'a State,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
+    pub(crate) page: &'a thrum_core::sim::PublicationPage,
+    pub(crate) alpha: f32,
+    pub(crate) first_for_page: bool,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
     input: &'a input::ScreenInput,
@@ -307,11 +313,12 @@ pub(crate) struct FrameContext<'a> {
 }
 
 #[derive(Default)]
-struct EventCursor {
+pub(crate) struct EventCursor {
     last_tick: Option<u64>,
+    branch: u64,
 }
 
-trait FrameArgument {
+pub(crate) trait FrameArgument {
     type Scratch: Default + Send;
     type Item<'a>;
 
@@ -321,6 +328,8 @@ trait FrameArgument {
     fn screen() -> Option<MakeValue> {
         None
     }
+
+    fn columns(_: &mut Vec<crate::rule::access::Column>) {}
 
     fn item<'a>(
         scratch: &'a mut Self::Scratch,
@@ -421,10 +430,11 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
     }
 }
 
-struct FrameEvents<E> {
+pub(crate) struct FrameEvents<E> {
     events: Vec<E>,
     tick: Option<u64>,
     read: u64,
+    branch: u64,
 }
 
 impl<E> Default for FrameEvents<E> {
@@ -433,6 +443,7 @@ impl<E> Default for FrameEvents<E> {
             events: Vec::new(),
             tick: None,
             read: 0,
+            branch: 0,
         }
     }
 }
@@ -447,10 +458,23 @@ impl<E: Event> FrameArgument for Events<'_, E> {
         context: &'a FrameContext<'_>,
         cursor: &EventCursor,
     ) -> Result<Events<'a, E>> {
+        if scratch.branch != cursor.branch {
+            scratch.tick = None;
+            scratch.branch = cursor.branch;
+        }
         let missed = context
             .events
             .read(cursor.last_tick, context.committed_tick, scratch);
         Ok(Events(&scratch.events, missed))
+    }
+}
+
+impl FrameCallback {
+    pub(crate) fn rewind(&mut self, tick: u64) {
+        if self.cursor.last_tick.is_some_and(|last| last > tick) {
+            self.cursor.last_tick = Some(tick);
+            self.cursor.branch = self.cursor.branch.wrapping_add(1);
+        }
     }
 }
 
@@ -464,6 +488,7 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
             screens: Vec::new(),
             cursor: EventCursor::default(),
             reads_events: false,
+            columns: Vec::new(),
             capture: Vec::new(),
         }
     }
@@ -478,6 +503,8 @@ macro_rules! functions {
         {
             fn compile(mut self) -> FrameCallback {
                 let mut scratch: ($($p::Scratch,)+) = Default::default();
+                let mut columns = Vec::new();
+                $($p::columns(&mut columns);)+
                 FrameCallback {
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
@@ -487,6 +514,7 @@ macro_rules! functions {
                     screens: [$($p::screen(),)+].into_iter().flatten().collect(),
                     cursor: EventCursor::default(),
                     reads_events: false $(|| $p::READS_EVENTS)+,
+                    columns,
                     capture: [$($p::CAPTURE,)+].into_iter().filter(|(_, enabled)| *enabled).collect(),
                 }
             }
@@ -580,7 +608,7 @@ pub(crate) struct ScreenState {
     pub(crate) looks: RefCell<look::Looks>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
     pub(crate) seconds: f32,
-    pub(crate) last_tick: Option<u64>,
+    pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,
     pub(crate) since_tick: f32,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) observed: std::time::Duration,
@@ -627,13 +655,12 @@ impl ScreenState {
         events: &EventRing,
         tick: u64,
         frame: Frame,
+        page: &thrum_core::sim::PublicationPage,
+        alpha: f32,
     ) -> Result {
-        if self.last_tick.is_some_and(|last| last > tick) {
-            for callback in callbacks.iter_mut() {
-                callback.cursor.last_tick = Some(tick);
-            }
-        }
-        self.last_tick = Some(tick);
+        let endpoint = (page.id(), page.timeline());
+        let first_for_page = self.last_page != Some(endpoint);
+        self.last_page = Some(endpoint);
         self.looks.get_mut().begin(frame.seconds());
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
@@ -646,6 +673,9 @@ impl ScreenState {
                 world,
                 events,
                 committed_tick: tick,
+                page,
+                alpha,
+                first_for_page,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,
                 input: &self.input,

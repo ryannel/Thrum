@@ -74,3 +74,54 @@ fn frame_time_samples_the_published_game_clock_and_keeps_dressing_local() -> Res
     }
     Ok(())
 }
+
+#[derive(Component)]
+struct Hero(u32);
+
+#[test]
+fn frame_queries_newest_components_and_samples_pose_between_publications() -> Result {
+    let samples = Arc::new(Mutex::new(Vec::new()));
+    let output = Arc::clone(&samples);
+    let mut game = Game::new("Frame query")
+        .tick_rate(4)
+        .scene(move |scene: &mut Scene| {
+            scene.players().spawn(|| (Hero(0), Transform2d::ORIGIN));
+            scene.rules(|hero: Single<'_, (&mut Hero, &mut Transform2d)>| {
+                let (hero, at) = hero.into_inner();
+                hero.0 += 1;
+                at.position.x += num(4.0);
+            });
+            scene.each_frame(move |hero: Query<'_, (Entity, &Hero, &Pose2d)>| {
+                let (_, hero, at) = hero.of_player(Player::FIRST).expect("published character");
+                output.lock().unwrap().push((hero.0, at.position[0]));
+            });
+        })
+        .test()?;
+    game.step_ticks(2)?;
+    game.screen().advance(seconds(0.0625))?;
+    game.screen().advance(seconds(0.0625))?;
+    assert_eq!(*samples.lock().unwrap(), [(2, 5.0), (2, 6.0)]);
+    Ok(())
+}
+
+#[test]
+fn drawing_prunes_clip_dressing_for_despawned_entities() -> Result {
+    let mut game = Game::new("Clip retirement")
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(
+                |sprites: Query<'_, Entity, With<Sprite>>, mut looks: Shown<'_, Sprite>| {
+                    for sprite in &sprites {
+                        looks.of(sprite).play(ClipAsset::new("hero/run"));
+                    }
+                },
+            );
+        })
+        .test()?;
+    let sprite = game.spawn((Transform2d::ORIGIN, Sprite::named("hero/idle")))?;
+    game.screen().advance(seconds(0.01))?;
+    assert!(game.screen().__sprite_dressing(sprite).1.is_some());
+    game.despawn(sprite)?;
+    game.screen().advance(seconds(0.01))?;
+    assert_eq!(game.screen().__sprite_dressing(sprite), (None, None));
+    Ok(())
+}

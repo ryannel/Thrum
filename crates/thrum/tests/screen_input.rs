@@ -157,3 +157,42 @@ fn local_pause_keeps_frames_running_without_leaking_play_edges() -> Result {
     assert_eq!(pictures.load(Ordering::Relaxed), 3);
     Ok(())
 }
+
+#[test]
+fn scene_context_is_active_before_its_first_input_sample() -> Result {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    #[derive(Scene, Default)]
+    struct Shop;
+
+    let buys = Arc::new(AtomicUsize::new(0));
+    let log = Arc::clone(&buys);
+    let mut game = Game::new("Contexts")
+        .resource(Seen::default())
+        .scene(move |scene: &mut Scene<Shop>| {
+            scene.input_context(SHOP);
+            scene.rules(moves);
+            scene.each_frame(move |shop: MyInput<'_, ShopKeys>| {
+                log.fetch_add(usize::from(shop.buy.presses), Ordering::Relaxed);
+            });
+        })
+        .scene(|scene: &mut Scene| scene.rules(moves))
+        .test()?;
+
+    for enter_shop in [false, true] {
+        if enter_shop {
+            game.go_to(())?;
+            game.go_to(Shop)?;
+        }
+        game.screen().key(Key::Space, true);
+        game.step()?;
+        game.screen().advance(seconds(0.01))?;
+        game.screen().key(Key::Space, false);
+        assert_eq!(game.resource::<Seen>()?.jumps, 0);
+    }
+    assert_eq!(buys.load(Ordering::Relaxed), 2);
+    Ok(())
+}

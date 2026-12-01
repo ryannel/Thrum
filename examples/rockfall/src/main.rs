@@ -31,7 +31,7 @@ mod rules {
     }
 
     #[derive(Component)]
-    pub(crate) struct Rock(Num);
+    pub(crate) struct Rock(pub(crate) Num);
 
     pub(crate) fn ship() -> impl Spawn {
         (

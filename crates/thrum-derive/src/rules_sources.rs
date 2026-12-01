@@ -55,21 +55,31 @@ fn inline_module(source: &str, name: &Ident) -> Option<(bool, String)> {
     proc_macro2::fallback::force();
     let parsed = syn::parse_file(source);
     proc_macro2::fallback::unforce();
-    parsed.ok()?.items.into_iter().find_map(|item| {
+    let mut modules = parsed.ok()?.items.into_iter().filter_map(|item| {
         let Item::Mod(module) = item else {
             return None;
         };
-        if module.ident != name.as_str() {
-            return None;
-        }
-        Some(match module.content {
-            Some((brace, _)) => (
-                true,
-                source[brace.span.open().byte_range().end..brace.span.close().byte_range().start]
-                    .to_owned(),
-            ),
-            None => (false, String::new()),
+        (module.ident == name.as_str()).then_some(module)
+    });
+    let module = modules.next()?;
+    // The checker lifts the unadorned declaration. Give no digest to an
+    // alternative declaration or an attribute that can select another body.
+    if modules.next().is_some()
+        || module.attrs.iter().any(|attr| {
+            !["doc", "deprecated", "warn", "deny", "forbid"]
+                .iter()
+                .any(|name| attr.path().is_ident(name))
         })
+    {
+        return None;
+    }
+    Some(match module.content {
+        Some((brace, _)) => (
+            true,
+            source[brace.span.open().byte_range().end..brace.span.close().byte_range().start]
+                .to_owned(),
+        ),
+        None => (false, String::new()),
     })
 }
 

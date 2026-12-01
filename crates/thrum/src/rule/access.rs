@@ -20,6 +20,7 @@ pub(crate) struct Column {
     pub(crate) stage: fn(usize) -> Box<dyn crate::prefab::staging::StagedColumn>,
     schema: fn() -> ComponentSchemaId,
     register: fn(&mut ComponentRegistry, ComponentSchemaId) -> Result,
+    pub(crate) publish: fn(&mut ComponentRegistry, bool) -> Result,
     bind: fn(&GameRuntime<crate::runtime::Authority>, SystemId, AccessMode) -> Binding,
 }
 
@@ -48,6 +49,11 @@ impl Column {
                             "Give each world type a distinct name and schema.",
                         )
                     })
+            },
+            publish: |registry, temporal| {
+                registry
+                    .select_publication::<Stored<T>>(temporal)
+                    .map_err(|error| Error::invalid(type_name::<T>(), error.to_string()))
             },
             bind: bind::<T, crate::runtime::Authority>,
         }

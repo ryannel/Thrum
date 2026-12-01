@@ -147,7 +147,7 @@ fn geometry_input(scene: &SpriteScene, row: SpriteRow) -> Option<(f32, [u32; 2])
 
 #[derive(Clone, Copy)]
 pub(super) struct WorldRow {
-    pub(super) source: SourceTick,
+    revision: u64,
     generation: u64,
     pub(super) current: SpriteRow,
     pub(super) previous: SpritePose,
@@ -179,6 +179,29 @@ enum PreviousPose {
 }
 
 impl SpriteSink<'_> {
+    /// Begin a patch against the immediately preceding source. A patch must
+    /// supply every changed pose pair, insertions, and removals. All other
+    /// admitted rows and their picture allowances are retained.
+    #[must_use]
+    pub fn retain_unchanged(&mut self, baseline: SourceTick) -> bool {
+        let adjacent = self.world.source == Some(baseline)
+            && self.world.ordered_revision == self.world.revision
+            && baseline.epoch == self.source.epoch
+            && baseline.timeline == self.source.timeline
+            && baseline.tick.checked_add(1) == Some(self.source.tick);
+        self.world.patch = adjacent;
+        adjacent
+    }
+
+    /// Remove a row during a retained patch. A vacant slot is already removed.
+    pub fn remove(&mut self, slot: u32) {
+        if self.world.patch
+            && let Some(row) = self.world.slots.get_mut(slot as usize)
+        {
+            *row = None;
+        }
+    }
+
     /// Map a visible entity's physical slot, slot generation and stable identity.
     /// Invalid, duplicate and out-of-capacity rows are counted and skipped.
     pub fn push(&mut self, slot: u32, generation: u64, identity: u128, row: SpriteRow) {
@@ -226,7 +249,7 @@ impl SpriteSink<'_> {
             .slots
             .get_mut(slot as usize)
             .and_then(Option::as_mut)
-            .filter(|row| row.source == self.source);
+            .filter(|row| row.revision == self.world.revision);
         if let Some(row) = row {
             if row.ordered.picture != PictureAllowance::Transform {
                 row.ordered.picture = allowance;
@@ -263,17 +286,21 @@ impl SpriteSink<'_> {
         let Some(saved) = self.world.slots.get_mut(slot as usize) else {
             return false;
         };
-        if saved.is_some_and(|saved| saved.source == self.source) {
+        if saved.is_some_and(|saved| saved.revision == self.world.revision) {
             return false;
         }
         let Some(ordered) = describe(self.scene, row, false, identity) else {
+            if self.world.patch {
+                *saved = None;
+            }
             return false;
         };
         let same_timeline = self.world.source.filter(|source| {
             source.epoch == self.source.epoch && source.timeline == self.source.timeline
         });
         let old = saved.filter(|old| {
-            Some(old.source) == same_timeline
+            old.revision >= self.world.full_revision
+                && same_timeline.is_some()
                 && old.generation == generation
                 && old.ordered.key.identity == identity
         });
@@ -281,7 +308,10 @@ impl SpriteSink<'_> {
         // come from an adjacent simulation tick the host did not observe.
         let previous = match pose {
             PreviousPose::Retained => old
-                .filter(|old| old.source.tick.checked_add(1) == Some(self.source.tick))
+                .filter(|_| {
+                    same_timeline.and_then(|source| source.tick.checked_add(1))
+                        == Some(self.source.tick)
+                })
                 .map(|old| old.current.into()),
             PreviousPose::Published(previous) => previous.filter(|pose| {
                 let (density, size) = geometry_input(self.scene, row).expect("admitted sprite row");
@@ -291,7 +321,7 @@ impl SpriteSink<'_> {
         }
         .unwrap_or_else(|| row.into());
         *saved = Some(WorldRow {
-            source: self.source,
+            revision: self.world.revision,
             generation,
             current: row,
             previous,
@@ -306,6 +336,10 @@ impl SpriteSink<'_> {
 
 pub(super) struct SpriteWorld {
     source: Option<SourceTick>,
+    revision: u64,
+    full_revision: u64,
+    ordered_revision: u64,
+    patch: bool,
     pub(super) slots: Vec<Option<WorldRow>>,
     pub(super) order: Vec<u32>,
     visited: Vec<u32>,
@@ -319,6 +353,10 @@ impl SpriteWorld {
         let capacity = capacity as usize;
         Self {
             source: None,
+            revision: 0,
+            full_revision: 0,
+            ordered_revision: 0,
+            patch: false,
             slots: vec![None; capacity],
             order: Vec::with_capacity(capacity),
             visited: Vec::with_capacity(capacity),
@@ -336,6 +374,8 @@ impl SpriteWorld {
         visit: impl FnOnce(&mut SpriteSink<'_>),
     ) {
         self.dropped = 0;
+        self.patch = false;
+        self.revision += 1;
         self.visited.clear();
         visit(&mut SpriteSink {
             world: self,
@@ -343,6 +383,10 @@ impl SpriteWorld {
             source,
             picture_extents,
         });
+        if !self.patch {
+            self.full_revision = self.revision;
+        }
+        self.visited.sort_unstable();
         self.source = Some(source);
     }
 
@@ -356,6 +400,18 @@ impl SpriteWorld {
         self.source
     }
 
+    pub(super) fn is_live(&self, row: &WorldRow) -> bool {
+        row.revision >= self.full_revision
+    }
+
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub(super) fn patch_slots(&self, from: u64) -> Option<&[u32]> {
+        (self.patch && from.checked_add(1) == Some(self.revision)).then_some(&self.visited)
+    }
+
     pub(super) fn row(&self, slot: u32) -> &WorldRow {
         self.slots[slot as usize]
             .as_ref()
@@ -367,7 +423,7 @@ impl SpriteWorld {
             .get(change.slot as usize)?
             .as_ref()
             .filter(|row| {
-                Some(row.source) == self.source
+                self.is_live(row)
                     && row.ordered.picture != PictureAllowance::None
                     && row.generation == change.generation
                     && row.ordered.key.identity == change.identity
@@ -380,34 +436,33 @@ impl SpriteWorld {
         &mut self,
         scene: &SpriteScene,
         same_tick: bool,
+        sheets_changed: bool,
         picture_extents: [f64; 2],
         resolve: impl Fn(SpriteRow) -> Option<super::pass::FrameInput>,
     ) {
-        for &slot in &self.visited {
-            let row = self.slots[slot as usize]
-                .as_mut()
-                .expect("visited sprite row");
+        let full = self.full_revision;
+        let refresh = |row: &mut WorldRow| {
             row.has_history |= same_tick;
             match row.ordered.picture {
                 PictureAllowance::Art => {
                     row.bound_picture_appearance(picture_extents);
-                    continue;
+                    return;
                 }
-                PictureAllowance::Transform => continue,
+                PictureAllowance::Transform => return,
                 PictureAllowance::None => {}
             }
             if (row.current.sheet as usize) < scene.sheets.len() {
-                continue;
+                return;
             }
             row.ordered.centre = row.current.position;
             row.ordered.radius = 0.0;
             let Some(input) = resolve(row.current) else {
-                continue;
+                return;
             };
             let Some(([x, y], radius)) =
                 SpritePose::from(row.current).geometry(input.density, input.size)
             else {
-                continue;
+                return;
             };
             let [dx, dy] = [0, 1].map(|axis| {
                 f64::from(input.offset[axis]) * f64::from(row.current.scale[axis] / input.density)
@@ -416,23 +471,45 @@ impl SpriteWorld {
             row.ordered.centre[0] += (x + dx) * cos + (y + dy) * sin;
             row.ordered.centre[1] += (x + dx) * sin - (y + dy) * cos;
             row.ordered.radius = radius;
+        };
+        if sheets_changed {
+            for row in self
+                .slots
+                .iter_mut()
+                .flatten()
+                .filter(|row| row.revision >= full)
+            {
+                refresh(row);
+            }
+        } else {
+            for &slot in &self.visited {
+                refresh(
+                    self.slots[slot as usize]
+                        .as_mut()
+                        .expect("visited sprite row"),
+                );
+            }
         }
     }
 
     pub(super) fn order_tick(&mut self, band: f64) {
+        self.ordered_revision = self.revision;
         let row = |slot: u32| self.slots[slot as usize].expect("slot was extracted");
         let compare =
             |left: &u32, right: &u32| row(*left).ordered.key.compare(row(*right).ordered.key);
-        if band == 0.0 {
+        if band == 0.0 && !self.patch {
             self.order.clear();
             self.order.extend_from_slice(&self.visited);
             self.order.sort_unstable_by(compare);
             return;
         }
 
+        let full = self.full_revision;
+        let revision = self.revision;
         self.order.retain(|slot| {
-            let row = row(*slot);
-            Some(row.source) == self.source && row.has_history
+            self.slots[*slot as usize].is_some_and(|row| {
+                row.revision >= full && (row.revision < revision || row.has_history)
+            })
         });
 
         // Each swap can expose a new inversion on either side. Back up one

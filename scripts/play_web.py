@@ -1,5 +1,6 @@
 """Serve the built SDK game and its product endpoint on loopback."""
 from functools import partial
+from html import escape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -83,12 +84,15 @@ document.addEventListener("visibilitychange", () =>
 """
 
 
-def serve(wasm, store):
+def serve(wasm, store, scene=None):
     with tempfile.TemporaryDirectory(prefix="play-web-", dir=wasm.parent) as path:
         root = Path(path)
         subprocess.run(["wasm-bindgen", "--target", "web", "--out-name", "game",
                         "--out-dir", root, wasm], check=True)
-        (root / "index.html").write_text(PAGE.replace("__THRUM_ASSET_ORIGIN__", json.dumps(store)))
+        page = PAGE.replace("__THRUM_ASSET_ORIGIN__", json.dumps(store))
+        if scene is not None:
+            page = page.replace('<canvas id="game"', f'<canvas id="game" data-scene="{escape(scene)}"')
+        (root / "index.html").write_text(page)
         handler = partial(SimpleHTTPRequestHandler, directory=root)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             print(f"THRUM_GAME_URL=http://127.0.0.1:{server.server_port}/", flush=True)

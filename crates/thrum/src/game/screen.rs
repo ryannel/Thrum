@@ -10,6 +10,17 @@ pub(super) struct SceneView {
 }
 
 impl TestGame {
+    pub(super) fn sync_input_context(&mut self) {
+        let state = &self.authority.state;
+        let scene = (state.scene, state.scene_entered);
+        if self.input_scene != Some(scene) {
+            let context = self.views[state.scene].context;
+            self.screen.set_value(context);
+            self.screen.input.context(context);
+            self.input_scene = Some(scene);
+        }
+    }
+
     /// Get the first player's screen in this test.
     ///
     /// ```
@@ -30,22 +41,36 @@ impl TestGame {
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
+        if !self
+            .runtime
+            .publish_current_if_available(&mut self.authority, &mut self.candidate)
+        {
+            return Err(crate::Error::invalid(
+                "screen",
+                "no current publication is available",
+            ));
+        }
         self.draw_sample(dt, None)
     }
 
     pub(super) fn draw_sample(&mut self, dt: f32, sample_alpha: Option<f32>) -> Result {
         let state = &self.authority.state;
+        let world = self.runtime.read();
         let screen = &mut self.screen;
+        screen
+            .looks
+            .get_mut()
+            .dressing
+            .retain(|entity, _| world.handle(entity.stable()).is_some());
         let scene = (state.scene, state.scene_entered);
         if self.shown_scene != Some(scene) {
             let view = self.views[state.scene];
             screen.set_value(view.camera);
-            screen.set_value(view.context);
-            screen.input.context(view.context);
             self.shown_scene = Some(scene);
         }
-        let committed = self.runtime.tick();
-        if screen.last_tick != Some(committed) {
+        let page = self.runtime.latest().expect("published SDK world");
+        let committed = page.id().tick;
+        if screen.last_page != Some((page.id(), page.timeline())) {
             screen.since_tick = 0.0;
         }
         screen.since_tick += dt;
@@ -57,11 +82,7 @@ impl TestGame {
             scene_entered: TickNumber(state.scene_entered),
             phase_time: state.phase_clock.time(rate),
         };
-        let adjacent = !state.paused()
-            && self
-                .runtime
-                .latest()
-                .is_some_and(|page| page.previous_id().is_some());
+        let adjacent = !state.paused() && page.previous_id().is_some();
         let alpha =
             sample_alpha.unwrap_or_else(|| (screen.since_tick / tick.dt().float()).clamp(0.0, 1.0));
         let frame = Frame::sample(tick, alpha, adjacent, screen.seconds, dt);
@@ -72,6 +93,8 @@ impl TestGame {
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,
             frame,
+            &page,
+            alpha,
         )?;
         if let Some(pause) = screen.requested_pause.take() {
             self.inputs.pause = Some(pause);

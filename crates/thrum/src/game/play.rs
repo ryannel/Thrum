@@ -13,6 +13,27 @@ use super::Game;
 use crate::Result;
 
 impl Game {
+    /// Drive a warmed offscreen interval for the SDK allocation fixture.
+    ///
+    /// ```no_run
+    /// # #[cfg(target_os = "macos")]
+    /// fn measure(game: thrum::Game) -> thrum::Result {
+    ///     game.__measure_offscreen(|_| None, |_, submit| submit())
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    /// Device startup or a frame submission failed.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn __measure_offscreen(
+        self,
+        keys: impl Fn(u32) -> Option<(crate::Key, crate::Key)>,
+        measure: impl FnOnce(&str, &mut dyn FnMut() -> Result) -> Result,
+    ) -> Result {
+        mac::measure(self, keys, measure)
+    }
+
     /// Play the game through the platform's normal shell.
     ///
     /// ```

@@ -16,8 +16,6 @@ use crate::{Error, Result};
 pub(super) fn launch(game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
-    let game = game.test()?;
-    assets.verify(&game)?;
     let window =
         web_sys::window().ok_or_else(|| Error::invalid("game", "missing browser window"))?;
     let canvas = window
@@ -25,6 +23,12 @@ pub(super) fn launch(game: Game) -> Result {
         .and_then(|document| document.get_element_by_id("game"))
         .and_then(|element| element.dyn_into::<HtmlCanvasElement>().ok())
         .ok_or_else(|| Error::invalid("game", "missing game canvas"))?;
+    let game = if let Some(scene) = canvas.get_attribute("data-scene") {
+        game.start_authored(&scene)?
+    } else {
+        game.test()?
+    };
+    assets.verify(&game)?;
     wasm_bindgen_futures::spawn_local(async move {
         let result = async {
             let store = Reflect::get(&window, &JsValue::from_str("thrumStore"))?.as_string();

@@ -11,6 +11,55 @@ use super::{Game, hosted::Hosted};
 mod capture;
 use crate::{Error, Result};
 
+pub(super) fn measure(
+    game: Game,
+    keys: impl Fn(u32) -> Option<(crate::Key, crate::Key)>,
+    measure: impl FnOnce(&str, &mut dyn FnMut() -> Result) -> Result,
+) -> Result {
+    use super::hosted::DeviceEvent;
+
+    let invalid =
+        |error: &dyn std::fmt::Display| Error::invalid("offscreen measurement", error.to_string());
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(descriptor);
+    let OpenedDevice {
+        device,
+        queue,
+        capabilities,
+        ..
+    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))
+        .map_err(|error| invalid(&error))?;
+    let hosted = Hosted::new(game.test()?, super::super::assets::Assets::default(), None);
+    let input = hosted.input();
+    let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, [480, 360])
+        .map_err(|error| invalid(&error))?;
+    let mut submit = |frame| -> Result {
+        if let Some((key, other)) = keys(frame) {
+            input
+                .lock()
+                .expect("offscreen controls")
+                .extend([DeviceEvent::Key(other, false), DeviceEvent::Key(key, true)]);
+        }
+        let report = offscreen
+            .step_at(Duration::from_nanos(16_666_667) * frame)
+            .map_err(|error| invalid(&error))?;
+        if !report.submitted || report.tick != u64::from(frame) {
+            return Err(invalid(&format!("frame {frame} did not submit its tick")));
+        }
+        wait_frames(&mut offscreen).map_err(|error| invalid(&error))
+    };
+    for frame in 1..=60 {
+        submit(frame)?;
+    }
+    measure(&capabilities.adapter().name, &mut || {
+        for frame in 61..=180 {
+            submit(frame)?;
+        }
+        Ok(())
+    })
+}
+
 pub(super) fn launch(game: Game) -> Result {
     let name = game.description.name.clone();
     let assets =
@@ -28,9 +77,8 @@ pub(super) fn launch(game: Game) -> Result {
         return capture::record(
             hosted,
             &output,
-            &name,
             options.realtime,
-            options.capture_edit.as_deref(),
+            options.capture_plan.as_deref(),
         )
         .map_err(|error| Error::invalid(name, error.to_string()));
     }
@@ -62,7 +110,7 @@ struct LaunchOptions {
     shot_witness: Option<std::path::PathBuf>,
     shot_size: Option<[u32; 2]>,
     capture: Option<std::path::PathBuf>,
-    capture_edit: Option<std::path::PathBuf>,
+    capture_plan: Option<std::path::PathBuf>,
     window_witness: Option<std::path::PathBuf>,
     realtime: bool,
 }
@@ -85,7 +133,7 @@ impl LaunchOptions {
                     options.capture = Some(value.into());
                     options.realtime = true;
                 }
-                "--thrum-capture-edit" => options.capture_edit = Some(value.into()),
+                "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
                 "--thrum-window-witness" => options.window_witness = Some(value.into()),
                 "--thrum-shot" => options.shot = Some(value.into()),
                 "--thrum-shot-witness" => options.shot_witness = Some(value.into()),
@@ -127,23 +175,23 @@ fn shot(
         capabilities,
         ..
     } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    let target = u64::from(game.rate()) * 3 / 4;
     let mut offscreen = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
-    let target = 45_u32;
-    for tick in 0..target {
-        let now = Duration::from_nanos((u64::from(tick) * 1_000_000_000).div_ceil(60));
+    for picture in 0..45_u64 {
+        let now = Duration::from_nanos((picture * 1_000_000_000).div_ceil(60));
         offscreen.step_at(now)?;
         wait_frames(&mut offscreen)?;
     }
     offscreen.enable_capture(1)?;
     let report = offscreen.step_at(Duration::from_millis(750))?;
-    if !report.submitted || report.tick != u64::from(target) {
+    if !report.submitted || report.tick != target {
         return Err(format!("shot was not submitted at tick {target}: {report:?}").into());
     }
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
         offscreen.completed()?;
         if let Some(image) = offscreen.image()? {
-            if image.sample.tick != u64::from(target) {
+            if image.sample.tick != target {
                 return Err("the captured image came from another submission".into());
             }
             image::save_buffer_with_format(

@@ -289,7 +289,7 @@ pub(crate) struct Dressing {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Burst {
-    pub(crate) effect: EffectAsset,
+    pub(crate) color: Color,
     pub(crate) position: Vec2,
     pub(crate) duration: f32,
     visible_since: Option<f32>,
@@ -503,11 +503,11 @@ impl Draw2d<'_> {
     ///     draw.burst(thrum::EffectAsset::new("dust"), thrum::vec2(0, 1));
     /// }
     /// ```
-    pub fn burst(&mut self, effect: EffectAsset, position: Vec2) -> BurstDraw<'_> {
+    pub fn burst(&mut self, _effect: EffectAsset, position: Vec2) -> BurstDraw<'_> {
         let mut looks = self.looks.borrow_mut();
         let index = looks.bursts.len();
         looks.bursts.push(Burst {
-            effect,
+            color: Color::rgb(0.8, 0.85, 1.0),
             position,
             duration: 0.25,
             visible_since: None,
@@ -532,6 +532,18 @@ pub struct BurstDraw<'a> {
 }
 
 impl BurstDraw<'_> {
+    /// Set the color of this burst's 2D mark.
+    ///
+    /// ```
+    /// use thrum::{BurstDraw, Color};
+    /// fn warm(burst: BurstDraw<'_>) { burst.color(Color::rgb(1.0, 0.8, 0.4)); }
+    /// ```
+    #[must_use]
+    pub fn color(self, color: Color) -> Self {
+        self.looks.borrow_mut().bursts[self.index].color = color;
+        self
+    }
+
     /// Keep the effect on the screen for this duration.
     ///
     /// ```
