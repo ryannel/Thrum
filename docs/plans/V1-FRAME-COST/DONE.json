@@ -452,6 +452,73 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP9",
+      "name": "The valley GPU tail has a measured repair target at 67% output",
+      "status": "not_started",
+      "quality_bar": "The 1 December WP17 submission-level traces and capture-off interval accounts on the M3 Max establish the failing workload. A matched comparison on the integrated shipping path establishes which work a repair can recover.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "On both complete governed Apple tile routes at 67%, the profile groups submissions by GPU span above and within 8.33 ms. It accounts for executed passes, native segments, queue and inter-pass gaps, missed deadlines and unresolved time. A matched valley comparison distinguishes repeatable frame work from the outside load in the 1 December takes.",
+          "ask": "Can the reviewer reproduce the two historical cohorts and their largest spans from the named submissions, then trace the same fields on the comparable repeat? For a representative valley tail and the worst hitch, show the measured pass intervals, gaps or bounds, observer and host load. For an occupied-slot miss, show the occupied submissions and completion/retirement clocks where observed. Do unmatched clocks and submissions remain explicitly unresolved?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "A matched diagnostic identifies a repeatable, addressable cost on the valley critical path, its effect on the exit and the owning seam. The first proposed change has an estimated recoverable range in milliseconds, a mechanism and a comparison that can disprove it.",
+          "ask": "Trace the top-ranked repair to matched tail and within-budget frames, then to the counter, timing bracket or one-change trial that isolates the work. How often does it recur, what overlaps or shifts to a reader, and how much of each route\u2019s remaining deadline deficit could the change recover?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP10",
+      "name": "An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output",
+      "status": "not_started",
+      "quality_bar": "The shipping parent and the affected feature owner\u2019s approved cues set the image and motion reference. WP17\u2019s capture-off interval definition on the built-in M3 Max panel sets the cadence bar.",
+      "items": [
+        {
+          "id": "WP10.1",
+          "statement": "The integrated release reduces measured work identified by WP9 at its owning seam. Parent/candidate comparisons in both orders on both complete routes give the affected producer and reader costs, GPU-span p50/p95, worst hitch, interval outcomes and repeat spread at 67%. The account identifies the source that ships and the net recovery supported by those comparisons.",
+          "ask": "Follow the highest-ranked implemented change from its executed code and counters through any shifted work to the paired whole-route receipts. Is the work reduction reproducible at matched workload? Do both orders distinguish code recovery from load, governor changes and observer cost? For any changed shared path, trace the seam guard and both routes on the affected Portable recipes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.2",
+          "statement": "At the matched output and drawn extents the optimized valley and exit preserve the shipping look, temporal behaviour and affected feature cues. The live governor, chart currency, MetalFX, EDR, culling and two-slot limit hold on the integrated Apple tile release.",
+          "inspect": "At 1\u00d7 on each route, does the scene read like the shipping parent in motion? Inspect matched T2 realtime windows and fixed frames for the changed work, or the design\u2019s identical-output evidence. At the lookout and through flythrough movement, check silhouette and thin-prop stability, shadow contacts and trails. Check exposure through the time scrub and the affected owner\u2019s approved cue in the matched views. Verify the run records identify the settings and extents judged.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP10.3",
+          "statement": "One identified integrated release serves exactly one actual present call in every 120 Hz interval on the full authored valley and exit, capture off, on the built-in M3 Max panel at forced 67% output. Raw interval ledgers and the build, route and settings records identify both qualifying takes. The offline check recomputes coverage and present counts and rejects an omitted interval, late or shared call, truncated route, wrong workload or mixed release.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost full-refresh-candidate",
+          "ask": "Reconcile the compact inputs with the original capture-off ledgers and build record. Does the route clock include targets with no callback, and does each actual call fall once inside its own interval from first tick through last on both routes? Verify the same integrated release hash, resolved recipe, output and governor. Do the load records cover the entire takes, including existing main-check processes?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

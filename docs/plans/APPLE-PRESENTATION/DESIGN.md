@@ -1257,9 +1257,11 @@ Added 26 November 2026 as the work package that owes the full refresh, and rewri
 [the owner's decision above](#the-output-scale-wp18). WP17 reaches the display's full refresh at full screen:
 it promotes an output scale by measurement and removes the 60 Hz rule.
 
-**Dependency for the new sitting (28 November).** The owner directed “Optimise, keep 67%”.
-After `V1-FRAME-COST:WP4`, the sitting uses a release build containing the integrated candidate identified in
-[its handoff](../V1-FRAME-COST/DESIGN.md#integrated-handoff). Keep the earlier sittings as separate records.
+**Dependency for the next sitting (1 December).** The owner directed “Optimise, keep 67%”.
+The WP4 candidate missed at the floor on both routes. Resume the saved WP17 branch at `4680422f5c42` on
+the [integrated candidate from V1-FRAME-COST WP10](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10).
+Use a fresh sitting to qualify that candidate with WP17's rate change. Keep the 1 December takes and earlier
+sittings as separate records. [Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
 
 **Original prerequisites.** [The output scale](#the-output-scale-wp18), which WP18 builds, and `ATMOSPHERE` WP12,
 which spreads the rebuild of the sky's charts over several frames under the governor
@@ -1281,8 +1283,9 @@ and a busy host misses intervals the game did not cause: in the planner's takes 
 callback for five of 721 intervals at a load of 4, and sent none or a late one for six of 720 at a load of 22.
 So the takes that decide are made in one sitting with the other builders paused, which
 [the settings](../../../ORCHESTRATE.md#targets) allow where a design asks for it by name because smoothness at
-1x is judged in it. This is that sitting. The builder builds and proves everything else first, then ends
-`BLOCKED` asking the lead for it. A take made while builders work is a witness and decides nothing.
+1x is judged in it. The builder prepares the release and other proofs first, then ends `BLOCKED` asking
+the lead for the sitting. Before the first take, the lead holds new admission and verifies that active main
+checks and their build workers have drained. Record the observed load through the last take.
 
 - **A take** runs the capture-off release game at full screen on the built-in display: the Apple recipe,
   MetalFX, EDR, the governor on, and a requested frame rate of 120 Hz that no launch setting forced. It is
@@ -1298,7 +1301,7 @@ So the takes that decide are made in one sitting with the other builders paused,
   A selection or closing take that misses only because the display link sent a callback late or not at all
   is the host's. It is kept, listed and made again.
 - **The step chosen is the largest that holds, and every larger step is ruled out.** Selection takes use the
-  WP4 handoff candidate with WP17's frame-rate change. The launch setting forces the step and the record says
+  WP10 handoff candidate with WP17's frame-rate change. The launch setting forces the step and the record says
   so. For each larger eligible step, identify a D17.2 selection take or an unforced D17.2 closing attempt
   at that step with a frame-side miss on either route. Choosing 67% requires one such record for each of
   100%, 85% and 75%. Choosing 100% requires none.
@@ -1317,13 +1320,13 @@ So the takes that decide are made in one sitting with the other builders paused,
 What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. When a frame
 reached the panel is `SHOWCASE` WP8.6's to witness, from OS-reported presented intervals.
 
-During the same quiet sitting, time the [ATMOSPHERE WP16](../ATMOSPHERE/DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
-redraw parent and WP16 producer on the governed exit flythrough at 67% output and 120 Hz, with the same host
-admission policy. Pair mandatory refresh submissions at the same route inputs, due stages, tier and drawn extent.
-For each pair, total the GPU time of the producer and all affected reader passes in each build, charging shifted
-reads and writes to the submission that uses them. Record the median of the paired differences (redraw parent
-minus WP16) in milliseconds. Either sign or zero satisfies D17.6. Keep both timing takes and the cause of each missed
-interval in the sitting record. Only D17.2's selection and closing takes decide cadence and output scale.
+The 1 December sitting supplied D17.6's matched historical pair for the ATMOSPHERE WP16 redraw parent and
+producer on the governed exit at 67% and 120 Hz, with the same admission policy. Four mandatory refreshes
+matched on route inputs, due stages, tier and drawn extent. Their median redraw-minus-WP16 saving was
++2.032454 ms across the producer and affected readers. Retain the raw timings and misses from both arms
+for D17.6. D17.2 selects the scale from fresh takes on the WP10 candidate.
+[Matched refreshes](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/atmosphere-pair.json) ·
+[WP16 comparison](../ATMOSPHERE/DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
 
 **The picture at the chosen scale.** D11.6's four cue windows are captured again, complete, and read as
 [the evidence conventions](#evidence-conventions) say. The frames judged are the ones the closing takes'
@@ -1353,7 +1356,7 @@ page asks for it and says how to see the chosen step beside 100% with the launch
 each pass's GPU time, the timed span against 8.33 ms, the governor's render scale and tier, and the host's
 load. It sets no budget. A timing is taken while other builders work
 ([the settings](../../../ORCHESTRATE.md#targets)), and from the sitting until WP17 is Ready for Review they
-are paused, so the record is made before the sitting, from witness takes on the integrated WP4 candidate
+are paused, so the record is made before the sitting, from witness takes on the integrated WP10 candidate
 with WP17's rate change. Record that pre-sitting release's source revision and executable SHA-256 when it is
 built. For each eligible step (100%, 85%, 75% and 67%), force the step and retain one take per route with its
 build identity and pass table. D17.5's offline check reads the pair at the promoted step and compares each
@@ -1366,7 +1369,7 @@ refresh" on the built-in panel ([its cue S5](../SHOWCASE/DESIGN.md#cues)), on th
 output extent the game resolves. `SHOWCASE` WP7 needs only WP11. `SHOWCASE` WP8 depends on
 `APPLE-PRESENTATION:WP17`, and its item WP8.12 names WP17 in its statement and its check, so an open WP17 keeps
 the exit open ([`SHOWCASE`'s design](../SHOWCASE/DESIGN.md#the-exit-record)). WP17 in turn waits for WP18 and
-for `ATMOSPHERE` WP12, `SHOWCASE` WP7 and `V1-FRAME-COST` WP4.
+for `ATMOSPHERE` WP12, `SHOWCASE` WP7 and the WP4 and WP10 handoffs from `V1-FRAME-COST`.
 
 ### What closes G4, and what the owner observes (WP11)
 
@@ -1672,11 +1675,11 @@ Moved from the module plan on 11 November 2026, when the plans took the orchestr
 | WP12 local archive | WP10 (the pinned backend) | none |
 | WP11 paired proof | WP1–WP10 and WP12, G3t WP12 | none |
 | WP18 output scale | WP11 | `ATMOSPHERE` WP12 (its own files, and the knob registry) |
-| WP17 full refresh at full screen | WP18, `ATMOSPHERE` WP12, `SHOWCASE` WP7, `V1-FRAME-COST` WP4 | none: its closing takes are a sitting with the other builders paused |
+| WP17 full refresh at full screen | WP18, `ATMOSPHERE` WP12, `SHOWCASE` WP7, `V1-FRAME-COST` WP4 and WP10 | none: its closing takes are a sitting with the other builders paused |
 
 The loop runs this module's work packages one at a time in [plan order](PLAN.md). The done-when file records
 the outside waits: WP8 on `APPLE-TILE:WP11` and `APPLE-TILE:WP13`, WP11 on `APPLE-TILE:WP12`, and WP17 on
-`ATMOSPHERE:WP12`, `SHOWCASE:WP7` and `V1-FRAME-COST:WP4`.
+`ATMOSPHERE:WP12`, `SHOWCASE:WP7`, `V1-FRAME-COST:WP4` and `V1-FRAME-COST:WP10`.
 
 **Handoffs from G3t**, with their contracts in [G3t's plan](../APPLE-TILE/DESIGN.md#sequence-and-dependencies):
 - *G3t M0 → all checks.*

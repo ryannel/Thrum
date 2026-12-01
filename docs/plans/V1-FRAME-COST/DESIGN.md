@@ -246,7 +246,7 @@ p50/p95, worst hitch, tails by tick, and CPU work versus waits. Show the measure
 against the table, each retained change, interactions, spread and signed headroom in each order. Distinguish host-side misses and phase changes from losses due
 to the frame. Hand the measured result to APPLE-PRESENTATION WP17
 even when headroom is negative or a miss remains unattributed. List the open deficits for WP8.
-WP17 can start its quiet sitting as soon as its existing dependencies, including WP4, are Done.
+The 1 December WP17 sitting used this handoff. WP10 supplies the candidate for the next sitting.
 It selects the registry scale and proves one present per interval in its four unforced closing takes.
 [WP17 sitting and selection rule](../APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
 
@@ -326,3 +326,86 @@ between the two p95 values. Use intervals between presented submissions for the 
 completed GPU spans for the detailed and fixed-workload arms. WP4.2 reports callback spacing separately.
 These measurements remain pending while the host screen refuses the repeats. The Apple tile
 stopping rule applies only to its tail investigation.
+
+## The 1 December GPU tail (WP9)
+
+The WP17 branch at `4680422f5c42` records the sitting. Its tested release was `ca5656818b2a`, containing the
+WP4 integration and WP17's rate change. At 67% output the valley served 631/721 intervals and the exit
+2,121/2,696. The separate detailed takes held tier 2 at 1158×749 drawn into 2316×1497. A workspace-test
+checkout and compilers were active despite the admission hold. WP8's order and native-buffer investigations
+established 0 ms repeatable recovery.
+[Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md) ·
+[Per-submission joins](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/gpu-tail-by-submission.md) ·
+[WP8 stopping record](../../../.orchestrate/evidence/V1-FRAME-COST/WP8/stopping.md)
+
+| Detailed route | GPU span p50 / p95 | Submissions over 8.33 ms | p95 excess |
+|---|---:|---:|---:|
+| Bare valley | 7.681 / 12.690 ms | 188 of 498 | 4.36 ms |
+| Populated exit | 7.117 / 8.840 ms | 274 of 2,518 | 0.51 ms |
+
+Start with the raw frames, refresh accounts and host samples linked from those joins. On the valley the forward
+opaque median rose from 1.711 to 2.489 ms across the two cohorts. Surface present rose by 0.205 ms, chart
+stages by 0.151 ms and MetalFX by 0.106 ms. At tick 314, submission 327 spanned 370.938 ms with 8.595 ms in
+timestamped passes and 0.700 ms in MetalFX. On exit, submission 2089 spanned 84.310 ms with expensive Sun
+outlines and height passes. These observations prioritize investigation. Recovery requires a matched
+measurement on the critical path.
+
+Repeat the shipping path on the built-in panel with the full authored inputs, WP20 admission, 120 Hz and 67%
+output. Identify the loaded binaries, cooked roots, route bounds, selections, effective timings, observer,
+power/thermal state and concurrent work. Use the existing capture-off and detailed observers. For
+parent/candidate comparisons hold the request policy identical, using the existing forced 120 Hz launch when
+the unforced rate change is absent. For a contaminated block, retain the evidence and repeat its control with
+comparable host conditions. Compare within each take by submission ID and across takes by tick, interpolation,
+drawn extent, tier and due work.
+
+Profile all executed passes on the tail frames and the matched within-budget frames, with counts, p50/p95,
+slowest ticks and GPU span. Reuse WP8's buffer joins for scene, MetalFX and trailing work. Account for
+intervals by timestamp coverage, including overlap, queue waits and uncovered gaps with clock uncertainty.
+Correlate individual missed targets to callback, request, both slots’ submissions, completion, retirement,
+drawable and actual present in that same take. Report unmatched events. A common tick in a different observer
+arm cannot identify the submission that occupied a slot. Do not sum pass percentiles or assign uncovered span
+to a pass. If gaps dominate, narrow the missing interval with a targeted Metal trace or bracket before choosing
+a shader change.
+
+Rank work by repeatable time recoverable on missed deadlines, frequency, overlap, affected readers, risk to the
+approved look and cost to implement. Test the leading explanation with a same-pose one-change experiment or GPU
+counters that distinguish shader, geometry, attachment traffic and scheduling costs. Use the exit as a
+cross-check. Record the owning code, numerical range and first repair WP10 can try. A correlation between long
+spans and a pass or an unexplained residual needs another discriminating measurement.
+
+## The candidate for the next sitting (WP10)
+
+Implement the highest supported change at the [owning seam](../ARCHITECTURE.md#v1-frame-cost). Choose the
+technique from the measured work. For fragment cost, trial eliminating redundant receiver samples or shading
+invocations with the same coverage. For bandwidth, use the graph's last-reader information to fuse compatible
+work or discard a transient attachment on tile. For a chart spike, batch due independent stages if the trace
+shows dispatch overhead. For an exposure spike, test whether an existing producer can write the 1×1 texture
+before its first reader, saving an encoder boundary. Charge every shifted read and write. For a repeatable
+queue bubble, change preparation or encoding only where the joined timeline shows work becoming available late.
+Preserve WP12 chart currency, graph dependencies, temporal history and the two in-flight slots. Use the
+existing capability registry and Portable fallback for an Apple-specific change.
+
+Follow [what earns a landing](#what-earns-a-landing). Compare the pinned parent and integrated candidate in
+both orders, with separate capture-off cadence, detailed GPU and T2 image takes. Include both routes and each
+affected recipe. Keep the approved scene, cooked assets, camera, rendering features, governor policy and
+quality floors throughout. Report pass and whole-frame deltas, signed headroom, worst hitch and ordinary
+deadlines. For a residual miss, rejoin its deadline, re-rank the remaining work, and implement the next
+supported cut. A rejected trial earns zero and leaves the delivery item open.
+
+**Candidate proof at the floor.** Prebuild the integrated release and run a capture-off cadence take on each
+complete route at forced 67% output and requested 120 Hz, Apple tile, MetalFX, EDR and live governor. Use the
+existing WP17 interval accounting from `4680422f5c42` or its integrated equivalent. A request-rate override is
+permitted for this candidate proof and recorded. Both takes must serve every target interval exactly once,
+including targets with no callback in the denominator. The lead can batch these two takes in a reserved
+candidate sitting for 1× smoothness after profiling and repairs. Drain already-running checkouts, tests and
+compilers under the admission hold before quiet takes and verify process/load samples through each route.
+Retain all attempts. Repeat host-only interruptions in comparable conditions. Route a frame-side miss back to
+repair. Use GPU percentiles to guide the next trial and actual present calls to qualify the candidate.
+
+Hand WP17 the integrated revision and executable SHA-256, reproduction commands, route hashes and bounds,
+resolved settings, both raw ledgers, load traces and matched timing/image evidence. Extend the existing offline
+cost checker with `full-refresh-candidate` and compact route-clock, interval and call inputs in the module's
+fixtures. Independently reconstruct interval coverage from the route clock and call timestamps. Exercise
+omitted targets, late/shared calls, curtailed bounds, wrong settings and mismatched builds. Keep bulk traces in
+the evidence folder. WP17 then runs fresh selection and unforced closing takes under its own rules and owns
+registry promotion.

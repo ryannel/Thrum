@@ -8,7 +8,7 @@
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 for its WP17; V1-FRAME-COST WP3 for its WP20 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its WP17; V1-FRAME-COST WP3 for its WP20 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 |
@@ -142,7 +142,7 @@ above as `PLATFORM-RUNTIME-WEB` when work on it is next planned.
 
 | Exit clause | Closed by |
 |---|---|
-| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3; `APPLE-PRESENTATION` WP17 for the display's full 120 Hz at full screen, at the output scale it promotes, after the integrated comparison in `V1-FRAME-COST` WP4 |
+| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3; `APPLE-PRESENTATION` WP17 for the display's full 120 Hz at full screen, at the output scale it promotes, after the integrated candidate in `V1-FRAME-COST` WP10 |
 | Physical sky, Sun and aerial perspective with time controls | `ATMOSPHERE` WP6 |
 | Cooked meshes and textures; hot reload | `CONTENT-LOOP` WP3; `CREATOR` |
 | Live camera, lights and cascaded shadows | G3a, closed before the loop; shadow quality on the route in `ATMOSPHERE` WP6; the far ground under the exit scene's balloons in `ATMOSPHERE` WP10 |
@@ -205,7 +205,7 @@ reasoning behind those entries. The project settings allow one Codex builder, so
    `SHOWCASE` WP7. `APPLE-PRESENTATION` WP18 (the output scale) and `ATMOSPHERE` WP12 (the chart cadence) follow
    WP11 and are built side by side. `APPLE-PRESENTATION` WP17 (the display's full 120 Hz at full screen)
    waits for both and `SHOWCASE` WP7. Next on this path is `V1-FRAME-COST`, from the shipped-frame account
-   through the three parallel repairs feeding WP7 and its integrated WP4 comparison. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
+   through the three parallel repairs feeding WP7 and its integrated WP4 comparison. After WP8, WP9 profiles the GPU tail and WP10 delivers the repaired frame at 67% on both routes. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
 8. **Track 2.** `SEA`, `WATERS` and `CLOUDS` each start with a CPU work package that needs nothing from the renderer:
    `SEA` WP1 (the wave model), `WATERS` WP1 (where water lies, after `SEA:WP1`) and `CLOUDS` WP1 (the weather). `SEA`
    WP2 (the wave field on the GPU, on `EFFECT-GRAPH:WP2`) and `CLOUDS` WP2 (shade with no cloud drawn, on
@@ -1751,8 +1751,11 @@ owning seam below. The module adds no runtime subsystem.
 | Measurement and acceptance | Extend the existing timing producers and showcase launcher. `SHOWCASE` owns its authored routes and exit rows. `APPLE-PRESENTATION` WP17 alone chooses the registry scale and judges present calls in the new sitting. |
 
 The builder lands scoped internal changes in those owners' files. An active edit to the same seam is integrated
-in sequence. Shared contract and baseline changes follow their existing rulings. WP17 depends on
-`V1-FRAME-COST:WP4` and `SHOWCASE` WP8 inherits that wait through WP17.
+in sequence. Shared contract and baseline changes follow their existing rulings. The 1 December WP17 sitting used
+`V1-FRAME-COST:WP4` and missed at 67% on both routes. WP9 profiles the valley tail by pass and checks the exit.
+WP10 repairs the measured bottlenecks and hands over one integrated release that serves every 120 Hz interval
+on both routes at 67%. WP17 waits for WP10 before repeating its sitting. `SHOWCASE` WP8 inherits that wait.
+[Candidate proof](V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10)
 
 **Build order for the 67% repair.** Three owners start after the reviewed V1-FRAME-COST WP3 redraw
 and feed WP7 directly. The WP7 checkpoint is their common measurement reference.
@@ -1768,7 +1771,7 @@ writes its own tests and receipts. Keep the common launcher, residual fixture an
 V1-FRAME-COST WP7. If both host and encoder need a hook in `runtime.rs`, land the small shared edit once in
 sequence at integration, or move the host-side implementation to the existing frame timing module. WP7
 then measures the cumulative return, closes any remaining GPU or CPU shortfall at its owning seam, and
-feeds WP4 before the WP17 sitting. [WP7 budget and gates](V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
+feeds WP4 for the 1 December WP17 sitting. [WP7 budget and gates](V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
 
 ### CULLING (G3c)
 

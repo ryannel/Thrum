@@ -49,5 +49,13 @@ on the tail and trace the first-order exit deadlines. Allow three attempts for t
 those diagnostics and at most one supported repair. Close on both-order headroom and resolved exit
 misses, or on stopping evidence with the measured shortfall. Diagnose and fix the Mac Portable
 launch mismatch recorded by WP4. Measure the four outstanding Mac Portable and Chrome repeat
-spreads when host conditions allow. WP17 can proceed from WP4.
+spreads when host conditions allow. The 1 December sitting used WP4. WP9 takes up the remaining Apple tile tail.
 [Attempts and stopping rule](DESIGN.md#run-order-and-the-frame-time-tail-wp8)
+
+## WP9 The valley GPU tail has a measured repair target at 67% output
+
+Start with the 1 December per-submission joins and WP8’s stopping record. Profile the repeated valley tail against matched in-budget work, check the exit, and isolate the first cost worth removing. [Tail attribution](DESIGN.md#the-1-december-gpu-tail-wp9)
+
+## WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output
+
+Implement the measured repair, reprofile the integrated release and follow the remaining bottleneck until both complete routes serve every interval at the floor. Give WP17 the qualified revision, build and receipts for its fresh sitting. [Repair and candidate proof](DESIGN.md#the-candidate-for-the-next-sitting-wp10)

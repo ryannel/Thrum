@@ -112,12 +112,14 @@ request, slot and submission ID. Keep each package's measurements beside its own
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.
-Resume from the [second sitting's handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
-after `V1-FRAME-COST:WP4`. Carry WP20’s integrated admission forward once. Apply WP17’s remaining frame-rate change, verify D17.1 and
-retain fresh D17.5 under-load witnesses on both routes at each eligible step. Keep both earlier sittings intact.
-Use a new directory for the full-refresh sitting. Record the revision and binary hash for each selection and
-closing take. Apply the design's largest-step rule and 67% floor, then capture D17.3's cue windows on the
-selected build and complete the ledger. Use the same quiet sitting for D17.6's paired exit timings at 67%.
+Resume the unmerged WP17 work at `4680422f5c42` after `V1-FRAME-COST:WP10` delivers its
+[qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10).
+Integrate that source with WP17’s rate change and WP20’s admission once. Verify the release identity and
+retain fresh D17.5 under-load witnesses for both routes at each eligible step. Start a new sitting directory
+and verify the lead has drained active main checks and builds. Repeat the full selection ladder under the
+largest-step rule and 67% floor, then take the unforced closing runs, capture D17.3’s cues and complete the ledger.
+Carry the D17.1 proof and D17.6 historical matched pair from the saved branch through integration.
+[1 December handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
 
 [The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) has four takes at
 100% and the scripts that made them, which are a place to start and no part of the proof. Its exit take

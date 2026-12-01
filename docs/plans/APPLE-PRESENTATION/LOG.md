@@ -881,3 +881,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   on either route in a selection take or an unforced closing attempt at the larger step. In the review's
   example, the late exit present during closing rules out 100% even though selection passed. The four
   successful unforced closing takes at 85% must identify the release that merges.
+
+- 2026-12-01 WP17 now waits for V1-FRAME-COST WP10. The next selection, closing and pre-sitting cost takes use the new integrated candidate. The saved branch at `4680422f5c42` holds the D17.1 proof and the D17.6 historical pair from the failed WP4 sitting. [Handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
