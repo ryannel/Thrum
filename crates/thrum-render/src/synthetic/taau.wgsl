@@ -137,7 +137,7 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // The jittered raster samples p-jitter. Reconstruct at the output pixel
     // centre, including when disocclusion leaves no usable temporal history.
-    let filtered = max(vec3(0.0),centre+source/source_weight);
+    var filtered = max(vec3(0.0),centre+source/source_weight);
     let velocity = textureLoad(motion,nearest,0).xy;
     let previous = output_pixel+velocity/render_per_output;
     let source_depth = textureLoad(depth,p,0);
@@ -152,6 +152,14 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let same_depth_grid = same_grid && all(params.previous_extent.xy == vec2<f32>(extent));
     let old_depth = depth_at(select(depth_pixel,native_depth_pixel,same_depth_grid),expected,vec2<u32>(params.previous_extent.xy));
     let sky = source_depth == 0.0;
+    let luminance_scale = max(exposure.values.x*exposure.values.y,1e-20);
+    // Negative spatial lobes around an unoccluded solar sample can cancel
+    // the sky radiance entirely. Use the original sky sample when a
+    // high-contrast highlight drives the interpolant below its support.
+    if sky && high.x > 32.0 * max(low.x, luminance_scale)
+            && ycocg(filtered).x < low.x {
+        filtered = centre;
+    }
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
     var weight = nominal_history_weight*support*(1.0-textureLoad(reactive,p,0).r);
@@ -169,7 +177,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Preserve the exact value when clipping is unnecessary. A YCoCg round trip
     // and weighted sum can otherwise lose a half-precision ULP on every frame.
     let clipped = select(rgb(bounded_ycocg),rescaled,all(retained_ycocg == bounded_ycocg));
-    let luminance_scale = max(exposure.values.x*exposure.values.y,1e-20);
     let a = (1.0-weight)/(1.0+max(0.0,ycocg(current).x/luminance_scale));
     let b = weight/(1.0+max(0.0,ycocg(clipped).x/luminance_scale));
     let resolved = max(vec3(0.0),current+(clipped-current)*(b/max(a+b,1e-20)));
