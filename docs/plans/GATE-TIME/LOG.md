@@ -327,3 +327,7 @@
   rows used to bind the final push. Both reviewer probes and the Mac regression checks passed.
   [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/review-repair/river-proof.md) ·
   [Retention](../../../.orchestrate/evidence/GATE-TIME/WP22/review-repair/retention-proof.md)
+- 2026-12-01 WP22 second review repair. Reflog collection now applies the same push retention
+  ranges as routine pruning. The Mac regression retains publication order after expiry, restart
+  and a same-second backfill, with both protected 20-landing audits unchanged.
+  [Mac reflog proof](../../../.orchestrate/evidence/GATE-TIME/WP22/reflog-repair/retention-proof.md)
