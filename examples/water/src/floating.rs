@@ -235,12 +235,14 @@ impl Body {
                     // with the fluid. Damping follows the local waterline's
                     // encounter rate at each of its stations.
                     let waterline_rate = match self.hull {
-                        // This waterplane model has a finite useful response to
-                        // short crests and steep gradients in the craft's wake.
-                        // Limit the waterline drive to twice the draft's gravity speed.
-                        // Drag against the hull's own vertical motion stays active.
                         Hull::Craft => {
-                            encounter_rate.clamp(-waterline_speed_limit, waterline_speed_limit)
+                            // The wetted keel can follow a descending wave face
+                            // faster than a rising crest can drive the hull.
+                            // Fade that extra response on slopes above 1:1,
+                            // where a steep wake can dominate the local gradient.
+                            let wave_face = (2.0 - slope.length()).clamp(0.0, 1.0);
+                            let fall_limit = waterline_speed_limit * (1.0 + 2.0 * wave_face);
+                            encounter_rate.clamp(-fall_limit, waterline_speed_limit)
                         }
                         Hull::Float => flow.y + 0.31 * slope.dot(v - flow),
                     };
