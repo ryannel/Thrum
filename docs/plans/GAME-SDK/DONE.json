@@ -623,7 +623,7 @@
     {
       "id": "WP3",
       "name": "A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "RENDER-2D:WP4",
         "RENDER-2D:WP7",
@@ -661,8 +661,8 @@
           "statement": "Only the active input context receives a key bound in two contexts. Switching while it is down leaves the new action idle until release and a fresh press. A shared button tapped during pause is absent after resume, one tapped after resume is read once, and a direction held across pause is still held with no released edge. A frame function switching between a mouse Heading context and a context without it requests capture, release and recapture. On a browser requiring a gesture the acquiring click does not press a game action. Guard: sampled input frames and local actions across pause and context changes.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^screen_input::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round2-input-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -673,7 +673,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round2-frame-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -681,8 +681,8 @@
           "statement": "Events from intervening ticks reach each frame function once in tick order. Drive an encoded picture containing a new event and its burst through a dropped submission, followed by a submitted picture. The event cursor advances on the first run, the next run reads no duplicate, and the burst is still shown in the submitted output. A one-picture tint from the dropped run expires. Guard: cursor and effect lifetime over the host's submitted and dropped outcomes, including missed() when the bounded ring overruns.",
           "check": "cargo nextest run --locked --offline -p thrum --no-default-features --test it -E 'test(/^frame_events::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round2-arrival-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
@@ -717,7 +717,7 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP3/round2-chrome-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         },
         {
@@ -742,36 +742,29 @@
           "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Scene-entry arrivals never reach the frame event reader",
+          "name": "Rewinding a paused game to a playing tick leaves the host clock stopped",
+          "repeat": false
+        },
+        {
+          "name": "A tap made in a restored pause reaches play after resume",
+          "item": "WP3.3",
+          "different": "The earlier context-switch and pending-press cases now pass. Restoring a paused tick leaves the device sampler in its previous playing state, so a new tap during that pause gets admitted.",
+          "repeat": false
+        },
+        {
+          "name": "A scene change delivers an outgoing spawn from the transition tick to the incoming frame",
           "item": "WP3.5",
-          "repeat": true
-        },
-        {
-          "name": "Chrome keeps steering after the key is released in another tab",
-          "item": "WP3.8",
-          "different": "The airborne clip and the named starting scene now work. This failure occurs when the browser loses keyboard focus.",
+          "different": "Both incoming characters now deliver their arrivals. Joining on the transition tick adds a third arrival for an already retired outgoing character from that same tick.",
           "repeat": false
         },
         {
-          "name": "A shop tap is also counted as a play press after switching contexts",
-          "item": "WP3.3",
-          "different": "The starting context is installed correctly. Two presses in different contexts share a pending count before the next game tick.",
-          "repeat": false
-        },
-        {
-          "name": "A tap during pause erases a pending play press",
-          "item": "WP3.3",
-          "different": "The initial context is correct. A second press of the same key during pause masks the earlier eligible press.",
-          "repeat": false
-        },
-        {
-          "name": "Frame and rule queries accept each other\u2019s transform representation",
-          "item": "WP3.4",
-          "different": "Published component and sampled pose queries now work, and retired clips are pruned. The compiler also accepts the raw transform in a frame and the presentation pose in a rule.",
+          "name": "The first frame after rewind undercounts events lost to ring overrun",
+          "item": "WP3.5",
+          "different": "Scene-entry delivery and replacement-tick delivery now work in their original cases. When a replacement branch overruns the ring before its first draw, the surviving events arrive but missed() reports zero.",
           "repeat": false
         }
       ]

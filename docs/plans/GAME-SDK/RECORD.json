@@ -1595,7 +1595,7 @@
         {
           "verdict": "fail",
           "commit": "70e7600e365af3d68ae7fa90bbcee936cacf9d38",
-          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review-2.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -1656,6 +1656,64 @@
             "turns": 1
           },
           "at": "2026-12-01T11:50:48Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0e54e3b5ebe86f15a30b45065a33919bbf0e9f43",
+          "review": ".orchestrate/evidence/GAME-SDK/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "fail",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass",
+            "WP3.9": "pass",
+            "WP3.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Rewinding a paused game to a playing tick leaves the host clock stopped",
+              "repeat": false
+            },
+            {
+              "name": "A tap made in a restored pause reaches play after resume",
+              "item": "WP3.3",
+              "different": "The earlier context-switch and pending-press cases now pass. Restoring a paused tick leaves the device sampler in its previous playing state, so a new tap during that pause gets admitted.",
+              "repeat": false
+            },
+            {
+              "name": "A scene change delivers an outgoing spawn from the transition tick to the incoming frame",
+              "item": "WP3.5",
+              "different": "Both incoming characters now deliver their arrivals. Joining on the transition tick adds a third arrival for an already retired outgoing character from that same tick.",
+              "repeat": false
+            },
+            {
+              "name": "The first frame after rewind undercounts events lost to ring overrun",
+              "item": "WP3.5",
+              "different": "Scene-entry delivery and replacement-tick delivery now work in their original cases. When a replacement branch overruns the ring before its first draw, the surviving events arrive but missed() reports zero.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails two of ten items and has one additional play defect. Rewinding paused Skylark to a playing tick stopped both simulation and picture submission, and the public SDK exposed three input or event-delivery errors around rewind and scene entry. The five reproductions from the preceding review now pass, including releasing a steering key in another Chrome tab.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 161025,
+            "cached": 7175424,
+            "output": 22187,
+            "turns": 1
+          },
+          "at": "2026-12-01T14:13:26Z"
         }
       ],
       "authorised": {
