@@ -410,7 +410,7 @@ def run_verifier(tree, worker, loop, identity, stopping):
                 # SIGTERM first so those groups can stop before the worker releases capacity.
                 if child.poll() is None:
                     stop_verifier(loop, child)
-                drain_capture(child, tree, legacy=legacy and child.returncode != 0)
+                drain_capture(child, tree, legacy=legacy)
     records = sorted(set(scratch.glob('verify-*/record.json')) - before)
     if len(records) != 1:
         return 1, f'exact verifier exited {child.returncode} without one run record: {log.read_text()[-3000:]}'
