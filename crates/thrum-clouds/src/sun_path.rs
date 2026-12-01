@@ -493,7 +493,7 @@ impl SunPath {
                 rows.resize(self.profile.size as usize, stamp);
                 let reset = step == EffectStep::Reset || placed_changed || jumped || moved;
                 let age = self.profile.levels[i].maximum_age.min(ramp_age);
-                let (start, count) = if steady_high && kind.deck <= 0.0 && i > 0 && !reset {
+                let (start, count) = if steady_high && kind.deck <= 0.0 && !reset {
                     batch_sun_rows(rows, stamp, age)
                 } else {
                     super::weather::update_rows(rows, stamp, elapsed, age, reset)
@@ -753,7 +753,7 @@ fn batch_sun_rows(rows: &mut [RowStamp], stamp: RowStamp, age: f64) -> (u32, u32
         .iter()
         .filter(|row| stamp.time - row.time >= age)
         .count();
-    if due == 0 && elapsed + 1e-9 < age * 0.25 {
+    if due == 0 && elapsed + 1e-9 < age * 0.5 {
         return (0, 0);
     }
     // The usual rotating quota amortizes dispatches. A shorter age or an
