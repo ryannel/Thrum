@@ -1,10 +1,10 @@
 {
   "module": "CONTENT-LOOP",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/CONTENT-LOOP/design-review.md",
-    "commit": "b49493b4f341cbbba5c11ca3c8c0b3ec50ac0a20",
-    "hash": "606ac50f1a435b45880ec645ab6172ac9a35b695e0157a626957eb5b3bedd925",
+    "commit": "18a8aa52cee180340ff9c056619e79731402b76a",
+    "hash": "7969bbaff6007d5f721bb34c423d73d24e9d954cc180f3eea70c4c76b6b6d088",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,15 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 78220,
-      "cached": 929280,
-      "output": 4209,
+      "input": 59912,
+      "cached": 787840,
+      "output": 4417,
       "turns": 1
     },
-    "at": "2026-11-26T20:27:40Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-01T15:09:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -832,7 +829,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/CONTENT-LOOP/design-review.md",
+      "review": ".orchestrate/evidence/CONTENT-LOOP/design-review-1.md",
       "commit": "40f97820e505ec0e0067e6a3adb56705abf170e4",
       "hash": "fa3bd47c283f74dd68da6ef31600bc72d327630b480c54e98bb90be97bb49eb2",
       "by": "review",
@@ -854,6 +851,32 @@
       "at": "2026-11-23T22:14:46Z",
       "items_owed": [
         "WP6"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/CONTENT-LOOP/design-review-1.md",
+      "commit": "b49493b4f341cbbba5c11ca3c8c0b3ec50ac0a20",
+      "hash": "606ac50f1a435b45880ec645ab6172ac9a35b695e0157a626957eb5b3bedd925",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 78220,
+        "cached": 929280,
+        "output": 4209,
+        "turns": 1
+      },
+      "at": "2026-11-26T20:27:40Z",
+      "items_owed": [
+        "WP7"
       ]
     }
   ]
