@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP22.1",
@@ -1075,7 +1075,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP22/review-repair/river-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         },
         {
@@ -1095,23 +1095,19 @@
           "check": "cd scripts && python3 -m unittest test_merge_window",
           "ask": "In the two-window expiry fixture, can the reader reproduce each window from its own marker and retained outputs while routine records expire? Does a proved non-candidate retain its exclusion evidence and a removed eligible binding reserve its slot? Compare the live collector\u2019s active window to the first main push enabling the qualified change.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP22/review-repair/retention-proof.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Expiry drops the final push\u2019s merge lock and breaks its invocation binding",
+          "name": "The next push reimports expired routine push records out of order",
           "item": "WP22.3",
-          "repeat": false
-        },
-        {
-          "name": "The launcher relocates a truncated river file as a verified legacy product",
-          "item": "WP22.1",
+          "different": "The final qualifying push now retains its lock, memo binding and merge rows after expiry. This defect reimports an unrelated expired push from the Git reflog on a later update and appends it after a newer push.",
           "repeat": false
         }
       ]

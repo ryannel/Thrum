@@ -2149,7 +2149,7 @@
         {
           "verdict": "fail",
           "commit": "f79d9a5e5db554d6558bccc5f48c42857de18660",
-          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review-1.md",
           "items": {
             "WP22.1": "fail",
             "WP22.2": "pass",
@@ -2184,6 +2184,41 @@
             "turns": 1
           },
           "at": "2026-12-01T09:40:51Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "abd632af21b398d5586557e373fee98d7f7c7a8f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "pass",
+            "WP22.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "The next push reimports expired routine push records out of order",
+              "item": "WP22.3",
+              "different": "The final qualifying push now retains its lock, memo binding and merge rows after expiry. This defect reimports an unrelated expired push from the Git reflog on a later update and appends it after a newer push.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP22 passes the river-product cutover and Cargo qualification. Both previous Must Fix findings are resolved. WP22.3 still fails because the next Git push can restore an expired, unpinned row and put the retained push history out of order.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 114478,
+            "cached": 3344384,
+            "output": 15930,
+            "turns": 1
+          },
+          "at": "2026-12-01T10:12:55Z"
         }
       ],
       "authorised": {
