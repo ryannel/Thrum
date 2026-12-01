@@ -38,6 +38,11 @@ That is the build plan's purpose, as it stood on 10 November 2026. Later stateme
   build a variety of games. It's the front of the product we're building. So it needs to be as intuitive, well
   documented and easy to use as possible." Their decisions: "V1 first, Rust only, I'll approve the design." The V1
   exit does not wait for the SDK; the showcase moves onto it afterwards, and the swarm game is built on it.
+- **1 December 2026.** Asked whether holding the display's full 120 Hz at full screen on the built-in display
+  should stay a condition of the V1 exit, the owner said: "Move it after V1". The V1 exit no longer waits for
+  full-screen 120 Hz (Apple presentation's WP17 and the frame-cost work it rests on); that work carries on straight
+  after the exit, and its outstanding run is reported at the exit. The 67% output floor ("Optimise, keep 67%")
+  still holds for it.
 
 ## Why
 
