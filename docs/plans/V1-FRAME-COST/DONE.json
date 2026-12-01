@@ -325,7 +325,7 @@
     {
       "id": "WP4",
       "name": "WP17 receives the integrated frame and its measured cost on both routes",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "The same scene and motion as the shipping parent at the same output and render extents. Use the affected owner's approved feature review, SHOWCASE's valley and exit cues and APPLE-PRESENTATION's full-screen MetalFX cues. The parent's matched views set the reference for a change in cost.",
       "items": [
         {
@@ -406,17 +406,7 @@
           "different": "This is a clock alignment error when parsing retained iostat text. The earlier Chrome findings concerned the identity of the Wasm and actual competing host activity.",
           "repeat": false
         }
-      ],
-      "blocked": {
-        "reason": "needs_hardware",
-        "what": "Please provide a 30-minute quiet window on the Mac with concurrent builds and GPU tests paused.",
-        "work": {
-          "commit": "58b7e2fe5b146655648429f5946ea94e4015634f",
-          "branch": "build/v1-frame-cost-wp7",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/V1-FRAME-COST/WP4-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP8",
