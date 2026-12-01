@@ -3,25 +3,34 @@ import CoreGraphics
 import Foundation
 
 let args = CommandLine.arguments
-guard args.count == 3, let process = Int32(args[1]) else { exit(2) }
+guard args.count == 4, let process = Int32(args[1]) else { exit(2) }
 
-let stops = Date().addingTimeInterval(15)
-func hasWindow() -> Bool {
-    let windows = CGWindowListCopyWindowInfo(.excludeDesktopElements, kCGNullWindowID)
-        as? [[String: Any]] ?? []
-    return windows.contains {
-        $0[kCGWindowOwnerPID as String] as? Int32 == process
-            && $0[kCGWindowLayer as String] as? Int == 0
+func waitFor<T>(_ description: String, _ observe: () -> T?) -> T {
+    let stops = ProcessInfo.processInfo.systemUptime + 15
+    while ProcessInfo.processInfo.systemUptime < stops && kill(process, 0) == 0 {
+        if let observed = observe() {
+            return observed
+        }
+        Thread.sleep(forTimeInterval: 0.05)
     }
+    print("game_pid=\(process) stopped waiting for \(description)")
+    exit(4)
 }
-while !hasWindow() && Date() < stops {
-    Thread.sleep(forTimeInterval: 0.05)
+
+let game = waitFor("AppKit activation") {
+    let game = NSRunningApplication(processIdentifier: process)
+    return game?.activationPolicy == .regular ? game : nil
 }
-guard hasWindow(), let game = NSRunningApplication(processIdentifier: process) else { exit(4) }
 let activation = game.activate()
 print("game_pid=\(process) activation=\(activation)")
 guard args[2] == "skylark" else { exit(0) }
 guard CGPreflightPostEventAccess() else { exit(2) }
+
+let witness = URL(fileURLWithPath: args[3])
+let _: Bool = waitFor("initial pointer capture") {
+    let events = try? String(contentsOf: witness, encoding: .utf8)
+    return events?.split(separator: "\n").contains("pointer true") == true ? true : nil
+}
 
 let source = CGEventSource(stateID: .hidSystemState)
 func key(_ code: CGKeyCode, _ down: Bool) {
@@ -36,7 +45,6 @@ func tap(_ code: CGKeyCode) {
     Thread.sleep(forTimeInterval: 0.075)
     key(code, false)
 }
-Thread.sleep(forTimeInterval: 0.45)
 key(2, true)
 tap(49)
 tap(53)

@@ -447,9 +447,9 @@ def window(log, name, game, scratch):
 def window_take(log, name, game, event_player):
     witness = EVIDENCE / f"window-{name}.txt"
     witness.unlink(missing_ok=True)
-    frame_budget = "480" if name == "skylark" else "120"
+    frame_budget = 480 if name == "skylark" else 120
     environment = dict(cargo_environment(), CARGO_INCREMENTAL="0",
-                       THRUM_FRAMES=frame_budget, THRUM_REPORT="1")
+                       THRUM_FRAMES=str(frame_budget), THRUM_REPORT="1")
     output = EVIDENCE / f"window-{name}.log"
     before, at_launch = wake_window_display()
     with log.open("a") as stream:
@@ -466,14 +466,28 @@ def window_take(log, name, game, event_player):
                 time.sleep(0.05)
             if player.poll() is None:
                 pid = int(witness.read_text().splitlines()[0].split()[1])
-                command(log, [event_player, str(pid), name], ROOT, "game_pid=")
-            if player.wait(timeout=45):
+                arguments = [event_player, str(pid), name, witness]
+                helper = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, timeout=35)
+                with log.open("a") as stream:
+                    stream.write(f"\n$ {subprocess.list2cmdline(list(map(str, arguments)))}\n"
+                                 f"{helper.stdout}{helper.stderr}window helper exit {helper.returncode}\n")
+                # The game can finish before the helper finds it. The renderer report
+                # and the pointer witness below decide whether the take is complete.
+                if helper.returncode not in (0, 4):
+                    raise RuntimeError(f"{name} window helper failed, see {log}")
+            code = player.wait(timeout=45)
+            report_text = output.read_text()
+            if code == 0:
+                report = re.search(r"^adapter=[^\n]*?; presented=(\d+);", report_text, re.MULTILINE)
+                if report is None or int(report[1]) < frame_budget:
+                    raise RuntimeError(f"{name} window did not give a presentation witness, see {output}")
+            else:
                 # The window proof needs a real presentation and the input witness.
                 # Other windows may cover this one before its diagnostic frame budget.
                 report = re.search(
                     r"^thrum: (\d+) presented frames unavailable: presented=(\d+),[^\n]*"
                     r"occluded=(\d+),[^\n]*device_losses=0, configuration_error=false",
-                    output.read_text(), re.MULTILINE,
+                    report_text, re.MULTILINE,
                 )
                 if report is None:
                     raise RuntimeError(f"{name} window failed, see {output}")
