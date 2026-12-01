@@ -4547,6 +4547,7 @@ a module not yet built come after WP7, so nothing `SWARM` waits on waits for the
 | WP2 | Sections 5 and 8 and `Space2d`: the numbers page and the rules check; action maps and how a button's presses are counted, players as stays in seats, a controlled character, bots; the crowd on the SDK, equal on three targets, with its cost | `SIM-2D:WP3`, Done |
 | WP21 | [Linked game fixtures under builder load](#linked-game-fixtures-run-within-the-fast-test-budget-wp21) | Nothing |
 | WP12 | The rest of section 7 and content: the level's recipe and fixed collision, tile maps, a space that meets the level, the character move and the path a followed move leaves, a contact's depth; typed content, its validator and IDs; and a shared setting as a game resource with its defaults, which rules read and a test sets, with no panel. Example D's rules, proved with no window | Nothing |
+| WP22 | [Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows](#compiler-arguments-for-compile-error-fixtures-wp22) | Nothing |
 | WP3 | 2D on screen: section 9 in 2D, section 14's commands and the asset catalog for the Mac and Chrome, with [sheets cooked from source images](#sprites-clips-and-tiles-from-source-images), the first `run()`, which plays only rules the check has passed as built, cameras and rigs, `Shown`, local actions, input contexts, the pointer, the pause alone and `--shot`. Rockfall and Skylark without their interface | `RENDER-2D:WP7` for dressing a retained moving sprite |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the rest of settings: local settings and the panel, and a shared setting's panel edit admitted at a tick. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them |
 | WP6 | Section 6 and the interface: modals, commands, offers that queue with a bot's answer, requests, what a menu does under its own pause, and `TestScreen`. The interface of Rockfall (its score and result page) and of Skylark (its pause menu) | `GAME-UI:WP4` |
@@ -5086,3 +5087,16 @@ assertions and the filters used by open items.
   suggested `Game::prefab` fix.
 
 GATE-TIME WP21 owns scheduling overlapping workspace builds.
+
+## Compiler arguments for compile-error fixtures (WP22)
+
+The six SDK compile-error tests need the real compiler. In the merge runner's
+`build/<package>/<unit>/out` layout, `compiler_dependencies()` enumerates every unit output.
+The callers in `mistakes.rs`, `numbers.rs` and `prefabs.rs` each put those paths on the
+command line. With 6,363 debug units, the OS refused to start the compiler.
+
+Give all three callers one way to pass dependency search paths. The number and total byte size
+of arguments passed to the OS must be independent of the number of stale units. A rustc response
+file scoped to one invocation meets that bound. Selecting only the dependencies of the linked SDK
+also meets it. Preserve the flat `deps/` layout used by package tests and the existing compiler
+modes, including JSON diagnostics, metadata-only checks and compilation of a binary.

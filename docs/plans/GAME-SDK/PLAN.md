@@ -56,6 +56,14 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 
 [Review](../../../.orchestrate/evidence/GAME-SDK/WP12-review.md)
 
+## WP22 Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows
+
+The two `workspace-tests` failures on `aa91bae15` occurred before rustc could read the game
+source. Clearing the target made room in the argument list for the next run. Apply the
+[fixture compiler fix](DESIGN.md#compiler-arguments-for-compile-error-fixtures-wp22) before
+resuming WP3. Exercise the merge runner's per-unit layout in test-owned scratch so the regression
+check can run against a fresh checkout and leave concurrent Cargo builds alone.
+
 ## WP3 A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen
 
 Resume `build/game-sdk` at `4d46734eea74` from the [builder's handoff](../../../.orchestrate/evidence/GAME-SDK/WP3-handoff.md).
