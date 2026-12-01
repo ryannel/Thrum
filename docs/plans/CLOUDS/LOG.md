@@ -1604,3 +1604,4 @@ The cost record calls for an isolated ground pass with matching slice values.
   with 16 library volumes and zero procedural share. The near body, horizon
   clouds and valley shadows are visible alongside the WorldLight controls.
   [Full-share gallery proof](../../../.orchestrate/evidence/CLOUDS/WP26/full-share/README.md)
+- 2026-12-01. The merged WP26 renderer missed both WP17.7 GPU limits at both heights. WP28 isolates the costs and repairs weather and Sun updates. WP29 repairs view rendering against the four owner-accepted pans. WP17 qualifies the new digest in the comparison window and at full screen, then WP27 takes the sunset before WP25's wind series. [Measured handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) · [Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)

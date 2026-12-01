@@ -2122,6 +2122,64 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP28",
+      "name": "The fair valley updates its weather and cloud shadows within the cloud budget",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The WP26 seed-39 valley retains its cloud field and the shadows it casts. The 1 December merged-fair release bracket is the timing reference. The three WP17.7 allocations guide the split of the 1.00 ms cloud budget.",
+      "items": [
+        {
+          "id": "WP28.1",
+          "statement": "Matched controls on the landed renderer establish which parts of trace, resolve and compose the production repair must remove.",
+          "inspect": "Compare the 2 m production arm with fixed-output compose at matched coverage, draws and attachment traffic, and with just local bank lighting bypassed at matched ray, step and density counts. Do the arms use the verified 67% workload from merged-fair? Do the branch counts, refresh strata, pass intervals and whole-frame deltas distinguish a shading saving from time still spent in the pass? Where a residual dominates, does the targeted resolve or attachment control identify the next work to remove?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP28.2",
+          "statement": "The production weather-map and Sun-path updates leave measured room for view rendering in the 1.00 ms cycle at 2 m and keep the shared weather and shade coherent.",
+          "inspect": "In the warmed 2 m valley, does the map plus all Sun-path levels, including cache maintenance, ground shade and far transmittance, average less than 1.00 ms together over complete refresh cycles? Compare observed update counts, changed columns, peak frames and group means with the landed arm and the 0.35 ms other-work allocation. On a bank and a neighbouring clearing, do the view and shadow follow the published weather as a key advances, a window moves and a caster clears? Run the affected existing map, Sun-path and placed-shadow controls including the column recipe. Does the same placed caster still shade the ground with Sky enabled and in shade-only mode?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP29",
+      "name": "The repaired fair sky keeps its crowns and clearings at gameplay cost",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The four owner-accepted WP26 noon pans at 628b0d2d3 set the look. The held WP26 sunset is the low-Sun regression reference. The 1.00 ms all-cloud mean and 8.33 ms frame median apply to the release game.",
+      "items": [
+        {
+          "id": "WP29.1",
+          "statement": "On Metal the integrated view, compose and update repairs fit the fair 2 m development bracket with WorldLight, ordinary TAAU and cloud shadows.",
+          "inspect": "Do the complete-cycle capture-off off/on/off receipts on one release checkpoint at 67% in the 1920\u00d71080 window show a combined cloud mean \u22641.00 ms and a whole-frame median \u22648.33 ms? Charge shared scene work, temporal resolve, dirty light tiles and update peaks under WP17.7. Compare fresh rays, occupied steps, resolve/compose coverage and bytes with the control that motivated each change. Retain the checkpoint, settings and production digest for WP17.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP29.2",
+          "statement": "The repaired Metal and portable Chrome pans preserve the accepted fair sky, and the held low Sun retains directional light within a bank.",
+          "inspect": "Would the whole valley sky still pass for the one the owner accepted? Watch the four matched unmarked T2 realtime pans beside their WP26 counterparts at 1\u00d7. Do the main crown and its shaded base, the adjoining lower shoulder, and the uneven distant banks and sky gaps survive the turn at both heights? At the ridge, do disocclusion and translation keep a single edge with no history trail or halo? Replay the held 2 m sunset at matching exposure on both targets. Is the illuminated shoulder still distinct from the sheltered core and opening? Use the WP26 sunset as the regression floor. WP27 owns the sunset art direction.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP17",
       "name": "The valley clouds hold their form, low-Sun relief and motion at gameplay settings",
       "status": "blocked",
@@ -2144,8 +2202,8 @@
         },
         {
           "id": "WP17.7",
-          "statement": "The accepted WP26 candidate shows the far shoulder and neighbouring opening predicted by its seeded field, preserves the shared density amounts, passes the 67% gameplay visual inspection and meets both GPU budgets at 2 m and 40 m with WorldLight and cloud shadows active. At either height where the same cloud refresh repeatedly pushes submissions over 8.33 ms, the candidate holds presented cadence against its flanking clouds-absent controls.",
-          "inspect": "Would this cloudscape pass in a shipped high-end game, seen in motion from the valley floor? Match the checkpoint, digest and gameplay settings to the owner\u2019s yes in WP26. At 2 m and 40 m, locate the far shoulder and a neighbouring opening from that candidate\u2019s seeded model and record their rays and intervals. Does the player view show the irregular bank and clear sky there? Inspect the connected shoulder, backlit core, horizon and terrain edges through the pan and translation. For the near heap, partly transmitting far shoulder, handover shoulder supplied by a neighbouring site, and clear neighbour, compare view and Sun optical depths with the independent model reconstruction in DESIGN.md \u00a7 Form selected from shipped skies. Do the far and handover segments meet the design\u2019s partial-transmission range and optical-depth allowance for each reader at its footprints, erosion, key states and weights? Does doubling each occupied amount fail? At each height, do the warmed off/on/off receipts charge every refresh and show a combined cloud cycle mean \u22641.00 ms and a whole-frame GPU median \u22648.33 ms? Report the three pass-group means. Where \u00a7 Gameplay cost (WP17.7) calls for a witness, compare the capture-off lost-refresh count and longest stall across all three arms on that same workload. Is each at most one refresh above the worse control for that measure? Record the qualified digest only when both heights pass.",
+          "statement": "The repaired fair sky preserves the accepted WP26 pans and the seeded field. Its fresh 67% Metal qualification passes the combined 1.00 ms cloud mean and 8.33 ms frame median at 2 m and 40 m in the comparison window and at full screen, with WorldLight and cloud shadows active. The full-screen runs hold 120 Hz by the presented-time rule.",
+          "inspect": "Would this whole sky pass in a shipped game beside the four accepted WP26 pans at 1\u00d7? Judge both targets at both heights at matched seed, framing and weather. Identify the accepted visual reference, the failed landed digest and the repaired production checkpoint separately. At each height, do the seeded far shoulder and opening appear where the model predicts? Inspect the backlit core, horizon, terrain edges and handover in motion. Compare the near heap, partly transmitting far shoulder, handover shoulder supplied by the neighbouring site, and clear neighbour with the independent view and Sun optical-depth reconstruction in DESIGN.md. Do the key, footprint, partial-transmission and allowance controls pass, including the doubled occupied amount? From fresh quiet off/on/off receipts at each height and extent, verify actual mode, scale, recipe, effects and common repair digest. Do both off flanks fit? Do the three charged groups over complete cycles give a combined mean \u22641.00 ms and whole-frame median \u22648.33 ms with overlap counted once where known and serial charging elsewhere? Use the OS presented times for both full-screen heights and any window peaks that trigger the witness. Do lost refreshes and longest stall each stay within one refresh of the worse fitting control? Only then record the qualified digest for WP17.5.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2236,34 +2294,6 @@
       }
     },
     {
-      "id": "WP25",
-      "name": "With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them",
-      "status": "not_started",
-      "depends_on": [],
-      "alone": true,
-      "quality_bar": "The drifting production sky qualified by WP17.7 meets the shipped-game bar for smooth motion on the built-in display. Judge lost refreshes and the longest stall against the same game with clouds absent, using WP20\u2019s wind series and OS-reported presented times.",
-      "items": [
-        {
-          "id": "WP25.1",
-          "statement": "ATTENDED SETUP: with the production form qualified by WP17.7 drawn from the weather volume, in one wind series taken with no other agent working, each of the five cloud runs holds the display's refresh by the OS-reported presented times: still air, 10 m/s and 40 m/s at 1\u00d7, 40 m/s at 60\u00d7, and 40 m/s at 1\u00d7 across a 90\u00b0 change of direction, each measured for 20 seconds after its first second in the release game's ordinary 1920\u00d71080 window on the built-in 120 Hz display, on the Apple recipe with TAAU under the fair preset, with no frame limit, frame-rate cap, capture, profiler or GPU timing, and with the presented-time witness as the one observer of every run, the clouds-absent runs included. A run loses a refresh for each refresh period of its 20 seconds in which no new frame was presented. A stall is a run of consecutive lost refreshes, so one presented interval of n + 1 refresh periods is a stall of n. A cloud run holds when both are true against the two clouds-absent runs beside it: it loses at most one refresh more than the worse of them, and its longest stall is at most one refresh longer than the longest stall in either. What a clouds-absent run loses fails nothing: the record gives each run's lost refreshes and its longest stall, with when in the 20 seconds that stall began, each cloud run's beside its two neighbours', and lists each refresh a clouds-absent run lost with its place. A series with a run missing, a run occluded, or a run whose presented times do not cover its 20 seconds is not a measurement, and the check says so and fails. Record: the one whole series the check took, made by the module's cost tool.",
-          "check": "python3 scripts/cloud_cost.py hold --scene wind",
-          "ask": "Is the record one whole series from the script's run in the sitting, on the reviewed commit, whose game draws the production heaped form identified by WP17.7\u2019s qualified digest from the weather volume, with each run's launch settings the ones the statement names and no others? Is each run's count of lost refreshes taken from the OS-reported presented times, as `PLATFORM-RUNTIME-MAC`'s witness command gives them, and never from present calls, callback times or the account? Do the presented times cover each run's 20 seconds? Does each cloud run hold by both parts of the rule against its own two neighbours, with its lost refreshes and its longest stall recomputed from the presented times agreeing with the record? Judge the series the script took in the sitting: a series taken beside other work decides nothing here.",
-          "lock": "gpu.alone",
-          "target": "mac-metal",
-          "needs": {
-            "type": "access",
-            "what": "Unlock the Mac for one sitting. The agent wakes the built-in display for each of its eleven runs of about 25 seconds, and launches, records and reviews; nothing else is needed."
-          },
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP27",
       "name": "The owner accepts a gorgeous sunset over the valley clouds",
       "status": "not_started",
@@ -2283,8 +2313,8 @@
         },
         {
           "id": "WP27.2",
-          "statement": "At 2 m and 40 m the sunset candidate meets both WP17 GPU limits and each triggered cadence check in the 67% Metal gameplay window for the held sunset, the +3\u00b0 to \u22126\u00b0 descent and the original fair view.",
-          "inspect": "Match the timed checkpoint, digest, recipe, extents and active effects to the judged candidate. Inspect the quiet, warmed capture-off off/on/off brackets at each height. Do the three descent arms follow WP27.1\u2019s solar trajectory on matching ticks, and do the per-submission receipts charge the lighting updates at their measured frequency? For each height and workload separately, does the WP17.7 accounting give a combined cloud mean \u22641.00 ms and a whole-frame GPU median \u22648.33 ms? Does each triggered cadence witness hold against its flanking controls on the same workload? Does WP17.5\u2019s refreshed first-frame fixture identify the qualified digest?",
+          "statement": "The sunset candidate meets both GPU limits and the cadence checks for the held sunset, twilight descent and original fair views in the 67% comparison window at both heights. Its most expensive sunset case also holds at 67% full screen on the 120 Hz panel.",
+          "inspect": "On the checkpoint and digest judged in WP27.1, do the warmed capture-off off/on/off brackets cover each height and all three workloads at the recorded 67% scale with matching effects? For the descent, compare the actual solar trajectory and scene ticks in all arms. At each height and workload, does WP17.7 accounting including all observed lighting updates give a combined cloud mean \u22641.00 ms and frame median \u22648.33 ms? Do the triggered window cadence witnesses pass? In the sunset case with the largest combined cloud mean, do the same limits and full-screen presented-time rule hold? Does the refreshed WP17.5 fixture identify this qualified digest?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2299,6 +2329,34 @@
           "needs": {
             "type": "human_feedback",
             "what": "Judge the sunset on Metal and Chrome in the linked candidate and accept it or return it for replanning."
+          },
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP25",
+      "name": "With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them",
+      "status": "not_started",
+      "depends_on": [],
+      "alone": true,
+      "quality_bar": "The drifting production sky requalified at fair noon in WP27.2 meets the shipped-game bar for smooth motion on the built-in display. Judge lost refreshes and the longest stall against the same game with clouds absent, using WP20\u2019s wind series and OS-reported presented times.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "ATTENDED SETUP: the accepted WP27 renderer, drawing the requalified fair form from the weather volume, holds presented cadence in all five WP20 wind cases. Run the eleven-arm series alone in the ordinary 1920\u00d71080 release Apple TAAU window on the built-in 120 Hz display. Use still air, 10 and 40 m/s at 1\u00d7, 40 m/s at 60\u00d7, and 40 m/s at 1\u00d7 through a 90\u00b0 wind change. Measure each for 20 seconds after its first second with only the OS presented-time witness active and no frame limit or cap. Each cloud arm may lose at most one more refresh than its worse off flank and its longest stall may exceed the longer flanking stall by at most one refresh. Count a refresh lost when no new frame presents in its period and a stall as consecutive lost refreshes. Record each arm\u2019s loss count and longest stall with its start time, and each individual off-arm loss. A missing or occluded arm or incomplete presented-time coverage invalidates the series.",
+          "check": "python3 scripts/cloud_cost.py hold --scene wind",
+          "ask": "Does the series identify the reviewed build and the accepted WP27 digest from its refreshed first-frame fixture? Verify the launch settings, exclusive sitting and full time coverage for all eleven arms. Recompute the five paired verdicts from OS-reported presented times using WP20\u2019s rule. Does each cloud run hold against its own two neighbours?",
+          "lock": "gpu.alone",
+          "target": "mac-metal",
+          "needs": {
+            "type": "access",
+            "what": "Unlock the Mac for one sitting. The agent wakes the built-in display for each of its eleven runs of about 25 seconds, and launches, records and reviews; nothing else is needed."
           },
           "builder_result": "open",
           "evidence": "",

@@ -19,7 +19,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: clouds are opt-in in `examples/v1-game` and `examples/water`. The V1 exit scene stays as agreed.
 - Assumption: scope excludes Broadsides' ten genera, squalls, warm fronts, rain, simulation-written clouds, wind-locked clouds and lamps glowing in fog.
 - Assumption: time-lapse spans 1×–60× and the horizon extends about 200 km.
-- Assumption: cost measurements use the Mac at 2560×1440 pending the showcase extent. WP17.7 uses the separate [gameplay window and budget](DESIGN.md#gameplay-cost-wp177).
+- Assumption: cost measurements use the Mac at 2560×1440 pending the showcase extent. WP17.7 uses the separate [gameplay window, full-screen run and budget](DESIGN.md#gameplay-cost-wp177).
 - Assumption: the fair sky has 1.00 ms of the 8.33 ms GPU frame. Qualification requires a fitting clouds-absent bracket.
 - Assumption: only fair weather must hold display refresh. WP25 measures the release game's 1920×1080 Apple TAAU window in one sitting alone. Baseline refresh losses go to `PLATFORM-RUNTIME-MAC` and the performance phase. [Cadence rule](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
 - Assumption: WP12 records and investigates broken and overcast cost and finished-sky cadence. Further tuning belongs to the performance phase.
@@ -114,24 +114,31 @@ The [recorded WP26.2 answer](RECORD.json) accepts both fair pans on Metal and Ch
 `trial/clouds-wp26-replacement@628b0d2d3`. Use that reply and the linked form digest to close WP26.2
 and merge the verified checkpoint. The two held sunset clips are WP27’s baseline.
 
+## WP28 The fair valley updates its weather and cloud shadows within the cloud budget
+
+Start with the [landed measurements and controls](../../../.orchestrate/evidence/CLOUDS/WP17/merged-fair/replan-attribution.md).
+Run the two shader substitutions before selecting the production changes. Deliver the cheaper
+shared products and the measured trace, resolve and attachment costs to WP29.
+[Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+
+## WP29 The repaired fair sky keeps its crowns and clearings at gameplay cost
+
+Use WP28's measurements to remove the remaining cost from trace, reconstruction and compose.
+Replay the [accepted pans and held sunset](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md)
+before promoting the integrated checkpoint. Check the real full-screen extents and clouds-off
+headroom early enough to distinguish a platform limit from the cost of the repair.
+
 ## WP17 The valley clouds hold their form, low-Sun relief and motion at gameplay settings
 
-Qualify the fair-weather renderer merged from WP26. WP17.10 retains the original rays for defect replay.
-Select WP17.7's far shoulder and neighbouring opening from the accepted seeded field. Run its controls
-and [capture-off cost screen](DESIGN.md#gameplay-cost-wp177) before the remaining inspections and
-WP17.5's fixture. A failed control or a confirmed GPU budget miss ends the trial. If both budgets
-fit and cloud refreshes repeatedly push submissions over 8.33 ms, compare presented cadence at
-the affected height with the flanking clouds-absent runs. A confirmed cloud-caused cadence failure
-ends the trial at that checkpoint. Only a qualified digest advances to WP17.5 and WP25.
-
-## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
-
-Run the production form qualified by WP17.7 through [WP20's protocol](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
-If a cloud run does not hold, end `BLOCKED` with the series and build no repair.
+Qualify WP29 on a fresh release build. Retain WP17.10's archived defect controls. Start with
+the accepted pans and the [gameplay cost screen](DESIGN.md#gameplay-cost-wp177) at 2 m and 40 m,
+in the original window and at full screen. A confirmed miss ends qualification with the
+checkpoint, cause and receipts. On a fitting build complete the seeded-field controls, the
+remaining inspections and WP17.5's first-frame fixture. WP27 takes that qualified renderer next.
 
 ## WP27 The owner accepts a gorgeous sunset over the valley clouds
 
-After WP17 qualifies the fair-weather form and WP25 measures its cadence, start from that renderer.
+Start from the fair-weather renderer qualified by WP17.
 Use the [sunset lighting design and inspection](DESIGN.md#sunset-lighting-wp27) for one candidate
 and at most one targeted revision. The lead watches the matched player clips first. Preserve the
 fair 10° views on both targets and repeat the affected WP17.7 field comparisons if the stripe
@@ -139,6 +146,12 @@ repair changes density or its reconstruction. WP27 runs alone to qualify the hel
 twilight descent and the original fair workload at both eye heights. Show the owner a candidate
 that passes the visual inspection and the 67% gameplay cost screen. Record the owner’s sunset
 decision against the checkpoint and form digest before merging it.
+
+## WP25 With the new clouds drifting, the player still sees a new frame as steadily as in the same game without them
+
+Run the accepted WP27 renderer, identified by its refreshed fair-weather fixture, through
+[WP20's wind series](DESIGN.md#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20).
+If a cloud run does not hold, end `BLOCKED` with the series and build no repair.
 
 ## WP12 On the Mac's Apple recipe the sky runs with MetalFX and the governor, its cadence on the built-in display is on record, and the module is closed
 
