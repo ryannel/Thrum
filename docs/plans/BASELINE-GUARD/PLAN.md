@@ -90,3 +90,12 @@ its PID, as the scheduler reads both. Hold the hourly runner when it publishes `
 fixture observes its reservation in that state. In 3.5.0, tip lookup already runs after admission.
 Exercise the production `run_checks` entry with the installed quiet-wait API. The fixture's child
 records when the checks-only command actually starts.
+
+Fold the scheduled exact-verdict fixture repair into this landing. Seed the earlier passing ancestor
+with the fixture's effective `spec['command']`. Orchestrate 3.5.0 requires that match to start a
+bisect. Keep the assertions that the legacy midpoint passes and that the bisect names the commit
+that changed `fresh-image`. The WP5 branch already carries this seed change at `1d9a8dac0`.
+
+With `ORCHESTRATE_SCRIPT` set to the installed 3.5.0 script, run the workspace's full suite invocation
+on the merge candidate, `python3 -m unittest discover -s scripts -p test_exact_baselines.py`.
+It exercises the scheduled bisect alongside WP5's checks for quiet dispatch and scheduler loss.
