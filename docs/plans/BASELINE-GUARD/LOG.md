@@ -320,3 +320,13 @@
   all 55 retained reference blobs and five registry definitions and pins.
   [Candidate record](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/candidate-record.json) ·
   [Coverage audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/coverage.log)
+
+- 2026-12-01 WP4 review repairs verified on the Mac. Exact attempts consume a worker result once,
+  require the revision's registered comparison receipts, and keep checkout and device locks until
+  the verifier exits. The quiet batch excludes checks-only starts, validates realtime arm completion
+  before publication, and bounds retained scheduled capture archives for both tiers.
+  [Mac fixtures](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/final-fixtures.log)
+- The first clean repeat rejected Chrome day SDR at ordinal 245. All 481 digests matched, and the sole
+  identity difference was tick 364 with alpha 1 in place of tick 365 with alpha 0.
+  [Stalled-tick record](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/stalled-tick/record.json) ·
+  [Identity audit](../../../.orchestrate/evidence/BASELINE-GUARD/WP4/review-repair/stalled-tick/identity-audit.json)
