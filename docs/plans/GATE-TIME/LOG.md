@@ -320,6 +320,10 @@
   relocated products intact. The running collector pinned the enabling push and retained the
   original post-WP21 activation. Cargo compiled 330 package/version pairs on stock and 70
   on the correction across the two archived transitions through first dispatch.
-  [Caller traces](../../../.orchestrate/evidence/GATE-TIME/WP22/route-proof.md) ·
-  [Collector](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md) ·
-  [Cargo comparison](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
+  [Caller traces](../../../.orchestrate/evidence/GATE-TIME/WP22/route-proof.md) · [Collector](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md) · [Cargo comparison](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
+
+- 2026-12-01 WP22 review repair. The launcher checks both legacy products against their qualified
+  byte digests before relocation. Routine expiry now retains the publication lock and completion
+  rows used to bind the final push. Both reviewer probes and the Mac regression checks passed.
+  [Caller](../../../.orchestrate/evidence/GATE-TIME/WP22/review-repair/river-proof.md) ·
+  [Retention](../../../.orchestrate/evidence/GATE-TIME/WP22/review-repair/retention-proof.md)
