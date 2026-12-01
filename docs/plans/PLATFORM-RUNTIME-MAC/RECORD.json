@@ -22,7 +22,10 @@
       "output": 7022,
       "turns": 1
     },
-    "at": "2026-11-11T12:46:23Z"
+    "at": "2026-11-11T12:46:23Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -253,6 +256,16 @@
         "checked": "f0b9f4da4f32db7521672a7214776ca26af3e8af",
         "at": "2026-11-14T16:46:51Z"
       }
+    },
+    "WP4": {
+      "definitions": "0157991ee2c373a06d868787ee546b3f59e98b2fbca9485f4de1839a50157139",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and fai",
+        "at": "2026-12-01T18:25:40Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -263,11 +276,15 @@
     {
       "task": "Scoped re-plan of PLATFORM-RUNTIME-MAC M2: the attended Instruments Game Performance traces (owner present, console unlocked, panel awake) saved readable traces but their display-event tables are empty, so physical cadence on the built-in ProMotion panel can't be judged. DevToolsSecurity reports Developer mode disabled; whether that causes the missing events is unverified. See docs/evidence/render/mac-m2-20261111/README.md and the LOG. Diagnose the likely cause from evidence and documentation, and revise M2 so the next attempt has a display-event source that's known to work, or a different authoritative cadence witness. If the fix needs an owner action (such as enabling Developer mode, a security setting only the owner may change), mark it next.decides: owner and say exactly what to do.",
       "at": "2026-11-11T12:41:29Z"
+    },
+    {
+      "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and failed at 19:17 (.git/orchestrate/main-checks/long-tests/logs/20261201-191719-ff151c16d016-47130-091.{stdout,stderr}). (1) examples/v1-game/tests field_occlusion_gpu::mixed_mesh_occlusion_matches_bucket_direct_through_first_cut panics 'GPU wait: Timeout' at tests/support/field_fly.rs:154 after ~895 s. (2) host::tests::recovery_gpu::running_world_advances_while_its_destroyed_gpu_is_replaced panics 'world independent of GPU: Overload(12)' at src/host/tests/recovery_gpu.rs:328. Find why each depends on load (a wall-clock wait or budget, a frame-pacing overload rule) and plan the fixes in the module that owns each test, so they pass on a busy machine without weakening what they prove. If either exposes a real defect (a GPU wait that should not time out, a world that should not overload), fix the code instead.",
+      "at": "2026-12-01T18:25:40Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-11-11T12:41:29Z"
+    "host": "codex",
+    "at": "2026-12-01T18:25:40Z"
   },
   "design_history": [
     {

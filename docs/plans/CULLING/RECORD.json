@@ -21,7 +21,10 @@
       "output": 4414,
       "turns": 1
     },
-    "at": "2026-11-17T03:34:10Z"
+    "at": "2026-11-17T03:34:10Z",
+    "items_owed": [
+      "WP4"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -419,6 +422,16 @@
         "at": "2026-11-17T05:39:24Z"
       },
       "ends_stretch": true
+    },
+    "WP4": {
+      "definitions": "730f77c605e9ad77a70a35f67fc53ef5c84411b888f6cc2a825567af6104f8da",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and fai",
+        "at": "2026-12-01T18:25:40Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -461,11 +474,15 @@
     {
       "task": "The design review of SESSION at .orchestrate/evidence/SESSION/design-review.md asked for changes, with its 2 Must Fix findings. The first needs CULLING's, COOKED-DRAW's and PLATFORM-RUNTIME-IOS's files and T2-CAPTURE's guide to align their iOS commands on one simulator lock through verified shutdown (a simulator left booted after Thrum runs storms into ~290 respawning daemons and load 100-422). A previous whole-project planner finished this work but its merge check was interrupted (exit 130, by the lead): its files are in the git stash 'planner: The design review of SESSION at .orchestrate/evidence/SESSIO' (stash@{0}); start from the main branch's tip and reuse what holds up.\n\nYour last turn on this finished, but its files couldn't merge: couldn't merge the plan: it changes the same lines as work that landed meanwhile, in docs/plans/SESSION/PLAN.md. rebase onto origin/main failed: \nhint: \"git add/rm <conflicted_files>\", then run \"git rebase --continue\".\nhint: You can instead skip this commit: run \"git rebase --skip\".\nhint: To abort and get back to the state before \"git rebase\", run \"git rebase --abort\".\nhint: Disable this message w. They are kept in the latest stash, 'planner: The design review of SESSION at .orchestrate/evidence/SESSIO'; start from the main branch's tip and reuse what holds up.",
       "at": "2026-11-23T23:18:45Z"
+    },
+    {
+      "task": "Two v1-game GPU tests are flaky under machine load on main; the same commit ff151c16d passed long-tests at 18:32 and failed at 19:17 (.git/orchestrate/main-checks/long-tests/logs/20261201-191719-ff151c16d016-47130-091.{stdout,stderr}). (1) examples/v1-game/tests field_occlusion_gpu::mixed_mesh_occlusion_matches_bucket_direct_through_first_cut panics 'GPU wait: Timeout' at tests/support/field_fly.rs:154 after ~895 s. (2) host::tests::recovery_gpu::running_world_advances_while_its_destroyed_gpu_is_replaced panics 'world independent of GPU: Overload(12)' at src/host/tests/recovery_gpu.rs:328. Find why each depends on load (a wall-clock wait or budget, a frame-pacing overload rule) and plan the fixes in the module that owns each test, so they pass on a busy machine without weakening what they prove. If either exposes a real defect (a GPU wait that should not time out, a world that should not overload), fix the code instead.",
+      "at": "2026-12-01T18:25:40Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-23T23:18:45Z"
+    "at": "2026-12-01T18:25:40Z"
   },
   "design_history": [
     {
