@@ -35,14 +35,19 @@ fixtures and evidence and keep the source on `build/v1-frame-cost-wp5` for WP8.
 
 ## WP4 WP17 receives the integrated frame and its measured cost on both routes
 
-Hand WP17 the six-row comparison on the release that actually ships, including signed 67%
-headroom and remaining misses. WP17 owns the quiet full-refresh sitting and scale selection.
-[Integrated handoff](DESIGN.md#integrated-handoff)
+Hand WP17 the six-row comparison on the shipping release, including measured repeat spread on
+both Apple tile routes, signed 67% headroom and remaining misses. Both Mac Portable routes and
+both Chrome routes exhausted their three replacement attempts. Retain their per-order accounts
+and give WP8 the unavailable rows, host traces and attempt records. WP17 owns the quiet
+full-refresh sitting and scale selection.
+[Reviewed attempts](../../../.orchestrate/evidence/V1-FRAME-COST/WP4/recheck/repeat/README.md) · [Integrated handoff](DESIGN.md#integrated-handoff)
 
 ## WP8 Both routes have a measured outcome for the 8.33 ms tail at 67% output
 
 After WP4, diagnose the same-binary order effect, then join native buffer commits to GPU starts
-on the tail and trace the first-order exit deadlines. Allow three attempts in total, including
+on the tail and trace the first-order exit deadlines. Allow three attempts for the Apple tile tail, including
 those diagnostics and at most one supported repair. Close on both-order headroom and resolved exit
-misses, or on stopping evidence with the measured shortfall. WP17 can proceed from WP4.
+misses, or on stopping evidence with the measured shortfall. Diagnose and fix the Mac Portable
+launch mismatch recorded by WP4. Measure the four outstanding Mac Portable and Chrome repeat
+spreads when host conditions allow. WP17 can proceed from WP4.
 [Attempts and stopping rule](DESIGN.md#run-order-and-the-frame-time-tail-wp8)

@@ -232,11 +232,19 @@ only. Restore all shipped selections for qualification.
 ## Integrated handoff
 
 WP4 repeats the six-row account on the shipping release selected at WP7 closeout against the WP1 baseline rebuilt in the same session.
+Keep the matched build and observer comparisons within each order on all six rows. For repeat
+spread, compare the same build and arm across baseline-first and shipping-first orders only
+when their traces pass the host screen. Both Apple tile routes require measured spread for WP17.
+On Mac Portable and Chrome, allow up to three replacement attempts per route and recipe on the
+shared Mac. If all three fail, retain the valid per-order measurements and mark the row’s repeat
+spread unavailable. Hand WP8 the row, host traces and attempt records, including refusal reasons
+and any failed launch logs.
+
 Use the WP17-compatible admission path on both sides and identify any source difference from the failed
 sitting. On both complete Apple routes compare capture-off calls in ordinary 8.33 ms intervals, GPU span
 p50/p95, worst hitch, tails by tick, and CPU work versus waits. Show the measured cumulative recovery
 against the table, each retained change, interactions, spread and signed headroom in each order. Distinguish host-side misses and phase changes from losses due
-to the frame. Replace an unmatched pair. Hand the measured result to APPLE-PRESENTATION WP17
+to the frame. Hand the measured result to APPLE-PRESENTATION WP17
 even when headroom is negative or a miss remains unattributed. List the open deficits for WP8.
 WP17 can start its quiet sitting as soon as its existing dependencies, including WP4, are Done.
 It selects the registry scale and proves one present per interval in its four unforced closing takes.
@@ -271,7 +279,7 @@ resolution of the first-order exit slot and encode/submit misses. Keep the two s
 WP12 chart currency, live governor, MetalFX, EDR and approved look. Use the qualified replay above
 as the starting account and identify any difference from the WP4 shipping release.
 
-Allow at most **three attempts in total**, including diagnosis. Each attempt tests one explanation
+Allow at most **three attempts in total** for the Apple tile tail, including diagnosis. Each attempt tests one explanation
 in a defined comparison block. Both orders and the capture-off and detailed arms belong to that
 block. An interrupted or inconclusive block counts. Use the retained receipts first.
 
@@ -299,9 +307,18 @@ block. An interrupted or inconclusive block counts. Use the retained receipts fi
    capture-off ledgers. A success shows positive headroom in all four route/order rows at both
    percentiles and accounts for the first-order exit misses with matched deadline evidence.
 
-Close early when the target is met or the evidence gives no supported next experiment, and close
+Close the Apple tile tail investigation early when the target is met or the evidence gives no supported next experiment, and close it
 after the third attempt in all cases. For a stop short of target, name the attempted explanations,
 link their receipts, give the last supported headroom and miss counts per route and order, and
 identify unresolved causes or missing joins and the source that ships. Preserve adverse and
 inconclusive results. An unresolved deficit is a valid stopping result and receives zero unproved
 recovery credit.
+
+WP8 also owns the three failed Mac Portable launches and the four unavailable repeat spreads.
+Use the retained launch logs to diagnose and fix the target/readback generation, grid or exposure
+mismatch. Verify the failing condition against the fix with the identity checks active.
+When the shared Mac supports comparable orders, measure the valley and exit spread for each
+build and arm on Mac Portable and hardware Chrome. Apply WP4’s cross-order host screen and
+identify the release used on each side, including any change needed for the launch fix.
+These measurements remain pending while the host screen refuses the repeats. The Apple tile
+stopping rule applies only to its tail investigation.

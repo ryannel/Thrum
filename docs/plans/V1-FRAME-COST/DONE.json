@@ -330,8 +330,8 @@
       "items": [
         {
           "id": "WP4.1",
-          "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable, in both orders under matched host conditions. The four Mac rows identify the release, shaders and content, executed passes and features, counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. For each Apple route at 67%, the receipts reconcile measured recovery with the original 2.08 ms valley and 4.30 ms exit median deficits. They report signed GPU-span headroom at p50 and p95 by order, the worst hitch, and ordinary misses attributed to frame, host or unresolved causes. WP4 hands any remaining deficits to WP8.",
-          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated",
+          "statement": "The integrated shipping release and rebuilt WP1 baseline cover the complete valley and exit on Mac Apple tile and Mac Portable in baseline-first and shipping-first order. Each of the four rows retains host-matched within-order build and observer comparisons, release, shader and content identities, executed pass and feature counts, measured p50/p95 or scoped bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states and affected consumers. Both Apple tile routes require measured repeat spread for each build and arm from host-matched opposite orders. At 67% output each reconciles recovery with the original median deficit (2.08 ms valley, 4.30 ms exit) and reports signed GPU-span headroom at p50 and p95 by order, the worst hitch and ordinary misses attributed to frame, host or unresolved causes. WP8 receives any remaining deficits. Each Mac Portable route reports same-build, same-arm spread from host-matched opposite orders, or explicitly reports it unavailable after three unsuccessful replacement attempts for that route on the shared Mac. An unavailable row retains its per-order measurements, host traces, attempt records and refusal or launch logs for WP8.",
+          "check": "python3 scripts/run_v1_showcase.py frames --target mac-metal --check-cost integrated && python3 -c \"import gzip, json, sys; blocks = json.load(gzip.open('tests/fixtures/v1-frame-cost/integrated.json.gz'))['identity']['repeat_blocks']; sys.exit(0 if all(blocks['mac-apple/' + route]['matched'] for route in ('valley', 'exit')) else 'Both Apple tile routes require measured repeat spread')\"",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -340,7 +340,7 @@
         },
         {
           "id": "WP4.2",
-          "statement": "The integrated release and rebuilt WP1 baseline run both complete routes on Chrome WebGPU Portable in the six-row comparison, in alternating order under matched host conditions. The record gives before/after pass and feature accounts with execution counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states, spread and affected consumers. The Chrome rows identify callback spacing and GPU timestamp resolution. Record: integrated comparison with release, shader and content identities.",
+          "statement": "The integrated release and rebuilt WP1 baseline cover the complete valley and exit on hardware Chrome WebGPU Portable in both build orders of the six-row comparison. Each row retains host-matched within-order build and observer comparisons, release, shader and content identities, executed pass and feature counts, measured p50/p95 and scoped groups or bounds with unresolved shares, CPU stages, frame p50/p95, hitches, governor states and affected consumers. The account identifies callback spacing and GPU timestamp resolution and retains the fixed-workload comparisons for differing governed workloads. Each route reports repeat spread for baseline and shipping from host-matched opposite orders of the same arm, or explicitly reports it unavailable after three unsuccessful replacement attempts for that route on the shared Mac. An unavailable row retains its per-order measurements, host traces, attempt records and refusal reasons for WP8.",
           "check": "python3 scripts/run_v1_showcase.py frames --target chrome-webgpu --check-cost integrated",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -427,6 +427,36 @@
           "statement": "Within three attempts total, including order diagnosis and buffer timing, the record either establishes positive GPU-span headroom against 8.33 ms at p50 and p95 in both orders on both complete governed Apple tile routes at 67% and resolves the first-order exit misses, or closes with measured stopping evidence. It identifies the shipping source and credits only a supported return.",
           "ask": "Recompute signed headroom for valley and exit in each order from the identified detailed receipts and slot and encode/submit counts from the capture-off ledgers. Does a success account for the first-order exit deadline losses on matched requests? For a stop, do the attempts, remaining deficits, unresolved causes and receipts show why further work ended? If a repair ships, do the matched comparisons and visual evidence support its landing under the design rules?",
           "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "The cause of the target/readback generation, grid or exposure mismatch in the three refused WP4 Mac Portable launches is identified and fixed. A regression case exercises the failing launch condition and a repaired Mac Portable launch produces a valid target and readback.",
+          "ask": "Which target or readback disagreed with its expected identity in the retained launches? Does the regression case expose that cause before the fix and pass after it? Can the reviewer trace the successful launch through the same identity checks?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "When host conditions permit a matched repeat, the Mac Portable valley and exit rows handed over by WP4 have measured baseline and shipping repeat spread in the control and detailed arms. The account identifies the compared builds, including any launch fix, and retains the receipts and host traces for both orders.",
+          "ask": "Can the reviewer reproduce each route's spread from the same build and arm in opposite orders, and do the attached host traces pass the WP4 cross-order screen for every reported spread?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.6",
+          "statement": "When host conditions permit a matched repeat, the hardware Chrome WebGPU Portable valley and exit rows handed over by WP4 have measured baseline and shipping repeat spread in the control, detailed and fixed-workload arms. The account identifies the compared Wasm builds and retains the receipts and host traces for both orders.",
+          "ask": "Can the reviewer reproduce each route's callback or GPU timing spread from the corresponding receipts for the same Wasm build and arm in opposite orders? Do their host traces pass the WP4 cross-order screen?",
+          "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
