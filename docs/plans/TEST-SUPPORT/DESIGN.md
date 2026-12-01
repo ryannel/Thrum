@@ -242,14 +242,25 @@ tick 30 and paused, then handed the world to `into_threaded(origin, …)`. After
 `origin.elapsed()` and retained `Overload(24)`. At 60 Hz the fixed clock refuses newly due work that
 exceeds the free space in its eight-tick queue, before applying its four-tick service limit. Polling health
 later exposes the refusal. Extending the health wait cannot change that outcome.
+At `34072c1919ca` the delayed-observation case likewise passed in the 07:20 workspace run and
+reported `Overload(9)` in the 07:34 run, before it could compare the effect with the completed frame.
 
 **Submitted work.** Provide one test-kit operation for awaiting an identified submission, capture or
 retirement. The fixture submits once, keeps the pending operation and drives device callbacks until its
 own result arrives. Block or yield while pending. Retain each required sample even when the image and
 retirement arrive in different orders. Propagate device, mapping, capture and disconnected-producer errors.
-The existing runner watchdog bounds a stuck run. Emit the operation and last known frame, tick or
-generation before a blocking wait so a watchdog termination identifies the stall. Keep the existing
-bounded wait for callers that test a deadline. Use game-local adapters for game types.
+Keep the existing bounded wait for callers that test a deadline. Use game-local adapters for game types.
+
+**Hang guard.** Ordinary `cargo test` has no terminating watchdog. The kit arms an independent watchdog
+before entering a wait for a named result, including a wait spanning several draws for one generation.
+Give it the operation and last known frame, tick or generation before a call that can block. Use the
+main-tier hang allowance (currently 120 seconds) for a direct run. Polls, unrelated completions and
+intermediate draws cannot renew the allowance for the outstanding result. Completion or an explicit
+error disarms that wait and returns its result. On expiry the watchdog writes the operation and last
+known identity directly to standard error and terminates the test process unsuccessfully, even if the
+test thread is blocked in a device poll. Scope each registration to its wait so concurrent tests and
+successive field frames have independent lifetimes. Nextest keeps its enclosing test limits. Expose the
+pending identity on standard error before blocking there so an earlier runner stop also identifies the wait.
 
 **Progress across frames.** A generation, offer or refusal can require more submitted frames. Complete
 each frame, check its pixels and state wherever the case checks them today, then advance to the next
@@ -265,8 +276,11 @@ test-controlled monotonic clock. Start from the prepared tick's time. Hold time 
 and lifecycle acknowledgement. After the resume reply, advance by a due tick, await the healthy owner's
 commit, then observe and draw it. Where a paused interval is part of the proof, advance time *while paused*
 and assert the retained tick before resume. The fixture may admit several explicit steps where motion
-requires them, acknowledging each. A scheduler pause cannot create due ticks. Keep the existing native
-coverage through the private threaded constructor where the proving-only clock entry is unavailable.
+requires them, acknowledging each. A scheduler pause cannot create due ticks. Expose the existing
+game-local `GameHost::into_threaded_with_clock` under `all(not(target_arch = "wasm32"), feature = "proving")`
+in both the trait and its implementation. The native integration tests can then reach
+`WorldClient::start_with_clock` through the game host on every target where they run. In-crate unit
+tests built without `proving` can use the private threaded constructor.
 The optional elapsed CPU work slice in `ClockedWorld::advance` is checked after a tick. The game sets
 its two-millisecond slice on web and iOS. Admitting one due tick at a time makes a service batch
 independent of measured cost. Dedicated budget and overload tests retain their controlled exhaustion,
@@ -281,11 +295,14 @@ Apply these rules at the shared fixture, so every caller gets the correction.
 | Placed-cloud fixture | Submit and retire each fixture frame until the requested shapes report is observable. |
 | Host GPU draw and lifecycle support | Use the controlled clock in mixed-mesh and paused recovery and in the pause/camera/resume test. Check the acknowledged tick and the pixels of the submitted target. |
 | Host GPU integration fixture | For the autonomous-world case, allow the real worker to commit on the fixture clock while rendering is idle, then observe its published page, movement and upload. Use the same completion wait in the fixture’s frame reads. |
+| Delayed observation in `tests/effect_display_phase_gpu.rs` | Save an observation before tick 1 is due. Advance the real worker one tick at a time and acknowledge at least tick 2 before driving the frame with the saved observation and zero lead. Await its completed sample. The effect and sample both report tick 0 and agree on phase and alpha. Keep the active-clock, due-time and display identity checks at their existing precision. |
+| Surface copy in `tests/surface_gpu.rs` | For each surface format, finish the submitted copy and mapping callback, collect the completed sample and the SDR capture of that same presentation. Preserve their matching submission order, timestamp checks and existing letterbox, orientation, occupied-pixel and byte comparisons. |
 
 The kit owns the reusable wait and clock. The game owns adapters for its own types. Update the engineering
-patterns' simulated-time entry with the operation a new test should use. Inventory remaining direct uses
-in native v1-game GPU tests in the review record. Distinguish intentional elapsed-time measurements from
-direct callers that still need conversion. Real-time cadence and cost measurements still use elapsed time.
+patterns' simulated-time entry with the operation a new test should use. Convert the named direct
+correctness callers along with the shared fixtures. Inventory remaining direct uses in native v1-game
+GPU tests in the review record, distinguishing elapsed-time measurements from remaining correctness
+waits. Real-time cadence and cost measurements still use elapsed time.
 
 [CULLING WP4](../CULLING/DESIGN.md#waiting-for-a-field-frame-wp4) owns adoption in the field harness and
 both full flythroughs. [PLATFORM-RUNTIME-MAC WP4](../PLATFORM-RUNTIME-MAC/DESIGN.md#running-world-recovery-under-load-wp4)
@@ -320,7 +337,7 @@ landing moves them, whatever your row says. The rows are in build order: WP5 and
 | WP6 | The new `target` module of `crates/thrum-test-support/` with its test; the adopted-shapes table and the new block of `.agents/skills/thrum-engineering/SKILL.md`; the Tests section of that skill's `references/patterns.md` | Nothing | It converts no test, so it can run beside any work package. `GATE-TIME` WP12 edits the same Tests section after it, and WP5 of that module the contributor guide, which says the same things for a person |
 | WP3 | Test files only: the integration tests and unit-test modules of every crate under `crates/`, and the `tests/` folders of the kit scenes (`examples/water`, `mirror`, `starter`, `lighthouse` and `stones`); `crates/thrum-test-support/` and `crates/thrum-render/src/test_device.rs` where a conversion needs the kit extended; the exemptions of `test-readback` in `scripts/shape_matchers.py` with their fixtures | `GATE-TIME` WP2 and `DEAD-CODE` WP2, which delete tests and stubs in these files; `GATE-TIME` WP6, because some of these files hold tests behind a Cargo feature that no merge compiled before it | The widest set in track 6, so it runs beside work packages that touch no test file (`DEAD-TOOLS` WP1, WP2 and WP4, `DEAD-CODE` WP5, `GATE-TIME` WP5 and WP7) and not, where the lead can choose, beside one whose row names test files: `GATE-TIME` WP3 (`foam_scene_gpu.rs`, `support/island.rs`) and WP4 (the mirror's pool tests, `draw/tests.rs`, `scene_view_absent_gpu.rs`), `DEAD-TOOLS` WP3 (`atmosphere/gpu/tests/aerial_ground.rs`, a readback site), `DEAD-CODE` WP3 (two renderer test files), WP4 (the water scene's proof tests) and WP6. Where one of those is building anyway, whichever lands second rebases. `REVIEW-RENDER` and `HOST` build in the renderer's tests |
 | WP4 | The reflection check in `crates/thrum-test-support/`; `crates/thrum-render/tests/wgsl_records.rs`; the `wgsl_records` tests and bound-struct walks of `thrum-sea`, `thrum-asset-gpu`, `thrum-water` and `thrum-clouds`; `examples/v1-game/tests/cooked_assets_gpu.rs`, `cooked_material_gpu.rs` and the test support they share | `REVIEW-RENDER` WP2, which owns the renderer's checker | `GATE-TIME` WP5 narrows the draw-probe pass that runs `cooked_assets_gpu`, in the check command only. `DEAD-CODE` WP5 edits `cooked_rows_gpu.rs`, which this leaves alone |
-| WP7 | Test-kit progress helpers and their tests, the engineering patterns’ simulated-time entry, the game fixtures and callers named in [GPU test progress](#gpu-test-progress-wp7) | No external prerequisite | CULLING WP4 and PLATFORM-RUNTIME-MAC WP4 consume these helpers. CONTENT-LOOP WP7 owns the cooked loader and discard test. |
+| WP7 | Test-kit progress helpers and their tests, the engineering patterns’ simulated-time entry, the proving clock entry in `examples/v1-game/src/host.rs`, the game fixtures and callers named in [GPU test progress](#gpu-test-progress-wp7) | No external prerequisite | CULLING WP4 and PLATFORM-RUNTIME-MAC WP4 consume these helpers. CONTENT-LOOP WP7 owns the cooked loader and discard test. |
 
 ## Not built here
 

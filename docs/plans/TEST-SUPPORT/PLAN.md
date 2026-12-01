@@ -59,6 +59,8 @@ differ on purpose. Time the two binaries before you start.
 
 ## WP7 The game’s GPU tests wait for submitted work and advance the world on demand
 
-Use the [GPU test support design](DESIGN.md#gpu-test-progress-wp7) for the sprite and mixed-mesh regressions and their shared fixtures. Retain the named Metal passes and the controlled-delay and error cases in the review record. Run the existing cases with other builders active and record the workload. Exercise pending, success and failure with controlled delivery in the test kit’s `gpu_progress_under_controlled_delay` regression. Hold its clock fixed while polling and step it explicitly. Use the existing inline overload test as the negative control.
+Apply the [GPU test support design](DESIGN.md#gpu-test-progress-wp7) to the sprite and mixed-mesh fixtures and the named delayed-observation and surface-copy cases. Record their Metal passes and the concurrent builder workload. The delayed-observation record should show the authority tick alongside the effect and completed-frame ticks.
+
+In the kit’s `gpu_progress_under_controlled_delay` regression, control delivery and watchdog expiry independently of resident time. Use the kit’s existing child-process test pattern with plain libtest output capture. With the producer connected, advance the watchdog clock past the old ten-second wait and deliver the original result before expiry. In a separate child, keep the same operation pending through expiry. The parent records exit status and standard error and kills and reaps a stuck child at a separate outer limit. Hitting that outer limit fails the regression. Keep the explicit producer-error case and the existing inline overload control.
 
 CULLING WP4 takes the completion helper into the field flythrough. PLATFORM-RUNTIME-MAC WP4 uses the resident clock for its commit during device loss. CONTENT-LOOP WP7 can land independently and owns the mapped loader’s readiness signal and paired upload comparison.
