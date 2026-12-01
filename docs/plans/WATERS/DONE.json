@@ -2377,9 +2377,9 @@
     {
       "id": "WP14",
       "name": "Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome",
-      "status": "ready_for_review",
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "status": "in_progress",
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "diagnoses": 0,
       "depends_on": [
         "SCENE-VIEWS:WP3"
@@ -2393,9 +2393,9 @@
           "ask": "Is the expected texel worked out on the CPU by projecting the scenery point through the view's own matrix, and would a lookup that flipped the image or left out the jitter fail?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2417,7 +2417,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2427,7 +2427,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2439,7 +2439,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2447,8 +2447,8 @@
           "statement": "Under TAAU on the Mac's portable recipe the mirrored reflections are stable: no shimmer on the ridge's reflected skyline, no ghost behind the craft's reflection, no swim as the camera pans, and a camera cut resets in one frame.",
           "inspect": "`realtime` sequences with temporal sampling selected: a pan across the calm lake at dawn, the craft crossing it at 3 m/s, and a cut.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
@@ -2469,9 +2469,9 @@
           "check": "node scripts/check_water_browser.mjs --case mirror",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2481,7 +2481,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         },
         {
@@ -2492,50 +2492,25 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP14/repaired/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP14-review.md"
         }
       ],
       "findings": [
         {
-          "name": "Mirror selection counts water behind terrain",
-          "item": "WP14.5",
+          "name": "The Metal flat-water bank lookup substitutes a neighbouring texel",
+          "item": "WP14.1",
           "repeat": false
         },
         {
-          "name": "The dawn bank separates from its reflection in bright horizontal slivers",
-          "item": "WP14.3",
+          "name": "The Chrome flat-water bank lookup substitutes a neighbouring texel",
+          "item": "WP14.8",
           "repeat": false
         },
         {
           "name": "The reflected ridge shimmers under TAAU",
           "item": "WP14.6",
-          "repeat": false
-        },
-        {
-          "name": "The lake camera control retains pre-cut history",
-          "item": "WP14.6",
-          "repeat": false
-        },
-        {
-          "name": "The Metal mirror lake cannot change wind during play",
-          "item": "WP14.4",
-          "repeat": false
-        },
-        {
-          "name": "The Chrome mirror lake cannot change wind during play",
-          "item": "WP14.9",
-          "repeat": false
-        },
-        {
-          "name": "The offshore cost row measures the inland overlook",
-          "item": "WP14.10",
-          "repeat": false
-        },
-        {
-          "name": "The lake cost comparison uses the pre-optics control",
-          "item": "WP14.10",
-          "repeat": false
+          "repeat": true
         }
       ]
     },

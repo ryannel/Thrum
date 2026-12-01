@@ -3139,7 +3139,7 @@
         {
           "verdict": "fail",
           "commit": "5123935382716dc65a24ad0197432f6fd745fdaf",
-          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP14-review-1.md",
           "items": {
             "WP14.1": "pass",
             "WP14.2": "pass",
@@ -3211,6 +3211,57 @@
             "turns": 1
           },
           "at": "2026-12-01T01:06:19Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "8e5f892a8a41a90cbfabcd0ee0b03b9d2002c8fa",
+          "review": ".orchestrate/evidence/WATERS/WP14-review.md",
+          "items": {
+            "WP14.1": "fail",
+            "WP14.2": "pass",
+            "WP14.3": "pass",
+            "WP14.4": "pass",
+            "WP14.5": "pass",
+            "WP14.6": "fail",
+            "WP14.7": "pass",
+            "WP14.8": "fail",
+            "WP14.9": "pass",
+            "WP14.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "The Metal flat-water bank lookup substitutes a neighbouring texel",
+              "item": "WP14.1",
+              "repeat": false
+            },
+            {
+              "name": "The Chrome flat-water bank lookup substitutes a neighbouring texel",
+              "item": "WP14.8",
+              "repeat": false
+            },
+            {
+              "name": "The reflected ridge shimmers under TAAU",
+              "item": "WP14.6",
+              "repeat": true
+            }
+          ],
+          "summary": "WP14 passes seven of ten items. The lake now holds the shore and trees through a pan, responds to live wind on both targets and clears history on a camera cut. The flat-water shader still takes colour from the wrong mirror texel at shallow banks on Metal and Chrome, and the reflected ridge flickers under TAAU with the camera held still.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 176780,
+            "cached": 8757504,
+            "output": 25366,
+            "turns": 1
+          },
+          "at": "2026-12-01T10:02:49Z"
         }
       ],
       "authorised": {
