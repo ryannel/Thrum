@@ -117,7 +117,7 @@ and merge the verified checkpoint. The two held sunset clips are WP27’s baseli
 ## WP28 The fair valley updates its weather and cloud shadows within the cloud budget
 
 Start with the [landed measurements and controls](../../../.orchestrate/evidence/CLOUDS/WP17/merged-fair/replan-attribution.md).
-Run the two shader substitutions before selecting the production changes. Deliver the cheaper
+Use WP28's quiet reservation for the two shader substitutions and the update budget. Deliver the cheaper
 shared products and the measured trace, resolve and attachment costs to WP29.
 [Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
 
@@ -125,6 +125,7 @@ shared products and the measured trace, resolve and attachment costs to WP29.
 
 Use WP28's measurements to remove the remaining cost from trace, reconstruction and compose.
 Replay the [accepted pans and held sunset](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md)
+and use WP29's quiet reservation for the deciding 2 m development bracket
 before promoting the integrated checkpoint. Check the real full-screen extents and clouds-off
 headroom early enough to distinguish a platform limit from the cost of the repair.
 
@@ -143,7 +144,9 @@ Use the [sunset lighting design and inspection](DESIGN.md#sunset-lighting-wp27) 
 and at most one targeted revision. The lead watches the matched player clips first. Preserve the
 fair 10° views on both targets and repeat the affected WP17.7 field comparisons if the stripe
 repair changes density or its reconstruction. WP27 runs alone to qualify the held sunset, the
-twilight descent and the original fair workload at both eye heights. Show the owner a candidate
+twilight descent and the original fair workload at both eye heights in the comparison window.
+At full screen, measure both sunsets at both heights and reuse WP17 fair receipts where the
+qualified work is preserved. Remeasure each affected fair height on the candidate. Show the owner a candidate
 that passes the visual inspection and the 67% gameplay cost screen. Record the owner’s sunset
 decision against the checkpoint and form digest before merging it.
 

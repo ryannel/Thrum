@@ -1605,3 +1605,11 @@ The cost record calls for an isolated ground pass with matching slice values.
   clouds and valley shadows are visible alongside the WorldLight controls.
   [Full-share gallery proof](../../../.orchestrate/evidence/CLOUDS/WP26/full-share/README.md)
 - 2026-12-01. The merged WP26 renderer missed both WP17.7 GPU limits at both heights. WP28 isolates the costs and repairs weather and Sun updates. WP29 repairs view rendering against the four owner-accepted pans. WP17 qualifies the new digest in the comparison window and at full screen, then WP27 takes the sunset before WP25's wind series. [Measured handoff](../../../.orchestrate/evidence/CLOUDS/WP17-handoff.md) · [Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+
+## CLOUDS design review at `78f681a78339`
+
+1. WP27.2 measures the held sunset and the +3° to −6° descent at both heights at the actual full-screen extent. Each case must pass both GPU limits and the presented-time check. Each fair height keeps its WP17 receipts only with evidence that the final digest preserves its work and settings. Otherwise WP27 repeats its GPU and cadence brackets. [Sunset qualification](DESIGN.md#sunset-inspection-wp27)
+2. WP28 and WP29 each declare `"alone": true`. The cost attribution and update budget in WP28 and the 2 m handoff bracket in WP29 now have scheduled quiet windows. [Repair design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29)
+3. WP17.7 matches replay inputs, scale and effects to the four accepted WP26 pans. Its timed Metal arm must use the sampling policy seen in the repaired player view at that extent, including any 4×4 stable interiors. WP17.5 retains its five benchmark overrides. [Qualification items](DONE.json)
+
+Took the frame-rate suggestion. Each full-screen receipt records the game’s 120 Hz request alongside the panel rate, so a launch capped at 60 Hz can be identified before judging missed refreshes. [Full-screen protocol](DESIGN.md#gameplay-cost-wp177)

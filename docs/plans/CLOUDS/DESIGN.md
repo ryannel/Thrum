@@ -1353,7 +1353,9 @@ took 16.788 and 16.384 ms at the median. Separately, the weather map and far Sun
 averaged over 1 ms including idle submissions. The weather volume averaged about 0.04 ms.
 Changing its fill cadence would buy little and risk cloud life at 60×. [Attribution and replay controls](../../../.orchestrate/evidence/CLOUDS/WP17/merged-fair/replan-attribution.md)
 
-**Isolate the costs first (WP28).** Use the release 2 m window and the handoff's 67% witness.
+**Isolate the costs first (WP28).** WP28 and WP29 each reserve the machine with `alone`.
+Use WP28's reservation for the attribution pairs and weather and shadow update budget,
+and WP29's for the integrated 2 m development bracket. Use the release 2 m window and the handoff's 67% witness.
 Record load with each pair and repeat a contaminated comparison in a quiet interval. Hold camera, tick range, both weather keys, light, depth, history warm-up, phase
 and extents fixed. Keep production trace and substitute constant compose outputs with the
 same coverage, draws, blending, attachment formats, loads and stores. Separately keep
@@ -1522,7 +1524,9 @@ sky-only wind series.
 
 **Full-screen acceptance.** Keep the 1920×1080 window above for a like-for-like comparison
 with the failed run. Also run the same fair off/on/off brackets at 2 m and 40 m in actual
-full-screen mode on the awake built-in M3 Max display at 120 Hz. Pin the scene render scale
+full-screen mode on the awake built-in M3 Max display at 120 Hz. Launch each arm with
+`THRUM_MAC_FRAME_RATE=120` and record the game's requested rate alongside the panel rate.
+Both must read 120 Hz for qualification. Pin the scene render scale
 at 67% on each axis of the output. Use the normal full-screen output policy and log its
 independent output scale, backing, drawable, scene draw and cloud extents from the running
 game. An offscreen capture override or a window at 1920×1080 cannot establish these settings.
@@ -1732,10 +1736,17 @@ lighting refreshes by submission alongside GPU intervals. Charge the updates the
 including directional tile and environment work, at their observed frequency over the full descent.
 For each workload and height separately, require the combined cloud mean ≤1.00 ms and whole-frame
 GPU median ≤8.33 ms. Apply WP17.7’s refresh-peak and cadence rules to that same workload, replaying
-the descent for a moving-Sun witness. Refresh WP17.5’s first-frame fixture on the qualified digest.
-Keep the original fair receipts alongside the sunset candidate’s evidence. Repeat the full-screen
-bracket and presented-time witness for the held or descending Sun at the height with the largest
-combined cloud mean among those four cases, applying the same limits. WP25 then uses this accepted build and its refreshed fixture.
+the descent for a moving-Sun witness.
+
+At the actual Metal full-screen extent, measure the held sunset and the full descent at both
+2 m and 40 m. Apply WP17.7’s full-screen protocol to each of the four cases. Each needs its own
+off/on/off GPU bracket passing both limits and a timing-off presented-time bracket passing cadence.
+Replay the same solar ticks in all descent arms. For each fair height, carry forward its WP17.7
+full-screen receipts if the candidate preserves the qualified fair work and settings. Identify
+the two digests and show from the production changes and active passes that the fair path still
+executes the same work, including shared updates and composition. Where that equivalence cannot
+be shown, repeat both full-screen brackets for the affected fair height on the sunset digest.
+Refresh WP17.5’s first-frame fixture on the qualified digest. WP25 uses the accepted build and its refreshed fixture.
 
 **Attempt limit and decision.** Allow one initial candidate and one revision addressing a named
 failure. Keep each checkpoint, digest, clips, cost receipts and verdict. Count a changed production
@@ -3164,9 +3175,15 @@ and its form inputs, local-volume and occupancy construction, lighting and tempo
 code, and their production profile defaults. Thus a change to crown placement, lighting code or
 the default sampling schedule changes the digest even at identical resource sizes.
 
-Record the effective selection, refresh stride and local light sample count separately from the
-digest. WP17.7 matches the effective gameplay settings to WP26's accepted fair pans. WP17.5 pairs
-saved and fresh receipts by those three settings. Its sky arms use (stride, samples) of (1,3),
+For WP17.7 replay the accepted WP26 pans with their camera path and timing, seed, weather,
+wind, Sun, target-specific scale and active effects (TAAU, WorldLight and cloud shadows).
+At each timed Metal extent, match the cloud recipe and effective sampling policy to the
+repaired player view there. Record the refresh pattern for stable interiors, uncovered edges
+and invalid history, and the local light sample count. WP29’s rotating 4×4 interior pattern
+can qualify under the same visual and cost criteria.
+
+WP17.5 pairs saved and fresh fixture receipts by effective selection, refresh stride and local
+light sample count, recorded separately from the digest. Its sky arms use (stride, samples) of (1,3),
 (2,3), (4,3), (1,1) and (1,0). Only those benchmark overrides vary between sky arms. Compare the
 resource names and byte counts within each pair. Compare every sky arm's digest and
 `far_form: local-volumes` to the qualified renderer. Keep the timings and investigations with

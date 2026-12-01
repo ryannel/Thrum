@@ -2126,6 +2126,7 @@
       "name": "The fair valley updates its weather and cloud shadows within the cloud budget",
       "status": "not_started",
       "depends_on": [],
+      "alone": true,
       "quality_bar": "The WP26 seed-39 valley retains its cloud field and the shadows it casts. The 1 December merged-fair release bracket is the timing reference. The three WP17.7 allocations guide the split of the 1.00 ms cloud budget.",
       "items": [
         {
@@ -2157,6 +2158,7 @@
       "name": "The repaired fair sky keeps its crowns and clearings at gameplay cost",
       "status": "not_started",
       "depends_on": [],
+      "alone": true,
       "quality_bar": "The four owner-accepted WP26 noon pans at 628b0d2d3 set the look. The held WP26 sunset is the low-Sun regression reference. The 1.00 ms all-cloud mean and 8.33 ms frame median apply to the release game.",
       "items": [
         {
@@ -2207,7 +2209,7 @@
         {
           "id": "WP17.7",
           "statement": "The repaired fair sky preserves the accepted WP26 pans and the seeded field. Its fresh 67% Metal qualification passes the combined 1.00 ms cloud mean and 8.33 ms frame median at 2 m and 40 m in the comparison window and at full screen, with WorldLight and cloud shadows active. The full-screen runs hold 120 Hz by the presented-time rule.",
-          "inspect": "Would this whole sky pass in a shipped game beside the four accepted WP26 pans at 1\u00d7? Judge both targets at both heights at matched seed, framing and weather. Identify the accepted visual reference, the failed landed digest and the repaired production checkpoint separately. At each height, do the seeded far shoulder and opening appear where the model predicts? Inspect the backlit core, horizon, terrain edges and handover in motion. Compare the near heap, partly transmitting far shoulder, handover shoulder supplied by the neighbouring site, and clear neighbour with the independent view and Sun optical-depth reconstruction in DESIGN.md. Do the key, footprint, partial-transmission and allowance controls pass, including the doubled occupied amount? From fresh quiet off/on/off receipts at each height and extent, verify actual mode, scale, recipe, effects and common repair digest. Do both off flanks fit? Do the three charged groups over complete cycles give a combined mean \u22641.00 ms and whole-frame median \u22648.33 ms with overlap counted once where known and serial charging elsewhere? Use the OS presented times for both full-screen heights and any window peaks that trigger the witness. Do lost refreshes and longest stall each stay within one refresh of the worse fitting control? Only then record the qualified digest for WP17.5.",
+          "inspect": "Would this whole sky pass in a shipped game beside the four accepted WP26 pans at 1\u00d7? Compare both heights on both targets at WP26\u2019s replay inputs, scale and active effects. Identify the accepted visual reference, the failed landed digest and the repaired production checkpoint. At each height, do the seeded far shoulder and opening appear where the model predicts? Inspect the backlit core, horizon, terrain edges and handover in motion. Compare the near heap, partly transmitting far shoulder, handover shoulder supplied by the neighbouring site, and clear neighbour with the independent view and Sun optical-depth reconstruction in DESIGN.md. Do the key, footprint, partial-transmission and allowance controls pass, including the doubled occupied amount? At each Metal height and extent, do the timed on arm and repaired player view share the repair digest, recipe, effective refresh patterns for interiors, uncovered edges and invalid history, and local light sample count? Verify mode, scale and effects in the quiet off/on/off receipts, with both game request and panel at 120 Hz for full screen. Do both off flanks fit? Do the three charged groups over complete cycles give a combined mean \u22641.00 ms and whole-frame median \u22648.33 ms with overlap counted once where known and serial charging elsewhere? Use the OS presented times for both full-screen heights and any window peaks that trigger the witness. Do lost refreshes and longest stall each stay within one refresh of the worse fitting control? Only then record the qualified digest for WP17.5.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2307,8 +2309,8 @@
         },
         {
           "id": "WP27.2",
-          "statement": "The sunset candidate meets both GPU limits and the cadence checks for the held sunset, twilight descent and original fair views in the 67% comparison window at both heights. Its most expensive sunset case also holds at 67% full screen on the 120 Hz panel.",
-          "inspect": "On the checkpoint and digest judged in WP27.1, do the warmed capture-off off/on/off brackets cover each height and all three workloads at the recorded 67% scale with matching effects? For the descent, compare the actual solar trajectory and scene ticks in all arms. At each height and workload, does WP17.7 accounting including all observed lighting updates give a combined cloud mean \u22641.00 ms and frame median \u22648.33 ms? Do the triggered window cadence witnesses pass? In the sunset case with the largest combined cloud mean, do the same limits and full-screen presented-time rule hold? Does the refreshed WP17.5 fixture identify this qualified digest?",
+          "statement": "At 67% Metal render scale, the held sunset, twilight descent and original fair view meet the 1.00 ms cloud mean, 8.33 ms frame median and WP17.7 cadence criteria at 2 m and 40 m in the comparison window and at full screen.",
+          "inspect": "On the WP27.1 digest, verify warmed capture-off off/on/off GPU brackets for all three window workloads and for the held sunset and descent at the actual full-screen extent, each at both heights. Check the render scale, effects and extents in each bracket and both 120 Hz rates in each full-screen receipt. For the descent, do all arms traverse the same scene ticks from +3\u00b0 through 0\u00b0 to \u22126\u00b0, with the on arm charged for the lighting updates it triggers? At each height and workload, do fitting off flanks and WP17.7 accounting establish a combined cloud mean \u22641.00 ms and a whole-frame median \u22648.33 ms? Do the triggered window witnesses and the timing-off full-screen brackets pass WP17.7\u2019s presented-time rule? For each full-screen fair height, verify either the WP17.7 GPU and cadence receipts with evidence that the final digest preserves the qualified fair work and settings, or both brackets on the final digest. Does the refreshed WP17.5 fixture identify this qualified digest?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
