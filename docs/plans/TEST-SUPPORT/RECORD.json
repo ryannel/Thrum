@@ -1,10 +1,10 @@
 {
   "module": "TEST-SUPPORT",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
-    "commit": "700803e38a004e821b95ec5c88ce346b86310ada",
-    "hash": "c67ae17651c40945fc8e233705b6a41a7ab485752262e5132d98c99fb2e61649",
+    "commit": "91d195292f0fec56377ee2ac812d277cbf10b344",
+    "hash": "94abe90be3226ff661b1bf62aa60f63498773a1ff6150516fd6e157b9ae75c31",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.2-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.171.0-alpha.13.2",
     "path": "headless",
     "usage": {
-      "input": 108202,
-      "cached": 2135680,
-      "output": 9589,
+      "input": 69343,
+      "cached": 817920,
+      "output": 4029,
       "turns": 1
     },
-    "at": "2026-12-01T18:41:27Z"
+    "at": "2026-12-01T19:05:57Z"
   },
   "work_packages": {
     "WP1": {
@@ -848,7 +848,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
+      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review-1.md",
       "commit": "3a6744e9573fa2bacfb6349fa1cd482f1304637a",
       "hash": "e99f7eacb3c74d751b3d3e17e78aeb700cb176349e6ed7542e234dc12dd20be5",
       "by": "review",
@@ -871,6 +871,29 @@
       "items_owed": [
         "WP7"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review-1.md",
+      "commit": "700803e38a004e821b95ec5c88ce346b86310ada",
+      "hash": "c67ae17651c40945fc8e233705b6a41a7ab485752262e5132d98c99fb2e61649",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 108202,
+        "cached": 2135680,
+        "output": 9589,
+        "turns": 1
+      },
+      "at": "2026-12-01T18:41:27Z"
     }
   ]
 }
