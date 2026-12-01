@@ -2188,7 +2188,7 @@
         {
           "verdict": "fail",
           "commit": "abd632af21b398d5586557e373fee98d7f7c7a8f",
-          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review-2.md",
           "items": {
             "WP22.1": "pass",
             "WP22.2": "pass",
@@ -2219,6 +2219,33 @@
             "turns": 1
           },
           "at": "2026-12-01T10:12:55Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "37993ff1a65079afde99207f93a3e6ce15410b38",
+          "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+          "items": {
+            "WP22.1": "pass",
+            "WP22.2": "pass",
+            "WP22.3": "pass"
+          },
+          "summary": "WP22 passes all three items. The singleton and batch callers recovered detached-cache admission, and Cargo compiled 260 fewer package/version pairs across the two matched transitions. On the Mac, the next push kept expired routine history out of the archive, and both protected audits survived expiry and restart.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 108199,
+            "cached": 1614592,
+            "output": 8270,
+            "turns": 1
+          },
+          "at": "2026-12-01T11:40:52Z"
         }
       ],
       "authorised": {
@@ -2256,6 +2283,13 @@
           "output": 278651,
           "turns": 9
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "37993ff1a65079afde99207f93a3e6ce15410b38",
+        "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md",
+        "checked": "72f1eafee6f581252efd37ea454a59b254263583",
+        "at": "2026-12-01T11:40:52Z"
       }
     },
     "WP23": {

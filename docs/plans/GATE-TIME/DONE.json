@@ -1065,7 +1065,7 @@
     {
       "id": "WP22",
       "name": "Water tests leave the next merge eligible for cache reuse and Cargo recompiles fewer packages across the two transitions",
-      "status": "ready_for_review",
+      "status": "done",
       "items": [
         {
           "id": "WP22.1",
@@ -1097,20 +1097,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP22/reflog-repair/retention-proof.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP22-review.md"
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "The next push reimports expired routine push records out of order",
-          "item": "WP22.3",
-          "different": "The final qualifying push now retains its lock, memo binding and merge rows after expiry. This defect reimports an unrelated expired push from the Git reflog on a later update and appends it after a newer push.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP23",
