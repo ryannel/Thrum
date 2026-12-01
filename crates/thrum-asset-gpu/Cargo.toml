@@ -13,6 +13,7 @@ workspace = true
 [features]
 draw-probe = ["thrum-render/creation-counters"]
 fault-probe = []
+staging-probe = []
 
 [dev-dependencies]
 thrum-cook = { path = "../thrum-cook" }

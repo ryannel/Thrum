@@ -351,6 +351,35 @@ fn wait_staged(stats: &Mutex<CookedStats>, generation: u64) {
     }
 }
 
+/// Wait for the mapped edit prepared from the drawn set to be fully queued, without rendering.
+fn wait_filled_staging(
+    device: &wgpu::Device,
+    stats: &Mutex<CookedStats>,
+    generation: u64,
+    base: u64,
+) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        {
+            let stats = stats.lock().expect("stats");
+            assert!(stats.errors.is_empty(), "loader errors: {:?}", stats.errors);
+            if stats.filled_staging == Some((generation, Some(base))) {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "generation {generation} based on {base} never fully queued: drawn {:?}, staged {:?}, last fully queued {:?}, staging allocation {} bytes",
+                stats.drawn,
+                stats.staged,
+                stats.filled_staging,
+                stats.staging_bytes,
+            );
+        }
+        device.poll(wgpu::PollType::Poll).expect("GPU progress");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 /// Drive every host on the same clock, one submitted frame each, until all reached `generation`.
 fn lockstep(
     hosts: &mut [(Host, Arc<Mutex<CookedStats>>)],
@@ -399,6 +428,11 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads() {
     else {
         return;
     };
+    let adapter = gpu.adapter.get_info();
+    eprintln!(
+        "Discard comparison on {:?} ({})",
+        adapter.backend, adapter.name
+    );
     let _fixture = gpu_fixture();
     for path in [CookedDrawPath::Indirect, CookedDrawPath::Direct] {
         discarded_frames_leave_no_trace_on_cooked_uploads_case(&gpu, path);
@@ -409,7 +443,11 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
     gpu: &thrum_test_support::Gpu,
     path: CookedDrawPath,
 ) {
-    let sources = Sources::new("g5-discard", tree(160));
+    // The portable volume's padded copies fit the four staging chunks at this budget,
+    // but take more than two submissions. Use the same layout on either indexed path.
+    const VOLUME_EDGE: u32 = 96;
+    let mut sources = Sources::new("g5-discard", tree(VOLUME_EDGE));
+    sources.cook.profiles = vec![Profile::Portable];
     let cook = &sources.cook;
     let (mut cooker, _) = sources.cook_all();
     pollster::block_on(async {
@@ -453,13 +491,14 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             hosts.push((host, stats));
         }
         let mut clock = Duration::ZERO;
-        // Both hosts upload and draw generation 1 on the same frames.
+        // Bring both hosts to generation 1 before publishing the edit.
+        let base = 1;
         for (_, stats) in &hosts {
-            wait_staged(stats, 1);
+            wait_staged(stats, base);
         }
-        lockstep(&mut hosts, &device, &output, &mut clock, 1);
-        // A multi-frame volume edit, staged on both before either renders again.
-        demo::write_cloud_volume(&cook.source.join("cloud.tvol"), 160, 9).expect("edit volume");
+        lockstep(&mut hosts, &device, &output, &mut clock, base);
+        demo::write_cloud_volume(&cook.source.join("cloud.tvol"), VOLUME_EDGE, 9)
+            .expect("edit volume");
         let generation = cooker
             .cook_changed(&[PathBuf::from("cloud.tvol")])
             .expect("recook")
@@ -467,93 +506,90 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
             .expect("published")
             .generation;
         for (_, stats) in &hosts {
-            wait_staged(stats, generation);
+            wait_filled_staging(&device, stats, generation, base);
         }
-        // One submitted frame commits the first part of the upload on both hosts, so the
-        // discards below land mid-upload, after committed progress.
-        clock += Duration::from_millis(16);
-        for (host, _) in &mut hosts {
-            assert!(host.drive(clock, Some(&output)).expect("frame").submitted);
-            settle(host, &device);
-        }
-        for (_, stats) in &hosts {
-            let stats = stats.lock().expect("stats");
-            assert_eq!(stats.drawn, Some(1), "the edit is still uploading");
-            assert!(
-                stats.last_frame_copy_bytes > 0,
-                "part of the edit was committed"
-            );
-        }
-        let submitted_before = hosts[0].1.lock().expect("stats").submitted_frames;
-        for _ in 0..12 {
-            clock += Duration::from_millis(16);
-            let (discarding, discarding_stats) = &mut hosts[0];
-            let recorded = discarding_stats.lock().expect("stats").recorded_frames;
-            let encoded = discarding
-                .advance(clock)
-                .expect("advance")
-                .encode_scene()
-                .expect("encode");
-            assert!(
-                discarding_stats.lock().expect("stats").recorded_frames > recorded,
-                "the contribution recorded into the discarded frame"
-            );
-            assert!(
-                encoded.skip().dropped_view,
-                "the encoded frame was discarded"
-            );
-            hosts[1]
-                .0
-                .advance_without_rendering(clock)
-                .expect("advance");
-        }
-        for (_, stats) in &hosts {
-            let stats = stats.lock().expect("stats");
-            assert_eq!(stats.drawn, Some(1), "discarded frames swap nothing in");
-        }
-        assert_eq!(
-            hosts[0].1.lock().expect("stats").submitted_frames,
-            submitted_before,
-            "nothing was submitted while discarding"
-        );
-        // Then discard before every submitted frame, so the frame recording the final copies
-        // (the swap) is also discarded once before it is submitted.
+        let mut submitted = hosts[0].1.lock().expect("stats").submitted_frames;
+        let mut copy_bytes = [0; 2];
+        let mut final_copy_discarded = false;
         let deadline = Instant::now() + Duration::from_secs(30);
-        while hosts
-            .iter()
-            .any(|(_, stats)| stats.lock().expect("stats").drawn != Some(generation))
-        {
+        for submission in 1.. {
             assert!(
                 Instant::now() < deadline,
                 "generation {generation} never drawn"
             );
             clock += Duration::from_millis(16);
-            let drawn = hosts[0].1.lock().expect("stats").drawn;
-            assert!(
-                hosts[0]
-                    .0
+            submitted += 1;
+            let mut drawn = [None; 2];
+            for (index, (host, stats)) in hosts.iter_mut().enumerate() {
+                assert!(host.drive(clock, Some(&output)).expect("frame").submitted);
+                settle(host, &device);
+                let stats = stats.lock().expect("stats");
+                assert_eq!(stats.submitted_frames, submitted);
+                drawn[index] = stats.drawn;
+                let bytes = stats.last_frame_copy_bytes;
+                if submission == 1 {
+                    assert_eq!(stats.drawn, Some(base), "the edit is still uploading");
+                    assert!(bytes > 0, "part of the edit was committed");
+                }
+                copy_bytes[index] += bytes;
+            }
+            assert_eq!(drawn[0], drawn[1], "{path:?} submission {submission}");
+            if drawn[0] == Some(generation) {
+                eprintln!(
+                    "{path:?} switched to generation {generation} on paired submission {submission}"
+                );
+                break;
+            }
+            assert_eq!(drawn[0], Some(base));
+
+            // Repeat the mid-upload discard after the first committed part, then discard
+            // before each retry so the final copy is witnessed before any switch.
+            let discards = if submission == 1 { 12 } else { 1 };
+            for _ in 0..discards {
+                clock += Duration::from_millis(16);
+                let (discarding, stats) = &mut hosts[0];
+                let recorded = stats.lock().expect("stats").recorded_frames;
+                let encoded = discarding
                     .advance(clock)
                     .expect("advance")
                     .encode_scene()
-                    .expect("encode")
-                    .skip()
-                    .dropped_view
-            );
-            assert_eq!(
-                hosts[0].1.lock().expect("stats").drawn,
-                drawn,
-                "a discarded swap frame publishes nothing"
-            );
-            hosts[1]
-                .0
-                .advance_without_rendering(clock)
-                .expect("advance");
-            clock += Duration::from_millis(16);
-            for (host, _) in &mut hosts {
-                assert!(host.drive(clock, Some(&output)).expect("frame").submitted);
-                settle(host, &device);
+                    .expect("encode");
+                let last_copy = {
+                    let stats = stats.lock().expect("stats");
+                    assert_eq!(stats.recorded_frames, recorded + 1);
+                    stats.recorded_last_copy
+                };
+                assert!(
+                    encoded.skip().dropped_view,
+                    "the encoded frame was discarded"
+                );
+                if submission == 1 {
+                    assert_eq!(last_copy, None, "the repeated discards are mid-upload");
+                }
+                final_copy_discarded |= last_copy == Some(generation);
+                hosts[1]
+                    .0
+                    .advance_without_rendering(clock)
+                    .expect("advance");
+                for (_, stats) in &hosts {
+                    let stats = stats.lock().expect("stats");
+                    assert_eq!(stats.submitted_frames, submitted, "nothing was submitted");
+                    assert_eq!(
+                        stats.drawn,
+                        Some(base),
+                        "a discarded frame publishes nothing"
+                    );
+                }
             }
         }
+        assert!(
+            final_copy_discarded,
+            "{path:?} never discarded the edit's final copy"
+        );
+        assert_eq!(
+            copy_bytes[0], copy_bytes[1],
+            "retries add no submitted copy bytes"
+        );
         let swaps: Vec<_> = hosts
             .iter()
             .map(|(_, stats)| {
@@ -573,6 +609,9 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
         assert!(
             pixels[0] == pixels[1],
             "retried uploads draw byte-identical frames"
+        );
+        eprintln!(
+            "{path:?}: final-copy discard witnessed, swaps {swaps:?}, submitted copy bytes {copy_bytes:?}, byte-identical pixels"
         );
     });
 }

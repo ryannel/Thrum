@@ -488,6 +488,9 @@ pub struct CookedStats {
     pub visible_meshlets: Option<(u32, u32)>,
     /// Newest generation the loader has staged (drawn or still uploading).
     pub staged: Option<u64>,
+    /// Latest fully queued mapped-store upload, as (queued generation, drawn base generation).
+    #[cfg(feature = "staging-probe")]
+    pub filled_staging: Option<(u64, Option<u64>)>,
     /// Frames this contribution recorded into, submitted or not.
     pub recorded_frames: u64,
     /// Publication whose last copy this frame recorded, before submission or discard.

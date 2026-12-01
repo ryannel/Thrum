@@ -318,6 +318,8 @@ impl Loader {
         // The newest posted upload still being filled. HEAD is polled between bounded fill
         // slices, so a newer publication supersedes it instead of waiting for it to finish.
         let mut filling: Option<Filler> = None;
+        #[cfg(feature = "staging-probe")]
+        let mut filling_publication = None;
         while !stop.load(Ordering::Relaxed) {
             let requested = self.config.font_scale();
             let mut prepare = requested != scale;
@@ -359,6 +361,11 @@ impl Loader {
                         };
                         mailbox.post(pending);
                         filling = Some(filler);
+                        #[cfg(feature = "staging-probe")]
+                        {
+                            filling_publication =
+                                Some((head.generation, confirmed.head.map(|base| base.generation)));
+                        }
                     }
                     Err(error) => {
                         mailbox.refuse();
@@ -379,7 +386,15 @@ impl Loader {
                     self.fail(stop, &reason);
                     filling = None;
                 }
-                Progress::Done | Progress::Stopped => filling = None,
+                Progress::Done => {
+                    // Done is reached after the final filled chunk is queued and its lock released.
+                    #[cfg(feature = "staging-probe")]
+                    report(&self.stats, stop, |stats| {
+                        stats.filled_staging = filling_publication;
+                    });
+                    filling = None;
+                }
+                Progress::Stopped => filling = None,
             }
         }
     }

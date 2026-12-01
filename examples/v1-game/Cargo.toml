@@ -76,7 +76,7 @@ wasm-bindgen-futures = "=0.4.79"
 web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement", "Performance", "Window", "console"] }
 
 [dev-dependencies]
-thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu", features = ["fault-probe"] }
+thrum-asset-gpu = { path = "../../crates/thrum-asset-gpu", features = ["fault-probe", "staging-probe"] }
 # The view-volume witnesses need counters when Cargo runs their named test targets.
 thrum-render = { path = "../../crates/thrum-render", features = ["creation-counters"] }
 bytemuck = "=1.25.2"
