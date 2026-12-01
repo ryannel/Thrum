@@ -331,3 +331,13 @@
   ranges as routine pruning. The Mac regression retains publication order after expiry, restart
   and a same-second backfill, with both protected 20-landing audits unchanged.
   [Mac reflog proof](../../../.orchestrate/evidence/GATE-TIME/WP22/reflog-repair/retention-proof.md)
+- 2026-12-01 WP23 reproduced Darwin's deadline signal returning `EPERM` after the child exited. The
+  supervisor preserves the waitable child status through process-group cleanup and names the case and
+  operation when permission is genuinely denied. The named plunge case and Mac lifecycle fixtures passed.
+  [Supervisor proof](../../../.orchestrate/evidence/GATE-TIME/WP23/WP23.1.md)
+- 2026-12-01 WP23 sends each configured exact retry through the same weighted admission queue as the
+  first pass. The retry clock and fresh WP17 overlap observation begin after admission. In the Mac
+  resource-stall replay both stock retries timed out, and the original standing-film and waterfall-sheet
+  tests passed after admission. Native-load replays and the assertion and repeat-timeout controls are
+  recorded separately from the injected resource stall.
+  [Exact retry proof](../../../.orchestrate/evidence/GATE-TIME/WP23/WP23.2.md)

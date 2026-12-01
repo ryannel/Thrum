@@ -1107,7 +1107,7 @@
     {
       "id": "WP23",
       "name": "The test supervisor reports the case outcome and exact retries recover under sustained contention",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP23.1",
@@ -1115,8 +1115,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_test_capacity/)'",
           "ask": "Compare the archived Operation not permitted incident with a focused reproduction or injected failure at the identified operation. On the fixed supervisor, trace the child status, deadline, process cleanup, released capacity and report consumed by the production runner. Do completion, timeout and unrecoverable error each yield the specified verdict, including failure on a missing report?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP23/WP23.1.md",
           "verdict": "",
           "review": ""
         },
@@ -1126,8 +1126,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
           "ask": "Trace the named cases from their original exhausted retries to the focused production replay. What caused the exhaustion, and what changed? Compare queue wait, execution, overlap, applicable deadline, verdict and elapsed time including waits. Does a targeted before/after reproduction exercise the correction under competing work? Do the WP17 controls still fail an assertion and an exhausted retry?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP23/WP23.2.md",
           "verdict": "",
           "review": ""
         }
