@@ -2500,7 +2500,7 @@
     {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "Sea of Thieves sets the deck-to-masthead read, Assassin's Creed IV: Black Flag the tall faces and narrow peaks, and Atlas the broken whitecaps, crest spray and streaks that reveal the wind. At deck distance the lighting follows the larger face through the fine chop.",
       "items": [
         {
@@ -2569,7 +2569,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "Resume with a same-tick spray diagnostic, then prove fresh spray detaches toward 90\u00b0 and leaves a thinning foam streak from the same break on both targets.",
+        "work": {
+          "commit": "6669835264ac25c943c6a7395a924381bdcf08dd",
+          "branch": "build/waters-wp14-authorized",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/WATERS/WP30-handoff.md"
+      }
     },
     {
       "id": "WP32",
