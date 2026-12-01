@@ -21,7 +21,11 @@
       "output": 2653,
       "turns": 1
     },
-    "at": "2026-12-01T14:03:15Z"
+    "at": "2026-12-01T14:03:15Z",
+    "items_owed": [
+      "WP10",
+      "WP9"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -907,6 +911,25 @@
         "at": "2026-12-01T12:11:30Z"
       },
       "ends_stretch": true
+    },
+    "WP9": {
+      "definitions": "0c50f5ae204982c6afab2dbb93e6cd76f709e51a54e3d6620b1f8e6c45598d8a",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile can",
+        "at": "2026-12-01T15:28:36Z"
+      }
+    },
+    "WP10": {
+      "definitions": "1862e98a446fc1e8bc56453436a7a44de0d8ca63a8312e065c4cf218e14d7dc3",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile can",
+        "at": "2026-12-01T15:28:36Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -945,11 +968,15 @@
     {
       "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-01T12:11:30Z"
+    },
+    {
+      "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile candidate that can hold 120 Hz on both routes at 67% output or above. The 1 Dec quiet sitting on the integrated V1-FRAME-COST WP4 candidate at 67%: valley served 631/721 intervals, exit 2,121/2,696; GPU p50/p95 7.681/12.690 ms valley and 7.117/8.840 ms exit against an 8.33 ms interval. A main-branch check checkout ran during the takes, so some misses are outside load. V1-FRAME-COST WP8 found 0 ms repeatable recovery. The owner's bar is 'Optimise, keep 67%': never lower the floor. Plan the next frame-cost work where it belongs (most likely V1-FRAME-COST): profile the valley's GPU tail by pass and cut what is actually expensive with modern techniques, until an integrated candidate holds 120 Hz at 67% on both routes; then WP17 reruns its sitting. The builder's handoff, .orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md, and branch build/apple-presentation at 4680422f5c42 (unmerged; read with `git show`) hold the takes and the per-submission GPU tails. A plan you keep ends with `KEEP APPLE-PRESENTATION WP17: builder: <where the plan provides it>`.",
+      "at": "2026-12-01T15:28:36Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T12:11:30Z"
+    "at": "2026-12-01T15:28:36Z"
   },
   "design_history": [
     {

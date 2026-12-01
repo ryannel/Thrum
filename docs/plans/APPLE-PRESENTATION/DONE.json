@@ -1384,7 +1384,7 @@
     {
       "id": "WP17",
       "name": "The valley holds the display's full 120 Hz at full screen on the built-in display",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP12",
         "SHOWCASE:WP7",
@@ -1455,17 +1455,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "WP17 needs an integrated Apple tile candidate that can hold 120 Hz on both routes at 67% output or above.",
-        "work": {
-          "commit": "4680422f5c42b9348390eab55d89d5cd6a9ddcb0",
-          "branch": "build/apple-presentation",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "U1",
