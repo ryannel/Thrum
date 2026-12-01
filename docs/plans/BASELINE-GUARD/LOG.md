@@ -357,17 +357,10 @@
   handoff. A disposable trial passed with the 3.5.0 quiet-wait call, the builder's PID and start time,
   and the hourly runner paused when it published `scheduled`. The test observed both admission orders.
 
-- 2026-12-01 WP5 built from the planner's candidate. The verifier confirms the scheduler's per-run
-  lifetime lock before a realtime pass and records the run token, and recovery downgrades a pass that
-  lacks it to `unjudged` with the scheduler-loss reason. The checks-only entry and busy check now call
-  the orchestrate 3.5.0 `quiet_wait(worktree)` and `agents_working(worktree)`. The dispatch fixture
-  gives the checks-only row its `started_at` and holds the hourly runner at `scheduled`. Baselines were
-  repinned under refresh milestone WP5. Verified on the Mac: all three item checks and the 28-test
-  `test_exact_baselines.py` suite pass. That suite also failed on main before this change, because
-  `test_scheduled_exact_verdict` seeded a pass without the `command` that 3.5.0 needs to bisect from it;
-  the seed now carries it. A first full check caught WP5.2 failing about one run in five: macOS `killpg`
-  raised EPERM for an exiting capture group, so the supervisor died before publishing. The motion
-  supervisor and scheduler now retry that drain; WP5.2 then passed 10 of 10 and WP5.1 5 of 5. The pinned
-  exact-images worker calls the same `drain_capture` and probably has the same exposure (not changed,
-  since its blob is pinned in the project settings). Evidence is in the builder worktree's `tmp/baseline-guard-wp5/`, because
-  this host refused writes into the shared working folder.
+- 2026-12-01 WP5 built. The verifier confirms the scheduler's run lock before a realtime pass, and
+  recovery leaves a pass without that confirmation unjudged and pending. The fixtures use the 3.5.0
+  quiet-wait and run-record shapes, the bisect seed carries its command, and baselines are repinned
+  under WP5. A macOS `killpg` EPERM that killed the supervisor before publishing is now retried.
+  Verified on the Mac: all three items and the 28-test suite pass, WP5.2 10/10 and WP5.1 5/5 repeats.
+  Probably also exposed: the pinned exact-images worker's drain (unchanged). Details and evidence are in
+  the builder worktree's `tmp/baseline-guard-wp5/README.md`; this host refused the shared working folder.
