@@ -1758,7 +1758,33 @@
         "task": "BASELINE-GUARD WP4 needs something no plan provides yet. The builder wrote: Resolve the Chrome day scene-linear mismatch",
         "at": "2026-11-30T22:30:06Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "616694deea4529607628bbec2ba34432afc8aaa3",
+        "checked": "233e800015500db96bc685d139d2a7a8ed017942",
+        "at": "2026-12-01T00:14:55Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 230202,
+          "cached": 38286976,
+          "output": 42948,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 230202,
+          "cached": 38286976,
+          "output": 42948,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [

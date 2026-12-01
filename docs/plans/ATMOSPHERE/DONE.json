@@ -1140,7 +1140,7 @@
     {
       "id": "WP17",
       "name": "The portable Sun filter reproduces Chrome\u2019s retained day scene-linear frames",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "V1-FRAME-COST:WP6"
       ],
