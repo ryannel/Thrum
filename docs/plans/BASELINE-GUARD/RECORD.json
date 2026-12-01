@@ -506,12 +506,12 @@
       }
     },
     "WP5": {
-      "definitions": "cec7129faaab9ea6304a620c201769cac4532a5afdf122f87a25091dc42701ff",
+      "definitions": "e80b3cc4cfa3587f4292b0dd055e123129f88dc1fa07864e4e4463e9236a4f8a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests tes",
-        "at": "2026-12-01T16:40:42Z"
+        "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its",
+        "at": "2026-12-01T16:55:02Z"
       },
       "ends_stretch": true
     }
@@ -576,11 +576,15 @@
     {
       "task": "Game SDK WP3 cannot merge: its merge gate's only failure reproduces on main at ff151c16d without WP3's branch. tests test_exact_baselines.CaptureTiers.test_quiet_process_loss (victim='scheduler', signal='SIGKILL') expects result 'unjudged' but gets 'pass': after the exact-baseline scheduler is SIGKILLed mid-capture, the run reports pass. The reproduction log is .claude/worktrees/game-sdk/.orchestrate/evidence/GAME-SDK/WP3/round3-exact-baseline-current-main.log. Find whether the scheduler genuinely loses the kill (a real defect: a killed scheduler must never yield pass) or the test is timing-dependent (the kill lands after the work ends), and plan the fix in the module that owns the exact-baseline scheduler (likely BASELINE-GUARD) as its next work package. Fix the code if it is a real defect; make the test deterministic without weakening it otherwise.",
       "at": "2026-12-01T16:40:42Z"
+    },
+    {
+      "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-01T16:55:02Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T16:40:42Z"
+    "at": "2026-12-01T16:55:02Z"
   },
   "design_history": [
     {
