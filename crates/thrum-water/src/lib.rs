@@ -294,11 +294,11 @@ impl Water {
         Self::configure(map, 0, spectrum, profile, true)
     }
 
-    /// Read a tick-published sea field and its paired shelter for a still-water map.
+    /// Read a tick-published sea field and its paired shelter for a sea, basin or authored chart.
     /// The game seeds the field at tick zero, before the first rendered view.
     ///
     /// # Errors
-    /// Requires ambient waves and excludes prepared surf, flow, rain and interaction waves.
+    /// Requires ambient waves and excludes hollows, prepared surf, flow bands, rain and interaction waves.
     pub fn with_live_waves(
         mut self,
         field: Arc<Mutex<Option<LiveForcing>>>,
@@ -306,18 +306,15 @@ impl Water {
         let map = self.map.lock().map_err(|_| WaterError::UnavailableMap)?;
         if self.profile.omit_waves
             || map.surf_profile().is_some()
-            || (0..).map_while(|id| map.body(id)).any(|body| {
-                !matches!(
-                    body.kind,
-                    thrum_water_model::BodyKind::Sea | thrum_water_model::BodyKind::Basin { .. }
-                )
-            })
+            || (0..)
+                .map_while(|id| map.body(id))
+                .any(|body| matches!(body.kind, thrum_water_model::BodyKind::Hollows(_)))
             || self.interaction.is_some()
             || self.rain_quality.is_some()
             || self.flow.is_some()
         {
             return Err(WaterError::InvalidSpectrum(
-                "live forcing requires a still-water map without prepared surf".into(),
+                "live forcing requires sea, basins or authored charts without surf, flow bands, rain or interaction waves".into(),
             ));
         }
         drop(map);

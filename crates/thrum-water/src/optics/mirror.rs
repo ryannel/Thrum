@@ -474,6 +474,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ridge_hides_only_the_water_beyond_it() {
+        let bed = Bed::new(
+            [0.0, 0.0],
+            1.0,
+            [5, 2],
+            vec![-1.0, -1.0, 3.0, -1.0, -1.0, -1.0, -1.0, 3.0, -1.0, -1.0],
+        )
+        .expect("ridge across the bed");
+        let eye = DVec3::new(-1.0, 1.0, 0.5);
+        let direction = DVec3::new(1.0, -0.2, 0.0);
+        // The far plane is reached beyond the ridge and the first plane
+        // is reached before the slope. An eye over the ridge sees the far plane.
+        assert!(bed_occludes(&bed, eye, direction * 0.1, 50.0));
+        assert!(!bed_occludes(&bed, eye, direction * 0.1, 17.0));
+        assert!(!bed_occludes(
+            &bed,
+            eye + DVec3::Y * 4.0,
+            direction * 0.5,
+            10.0
+        ));
+    }
+
+    #[test]
     fn level_keeps_its_slot_through_the_quarter_boundary() {
         let levels = |areas: [u32; 3]| {
             areas

@@ -1102,6 +1102,30 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
             frame["camera"] = json!(camera);
         }
     }
+    if mirror_cut && temporal {
+        let index = cut.as_ref().expect("camera cut edit")["next_capture_index"]
+            .as_u64()
+            .expect("first submitted cut frame");
+        let index = usize::try_from(index).expect("bounded capture index");
+        let first = &frames[index]["sample"];
+        let next = &frames[index + 1]["sample"];
+        assert_eq!(first["history_identity"][1], 0);
+        assert_eq!(first["water_history_valid"], false);
+        assert_eq!(next["history_identity"][1], first["history_identity"][0]);
+        assert_eq!(next["water_history_valid"], true);
+    }
+    if mirror_wind {
+        assert_eq!(weather_edits.len(), 3, "applied calm, breeze and trade");
+        assert_eq!(
+            sweep_revisions.len(),
+            3,
+            "submitted three separate live forcing publications"
+        );
+        assert!(
+            (1.0..5.0).contains(&sweep_revisions[1].1),
+            "Breeze reached the frame before Trade was requested"
+        );
+    }
     let written = writer
         .finish(Duration::from_secs(60))
         .expect("lossless writer");

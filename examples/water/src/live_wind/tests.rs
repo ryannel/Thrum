@@ -52,8 +52,12 @@ fn worker_prepares_the_authored_shelter_energy_with_the_wave_target() {
     let target = Target::Named(Wind::Strong);
     let trade = prepare(route, Target::Named(Wind::Trade)).unwrap();
     let strong = prepare(route, target).unwrap();
-    let [trade_lake, trade_pond] = trade.shelter.unwrap();
-    let [strong_lake, strong_pond] = strong.shelter.unwrap();
+    let [trade_lake, trade_pond] = trade.shelter.as_slice() else {
+        panic!("lake and pond")
+    };
+    let [strong_lake, strong_pond] = strong.shelter.as_slice() else {
+        panic!("lake and pond")
+    };
     let [local, exposed] = trade_lake.variances();
     assert_eq!(local[1].to_bits(), exposed[1].to_bits());
     assert_eq!(
@@ -67,8 +71,8 @@ fn worker_prepares_the_authored_shelter_energy_with_the_wave_target() {
             .map(f64::to_bits)
     );
     assert_eq!(trade_pond.variances(), strong_pond.variances());
-    assert!(trade_lake.blend(strong_lake, 0.5).gains()[1] > strong_lake.gains()[1]);
-    assert!(trade_lake.blend(strong_lake, 0.5).gains()[1] < 1.0);
+    assert!(trade_lake.blend(*strong_lake, 0.5).gains()[1] > strong_lake.gains()[1]);
+    assert!(trade_lake.blend(*strong_lake, 0.5).gains()[1] < 1.0);
 }
 
 #[test]
@@ -94,7 +98,7 @@ fn the_same_drag_can_admit_or_coalesce_the_middle_target() {
                 });
             }
             if let Some((request, prepared)) = worker.take_ready(tick) {
-                assert!(prepared.unwrap().shelter.is_some());
+                assert_eq!(prepared.unwrap().shelter.len(), 2);
                 admitted.push((tick, request.revision, request.stage.map(f32::to_bits)));
             }
             worker.start_pending(tick);

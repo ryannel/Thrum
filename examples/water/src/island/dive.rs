@@ -151,14 +151,12 @@ fn dive_map(
         f64::from(vertical_offset),
         lake_stage,
     )?;
-    if let Some(shelter) = dive_route(site, craft)
+    let shelter = dive_route(site, craft)
         .shelter(Target::Named(wind), forcing, spectrum)
-        .map_err(|error| format!("{error:?}"))?
-    {
-        for (body, energies) in (1..).zip(shelter) {
-            map.set_wave_gains(body, energies.gains())
-                .map_err(|error| format!("{error:?}"))?;
-        }
+        .map_err(|error| format!("{error:?}"))?;
+    for (body, energies) in (1..).zip(shelter) {
+        map.set_wave_gains(body, energies.gains())
+            .map_err(|error| format!("{error:?}"))?;
     }
     Ok(map)
 }

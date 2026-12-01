@@ -811,7 +811,7 @@ fn build_island(
     let mirror = matches!(optics, IslandOptics::Mirror | IslandOptics::MirrorReference);
     let mut map = if mirror {
         let mut map = crate::channel::map(&forcing, true)?;
-        for body in [1, 2] {
+        for body in [1, 2, 3] {
             map.set_wave_gains(body, [1.0; 4])
                 .map_err(|error| format!("{error:?}"))?;
         }

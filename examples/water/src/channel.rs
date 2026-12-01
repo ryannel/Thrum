@@ -1,4 +1,5 @@
 //! The hand-authored lake outlet, a stand-in for the RIVERS solver's chart.
+
 use std::{
     error::Error,
     sync::{Arc, Mutex},
@@ -17,6 +18,7 @@ use crate::{
 
 /// The source end across the lake outlet and the mouth across the tidal sill, in world x.
 pub const SOURCE: f64 = 210.0;
+pub(super) const OUTLET_FETCH: f64 = 100.0;
 /// The mouth edge in world x.
 pub const MOUTH: f64 = 350.0;
 /// The centreline in world z.
@@ -104,7 +106,7 @@ fn outlet(bed: &Bed, running: bool) -> Body {
             max: 0.0,
             value: 0.0,
         },
-        fetch: 100.0,
+        fetch: OUTLET_FETCH,
         gains: [0.0, 0.0, 0.30, 0.72],
     }
 }

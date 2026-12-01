@@ -114,25 +114,24 @@ fn decode(route: Route, basis: &PreparedForcing, data: JsValue) -> Prepared {
         .dyn_into::<Float64Array>()
         .map_err(|error| js_error(&error))?
         .to_vec();
-    let (waves, shelter) = match route {
-        Route::OpenSea => (values.as_slice(), None),
-        Route::HighLakeCraft | Route::IslandMirrors => {
-            let (waves, powers) = values
-                .split_last_chunk::<16>()
-                .ok_or("missing shelter energies")?;
-            let [lake, pond] = powers.as_chunks::<8>().0 else {
-                unreachable!("two shelter endpoints");
+    let shelter_words = route.basin_fetch().len() * 8;
+    let wave_words = values
+        .len()
+        .checked_sub(shelter_words)
+        .ok_or("missing shelter energies")?;
+    let (waves, powers) = values.split_at(wave_words);
+    let shelter = powers
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|powers| {
+            let [local, exposed] = powers.as_chunks::<4>().0 else {
+                unreachable!("local and exposed bands");
             };
-            let decode_shelter = |powers: &[f64; 8]| {
-                let [local, exposed] = powers.as_chunks::<4>().0 else {
-                    unreachable!("local and exposed bands");
-                };
-                ShelterEnergies::from_variances([*local, *exposed])
-                    .map_err(|error| format!("{error:?}"))
-            };
-            (waves, Some([decode_shelter(lake)?, decode_shelter(pond)?]))
-        }
-    };
+            ShelterEnergies::from_variances([*local, *exposed])
+                .map_err(|error| format!("{error:?}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let (amplitudes, &[wind_x, wind_z, tail]) = waves
         .split_last_chunk::<3>()
         .ok_or("empty forcing response")?;
@@ -198,7 +197,6 @@ fn encode(route: Route, target: Target) -> Result<Vec<f64>, JsValue> {
             prepared
                 .shelter
                 .into_iter()
-                .flatten()
                 .flat_map(|energy| energy.variances().into_iter().flatten()),
         )
         .collect())

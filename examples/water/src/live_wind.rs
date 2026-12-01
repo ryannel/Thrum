@@ -131,27 +131,40 @@ impl Route {
         Ok(spectrum)
     }
 
+    fn basin_fetch(self) -> &'static [f64] {
+        const ISLAND_FETCH: [f64; 3] = [
+            crate::island::ISLAND_BASIN_FETCH[0],
+            crate::island::ISLAND_BASIN_FETCH[1],
+            crate::channel::OUTLET_FETCH,
+        ];
+        match self {
+            Self::OpenSea => &[],
+            Self::HighLakeCraft => &crate::island::ISLAND_BASIN_FETCH,
+            Self::IslandMirrors => &ISLAND_FETCH,
+        }
+    }
+
     pub(super) fn shelter(
         self,
         target: Target,
         forcing: &Forcing,
         spectrum: &Spectrum,
-    ) -> Result<Option<[ShelterEnergies; 2]>, WaterError> {
-        if self == Self::OpenSea {
-            return Ok(None);
-        }
-        let [lake, pond] = crate::island::ISLAND_BASIN_FETCH;
-        let mut lake = ShelterEnergies::prepare(forcing, lake)?;
+    ) -> Result<Vec<ShelterEnergies>, WaterError> {
+        let mut shelter = self
+            .basin_fetch()
+            .iter()
+            .map(|&fetch| ShelterEnergies::prepare(forcing, fetch))
+            .collect::<Result<Vec<_>, _>>()?;
         if self == Self::HighLakeCraft && target == Target::Named(Wind::Trade) {
             // The authored outer cascade belongs to the lake itself. Use the
             // represented power on both sides of its unit-gain ratio.
-            let [mut local, mut exposed] = lake.variances();
+            let [mut local, mut exposed] = shelter[0].variances();
             let power = spectrum.cascades[0].variance();
             local[1] = power;
             exposed[1] = power;
-            lake = ShelterEnergies::from_variances([local, exposed])?;
+            shelter[0] = ShelterEnergies::from_variances([local, exposed])?;
         }
-        Ok(Some([lake, ShelterEnergies::prepare(forcing, pond)?]))
+        Ok(shelter)
     }
 }
 
@@ -368,7 +381,7 @@ struct Request {
 
 pub(super) struct PreparedTarget {
     sea: PreparedForcing,
-    shelter: Option<[ShelterEnergies; 2]>,
+    shelter: Vec<ShelterEnergies>,
 }
 
 type Prepared = Result<PreparedTarget, String>;
@@ -398,7 +411,7 @@ impl PreparedTarget {
     }
 
     fn into_parts(self) -> (PreparedForcing, Vec<(usize, ShelterEnergies)>) {
-        let shelter = (1..).zip(self.shelter.into_iter().flatten()).collect();
+        let shelter = (1..).zip(self.shelter).collect();
         (self.sea, shelter)
     }
 }
