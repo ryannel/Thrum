@@ -908,7 +908,7 @@ record.write_text(json.dumps({'passed': True, 'seconds': 1, 'revision': revision
         run(pass_tip, later, False)
         loop.write_atomic(folder / 'runs' / 'seed.json',
                           {'check': 'exact-images', 'kind': 'tip', 'commit': good,
-                           'finished_s': 1, 'result': 'pass'})
+                           'finished_s': 1, 'result': 'pass', 'command': spec['command']})
         run(fail_tip, later, True)
 
         spec['command'] = spec['command'].replace('YIELD_AFTER=0.85', 'YIELD_AFTER=5.0')
