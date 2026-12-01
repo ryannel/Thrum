@@ -103,38 +103,17 @@
 
 ## WP29 The ten-minute fleet checks run in the long tier on main
 
-Follow WP28's tier change. Run the three ignored CPU cases in the main-tier build on the branch and keep
-the case names and results.
+[Review](../../../.orchestrate/evidence/WATERS/WP29-review.md)
 
 ## WP10 A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome
 
-Resume the unmerged `build/waters-wp28` at `20fcb60203e8`. It holds twelve builder passes.
-Carry forward the fixed matrices, low-eye clearance receipts and completed route evidence. Recheck
-the motion, reset and cost claims affected by the renderer change on the landing build.
-[Handoff](../../../.orchestrate/evidence/WATERS/WP10-handoff.md) · [Capture inputs](../../../.orchestrate/evidence/WATERS/WP10/resume/reproduction.md)
+[Review](../../../.orchestrate/evidence/WATERS/WP10-review.md)
 
-1. Change the [water history rule](DESIGN.md#the-surface-and-the-frame-contract) first. WP10
-   supersedes the forward-gap expectation in WP2.4's `frame_contract_gpu` test. Exercise repeat,
-   single-tick and irregular multi-tick submissions in its existing small moving-wave fixture.
-   Compute the expected vector from the material point at the two **submitted sample times**.
-   Choose a crest reversal where zero motion, a one-tick vector and current velocity extrapolated
-   across the gap all give the wrong answer. Include an unsubmitted attempt between endpoints.
-   Keep the first-use, rebuild, absent-water and pipeline assertions. In `under_frame_gpu`, exercise
-   both crossings. Ascend from a split lens to a lens the CPU proves dry. Read the newly exposed hull
-   pixel and its continuously dry neighbour outside the drawn sheet at the input to reconstruction.
-2. Work the [surface, lens and caustic cost comparison](DESIGN.md#wp10-surface-lens-and-caustic-cost-at-1440p).
-   Build the timing arms and proceed with shader and motion work while the GPU is shared. Reserve
-   it for the matched, capture-off pass timings. Keep WP10.11's Gale sea/lake pairs comparable.
-3. Close WP10.14 on portable Metal and WP10.8 on hardware Chrome. Use ordinary elapsed time, portable
-   TAAU and the authored routes at 2560×1440 output. Retain consecutive submitted images through
-   a breaking crest at each Trade beach height, the lake descent and ascent, and the moving Breeze
-   bed net and shafts. Log submission IDs, source ticks, sample times, internal extent and water and
-   view history validity beside the images. A run must span the visible event at 1×. Verify the
-   cut and profile swap on their first submitted frame and recovery on the next compatible one.
-   Rerun the low-Sun Gale pan, craft and shore/channel motion where the new surface or history
-   path changes them. Use matched reconstruction-on/off takes if a defect persists. Confirm the
-   affected preset, surf and underwater cues at the original quality. WP30 owns the Gale crest look.
-   Run the outstanding workspace check on the branch that lands.
+## WP31 The powered craft stays in contact with the open sea through a ten-minute gale
+
+Land the [craft force repair](DESIGN.md#craft-contact-in-a-head-sea-wp31) before WP14 resumes.
+Run the full Metal gale and the five CPU cases in the items. If the repair changes the 12 m/s Trade
+craft's response to its own wake, repeat the [WP10 craft pass](../../../.orchestrate/evidence/WATERS/WP10/craft-stability/README.md).
 
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 

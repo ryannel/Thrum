@@ -2369,15 +2369,9 @@
   [Metal solar](../../../.orchestrate/evidence/WATERS/WP10/solar-metal/fixed.json) ·
   [Chrome solar](../../../.orchestrate/evidence/WATERS/WP10/solar-chrome/run.json) ·
   [Chrome stage endpoints](../../../.orchestrate/evidence/WATERS/WP10/stage-chrome/run.json).
-- 2026-11-30 Added runtime gather resolution, long-wave cache reach, and foam level size and cadence.
-  Portable Metal proved the active cache dispatches, explicit sea query equality, prepared optics pipelines
-  and transported foam's submitted endpoints. The profile supplies no smallest force wavelength. Body
-  query radius zero legally reads all three Fourier cascades, which currently come from the same frame
-  product that the surface reads. The planner needs to settle the cutoff and query ownership before
-  the cascade cadence can satisfy WP10.10. WP14.7 owns mirror-view count and extent.
-  [Cache proof](../../../.orchestrate/evidence/WATERS/WP10/field-cache-metal-final.log) ·
-  [Optics proof](../../../.orchestrate/evidence/WATERS/WP10/field-cache-materials-metal.log) ·
-  [Foam proof](../../../.orchestrate/evidence/WATERS/WP10/foam-cadence-metal.log).
+- 2026-11-30 Portable Metal verified the runtime gather, long-wave cache and foam controls.
+  WP10.10 still needed a force-wavelength cutoff and a decision on which cascade product the query reads.
+  [Checkpoint and Metal proofs](../../../.orchestrate/evidence/WATERS/WP10/field-cache-checkpoint.md)
 - 2026-11-30 WP10.11 passed again on the changed renderer. The sea had Metal timestamp faults and reports
   completion brackets separately. The lake retained its timestamps. The record includes the same-view
   prior and the tripwire investigations.
@@ -2520,16 +2514,9 @@
   release long-tier target. All three passed with overflow checks on the M3 Max. The default
   selection passed hydrostatic settling and the running Metal fleet and reported all four
   long cases as ignored. [Verification](../../../.orchestrate/evidence/WATERS/WP29/verification.md)
-- 2026-11-30 WP10.3 passed the four-preset progression on portable Metal at noon, low Sun and twilight.
-  The startup and settled live views agree and all 24 low eyes cleared the drawn surface by 1 m within
-  0.001 m. WP10.7 passed the above-water TAAU inspection, including both first-image resets and
-  next-tick recovery. The hardware Chrome cut and profile replacement recovered on the next source tick
-  too. Repeated lens and underwater-light submissions still skipped source ticks, including with lower
-  optics budgets. That leaves the underwater-motion inspection open on both targets.
-  [Preset matrices](../../../.orchestrate/evidence/WATERS/WP10/resume/side-lit/review.md) ·
-  [Metal motion](../../../.orchestrate/evidence/WATERS/WP10/resume/motion-metal/above-water-review.md) ·
-  [Chrome](../../../.orchestrate/evidence/WATERS/WP10/resume/chrome-review.md) ·
-  [Underwater receipts](../../../.orchestrate/evidence/WATERS/WP10/resume/underwater/review.md).
+- 2026-11-30 The four-preset Metal progression and above-water motion checks passed. Both hosts recovered
+  after cuts and profile changes. Skipped source ticks left the underwater motion inspection open on both.
+  [Preset matrices and motion receipts](../../../.orchestrate/evidence/WATERS/WP10/resume/preset-motion-checkpoint.md)
 
 - 2026-11-30 The dive's incident meter now evaluates wet height without computing
   unused derivatives. Its focused checks passed. The reserved-GPU portable Metal
@@ -2614,3 +2601,7 @@
   An independent inspection identified the reflection before seeing the matched zero-view control. The Metal and
   Chrome wind retakes recorded zero omissions.
   [Final reflection and wind captures](../../../.orchestrate/evidence/WATERS/WP14/README.md).
+
+- 2026-12-01 WP31 precedes WP14. At 15 m/s, lifting the encounter-rate limit from `a967f29a4`
+  changed contact at tick 12,555 from −0.0016 m to +0.3892 m with steering and ballast active.
+  [Controlled Metal runs and CPU results](../../../.orchestrate/evidence/WATERS/WP31-diagnosis/contact-at-tick-12555.md)

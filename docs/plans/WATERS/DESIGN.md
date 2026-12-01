@@ -1438,6 +1438,16 @@ body in ID order, counted and reported.
 **Where bodies are integrated.** In the game. The engine owns the query and the wake source; the example scene
 owns hydrostatics, drag, thrust and the rigid-body step, as game code, until Thrum has a physics owner.
 
+#### Craft contact in a head sea (WP31)
+
+Each of the craft's six stations feels vertical drag from the difference between the speed of the
+encountered waterline and the station's own vertical speed. In a head sea, forward travel down a
+wave face can make that waterline fall faster than the water falls at a fixed point. The wetted
+keel must supply enough downward drag to follow it at 15 m/s. Bound the impulse from a steep wake
+while retaining damping against the hull's own vertical motion, powered steering and
+buoyancy-dependent righting. WP5.4's keel geometry, contact measurement, fleet and query cadence
+define the comparison.
+
 ### Interaction waves
 
 Interaction waves are what bodies and impacts raise on any water: a hull's wake, the rings from a dropped stone,
