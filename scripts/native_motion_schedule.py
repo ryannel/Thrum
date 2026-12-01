@@ -86,26 +86,33 @@ def report_code(record):
     return {'pass': 0, 'unjudged': 75, 'fail': 1}[record['result']]
 
 
-def supervise_motion(token):
+def supervise_motion(token, pending):
     """Own capture cleanup even if the scheduler dies with a matrix in flight."""
     command = device_command([sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', token])
-    with subprocess.Popen(command, start_new_session=True, env=capture_environment()) as child:
+    with subprocess.Popen(command, start_new_session=True, env=capture_environment(),
+                          stdin=subprocess.DEVNULL) as child:
         try:
             while child.poll() is None:
                 # The scheduler keeps this pipe open through its wait.
                 if select.select([sys.stdin], [], [], 0.1)[0]:
-                    return 75
-            return child.returncode
+                    break
         finally:
             drain_capture(child, Path.cwd())
+        if not select.select([sys.stdin], [], [], 0)[0]:
+            return child.returncode
+    with orchestrate().file_lock(pending.with_suffix('.lock')):
+        row = reservation(pending)
+        if row.get('run') == token:
+            put(pending, {**row, 'reason': 'motion scheduler stopped before publishing a result'})
+    return 75
 
 
-def motion_child(loop, root, revision, token, folder, descriptors):
+def motion_child(loop, root, revision, token, folder, pending, descriptors):
     tree = loop.main_check_tree(root, 'native-motion', revision)
     git(tree, 'clean', '-ffdq')
     pattern = 'tmp/baseline-guard/motion-*/record.json'
     before = set(tree.glob(pattern))
-    command = [sys.executable, str(Path(__file__).resolve()), '--supervise-motion', token]
+    command = [sys.executable, str(Path(__file__).resolve()), '--supervise-motion', token, str(pending)]
     log = folder / 'motion.log'
     with log.open('w') as stream:
         with subprocess.Popen(command, cwd=tree, stdin=subprocess.PIPE, start_new_session=True,
@@ -177,8 +184,8 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             elif previous.get('observed_ns', 0) <= observed:
                 put(pending, {**record, 'observed_ns': observed})
 
-    def defer(reason):
-        record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now()}
+    def defer(reason, **details):
+        record = {'result': 'unjudged', 'revision': revision, 'reason': reason, 'at': loop.now(), **details}
         update_pending(record)
         return record
 
@@ -225,13 +232,13 @@ def reserved_batch(loop, root, profile, release, gate, stack):
             busy = [job for job in busy_work(loop, root, reserved_profile) if job != 'gpu has competing work']
             if busy:
                 return defer('busy quiet window: ' + ', '.join(busy))
-            defer('motion started; a terminal record is pending')
+            defer('motion started; a terminal record is pending', run=token)
             if not release:
                 put(daily, {'revision': revision, 'result': 'running', 'run': token})
             try:
                 common = Path(loop.git_common_dir(root))
                 inherited = [gate.fileno(), *descriptors, *capacity_descriptors(common, ('merge', 'gpu'))]
-                result = motion_child(loop, root, revision, token, folder, inherited)
+                result = motion_child(loop, root, revision, token, folder, pending, inherited)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 result = {'result': 'fail', 'reason': f'motion child: {error}'}
             current = reservation(quiet)
@@ -316,6 +323,6 @@ def main():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == '--supervise-motion':
-        raise SystemExit(supervise_motion(sys.argv[2]))
+    if len(sys.argv) == 4 and sys.argv[1] == '--supervise-motion':
+        raise SystemExit(supervise_motion(sys.argv[2], Path(sys.argv[3])))
     raise SystemExit(main())

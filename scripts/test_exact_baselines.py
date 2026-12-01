@@ -1052,7 +1052,9 @@ import os, signal, sys, time
 from pathlib import Path
 state = Path(sys.argv[1])
 signal.signal(signal.SIGTERM, lambda *_: (state / 'cleaning-motion').touch())
-(state / 'live-motion').write_text(str(os.getpid()))
+marker = state / 'live-motion-pid'
+marker.write_text(str(os.getpid()))
+marker.replace(state / 'live-motion')
 while not (state / 'release-motion').exists(): time.sleep(0.02)
 """
         with subprocess.Popen([sys.executable, '-c', code, str(state)], process_group=0) as child:
@@ -1061,36 +1063,45 @@ while not (state / 'release-motion').exists(): time.sleep(0.02)
         self.commit('fixture for scheduler loss with a live matrix group')
         revision = self.git('rev-parse', 'HEAD')
         mode.write_text('kill-scheduler')
-        with subprocess.Popen([sys.executable, '-c', scheduler, revision], cwd=self.root) as process:
-            try:
-                live = state / 'live-motion'
+        live = state / 'live-motion'
+        release = state / 'release-motion'
+        pending = state / 'native-motion' / f'release-{revision}-pending.json'
+        for signum in (signal.SIGTERM, signal.SIGKILL):
+            with self.subTest(signal=signum.name):
+                with subprocess.Popen([sys.executable, '-c', scheduler, revision], cwd=self.root) as process:
+                    try:
+                        deadline = time.monotonic() + 15
+                        while not live.exists() and process.poll() is None and time.monotonic() < deadline:
+                            time.sleep(0.025)
+                        stage = int(live.read_text())
+                        process.send_signal(signum)
+                        self.assertEqual(process.wait(timeout=10), -signum)
+                        self.assertTrue(loop.pid_alive(stage))
+                        for resource in ('gpu', 'merge'):
+                            self.assertTrue(loop.lock_tickets(state / 'locks' / resource))
+                        if signum == signal.SIGKILL:
+                            blocked = motion.batch(loop, self.root, profile, release=revision)
+                            self.assertEqual(blocked['result'], 'unjudged')
+                            self.assertIn('another batch', blocked['reason'])
+                        self.assertFalse((state / 'native-motion/passes' / f'{revision}.json').exists())
+                    finally:
+                        release.touch()
+                        if process.poll() is None:
+                            process.kill()
+                            process.wait()
                 deadline = time.monotonic() + 15
-                while not live.exists() and process.poll() is None and time.monotonic() < deadline:
+                while loop.lock_tickets(state / 'locks/gpu') and time.monotonic() < deadline:
                     time.sleep(0.025)
-                stage = int(live.read_text())
-                process.kill()
-                self.assertEqual(process.wait(timeout=10), -signal.SIGKILL)
-                self.assertTrue(loop.pid_alive(stage))
-                for resource in ('gpu', 'merge'):
-                    self.assertTrue(loop.lock_tickets(state / 'locks' / resource))
-                blocked = motion.batch(loop, self.root, profile, release=revision)
-                self.assertEqual(blocked['result'], 'unjudged')
-                self.assertIn('another batch', blocked['reason'])
-                self.assertFalse((state / 'native-motion/passes' / f'{revision}.json').exists())
-            finally:
-                (state / 'release-motion').touch()
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
-        deadline = time.monotonic() + 15
-        while loop.lock_tickets(state / 'locks/gpu') and time.monotonic() < deadline:
-            time.sleep(0.025)
-        self.assertFalse(loop.pid_alive(stage))
-        self.assertFalse(loop.lock_tickets(state / 'locks/gpu'))
-        self.assertFalse(loop.lock_tickets(state / 'locks/merge'))
+                self.assertFalse(loop.pid_alive(stage))
+                self.assertFalse(loop.lock_tickets(state / 'locks/gpu'))
+                self.assertFalse(loop.lock_tickets(state / 'locks/merge'))
+                if signum == signal.SIGTERM:
+                    self.assertIn('stopped before publishing', json.loads(pending.read_text())['reason'])
+                live.unlink()
+                release.unlink()
         mode.write_text('complete')
         self.assertEqual(motion.batch(loop, self.root, profile, release=revision)['result'], 'pass')
-        print('killed scheduler left GPU and admission held through orphaned matrix cleanup; replacement passed afterward')
+        print('SIGTERM and SIGKILL left GPU and admission held through orphaned matrix cleanup; replacement passed afterward')
 
 
 class ChromeTests(unittest.TestCase):
