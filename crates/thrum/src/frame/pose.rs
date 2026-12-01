@@ -8,12 +8,28 @@ use crate::Transform2d;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pose2d {
     /// World position in drawing units.
+    ///
+    /// ```
+    /// fn point(pose: &thrum::Pose2d) -> [f32; 2] { pose.position }
+    /// ```
     pub position: [f32; 2],
     /// Counterclockwise rotation in radians.
+    ///
+    /// ```
+    /// fn bearing(pose: &thrum::Pose2d) -> f32 { pose.turn }
+    /// ```
     pub turn: f32,
     /// Uniform scale.
+    ///
+    /// ```
+    /// fn scale(pose: &thrum::Pose2d) -> f32 { pose.scale }
+    /// ```
     pub scale: f32,
-    /// The newer pose was reached by a cut.
+    /// True in the first picture of a pose reached by a cut.
+    ///
+    /// ```
+    /// fn cut(pose: &thrum::Pose2d) -> bool { pose.cut }
+    /// ```
     pub cut: bool,
 }
 

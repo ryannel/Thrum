@@ -15,7 +15,7 @@ use crate::Result;
 impl Game {
     /// Drive a warmed offscreen interval for the SDK allocation fixture.
     ///
-    /// ```no_run
+    /// ```
     /// # #[cfg(target_os = "macos")]
     /// fn measure(game: thrum::Game) -> thrum::Result {
     ///     game.__measure_offscreen(60, 120, |_| None, |_, submit| submit())
