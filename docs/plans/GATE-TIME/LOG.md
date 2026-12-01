@@ -341,3 +341,9 @@
   tests passed after admission. Native-load replays and the assertion and repeat-timeout controls are
   recorded separately from the injected resource stall.
   [Exact retry proof](../../../.orchestrate/evidence/GATE-TIME/WP23/WP23.2.md)
+- 2026-12-01 WP23 review repair. Both original water tests exhausted the retry under real concurrent
+  Metal test work. Mac process samples found both tests and a competing case in Metal pipeline or
+  shader compilation. The exact retry now reserves thirteen of fourteen slots before starting its
+  execution clock. In the paired Mac replay both cases passed with a real peer still running, while
+  the reviewed runner timed out on standing film. Admission added wall time.
+  [Native contention proof](../../../.orchestrate/evidence/GATE-TIME/WP23/review-repair/WP23.2.md)

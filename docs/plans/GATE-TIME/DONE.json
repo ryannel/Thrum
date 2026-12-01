@@ -1126,8 +1126,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
           "ask": "Trace the named cases from their original exhausted retries to the focused production replay. What caused the exhaustion, and what changed? Compare queue wait, execution, overlap, applicable deadline, verdict and elapsed time including waits. Does a targeted before/after reproduction exercise the correction under competing work? Do the WP17 controls still fail an assertion and an exhausted retry?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP23/review-repair/WP23.2.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md"
         }
