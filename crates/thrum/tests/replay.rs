@@ -516,15 +516,11 @@ fn random_refuses_closures_and_pointers_before_they_run() -> Result {
     let table: [fn(Random); 1] = [pointer];
     let closure = |_: Random| -> Result { panic!("random closure must never run") };
 
-    for startup in [
-        Game::new("closure")
-            .scene(move |s: &mut Scene| s.rules(closure))
-            .test(),
-        Game::new("pointer")
-            .scene(move |s: &mut Scene| s.rules(table[0]))
-            .test(),
+    for game in [
+        Game::new("closure").scene(move |s: &mut Scene| s.rules(closure)),
+        Game::new("pointer").scene(move |s: &mut Scene| s.rules(table[0])),
     ] {
-        let Err(error) = startup else {
+        let Err(error) = game.test() else {
             panic!("startup admitted an unnamed Random callable");
         };
         assert_eq!(error.code(), "T0204");
