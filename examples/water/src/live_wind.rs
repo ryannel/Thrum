@@ -105,6 +105,7 @@ const LAKE_CREST_MODES: [([i32; 2], f64); 3] =
 pub(super) enum Route {
     OpenSea,
     HighLakeCraft,
+    IslandMirrors,
 }
 
 impl Route {
@@ -141,7 +142,7 @@ impl Route {
         }
         let [lake, pond] = crate::island::ISLAND_BASIN_FETCH;
         let mut lake = ShelterEnergies::prepare(forcing, lake)?;
-        if target == Target::Named(Wind::Trade) {
+        if self == Self::HighLakeCraft && target == Target::Named(Wind::Trade) {
             // The authored outer cascade belongs to the lake itself. Use the
             // represented power on both sides of its unit-gain ratio.
             let [mut local, mut exposed] = lake.variances();
@@ -607,17 +608,20 @@ pub(super) fn install_run(
             let request = pending.lock().expect("water edits").take();
             if let Some(initial) = initial_spectrum.take() {
                 let (sea, shelter) = initial.into_parts();
-                *field = Some(
-                    LiveForcing::new(
-                        endpoint,
-                        sea,
-                        shelter,
-                        step,
-                        HISTORY_TICKS,
-                        RESPONSE_SECONDS,
-                    )
-                    .expect("validated initial sea field"),
-                );
+                let initial = LiveForcing::new(
+                    endpoint,
+                    sea,
+                    shelter,
+                    step,
+                    HISTORY_TICKS,
+                    RESPONSE_SECONDS,
+                )
+                .expect("validated initial sea field");
+                *field = Some(if controls.route == Route::IslandMirrors {
+                    initial.with_authored_attenuation()
+                } else {
+                    initial
+                });
                 if let Some(capture) = &capture {
                     capture.record(replay::Admission {
                         source: endpoint,

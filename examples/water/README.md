@@ -76,7 +76,8 @@ Run `THRUM_WATER_MIRROR=calm ./dev scene examples/water`, or open `?mirror=calm`
 Chrome, for the lake, pond and outlet with scenery mirrors. Island views 1 and 7 show the lake
 from 2 m and 10 m. View 3's **Move above the pond and lake** control changes which basin has the
 larger projected area. Views 12–14 show the outlet's source and the island from the sea. Use
-`trade` and **Lake wave gain** to see how reflected scenery softens as wind rises.
+`calm` and change **Wind preset** to Breeze and then Trade to see how the lake reflection
+softens as the live wind rises. **Lake wave gain** still scales the sheltered lake response.
 
 A water profile enables this path with `thrum_water::Profile::scene_mirror` and scene reflection
 in its optics. **Mirror view count** and **Mirror view extent** appear in the renderer's runtime

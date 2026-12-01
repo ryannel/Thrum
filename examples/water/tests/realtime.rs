@@ -328,7 +328,12 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     } else if floating.is_some() {
         ([2560, 1440], 3.7, 30.0, MAX_SUBMISSIONS)
     } else if mirror {
-        ([1280, 720], 7.0, 16.0, MAX_SUBMISSIONS)
+        (
+            [2560, 1440],
+            if mirror_wind { 11.0 } else { 7.0 },
+            14.0,
+            160,
+        )
     } else if island.is_some() {
         // Inspect the lake reflection and its moving silhouettes at the stills' native size.
         let extent = if matches!(route.as_str(), "optics-pan" | "optics-breeze") {
@@ -418,12 +423,16 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     }
     if mirror {
         let sun = if temporal { 2 } else { 60 };
-        let waves = u32::from(!mirror_wind);
         runtime
-            .parameters(&format!(
-                r#"{{"sun.elevation":{sun},"lake.waves":{waves}}}"#
-            ))
+            .parameters(&format!(r#"{{"sun.elevation":{sun}}}"#))
             .expect("mirror inspection setup");
+        if mirror_wind {
+            assert_eq!(
+                island,
+                Some(water_scene::island::Wind::Calm),
+                "live mirror wind starts at calm"
+            );
+        }
     }
     if channel {
         runtime
@@ -871,16 +880,26 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                 .expect("move above the pond and lake");
         }
         if mirror_wind {
-            let gain = ((elapsed - 0.75) / 5.0).clamp(0.0, 1.0);
-            runtime
-                .parameters(&format!(r#"{{"lake.waves":{gain}}}"#))
-                .expect("mirror wind rise");
+            let preset = if elapsed >= 5.0 {
+                "trade"
+            } else if elapsed >= 1.0 {
+                "breeze"
+            } else {
+                "calm"
+            };
+            if preset != applied {
+                let edit = json!({"wind.preset":preset});
+                runtime
+                    .parameters(&edit.to_string())
+                    .expect("live mirror wind");
+                weather_edits.push(json!({"elapsed":elapsed,"parameters":edit}));
+                applied = preset;
+            }
         }
         if mirror_cut && elapsed >= 3.0 && cut.is_none() {
             runtime
                 .parameters(r#"{"camera.island":7}"#)
                 .expect("mirror cut camera");
-            runtime.host_mut().invalidate_history();
             cut = Some(
                 json!({"from":1,"to":7,"driver_elapsed":elapsed,"next_capture_index":submitted}),
             );
@@ -1022,7 +1041,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
                     "rotation": body.rotation.to_array(), "velocity": body.velocity.to_array(),
                 })).collect::<Vec<_>>());
             }
-            if (wind_sweep || quarter_turn)
+            if (wind_sweep || quarter_turn || mirror_wind)
                 && let Some((revision, variances)) =
                     report.lock().expect("water report").submitted_forcing
                 && sweep_revisions

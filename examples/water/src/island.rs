@@ -749,6 +749,7 @@ enum IslandOptics {
     None,
     Screen,
     Mirror,
+    MirrorReference,
 }
 
 /// Build the island with both scenery mirrors and the screen-space fallback.
@@ -761,6 +762,22 @@ pub fn build_mirror(wind: Wind) -> Result<FoamScene, Box<dyn Error>> {
         false,
         None,
         IslandOptics::Mirror,
+        None,
+        None,
+        |_| {},
+    )
+}
+
+/// Build the same island, craft and live scene with screen-space optics only.
+/// # Errors
+/// Returns invalid controls, content or water declarations.
+pub fn build_mirror_reference(wind: Wind) -> Result<FoamScene, Box<dyn Error>> {
+    build_island(
+        wind,
+        true,
+        false,
+        None,
+        IslandOptics::MirrorReference,
         None,
         None,
         |_| {},
@@ -791,9 +808,14 @@ fn build_island(
     let wet_yard = rain
         .as_ref()
         .is_some_and(rain_yard::Yard::has_wet_ground_views);
-    let mirror = optics == IslandOptics::Mirror;
+    let mirror = matches!(optics, IslandOptics::Mirror | IslandOptics::MirrorReference);
     let mut map = if mirror {
-        crate::channel::map(&forcing, true)?
+        let mut map = crate::channel::map(&forcing, true)?;
+        for body in [1, 2] {
+            map.set_wave_gains(body, [1.0; 4])
+                .map_err(|error| format!("{error:?}"))?;
+        }
+        map
     } else {
         prepare_island_map(&forcing, surf, rain.as_ref())?
     };
@@ -820,7 +842,7 @@ fn build_island(
             ..thrum_water::Optics::default()
         });
     }
-    profile.scene_mirror = mirror;
+    profile.scene_mirror = optics == IslandOptics::Mirror;
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
         profile.query = Some(thrum_water::query::QueryLimits { points, max_age: 8 });
     }
@@ -839,6 +861,16 @@ fn build_island(
         });
         profile.fine_interaction = matches!(levels, rain_yard::FootfallLevels::WithFine);
     }
+    let live = mirror
+        .then(|| {
+            crate::live_wind::PreparedTarget::new(
+                crate::live_wind::Route::IslandMirrors,
+                crate::live_wind::Target::Named(wind),
+                &forcing,
+                spectrum.clone(),
+            )
+        })
+        .transpose()?;
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?;
     configure(&mut water);
     let probes = if foam {
@@ -854,7 +886,23 @@ fn build_island(
     let basin_gains = map.lock().expect("island map").body(1).expect("lake").gains;
     let display_map = Arc::clone(&map);
     let mut controls = Controls::new();
-    let overlay = if !yard && clouds.is_none() && draw_water {
+    let live = if let Some(initial) = live {
+        let selection = thrum_water::OverlaySelection::default();
+        let wind_controls = crate::live_wind::WindControls::declare(
+            &mut controls,
+            wind,
+            crate::live_wind::Route::IslandMirrors,
+            selection.clone(),
+        )?;
+        let field = Arc::new(Mutex::new(None));
+        water = water
+            .with_live_waves(Arc::clone(&field))?
+            .with_field_overlay(selection);
+        Some((wind_controls, initial, field))
+    } else {
+        None
+    };
+    let overlay = if !mirror && !yard && clouds.is_none() && draw_water {
         let selection = thrum_water::OverlaySelection::default();
         water = water.with_field_overlay(selection.clone());
         Some(crate::live_wind::OverlayControl::new(
@@ -898,7 +946,7 @@ fn build_island(
             } else if surf_route {
                 9.0
             } else if mirror {
-                14.0
+                16.0
             } else if foam {
                 6.0
             } else {
@@ -944,7 +992,7 @@ fn build_island(
     let solar_time = (!yard && clouds.is_none())
         .then(|| crate::settings::solar_time(&mut controls))
         .transpose()?;
-    let tide = surf_route
+    let tide = (surf_route || mirror)
         .then(|| {
             controls
                 .slider("sea.stage", "Tide (m)", -0.5..=0.5)
@@ -996,6 +1044,9 @@ fn build_island(
             reason = "bounded discrete camera control"
         )]
         let index = c.get(camera).round() as usize;
+        if mirror {
+            sky.camera_epoch = u64::try_from(index).expect("bounded camera index");
+        }
         sky.camera = if let Some((clouds, _)) = clouds {
             clouds.camera()
         } else if index == 11
@@ -1012,6 +1063,8 @@ fn build_island(
                 12 if mirror => crate::channel::VIEWS[0],
                 13 if mirror => Camera::look_at([-165.0, 2.0, 18.0], [-85.0, 0.0, 20.0], 60.0),
                 14 if mirror => Camera::look_at([-430.0, 40.0, 15.0], [-85.0, 4.0, 20.0], 34.0),
+                15 if mirror => Camera::look_at([183.0, 29.0, 64.0], [163.0, 11.0, 42.0], 83.0),
+                16 if mirror => Camera::look_at([417.0, 40.0, 25.0], [273.0, 6.0, 6.0], 62.0),
                 11 => Camera::look_at([170.0, 14.0, 18.0], [195.0, 12.0, -8.0], 65.0),
                 8..=10 => SHALLOWS[index - 8],
                 _ => CAMERAS.get(index).copied().unwrap_or(BEACH_OVERHEAD),
@@ -1054,7 +1107,7 @@ fn build_island(
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
         let mut map = display_map.lock().expect("island map");
-        if clouds.is_none() {
+        if !mirror && clouds.is_none() {
             map.set_stage(1, f64::from(c.get(stage)))
                 .expect("bounded stage control");
         }
@@ -1063,7 +1116,7 @@ fn build_island(
             map.set_wave_gains(1, basin_gains.map(|gain| gain * factor))
                 .expect("bounded lake gain");
         }
-        if let Some(tide) = tide {
+        if !mirror && let Some(tide) = tide {
             map.set_stage(0, f64::from(c.get(tide)))
                 .expect("bounded tide control");
         }
@@ -1127,6 +1180,19 @@ fn build_island(
             [f64::from(eye[0]) + 12.0, f64::from(eye[2]) + 2.0]
         };
         crate::floating::install_moored_craft(game, &water, craft, 0.0, 1.0, 0.46)
+    } else {
+        game
+    };
+    let game = if let Some((controls, initial, field)) = live {
+        crate::live_wind::install(
+            game,
+            controls,
+            (tide.expect("mirror sea stage"), Some(stage)),
+            wind,
+            initial,
+            field,
+            Arc::clone(&map),
+        )?
     } else {
         game
     };

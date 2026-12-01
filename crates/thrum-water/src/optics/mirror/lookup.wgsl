@@ -49,8 +49,11 @@ fn mirror_light(
 
     let pixel = uv * record.extent.xy;
     if slope <= 0.00001 {
-        let exact = textureLoad(mirror_colour, mirror_texel(uv, record.extent.xy), slot, 0);
-        return vec4(exact.rgb / environment_storage_scale(), exact.a);
+        // Filter within the projected texel footprint, including its
+        // coverage, so a subpixel move does not jump to the next texel.
+        let center = clamp(pixel, vec2(0.5), record.extent.xy - 0.5);
+        let sharp = textureSampleLevel(mirror_colour, mirror_sampler, center / record.extent.zw, slot, 0.0);
+        return vec4(sharp.rgb / environment_storage_scale(), sharp.a);
     }
     // Project the reflected ray's local slope derivatives into the mirror.
     // The projected covariance supplies a minor-axis mip and a major-axis

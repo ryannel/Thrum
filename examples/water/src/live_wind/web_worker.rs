@@ -16,8 +16,8 @@ struct BrowserWorker {
 
 thread_local! {
     static WORKERS: RefCell<Vec<Option<BrowserWorker>>> = const { RefCell::new(Vec::new()) };
-    static PREPARED: RefCell<[[Option<Vec<f64>>; PRESETS.len()]; 2]> = const {
-        RefCell::new([const { [const { None }; PRESETS.len()] }; 2])
+    static PREPARED: RefCell<[[Option<Vec<f64>>; PRESETS.len()]; 3]> = const {
+        RefCell::new([const { [const { None }; PRESETS.len()] }; 3])
     };
 }
 
@@ -71,6 +71,7 @@ impl Transport {
         message.push(&JsValue::from(match self.route {
             Route::OpenSea => 0_u32,
             Route::HighLakeCraft => 1,
+            Route::IslandMirrors => 2,
         }));
         match target {
             Target::Named(wind) => {
@@ -115,7 +116,7 @@ fn decode(route: Route, basis: &PreparedForcing, data: JsValue) -> Prepared {
         .to_vec();
     let (waves, shelter) = match route {
         Route::OpenSea => (values.as_slice(), None),
-        Route::HighLakeCraft => {
+        Route::HighLakeCraft | Route::IslandMirrors => {
             let (waves, powers) = values
                 .split_last_chunk::<16>()
                 .ok_or("missing shelter energies")?;
@@ -160,6 +161,7 @@ pub fn prepare_water_forcing(
     let route = match route_index {
         0 => Route::OpenSea,
         1 => Route::HighLakeCraft,
+        2 => Route::IslandMirrors,
         _ => return Err(JsValue::from_str("unknown water route")),
     };
     if let Some(&wind) = PRESETS.get(preset) {

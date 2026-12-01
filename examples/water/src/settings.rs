@@ -288,6 +288,7 @@ mod tests {
             .expect("direct Sun control");
         let apply_solar_time = solar_time(&mut controls).expect("solar time control");
         let mut sky = Sky {
+            camera_epoch: 0,
             exposure_compensation_ev: 0.0,
             temporal_inputs: false,
             sun_elevation_degrees: 45.0,

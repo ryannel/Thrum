@@ -5,7 +5,7 @@ use thrum_render::{
     contribution::{EffectAccess, EffectGraph, SceneSurface, SecondaryView},
 };
 
-use glam::{Mat4, Vec3, Vec4};
+use glam::{DVec3, Mat4, Vec3, Vec4};
 use thrum_render::{
     contribution::{
         ContributionFrame, QualityInvalidation, QualityKnob, QualitySettings, SecondaryViewRequest,
@@ -13,7 +13,7 @@ use thrum_render::{
     },
     synthetic::SyntheticView,
 };
-use thrum_water_model::{BodyKind, Map};
+use thrum_water_model::{Bed, BodyKind, Map};
 
 pub(crate) const COUNT: usize = 2;
 const PLANE_TOLERANCE: f64 = 1.0;
@@ -142,12 +142,54 @@ fn select(
                     closest = t;
                 }
             }
-            if let Some(first) = first {
+            if let Some(first) = first
+                && !bed_occludes(map.bed(), eye.as_dvec3(), ray.as_dvec3(), closest)
+            {
                 levels[first].pixels += 1;
             }
         }
     }
     choose(&levels, previous, count)
+}
+
+// Only march the part of the ray inside the authored bed. Sampling twice
+// per bed cell also catches the near side of ridges at oblique angles.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clipped bed interval limits the sample count"
+)]
+fn bed_occludes(bed: &Bed, eye: DVec3, ray: DVec3, hit: f64) -> bool {
+    let (origin, spacing, size) = bed.lattice();
+    let mut entry: f64 = 1.0;
+    let mut exit = hit;
+    for (axis, coordinate) in [0, 2].into_iter().enumerate() {
+        let low = origin[axis];
+        let high = low + spacing * (size[axis] - 1) as f64;
+        let start = eye[coordinate];
+        let direction = ray[coordinate];
+        if direction.abs() <= f64::EPSILON {
+            if !(low..=high).contains(&start) {
+                return false;
+            }
+        } else {
+            let a = (low - start) / direction;
+            let b = (high - start) / direction;
+            entry = entry.max(a.min(b));
+            exit = exit.min(a.max(b));
+        }
+    }
+    if entry >= exit {
+        return false;
+    }
+    let stride = 0.5 * spacing / ray.x.abs().max(ray.z.abs());
+    let steps = ((exit - entry) / stride).ceil().max(1.0) as u32;
+    (0..steps).any(|i| {
+        let t = (exit - entry).mul_add((f64::from(i) + 0.5) / f64::from(steps), entry);
+        let point = eye + ray * t;
+        bed.height([point.x, point.z])
+            .is_some_and(|height| height > point.y)
+    })
 }
 
 fn choose(

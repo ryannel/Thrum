@@ -1917,21 +1917,21 @@ def mirror_cost():
              '--test', 'proof_gpu', '--', '--nocapture'], env=env)
         data = json.loads((Path(directory) / 'mirror-cost.json').read_text())
     assert data['target'] == 'mac-metal' and data['extent'] == [2560, 1440] and not data['capture']
-    prior = {
-        'lake': 'tests/fixtures/waters/optics-cost-prior.json',
-        'sea-under-island': 'tests/fixtures/waters/island-cost.json',
-    }
     data['host'] = platform.platform()
     data['load'] = os.getloadavg()
     for view in data['views']:
-        path = prior[view['name']]
-        earlier = json.loads((ROOT / path).read_text())
-        previous = (next(v['arms'][0]['frames'] for v in earlier['views'] if v['view'] == 'lake')
-                    if view['name'] == 'lake' else earlier['arms'][0]['frames'])
-        prior_passes = mirror_pass_medians(previous)
-        view['prior'] = {'path': path, 'commit': earlier['commit'],
-                         'main_opaque_median_ms': prior_passes['synthetic forward opaque'],
-                         'pass_medians_ms': prior_passes}
+        prior = view['prior']
+        assert prior['optics_enabled'] and not prior['scene_mirror_enabled']
+        assert all(arm['camera'] == prior['camera'] for arm in view['arms']), 'cost camera changed between treatments'
+        assert all(not frame['active_levels'] for frame in prior['frames'])
+        assert all('water gather' in frame['passes_ms'] for frame in prior['frames'])
+        prior_passes = mirror_pass_medians(prior['frames'])
+        prior.update({
+            'commit': commit,
+            'treatment': 'Same authored view with the pre-mirror screen-space optics path enabled',
+            'main_opaque_median_ms': prior_passes['synthetic forward opaque'],
+            'pass_medians_ms': prior_passes,
+        })
         zero_passes = mirror_pass_medians(view['arms'][0]['frames'])
         view['summary'] = []
         view['investigations'] = []

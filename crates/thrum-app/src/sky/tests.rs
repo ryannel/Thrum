@@ -143,6 +143,7 @@ fn a_hidden_ticking_kit_world_discards_the_partial_tick_and_holds_until_commit()
 
 fn sky(elevation: f32, azimuth: f32) -> Sky {
     Sky {
+        camera_epoch: 0,
         exposure_compensation_ev: 0.0,
         temporal_inputs: false,
         sun_elevation_degrees: elevation,

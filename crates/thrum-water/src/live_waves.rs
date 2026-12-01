@@ -38,6 +38,7 @@ pub struct LiveForcing {
     shelter: VecDeque<Arc<ShelterResponse>>,
     maps: VecDeque<(u64, Arc<Map>)>,
     history_ticks: u64,
+    authored_attenuation: bool,
 }
 
 impl LiveForcing {
@@ -69,7 +70,16 @@ impl LiveForcing {
             })]),
             maps: VecDeque::new(),
             history_ticks,
+            authored_attenuation: false,
         })
+    }
+
+    /// Treat the recorded map's gains as amplitude multipliers on live shelter.
+    /// The authored value of one leaves the live shelter response unchanged.
+    #[must_use]
+    pub fn with_authored_attenuation(mut self) -> Self {
+        self.authored_attenuation = true;
+        self
     }
 
     /// Commit a prepared target and its basin energies together.
@@ -304,6 +314,7 @@ impl LiveForcing {
             prior,
             alpha: f64::from(alpha),
             shelter: self.shelter(publication).cloned(),
+            authored_attenuation: self.authored_attenuation,
             weight: publication.transition().weight_at(seconds).ok()?,
         })
     }
@@ -315,6 +326,7 @@ struct DisplayMap {
     alpha: f64,
     shelter: Option<Arc<ShelterResponse>>,
     weight: f64,
+    authored_attenuation: bool,
 }
 
 /// CPU forcing inputs associated with a submitted water view.
@@ -362,7 +374,13 @@ impl DisplayMap {
         };
         if let Some(response) = self.shelter {
             for (body, energy) in response.at(self.weight) {
-                sample.set_wave_gains(body, energy.gains()).ok()?;
+                let mut gains = energy.gains();
+                if self.authored_attenuation {
+                    for (gain, attenuation) in gains.iter_mut().zip(sample.body(body)?.gains) {
+                        *gain *= attenuation;
+                    }
+                }
+                sample.set_wave_gains(body, gains).ok()?;
             }
         }
         Some(sample)

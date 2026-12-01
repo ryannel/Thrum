@@ -883,6 +883,17 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                     "parameters":serde_json::from_str::<serde_json::Value>(&params).expect("checkpoint parameters"),
                     "engine_time":time,"sample":sample_json(&sample),
                     "exposure_words":image.exposure_gpu_words,"submitted_elapsed":image.submitted_elapsed.as_secs_f64()});
+                if matches!(settings(), Settings::Mirror(_)) {
+                    let report = fixture.report.lock().expect("water report");
+                    let views = report.submitted_mirrors.expect("prepared mirrors");
+                    record["mirror_levels"] = json!(
+                        views
+                            .into_iter()
+                            .flatten()
+                            .map(|view| view.level)
+                            .collect::<Vec<_>>()
+                    );
+                }
                 if let Some(placement) = placement {
                     placement.record(&mut record, eye, &sample);
                 }

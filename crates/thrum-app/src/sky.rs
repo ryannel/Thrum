@@ -263,6 +263,8 @@ pub struct Sky {
     pub sun_azimuth_degrees: f32,
     /// The look-at camera.
     pub camera: Camera,
+    /// Keep this identity stable through motion; change it for a camera cut.
+    pub camera_epoch: u64,
     /// Show exposure zones in place of the picture: exposed luminance in one-stop
     /// false-colour bands, grey at a metered mid-grey card, blues below, yellow to pink above.
     pub exposure_zones: bool,
@@ -587,6 +589,7 @@ impl SceneSource<SourceTick> for SkyScene {
             .map_or(self.sky.camera, |sample| (sample.0)(source, alpha));
         let view = camera
             .view(extent)?
+            .with_history_epoch(self.sky.camera_epoch)
             .with_temporal_inputs(self.sky.temporal_inputs || self.temporal_sampling);
         let view = if self.temporal_sampling {
             view.with_reconstruction(true)
@@ -828,6 +831,7 @@ impl SkyGame {
                 sun_elevation_degrees: 30.0,
                 sun_azimuth_degrees: 135.0,
                 camera,
+                camera_epoch: 0,
                 exposure_zones: false,
             },
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
