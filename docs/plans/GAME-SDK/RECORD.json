@@ -21,7 +21,10 @@
       "output": 3470,
       "turns": 1
     },
-    "at": "2026-11-30T12:37:48Z"
+    "at": "2026-11-30T12:37:48Z",
+    "items_owed": [
+      "WP22"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1612,6 +1615,15 @@
         "at": "2026-11-30T12:34:40Z"
       },
       "ends_stretch": true
+    },
+    "WP22": {
+      "definitions": "de18473569d19938028de826624b345dba1f179cf2b138f5ac65eee75bc4a268",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check workspace-tests fails on aa91bae15 (twice) in six thrum::it compile-error tests (level_content::re",
+        "at": "2026-12-01T02:41:26Z"
+      }
     }
   },
   "tasks": [
@@ -1738,11 +1750,15 @@
     {
       "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 4 Must Fix findings.\n\nA planner limited to GAME-SDK stopped. The end of its report:\nThree findings are resolved in the GAME-SDK plan. The sprite finding still requires a change to RENDER-2D WP7.\n\n1. **Retained sprites.** WP3.10 now distinguishes a timed flash from a tint. An opaque black marking must light up after the picture that starts the flash is dropped, then return to black after expiry. RENDER-2D WP7 still needs picture-local flash colour and amount, scale and offset on the GPU-interpolated row, plus an ordering bound that covers the scaled and displaced sprite.\n2. **Keyed menus.** WP6.7 now follows focus on B as the submitted menu changes from A, B to A, C, B. The adapter may rebuild the tree for the insertion, preserves B\u2019s identity and open scope, and must award B once when Enter is pressed.\n3. **Rockfall restart.** The result page opens as a modal with *Play again* focused. Both Mac and Chrome inspections require Enter to return a scored run to `Dodged 0`.\n4. **Decorative shadows.** Both target inspections compare the granite and its cast-shadow outline at two decorative angles while the camera, Sun and world transform stay fixed.\n\nI took the reviewer\u2019s suggestion to name RENDER-2D WP7 in the WP3 design table so it agrees with the scheduler. Each finding is recorded in [LOG.md](/Users/ryannel/Workspace/thrum/.git/orchestrate/verify/_PLANNER.GAME-SDK/docs/plans/GAME-SDK/LOG.md). `./dev check-docs` and `git diff --check` passed. The revisions remain uncommitted for the project-wide planner.\n\nBLOCKED: needs RENDER-2D's files What it wrote is kept in the latest stash, 'planner: The design review of GAME-SDK at .orchestrate/evidence/GAME-'; reuse what holds up.",
       "at": "2026-11-30T12:34:40Z"
+    },
+    {
+      "task": "The main-branch check workspace-tests fails on aa91bae15 (twice) in six thrum::it compile-error tests (level_content::refuses_raw_float_fields, mistakes::*, mistakes_input::*, mistakes_prefabs::*, numbers::a_float_literal_alone_cannot_initialize_a_num) with 'run rustc for the linked game: Os { code: 7, kind: ArgumentListTooLong }' at crates/thrum/tests/prefabs.rs:63. No commit broke it: compiler_dependencies() in crates/thrum/tests/mistakes.rs passes one '-L dependency=<unit>/out' per build unit under the Cargo build directory, and the long-lived main-check checkout had 6,363 debug units, so the command line exceeded ARG_MAX. The lead cleared that target, so the next run should pass, but it will recur as the build directory grows. Plan a small fix in GAME-SDK (the owner of crates/thrum) as its next work package: the fixture compile must not scale its command line with the build directory (for example only the units thrum actually links, or a rustc @argfile), with a check that holds with thousands of stale units present.",
+      "at": "2026-12-01T02:41:26Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T12:34:40Z"
+    "at": "2026-12-01T02:41:26Z"
   },
   "design_history": [
     {
