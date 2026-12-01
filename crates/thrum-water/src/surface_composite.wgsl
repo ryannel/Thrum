@@ -4,6 +4,9 @@
     if paths.mirror >= 0 {
         reactive = mirror_reactivity(paths.mirror, input.clip.xy, input.world.y,
             max(sqrt(variance), length(n.xz)), whitewater.y, reactive);
+        // Clip interpolation can leave roundoff in a stationary reprojection.
+        // At an image border even that error can put history outside the view.
+        screen_motion = select(screen_motion, vec2(0.0), abs(screen_motion) < vec2(0.001));
     }
     if switched_lens_medium(vec2<u32>(input.clip.xy), input.before_lens) {
         reactive = 1.0;

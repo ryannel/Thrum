@@ -2628,3 +2628,10 @@
   1.67 output pixels of residual travel at column 900, with a steady whole view and no craft ghost.
   The first submitted frame after the public camera cut clears water history.
   [Target proofs](../../../.orchestrate/evidence/WATERS/WP14/texel-repair/README.md).
+
+- 2026-12-01 WP14 temporal repair. Still mirrors retain the main view's temporal samples when the eye and
+  mirror plane agree with the accepted submission. The reflected footprints of moving hulls invalidate
+  history across their current and previous poses. Rounding off subpixel motion noise keeps stationary history
+  available at the viewport edge. Portable Metal at 67% kept the tracked ridge below two
+  output pixels through the held view, including the review's left slope.
+  [Target captures and measurements](../../../.orchestrate/evidence/WATERS/WP14/temporal-repair/README.md).
