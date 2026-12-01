@@ -346,7 +346,7 @@
         {
           "verdict": "fail",
           "commit": "19361a90846a77ad9ca6d5b51047d6d08c69ed80",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review-3.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "fail",
@@ -387,6 +387,41 @@
             "turns": 1
           },
           "at": "2026-12-01T08:45:50Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "dfe2d0f8a747b472d1919255165b90cba105c5b8",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "fail",
+            "WP4.3": "pass",
+            "WP4.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "A motion supervisor exit frees capacity while its capture is alive",
+              "item": "WP4.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails WP4.2. When I sent SIGTERM to the motion supervisor with an owned capture stage running in its own session, the scheduler published a failure and released the quiet claim and both capacity tickets while the stage was still alive. The scheduled exact-image handoff, the clean candidate\u2019s hardware record and the legacy cleanup check pass.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 118520,
+            "cached": 2161792,
+            "output": 9504,
+            "turns": 1
+          },
+          "at": "2026-12-01T11:42:30Z"
         }
       ],
       "authorised": {
