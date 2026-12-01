@@ -909,21 +909,21 @@
       "ends_stretch": true
     },
     "WP9": {
-      "definitions": "a152a2bfbcd6491912c636a86c946dee112bca06654d7e0e8decc2d048a2c0de",
+      "definitions": "46c49d5865b9d6ef7860eb3a6a0e62e67383539138b81ae9570509278251444a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?'",
-        "at": "2026-12-01T17:08:11Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
+        "at": "2026-12-01T19:13:44Z"
       }
     },
     "WP10": {
-      "definitions": "1862e98a446fc1e8bc56453436a7a44de0d8ca63a8312e065c4cf218e14d7dc3",
+      "definitions": "02784a7602bbbc00df922da53dbb657dfbf5be37466d0c943156a77d2a183d81",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "APPLE-PRESENTATION WP17 needs something no plan provides yet. The builder wrote: WP17 needs an integrated Apple tile can",
-        "at": "2026-12-01T15:28:36Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
+        "at": "2026-12-01T19:13:44Z"
       },
       "ends_stretch": true
     }
@@ -972,11 +972,15 @@
     {
       "task": "The owner moved full-screen 120 Hz after the V1 exit. Asked 'Keep 120 Hz full screen as a V1 gate, or move it after V1?', the owner said: 'Move it after V1'. docs/plans/VISION.md now records it (1 December entry). Replan so the V1 exit no longer waits for it: SHOWCASE WP8 (the exit) must not depend on APPLE-PRESENTATION WP17, and nothing else on the exit's road may wait on WP17 or V1-FRAME-COST WP9/WP10. Keep WP17, WP9 and WP10 as they are, to run straight after the exit; the 67% floor ('Optimise, keep 67%') still holds. The showcase's motion record at the exit should report the outstanding full-screen 120 Hz run rather than gate on it; windowed 120 Hz and everything else in the exit stay as agreed. Change only what this decision needs, in SHOWCASE, APPLE-PRESENTATION, V1-FRAME-COST and the module list.",
       "at": "2026-12-01T17:08:11Z"
+    },
+    {
+      "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1 Must Fix findings. Revise V1-FRAME-COST and APPLE-PRESENTATION wherever those findings call for a plan change.",
+      "at": "2026-12-01T19:13:44Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T17:08:11Z"
+    "at": "2026-12-01T19:13:44Z"
   },
   "design_history": [
     {
