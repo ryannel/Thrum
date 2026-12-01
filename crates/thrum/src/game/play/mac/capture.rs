@@ -98,7 +98,7 @@ pub(super) fn record(
     let mut pixels = Vec::with_capacity(128);
     let mut states = Vec::new();
     let mut inputs = Vec::new();
-    let mut dropped = None;
+    let mut discarded = Vec::new();
     let plan = plan.map(fs::read).transpose()?;
     let plan: Option<CapturePlan> = plan.as_deref().map(serde_json::from_slice).transpose()?;
     for frame in 0..128 {
@@ -120,7 +120,7 @@ pub(super) fn record(
                 return Err("the scheduled picture did not drop".into());
             }
             let _ = Hosted::readback(host);
-            dropped = Some(host.world().witness());
+            discarded.push(host.world().witness());
         } else {
             let report = offscreen.step_at(now)?;
             if !realtime && !report.submitted {
@@ -144,7 +144,8 @@ pub(super) fn record(
         std::thread::sleep(Duration::from_millis(1));
     }
     let omissions = offscreen.omissions();
-    if omissions > u64::from(dropped.is_some()) || pictures.len() != usize::try_from(submitted)? {
+    if omissions > u64::try_from(discarded.len())? || pictures.len() != usize::try_from(submitted)?
+    {
         return Err(format!(
             "incomplete submitted-output capture: {} / {submitted}, {omissions} omissions",
             pictures.len()
@@ -169,7 +170,8 @@ pub(super) fn record(
         "pictures": pictures,
         "world": states,
         "inputs": inputs,
-        "dropped": dropped,
+        "dropped": discarded.first(),
+        "discards": discarded,
         "tap_omissions": omissions,
     });
     fs::write(

@@ -2,7 +2,7 @@
 // The direct route consumes the starter's authored random inputs recorded
 // before counting, then independently drives control, fall and lifecycle.
 
-use std::{convert::Infallible, result::Result, sync::Arc, time::Duration};
+use std::{convert::Infallible, num::NonZeroUsize, result::Result, sync::Arc, time::Duration};
 
 use thrum::TestGame;
 use thrum_app::{Edits, Game as App, GameError, Gpu, Prepared, offscreen::Offscreen};
@@ -11,9 +11,9 @@ use thrum_core::{
     StableId, WorldEpoch,
     sim::{
         Access, AccessKey, AccessMode, ComponentKey, ComponentRegistry, ComponentSchemaId, Edit,
-        EditWriter, GameRuntime, PublicationPage, ReadPermit, RegisteredSystem, Stage,
-        StructuralPermit, SystemId, SystemSpec, TickGame, WorldAdvance, WorldPublication,
-        WorldRead, WritePermit,
+        EditWriter, GameRuntime, HistoryGame, PublicationPage, ReadPermit, RegisteredSystem,
+        RuntimeHistory, Stage, StructuralPermit, SystemId, SystemSpec, TickGame, WorldAdvance,
+        WorldPublication, WorldRead, WritePermit,
     },
 };
 use thrum_render::{
@@ -40,8 +40,10 @@ const SHIP: StableId = StableId(0);
 const STRUCTURE: u64 = 1;
 const MOVE: SystemId = SystemId(1);
 const PERIOD: Duration = Duration::from_nanos(16_666_667);
-const WARM: u32 = 60;
-const END: u32 = 180;
+const HISTORY: usize = 512;
+const WARM: u32 = 560;
+const SAMPLES: u32 = 120;
+const END: u32 = WARM + SAMPLES;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Body {
@@ -82,10 +84,35 @@ impl TickGame for Reference {
     fn apply(&mut self, _: &WorldRead<'_>, _: u64, _: &Candidate) {}
 }
 
+impl HistoryGame for Reference {
+    type HistoryState = ();
+    type HistoryRecord = ();
+    type TickRequest = ();
+
+    fn history_revision(&self) -> u64 {
+        0
+    }
+    fn history_state(&self) -> &() {
+        &()
+    }
+    fn restore_history_state(&mut self, (): &()) {}
+    fn new_history_record(&self) {}
+    fn record_history_tick(&self, (): &(), (): &mut ()) {}
+    fn prepare_history_tick(
+        &mut self,
+        _: &GameRuntime<Self>,
+        _: u64,
+        (): &(),
+    ) -> Result<(), Infallible> {
+        Ok(())
+    }
+}
+
 struct DirectWorld {
     runtime: GameRuntime<Reference>,
     game: Reference,
     candidate: Candidate,
+    history: RuntimeHistory<(), ()>,
 }
 
 impl DirectWorld {
@@ -128,8 +155,8 @@ impl DirectWorld {
                         }
                     } else {
                         debug_assert_eq!(id, SHIP);
-                        let axis = if (61..=120).contains(&tick) { -9 } else { 9 };
-                        body.at.x = (body.at.x + num(axis as f32) * (num(1.0) / num(60.0)))
+                        let axis = if direction(tick) { 9 } else { -9 };
+                        body.at.x = (body.at.x + Num::from(axis) * (num(1.0) / num(60.0)))
                             .clamp(num(-11.25), num(11.25));
                     }
                     world.put(&game.write, handle, body).unwrap();
@@ -167,15 +194,19 @@ impl DirectWorld {
         };
         let mut candidate = Candidate::default();
         runtime.publish_initial(&mut game, &mut candidate);
+        let history = RuntimeHistory::new(&runtime, &game, NonZeroUsize::new(HISTORY).unwrap());
         Ok(Self {
             runtime,
             game,
             candidate,
+            history,
         })
     }
 
     fn step(&mut self) -> Result<u64, Failure> {
-        Ok(self.runtime.step(&mut self.game, &mut self.candidate)?)
+        self.history
+            .step(&mut self.runtime, &mut self.game, &mut self.candidate, &())?;
+        Ok(self.runtime.tick())
     }
 }
 
@@ -430,11 +461,19 @@ impl App for DirectApp {
     fn observe(&mut self, (): ()) {}
 }
 
+fn direction(tick: u64) -> bool {
+    ((tick - 1) / 60).is_multiple_of(2)
+}
+
 fn turn(frame: u32) -> Option<(Key, Key)> {
-    match frame {
-        1 | 121 => Some((Key::D, Key::A)),
-        61 => Some((Key::A, Key::D)),
-        _ => None,
+    if (frame - 1).is_multiple_of(60) {
+        Some(if direction(u64::from(frame)) {
+            (Key::D, Key::A)
+        } else {
+            (Key::A, Key::D)
+        })
+    } else {
+        None
     }
 }
 fn sdk_tick(game: &mut TestGame, at: u32) -> thrum::Result {
@@ -558,7 +597,7 @@ fn actual_rockfall_and_direct_engine() -> Result<(), Failure> {
         prior = live;
     }
     println!(
-        "compared all {END} endpoints; {} random spawn inputs",
+        "compared all {END} endpoints; {} random spawn inputs; warmed {WARM} ticks with {HISTORY} retained",
         drops.len()
     );
     println!("ticks=120 sdk={sdk_ticks:?} engine={direct_ticks:?}");
@@ -566,7 +605,7 @@ fn actual_rockfall_and_direct_engine() -> Result<(), Failure> {
         "SDK extra allocation calls: spawn/despawn ticks={extra_lifecycle}, other ticks={extra_other}"
     );
     let mut sdk_frames = Allocations::default();
-    game().__measure_offscreen(turn, |adapter, drive| {
+    game().__measure_offscreen(WARM, SAMPLES, turn, |adapter, drive| {
         println!("SDK device={adapter}");
         let (result, measured) = count(drive);
         sdk_frames = measured;

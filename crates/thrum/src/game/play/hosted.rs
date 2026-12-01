@@ -345,6 +345,7 @@ impl World {
             value.0.name()
         });
         let (set, _) = game.authority.program.level(state.scene);
+        let looks = game.screen.looks.borrow();
         let tile_sheets: std::collections::BTreeSet<_> = state
             .level
             .drawn_layers(set)
@@ -360,7 +361,8 @@ impl World {
             "clip": active.map(|playing| playing.clip.label.unwrap_or("clip")),
             "camera": camera.centre,
             "damping": camera.damping.num().float(),
-            "bursts": game.screen.looks.borrow().bursts.len(),
+            "bursts": looks.bursts.len(),
+            "burst_effects": looks.bursts.iter().map(|burst| burst.effect.label).collect::<Vec<_>>(),
             "tile_sheets": tile_sheets,
             "scene_type": scene_type,
             "scene_references": scene_references,

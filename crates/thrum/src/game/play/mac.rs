@@ -13,6 +13,8 @@ use crate::{Error, Result};
 
 pub(super) fn measure(
     game: Game,
+    warmup: u32,
+    pictures: u32,
     keys: impl Fn(u32) -> Option<(crate::Key, crate::Key)>,
     measure: impl FnOnce(&str, &mut dyn FnMut() -> Result) -> Result,
 ) -> Result {
@@ -49,11 +51,17 @@ pub(super) fn measure(
         }
         wait_frames(&mut offscreen).map_err(|error| invalid(&error))
     };
-    for frame in 1..=60 {
+    let end = warmup
+        .checked_add(pictures)
+        .ok_or_else(|| invalid(&"too many pictures"))?;
+    if pictures == 0 {
+        return Err(invalid(&"no pictures to measure"));
+    }
+    for frame in 1..=warmup {
         submit(frame)?;
     }
     measure(&capabilities.adapter().name, &mut || {
-        for frame in 61..=180 {
+        for frame in warmup + 1..=end {
             submit(frame)?;
         }
         Ok(())

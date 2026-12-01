@@ -289,6 +289,11 @@ pub(crate) struct Dressing {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Burst {
+    #[cfg_attr(
+        not(all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))),
+        expect(dead_code, reason = "only the play host records effect identities")
+    )]
+    pub(crate) effect: EffectAsset,
     pub(crate) color: Color,
     pub(crate) position: Vec2,
     pub(crate) duration: f32,
@@ -503,10 +508,11 @@ impl Draw2d<'_> {
     ///     draw.burst(thrum::EffectAsset::new("dust"), thrum::vec2(0, 1));
     /// }
     /// ```
-    pub fn burst(&mut self, _effect: EffectAsset, position: Vec2) -> BurstDraw<'_> {
+    pub fn burst(&mut self, effect: EffectAsset, position: Vec2) -> BurstDraw<'_> {
         let mut looks = self.looks.borrow_mut();
         let index = looks.bursts.len();
         looks.bursts.push(Burst {
+            effect,
             color: Color::rgb(0.8, 0.85, 1.0),
             position,
             duration: 0.25,

@@ -18,7 +18,7 @@ impl Game {
     /// ```no_run
     /// # #[cfg(target_os = "macos")]
     /// fn measure(game: thrum::Game) -> thrum::Result {
-    ///     game.__measure_offscreen(|_| None, |_, submit| submit())
+    ///     game.__measure_offscreen(60, 120, |_| None, |_, submit| submit())
     /// }
     /// ```
     ///
@@ -28,10 +28,12 @@ impl Game {
     #[doc(hidden)]
     pub fn __measure_offscreen(
         self,
+        warmup: u32,
+        pictures: u32,
         keys: impl Fn(u32) -> Option<(crate::Key, crate::Key)>,
         measure: impl FnOnce(&str, &mut dyn FnMut() -> Result) -> Result,
     ) -> Result {
-        mac::measure(self, keys, measure)
+        mac::measure(self, warmup, pictures, keys, measure)
     }
 
     /// Play the game through the platform's normal shell.
