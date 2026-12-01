@@ -391,7 +391,7 @@
         {
           "verdict": "fail",
           "commit": "dfe2d0f8a747b472d1919255165b90cba105c5b8",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review-4.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "fail",
@@ -422,6 +422,34 @@
             "turns": 1
           },
           "at": "2026-12-01T11:42:30Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "14d80940951accc5c48da94c6e1c5215e3f132ec",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass"
+          },
+          "summary": "WP4 passes all four items. On the review Mac, the quiet claim and the GPU and merge tickets stayed held after the supervisor exited and until its detached capture exited. The exact-image scheduler attributed a repeated mismatch to the requested commit, and the clean hardware candidate accounted for all 42 native comparisons and 1,924 Chrome samples.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 110735,
+            "cached": 2745856,
+            "output": 9866,
+            "turns": 1
+          },
+          "at": "2026-12-01T14:07:28Z"
         }
       ],
       "authorised": {
@@ -455,6 +483,13 @@
           "output": 104613,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "14d80940951accc5c48da94c6e1c5215e3f132ec",
+        "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+        "checked": "dfec7b20506e634c33f0dfd3d68e3b890994eada",
+        "at": "2026-12-01T14:07:28Z"
       }
     }
   },

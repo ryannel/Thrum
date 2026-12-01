@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
@@ -224,7 +224,7 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP4/detached-motion/quiet-motion.log",
           "ask": "Read the controlled quiet-job tests for three independent runs. In the first, the scheduler receives SIGTERM after M2 records a digest failure, while a stage is draining. Does the published verdict retain the failure and its reason on the original run and revision? In the second, the motion supervisor receives SIGTERM while its capture lives in its own session. In the third, the verifier is killed while a stage it started is alive. In each run, do the quiet claim and the GPU and merge tickets exclude competing work while the surviving child or stage lives, then become available after it exits? Do the admission fixtures show that a missed window stays due and neither ordinary check can start or claim motion coverage?",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md"
         },
         {
@@ -251,14 +251,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "A motion supervisor exit frees capacity while its capture is alive",
-          "item": "WP4.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
