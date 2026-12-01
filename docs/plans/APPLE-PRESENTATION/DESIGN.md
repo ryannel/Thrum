@@ -1284,8 +1284,12 @@ callback for five of 721 intervals at a load of 4, and sent none or a late one f
 So the takes that decide are made in one sitting with the other builders paused, which
 [the settings](../../../ORCHESTRATE.md#targets) allow where a design asks for it by name because smoothness at
 1x is judged in it. The builder prepares the release and other proofs first, then ends `BLOCKED` asking
-the lead for the sitting. Before the first take, the lead holds new admission and verifies that active main
-checks and their build workers have drained. Record the observed load through the last take.
+the lead for the sitting. Keep a timestamped record of the lead's builder pause, hold on new admission and
+confirmation that active main checks and their build and test workers have finished. For each selection take,
+closing attempt and D17.6 timing arm, match its run window to that record and to process activity during the
+take. Admit the take only when those records establish the drain and show no overlapping repository work.
+Keep an unverified or overlapping take with its load and reason for exclusion, then repeat the same take
+after verifying the drain. Only admitted takes count towards a step decision or the quiet timing result.
 
 - **A take** runs the capture-off release game at full screen on the built-in display: the Apple recipe,
   MetalFX, EDR, the governor on, and a requested frame rate of 120 Hz that no launch setting forced. It is
@@ -1297,7 +1301,12 @@ checks and their build workers have drained. Record the observed load through th
 - **A step holds** when two D17.2 selection takes on each route serve every refresh interval from the route's
   first tick to its last. A frame-side miss in a D17.2 selection take or an unforced D17.2 closing attempt
   at that step rules it out.
-  Frame-side causes are both frame slots occupied, no drawable acquired, or a late or shared present call.
+  Frame-side causes are both frame slots occupied, no drawable acquired, a late or shared present call,
+  or an admitted frame that reached encode/submit and completed without a present call. For an empty
+  `encode_submit` interval, trace the target's request through worker admission and completion to confirm
+  the omission. If attribution is unclear, keep the take and repeat the same route, step and configuration
+  with the request and worker trace. Keep the step undecided until the cause is established. A clean repeat
+  alone cannot explain the original miss.
   A selection or closing take that misses only because the display link sent a callback late or not at all
   is the host's. It is kept, listed and made again.
 - **The step chosen is the largest that holds, and every larger step is ruled out.** Selection takes use the
@@ -1320,11 +1329,14 @@ checks and their build workers have drained. Record the observed load through th
 What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. When a frame
 reached the panel is `SHOWCASE` WP8.6's to witness, from OS-reported presented intervals.
 
-The 1 December sitting supplied D17.6's matched historical pair for the ATMOSPHERE WP16 redraw parent and
-producer on the governed exit at 67% and 120 Hz, with the same admission policy. Four mandatory refreshes
-matched on route inputs, due stages, tier and drawn extent. Their median redraw-minus-WP16 saving was
-+2.032454 ms across the producer and affected readers. Retain the raw timings and misses from both arms
-for D17.6. D17.2 selects the scale from fresh takes on the WP10 candidate.
+**The ATMOSPHERE timing pair (D17.6).** During the drained WP17 sitting after the WP10 handoff, run the
+redraw parent and the ATMOSPHERE WP16 producer on the same host admission policy, each on the governed exit
+flythrough at 67% output and 120 Hz. Match mandatory refreshes by route inputs, due stages, governor tier
+and drawn extent. For each match subtract WP16's GPU time from the parent's, summing the producer and all
+affected readers on each submission, including shifted reads and writes. Report the signed median in
+milliseconds, whether positive, negative or zero. Retain both arms' timings and misses. D17.2 decides cadence
+from its own selection and closing takes. The 1 December pair (+2.032454 ms across four matched refreshes)
+remains the historical under-load comparison because repository builds and tests overlapped the timing arms.
 [Matched refreshes](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/atmosphere-pair.json) ·
 [WP16 comparison](../ATMOSPHERE/DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
 
@@ -1354,7 +1366,7 @@ page asks for it and says how to see the chosen step beside 100% with the launch
 
 **The cost on record.** The pass table of the planner's record is taken again, on both routes, as a tripwire:
 each pass's GPU time, the timed span against 8.33 ms, the governor's render scale and tier, and the host's
-load. It sets no budget. A timing is taken while other builders work
+load. It sets no budget. These D17.5 cost timings are taken while other builders work
 ([the settings](../../../ORCHESTRATE.md#targets)), and from the sitting until WP17 is Ready for Review they
 are paused, so the record is made before the sitting, from witness takes on the integrated WP10 candidate
 with WP17's rate change. Record that pre-sitting release's source revision and executable SHA-256 when it is

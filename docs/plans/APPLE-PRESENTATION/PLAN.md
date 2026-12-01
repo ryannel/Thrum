@@ -116,9 +116,12 @@ Resume the unmerged WP17 work at `4680422f5c42` after `V1-FRAME-COST:WP10` deliv
 [qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10).
 Integrate that source with WP17’s rate change and WP20’s admission once. Verify the release identity and
 retain fresh D17.5 under-load witnesses for both routes at each eligible step. Start a new sitting directory
-and verify the lead has drained active main checks and builds. Repeat the full selection ladder under the
-largest-step rule and 67% floor, then take the unforced closing runs, capture D17.3’s cues and complete the ledger.
-Carry the D17.1 proof and D17.6 historical matched pair from the saved branch through integration.
+and record the lead's drain of main checks and their workers. Verify the drain against process activity
+during each selection take, closing attempt and timing arm. Retain and repeat any take with overlapping
+repository work or unverified drain. Apply the largest-step rule down to the 67% floor, take the unforced
+closing runs at the selected step, capture D17.3’s cues and complete the ledger.
+Carry the D17.1 proof through integration. During this sitting, rerun the redraw parent and WP16 producer
+at 67% on the governed exit for D17.6. Keep the 1 December pair as the under-load result.
 [1 December handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
 
 [The planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) has four takes at

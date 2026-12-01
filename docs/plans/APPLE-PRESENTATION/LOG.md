@@ -883,3 +883,13 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   successful unforced closing takes at 85% must identify the release that merges.
 
 - 2026-12-01 WP17 now waits for V1-FRAME-COST WP10. The next selection, closing and pre-sitting cost takes use the new integrated candidate. The saved branch at `4680422f5c42` holds the D17.1 proof and the D17.6 historical pair from the failed WP4 sitting. [Handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-handoff.md)
+
+- 2026-12-01 Design review, Must Fix 1. D17.2 now requires the lead's drain record and process evidence
+  for the window of each selection and closing take. The occupied-slot miss in the 85% valley take with
+  the sea test worker would require a quiet repeat before deciding 85%.
+- 2026-12-01 Design review, Must Fix 2. The 1 December redraw-minus-WP16 median of +2.032454 ms stays
+  on record as measured under load. D17.6 requires fresh timings from both arms during the drained WP17
+  sitting and accepts the signed median on matched mandatory exit refreshes at 67%, including zero.
+- 2026-12-01 Design review, Must Fix 3. D17.2 now rules out a step when the request and worker records
+  confirm an admitted frame reached encode/submit and made no present call. An unexplained empty interval
+  requires a traced repeat at the same step and a resolved cause before the step decision.
