@@ -833,12 +833,12 @@
       }
     },
     "WP8": {
-      "definitions": "d1f8997767cf4be41827432c1b02ea62d97fa306a8bc102072193d72e427a206",
+      "definitions": "7748f22fc8c0ba8e9a11700bbfb0679c22ab64770958def9b43733542d7cc769",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-",
-        "at": "2026-12-01T11:56:14Z"
+        "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1",
+        "at": "2026-12-01T12:11:30Z"
       },
       "ends_stretch": true
     }
@@ -875,11 +875,15 @@
     {
       "task": "V1-FRAME-COST WP4 has failed review 4 times (latest .orchestrate/evidence/V1-FRAME-COST/WP4-review.md on build/v1-frame-cost-wp7, 1 Dec 12:49). The cross-order host screen is now correct and both Apple tile routes have matched repeats that support the 67% handoff to APPLE-PRESENTATION WP17. What fails: Mac Portable and Chrome repeat spread is unmeasured. Their bounded replacement attempts (three per block, per the lead's steer) stopped on host-load drift on the shared machine, and three Portable launches failed with a target/readback generation, grid or exposure mismatch. The evaluator marks those four rows unavailable, and the reviewer correctly says that completion condition must be in the plan. Lead's decision within the approved scope, proportional to risk: amend WP4.1 and WP4.2 so the Apple tile repeat spread is required (it drives WP17), while Mac Portable and Chrome repeat spread may be reported unavailable after bounded attempts on the shared machine, with host traces and attempt records retained and the rows handed to WP8. Make WP8 own the Portable launch generation/grid/exposure mismatch as a defect to diagnose and fix, and own measuring the Portable and Chrome spread when the machine allows. Keep every passing item and its evidence.",
       "at": "2026-12-01T11:56:14Z"
+    },
+    {
+      "task": "The design review of V1-FRAME-COST at .orchestrate/evidence/V1-FRAME-COST/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-01T12:11:30Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-01T11:56:14Z"
+    "at": "2026-12-01T12:11:30Z"
   },
   "design_history": [
     {
