@@ -394,7 +394,33 @@
         "task": "BASELINE-GUARD WP4 has failed WP4.2 in three reviews in a row (1 Dec), each time on a new process-kill ordering: hourly ",
         "at": "2026-12-01T08:51:05Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "e950bdcf3188a98468281889812b46268e2e93b3",
+        "checked": "e950bdcf3188a98468281889812b46268e2e93b3",
+        "at": "2026-12-01T10:53:05Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 284392,
+          "cached": 52883840,
+          "output": 78539,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 284392,
+          "cached": 52883840,
+          "output": 78539,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
