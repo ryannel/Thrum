@@ -149,8 +149,8 @@ impl PlacedSky {
         self
     }
 
-    pub(crate) fn profile(&self) -> ShadeConfig {
-        self.profile.clone().unwrap_or_else(super::shade_config)
+    pub(crate) fn profile(&self) -> Option<&ShadeConfig> {
+        self.profile.as_ref()
     }
 
     /// Current placed-stack residency observations, once the scene is prepared.

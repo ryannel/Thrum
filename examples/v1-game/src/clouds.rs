@@ -191,11 +191,16 @@ impl CloudSelection {
     }
 
     pub(crate) fn profile(self, shapes: Option<&PlacedSky>) -> ShadeConfig {
-        let mut config = shapes.map_or_else(shade_config, PlacedSky::profile);
+        let authored = shapes.and_then(PlacedSky::profile);
+        let mut config = authored.cloned().unwrap_or_else(shade_config);
         if self.local_volumes() {
             config.volume.size = 192;
-            config.weather.size = 128;
-            config.weather.texels = WEATHER_TEXELS.to_vec();
+            // Authored weather windows can bound the number of hashed placement
+            // blocks, so apply the local-volume defaults only to the default sky.
+            if authored.is_none() {
+                config.weather.size = 128;
+                config.weather.texels = WEATHER_TEXELS.to_vec();
+            }
             config.sun.size = 96;
             // Keep lobe-scale nodes along grazing Sun rays even in the
             // far window. The three windows share the same bounded row updates.
