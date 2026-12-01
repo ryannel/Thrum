@@ -198,9 +198,9 @@ def supervise_motion(revision, folder, pending, daily):
     tree = Path.cwd()
     before = set(tree.glob(MOTION_RECORD))
     command = device_command([sys.executable, 'scripts/exact_baselines.py', 'motion', '--reservation', folder.name])
-    # Share the supervisor's session, so either surviving process can identify
-    # and drain every capture group even if its original parent has exited.
-    with subprocess.Popen(command, process_group=0, env=capture_environment(),
+    # Both cleanup paths know the run token before spawn. A stage inherits it
+    # even if it leaves the supervisor's session and is later reparented.
+    with subprocess.Popen(command, process_group=0, env=capture_environment(folder.name),
                           stdin=subprocess.DEVNULL) as child:
         try:
             while (code := child.poll()) is None:
@@ -208,7 +208,7 @@ def supervise_motion(revision, folder, pending, daily):
                     code = child.poll()
                     break
         finally:
-            drain_capture(os.getsid(0), tree)
+            drain_capture(os.getsid(0), tree, owner=folder.name)
     result = motion_result(tree, revision, folder, before, code)
     put(folder / 'supervisor-result.json', result)
     # EOF without an acknowledgement transfers publication to the supervisor.
@@ -234,9 +234,8 @@ def motion_child(loop, root, revision, folder, pending, daily, descriptors):
                 if receipt.is_file():
                     yield read(receipt)
                 else:
-                    # The supervisor exited before reporting cleanup. Its PID
-                    # is also the capture session ID, including before receipt.
-                    drain_capture(supervisor.pid, tree)
+                    # The supervisor can exit before reporting any child PIDs.
+                    drain_capture(supervisor.pid, tree, owner=folder.name)
                     yield motion_result(tree, revision, folder, before, supervisor.returncode, supervisor_lost=True)
                 with suppress(BrokenPipeError):
                     supervisor.stdin.write(b'1')

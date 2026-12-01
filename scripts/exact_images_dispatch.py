@@ -288,15 +288,15 @@ def stop_verifier(loop, child):
             loop.stop_leftovers(group)
 
 
-def capture_processes(session, checkout, legacy_owner):
+def capture_processes(session, checkout, owner):
     """Find live members even if the verifier exited and its stages were reparented."""
     options = ['-axww']
-    if legacy_owner:
-        # Older stage wrappers call setsid but inherit the verifier environment.
+    if owner:
+        # A detached stage can leave the session while inheriting the capture environment.
         options.append('-E' if sys.platform == 'darwin' else 'e')
     snapshot = subprocess.check_output(['ps', *options, '-o', 'pid=,pgid=,stat=,args='],
                                        text=True, errors='replace')
-    marker = f'ORCHESTRATE_CAPTURE_OWNER={legacy_owner}'
+    marker = f'ORCHESTRATE_CAPTURE_OWNER={owner}'
     groups = set()
     launcher = False
     scratch = str(checkout.resolve() / 'tmp/baseline-guard') + '/'
@@ -313,7 +313,7 @@ def capture_processes(session, checkout, legacy_owner):
         if len(fields) == 4 and fields[3].startswith(scratch) and '/ThrumCapture.app/Contents/MacOS/Launcher' in fields[3]:
             launcher = True
         try:
-            owned = legacy_owner and len(fields) == 4 and marker in fields[3].split()
+            owned = owner and len(fields) == 4 and marker in fields[3].split()
             if group != own_group and (owned or os.getsid(pid) == session):
                 groups.add(group)
         except ProcessLookupError:
@@ -321,11 +321,11 @@ def capture_processes(session, checkout, legacy_owner):
     return groups, launcher
 
 
-def drain_capture(session, checkout, *, legacy_owner=None):
-    """Reap session groups and wait for the detached browser supervisor before releasing capacity."""
+def drain_capture(session, checkout, *, owner=None):
+    """Reap owned groups and wait for the detached browser supervisor before releasing capacity."""
     kill_at = time.monotonic() + 3
     while True:
-        groups, launcher = capture_processes(session, checkout, legacy_owner)
+        groups, launcher = capture_processes(session, checkout, owner)
         if not groups and not launcher:
             return
         signum = signal.SIGTERM if time.monotonic() < kill_at else signal.SIGKILL
@@ -337,8 +337,11 @@ def drain_capture(session, checkout, *, legacy_owner=None):
         time.sleep(0.1)
 
 
-def capture_environment():
-    return {**os.environ, 'ORCHESTRATE_CAPTURE_SESSION': '1'}
+def capture_environment(owner=None):
+    environment = {**os.environ, 'ORCHESTRATE_CAPTURE_SESSION': '1'}
+    if owner:
+        environment['ORCHESTRATE_CAPTURE_OWNER'] = owner
+    return environment
 
 
 def capacity_descriptors(common, names=(WORKER_LOCK, 'chrome', 'gpu')):
@@ -384,14 +387,12 @@ def run_verifier(tree, worker, loop, identity, stopping):
     before = set(scratch.glob('verify-*/record.json'))
     progress = tree / 'scripts/capture_progress.py'
     legacy_owner = None
-    environment = capture_environment()
     if not progress.is_file() or 'ORCHESTRATE_CAPTURE_SESSION' not in progress.read_text():
         legacy_owner = uuid4().hex
-        environment['ORCHESTRATE_CAPTURE_OWNER'] = legacy_owner
     with log.open('w') as stream:
         command = device_command([sys.executable, 'scripts/exact_baselines.py', 'verify', '--full'])
         with subprocess.Popen(command, cwd=tree, start_new_session=True,
-                              env=environment,
+                              env=capture_environment(legacy_owner),
                               pass_fds=capacity_descriptors(Path(identity['common'])),
                               stdout=stream, stderr=subprocess.STDOUT) as child:
             try:
@@ -406,7 +407,7 @@ def run_verifier(tree, worker, loop, identity, stopping):
                 # SIGTERM first so those groups can stop before the worker releases capacity.
                 if child.poll() is None:
                     stop_verifier(loop, child)
-                drain_capture(child.pid, tree, legacy_owner=legacy_owner)
+                drain_capture(child.pid, tree, owner=legacy_owner)
     records = sorted(set(scratch.glob('verify-*/record.json')) - before)
     if len(records) != 1:
         return 1, f'exact verifier exited {child.returncode} without one run record: {log.read_text()[-3000:]}'

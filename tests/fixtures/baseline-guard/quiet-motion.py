@@ -38,7 +38,8 @@ marker.write_text(str(os.getpid()))
 marker.replace(state / 'live-motion')
 while not (state / 'release-motion').exists(): time.sleep(0.02)
 """
-    child = subprocess.Popen([sys.executable, '-c', command, str(state)], process_group=0)
+    scope = {'start_new_session': True} if case == 'interrupt-detached' else {'process_group': 0}
+    child = subprocess.Popen([sys.executable, '-c', command, str(state)], **scope)
     deadline = time.monotonic() + 10
     while not (state / 'live-motion').exists() and time.monotonic() < deadline:
         time.sleep(0.02)
@@ -63,7 +64,7 @@ def stage(command, *, root, environment, stream, name, output, baseline, motion)
                 'revision': claim['revision'], 'binary_sha256': verifier.sha(root / 'target/release/v1-game'),
                 'diff_sha256': hashlib.sha256(b'').hexdigest()}
     code = 0
-    if name == 'apple_tile_m1' and case == 'interrupt-live':
+    if name == 'apple_tile_m1' and case in ('interrupt-live', 'interrupt-detached'):
         cleanup_stage().wait()
     if name == 'apple_tile_m2':
         if case in ('interrupted', 'interrupted-corrupt'):

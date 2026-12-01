@@ -1184,12 +1184,15 @@ raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or N
                 time.sleep(0.025)
             self.fail(f'did not observe {description}')
 
-        for victim, signum in (('publisher', signal.SIGTERM), ('supervisor', signal.SIGTERM),
-                              ('verifier', signal.SIGKILL), ('scheduler', signal.SIGKILL)):
+        for victim, signum, capture_case in (
+                ('publisher', signal.SIGTERM, 'orphan-corrupt'),
+                ('supervisor', signal.SIGTERM, 'interrupt-detached'),
+                ('verifier', signal.SIGKILL, 'interrupt-live'),
+                ('scheduler', signal.SIGKILL, 'interrupt-live')):
             with self.subTest(victim=victim, signal=signum.name):
                 for marker in (live, release, cleaning):
                     marker.unlink(missing_ok=True)
-                mode.write_text('orphan-corrupt' if victim == 'publisher' else 'interrupt-live')
+                mode.write_text(capture_case)
                 runner_revision = '' if victim == 'publisher' else revision
                 tree = state / 'main-checks/native-motion/checkout'
                 before = set(tree.glob(motion.MOTION_RECORD))
@@ -1211,8 +1214,14 @@ raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or N
                             supervisor, = [int(cols[0]) for row in processes.splitlines()
                                            if len(cols := row.split(None, 2)) == 3 and cols[1] == str(process.pid)
                                            and '--supervise-motion ' in cols[2]]
+                            stage_session = os.getsid(stage)
+                            supervisor_session = os.getsid(supervisor)
+                            self.assertEqual(stage_session, stage)
+                            self.assertNotEqual(stage_session, supervisor_session)
+                            print(f'before SIGTERM: capture session {stage_session}, '
+                                  f'supervisor session {supervisor_session}', flush=True)
                             os.kill(supervisor, signum)
-                            wait(cleaning.is_file, 'scheduler draining the supervisor session')
+                            wait(cleaning.is_file, 'scheduler draining the separate capture session')
                             self.assertIsNone(process.poll())
                         elif victim == 'verifier':
                             verifier = int((state / 'verifier-pid').read_text())
@@ -1232,6 +1241,9 @@ raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or N
                         self.assertEqual(blocked['result'], 'unjudged')
                         self.assertIn('another quiet reservation', blocked['reason'])
                         self.assertFalse((motion_state / 'passes' / f'{revision}.json').exists())
+                        if victim == 'supervisor':
+                            print(f'after SIGTERM: capture {stage} alive with quiet claim and GPU and merge tickets',
+                                  flush=True)
                         release.touch()
                         if victim in ('supervisor', 'verifier'):
                             self.assertEqual(process.wait(timeout=10), 1)
@@ -1244,6 +1256,8 @@ raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or N
                 self.assertFalse(loop.pid_alive(stage))
                 self.assertIsNone(loop.quiet_claim(self.root))
                 self.assertFalse(quiet.exists())
+                if victim == 'supervisor':
+                    print(f'after capture {stage} exited: quiet claim and GPU and merge tickets released')
                 result = json.loads((run / 'dispatch.json').read_text())
                 self.assertEqual((result['revision'], result['run']), (revision, run.name))
                 if victim == 'scheduler':
