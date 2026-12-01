@@ -376,13 +376,14 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The portable Sun filter reproduces Chrome’s retained day scene-linear frames (ATMOSPHERE WP17): Ready for Review · [plan](ATMOSPHERE/PLAN.md)
 - Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome (WATERS WP14): Not Started · [plan](WATERS/PLAN.md)
 - The owner accepts the fair-weather sky in both valley pans (CLOUDS WP26): Not Started · [plan](CLOUDS/PLAN.md)
-- Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13): Ready for Review · [plan](RIVERS/PLAN.md) · [latest review](../../.orchestrate/evidence/RIVERS/WP13-review.md)
+- RIVERS WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool: Blocked: Needs Context: What visual direction should the next WP6.14 candidate use to carry the wet approach over the lip and dissolve the lower sheet into the plunge pool on both targets? The lead finds the missing fact, or asks you for it
 - Water tests leave the next merge eligible for cache reuse and the configured check finishes sooner (GATE-TIME WP22): Not Started · [plan](GATE-TIME/PLAN.md)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): Not Started · [plan](GAME-SDK/PLAN.md)
 - WP17 receives the integrated frame and its measured cost on both routes (V1-FRAME-COST WP4): In Progress · [plan](V1-FRAME-COST/PLAN.md) · [latest review](../../.orchestrate/evidence/V1-FRAME-COST/WP4-review.md)
 
 ### Recently done
 
+- Explain the dry lip and boxy sides of the parked waterfall (RIVERS WP13), 1 Dec · [review](../../.orchestrate/evidence/RIVERS/WP13-review.md)
 - A visitor takes the water from glassy calm to gale, raises and lowers the lake, and goes from dawn to night with the controls, and it holds up in motion, on the Mac and in Chrome (WATERS WP10), 30 Nov · [review](../../.orchestrate/evidence/WATERS/WP10-review.md)
 - A frame function can dress a moving world sprite while the GPU interpolates its pose (RENDER-2D WP7), 30 Nov · [review](../../.orchestrate/evidence/RENDER-2D/WP7-review.md)
 - The residual comparison records what can land at 67% output (V1-FRAME-COST WP7), 30 Nov · [review](../../.orchestrate/evidence/V1-FRAME-COST/WP7-review.md)
@@ -512,8 +513,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Small water checks leave the full sea grids to the long tier (WATERS WP17), 24 Nov · review `.orchestrate/evidence/WATERS/WP17-review.md` (cleared)
 - Chart gauges and solver determinism run within the fast-suite limit (RIVERS WP9), 24 Nov · review `.orchestrate/evidence/RIVERS/WP9-review.md` (cleared)
 - Highlights go brighter than SDR white on the built-in XDR display (APPLE-PRESENTATION WP6), 24 Nov · review `.orchestrate/evidence/APPLE-PRESENTATION/WP6-review.md` (cleared)
-- The world lane’s resume origin is proved without real-time pacing (EFFECT-GRAPH WP5), 24 Nov · review `.orchestrate/evidence/EFFECT-GRAPH/WP5-review.md` (cleared)
-- A small in-memory match catches reliable-lane recovery regressions (SESSION WP8), 24 Nov · review `.orchestrate/evidence/SESSION/WP8-review.md` (cleared)
 
 ## All modules
 
@@ -536,7 +535,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP14 of 30 · Not Started |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 | Done 23 Nov |
 | 17 | CLOUDS | The weather: a sky from clear to overcast with placed cloud volumes, and mist, fog and low cloud on the ground, which shade and light the world | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP26 of 26 · Not Started |
-| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP13 of 13 · Ready for Review |
+| 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close | WP6 of 13 · Blocked: Needs Context |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14 and WP16 to close | Waiting: On Dependency, WATERS:WP14 |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | Done 18 Nov |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 16 Nov |
