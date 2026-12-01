@@ -2,7 +2,43 @@
 
 import unittest
 
+from showcase_cost_capture import iostat_idle_samples, verify_observer_host, verify_paired_host
 from showcase_frames import chrome_callback_misses, chrome_present_gaps, mac_opportunities
+
+
+class ShowcaseCostHostTests(unittest.TestCase):
+    def test_iostat_headers_do_not_take_sample_positions(self):
+        lines = [
+            '              disk0              cpu      load average',
+            '     KB/t  tps  MB/s   us sy id   1m   5m   15m',
+            '    18.20    2  0.04    6  4 90  1.0  1.0  1.0',
+            '    18.20    2  0.04    7  4 89  1.0  1.0  1.0',
+            '              disk0              cpu      load average',
+            '     KB/t  tps  MB/s   us sy id   1m   5m   15m',
+            '    18.20    2  0.04   20  5 75  1.0  1.0  1.0',
+        ]
+        self.assertEqual(list(iostat_idle_samples(lines)), [89, 75])
+
+    def host(self, idle, compiler):
+        return {'idle': [idle] * len(compiler), 'jobs': [[cpu, 0] for cpu in compiler],
+                'scope': 'whole take', 'power_profiles': [['AC', '0']] * 2}
+
+    def test_rejects_compiler_median_drift_even_with_equal_sustained_peaks(self):
+        left = self.host(0, [0] * 4 + [500] * 3)
+        right = self.host(0, [500] * 7)
+        with self.assertRaisesRegex(ValueError, 'Host compiler drift: median'):
+            verify_paired_host(left, right)
+
+    def test_matches_each_observer_pair_and_checks_cross_arm_drift(self):
+        control = {'host_samples': self.host(70, [0] * 4), 'meta': {'thermal': ['Nominal']}}
+        detailed = {'host_samples': self.host(5, [0] * 4), 'meta': {'thermal': ['Nominal']}}
+        verify_paired_host(control['host_samples'], control['host_samples'])
+        verify_paired_host(detailed['host_samples'], detailed['host_samples'])
+        with self.assertRaisesRegex(ValueError, 'Host idle drift'):
+            verify_observer_host(control, detailed)
+        with self.assertRaisesRegex(ValueError, 'Host thermal drift'):
+            verify_observer_host(control, {**control, 'meta': {'thermal': ['Fair']}})
+        verify_observer_host(control, control)
 
 
 class ShowcaseFrameTests(unittest.TestCase):

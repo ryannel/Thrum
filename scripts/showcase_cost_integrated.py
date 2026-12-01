@@ -9,12 +9,13 @@ import json
 from pathlib import Path
 import re
 import shutil
+from statistics import median
 import tarfile
 import tempfile
 
 import run_v1_showcase as showcase
 from showcase_cost import BUILDS, PAIR_ARMS, UNMEASURED_VALLEY, check_arm, distribution, read, require
-from showcase_cost_capture import ROOT, ROWS, paired_host_samples, verify_paired_host
+from showcase_cost_capture import ROOT, ROWS, paired_host_samples, verify_observer_host, verify_paired_host
 from showcase_cost_headroom import present_call_account, refresh_sources, verify_refresh_sources
 from showcase_cost_repair import BUDGET_MS, FIXED_ARMS, arm_key, verify_order, workload_distance
 from showcase_cost_residual import build_take, verify_run
@@ -177,6 +178,13 @@ def verify_row(row, builds, recipe, scene):
                     run['meta'].get('thermal') == paired['meta'].get('thermal'),
                     'Separate or thermally unmatched pair attempts')
             verify_paired_host(run['host_samples'], paired['host_samples'])
+    for number in (1, 2):
+        for label in BUILDS:
+            control, detailed = (row[arm_key(number, label, arm)] for arm in ('control', 'detailed'))
+            try:
+                verify_observer_host(control, detailed)
+            except ValueError as error:
+                raise ValueError(f'{recipe}/{scene} order {number} {label} observer comparison: {error}') from error
     verify_order(row, (('detailed', 'control'), ('control', 'detailed')))
     if needs_fixed:
         verify_order(row, (('fixed',), ('fixed',)))
@@ -262,7 +270,7 @@ def check_integrated(target):
         for arm, comparison in row['comparison'].items():
             print(f'{recipe}/{scene} {arm}: {json.dumps(comparison, sort_keys=True)}')
     negative_controls(data, target)
-    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, four rejection controls')
+    print(f'PASS: {target} integrated shipping and rebuilt WP1 routes in both orders, five rejection controls')
 
 
 def rejected(verify):
@@ -289,6 +297,14 @@ def negative_controls(data, target):
         take = row[arm]
         drift[arm] = {**take, 'host_samples': {**take['host_samples'], 'idle': [idle] * 8}}
     rejected(lambda: verify_row(drift, builds, recipe, 'valley'))
+    observer_drift = row.copy()
+    control_idle = row[arm_key(2, 'candidate', 'control')]['host_samples']['idle']
+    idle = 100 if median(control_idle) < 50 else 0
+    for label in BUILDS:
+        arm = arm_key(2, label, 'detailed')
+        take = row[arm]
+        observer_drift[arm] = {**take, 'host_samples': {**take['host_samples'], 'idle': [idle] * 8}}
+    rejected(lambda: verify_row(observer_drift, builds, recipe, 'valley'))
     fabricated_span = {**row, key: {**run, 'gpu_span_ms': {**run['gpu_span_ms'], 'p50': 0}}}
     rejected(lambda: verify_row(fabricated_span, builds, recipe, 'valley'))
 

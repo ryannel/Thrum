@@ -139,12 +139,23 @@ def verify_paired_host(left, right):
     # The lower quartile catches a sustained busy portion even if the median was quiet.
     if abs(idle_medians[0] - idle_medians[1]) > 15 or abs(lower_idle[0] - lower_idle[1]) > 20:
         raise ValueError(f'Host idle drift: medians {idle_medians}, lower quartiles {lower_idle}')
+    compiler_medians = [median(row[0] for row in take['jobs']) for take in (left, right)]
+    if abs(compiler_medians[0] - compiler_medians[1]) > 150:
+        raise ValueError(f'Host compiler drift: median CPU {compiler_medians}')
     for index, name, limit in ((0, 'compiler', 150), (1, 'other device/test', 75)):
         sustained = [max(min(rows[i][index] for i in range(start, start + 3))
                          for start in range(len(rows) - 2))
                      for rows in (left['jobs'], right['jobs'])]
         if abs(sustained[0] - sustained[1]) > limit:
             raise ValueError(f'Host {name} drift: sustained CPU {sustained}')
+
+
+def verify_observer_host(control, detailed):
+    """Require the same host conditions when changing the observer on one build."""
+    verify_paired_host(control['host_samples'], detailed['host_samples'])
+    thermal = [take['meta'].get('thermal') for take in (control, detailed)]
+    if thermal[0] != thermal[1]:
+        raise ValueError(f'Host thermal drift across observer arms: {thermal}')
 
 
 def load_run(output, command, switches=None):
