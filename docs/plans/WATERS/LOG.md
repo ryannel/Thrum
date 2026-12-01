@@ -2641,3 +2641,12 @@
   allowance. The existing full-frame sequences at 1x playback supply the proof. WP32 takes the
   right-slope staircase seen late in the crossing at 67% render scale. The two holds measured 3.33
   and 3.23 output pixels of travel. [Review and captures](../../../.orchestrate/evidence/WATERS/WP14-review.md).
+
+- 2026-12-01 WP30 reached its three-look stop on portable Metal. The third scratch treatment
+  narrowed the depth section through the retained 10 m noon crest by 13% within 0.25 m of its
+  summit. Two fresh readers found a legible face and less patterned cover, with the nearest
+  crown still dominated by a broad shoulder. The final take did not establish new foam at the
+  lip. The scratch treatments stayed out of the production route.
+  [Renderer research](../../../.orchestrate/evidence/WATERS/WP30/research.md) ·
+  [Three looks and submitted sections](../../../.orchestrate/evidence/WATERS/WP30/looks.md) ·
+  [Handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).

@@ -2500,7 +2500,7 @@
     {
       "id": "WP30",
       "name": "In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Sea of Thieves sets the deck-to-masthead read, Assassin's Creed IV: Black Flag the tall faces and narrow peaks, and Atlas the broken whitecaps, crest spray and streaks that reveal the wind. At deck distance the lighting follows the larger face through the fine chop.",
       "items": [
         {
@@ -2508,8 +2508,8 @@
           "statement": "A short research spike compares two shipped ocean renderers and selects one treatment to prototype for the three defects in the retained Gale frame.",
           "ask": "Does the comparison cite primary sources for each renderer, distinguish documented techniques from hypotheses, and explain how choppy FFT displacement, temporally accumulated Jacobian foam, crest-sharpened and filtered normals, and foam texture detail would fit the existing sea field, stocks and portable frame budget? Which observation at the retained crest would disprove the proposed treatment?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP30/research.md",
           "verdict": "",
           "review": ""
         },
