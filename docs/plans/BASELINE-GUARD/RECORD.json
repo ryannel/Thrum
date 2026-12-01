@@ -236,7 +236,7 @@
         {
           "verdict": "fail",
           "commit": "3ce76de4da862a17e949026c6e16abcc32f3dd41",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review-1.md",
           "items": {
             "WP4.1": "fail",
             "WP4.2": "fail",
@@ -295,6 +295,53 @@
             "turns": 1
           },
           "at": "2026-12-01T02:04:51Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "adb0bab7c8f46b50bfe05b13a264211a177b08fd",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "An hourly check can run inside a passing quiet window",
+              "item": "WP4.2",
+              "different": "The earlier overlap used a checks-only builder. An hourly main-check runner that has passed quiet_wait can still show scheduled during tip lookup and start and finish inside admitted motion.",
+              "repeat": false
+            },
+            {
+              "name": "Stopping the quiet scheduler leaves a live motion child outside the reservation",
+              "item": "WP4.2",
+              "different": "The quiet scheduling parent exits during M1. Its surviving child overlaps a new release motion pass, independently of checks-only admission or contradictory arm receipts.",
+              "repeat": false
+            },
+            {
+              "name": "An exact verifier crash releases capacity while its stage still runs",
+              "item": "WP4.1",
+              "different": "The previous finding killed the worker with its verifier alive. Here the worker survives, the verifier dies, and a stage in a separate session survives cleanup without any capacity tickets.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because the quiet scheduler can publish a motion pass while another check or a previous motion capture is still running. A separate exact-verifier crash frees the checkout and device capacity while a child stage is still using them. The hardware evidence passes for all 42 native comparisons and all 1,924 Chrome samples.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 100071,
+            "cached": 2316672,
+            "output": 11019,
+            "turns": 1
+          },
+          "at": "2026-12-01T05:28:40Z"
         }
       ],
       "authorised": {
