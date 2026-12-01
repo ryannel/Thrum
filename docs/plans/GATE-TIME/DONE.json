@@ -1107,7 +1107,7 @@
     {
       "id": "WP23",
       "name": "The test supervisor reports the case outcome and exact retries recover under sustained contention",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP23.1",
@@ -1117,8 +1117,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP23/WP23.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md"
         },
         {
           "id": "WP23.2",
@@ -1126,14 +1126,21 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_timeout_policy/)'",
           "ask": "Trace the named cases from their original exhausted retries to the focused production replay. What caused the exhaustion, and what changed? Compare queue wait, execution, overlap, applicable deadline, verdict and elapsed time including waits. Does a targeted before/after reproduction exercise the correction under competing work? Do the WP17 controls still fail an assertion and an exhausted retry?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP23/WP23.2.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "The replay forces the timeout before either water test starts",
+          "item": "WP23.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",

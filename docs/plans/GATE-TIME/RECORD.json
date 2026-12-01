@@ -2294,7 +2294,41 @@
     },
     "WP23": {
       "definitions": "d58d58f649f41b12e9e59b7e48d8b4d4d0a4eb1840100563e85afcdeb47b36bf",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "6abe3c084c202b515f9663a022876721a91eba1e",
+          "review": ".orchestrate/evidence/GATE-TIME/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The replay forces the timeout before either water test starts",
+              "item": "WP23.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP23.1 passes. The Mac supervisor recovered the child\u2019s real exit status at the reproduced permission error, and the production runner consumed the plunge case\u2019s report. WP23.2 fails because the only before-and-after comparison that exhausted the old retries blocked both tests before their binaries started, while the archived waterfall had already rendered and checked its sheet.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 129187,
+            "cached": 6205440,
+            "output": 18637,
+            "turns": 1
+          },
+          "at": "2026-12-01T14:13:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at compa",
