@@ -314,3 +314,12 @@
   configured invocation local. The Mac fixture checks both caller paths and the local verdict.
   The window collector retains independent activation markers and Git evidence for exclusions
   while routine records expire. [Mac fixtures](../../../.orchestrate/evidence/GATE-TIME/WP22/item-checks.json)
+- 2026-12-01 WP22 landed at `5ad6df8c9` after the configured Mac verification passed for the
+  GAME-SDK and WP22 group. Both production callers admitted a warm detached check after their
+  legacy-only fallback. The singleton also recorded an intervening busy fallback with both
+  relocated products intact. The running collector pinned the enabling push and retained the
+  original post-WP21 activation. Cargo compiled 330 package/version pairs on stock and 70
+  on the correction across the two archived transitions through first dispatch.
+  [Caller traces](../../../.orchestrate/evidence/GATE-TIME/WP22/route-proof.md) ·
+  [Collector](../../../.orchestrate/evidence/GATE-TIME/WP22/retention-proof.md) ·
+  [Cargo comparison](../../../.orchestrate/evidence/GATE-TIME/WP22/cargo-qualification.md)
