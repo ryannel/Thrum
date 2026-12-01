@@ -1139,3 +1139,11 @@
   Chrome resize captures return to the same checkpoint at both extents.
   [Metal play](../../../.orchestrate/evidence/GAME-SDK/WP3/metal-proof.md)
   · [Chrome play](../../../.orchestrate/evidence/GAME-SDK/WP3/chrome-proof.md)
+
+### WP22 compile-error fixtures
+
+- 2026-12-01 The fixture compiler passes dependency paths through a response file created for each invocation.
+  WP22.1 passed on the Apple M3 Max with a test-owned Cargo build tree. All six diagnostic cases passed before
+  and after adding 6,363 stale directories. The 16 rustc launches used 9 or 10 arguments and 532 to 548 raw
+  argument bytes in both runs. The full argument vectors matched after normalizing scratch filenames.
+  [Mac proof](../../../.orchestrate/evidence/GAME-SDK/WP22/fixture-arguments.log)

@@ -605,7 +605,7 @@
     {
       "id": "WP22",
       "name": "Compile-error fixtures keep reporting their diagnostics as the Cargo build directory grows",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The six existing diagnostic tests pass on a build tree as crowded as the failing main check. The regression detects argument growth even on a host where the old command line still fits.",
       "items": [
         {
@@ -613,8 +613,8 @@
           "statement": "Run the following six thrum::it cases against a test-owned Cargo per-unit build tree before and after adding 6,363 unrelated <package>/<unit>/out directories. For each fixture compilation the OS argument count and argument bytes are bounded independently of those directories. Compare both runs at the rustc launch boundary, allowing for invocation-specific filenames. All six cases must execute and pass their existing diagnostic assertions in the populated tree: level_content::refuses_raw_float_fields, mistakes::compiler_names_forbidden_world_fields_and_missing_first_default, mistakes_input::compile_time_input_mistakes_name_the_cause_and_repair, mistakes_prefabs::required_input_is_a_compile_error, mistakes_prefabs::other_spawn_overrides_do_not_satisfy_required_inputs and numbers::a_float_literal_alone_cannot_initialize_a_num.",
           "check": "python3 scripts/check_sdk_fixture_arguments.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP22/fixture-arguments.log"
         }
       ],
       "failed_reviews": 0,
