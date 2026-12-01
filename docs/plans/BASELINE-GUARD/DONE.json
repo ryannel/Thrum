@@ -197,7 +197,7 @@
     {
       "id": "WP4",
       "name": "Exact images run on busy main and elapsed motion runs in a scheduled quiet window",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "APPLE-TILE:WP14",
         "T2-CAPTURE:WP5",
