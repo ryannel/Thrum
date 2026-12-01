@@ -226,7 +226,8 @@
 ## WP7 discard comparison
 
 - 2026-12-01 The fixture waits for both mapped-store loaders to fully queue the same edit based on the
-  drawn generation. The completion observation is enabled through the game's test dependency.
+  drawn generation. The completion observation is enabled through the game's test dependency. A small
+  initial publication and the test kit's 64×64 target keep the comparison in the fast tier under load.
 - WP7.1 passed on Apple M3 Max Metal. Both hosts switched on paired submission four on the direct and
   indirect paths. Each path witnessed the final-copy discard and produced equal submitted copy-byte
   totals, equal upload frame counts and byte-identical final pixels.
