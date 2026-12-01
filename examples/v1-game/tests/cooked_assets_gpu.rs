@@ -464,8 +464,8 @@ fn discarded_frames_leave_no_trace_on_cooked_uploads_case(
     // The portable volume's padded copies fit the four staging chunks at this budget,
     // but take more than two submissions. Use the same layout on either indexed path.
     const VOLUME_EDGE: u32 = 96;
-    const DISCARD_EXTENT: [u32; 2] = [320, 180];
-    let mut sources = Sources::with_sizes("g5-discard", tree(VOLUME_EDGE), 32, 64);
+    const DISCARD_EXTENT: [u32; 2] = [thrum_test_support::target::SIZE; 2];
+    let mut sources = Sources::with_sizes("g5-discard", tree(16), 32, 64);
     sources.cook.profiles = vec![Profile::Portable];
     let cook = &sources.cook;
     let (mut cooker, _) = sources.cook_all();
