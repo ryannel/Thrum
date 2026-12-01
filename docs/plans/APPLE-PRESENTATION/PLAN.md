@@ -27,13 +27,9 @@ Build in the order below.
 - Assumption: until WP17 shows 120 Hz held, a full-screen window asks for 60 Hz by itself and a smaller window
   keeps the display's full refresh. A launch setting forces either.
 - Assumption: the output scale is promoted only if it holds 120 Hz on the populated exit flythrough as well as
-  on the bare valley route, so the showcase's own record does not find the value too large. The other choice
-  measures the bare valley alone and leaves the populated scene to `SHOWCASE` WP8.
+  on the bare valley route, so the promoted value covers both routes.
 - Assumption: both of the Mac's recipes use the one full-screen output scale, measured on the Apple recipe, so
-  the showcase's rows compare at one extent. Whether the portable recipe holds 120 Hz there is recorded and
-  not claimed.
-- Assumption: WP17 comes after WP11, so `SHOWCASE` WP7 does not wait for it, and the V1 exit rests on it.
-  `SHOWCASE` WP8 depends on WP17 and its WP8.12 lists it.
+  the showcase's rows compare at one extent. The showcase records the cadence the portable recipe achieves at the shipping rate.
 
 ## WP1 Every pixel of the valley carries correct motion under jitter, including the sky and stars: done
 [review](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP1-review.md)
@@ -112,7 +108,7 @@ request, slot and submission ID. Keep each package's measurements beside its own
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 
 Read [reaching the full refresh at full screen](DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17) first.
-Resume the unmerged WP17 work at `4680422f5c42` after `V1-FRAME-COST:WP10` delivers its
+Resume the unmerged WP17 work at `4680422f5c42` when post-V1 `V1-FRAME-COST:WP10` delivers its
 [qualified candidate](../V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10).
 Integrate that source with WP17’s rate change and WP20’s admission once. Verify the release identity and
 retain fresh D17.5 under-load witnesses for both routes at each eligible step. Start a new sitting directory

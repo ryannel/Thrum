@@ -58,3 +58,5 @@
 - 2026-12-01 WP4 re-recorded all five items against the approved amendment. Both Apple tile routes have matched repeat spread in each measured arm. Both Mac Portable and both Chrome routes retain their per-order measurements and three unsuccessful replacement attempts per route. WP8 receives the four unavailable spreads and the three Portable launch logs. Both amended target checks pass from the retained receipts. [Amended proof and audit](../../../.orchestrate/evidence/V1-FRAME-COST/WP4/recheck/amended/README.md)
 
 - 2026-12-01 WP9 profiles the valley tail from the failed WP4 sitting. WP10 delivers the integrated repair and both capture-off interval ledgers at 67% before APPLE-PRESENTATION WP17 runs again. [Sitting and pass timings](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/README.md)
+
+- 2026-12-01 WP9 starts after SHOWCASE WP8 closes V1. WP10 hands the integrated 67% candidate to APPLE-PRESENTATION WP17 for the full-screen 120 Hz sitting. [Owner decision](../VISION.md)

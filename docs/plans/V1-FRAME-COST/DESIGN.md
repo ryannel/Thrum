@@ -329,6 +329,9 @@ stopping rule applies only to its tail investigation.
 
 ## The 1 December GPU tail (WP9)
 
+The owner moved full-screen 120 Hz after the V1 exit on 1 December. WP9 starts after `SHOWCASE:WP8`.
+WP10 uses its findings to deliver the 67% candidate to Apple presentation WP17. [Owner decision](../VISION.md)
+
 The WP17 branch at `4680422f5c42` records the sitting. Its tested release was `ca5656818b2a`, containing the
 WP4 integration and WP17's rate change. At 67% output the valley served 631/721 intervals and the exit
 2,121/2,696. The separate detailed takes held tier 2 at 1158×749 drawn into 2316×1497. A workspace-test

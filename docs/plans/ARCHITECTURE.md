@@ -8,13 +8,13 @@
 | 4 | COOKED-DRAW | Cooked scenes draw on devices that cannot run GPU-driven draws, such as the iPhone simulator | PLATFORM-RUNTIME-IOS WP7 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16 |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3 |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its WP17; V1-FRAME-COST WP3 for its WP20 |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20 |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17 |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1 |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 |
 | 12 | CONTENT-LOOP | Edited meshes, textures and volumes appear in the running game without a stall | Nothing for its WP4; APPLE-PRESENTATION WP2 and WP3, EFFECT-GRAPH WP2, CULLING WP3 |
-| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP17 as well to close |
+| 13 | SHOWCASE | The V1 exit: the showcase valley on Mac and in Chrome, reviewed, with its closing record | CONTENT-LOOP WP2 and CULLING WP3 to start; ATMOSPHERE WP10 for the populated valley's motion review; APPLE-TILE WP12, APPLE-PRESENTATION WP11, ATMOSPHERE WP6 (which closes G3s) and CONTENT-LOOP WP3 and WP6 for the three rows from one command; PLATFORM-RUNTIME-MAC WP3, CREATOR WP3 and APPLE-PRESENTATION WP18 (output-scale reporting) as well to close |
 | 14 | SEA | The wind's waves, from glassy calm to gale: one wave field that every body of water reads | Nothing to start; EFFECT-GRAPH WP2 for the field on the GPU |
 | 15 | WATERS | Sea, shore, lakes and ponds as one water: drawn, lit, floated on, stirred and foaming, breaking on its beaches, mirroring the land, seen from beneath and lit there by the Sun's net and shafts, with a place made for rivers and puddles | SEA WP1 to start; SEA WP2, EFFECT-GRAPH WP3, ATMOSPHERE WP5 and WP9 and CREATOR WP1 for its first frame; CONTENT-LOOP WP1 for foam; APPLE-PRESENTATION WP3 for the whole range in motion; SCENE-VIEWS WP3 for mirrored scenery; EFFECT-GRAPH WP6 for floats in the surf with the game running; EFFECT-GRAPH WP7 for the Sun's net and shafts under water; APPLE-PRESENTATION's governor and MetalFX work packages to close |
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3 |
@@ -41,10 +41,10 @@
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, and the showcase and the swarm game are written on it | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7 for a game played online; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound; GAME-SPLIT WP4 for the showcase on the SDK |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
-| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7 |
+| 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
-are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 joins track 1 immediately before the new full-refresh sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
+are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free, and 25 is the swarm game, which starts after V1. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which are named in track 7 and not yet planned. Row 40 measures the V1 frame. Its WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
 its done-when file is the authority. Where each module stands is on [the status page](STATUS.md), which the
 script writes.
 
@@ -142,7 +142,7 @@ above as `PLATFORM-RUNTIME-WEB` when work on it is next planned.
 
 | Exit clause | Closed by |
 |---|---|
-| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3; `APPLE-PRESENTATION` WP17 for the display's full 120 Hz at full screen, at the output scale it promotes, after the integrated candidate in `V1-FRAME-COST` WP10 |
+| One engine powers `examples/v1-game` on this M3 Max and its 120 Hz display, and the same scene in Chrome | `SHOWCASE` WP7 and WP8; `PLATFORM-RUNTIME-MAC` WP2 and WP3. The exit records windowed 120 Hz, the observed full-screen cadence and the full-screen 120 Hz run owed after V1 |
 | Physical sky, Sun and aerial perspective with time controls | `ATMOSPHERE` WP6 |
 | Cooked meshes and textures; hot reload | `CONTENT-LOOP` WP3; `CREATOR` |
 | Live camera, lights and cascaded shadows | G3a, closed before the loop; shadow quality on the route in `ATMOSPHERE` WP6; the far ground under the exit scene's balloons in `ATMOSPHERE` WP10 |
@@ -166,7 +166,7 @@ judge for the showcase, and it is not `CULLING`.
 - **`SHOWCASE` judges it**, on the exit scene, which is the valley populated and drawn in `CULLING`'s default
   mode: [cue S5](SHOWCASE/DESIGN.md#cues), with the capture-off whole-frame record that names each late frame's
   cause (WP7.9), the OS-reported presented intervals on the built-in panel (WP8.6) and a visible Chrome window's
-  frame callbacks (WP8.7). No item of `SHOWCASE` changes.
+  frame callbacks (WP8.7). WP8.6 judges windowed 120 Hz. WP8.14 records both Mac recipes at the shipping full-screen rate.
 - **`PLATFORM-RUNTIME-MAC`** owns the Mac's surface, present and cadence path, qualified on the cooked valley in
   its WP2 and WP3. **`APPLE-PRESENTATION`** owns the governor, which holds the rate when a frame costs too much.
 - **`CULLING`** owns what culling adds to a frame, recorded as paired rows and tripwires, as milestone G3c requires.
@@ -203,9 +203,10 @@ reasoning behind those entries. The project settings allow one Codex builder, so
 7. **The exit.** `SHOWCASE` WP5 and WP6 (the populated valley and its culling) start once `CONTENT-LOOP:WP2` is
    Done, beside the work of step 6. `APPLE-TILE` WP12 and `APPLE-PRESENTATION` WP11 (paired proof) come next, then
    `SHOWCASE` WP7. `APPLE-PRESENTATION` WP18 (the output scale) and `ATMOSPHERE` WP12 (the chart cadence) follow
-   WP11 and are built side by side. `APPLE-PRESENTATION` WP17 (the display's full 120 Hz at full screen)
-   waits for both and `SHOWCASE` WP7. Next on this path is `V1-FRAME-COST`, from the shipped-frame account
-   through the three parallel repairs feeding WP7 and its integrated WP4 comparison. After WP8, WP9 profiles the GPU tail and WP10 delivers the repaired frame at 67% on both routes. WP17 then takes a new sitting. `SHOWCASE` WP8 comes last, after WP17.
+   WP11 and are built side by side. `SHOWCASE` WP8 uses WP18's resolved output scale in the full-screen
+   cadence record and closes V1 with the 120 Hz full-screen run listed as owed. Straight after the exit,
+   `V1-FRAME-COST` WP9 profiles the GPU tail and WP10 qualifies its repair on both routes at 67% output.
+   `APPLE-PRESENTATION` WP17 takes the integrated candidate into its full-screen 120 Hz sitting.
 8. **Track 2.** `SEA`, `WATERS` and `CLOUDS` each start with a CPU work package that needs nothing from the renderer:
    `SEA` WP1 (the wave model), `WATERS` WP1 (where water lies, after `SEA:WP1`) and `CLOUDS` WP1 (the weather). `SEA`
    WP2 (the wave field on the GPU, on `EFFECT-GRAPH:WP2`) and `CLOUDS` WP2 (shade with no cloud drawn, on
@@ -379,8 +380,7 @@ exact comparison is loosened, and a host that resolves 100% draws what it drew. 
 screen is scaled with the picture, and a module that needs it at the panel's pixel size proposes that here.
 WP17's sitting runs `SHOWCASE`'s exit flythrough beside its own route to choose the registry's value, by the
 engine's refresh account. Its builder drives the exit configuration's Apple recipe row through `SHOWCASE`'s
-launcher or its own proof script, and changes no row, route or content of `SHOWCASE`. [Who judges frame cadence](#who-judges-frame-cadence) is unchanged: `SHOWCASE` WP8.6
-judges the showcase, by presented time.
+launcher or its own proof script, and changes no row, route or content of `SHOWCASE`. [Who judges frame cadence](#who-judges-frame-cadence) assigns the showcase's OS-reported presented intervals to WP8.6 in a window and WP8.14 at full screen.
 
 <a id="seam-ruling-for-atmosphere-wp12"></a>
 
@@ -1712,31 +1712,29 @@ launch-to-ready), WP10 (cooked shader libraries and parallel preparation), WP12 
 its WP7 and WP8. The owner's look at EDR on the built-in display is asked for in WP11 and recorded as an
 observation; under decision 4 of [the vision and scope document](VISION.md#decisions) the review and G4 can close without it.
 
-**WP17 and the V1 exit, 26 November 2026.** The valley misses 120 Hz at full screen on the built-in display, so
-WP11 judges full screen there at a steady 60 Hz, an interim rate, and closes on it. Holding the display's full
-120 Hz at full screen is WP17, which follows WP11
-([design](APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)). The vision judges motion
-"smooth at the display's full refresh", so that bar is owed until WP17 is Done, and the design counts the Apple
-reconstruction milestone as reached then and not at WP11. The V1 exit rests on both work packages: `SHOWCASE`
-WP7 waits only for `APPLE-PRESENTATION:WP11`, `SHOWCASE` WP8 waits for `APPLE-PRESENTATION:WP17` as well, and
-WP8.12 lists both, so an open WP17 keeps the exit open. Taking WP17 out of the exit is the owner's decision.
+**WP17 and the V1 exit, revised 1 December 2026.** WP11 qualifies the Apple recipe at a steady 60 Hz
+at full screen on the built-in panel. The owner moved full-screen 120 Hz after V1. `SHOWCASE` WP8 keeps
+windowed 120 Hz and the paired proof in its exit criteria. Its motion record gives both recipes' full-screen
+cadence at the shipping settings and lists WP17's qualification as outstanding. WP17 still closes the Apple
+reconstruction milestone at the largest eligible output scale that holds on both routes, with a 67% floor.
+[Owner decision](VISION.md) · [WP17 qualification](APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
 
 **The owner's answer, 27 November 2026.** WP17's planner measured the full-screen frame, found that no render
 scale holds 120 Hz at the panel's pixel size, and put three options to the owner
 ([record](../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md)). The owner: "So the 120 upscale
-for full screen." So WP17 stays in the exit and holds 120 Hz with the picture reconstructed at an output scale
+for full screen." WP17 qualifies 120 Hz with the picture reconstructed at an output scale
 below the panel's pixel size and scaled up by the display. Three work packages carry it: `APPLE-PRESENTATION`
 WP18 builds the output scale behind a launch setting; `ATMOSPHERE` WP12 spreads the rebuild of the sky's charts
 over several frames under the governor, the largest cut in that frame that asks nothing of the picture; and
 WP17 then promotes the largest scale that holds on the valley route and the exit flythrough, in one sitting
-with the other builders paused, and removes the 60 Hz rule. `SHOWCASE` WP8.6 and WP8.14 record the output scale
-and the drawable extent it gives. [The rulings](#seam-ruling-for-the-output-scale) say what each builder
+with the other builders paused, and removes the 60 Hz rule. The earlier `SHOWCASE` WP8.14 records the output
+scale and drawable extent that shipped at the exit. [The rulings](#seam-ruling-for-the-output-scale) say what each builder
 changes in another module's files.
 
 ### V1 frame cost
 
 On 28 November, after 67% failed the second full-refresh sitting, the owner directed “Optimise, keep 67%”
-and asked for general optimization of the shipped frame. `V1-FRAME-COST` (row 40) joins the V1 path here.
+and asked for general optimization of the shipped frame. `V1-FRAME-COST` (row 40) owns the measured frame-cost repairs.
 The wider performance phase in the vision stays after the exit. This commission ends at the handoff for WP17.
 [Design and measured workload](V1-FRAME-COST/DESIGN.md) · [work packages](V1-FRAME-COST/PLAN.md)
 
@@ -1754,9 +1752,9 @@ owning seam below. The module adds no runtime subsystem.
 
 The builder lands scoped internal changes in those owners' files. An active edit to the same seam is integrated
 in sequence. Shared contract and baseline changes follow their existing rulings. The 1 December WP17 sitting used
-`V1-FRAME-COST:WP4` and missed at 67% on both routes. WP9 profiles the valley tail by pass and checks the exit.
+`V1-FRAME-COST:WP4` and missed at 67% on both routes. WP9 starts after `SHOWCASE` WP8 closes V1. It profiles the valley tail by pass and checks the exit flythrough.
 WP10 repairs the measured bottlenecks and hands over one integrated release that serves every 120 Hz interval
-on both routes at 67%. WP17 waits for WP10 before repeating its sitting. `SHOWCASE` WP8 inherits that wait.
+on both routes at 67%. WP17 waits for WP10 before repeating its sitting.
 [Candidate proof](V1-FRAME-COST/DESIGN.md#the-candidate-for-the-next-sitting-wp10)
 
 **Build order for the 67% repair.** Three owners start after the reviewed V1-FRAME-COST WP3 redraw
@@ -1804,7 +1802,8 @@ Planned on 13 November 2026: [design](SHOWCASE/DESIGN.md), [plan](SHOWCASE/PLAN.
 WP1 to WP4 were the route slice, built before the loop under
 [the route decision](../design/decisions/G7-SHOWCASE-ROUTE.md) and kept in
 [its record](../../.orchestrate/evidence/SHOWCASE/ROUTE-SLICE-RECORD.md). WP5 and WP6 need `CONTENT-LOOP:WP2` and `CULLING:WP3`; WP7
-needs the closing work packages it builds on, and since 26 November 2026 `CONTENT-LOOP` WP6 for the cooked root each row reports, and WP8 every work package the exit rests on, which WP8.12 lists; since 26 November 2026 that includes `APPLE-PRESENTATION` WP17. The swarm game, `SWARM`, starts when WP8 is Done.
+needs the closing work packages it builds on, including `CONTENT-LOOP` WP6 for the cooked root each row reports.
+WP8.12 checks the closing records. WP8 reports the full-screen 120 Hz run owed after V1. The swarm game, `SWARM`, starts when WP8 is Done.
 
 ### EFFECT-GRAPH (track 2 foundation)
 

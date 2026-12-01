@@ -240,3 +240,5 @@
   that already fills the panel at 100%, and place the governor's render scale before reconstruction.
 - 2026-11-27 Took the review's wording suggestion for WP7.5. A loss in fewer than half the grid cells can
   leave the median unchanged, as it did in the sunrise control.
+
+- 2026-12-01 WP8 retains windowed 120 Hz and the full-screen cadence record at shipping settings. The exit lists the full-screen 120 Hz run as owed under post-V1 APPLE-PRESENTATION WP17. [Owner decision](../VISION.md)

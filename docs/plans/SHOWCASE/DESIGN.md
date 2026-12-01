@@ -23,11 +23,8 @@ publication's, from `CONTENT-LOOP` WP6, and
 [what the three rows are held to](#what-the-three-rows-are-held-to-wp75) replaces one fixed threshold for
 every stop and every pair of rows. Revised that day for the design review of that revision: WP7.5's review
 judges [each stop by what the route gives it to show](#what-each-stop-must-show), and the median is credited
-only with what it can see. Revised on 27 November 2026 for the owner's answer on full screen, "So the 120
-upscale for full screen.": WP8.6 and WP8.14 record
-[the output scale](../APPLE-PRESENTATION/DESIGN.md#the-output-scale-wp18) and the drawable extent it gives, in
-place of a drawable of the panel's pixel extent
-([the full refresh at full screen](#the-full-refresh-at-full-screen-on-the-populated-exit)).
+only with what it can see. The owner's 1 December decision keeps windowed 120 Hz in the exit and moves full-screen
+120 Hz after it. [Motion on the built-in display](#motion-on-the-built-in-display)
 
 ## The request
 
@@ -95,12 +92,12 @@ the exit.
 | **S2 Things move** | A held view and the flythrough, tick by tick, and in real time at the close | 1,500 movers; a run of hours; pause and resume | Movers that drift out of the valley after ten minutes, or sit too far off to read. Rejected by an hour stepped in a test, a capture of every tick, and WP8's real-time review |
 | **S3 One scene, three rows** | Each stop on each row | Apple and portable recipes; Chrome | A row that quietly ran a fallback or drew another store, a comparison that cannot see a missing prop, one so loose that a row with a wrong exposure passes, or three rows that agree because all lack what a stop is there to show. Rejected by the game's own report of what it drew, a no-entities control, a median held at one code and a review of each stop against what the route gives it to show |
 | **S4 Culling is never seen** | The flythrough with movers moving | Frustum and Occlusion; both recipes; Chrome | Equality on a scene with nothing hidden. Rejected by a non-empty prepass and hidden slots in the rows |
-| **S5 Smooth** | The built-in 120 Hz panel, at full screen on the Apple recipe; Chrome's window on it | The flythrough, a full day cycle, startup | A smooth offline movie, or 120 Hz held in a small window or on the bare valley. Rejected by capture-off frame records, and by OS-reported presented intervals of the populated flythrough with the output scale, drawable extent and cooked root the game resolved |
+| **S5 Smooth** | The built-in panel at 120 Hz in the Mac window, both Mac recipes at their shipping full-screen rate, and Chrome’s visible window | The flythrough, a full day cycle, startup | An offline movie hides hitches. The capture-off Mac witness measures presented intervals on the populated flythrough. Chrome records frame callbacks. The exit names the full-screen 120 Hz run still owed. |
 | **S6 One picture** | Stops and motion on each row | Low Sun, noon, night; fast yaw | Props lit or hazed differently from the terrain. Rejected by a clean-context review of crops |
 
 The bar is a shipped high-end game's vista: scatter as in Red Dead Redemption 2's New Austin or Horizon Forbidden
 West's desert, balloons adrift as over Forza Horizon 5's Mexico, time of day as `ATMOSPHERE` names it, smooth at
-the display's full refresh. It is judged in words, never against a target image.
+the display's full refresh in the Mac window. It is judged in words, never against a target image.
 
 ## Research and selection
 
@@ -507,71 +504,38 @@ whose cooked root is the one the claimed commit cooks, and WP8.8 asks for that.
   itself. It is the reason a cause could not be established. WP8.13 answers every carried frame from the sitting
   with the other builders paused: it did not recur at that place, or it recurred and gets a cause there.
 - **On the built-in display (WP8, attended setup).** The Mac's presented-time witness, as `PLATFORM-RUNTIME-MAC`
-  qualifies it, over the flythrough at full screen on both recipes with capture off, and windowed startup on
-  both. [The full refresh at full screen](#the-full-refresh-at-full-screen-on-the-populated-exit) says what the
-  Apple recipe's takes must show. For Chrome, the page's frame-callback intervals in a visible window. No
+  qualifies it, over the windowed Apple flythrough, the full-screen flythrough on both recipes with capture off,
+  and windowed startup on both. [Motion on the built-in display](#motion-on-the-built-in-display) gives the
+  runs and their witnesses. For Chrome, the page's frame-callback intervals in a visible window. No
   presented-time witness exists for Chrome, and the record says so.
 - **Tripwire.** A row about a quarter slower than WP5's baseline at the same stop is investigated (brief decision
   3). No figure is a gate.
 
-### The full refresh at full screen, on the populated exit
+<a id="the-full-refresh-at-full-screen-on-the-populated-exit"></a>
 
-Added 26 November 2026, after [a design review](../../../.orchestrate/evidence/SHOWCASE/design-review-8.md), and
-its rule for a missed refresh after [the next](../../../.orchestrate/evidence/SHOWCASE/design-review.md).
-`APPLE-PRESENTATION` WP17 holds the display's full 120 Hz at full screen, and what it proves is that the engine
-made a present call in every refresh interval. WP8.6 claims what the showcase needs beyond that: frames of the
-populated flythrough reaching the panel in every refresh, by the OS's own report, in the sitting WP8 already
-takes with the other builders paused.
+### Motion on the built-in display
 
-**The owner's answer, 27 November 2026:** "So the 120 upscale for full screen." At full screen on the built-in
-display the game reconstructs to the drawable extent set by
-[the output scale](../APPLE-PRESENTATION/DESIGN.md#the-output-scale-wp18) that `APPLE-PRESENTATION` WP17 promotes.
-WP17 chooses the largest scale that holds on the bare valley route and the populated exit flythrough, so the
-value WP8.6 runs at has already held on both routes by the engine's refresh account.
+In the paused-builder sitting, run the release game with capture off. Use the exit configuration, its
+cooked root and the populated exit flythrough from first tick to last. The Mac witness qualified by
+`PLATFORM-RUNTIME-MAC` records when the OS reports each submitted drawable was presented.
 
-- **The run.** The exit configuration's Apple recipe row, launched as WP7 launches it, with the window at full
-  screen and nothing else changed: capture off, the release game, the exit flythrough from its first tick to its
-  last. The route file's render extent is for the route check's captures and sizes no frame of this run: the
-  governor chooses the render scale, as the row's entry says.
-- **What each take records, from what the game resolved and never from the request.** The scene's cooked root,
-  which is the exit's. The backing extent, which is the panel's pixel extent. The output scale, which is the
-  full-screen value WP17 promoted, with no launch setting forcing it. The drawable's extent, which is the
-  backing extent times that scale. The
-  [requested frame rate](../APPLE-PRESENTATION/DESIGN.md#the-requested-frame-rate-at-full-screen-wp11), which is
-  the panel's 120 Hz with no launch setting forcing it, as it is once WP17 is Done. `APPLE-PRESENTATION` WP18
-  puts the output scale and both extents in the record the game reads, and the launcher's report of a row
-  prints them beside the display mode. Where the Mac host does not
-  yet tell the game one of these, that is a proposal to its owning module, as for
-  [the exit configuration](#the-exit-configuration-one-file-three-rows-reported-and-not-echoed).
-- **The judge.** The presented-time witness `PLATFORM-RUNTIME-MAC` qualified: an OS-reported presented interval
-  for every submission, and the witness's own classification of each. `APPLE-PRESENTATION`'s refresh account
-  counts the engine's present calls. This counts when frames reached the panel.
-- **A missed refresh is what the witness classifies as one.** Real presented times never sit exactly one nominal
-  period apart. In the retained capture-off trace at 120 Hz, two neighbouring drawables were 8,333,333.76 ns
-  apart, a fraction of a nanosecond over 1/120 s, and 238 of the 489 intervals over the marked route were over
-  the nominal period while four spanned a second refresh. So the witness rounds each interval to whole refresh
-  periods, and reports a **missed refresh** where that is two or more. An interval it rounds to one period is
-  one refresh, whichever side of the nominal period it falls. The witness also reports which intervals exceed
-  the nominal period, and the record keeps that and every raw interval for diagnosis. Neither decides anything.
-- **What holds means.** Two takes. In each, an interval the witness counts as one refresh passes with no entry.
-  Each missed refresh is listed with its place on the route, and is excused only when the record shows the delay
-  lay outside the game and no missed refresh sits at that place in the other take. A missed refresh the frame's
-  own stages or passes account for, or one that recurs at its place, is the game's: it is fixed and both takes
-  are made again. A proposal to another module does not answer it. Every full-screen take of the sitting is kept
-  and listed with the host's load, so two that hold are not two chosen from many without that being seen.
-- **If it does not hold.** The first remedy is content, by regenerating, as for
-  [risk 1](#risks). A cause in another module's code is handled as
-  [defects found in another module's code](#defects-found-in-another-modules-code) says. The output scale is
-  `APPLE-PRESENTATION`'s registry value: this module forces no other, and a smaller one is a proposal to that
-  module with the record. Accepting less than the
-  full refresh at full screen changes the vision's bar, which is the owner's: the builder ends `NEEDS_CONTEXT`
-  with the record, and WP8.6 stays open.
-- **The portable recipe and startup (WP8.14).** The portable row runs the same flythrough at full screen with
-  the same record and witness. On the built-in panel its take must match WP8.6 in both the output scale
-  resolved from WP17's registry value without a launch override and the recorded drawable extent in pixels.
-  The record gives the cadence the portable row achieved. Each missed refresh is classified the same way
-  and listed with a cause that is fixed, proposed to its owning module, or shown to lie outside the game.
-  Both recipes record windowed startup through the first exit-scene frame separately from the full-screen takes.
+**Windowed 120 Hz (WP8.6).** On the Apple recipe the ordinary window requests the panel's full 120 Hz.
+Keep both takes, every presented interval, and the host load for every attempt. The witness rounds intervals
+to whole refresh periods. An interval rounded to one period counts as one refresh even if it slightly exceeds
+8.33 ms. List each missed refresh with its place on the route. An isolated miss is excused only when the record
+shows an external cause and the other take is clear at that place. Fix a frame-side or recurring miss and repeat
+both takes.
+
+**Full-screen cadence and windowed startup (WP8.14).** Run the same flythrough at full screen on each Mac
+recipe with the shipping defaults. WP11 requests a steady 60 Hz there at the V1 exit. Record what each row
+actually resolved for the requested rate, cooked root, output scale, panel backing extent and drawable extent.
+Both recipes use the same unforced registry scale and drawable size. Report the achieved cadence and investigate
+misses against the requested interval. Keep the windowed startup record for each recipe through the first
+exit-scene frame.
+
+**The run owed after V1.** The exit motion record names the outstanding full-screen 120 Hz run on the built-in
+panel. Frame-cost WP9 and WP10 lead to the Apple recipe's WP17 sitting on both the valley and the populated
+flythrough, with a 67% output floor. [Owner decision](../VISION.md) · [WP17 qualification](../APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
 
 ### Motion on a shared machine
 
@@ -673,18 +637,12 @@ the visual digest; platform status, the iPhone simulator's taken from the module
 and the physical-device runs owed. The maturity ledger and the README are brought to match it. The brief is the
 owner's page and is not edited.
 
-**What the exit waits for from `APPLE-PRESENTATION`.** Its WP11 ends with a full-screen window on the built-in
-display presenting at a steady 60 Hz, an interim rate, and its WP17 is Done when that window holds the display's
-full 120 Hz at the output scale it promotes
-([its design](../APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)). The
-exit is judged "smooth at the display's full refresh" on that display, so WP8 depends on WP17 and starts after
-it, and WP8.12 lists WP17 among the work packages the exit rests on. An open WP17 keeps the exit open. WP17
-waits in turn for `APPLE-PRESENTATION` WP18 and `ATMOSPHERE` WP12, so it covers both. WP17 proves present calls
-in refresh intervals, so the exit record's claim for the showcase cites WP8.6's two takes of the populated
-flythrough. The record gives their observed output scale, backing extent and drawable extent and explains how
-the picture filled the panel. Below 100% output scale, the layer enlarged the reconstructed drawable to the
-panel's backing extent. At 100%, the drawable already matched the panel. The governor's render scale sets the
-size drawn before reconstruction to the drawable. [Full-screen takes](#the-full-refresh-at-full-screen-on-the-populated-exit)
+**Mac motion in the exit record.** The exit uses `APPLE-PRESENTATION` WP11's paired proof and WP18's
+output-scale reporting. Cite WP8.6 for windowed 120 Hz and WP8.14 for the cadence achieved at full screen.
+Report the observed output scale, backing extent and drawable extent on both recipes. Below 100% output
+scale the layer enlarges the reconstructed drawable to fill the panel. At 100% the drawable already matches
+the panel. The governor sets render scale before reconstruction. List the full-screen 120 Hz qualification
+as outstanding under post-V1 `APPLE-PRESENTATION` WP17. [Motion on the built-in display](#motion-on-the-built-in-display)
 
 ### Check that it can work
 
@@ -792,7 +750,7 @@ before it trusts any frame.
 
 - Whether Occlusion or Frustum is the exit scene's default. WP6's paired rows settle it.
 - Whether the frame holds the refresh interval under the full exit configuration. WP7's records settle it
-  first, and WP8.6's takes at full screen; the remedy is content, by regenerating.
+  first, then WP8.6's windowed takes. The remedy for a content-side miss is to regenerate the content.
 - How long a day-cycle sweep runs, and what its captures may store. The exit scene has a solar-time control and
   no sweep yet. WP7 builds the sweep for its capture-off records, which store no images. WP8's real-time day-cycle
   takes run longer than T2's four-second case, so before the first one its builder writes the storage record

@@ -893,3 +893,5 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
 - 2026-12-01 Design review, Must Fix 3. D17.2 now rules out a step when the request and worker records
   confirm an admitted frame reached encode/submit and made no present call. An unexplained empty interval
   requires a traced repeat at the same step and a resolved cause before the step decision.
+
+- 2026-12-01 The owner moved the full-screen 120 Hz run after V1. WP17 takes the post-exit WP10 candidate into its sitting with the same 67% floor. [Owner decision](../VISION.md)

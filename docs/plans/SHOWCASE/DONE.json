@@ -469,7 +469,7 @@
       "depends_on": [
         "PLATFORM-RUNTIME-MAC:WP3",
         "CREATOR:WP3",
-        "APPLE-PRESENTATION:WP17"
+        "APPLE-PRESENTATION:WP18"
       ],
       "items": [
         {
@@ -524,8 +524,8 @@
         },
         {
           "id": "WP8.6",
-          "statement": "ATTENDED SETUP: at full screen on the built-in display, the exit configuration's Apple recipe row runs the populated exit flythrough in the capture-off release game and holds the display's full refresh in each of two takes. Each take's record gives what the game resolved: the exit's cooked root; a backing extent that is the panel's pixel extent; an output scale that is the full-screen value `APPLE-PRESENTATION` WP17 promoted, which no launch setting forced; a drawable extent that is the backing extent times that scale; and a requested frame rate of the panel's 120 Hz that no launch setting forced. The presented-time witness gives an OS-reported presented interval for every submission from the flythrough's first tick to its last, and the record keeps them all. The witness's own classification judges them: it rounds each interval to whole refresh periods and reports a missed refresh where that is two or more. No interval is a missed refresh, except ones listed with their place on the route, which the record shows to lie outside the game and which do not recur at that place in the other take. An interval the witness counts as one refresh needs no entry, though it is a fraction over the nominal period.",
-          "ask": "Take the two takes one at a time. Is it the exit configuration's Apple recipe row on the exit's cooked root, with capture off and nothing changed but the window? In what the game recorded: is the backing extent the panel's pixel extent, is the output scale the full-screen value `APPLE-PRESENTATION` WP17 promoted, is the drawable extent the backing extent times that scale, is the requested frame rate the panel's 120 Hz, and did no launch setting force the scale or the rate? Does the presented-time witness, as PLATFORM-RUNTIME-MAC qualified it, cover every submission of the flythrough, and does the record keep every interval? Judge by the witness's classification, not by comparing raw intervals with the nominal period: is every interval the witness reports as a missed refresh listed with its place on the route, evidence that it lay outside the game, and no missed refresh at that place in the other take? Does the record list every full-screen take made in the sitting?",
+          "statement": "On the built-in display, the capture-off release game holds windowed 120 Hz in two takes of the populated exit flythrough on the Apple recipe. Both use the exit configuration, its cooked root and the unforced windowed rate. The record retains every OS-reported presented interval from the first route tick to the last and lists every take with host load.",
+          "ask": "Do both windowed takes show the exit row, its cooked root and a resolved 120 Hz request without an override? Does the qualified PLATFORM-RUNTIME-MAC witness cover every submission in each take? For each interval it classifies as a missed refresh, does the record identify its route position, show that the delay lay outside the game and show that the miss did not recur there in the other take?",
           "target": "mac-metal",
           "needs": {
             "type": "access",
@@ -552,8 +552,8 @@
         },
         {
           "id": "WP8.8",
-          "statement": "For each clause of the V1 exit and gate G7, the exit record identifies the evidence at the claimed commit, the rows it covers and the separate implementation, correctness, visual and device status. Its full-screen claim reports the output scale and the backing and drawable extents observed in WP8.6, and describes how that drawable filled the panel.",
-          "ask": "Does each clause cite evidence at the claimed commit for the rows it names, with any iPhone stand-in labelled `proxy:iphone`? Do the GPU culling equality receipts cover both Mac recipes and Chrome on the exit root that commit cooks? For the full-screen claim, do the output scale and both pixel extents match WP8.6's two takes? Below 100% output scale, does the record say the layer enlarged the reconstructed drawable to fill the panel? At 100%, does it say the drawable already matched the panel? Does it distinguish the governor's render scale before reconstruction from the observed output scale?",
+          "statement": "For each clause of the V1 exit and G7, the exit record identifies the evidence at the claimed commit, the rows it covers and the separate implementation, correctness, visual and device status. Its motion record gives the windowed 120 Hz result, the full-screen cadence and extents observed on both Mac recipes, and the outstanding post-V1 full-screen 120 Hz run on the Apple recipe.",
+          "ask": "Does each clause cite evidence at the claimed commit for its rows, with any iPhone stand-in labelled `proxy:iphone`? Do the GPU culling equality receipts cover both Mac recipes and Chrome on the exit root that commit cooks? Does the windowed claim match WP8.6? For each full-screen row, do the rate, output scale and backing and drawable extents match WP8.14? Does the record distinguish the governor\u2019s render scale from output scale and explain whether the layer enlarged the drawable to fill the panel? Does it list APPLE-PRESENTATION WP17 as owed after V1 at the 67% output floor?",
           "target": "mac-metal",
           "evidence": "",
           "verdict": "",
@@ -582,8 +582,8 @@
         },
         {
           "id": "WP8.12",
-          "statement": "Every work package the V1 exit rests on is Done in the record files, twelve in all: `PLATFORM-RUNTIME-IOS` WP7, `PLATFORM-RUNTIME-MAC` WP3, `T2-CAPTURE` WP2, `COOKED-DRAW` WP1, `APPLE-TILE` WP12, `CREATOR` WP3, `APPLE-PRESENTATION` WP11, its paired proof, and WP17, which holds the display's full 120 Hz at full screen on the built-in display, `ATMOSPHERE` WP6, which closes G3s, `BASELINE-GUARD` WP1, `CULLING` WP3 and `CONTENT-LOOP` WP3. `APPLE-PRESENTATION` WP18 and `ATMOSPHERE` WP12 are on the road to the exit and are covered by WP17, which cannot be Done before either. `ATMOSPHERE`'s other later work packages are track 2 and `APPLE-PRESENTATION`'s U1 to U3 are not part of V1, so none of those is among the twelve.",
-          "check": "python3 -c 'import json,sys; L=lambda m,f: json.load(open(\"docs/plans/\"+m+\"/\"+f)); need=[(\"PLATFORM-RUNTIME-IOS\",\"WP7\"),(\"PLATFORM-RUNTIME-MAC\",\"WP3\"),(\"T2-CAPTURE\",\"WP2\"),(\"COOKED-DRAW\",\"WP1\"),(\"APPLE-TILE\",\"WP12\"),(\"CREATOR\",\"WP3\"),(\"APPLE-PRESENTATION\",\"WP11\"),(\"APPLE-PRESENTATION\",\"WP17\"),(\"ATMOSPHERE\",\"WP6\"),(\"BASELINE-GUARD\",\"WP1\"),(\"CULLING\",\"WP3\"),(\"CONTENT-LOOP\",\"WP3\")]; ok=lambda m,i: any(x[\"id\"]==i and x.get(\"status\")==\"done\" for x in L(m,\"DONE.json\")[\"work_packages\"]) and bool((L(m,\"RECORD.json\")[\"work_packages\"].get(i) or {}).get(\"done\")); bad=[m+\":\"+i for m,i in need if not ok(m,i)]; print(\"not Done:\",bad); sys.exit(1 if bad else 0)'",
+          "statement": "The closing records mark these V1 exit prerequisites Done: PLATFORM-RUNTIME-IOS WP7, PLATFORM-RUNTIME-MAC WP3, T2-CAPTURE WP2, COOKED-DRAW WP1, APPLE-TILE WP12, CREATOR WP3, APPLE-PRESENTATION WP11 (the paired proof) and WP18 (output-scale reporting), ATMOSPHERE WP6 (G3s), BASELINE-GUARD WP1, CULLING WP3 and CONTENT-LOOP WP3.",
+          "check": "python3 -c 'import json,sys; L=lambda m,f: json.load(open(\"docs/plans/\"+m+\"/\"+f)); need=[(\"PLATFORM-RUNTIME-IOS\",\"WP7\"),(\"PLATFORM-RUNTIME-MAC\",\"WP3\"),(\"T2-CAPTURE\",\"WP2\"),(\"COOKED-DRAW\",\"WP1\"),(\"APPLE-TILE\",\"WP12\"),(\"CREATOR\",\"WP3\"),(\"APPLE-PRESENTATION\",\"WP11\"),(\"APPLE-PRESENTATION\",\"WP18\"),(\"ATMOSPHERE\",\"WP6\"),(\"BASELINE-GUARD\",\"WP1\"),(\"CULLING\",\"WP3\"),(\"CONTENT-LOOP\",\"WP3\")]; ok=lambda m,i: any(x[\"id\"]==i and x.get(\"status\")==\"done\" for x in L(m,\"DONE.json\")[\"work_packages\"]) and bool((L(m,\"RECORD.json\")[\"work_packages\"].get(i) or {}).get(\"done\")); bad=[m+\":\"+i for m,i in need if not ok(m,i)]; print(\"not Done:\",bad); sys.exit(1 if bad else 0)'",
           "target": "mac-metal",
           "evidence": "",
           "builder_result": "open",
@@ -602,8 +602,8 @@
         },
         {
           "id": "WP8.14",
-          "statement": "ATTENDED SETUP: In the capture-off release game on the built-in panel, the exit configuration's portable row runs the full-screen exit flythrough at the same unforced registry output scale and drawable extent as the Apple row in WP8.6. Its record gives the resolved requested frame rate and the cadence achieved, with an OS-reported presented interval for every submission and an investigation of each missed refresh. Both recipes have a windowed startup record through the first exit-scene frame.",
-          "ask": "Compare the portable take with WP8.6's Apple takes on the same panel. Did the portable game resolve WP17's promoted output scale without a launch override, and do its recorded scale and drawable dimensions match the Apple takes? Does the capture-off release record give the resolved requested frame rate and the PLATFORM-RUNTIME-MAC witness's presented interval for every submission across the exit flythrough? Is every missed refresh listed with a cause fixed, proposed to its owning module, or shown to lie outside the game? Do both recipes' windowed startup records reach the first exit-scene frame?",
+          "statement": "With capture off in the release game, both Mac recipes run the complete exit flythrough at full screen on the built-in panel. Their records give the cadence achieved at the shipping requested rate and output scale, with neither forced. Both recipes also record windowed startup through the first exit-scene frame.",
+          "ask": "Do both full-screen takes show the exit root, the panel\u2019s backing extent, the same unforced registry output scale and matching drawable dimensions at that scale? Does each give the unforced requested rate, an OS-reported presented interval for every submission and the cadence achieved? Is each miss against the requested cadence listed with a cause fixed, proposed to its owner or shown to lie outside the game? Do both windowed startup records reach the first exit-scene frame?",
           "target": "mac-metal",
           "needs": {
             "type": "access",
@@ -619,7 +619,7 @@
       "failed_reviews_with_repeat": 0,
       "diagnoses": 0,
       "status": "not_started",
-      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh. Judged in words from the running game on each row, never against a target image."
+      "quality_bar": "Would pass as a vista in a shipped high-end game: scatter and light as in Red Dead Redemption 2 or Horizon Forbidden West from dawn through night, balloons adrift as over Forza Horizon 5's Mexico, smooth at the display's full refresh in the Mac window, with achieved full-screen cadence on record. Judged in words from the running game on each row, never against a target image."
     }
   ]
 }

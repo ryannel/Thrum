@@ -54,7 +54,7 @@ spreads when host conditions allow. The 1 December sitting used WP4. WP9 takes u
 
 ## WP9 The valley GPU tail has a measured repair target at 67% output
 
-Start with the 1 December per-submission joins and WP8’s stopping record. Profile the repeated valley tail against matched in-budget work, check the exit, and isolate the first cost worth removing. [Tail attribution](DESIGN.md#the-1-december-gpu-tail-wp9)
+Begin immediately after `SHOWCASE:WP8` closes V1. Start with the 1 December per-submission joins and WP8’s stopping record. Profile the repeated valley tail against matched in-budget work, check the exit, and isolate the first cost worth removing. [Tail attribution](DESIGN.md#the-1-december-gpu-tail-wp9)
 
 ## WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output
 

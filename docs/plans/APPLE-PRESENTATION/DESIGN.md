@@ -949,11 +949,9 @@ can hold the display's full refresh at full screen, a full-screen window present
 60 Hz, which is how the lead reads shipped high-end Mac games to run at a display's full resolution with an
 upscaler. Reaching 120 Hz there is [WP17](#reaching-the-full-refresh-at-full-screen-wp17), after WP11.
 
-**60 Hz is an interim rate, and the bar is unchanged.** The vision names "this M3 Max and its built-in 120 Hz
-ProMotion display" ([decision 1](../VISION.md#decisions)) and judges motion "smooth at the display's full
-refresh" ([how it will be judged](../VISION.md#how-it-will-be-judged)). Only the owner changes either, and the
-owner has not. So when WP11 ends the bar is unmet in one place, full screen on the built-in display, and the
-plan keeps it owed:
+**60 Hz is the interim full-screen rate.** The ordinary window keeps the panel's 120 Hz rate.
+On 1 December the owner moved full-screen 120 Hz after V1. The exit records it as owed, and the
+67% output floor still applies to the post-exit qualification. [Owner decision](../VISION.md)
 
 - WP11 proves each clause of G4's sentence, and its items judge full screen at the interim rate.
 - WP11's evidence page and the maturity ledger say the display's full refresh at full screen is owed, by WP17.
@@ -1012,8 +1010,8 @@ or a late call point at the frame's cost, and an absent or late callback at the 
 record also gives, without a bound, the GPU span and each pass against the interval, and when each present call
 was made inside its interval.
 
-What this proves is that the engine made one present call in every refresh interval. When a frame reached the
-panel is `SHOWCASE` WP8.6's to witness, from the OS-reported presented intervals of its attended sitting
+What this proves is that the engine made one present call in every refresh interval. For the V1 exit,
+`SHOWCASE` records OS-reported presented intervals at windowed 120 Hz (WP8.6) and the shipping full-screen rate (WP8.14)
 ([who judges frame cadence](../ARCHITECTURE.md#who-judges-frame-cadence)), and D11.5's record says so.
 
 **The shortfall on record.** The evidence page and the maturity ledger say that full screen does not hold the
@@ -1326,8 +1324,8 @@ after verifying the drain. Only admitted takes count towards a step decision or 
 - **67% is the minimum eligible output scale.** If all eligible steps miss for a frame-side cause, keep WP17
   open. Return both routes' receipts and the residual frame cost to the lead for further optimization.
 
-What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. When a frame
-reached the panel is `SHOWCASE` WP8.6's to witness, from OS-reported presented intervals.
+What the sitting proves is that the engine made one present call in every 120 Hz refresh interval. The earlier
+showcase exit record covers OS-reported presented intervals at the rates the V1 build shipped.
 
 **The ATMOSPHERE timing pair (D17.6).** During the drained WP17 sitting after the WP10 handoff, run the
 redraw parent and the ATMOSPHERE WP16 producer on the same host admission policy, each on the governed exit
@@ -1375,13 +1373,11 @@ build identity and pass table. D17.5's offline check reads the pair at the promo
 take's revision and hash with the pre-sitting build record. Substituting an older valley or exit witness
 fails the check even when its step and measurements are valid.
 
-**The V1 exit.** The exit is reached through its milestones, and this one is reached at WP17, so the exit rests
-on WP17 as it rests on WP11. `SHOWCASE` judges the exit's motion at the same bar, "smooth at the display's full
-refresh" on the built-in panel ([its cue S5](../SHOWCASE/DESIGN.md#cues)), on the populated flythrough at the
-output extent the game resolves. `SHOWCASE` WP7 needs only WP11. `SHOWCASE` WP8 depends on
-`APPLE-PRESENTATION:WP17`, and its item WP8.12 names WP17 in its statement and its check, so an open WP17 keeps
-the exit open ([`SHOWCASE`'s design](../SHOWCASE/DESIGN.md#the-exit-record)). WP17 in turn waits for WP18 and
-for `ATMOSPHERE` WP12, `SHOWCASE` WP7 and the WP4 and WP10 handoffs from `V1-FRAME-COST`.
+**The V1 exit.** `SHOWCASE` uses WP11's paired proof and WP18's output-scale record. It judges
+windowed 120 Hz and reports the cadence achieved at the shipping full-screen settings. It lists full-screen
+120 Hz on the built-in display as owed. Immediately after the exit, `V1-FRAME-COST` WP9 profiles the tail,
+WP10 delivers the integrated candidate at 67%, and WP17 qualifies the largest eligible output scale.
+[Showcase exit record](../SHOWCASE/DESIGN.md#the-exit-record)
 
 ### What closes G4, and what the owner observes (WP11)
 
