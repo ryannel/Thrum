@@ -118,6 +118,10 @@ craft's response to its own wake, repeat the [WP10 craft pass](../../../.orchest
 ## WP14 Still water mirrors the hills, trees and far shore that the camera cannot see, on the Mac and in Chrome
 
 Ask `SCENE-VIEWS` through [its interface](../SCENE-VIEWS/DESIGN.md#what-the-consumer-reads), and log what it lacks as a proposal.
+Use the retained [dawn hold and craft crossing](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/hold.mp4),
+[pan](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/pan-dawn.mp4) and
+[cut](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.mp4) with its
+[history receipt](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/cut.json) for WP14.6.
 
 ## WP30 In a gale the open sea has sharp breaking crests, foam that grows at the lip and trails downwind, and coherent wave faces up close
 
@@ -128,6 +132,14 @@ it. Use the noon 10 m view to compare startup Gale with a settled live selection
 continue the wind turn from that selection. Repeat the low-Sun pan on both hosts. Use the retained
 WP10 checkpoint for body-query answers and WP10.11's same-view measurements for frame cost.
 WP30 follows WP14 so PUDDLES WP7 can proceed on its existing prerequisites.
+
+## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
+
+Late in the seven-second dawn hold, a small staircase moves along the reflected ridge's right slope
+beside the passing craft. The camera and ridge are stationary. Revisit that crossing on portable Metal
+at 67% render scale and 2560×1440 output. The [full-speed hold](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/hold.mp4)
+shows the player view. The [frames 77 and 91](../../../.orchestrate/evidence/WATERS/WP14-review/b7526d52/ridge-crossing-detail.png)
+locate the defect for diagnosis.
 
 ## WP11 On the Mac's Apple recipe the water runs with MetalFX and the governor, its cadence on the built-in display is measured, and the module is closed
 

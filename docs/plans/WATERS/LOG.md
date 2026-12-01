@@ -2635,3 +2635,9 @@
   available at the viewport edge. Portable Metal at 67% kept the tracked ridge below two
   output pixels through the held view, including the review's left slope.
   [Target captures and measurements](../../../.orchestrate/evidence/WATERS/WP14/temporal-repair/README.md).
+
+- 2026-12-01 WP14.6. The 15:12 review found the held skyline steady as a whole at normal size and
+  passed the craft crossing, pan registration and first-frame cut reset. The lead removed the crop
+  allowance. The existing full-frame sequences at 1x playback supply the proof. WP32 takes the
+  right-slope staircase seen late in the crossing at 67% render scale. The two holds measured 3.33
+  and 3.23 output pixels of travel. [Review and captures](../../../.orchestrate/evidence/WATERS/WP14-review.md).

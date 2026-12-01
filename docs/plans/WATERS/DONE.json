@@ -2444,8 +2444,8 @@
         },
         {
           "id": "WP14.6",
-          "statement": "Under TAAU on the Mac's portable recipe, the ridge's reflected skyline looks steady at 1x playback of the realtime sequence. At 67% render scale, a held reflected silhouette may show less than 2 output pixels of residual edge crawl in a crop if it looks steady in the full view. The craft's reflection leaves no ghost, the reflection stays registered as the camera pans, and a camera cut resets history in one frame.",
-          "inspect": "Play the full `realtime` sequences of the calm lake at dawn at 1x speed with portable TAAU selected. 1. In the held 2 m view, does the ridge's reflected skyline look steady at normal viewing size? At 67% render scale, residual edge travel of less than 2 output pixels on the held silhouette is acceptable when the skyline looks steady in playback. 2. As the craft crosses at 3 m/s, is its reflection free of a trailing ghost? 3. Through the pan, does the reflection stay registered with the scenery? 4. Does the first frame after the camera cut clear the previous view's history?",
+          "statement": "Under portable TAAU on the Mac, the reflected skyline on the calm lake looks steady with the camera held still, judged in the full frame at normal viewing size and 1x playback. The crossing craft leaves no ghost in its reflection, the reflection stays registered with the scenery through a pan, and the first frame after a camera cut clears the previous view's history.",
+          "inspect": "Play the full `realtime` dawn sequences at normal viewing size and 1x speed. 1. With the camera held at 2 m and portable TAAU at 67% render scale, does the reflected ridge as a whole look steady throughout the crossing? 2. As the craft crosses at 3 m/s, is its reflection free of a trailing ghost? 3. Does the reflection stay registered with the scenery through the pan? 4. Does the first frame after the cut clear the previous view's history?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2577,6 +2577,24 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP32",
+      "name": "Temporal polish for the moving staircase on a still-water silhouette under TAAU",
+      "status": "not_started",
+      "quality_bar": "As in WP14's dawn lake, the bank and its reflection read as one steady landscape while the craft passes. Judge the full view at normal size and playback speed.",
+      "items": [
+        {
+          "id": "WP32.1",
+          "statement": "The moving staircase on the stationary reflected ridge beside the passing craft is investigated on portable Metal at 67% TAAU. The polish record shows what the treatment changes on the right slope and why the chosen result gives the better lake reflection or warrants keeping the existing one.",
+          "inspect": "Compare the retained seven-second dawn hold with the same held 2 m view and 3 m/s crossing after treatment. 1. At normal size and 1x playback, does the ridge read as steady and the craft leave a single reflection throughout the crossing? 2. Does the record identify what changed late in the crossing on the right slope, and explain the choice from the full-speed view? Use the retained edge crops and measurements to locate and diagnose the staircase.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP11",
