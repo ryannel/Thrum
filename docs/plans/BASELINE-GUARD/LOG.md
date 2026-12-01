@@ -356,3 +356,14 @@
 - 2026-12-01 WP5 design review, Must Fix 1. WP5.3 adds the merge gate's quiet-dispatch test to the
   handoff. A disposable trial passed with the 3.5.0 quiet-wait call, the builder's PID and start time,
   and the hourly runner paused when it published `scheduled`. The test observed both admission orders.
+
+- 2026-12-01 WP5 built from the planner's candidate. The verifier confirms the scheduler's per-run
+  lifetime lock before a realtime pass and records the run token, and recovery downgrades a pass that
+  lacks it to `unjudged` with the scheduler-loss reason. The checks-only entry and busy check now call
+  the orchestrate 3.5.0 `quiet_wait(worktree)` and `agents_working(worktree)`. The dispatch fixture
+  gives the checks-only row its `started_at` and holds the hourly runner at `scheduled`. Baselines were
+  repinned under refresh milestone WP5. Verified on the Mac: all three item checks and the 28-test
+  `test_exact_baselines.py` suite pass. That suite also failed on main before this change, because
+  `test_scheduled_exact_verdict` seeded a pass without the `command` that 3.5.0 needs to bisect from it;
+  the seed now carries it. Evidence is in the builder worktree's `tmp/baseline-guard-wp5/`, because
+  this host refused writes into the shared working folder.
