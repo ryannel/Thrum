@@ -21,7 +21,10 @@
       "output": 4548,
       "turns": 1
     },
-    "at": "2026-11-30T09:30:17Z"
+    "at": "2026-11-30T09:30:17Z",
+    "items_owed": [
+      "WP31"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4537,6 +4540,15 @@
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 4 Must Fix find",
         "at": "2026-11-30T06:21:36Z"
       }
+    },
+    "WP31": {
+      "definitions": "3aeb7ab71f6378944073603fc55226bc014f89e125d04d10873f5fa7eeba29a8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check long-tests fails deterministically on 8a62865f0 (twice, identical): water-scene floating_gpu actua",
+        "at": "2026-12-01T01:20:20Z"
+      }
     }
   },
   "tasks": [
@@ -4863,11 +4875,15 @@
     {
       "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-11-30T09:26:31Z"
+    },
+    {
+      "task": "The main-branch check long-tests fails deterministically on 8a62865f0 (twice, identical): water-scene floating_gpu actual_gale_keeps_the_fleet_in_contact_on_metal panics at examples/water/tests/floating_gpu.rs:95 with 'body 0 lost all contact at tick 12555 at 15 m/s: -0.0016 m'. It passed at 9c9fa8749. The only floating-craft changes in between are WATERS WP10's commits 01283c387 (buoyancy rights the ballasted craft), 1fdbaa5a6 (damp steering) and a967f29a4 (powered craft on course in its wake). Confirm the cause and plan the fix in WATERS, as its next work package or in its plan, so it lands before further Waters work merges. The other two failures in that run (field_occlusion_gpu 'GPU wait: Timeout', recovery_gpu 'Overload(10)') are machine-load timeouts at load ~60; leave them out.",
+      "at": "2026-12-01T01:20:20Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-11-30T09:26:31Z"
+    "at": "2026-12-01T01:20:20Z"
   },
   "design_history": [
     {
