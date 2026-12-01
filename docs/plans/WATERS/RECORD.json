@@ -4545,6 +4545,38 @@
         "by": "plan",
         "task": "The main-branch check long-tests fails deterministically on 8a62865f0 (twice, identical): water-scene floating_gpu actua",
         "at": "2026-12-01T01:20:20Z"
+      },
+      "ready_for_review": {
+        "commit": "d791529b40b805c7768e101d911a491f11c92661",
+        "checked": "d791529b40b805c7768e101d911a491f11c92661",
+        "at": "2026-12-01T05:45:51Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.171.0-alpha.13.2",
+        "path": "headless",
+        "usage": {
+          "input": 272481,
+          "cached": 45794944,
+          "output": 49872,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 272481,
+          "cached": 45794944,
+          "output": 49872,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "d791529b40b805c7768e101d911a491f11c92661",
+        "checked": "d791529b40b805c7768e101d911a491f11c92661",
+        "at": "2026-12-01T05:45:51Z"
       }
     }
   },
