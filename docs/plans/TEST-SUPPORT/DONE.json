@@ -401,7 +401,7 @@
     {
       "id": "WP7",
       "name": "The game\u2019s GPU tests wait for submitted work and advance the world on demand",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "The same submitted pixels, frame identities and committed ticks decide the GPU correctness cases on a busy Mac. Genuine device errors, overload and hangs remain observable.",
       "items": [
         {
@@ -413,8 +413,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.1.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -425,8 +425,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -434,10 +434,10 @@
           "check": "cargo nextest run --locked --offline -p v1-game --lib --no-tests=fail -E 'test(=host::world::tests::inline_overload_reports_once_and_drains_over_display_drives)' && cargo nextest run --locked --offline -p thrum-test-support --lib --no-tests=fail -E 'test(gpu_progress_under_controlled_delay)'",
           "ask": "Does gpu_progress_under_controlled_delay confirm the original submission on delayed success and the producer error on failure? In a child running as plain cargo test would, with normal output capture and no runner watchdog, does a connected silent producer trigger the kit\u2019s own nonzero exit and visible operation and frame, tick or generation? Check the child result against an independent outer bound and verify that a delivered result disarms the guard. Does the clock regression hold time fixed before one tick, and does the overload control use the production queue and service limits? Trace the fixture table to the shared support, including the autonomous-world integration case on native proving builds.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.3.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -448,8 +448,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.4.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         },
         {
           "id": "WP7.5",
@@ -460,12 +460,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP7/rebased/WP7.5.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Shared fixture captures still expire after ten seconds",
+          "item": "WP7.3",
+          "repeat": false
+        },
+        {
+          "name": "Status publication switches restart the watchdog on every draw",
+          "item": "WP7.3",
+          "repeat": false
+        },
+        {
+          "name": "Effect and mesh-stage waits omit the submitted tick",
+          "item": "WP7.3",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

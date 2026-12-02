@@ -652,7 +652,54 @@
     },
     "WP7": {
       "definitions": "3a69d371aadce0d55f008a8e6a8961376fa692fc949b1e1a9ac2fbe41c4db75e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "283d22a8dd937235f9fc54feded3d8a4c7f09007",
+          "review": ".orchestrate/evidence/TEST-SUPPORT/WP7-review.md",
+          "items": {
+            "WP7.1": "pass",
+            "WP7.2": "pass",
+            "WP7.3": "fail",
+            "WP7.4": "pass",
+            "WP7.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Shared fixture captures still expire after ten seconds",
+              "item": "WP7.3",
+              "repeat": false
+            },
+            {
+              "name": "Status publication switches restart the watchdog on every draw",
+              "item": "WP7.3",
+              "repeat": false
+            },
+            {
+              "name": "Effect and mesh-stage waits omit the submitted tick",
+              "item": "WP7.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails on WP7.3. All five commands passed, and the Metal records tie the sprite pixels, replacement draw, delayed observation and surface copies to the expected frames. Several fixture paths still let elapsed time decide a pending capture, restart the hang allowance during a publication switch, or omit the submitted tick from a hang diagnostic.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 161451,
+            "cached": 4483200,
+            "output": 15337,
+            "turns": 1
+          },
+          "at": "2026-12-02T12:58:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 2 M",
