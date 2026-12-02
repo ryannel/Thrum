@@ -749,7 +749,7 @@
     {
       "id": "WP23",
       "name": "A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Bevy's CLI (`bevy new`, `bevy run web`) and Flutter's `flutter create` and `flutter run`: from an empty folder to a game on screen in two commands, a save that shows without a restart, and a message for every missing piece that names its next step. Godot's one download, for needing nothing else of the engine on the machine. The look of the template's game is WP3's and is not judged again.",
       "items": [
         {
@@ -782,7 +782,7 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review2-index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
         {
@@ -796,8 +796,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review2-version-match.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -843,37 +843,21 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review2-index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Mac restart loses the reached scene when two modules name a scene Level",
-          "item": "WP23.7",
-          "different": "The requested fixed checkpoints are present. The running game resolves the reached scene to the wrong Rust type after a constant-only edit.",
-          "repeat": false
-        },
-        {
-          "name": "Chrome reload loses the reached scene when two modules name a scene Level",
-          "item": "WP23.3",
-          "different": "The Chrome captures now use a fixed schedule. The reloaded game picks the starting level when both registered scene types have the same short name.",
-          "repeat": false
-        },
-        {
-          "name": "Scratch resolution loses the parent Cargo workspace",
+          "name": "Scratch resolution loses a sibling path dependency",
           "item": "WP23.4",
-          "different": "Standalone stale locks now resolve in scratch. For a workspace member, that scratch copy omits the parent manifest needed to resolve the game.",
+          "different": "The parent workspace and its inherited metadata are now preserved. A relative path dependency outside that workspace points to a different directory in the temporary copy.",
           "repeat": false
         },
         {
-          "name": "Chrome starts two game instances per page",
-          "repeat": false
-        },
-        {
-          "name": "A source rebuild uses the asset catalog from the start of the command",
+          "name": "Adding the first sheet to a running game leaves the store uncooked",
           "repeat": false
         }
       ]

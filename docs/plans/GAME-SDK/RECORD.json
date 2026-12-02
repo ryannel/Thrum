@@ -2188,7 +2188,7 @@
         {
           "verdict": "fail",
           "commit": "26801218d8309392db6a090dc5c757e1300a32d0",
-          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review-2.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "pass",
@@ -2243,6 +2243,49 @@
             "turns": 1
           },
           "at": "2026-12-02T21:27:49Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "33151eebdb95fbad9d7c7f8d5f2a5ff812927432",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass",
+            "WP23.3": "pass",
+            "WP23.4": "fail",
+            "WP23.5": "pass",
+            "WP23.6": "pass",
+            "WP23.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "Scratch resolution loses a sibling path dependency",
+              "item": "WP23.4",
+              "different": "The parent workspace and its inherited metadata are now preserved. A relative path dependency outside that workspace points to a different directory in the temporary copy.",
+              "repeat": false
+            },
+            {
+              "name": "Adding the first sheet to a running game leaves the store uncooked",
+              "repeat": false
+            }
+          ],
+          "summary": "Six of seven items pass. WP23.4 fails because all four commands lose the version diagnostic and matching install command when an outside game uses a sibling rules package and its lockfile is stale or absent. A second Must Fix affects live authoring on Metal: adding the first sheet to a running game generates its Rust constant but leaves the sheet uncooked.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 153815,
+            "cached": 7258240,
+            "output": 20827,
+            "turns": 1
+          },
+          "at": "2026-12-02T22:10:43Z"
         }
       ],
       "authorised": {
