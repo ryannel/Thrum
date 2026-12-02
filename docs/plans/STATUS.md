@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-20 of 40 modules done · 19 in progress · 1 to come
+20 of 40 modules done · 20 in progress · 0 to come
 
 ### Needs you now
 
@@ -396,7 +396,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A change to test data or a script runs only the Rust tests and script suites that read it (GATE-TIME WP24): In Progress · [plan](GATE-TIME/PLAN.md) · [latest review](../../.orchestrate/evidence/GATE-TIME/WP24-review.md)
 - A small 2D game runs on the Mac and in Chrome from one command, pauses, and an agent gets a picture of it without a screen (GAME-SDK WP3): In Progress · [plan](GAME-SDK/PLAN.md) · [latest review](../../.orchestrate/evidence/GAME-SDK/WP3-review.md)
 - Music plays in layers that stay in step, each brought in and out as the game asks, and a saved track is heard changed (AUDIO WP5): Ready for Review · [plan](AUDIO/PLAN.md)
-- Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): Not Started · [plan](MATCH-HOSTING/PLAN.md)
+- Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code (MATCH-HOSTING WP1): Ready for Review · [plan](MATCH-HOSTING/PLAN.md)
 
 ### Recently done
 
@@ -509,7 +509,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - With surf in view, a float gets the sea's height within two ticks and rides a hitch on its last answer (WATERS WP21), 25 Nov · review `.orchestrate/evidence/WATERS/WP21-review.md` (cleared)
 - The water scene's tests compile for Linux and Windows again (WATERS WP22), 25 Nov
 - The native Metal step runs any provider through one interface, and the copy/select witness is the first (APPLE-TILE WP13), 25 Nov · review `.orchestrate/evidence/APPLE-TILE/WP13-review.md` (cleared)
-- A game's question to an effect is answered every tick from the state the last drawn frame left, even when that tick's frame is skipped, on the Mac and in Chrome (EFFECT-GRAPH WP6), 25 Nov · review `.orchestrate/evidence/EFFECT-GRAPH/WP6-review.md` (cleared)
 
 ## All modules
 
@@ -554,4 +553,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3 | Done 29 Nov |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP5 of 5 · Ready for Review |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | Waiting: On Dependency, SHOWCASE:WP8 |
-| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Not Started |
+| 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | WP1 of 5 · Ready for Review |
