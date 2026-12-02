@@ -241,7 +241,7 @@ impl<'a> Frames<'a> {
     }
 
     pub(super) fn retire(&self, host: &mut Host) {
-        let retirement = thrum_test_support::progress::Pending::new(
+        let retirement = Pending::new(
             "placed game frame retirement",
             format_args!(
                 "tick {}, {} pending",
@@ -265,7 +265,7 @@ impl<'a> Frames<'a> {
         host: &mut Host,
         predicate: impl Fn(thrum_clouds::ShapesReport) -> bool,
     ) -> thrum_clouds::ShapesReport {
-        thrum_test_support::progress::Pending::new(
+        Pending::new(
             "placed game submission",
             format_args!("starting at tick {}", host.world().tick()),
         )
