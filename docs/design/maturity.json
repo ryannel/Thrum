@@ -20,6 +20,14 @@
     "device": "Apple M3 Max Metal and hardware Chrome WebGPU. The retained sprite proof uses Metal at 320 by 160 pixels with host fractions 0.50 and 0.60.",
     "evidence": "../../.orchestrate/evidence/GAME-SDK/WP3/sprite-appearance-proof.md"
   },
+  "game_sdk_authoring_tool": {
+    "scope": "GAME-SDK WP23 standalone authoring and scene restart",
+    "implementation": "The installed Rust tool creates and cooks games outside the engine checkout and shares its checked launch path with the checkout alias. A successful source rebuild returns to the running scene with its entry value when it can. On Mac this may reopen the native window. Keeping the original AppKit window belongs to WP30.",
+    "correctness": "Outside-game proofs cover Git-resolved templates, typed scene and value restoration, and stale carried names that remain dead after restart. The Mac proof covers four fallbacks that name what prevented a scene from returning. Command guards cover version and revision refusals before cooking or building.",
+    "visuals": "Submitted frames show steering and live sheet edits on both targets, and continued Mac rendering after a refused source edit. The templates' look is outside this proof.",
+    "device": "Apple M3 Max Metal and hardware Chrome WebGPU for function. No device performance measurements were taken.",
+    "evidence": "../../.orchestrate/evidence/GAME-SDK/WP23/README.md"
+  },
   "game_sdk_levels": {
     "scope": "GAME-SDK WP12 typed content, fixed collision, followed 2D moves and Skylark's windowless rules",
     "implementation": "The SDK admits typed RON records at startup and loads a scene's level recipe at rule boundaries. A fixed collision index is reused across sheet changes and rewind. Timed move legs live in tick scratch. Skylark uses registered shared settings and publicly documented SDK queries.",
