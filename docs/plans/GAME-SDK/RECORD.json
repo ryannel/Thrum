@@ -2110,7 +2110,7 @@
         {
           "verdict": "fail",
           "commit": "0c23325cd1c1b6cee8ea7e92767c71f609480546",
-          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review-1.md",
           "items": {
             "WP23.1": "pass",
             "WP23.2": "fail",
@@ -2184,6 +2184,65 @@
             "turns": 1
           },
           "at": "2026-12-02T20:19:38Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "26801218d8309392db6a090dc5c757e1300a32d0",
+          "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass",
+            "WP23.3": "fail",
+            "WP23.4": "fail",
+            "WP23.5": "pass",
+            "WP23.6": "pass",
+            "WP23.7": "fail"
+          },
+          "findings": [
+            {
+              "name": "Mac restart loses the reached scene when two modules name a scene Level",
+              "item": "WP23.7",
+              "different": "The requested fixed checkpoints are present. The running game resolves the reached scene to the wrong Rust type after a constant-only edit.",
+              "repeat": false
+            },
+            {
+              "name": "Chrome reload loses the reached scene when two modules name a scene Level",
+              "item": "WP23.3",
+              "different": "The Chrome captures now use a fixed schedule. The reloaded game picks the starting level when both registered scene types have the same short name.",
+              "repeat": false
+            },
+            {
+              "name": "Scratch resolution loses the parent Cargo workspace",
+              "item": "WP23.4",
+              "different": "Standalone stale locks now resolve in scratch. For a workspace member, that scratch copy omits the parent manifest needed to resolve the game.",
+              "repeat": false
+            },
+            {
+              "name": "Chrome starts two game instances per page",
+              "repeat": false
+            },
+            {
+              "name": "A source rebuild uses the asset catalog from the start of the command",
+              "repeat": false
+            }
+          ],
+          "summary": "WP23 fails three of seven items. On both Metal and Chrome, saving one constant returned the platformer to its first level when the reached scene and the starting scene had the same Rust type name in different modules. All ten findings from the previous review are resolved in their original cases. A workspace member also loses the required version diagnostic, and I verified two defects in the running authoring tool outside the listed items.",
+          "host": "codex",
+          "model": "gpt-6.2-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.2-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.171.0-alpha.13.2",
+          "path": "headless",
+          "usage": {
+            "input": 142005,
+            "cached": 7531904,
+            "output": 19871,
+            "turns": 1
+          },
+          "at": "2026-12-02T21:27:49Z"
         }
       ],
       "authorised": {

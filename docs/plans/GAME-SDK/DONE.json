@@ -749,7 +749,7 @@
     {
       "id": "WP23",
       "name": "A game in its own repository installs one tool, makes a new game from a template, cooks its sprites and runs on the Mac and in Chrome with no engine checkout",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Bevy's CLI (`bevy new`, `bevy run web`) and Flutter's `flutter create` and `flutter run`: from an empty folder to a game on screen in two commands, a save that shows without a restart, and a message for every missing piece that names its next step. Godot's one download, for needing nothing else of the engine on the machine. The look of the template's game is WP3's and is not judged again.",
       "items": [
         {
@@ -771,7 +771,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
         {
@@ -780,8 +780,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py chrome-webgpu",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -796,8 +796,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
@@ -816,7 +816,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         },
         {
@@ -841,58 +841,39 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP23/outside_game.py restart",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP23/review1-index.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP23-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "The installed check accepts a macro-generated root item named `rules`",
-          "repeat": false
-        },
-        {
-          "name": "The installed check accepts conditional compilation inside a rules macro",
-          "repeat": false
-        },
-        {
-          "name": "Fixed and realtime capture commands lose their capture plan",
-          "repeat": false
-        },
-        {
-          "name": "The command parser rejects the documented JSON option",
-          "repeat": false
-        },
-        {
-          "name": "The maker-command guard skips the second command in an SDK diagnostic",
-          "item": "WP23.5",
-          "repeat": false
-        },
-        {
-          "name": "Saving a separate rules package does not trigger a rebuild",
-          "repeat": false
-        },
-        {
-          "name": "An SDK revision change with an existing lockfile loses the mismatch diagnostic",
-          "item": "WP23.4",
-          "repeat": false
-        },
-        {
-          "name": "Mac ship edits lack the required fixed-time checkpoints",
-          "item": "WP23.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome edit checkpoints depend on wall-clock time",
-          "item": "WP23.3",
-          "repeat": false
-        },
-        {
-          "name": "Mac scene-return edits lack the required fixed-time checkpoints",
+          "name": "Mac restart loses the reached scene when two modules name a scene Level",
           "item": "WP23.7",
+          "different": "The requested fixed checkpoints are present. The running game resolves the reached scene to the wrong Rust type after a constant-only edit.",
+          "repeat": false
+        },
+        {
+          "name": "Chrome reload loses the reached scene when two modules name a scene Level",
+          "item": "WP23.3",
+          "different": "The Chrome captures now use a fixed schedule. The reloaded game picks the starting level when both registered scene types have the same short name.",
+          "repeat": false
+        },
+        {
+          "name": "Scratch resolution loses the parent Cargo workspace",
+          "item": "WP23.4",
+          "different": "Standalone stale locks now resolve in scratch. For a workspace member, that scratch copy omits the parent manifest needed to resolve the game.",
+          "repeat": false
+        },
+        {
+          "name": "Chrome starts two game instances per page",
+          "repeat": false
+        },
+        {
+          "name": "A source rebuild uses the asset catalog from the start of the command",
           "repeat": false
         }
       ]
