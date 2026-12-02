@@ -1,27 +1,16 @@
 {
   "module": "AUDIO",
   "design": {
-    "verdict": "changes",
-    "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "bde8dd1b3faec12c00f58fc0032b9b906454b130",
-    "hash": "749f6b4305f71f0d05d47f3bee15f2417ee784cdd60807e7ebd003f4ab6935a5",
-    "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
-    "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.171.0-alpha.13.2",
-    "path": "headless",
-    "usage": {
-      "input": 92221,
-      "cached": 1210624,
-      "output": 7116,
-      "turns": 1
-    },
-    "at": "2026-12-02T06:12:28Z"
+    "verdict": "ok",
+    "by": "review_limit",
+    "hash": "e41f5f748270856dadd61caa58e175109c3acf3a11e1f69ab8e53402a15bb0b6",
+    "after": [
+      ".orchestrate/evidence/AUDIO/design-review-5.md",
+      ".orchestrate/evidence/AUDIO/design-review.md"
+    ],
+    "at": "2026-12-02T06:16:53Z",
+    "unreviewed_revision": "bf3d18fd14a117774c02b18a477099679cd7fa30",
+    "reason": "approved by the round limit without another design review"
   },
   "work_packages": {
     "WP1": {
@@ -926,12 +915,12 @@
       }
     },
     "WP5": {
-      "definitions": "636cc5a91ec02ab9a54f5c67039968f39a9b7f97e7d127c5b222d5fea420ffe4",
+      "definitions": "8ba7a55abacf2cb2d9fb383a2bc84e1365fd0dcc80710a9d3219b4af2883784c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 8 Must Fix findin",
-        "at": "2026-12-02T05:43:58Z"
+        "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findin",
+        "at": "2026-12-02T06:16:53Z"
       },
       "ends_stretch": true
     }
@@ -968,11 +957,15 @@
     {
       "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 8 Must Fix findings. Revise AUDIO and GAME-SDK wherever those findings call for a plan change.",
       "at": "2026-12-02T05:43:58Z"
+    },
+    {
+      "task": "The design review of AUDIO at .orchestrate/evidence/AUDIO/design-review.md asked for changes, with its 1 Must Fix findings. That makes 2 design reviews in a row that asked for changes, so the script approves the design you leave without another review, and building starts from it.",
+      "at": "2026-12-02T06:16:53Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-02T05:43:58Z"
+    "at": "2026-12-02T06:16:53Z"
   },
   "design_history": [
     {
@@ -1116,6 +1109,29 @@
         "turns": 1
       },
       "at": "2026-12-02T05:18:29Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/AUDIO/design-review.md",
+      "commit": "bde8dd1b3faec12c00f58fc0032b9b906454b130",
+      "hash": "749f6b4305f71f0d05d47f3bee15f2417ee784cdd60807e7ebd003f4ab6935a5",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.171.0-alpha.13.2",
+      "path": "headless",
+      "usage": {
+        "input": 92221,
+        "cached": 1210624,
+        "output": 7116,
+        "turns": 1
+      },
+      "at": "2026-12-02T06:12:28Z"
     }
   ]
 }
