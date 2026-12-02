@@ -363,3 +363,11 @@
   when it changes `ORCHESTRATE.md` alone. WP25.1 judges one qualification pair whose candidate no outside
   package takes as a build input. WP24 rewrites every statement of the suite rule, held by the new WP24.3.
   [Review](../../../.orchestrate/evidence/GATE-TIME/design-review.md) · [What changed](../../../.orchestrate/evidence/GATE-TIME/design-revision-f45d4bb4f671.md)
+- 2026-12-02 WP24 selects Rust tests by declared root fixture readers and script suites by their inputs.
+  Shared inputs and `./dev check-all` still select every suite. The Mac item checks and both scoped
+  checks passed. The full command launched all 28 eligible suites. Five fixture-triggered whole-workspace
+  selections disappeared across the 14 archived landings. The replay measures omitted historical suite work,
+  not a wall-time saving.
+  [Rust readers](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.1.md) ·
+  [Suite dispatch](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.2.md) ·
+  [Policy](../../../.orchestrate/evidence/GATE-TIME/WP24/WP24.3.md)

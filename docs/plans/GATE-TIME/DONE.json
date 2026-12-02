@@ -1138,7 +1138,7 @@
     {
       "id": "WP24",
       "name": "A change to test data or a script runs only the Rust tests and script suites that read it",
-      "status": "not_started",
+      "status": "in_progress",
       "items": [
         {
           "id": "WP24.1",
@@ -1146,8 +1146,8 @@
           "check": "python3 - <<'PY'\nimport subprocess\n\ndef selection(*paths):\n    done = subprocess.run(['./dev', 'selection', '--paths'], input='\\n'.join(paths) + '\\n',\n                          capture_output=True, text=True)\n    if done.returncode:\n        raise SystemExit(done.stdout + done.stderr)\n    return done.stdout.splitlines()\n\ndef packages(*paths):\n    lines = selection(*paths)\n    at = next(index for index, line in enumerate(lines) if line.startswith('selected:'))\n    names = set()\n    for line in lines[at + 1:]:\n        if not line.startswith('  '):\n            break\n        names.add(line.split(':')[0].strip())\n    return lines[at], names\n\nscripts_only = ['tests/fixtures/game-sdk/allocations.rs',\n                'tests/fixtures/v1-frame-cost/integrated.json.gz',\n                'tests/fixtures/baseline-guard/quiet-motion.py']\nfor path in scripts_only:\n    head, names = packages(path)\n    assert 'whole workspace' not in head and not names, (path, head, names)\nhead, names = packages('tests/fixtures/game-ui/font-source/a.ttf')\nassert 'whole workspace' not in head and names == {'thrum-cook', 'thrum-ui', 'v1-game'}, (head, names)\nhead, names = packages('crates/thrum-rain-model/src/lib.rs', scripts_only[0])\nassert 'whole workspace' not in head and 'thrum-rain-model' in names, (head, names)\nhead, names = packages('newfolder/thing.rs')\nassert 'whole workspace' in head, head\nPY",
           "ask": "Search the Rust sources of every workspace package for readers of the root `tests/fixtures/` folder, including paths built from parts or through a helper. Does the package of each test that depends on one have a declared edge covering the path it reads? Make three scratch changes under `tests/fixtures/`: to a file a Rust test reads, to a file only a script reads, and in a new folder. Predict each selection from mechanism 4 before running `./dev selection`. Does each prediction hold? In the replay of the 14 frozen landings, does each of the five that ran the whole workspace for a fixture path now select only the packages its other changed paths reach?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP24/WP24.1.md",
           "verdict": "",
           "review": ""
         },
@@ -1157,8 +1157,8 @@
           "check": "python3 - <<'PY'\nimport subprocess\n\ndef selection(*paths):\n    done = subprocess.run(['./dev', 'selection', '--paths'], input='\\n'.join(paths) + '\\n',\n                          capture_output=True, text=True)\n    if done.returncode:\n        raise SystemExit(done.stdout + done.stderr)\n    return done.stdout.splitlines()\n\ndef suites(*paths):\n    lines = selection(*paths)\n    line = next((line for line in lines if line.startswith('script suites:')), None)\n    if line is None:\n        raise SystemExit('no `script suites:` line in\\n' + '\\n'.join(lines))\n    return line.removeprefix('script suites:').split()\n\ndef runs(name, listed):\n    return name in listed or listed[:1] == ['all']\n\nBASELINES, VERIFY = 'test_exact_baselines.py', 'test_merge_verify.py'\nwater = suites('crates/thrum-water/src/lib.rs')\nassert not runs(BASELINES, water) and not runs(VERIFY, water), water\nhelper = suites('scripts/merge_verify.py')\nassert runs(VERIFY, helper) and not runs(BASELINES, helper), helper\nown = suites('scripts/test_merge_verify.py')\nassert runs(VERIFY, own) and not runs(BASELINES, own), own\nfixture = suites('tests/fixtures/baseline-guard/quiet-motion.py')\nassert runs(BASELINES, fixture) and not runs(VERIFY, fixture), fixture\nshared = suites('tools/xtask/src/main.rs')\nassert runs(BASELINES, shared) and runs(VERIFY, shared), shared\nPY",
           "ask": "For each of the six named suites, compare the recorded inputs with what the suite imports, opens and runs, including through the scripts it reaches. Is any path it reads missing? Make two scratch changes, one to a script a single suite reaches and one to a Rust source no suite reads, and predict the suites from mechanism 4 before running `./dev selection`. Does each prediction hold, and in the saved output of a real `./dev check` of each change, did exactly those suites run? Does the saved output of `./dev check-all` show every suite? In the replay of the 14 frozen landings, which suites does each landing run, and what did the suites it leaves out take in that landing's own log?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP24/WP24.2.md",
           "verdict": "",
           "review": ""
         },
@@ -1172,8 +1172,8 @@
             "ORCHESTRATE.md",
             "CONTRIBUTING.md"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP24/WP24.3.md",
           "verdict": "",
           "review": ""
         }
