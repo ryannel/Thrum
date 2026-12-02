@@ -14,6 +14,8 @@ use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, tim
 
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    fn describe(&self) -> String;
     fn schema(&self) -> u128;
     fn name(&self) -> &'static str;
     fn any(&self) -> &dyn Any;
@@ -29,6 +31,10 @@ pub(crate) trait Value: Send + Sync {
 impl<T: Data> Value for T {
     fn id(&self) -> TypeId {
         TypeId::of::<T>()
+    }
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    fn describe(&self) -> String {
+        format!("{self:?}")
     }
     fn schema(&self) -> u128 {
         T::SCHEMA_ID

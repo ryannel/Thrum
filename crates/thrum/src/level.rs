@@ -123,6 +123,14 @@ impl Recipe {
         self.pieces.len()
     }
 
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn describe_pieces(&self) -> Vec<String> {
+        self.pieces
+            .iter()
+            .map(|piece| format!("{:?}", piece.id))
+            .collect()
+    }
+
     pub(crate) fn identity_count(&self) -> u64 {
         self.next
     }

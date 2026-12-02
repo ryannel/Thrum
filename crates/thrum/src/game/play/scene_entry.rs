@@ -45,3 +45,47 @@ pub(super) fn write(path: &std::path::Path, value: &str) {
         );
     }
 }
+
+#[cfg(target_os = "macos")]
+pub(super) fn input(folder: &std::path::Path, events: &super::hosted::SharedInput) {
+    use super::hosted::DeviceEvent;
+    let path = folder.join("input.request");
+    let Ok(data) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    if std::fs::remove_file(&path).is_err() {
+        return;
+    }
+    for line in data.lines() {
+        let Some((action, key)) = line.split_once(' ') else {
+            continue;
+        };
+        let key = match key {
+            "D" => crate::Key::D,
+            "A" => crate::Key::A,
+            "F" => crate::Key::F,
+            _ => continue,
+        };
+        if let Some(pressed) = match action {
+            "down" => Some(true),
+            "up" => Some(false),
+            _ => None,
+        } {
+            events
+                .lock()
+                .expect("SDK proof input")
+                .push(DeviceEvent::Key(key, pressed));
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn witness_path(folder: &std::path::Path) -> Option<std::path::PathBuf> {
+    let name = std::fs::read_to_string(folder.join("capture.request")).ok()?;
+    (!name.is_empty()
+        && name.len() <= 80
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
+    .then(|| folder.join(format!("{name}.world.json")))
+}

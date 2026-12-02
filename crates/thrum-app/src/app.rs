@@ -2261,7 +2261,8 @@ pub fn run_with_qualification_and_display<G: WindowGame + 'static, E: std::error
     run_with(config, mode, None, None, Some(observer), display, game);
 }
 
-/// Run the ordinary window and retain one submitted image with its extent witnesses.
+/// Run the ordinary window and retain submitted images with their extent witnesses.
+/// With a scripted capture, take a still on request until the window closes.
 /// # Panics
 /// If the platform refuses to create the event loop, as on a second call in one process.
 pub fn run_with_extent_capture<G: WindowGame + 'static, E: std::error::Error>(
@@ -2269,15 +2270,12 @@ pub fn run_with_extent_capture<G: WindowGame + 'static, E: std::error::Error>(
     capture: WindowExtentCapture,
     game: impl FnOnce() -> Result<G, E>,
 ) {
-    run_with(
-        config,
-        RunMode::Bounded,
-        Some(capture),
-        None,
-        None,
-        None,
-        game,
-    );
+    let mode = if capture.scripted {
+        RunMode::Ordinary
+    } else {
+        RunMode::Bounded
+    };
+    run_with(config, mode, Some(capture), None, None, None, game);
 }
 
 /// Run the ordinary window with a scripted resize and retain the frame records.

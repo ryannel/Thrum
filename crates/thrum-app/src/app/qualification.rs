@@ -32,6 +32,7 @@ pub(super) struct ExtentCapture {
     status: bool,
     resize: Option<[u32; 2]>,
     resize_requested: bool,
+    scripted: bool,
     first_resized: Option<u64>,
 }
 
@@ -54,6 +55,9 @@ pub struct WindowExtentCapture {
     pub status: bool,
     /// Optional second window size, requested after the first image reaches the capture.
     pub resize: Option<[u32; 2]>,
+    /// Keep the window running and capture one submission for each `capture.request` file.
+    /// The file's contents name the output pair. This mode does not request a resize.
+    pub scripted: bool,
 }
 
 impl WindowExtentCapture {
@@ -130,6 +134,7 @@ impl ExtentCapture {
             resize: capture.resize,
             resize_requested: false,
             first_resized: None,
+            scripted: capture.scripted,
         })
     }
 
@@ -180,9 +185,23 @@ impl ExtentCapture {
             let paint = image.sample.interface.and_then(|interface| interface.stamp);
             let resized = self.resize_requested;
             let eligible = !resized || self.first_resized.is_some_and(|first| order >= first);
+            let request = self.output.join("capture.request");
+            let requested = self
+                .scripted
+                .then(|| std::fs::read_to_string(&request).ok())
+                .flatten()
+                .filter(|name| {
+                    !name.is_empty()
+                        && name.len() <= 80
+                        && name
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                });
+
             if let Some((frame, drawable)) = frame
                 && image.sample.surface_presented
                 && eligible
+                && (!self.scripted || requested.is_some())
                 && (!self.status || paint.is_some())
             {
                 if image.extent != frame.destination || drawable != frame.destination {
@@ -203,11 +222,22 @@ impl ExtentCapture {
                     "destination": frame.destination, "drawable": drawable, "viewport": frame.viewport,
                     "device_generation": image.device_generation,
                 });
-                let stem = if resized { "resized" } else { "submitted" };
+                let stem =
+                    requested
+                        .as_deref()
+                        .unwrap_or(if resized { "resized" } else { "submitted" });
                 std::fs::write(self.output.join(format!("{stem}.rgba")), &image.rgba)
                     .map_err(|error| FrameError::Scene(error.to_string()))?;
+                if self.scripted {
+                    std::fs::remove_file(&request)
+                        .map_err(|error| FrameError::Scene(error.to_string()))?;
+                }
                 std::fs::write(self.output.join(format!("{stem}.json")), record.to_string())
                     .map_err(|error| FrameError::Scene(error.to_string()))?;
+                if self.scripted {
+                    host.recycle_submitted_image(image);
+                    continue;
+                }
                 if !resized && let Some(next) = self.resize {
                     self.resize_requested = true;
                     wake.send_event(super::UserEvent::ExtentResize(next))

@@ -37,6 +37,11 @@ pub(crate) fn run(
             .iter()
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
     {
+        let _watch = if command.mode == Mode::Shot {
+            None
+        } else {
+            cargo.assets.watch(false)?
+        };
         let result = native(cargo, command, &executable, None)?.wait()?;
         return if result.success() {
             Ok(())

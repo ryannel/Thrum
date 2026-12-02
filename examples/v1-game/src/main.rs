@@ -374,6 +374,7 @@ fn window_extent_capture() -> Result<Option<thrum_app::WindowExtentCapture>, Str
         .map(|value| read_points(&value))
         .transpose()?;
     Ok(Some(WindowExtentCapture {
+        scripted: false,
         output: output.into(),
         window,
         status,

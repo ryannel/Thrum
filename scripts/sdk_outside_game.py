@@ -67,7 +67,7 @@ def isolated_path(folder):
             (directory / name).symlink_to(program)
     env = dict(os.environ, PATH=str(directory), RUSTC=str(rustc),
                CARGO_PROFILE_DEV_DEBUG="0", CARGO_INCREMENTAL="0")
-    env.update(CC="/usr/bin/clang", CXX="/usr/bin/clang++")
+    env.update(CC="/usr/bin/clang", CXX="/usr/bin/clang++", RUSTC_WRAPPER="", CARGO_PROFILE_DEV_STRIP="none")
     for key in ("CARGO_BUILD_BUILD_DIR", "THRUM_SDK_STORE", "THRUM_SDK_CATALOG_JSON",
                 "THRUM_CHECKED_RULES_DIGEST", "THRUM_SDK_CONTENT_JSON"):
         env.pop(key, None)

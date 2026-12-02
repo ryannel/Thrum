@@ -32,6 +32,7 @@ fn main() -> Result<(), thrum_app::GameError> {
         thrum_app::run_with_extent_capture(
             config,
             WindowExtentCapture {
+                scripted: false,
                 window: ExtentWindow::Points([560, 370]),
                 output: output.into(),
                 status: true,

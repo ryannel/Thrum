@@ -106,7 +106,8 @@ pub(crate) fn parse(
                     .extend(["--thrum-scene".to_owned(), scene.clone()]);
                 game.scene = Some(scene);
             }
-            "--capture-fixed"
+            "--proof-window"
+            | "--capture-fixed"
             | "--capture-realtime"
             | "--capture-plan"
             | "--window-witness"

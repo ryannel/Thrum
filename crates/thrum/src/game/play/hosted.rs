@@ -54,6 +54,8 @@ pub(super) struct Hosted {
     queue_pointer: bool,
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
+    proof_input: Option<std::path::PathBuf>,
+    #[cfg(target_os = "macos")]
     window_witness: Option<WindowWitness>,
 }
 
@@ -90,12 +92,19 @@ impl Hosted {
             queue_pointer: true,
             scene_entry: None,
             #[cfg(target_os = "macos")]
+            proof_input: None,
+            #[cfg(target_os = "macos")]
             window_witness: None,
         }
     }
 
     pub(super) fn report_entries(&mut self, entry: super::scene_entry::Report) {
         self.scene_entry = Some(entry);
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn proof_input(&mut self, path: std::path::PathBuf) {
+        self.proof_input = Some(path);
     }
 
     #[cfg(target_os = "macos")]
@@ -125,6 +134,8 @@ impl Hosted {
         let game = Arc::new(Mutex::new(game));
         let mut world = World {
             scene_entry: self.scene_entry.take(),
+            #[cfg(target_os = "macos")]
+            proof_input: self.proof_input.take(),
             game: Arc::clone(&game),
             input: Arc::clone(&self.input),
             clock: TickClock::new(settings, Duration::ZERO).map_err(rejected)?,
@@ -354,6 +365,8 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
 
 pub(super) struct World {
     scene_entry: Option<super::scene_entry::Report>,
+    #[cfg(target_os = "macos")]
+    proof_input: Option<std::path::PathBuf>,
     game: Arc<Mutex<TestGame>>,
     input: SharedInput,
     clock: TickClock,
@@ -411,6 +424,21 @@ impl World {
             .drawn_layers(set)
             .map(|(_, layer)| layer.sheet)
             .collect();
+        let proof = state.entry_counts.is_some().then(|| {
+            let world = game.runtime.read();
+            let ids: Vec<_> = (0..u32::try_from(world.capacity()).unwrap_or_default())
+                .filter_map(|slot| world.live_at_slot(slot))
+                .map(|slot| format!("Entity({})", slot.stable_id().0))
+                .collect();
+            serde_json::json!({
+                "value": state.scene_value.as_ref().map(|value| value.0.describe()),
+                "alive": ids,
+                "pieces": state.level.describe_pieces(),
+                "seated": state.roster.iter().map(|seat| {
+                    serde_json::json!({ "player": format!("{:?}", seat.player), "status": format!("{:?}", seat.status) })
+                }).collect::<Vec<_>>(),
+            })
+        });
         serde_json::json!({
             "commit_tick": tick,
             "timeline": game.runtime.timeline(),
@@ -429,6 +457,7 @@ impl World {
             "scene_type": scene_type,
             "scene_references": scene_references,
             "scene": state.scene,
+            "restart_proof": proof,
         })
     }
 }
@@ -458,6 +487,10 @@ impl FrameWorld for World {
     }
 
     fn advance(&mut self, now: Duration) -> Result<WorldAdvance, FrameError> {
+        #[cfg(target_os = "macos")]
+        if let Some(folder) = &self.proof_input {
+            super::scene_entry::input(folder, &self.input);
+        }
         let started = Instant::now();
         let mut game = self.game.lock().expect("SDK world");
         game.screen.observed = now;
@@ -514,8 +547,16 @@ impl FrameWorld for World {
         }
         let recovered_publication =
             !game.runtime.has_current_publication() && game.publish_screen_page();
+        let tick = game.runtime.tick();
+        drop(game);
+        #[cfg(target_os = "macos")]
+        if let Some(folder) = &self.proof_input
+            && let Some(path) = super::scene_entry::witness_path(folder)
+        {
+            super::scene_entry::write(&path, &self.witness().to_string());
+        }
         Ok(WorldAdvance {
-            tick: game.runtime.tick(),
+            tick,
             overload: self.overload,
             completed_ticks: completed,
             queued_ticks: queued,

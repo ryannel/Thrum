@@ -122,14 +122,29 @@ pub(super) fn launch(game: Game) -> Result {
             .map_err(|error| Error::invalid(name.as_str(), error.to_string()))?;
     }
     let title = Box::leak(name.into_boxed_str());
-    thrum_app::run_until_closed(thrum_app::Config::new("thrum", title), || {
-        Ok::<_, Error>(hosted)
-    });
+    let config = thrum_app::Config::new("thrum", title);
+    if let Some(output) = options.proof_window {
+        hosted.proof_input(output.clone());
+        thrum_app::run_with_extent_capture(
+            config,
+            thrum_app::WindowExtentCapture {
+                output,
+                window: thrum_app::ExtentWindow::Points([480, 270]),
+                status: false,
+                resize: None,
+                scripted: true,
+            },
+            || Ok::<_, Error>(hosted),
+        );
+    } else {
+        thrum_app::run_until_closed(config, || Ok::<_, Error>(hosted));
+    }
     Ok(())
 }
 
 #[derive(Default)]
 struct LaunchOptions {
+    proof_window: Option<std::path::PathBuf>,
     entry_input: Option<std::path::PathBuf>,
     entry_output: Option<std::path::PathBuf>,
     scene: Option<String>,
@@ -155,6 +170,7 @@ impl LaunchOptions {
                 .next()
                 .ok_or_else(|| Error::invalid(flag.as_ref(), "expected an argument value"))?;
             match flag.as_ref() {
+                "--thrum-proof-window" => options.proof_window = Some(value.into()),
                 "--thrum-entry-in" => options.entry_input = Some(value.into()),
                 "--thrum-entry-out" => options.entry_output = Some(value.into()),
                 "--thrum-fixed" => options.capture = Some(value.into()),
