@@ -519,13 +519,23 @@ a friend's game exchanges it for the match's ticket. It holds no address. Define
 
 Proposed: the planner chose "invite code" over "join code", and keeps "ticket" for the address and certificate hash it stands for.
 
+### Invite link
+
+The address of a game's page, where its web build is served, with an invite code as its fragment. Opening it
+in a browser loads the game and joins that code's match. A game's lobby makes it from the page address the
+game itself names, `Multiplayer::page`, and never from the match service's address. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#hosted-play-and-invite-codes).
+
+Proposed: the planner chose "invite link" to go with "invite code", and "page" for the address the web build is served at.
+
 ### Launch contract
 
 What a host with no window owes the program that starts it: binding the address and port it is given, the
 one line it reports its ticket and rule-set identity in, ending itself when its match ends, when it has stood
 empty or when it has run for the longest time it is given, and ending its match when its standard input
 closes. It carries no seat count: a game's seats are built into its host. A host is empty when no player is
-connected and no seat is kept for one who is away. Defined in
+connected and no seat is kept for one who is away. A host started under it reads no save an earlier host
+wrote and leaves none for a later one. Defined in
 [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract).
 
 Proposed: the planner chose the name.

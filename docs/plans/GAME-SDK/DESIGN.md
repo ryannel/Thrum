@@ -1169,7 +1169,10 @@ and `Me` in [R4](#r4-what-a-frame-function-may-take).
   `.choices_with(f)` takes a read-only function that is asked once, in the tick the offer becomes its
   player's oldest open one, and what it returns is the offer's choices from then, as world state. So each of
   three hands is dealt against the build the last answer left: a weapon at its top level is not offered
-  again. The function is given `Asked`, which says for whom and for which offer, and it makes world state,
+  again. Until it is asked, the offer holds which function will deal it, as world state, by
+  [the function's name](#3-rules-and-the-tick), so a machine that was sent the world and
+  [a game rebuilt round it](#code-that-reloads) ask the function of that name.
+  The function is given `Asked`, which says for whom and for which offer, and it makes world state,
   so it is one of [the checked routes](#1-a-game-one-crate-one-package-one-value). It is for an offer put to
   a player or to each player. A vote's choices are the same for everyone and are given when it opens.
 - A player who joins while `to_each_player` or `to_all` is open is asked. A player's part in an offer ends
@@ -1746,14 +1749,17 @@ outlive the build that wrote it.
   clock whose time is up with what follows still to come included. An
   `Id` whose record a later build removed makes the file `Loaded::Failed`, with the field named.
 - Storage is each target's own: a folder on the Mac, the browser's storage in Chrome, the app's folder on the
-  simulator. Chrome's is asynchronous, which is why reading is `Loaded` and not a `Result`.
+  simulator. Chrome's is asynchronous, which is why reading is `Loaded` and not a `Result`. A host a match
+  service started has its own process's memory and no file
+  ([hosted play](#hosted-play-and-invite-codes)).
 - **Every save has an owner, said where it is registered**, as a resource's lifetime is (R5).
   - **The match's**: `Game::saved::<T>(slot)` and `Game::save::<T>(capture)`. One value for the game, kept on
     the machine that runs it. In a match that is the host's: only the host's machine reads and writes a
     slot, and only the host's own screen may ask for a save or a restore. A guest's `saves.can_save` is
     false. [A host with no window](#11-multiplayer-an-opt-in-over-input-only-networking) has no screen:
     its process reads the slot its lobby continues from before the first tick, and a rule's `Saving` still
-    writes there.
+    writes there. That is a host run by hand. A host a match service started reads no slot and writes no
+    file: [a hosted match's saves are its own](#hosted-play-and-invite-codes).
   - **A player's: a profile.** `Game::profile::<T>(slot)` gives every player a `T` of their own, kept on that
     player's own machine beside whatever the match saves: a best haul, an unlock, a logbook. In the world it
     is one game resource, `PerPlayer<T>`. A rule writes `books[player].best = haul` in the tick that decides
@@ -1902,6 +1908,9 @@ panel, the Chrome page and parameter files work as they do today, and the profil
     function, and a game's own `request.scene(..).restoring`. On a host with no window `saves.can_save` is
     false on every screen, a `restoring` request is refused with a message that names the lobby's
     `continues`, and a rule's `Saving` writes the host's slot as it always does.
+  - **All of this is a host run by hand**, on a machine whose disk is that host's alone. A host a match
+    service started shares its folder with every other match's host, so it brings no save in and writes
+    none to disk: [a hosted match's saves are its own](#hosted-play-and-invite-codes).
 - **`Session`**, in a frame function, is for a game with its own screens, and for a screen that asks whether
   it is alone.
 - **Not offered in the first release**: depths 2 and 3 above, and
@@ -2141,6 +2150,7 @@ fn moth_at(placed: Placed) -> impl Spawn                            // placed.at
 fn run_and_jump(hero: &mut Hero, at: &mut Transform2d, body: &Collider2d, controls: &Controls, tick: Tick)
 
 Multiplayer:  Multiplayer::players(1..=4)  .pause(Pausing::Nobody | Host | Anyone)  .grace(seconds(30))
+              .service(url)  .page(url)   // hosted play: where matches are found, and where the web build is served
 Lobby:        Lobby::standard()      // alone, host or join by a link, a paste or a launch argument; who is here; why a match closed
               .ready_up()            // a ready mark each player sets for themselves
               .host_panel(pick_arena)                       // each change is sent as the host's command
@@ -3438,19 +3448,32 @@ that hands the new program the old program's world.
 - On a saved source file `thrum run` checks and rebuilds as [the tool](#the-tool) does. Then it asks the
   running game for its world image over the dev link, starts the new program and gives it the image.
 - **Where the registered state has the same shape**, which is every change to a rule's body, a frame
-  function, a look, a setting or a constant, the new program installs the image as a joining machine
+  function, a look, a setting or a rule's constant, the new program installs the image as a joining machine
   installs a baseline, and play goes on from the same tick with the new code. This screen's state, such as a
   camera's ease or an open menu, starts again. A match refuses a baseline from another rule-set identity. A
   reload cannot ask that, since the rules are what changed, so it compares the shape instead. **The shape is
-  everything the image's contents mean**: the name and [the layout](#the-tool), to the bottom, of every
-  registered component and resource, the layout of each scene's fields, and every name the image holds
+  everything the image's contents mean, and everything its reader asks of the world it is read into**:
+  the name and [the layout](#the-tool), to the bottom, of every
+  registered component and resource, the layout of each scene's fields, every name the image holds
   only as a number the SDK gave it at startup, in the order the numbers were given: the scenes, each
-  scene's phases, and the prefabs with their variants. The image carries its shape, and the new program
-  compares it with its own.
+  scene's phases, and the prefabs with their variants; and the world's capacity, the number
+  [`Game::max_entities`](#2-the-world-entities-components-resources-and-prefabs) gives. The image carries
+  its shape, and the new program compares it with its own.
+- **A changed capacity is a changed shape.** An image is laid out to the number of entities its world
+  reserved, and its reader takes one only into a world that reserved exactly that number: it compares the
+  two before it reads an entity. So `Game::max_entities(128)` made `256` refuses the image, though every
+  type, scene, phase, prefab, record and map is as it was, and so does a smaller number. The tool's line
+  names the capacity, with the number the image was made at and the number the game now asks, and the
+  game starts again as below. No image is grown or shrunk to fit.
+- **The reader has the last word.** The comparison above is what lets the tool name what stood in the
+  way. What installs an image is the new program's own reader taking it whole. Where that reader refuses
+  an image the comparison let through, nothing is installed, the tool's line gives the reader's reason,
+  and the game starts again as for a changed shape. So no image is installed in part, and none stops the
+  game.
 - **The image must also be one the new program can rebuild.** The shape covers what the image holds as
-  numbers. The image holds three more kinds of name that an edit can take away while the shape stands.
+  numbers. The image holds four more kinds of name that an edit can take away while the shape stands.
   So before it installs anything, the new program reads the image whole with its own readers and builds
-  from it what it would build in play, and each of the three must come through:
+  from it what it would build in play, and each of the four must come through:
   - **A content record's ID**, in a component, a resource, the running scene's value or the SDK's own
     state. A level's file renamed, with the lines that name it, changes no registered type, scene, phase
     or prefab, and a rule that read the old ID from an installed resource would ask `Content` for a
@@ -3471,10 +3494,26 @@ that hands the new program the old program's world.
     the value it held is no longer a `Prefab<()>` the game has. The new program reads every prefab the
     image holds with the reader of the type that holds it, and each must be a prefab it declares asking
     exactly that.
+  - **The function an undrawn hand waits for.** An offer opened with
+    [`.choices_with(f)`](#6-commands-offers-and-requests) has no choices until it reaches the front of
+    its player's queue, so until then the world holds, with the offer, which function will deal it, by
+    [the function's name](#3-rules-and-the-tick). A rule changed to give its offers fixed choices, with
+    the function it used to name deleted, changes no registered type, scene, phase or prefab, and an
+    offer already queued would wait for a function the new program does not have. So for each open
+    offer whose choices are not yet drawn, the new program looks the name up among the functions its
+    own startup holds as `choices_with` functions, the ones
+    [section 1](#1-a-game-one-crate-one-package-one-value) holds to the `rules` module, and it must find
+    one of that name that deals that offer's type of choice. **Found, the offer is dealt as section 6
+    says and never at the handoff**: by the new program's function of that name, with whatever body it
+    now has, asked once, in the tick the offer becomes its player's oldest open one. So after an
+    installed image the next hand is still drawn only when the answer before it has landed, against
+    what that answer awarded. A hand already drawn is world state, waits for no function and is kept
+    as drawn.
 
   One that does not come through refuses the whole image, exactly as a changed shape does. The tool's
-  line names what is gone, which is the record, the map by its record and field, or the prefab with
-  what it now asks, and names the component, resource, scene field or level recipe that held the name.
+  line names what is gone, which is the record, the map by its record and field, the prefab with
+  what it now asks, or the function with the type of the offer that waits for it, and names the
+  component, resource, scene field, level recipe or open offer that held the name.
   Nothing is installed in part, and an image that comes through whole is installed. Admission asks that
   each name still finds a thing of its kind, and not that the thing is unchanged: a record or a map
   edited in place is read as the new program has it. No other name in an image can fail it.
@@ -3485,9 +3524,11 @@ that hands the new program the old program's world.
   [section 10](#10-content-assets-saves-and-settings) says of any such name.
 - **Where the shape changed, or the image names something the new program cannot rebuild**, the image
   cannot be installed. A component gained a field, a resource was removed, a phase was written in before
-  another, so that the number the image holds for its phase would name a different one, a record was
-  renamed, a map was taken out of its level's list, or a prefab came to ask something else of its spawn.
-  The tool says which type, scene, phase, prefab, record or map stood in the way, and the game starts
+  another, so that the number the image holds for its phase would name a different one, the world's
+  capacity was changed, a record was
+  renamed, a map was taken out of its level's list, a prefab came to ask something else of its spawn, or
+  the function a queued offer waits for was taken away.
+  The tool says which type, scene, phase, prefab, capacity, record, map or function stood in the way, and the game starts
   again [as a restart does](#the-tool), by that restart's own checks: in the scene it was in, entered
   with the
   value it was entered with and with the world's counts as they stood at that entry, or in its starting
@@ -3524,9 +3565,12 @@ that hands the new program the old program's world.
     installs that image as the reload did and then repeats the input from the image's tick, so it replays
     on its own under the rebuilt rules, through whatever was spawned and damaged before the reload. A
     program whose shape differs from the image's, or that cannot rebuild something the image names,
-    refuses the recording with what stood in the way.
-  - **The image was refused**, because the shape changed or it names something the rebuilt game cannot
-    rebuild. The rebuilt game
+    refuses the recording with what stood in the way. **A replay admits the image by the same
+    comparison and the same four names as the reload did**, the world's capacity and the function of
+    each undrawn hand among them, and deals a queued hand by its own function of that name at the tick
+    the recording's answers bring the offer to the front.
+  - **The image was refused**, because the shape changed, the world's capacity among it, or it names
+    something the rebuilt game cannot rebuild. The rebuilt game
     kept nothing of the image, so the new recording holds none of it. It is a recording from the start:
     the rebuilt game's seed, the scene it entered with the value it was entered with, which is the
     starting scene where the edit took the old one away, each saved resource's starting value, and
@@ -3602,24 +3646,40 @@ Section 11 gives a match hosted by one player's Mac and joined by a ticket of a 
 on other networks cannot reach that Mac. So a game may name **a match service**, and then nobody's machine
 hosts:
 
-- **One line of the game.** `Multiplayer::players(2..=4).service(url)`. It is not part of the rule-set
-  identity: it says where matches are found, and no rule can see it.
+- **One line of the game.** `Multiplayer::players(2..=4).service(url).page(url)`. `service` says where
+  matches are found. `page` says where the game's web build is served: the whole public address a browser
+  opens to play it, path included, such as `https://play.example.org/games/swarm/`. Neither is part of the
+  rule-set identity, and no rule can see either. An address that is not absolute, and a page's address
+  that carries a fragment, is refused at startup with the reason.
 - **Host.** The standard lobby's *Host* asks the service for a match, giving the game's rule-set identity
   and nothing else. The service starts a host with no window and answers with an **invite code** and the
   host's ticket. The player's game joins by the ticket and is the lowest seat, which is who works a
   windowless host's lobby ([section 11](#11-multiplayer-an-opt-in-over-input-only-networking)). The lobby
-  shows the code and a link that carries it, with a button that copies the link.
+  shows the code and the invite link, with a button that copies the link.
+- **The invite link is the game's page address with the code as its fragment**, as
+  `https://play.example.org/games/swarm/#K7QW3M9X`, and `page` is the one place that address comes from.
+  The service's address cannot give it: the service and the website are served from different places,
+  and the service has no part in a link. A Mac build and the simulator's app have no page of their own to
+  read it from. The Chrome build takes it from the game's line too, and not from the address it happens to
+  be loaded from, so the link a player copies is the same on whichever machine they copy it, and opening
+  it loads the game's web build, which reads the code and joins that match. A game that names a service
+  and no page has no web build to send a friend to: its lobby shows the code, the button copies the code,
+  and `invite.link()` is `None`.
 - **The seats are the game's, and the host keeps them.** How many seats a match uses is
   `Multiplayer::players`, built into the game's host as into every machine of the match, so a hosted match
   of a two-seat game has two seats. The service is told no seat count and gives a host none. The host admits
   a player or refuses one as full, as [seats](#5-players-actions-and-control) says, and the lobby learns a
   match is full from the host it tried to join, exactly as it does with no service.
-- **What the service refuses, and what the lobby says.** A create is refused as full, which here means the
-  operator's machine has no place for another match, as too many requests, because the host did not start,
-  or because the host is another build of the game. A resolve is refused as no such match, as another build,
-  or as too many requests. Either can be refused as busy. Each refusal names its reason by a fixed word, and
-  the standard lobby has a line for each: for too many requests and busy, to try again shortly; for a host
-  that did not start, that the service could not start a match.
+- **What the service refuses, and what the lobby says.** The refusals are
+  [the service's own list](../MATCH-HOSTING/DESIGN.md#1-the-match-service), nine reasons, each named by a
+  fixed word, and the standard lobby has a line for each of the nine. Of a create: full, which here means
+  the operator's machine has no place for another match; too many requests; the host did not start; and
+  the host is another build of the game. Of a resolve: no such match; another build; and too many
+  requests. Of either, for its form or the service's load: too large, too slow to arrive, not understood,
+  and busy. The lobby's line for too many requests, busy and too slow to arrive says to try again shortly.
+  For a host that did not start it says the service could not start a match. For too large and not
+  understood, which no choice of a player's causes, it says the game could not ask the service, with the
+  word.
 - **Join.** A code reaches the join screen as a ticket does: by a link that opened the game, a launch
   argument or a paste, through [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard).
   The game asks the service for the code's ticket and joins by it. A code for a match of another build of
@@ -3642,14 +3702,42 @@ hosts:
   match before their grace does. When its standard input closes it ends the match with `SESSION`'s stopped
   reason, so every player is told, and exits. It takes no seat count from the service. Run by hand with no
   such values it is the command of [the tool's table](#the-tool), and watches no input.
+- **The longest time is the host's own to keep.** When the match has run for it, the host ends the match
+  with `SESSION`'s stopped reason, whoever is seated and with its standard input still open, and exits
+  within the contract's five seconds. It waits for nobody to tell it. The service closes the host's input
+  at the same time only in case a host does not, so a host that ignored the value would look right under
+  the service and is told apart with the input held open.
+- **A match the service starts begins with no save, and what it saves ends with it.** The service's hosts
+  are copies of one program run from one folder. A slot on that machine's disk would be every match's at
+  once: one group's checkpoint would be the next group's *Continue*. So a host started under the launch
+  contract keeps the match's saves in its own process and uses no file for them.
+  - **It reads no slot.** Every `Game::saved` resource starts at its default. Its lobby is handed no save,
+    so the world holds none and the lowest seat's player is offered *Start* alone, whatever file stands
+    in the folder. A `restoring` request is refused as on any host with no window.
+  - **What it saves it holds in memory.** A saved resource's write and a rule's `Saving` complete as they
+    do on any host and go to that process's memory, on no disk, and are gone when the host exits. Nothing
+    reads them back: a lobby the match returns to offers *Start* alone, as
+    [section 11](#11-multiplayer-an-opt-in-over-input-only-networking) says of any host with no window.
+  - **Nothing of it is kept by port, by code or by slot name outside the process.** So two groups of one
+    game that save to one slot name save apart, at the same time or one after the other, and a later
+    match given a port an earlier one held finds nothing of it.
+  - **`thrum serve` run by hand keeps its disk and its *Continue***, unchanged, and is how friends take up
+    a saved run. A player's [profile](#saved-progress-for-every-player) is kept on that player's own
+    machine and is untouched. Carrying a hosted run from one match to a later one needs storage that
+    knows whose run it is, which means accounts, and is not planned.
 - **Proved mixed.** One match with a player on the Mac, one in Chrome and one on the simulator, joined by
   code through a match service on this Mac, under `TRANSPORT`'s relay at A0's delay, jitter and loss, with
   a drop and a return.
 
 ```rust
-Game::new("Swarm").multiplayer(Multiplayer::players(2..=4).service("https://matches.example.org"))
+Game::new("Swarm").multiplayer(
+    Multiplayer::players(2..=4)
+        .service("https://matches.example.org")
+        .page("https://play.example.org/games/swarm/"),
+)
 // Session, in a frame function of a game with its own screens:
-//   state() -> Hosting { invite, players } gains the invite; invite.code(), invite.link();
+//   state() -> Hosting { invite, players } gains the invite; invite.code();
+//   invite.link() -> Option, the page's address with the code, None where the game names no page;
 //   join(text) takes a ticket or a code.
 ```
 
@@ -5264,7 +5352,8 @@ order and C13's authority are what the core stands on.
 9. **The match service** ([`MATCH-HOSTING`](../MATCH-HOSTING/DESIGN.md), a new module). Its create and
    resolve requests are used as built, with their refusals. `thrum serve` and `thrum export --server` keep
    its launch contract, and the export writes the `host/` folder of its operator's package. The seat count
-   stays this module's: the service carries none.
+   stays this module's: the service carries none. So do the invite link, made from the game's own page
+   address, and a hosted match's saves, which the host keeps in its own process as the contract asks.
 10. **The pinned backend as an opt-in** (`APPLE-PRESENTATION`'s capability code in `thrum-render`) and
     **ranges in published manifests** (`REPO-RULES`' registry):
     [rulings 10 and 11](../ARCHITECTURE.md#seam-rulings-for-track-8).
@@ -5345,13 +5434,13 @@ work packages of other modules that have not started.
 | WP13 | Saves and recordings: a saved resource, a run saved and resumed alone into its phase, the entities a save keeps, [a profile](#saved-progress-for-every-player) for a game played alone, `--record`, `--replay` and `play_recording`, with each input held at its committed tick | Its own WP6 |
 | WP5 | Section 11: the crowd hosted and joined, a control function run ahead with what it reads, the standard lobby on the match's clock with `continues` and `continues_with`, seats and bots in a match, a pause in a match, a save restored in a match, a guest's profile brought in and kept, [a host with no window](#smaller-entries), as `thrum serve`, and the save it brings in, the `multiplayer` template and the book's chapter, `TestMatch`, and a 3D match rehearsed with no window | `SESSION:WP7` |
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome | `GAME-UI:WP6` |
-| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service, *Host* and *Join* by code and by link, a seat kept through a reload, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
+| WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux. An exported game's sound is WP18's to prove, and an export free of the dev link's code is WP28's | Its own WP7 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, the guard that keeps it clear of the engine's internals, the opening line of the other modules' guides, and `llms.txt` | Its own WP27, for the playable examples |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; local settings, which `Mix` is the first of, with `Screen<T>` for one and its value kept on this machine; and the web export's sound | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP27, for the export |
 | WP28 | [The dev link](#the-dev-link), with committed reads, the rest of settings over WP18's local settings, dev edits, the tick's profile and network conditions, and [`thrum mcp`](#an-agents-connection) as its first client, with its offscreen session | Its own WP5, for a match to put conditions on, and WP18, for local settings |
 | WP29 | [The tools page](#the-tools-page), opened by a key | Its own WP28 |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed or it names a record, a map or a prefab the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or a queued offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the local settings WP18 builds and the admitted edits WP28 builds. The starter, stones and the lighthouse are written on the SDK as new kit games | For its change to the instance passes, the V1 work packages that hold them. **Parked on 2 December 2026**: two of them, `RAY-TRACING:WP6` and `MESH-SHADING:WP3`, have not started, and a parked work package does not hold the ones after it. A planner reopens it when both are Done |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
@@ -5709,23 +5798,41 @@ first work package that has everything it uses, so no item waits on a later one.
   code alone, and one restarted after the grace joins as a new stay; a game of two seats hosted through the
   service, which seats two and refuses a third as full with the lobby's words, where the same test with a
   game of four seats seats the third; each refusal of the service shown with its own line of the lobby; a
-  game with no service named hosts and joins by ticket as WP5 proved; `thrum serve` started with the launch
+  game with no service named hosts and joins by ticket as WP5 proved; a game that names a service and a
+  page, whose `invite.link()` is the page's address, path included, with the code as its fragment, and one
+  that names a service and no page, whose link is `None` and whose button copies the code; `thrum serve`
+  started with the launch
   contract's three values, which holds the port it was given, reports one line with its ticket and identity,
   ends itself when nobody has joined for the empty time, stays up while its only player is away for longer
   than the empty time and less than the grace and seats them again, and ends its match with the stopped
-  reason when its standard input closes. Then the real thing: `MATCH-HOSTING`'s
-  service on this Mac, one match joined by a Mac window, a Chrome page from an invite link and the simulator
-  from an address it is opened with, through `TRANSPORT`'s relay at A0's conditions for ten minutes, with the
-  Chrome page reloaded once and back in its seat, every machine's digests equal, and the copy button putting
-  the link on the clipboard on the Mac and in Chrome. Its inspection is of the lobby: the code large enough
-  to read aloud, and what a player is told while a match is found, when the builds differ and when the match
-  is full.
+  reason when its standard input closes. **The longest time, kept by the host:** `thrum serve` started with
+  a longest time the test outlasts and an empty time it never reaches, with one peer seated and connected
+  throughout and the test holding the host's standard input open to the end: the peer is told the match
+  ended with the stopped reason no earlier than the longest time, and the process exits by itself within
+  five seconds after it, its input never closed. **A hosted match's saves:** a game with a saved resource
+  and a lobby that `continues` from a slot, whose rule changes the resource and saves a run to that slot,
+  in a folder where a `thrum serve` run by hand has already written that slot. A first host started there
+  under the contract reports as its first line and reads no slot: its lobby offers *Start* alone and its
+  resource reads its default, and its match then saves. A second host started under the contract on the
+  port the first held, after the first has exited, and a third started beside the second, each start the
+  same way and hold nothing another saved. The slot's file is afterwards byte for byte what the hand-run
+  host wrote, and `thrum serve` run by hand there offers *Continue* from it. Then the real thing:
+  `MATCH-HOSTING`'s service on this Mac at one address, and the game's Chrome build served at another,
+  which is the page the game names: one match hosted from a Mac window, whose copy button puts the invite
+  link on the clipboard; that link, taken from the clipboard and opened in Chrome as it stands, loads the
+  game's page and joins that same match, with one roster and one code on both screens; the simulator
+  joined from an address it is opened with; all three through `TRANSPORT`'s relay at A0's conditions for
+  ten minutes, with the Chrome page reloaded once and back in its seat and every machine's digests equal;
+  and the copy button in Chrome putting the same link on the clipboard. Its inspection is of the lobby:
+  the code large enough to read aloud, and what a player is told while a match is found, when the builds
+  differ and when the match is full.
 - **WP27:** each export run in a folder that holds only the export, with the game's folder and the engine's
   checkout out of reach: the app bundle opened and steered; the web folder served by a plain static server
   under a path that is not the root, opened in Chrome and steered; the Xcode project built by
   `xcodebuild` and run on the simulator; the Linux host written as a `host/` folder, put in `MATCH-HOSTING`'s
-  operator's package with no edit and started by its service under its recipe, joined from the web folder's
-  page by an invite link. An export refused for a failing check and
+  operator's package with no edit and started by its service under its recipe, with the game's page named
+  as the address the web folder is served at, path included, and the match hosted from the exported app
+  and joined by opening in Chrome, as it stands, the invite link that app's lobby copied. An export refused for a failing check and
   for a stale catalog, each with the step to take. The size of each, recorded. Sound from the web folder
   is WP18's proof and an export with none of the dev link's code is WP28's, because WP27 comes before both.
 - **WP25:** the site built from `docs/sdk/` into a folder, with every chapter's code compiled and every
@@ -5827,7 +5934,19 @@ first work package that has everything it uses, so no item waits on a later one.
   left as it was, and no component, resource, scene, phase or prefab's name changed: no image is
   installed, the tool's line names the prefab, what it now asks, and the resource and field that held
   it, the game starts again in its scene by an ordinary entry, the resource reads the value the rebuilt
-  game gives it, and play goes on for a hundred ticks; a save that breaks the
+  game gives it, and play goes on for a hundred ticks; **the world's capacity changed:** the game's
+  `max_entities(128)` made `256` and saved, with no type, scene, phase, prefab, record or map changed:
+  no image is installed, the tool's line names the capacity with both numbers, the game starts again in
+  its scene by an ordinary entry, and play goes on for a hundred ticks; **a queued hand across a
+  reload:** with three offers opened to one player in one tick with `.choices_with`, as WP6.3 opens
+  them, the first hand on screen and the other two not yet drawn. First a rule's constant is changed
+  and saved: the image is installed with the first hand as it was drawn and two offers still waiting,
+  and when the first answer is given after the reload the second hand is drawn in that tick and not
+  before, by the function asked once, leaving out what the first award gave. Then, from the same
+  standing, the rule that opens the offers is changed to give fixed choices and the function is
+  deleted: no image is installed, the tool's line names the function and the type of the offer that
+  waited for it, the game starts again in its scene by an ordinary entry, and play goes on for a
+  hundred ticks; a save that breaks the
   check, after which the old game runs on and the finding is printed; **the two recordings of a
   reload**, made with enemies already spawned and damaged when a rule's
   constant is saved: the first ends at the reload, says so, and replays under the rules it was made with to
@@ -5850,7 +5969,12 @@ first work package that has everything it uses, so no item waits on a later one.
   still stops a level query, `players.status` of the carried player is `Gone` while the bot the scene
   added reads `Bot` under a `Player` that is not the carried one, and the person playing is the
   `Player` they were before the reload and reads `Here`; and the recordings made after the record, the
-  map and the prefab were taken away above, each of this second kind and replaying the same way; a reload
+  map and the prefab were taken away, the capacity was changed and the queued hand's function was
+  deleted above, each of this second kind and replaying the same way; **the recording of the queued
+  hand that was kept**, which starts from the installed image with two hands undrawn and holds the
+  first answer: it replays on its own in a test to the run's digest at every committed tick, with the
+  second hand drawn at the tick the run drew it and equal to the run's, and it is refused, with the
+  function named, by a program built without that function; a reload
   asked for in a match, refused with the reason. On the simulator, function alone: the constant saved, and
   play going on from the same tick with the new value. The time from the save to play going on, for the 2D
   starter and the crowd of 10,000, recorded.

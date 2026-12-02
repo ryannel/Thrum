@@ -58,7 +58,10 @@ re-addressed ticket, the limits, and the recipe with the operator's package, wit
 friends lists, presence and chat. A relay for players who cannot reach a host directly: a host has a public
 address. Host migration: a match still ends with its host
 ([the SDK's entry](../GAME-SDK/DESIGN.md#smaller-entries)). Anti-cheat. Persistence: the service keeps nothing
-on disk, and its matches end with it. A choice of seats for one match: a game's seats are its own line, built
+on disk, and its matches end with it. A saved run carried from one hosted match to a later one: a host the
+service starts [begins with no save and leaves none](#2-the-launch-contract), and friends who continue a
+run host it by hand, as [the SDK's lobby](../GAME-SDK/DESIGN.md#11-multiplayer-an-opt-in-over-input-only-networking)
+already lets them. A choice of seats for one match: a game's seats are its own line, built
 into its host. Voice. A dashboard. Typing a code into the game, which waits for
 the interface's text field ([the SDK's entry](../GAME-SDK/DESIGN.md#text-fields-lists-and-more-controls)).
 
@@ -163,6 +166,15 @@ and standard error to their end.
   report, for a host nobody has joined, and after that from the tick the last held seat was given up. So the
   last player's drop never ends a match inside their grace: with a grace of thirty seconds and an empty time
   of ten, a host whose players have all dropped stands for forty, and a host nobody ever joins stands for ten.
+  **The longest time is the host's own deadline**, kept with its input still open and whoever is seated:
+  players may be in the match, so the host ends it with `SESSION`'s stopped reason, as a stop does, and
+  exits within five seconds.
+- **It starts from nothing and leaves nothing.** Every host of a game is the same program, started from
+  the same folder, and a port is given again once its host has exited. So a host started under the
+  contract reads no file a host before it wrote, and writes none a later host reads: whatever its match
+  saves it holds in its own process, and that ends with it. Two matches of one game never share a save,
+  whether they run together or one takes the port the other held. The engine's proof host saves nothing.
+  How a game's host keeps this is [the SDK's](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes).
 - **It stops when its standard input closes.** That is the one stop. The host ends its match with
   `SESSION`'s stopped reason, so every player is told the match was stopped, and exits within five seconds.
 
@@ -206,7 +218,11 @@ service can move where a host is reached and a code stays good. A code lives exa
 - **A link carries a code.** A game's website address with the code as its fragment opens the Chrome build in
   that match, a launch argument does the same on the Mac, and a paste does on both, through
   [GAME-UI's text drop](../GAME-UI/DESIGN.md#9-text-drops-and-the-clipboard), which is how a ticket arrives
-  today. The service has no part in a link: the game's lobby makes it and reads it.
+  today. The service has no part in a link: the game's lobby makes it and reads it. **The website's
+  address is the game's to say**, on its own line beside the service's address
+  ([the SDK's `page`](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes)), because the website and the
+  service are served from different places and neither address gives the other. The service is told
+  nothing of it, and answers that page's origin only as one of the origins the operator configures.
 - **Forty bits is enough because guesses are counted** ([mechanism 5](#5-what-a-stranger-can-ask)). At the
   default of ten wrong codes a minute, one address makes 14,400 guesses a day among about 1.1 × 10¹² codes.
   With a hundred matches running, its chance of finding any of them in that day is about one in 760,000.
@@ -321,7 +337,8 @@ It links to nothing under `docs/plans` or `docs/design`.
 | How many seats a match has, and who is admitted to one | `GAME-SDK`, in the game's host, over `SESSION`'s slots | None. The service is told no seat count and passes none |
 | Whether a host is empty | The host, from `SESSION`'s roster: no player connected and none away inside the grace | Gives the empty time and the longest time, and reads the host's exit |
 | The counts behind each bound | The match service, in memory | Reset on a restart |
-| The lobby a player sees, the link, the code on screen, the game's choice of service | `GAME-SDK` | None |
+| The lobby a player sees, the link, the address of the game's page it is made from, the code on screen, the game's choice of service | `GAME-SDK` | None |
+| What a match saves | `GAME-SDK`, in the game's host process, for that match alone | None. The contract asks that a host reads no earlier host's file and leaves none |
 | A game's host program, as the package's `host/` folder | `GAME-SDK`'s `thrum export --server` | States the launch contract it must keep and where the folder goes. The image and the file that makes it are this module's |
 
 ### A match, walked
@@ -331,7 +348,8 @@ It links to nothing under `docs/plans` or `docs/design`.
    host with that port to bind.
 3. The host makes its certificate, binds the port, starts its match and prints its ticket and identity. The
    service checks the identity, re-addresses the ticket and answers with the code and the ticket.
-4. The player's game joins by the ticket, takes the lowest seat, and shows the code and a link.
+4. The player's game joins by the ticket, takes the lowest seat, and shows the code and a link made from
+   the game's own page address.
 5. A friend's game resolves the code and joins by the ticket it gets. Their client refuses any host whose
    certificate does not have the ticket's hash. If the game's seats are all held, the host refuses them as
    full.
@@ -348,7 +366,7 @@ It links to nothing under `docs/plans` or `docs/design`.
 | Interface | To | What it is |
 |---|---|---|
 | **The match service's requests**: create, resolve and health, as JSON over HTTPS, with their refusals | `GAME-SDK`'s lobby; an operator's own tools | [Mechanism 1](#1-the-match-service) and [5](#5-what-a-stranger-can-ask) |
-| **The launch contract**: the three values a host is started with, what it reports, when it ends itself and how it is stopped | `GAME-SDK`'s `thrum serve` and `thrum export --server` | [Mechanism 2](#2-the-launch-contract) |
+| **The launch contract**: the three values a host is started with, what it reports, when it ends itself, how it is stopped, and that it shares no save with another host | `GAME-SDK`'s `thrum serve` and `thrum export --server` | [Mechanism 2](#2-the-launch-contract) |
 | **The operator's package**: where a game's exported host goes, and what it must hold | `GAME-SDK`'s `thrum export --server` | [Mechanism 6](#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 | **The recipe and the operator's guide** | A person who hosts a game | [Mechanism 6](#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 
@@ -421,7 +439,7 @@ items of the first two.
 |---|---|---|
 | WP1 | Mechanisms 1 to 5 on this Mac: the service, the launcher that runs hosts beside it, codes, the re-addressed ticket and the bounds, with the engine's proof host started under the launch contract | `SESSION:WP7` and `TRANSPORT:WP2`, both Done |
 | WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
-| WP3 | An SDK game end to end under the recipe: its exported host started by the service, and its exported website joined by an invite link | `GAME-SDK`'s hosted-play and export work packages |
+| WP3 | An SDK game end to end under the recipe: its exported host started by the service, its exported website joined by the invite link its lobby copies, and two matches of it that save to one slot name and share nothing | `GAME-SDK`'s hosted-play and export work packages |
 | WP4 | The recipe on a rented machine, behind the proxy that serves HTTPS for it, with friends on other networks in one match. It opens with the conformance runs on that machine's architecture. **The owner's step**: it needs the owner's choice of provider, an account, payment and a name | WP3, and the owner |
 | WP5 | A launcher that asks a provider for a host near the players, with matches that carry on while the service restarts | WP4, and the provider the owner chose |
 

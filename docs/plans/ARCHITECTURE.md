@@ -3380,7 +3380,7 @@ exact. Once built, each belongs to its owner.
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **The match service's requests**: create, resolve and health, with their refusals | `MATCH-HOSTING` → `GAME-SDK`'s lobby | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#1-the-match-service) |
-| **The launch contract**: the address a host binds and the times it is given, what it reports, when it ends itself and how it is stopped | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
+| **The launch contract**: the address a host binds and the times it is given, what it reports, when it ends itself, how it is stopped, and that it shares no save with another host | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
 | **The operator's package**: the folder a recipe runs from, with the place a game's exported host takes | `MATCH-HOSTING` → `GAME-SDK`'s `thrum export --server` | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 | **Music in layers and a replaced track** | `AUDIO` → `GAME-SDK` | [AUDIO](AUDIO/DESIGN.md#13-music-in-layers) |
 | **The tool**, `thrum`, which is the game commands of track 7 as one installed program | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#the-tool) |

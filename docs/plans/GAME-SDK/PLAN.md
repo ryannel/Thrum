@@ -4,10 +4,10 @@ A developer or an agent builds a 2D, a 3D or an online game in plain Rust agains
 [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk)
 
-Read [the game at a glance](DESIGN.md#the-game-at-a-glance), [the core](DESIGN.md#the-core),
+Before any work package read [the game at a glance](DESIGN.md#the-game-at-a-glance), [the core](DESIGN.md#the-core),
 [the reference](DESIGN.md#the-reference), [the worked examples](DESIGN.md#worked-examples),
 [what a builder may change](DESIGN.md#what-a-builder-may-change)
-and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any work package, and from WP23
+and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk), and from WP23
 [what the first outside game asked for](DESIGN.md#what-the-first-outside-game-asked-for).
 
 ## Open for the user
@@ -21,7 +21,7 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: a save's kept entities return under their kept parents, and a relic on a player's back on the ground.
 - Assumption: a terrain is drawn and stood on from one source, and a level may place things drawn and not solid.
 - Assumption: in 3D, an edit to a mesh's or a terrain's shape waits for the next start, and one to its look is redrawn at once.
-- Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen.
+- Assumption: a windowless host continues a saved run only through the standard lobby, reads its save once at start, and takes no save or restore from a player's screen. One the match service starts keeps no save.
 - Assumption: only a named function draws from `Random`. A closure or function pointer that asks is refused.
 - Assumption: two functions that take `Random` may not share a name. The game is refused at startup.
 - Assumption: a test's `game.run`, a save's capture and its condition draw what a scene's first run of that function draws at that tick, uncounted.
@@ -37,13 +37,13 @@ and [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-game-sdk) before any 
 - Assumption: a game from crates.io runs on the released wgpu crates. The Mac's cooked shaders and pipeline archive need a feature and two patch lines, which every template writes.
 - Assumption: the command is `thrum`. `cargo play` stays an alias in the engine's checkout until WP10.
 - Assumption: code hot reload is a rebuild and a restart that keeps the world, not patched code, and is refused in a match.
-- Assumption: a code reload keeps the world only while scenes, phases and prefabs keep their order, scenes keep their fields, and every record, level map and prefab the world names stands as named. Otherwise the game restarts in its scene, saying why.
+- Assumption: a code reload keeps the world only while these stand: the order of scenes, phases and prefabs, scenes' fields, `max_entities`, and every record, map, prefab and queued offer's function the world names. Otherwise the game restarts in its scene, saying why.
 - Assumption: a restart whose scene, or a record or prefab its value names, is gone starts in the first scene, saying why. A prefab that asks its spawn for something else counts as gone.
 - Assumption: a restart keeps the person playing as the same `Player`. Every bot or guest the old run seated is `Gone`.
 - Assumption: an agent's windowless game is drawn offscreen, so it needs the GPU and no screen.
 - Assumption: a windowless host takes no dev edit. Its shared settings come from the lowest seat's machine.
 - Assumption: the inspector, profiles and network panel open as a browser page beside the game, from a key.
-- Assumption: an invite code arrives by a link, a paste or a launch argument. Typing one waits for the text field.
+- Assumption: an invite code arrives by a link, a paste or a launch argument. The link is the game's `.page(url)` address plus the code; no page, no link. Typing one waits for the text field.
 - Assumption: a Mac app export is unsigned, the Xcode project runs on the simulator only, and the book's site builds into a folder. Signing and hosting are yours.
 
 ## WP1 An agent writes a game's scenes, phases and rules in plain Rust against one crate, in the order they run, and proves them in an ordinary test with no window: done
@@ -115,8 +115,7 @@ Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP4 A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome
 
-Parked until `RAY-TRACING` WP6 and `MESH-SHADING` WP3 are Done. Read
-[what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
+Read [what it starts from](DESIGN.md#what-the-next-work-packages-start-from).
 
 ## WP14 A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once
 

@@ -15,6 +15,8 @@ Read [Mechanisms](DESIGN.md#mechanisms), [Interfaces](DESIGN.md#interfaces) and
 - Assumption: a friend joins by a link that carries the code, or by pasting the code. Typing a code into the game waits for the interface's text field.
 - Assumption: on one machine a match ends with its host, and every match ends when the service that started it stops or crashes. Players are told the match was stopped, except when the whole container is killed, and a restarted service starts empty. Matches that carry on while the service restarts come with WP5.
 - Assumption: a game's seat count is the game's own line and is the same for every match of it. A player who hosts cannot ask for a smaller match.
+- Assumption: a match the service starts begins with no saved run and keeps none after it ends, so two groups never see each other's saves. Friends who want to continue a saved run host it by hand. Continuing a hosted run in a later match would need accounts, and is not planned.
+- Assumption: a game says its own website address, on the line where it names the match service. The invite link is that address with the code. The service is not told it.
 - Assumption: Linux is proved on the architecture this Mac's containers run, arm64. A rented machine of another architecture runs the same conformance first, as the opening step of WP4.
 
 ## WP1 Two matches run at once on this Mac, each started by the match service, and a Mac program and a Chrome page join the right one by its invite code
