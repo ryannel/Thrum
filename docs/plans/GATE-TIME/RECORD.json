@@ -21,7 +21,11 @@
       "output": 2838,
       "turns": 1
     },
-    "at": "2026-12-01T05:37:36Z"
+    "at": "2026-12-01T05:37:36Z",
+    "items_owed": [
+      "WP24",
+      "WP25"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -335,12 +339,12 @@
       }
     },
     "WP5": {
-      "definitions": "15ef0999949b28a3fa0280c00e57b5a867b8eefef6b221ca345346158f426f2c",
+      "definitions": "d3ce2127e90bc3210872e45382658df93383a24aa6aa444b3f3f09b12910ff3f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock GATE-TIME WP5. The builder wrote: WP5.1 needs a shipped speedup and a new acceptance window defined by planning.",
-        "at": "2026-11-30T21:42:43Z"
+        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
+        "at": "2026-12-02T07:48:58Z"
       },
       "ends_stretch": true
     },
@@ -2393,6 +2397,24 @@
         "checked": "905d4f59aeae2dba94ce9bce0d38867a45c2f122",
         "at": "2026-12-02T07:10:33Z"
       }
+    },
+    "WP24": {
+      "definitions": "3298811f491bc926323fb3e0cb0c010ab6ce86d1a52bff4b2fc033ac0d7bb0fc",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
+        "at": "2026-12-02T07:48:58Z"
+      }
+    },
+    "WP25": {
+      "definitions": "4d2037f6e0961c8686e381f7f279989ae9c23bcfe50097116942e66397bad4f6",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 ru",
+        "at": "2026-12-02T07:48:58Z"
+      }
     }
   },
   "tasks": [
@@ -2503,11 +2525,15 @@
     {
       "task": "GATE-TIME WP22 is blocked needs_context: WP22.2 requires both Mac transitions to pass the same guards and cases at comparable outside load before production cutover. Two repeats on 1 Dec failed that way: the shared Mac ran at one-minute load ~103 while other builders and main-branch checks ran, the stock and corrected whole-workspace arms failed on different load timeouts, and the corrected package arm stopped when the test supervisor returned 'Operation not permitted'. See .orchestrate/evidence/GATE-TIME/WP22-handoff.md on build/gate-time-wp22 (da516e2b0). The lead will not give a ~2 h quiet machine for a whole-workspace A/B; V1-FRAME-COST WP4 just needed 1.5 h for a 30-min window. Revise WP22.2 so the cutover is qualified by evidence that holds on the busy shared machine and is proportional to the risk (owner's bar: proof proportional to risk, no invented gates), for example measures that don't depend on outside load, or many short interleaved pairs, and make the 'Operation not permitted' supervisor failure and the sustained serial-retry timeouts explicit work rather than reasons a comparison can't be judged. Keep WP22.1 and WP22.3's passing evidence.",
       "at": "2026-12-01T05:35:32Z"
+    },
+    {
+      "task": "Gate-time WP5.1 cannot pass: its fixed post-WP22 acceptance window already missed both bounds (median 578 s, 12 of 14 runs over 300 s). Read .orchestrate/evidence/GATE-TIME/WP5-handoff.md. Plan the corrective change that cuts ./dev check time (the handoff names Rust tests as the largest step and unclassified fixture paths forcing workspace-wide runs), then a fresh acceptance window that starts only after it ships. Keep WP5.2's verified work. Owner bar: no invented gates; proof proportional to risk.",
+      "at": "2026-12-02T07:48:58Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-01T05:35:32Z"
+    "host": "claude",
+    "at": "2026-12-02T07:48:58Z"
   },
   "design_history": [
     {
